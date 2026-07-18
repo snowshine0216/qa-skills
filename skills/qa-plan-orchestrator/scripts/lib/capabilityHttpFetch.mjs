@@ -61,11 +61,30 @@ function isIpLiteralHostname(hostname) {
   return IPV4_LITERAL_RE.test(hostname)
 }
 
+// Pure: does a hostname match a bare-domain suffix (exact host or `*.suffix`).
+// Used only for the STRICT-mode redirect-scope allowance (#364): the runner
+// works in domain SUFFIXES (`strategy.com`), but the guard's own allowlist is
+// EXACT origins, so an allowlisted->allowlisted redirect across the
+// strategy.com/microstrategy.com rebrand needs this to be recognized per hop.
+function hostnameMatchesSuffix(hostname, suffixes) {
+  const host = String(hostname || '').toLowerCase()
+  return (suffixes || []).some((suffix) => {
+    const s = String(suffix || '').toLowerCase()
+    return Boolean(s) && (host === s || host.endsWith(`.${s}`))
+  })
+}
+
 // Pure: syntactic validation for one URL, run identically for the initial
 // request and every redirect hop. Does NOT touch the network — DNS
 // resolution is a separate async step so this stays synchronous and testable
 // in isolation.
-export function validateUrlForFetch(rawUrl, allowOrigins) {
+//
+// Step 2 (plan 2026-07-18): `allowAllOrigins` skips ONLY the origin-allowlist
+// check for the default-permissive operator lane; scheme/credentials/port/
+// IP-literal stay enforced regardless. `allowOriginSuffixes` widens the strict
+// origin check to accept `*.suffix` hosts (#364). Passing neither is the
+// pre-Step-2 behavior byte-for-byte.
+export function validateUrlForFetch(rawUrl, allowOrigins, { allowAllOrigins = false, allowOriginSuffixes = [] } = {}) {
   let parsed
   try {
     parsed = new URL(rawUrl)
@@ -84,8 +103,12 @@ export function validateUrlForFetch(rawUrl, allowOrigins) {
   if (isIpLiteralHostname(parsed.hostname)) {
     return { ok: false, code: 'CAPABILITY_FETCH_IP_LITERAL' }
   }
-  if (!Array.isArray(allowOrigins) || !allowOrigins.includes(parsed.origin)) {
-    return { ok: false, code: 'CAPABILITY_FETCH_ORIGIN_DISALLOWED' }
+  if (!allowAllOrigins) {
+    const exactOk = Array.isArray(allowOrigins) && allowOrigins.includes(parsed.origin)
+    const suffixOk = hostnameMatchesSuffix(parsed.hostname, allowOriginSuffixes)
+    if (!exactOk && !suffixOk) {
+      return { ok: false, code: 'CAPABILITY_FETCH_ORIGIN_DISALLOWED' }
+    }
   }
   return { ok: true, parsedUrl: parsed }
 }
@@ -136,7 +159,14 @@ export function isDisallowedResolvedAddress(address) {
 // resolved address is private/loopback/link-local — a multi-record answer
 // with one public and one internal address is still a rebind risk, so any
 // disallowed record fails the whole hostname.
-async function validateResolvedAddress(hostname, lookup) {
+//
+// Step 2 (plan 2026-07-18): `allowPrivate` skips the private-address rejection
+// for the default-permissive operator lane (corporate split-horizon DNS
+// resolves the operator's own public docs host to an RFC1918 address — the
+// BCIN-8194 #363 failure). It still fails CLOSED on DNS-unresolved — a host
+// that does not resolve is refused whether or not private addresses are
+// tolerated. Passing `allowPrivate:false` is the pre-Step-2 behavior.
+async function validateResolvedAddress(hostname, lookup, { allowPrivate = false } = {}) {
   let records
   try {
     records = await lookup(hostname)
@@ -145,6 +175,7 @@ async function validateResolvedAddress(hostname, lookup) {
   }
   const list = Array.isArray(records) ? records : [records]
   if (list.length === 0) return { ok: false, code: 'CAPABILITY_FETCH_DNS_UNRESOLVED' }
+  if (allowPrivate) return { ok: true }
   const disallowed = list.some((r) => isDisallowedResolvedAddress(typeof r === 'string' ? r : r.address))
   if (disallowed) return { ok: false, code: 'CAPABILITY_FETCH_PRIVATE_ADDRESS' }
   return { ok: true }
@@ -244,15 +275,15 @@ async function streamToArtifact({ response, hops, artifactTemp, maxBytes, effect
 // I/O edge: the per-hop request loop. Every iteration re-validates the URL
 // (syntax) and its resolved address (DNS) before requesting it — this is
 // what makes hop N+1 exactly as guarded as hop 0.
-async function runFetchChain({ url, artifactTemp, allowOrigins, maxRedirects, maxBytes, fetchImpl, lookup, signal }) {
+async function runFetchChain({ url, artifactTemp, allowOrigins, allowAllOrigins, allowOriginSuffixes, allowPrivate, maxRedirects, maxBytes, fetchImpl, lookup, signal }) {
   let currentUrl = url
   const hops = []
 
   for (;;) {
-    const syntax = validateUrlForFetch(currentUrl, allowOrigins)
+    const syntax = validateUrlForFetch(currentUrl, allowOrigins, { allowAllOrigins, allowOriginSuffixes })
     if (!syntax.ok) return rejected(syntax.code, hops)
 
-    const address = await validateResolvedAddress(syntax.parsedUrl.hostname, lookup)
+    const address = await validateResolvedAddress(syntax.parsedUrl.hostname, lookup, { allowPrivate })
     if (!address.ok) return rejected(address.code, hops)
 
     let response
@@ -293,6 +324,9 @@ export async function fetchAllowlistedArtifact({
   url,
   artifactTemp,
   allowOrigins,
+  allowAllOrigins = false,
+  allowOriginSuffixes = [],
+  allowPrivate = false,
   maxRedirects = 5,
   timeoutMs = 30_000,
   maxBytes = 5_242_880,
@@ -309,7 +343,8 @@ export async function fetchAllowlistedArtifact({
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     return await runFetchChain({
-      url, artifactTemp, allowOrigins, maxRedirects, maxBytes, fetchImpl, lookup, signal: controller.signal,
+      url, artifactTemp, allowOrigins, allowAllOrigins, allowOriginSuffixes, allowPrivate,
+      maxRedirects, maxBytes, fetchImpl, lookup, signal: controller.signal,
     })
   } finally {
     clearTimeout(timer)

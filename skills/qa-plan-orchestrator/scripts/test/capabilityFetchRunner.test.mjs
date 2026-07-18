@@ -36,9 +36,12 @@ import {
   deriveCapabilitySlug,
   runCapabilityFetch,
 } from '../lib/capabilityFetchRunner.mjs'
+import { renderCapabilityDraftPrompt } from '../lib/ensureCapabilityEvidence.mjs'
 import {
   classifyPageIdCandidates,
-  selectConfluencePageIdFromRows,
+  classifyConfluenceFind,
+  clampSelectedHitIds,
+  CONFLUENCE_SELECT_CEILING,
   buildCapabilitySearchCql,
   parseTavilyResultUrls,
   dedupeSortUrls,
@@ -142,45 +145,56 @@ describe('capabilityFetchHelpers — pure parsing', () => {
     expect(classifyPageIdCandidates(['424242', '424242'])).toEqual({ status: 'ok', pageId: '424242' })
   })
 
-  it('selectConfluencePageIdFromRows: 0 rows -> empty, 1 row -> ok, >1 rows -> error/ambiguous', () => {
-    expect(selectConfluencePageIdFromRows([])).toEqual({ status: 'empty', pageId: null })
-    expect(selectConfluencePageIdFromRows([{ id: '424242', title: 'History List Subscriptions', excerpt: '' }]))
-      .toEqual({ status: 'ok', pageId: '424242' })
-    const ambiguous = selectConfluencePageIdFromRows([
-      { id: '424242', title: 'History List Subscriptions Overview', excerpt: '' },
-      { id: '555555', title: 'Web History List Admin Guide', excerpt: '' },
+  // Step 3 (plan 2026-07-18): classifyConfluenceFind REPLACES
+  // selectConfluencePageIdFromRows. >1 hit is `ambiguous` — a SUCCESS path the
+  // summarizer resolves, NOT an error — and it carries the FULL {id,title,excerpt}
+  // hit list so the summarizer selects without a second fetch.
+  it('classifyConfluenceFind: 0 rows -> empty, 1 row -> single, >1 rows -> ambiguous (carrying the full hit list)', () => {
+    expect(classifyConfluenceFind([])).toEqual({ status: 'empty', hits: [] })
+    const single = classifyConfluenceFind([{ id: '424242', title: 'History List Subscriptions', excerpt: 'e' }])
+    expect(single.status).toBe('single')
+    expect(single.pageId).toBe('424242')
+    expect(single.hits).toEqual([{ id: '424242', title: 'History List Subscriptions', excerpt: 'e' }])
+    const ambiguous = classifyConfluenceFind([
+      { id: '424242', title: 'History List Subscriptions Overview', excerpt: 'ea' },
+      { id: '555555', title: 'Web History List Admin Guide', excerpt: 'eb' },
     ])
-    expect(ambiguous.status).toBe('error')
-    expect(ambiguous.pageId).toBeNull()
-    expect(ambiguous.ids).toEqual(['424242', '555555'])
+    expect(ambiguous.status).toBe('ambiguous')
+    expect(ambiguous.hits).toEqual([
+      { id: '424242', title: 'History List Subscriptions Overview', excerpt: 'ea' },
+      { id: '555555', title: 'Web History List Admin Guide', excerpt: 'eb' },
+    ])
   })
 
-  it('selectConfluencePageIdFromRows tolerates a null/absent row list', () => {
-    expect(selectConfluencePageIdFromRows(undefined)).toEqual({ status: 'empty', pageId: null })
-    expect(selectConfluencePageIdFromRows(null)).toEqual({ status: 'empty', pageId: null })
+  it('classifyConfluenceFind dedupes by id (same page twice is ONE hit) and tolerates a null/absent list', () => {
+    expect(classifyConfluenceFind([{ id: '424242', title: 'A' }, { id: '424242', title: 'A dup' }]).status).toBe('single')
+    expect(classifyConfluenceFind(undefined)).toEqual({ status: 'empty', hits: [] })
+    expect(classifyConfluenceFind(null)).toEqual({ status: 'empty', hits: [] })
   })
 
-  // REGRESSION (review Finding 1, with the reviewer's verified repro): the
-  // previous implementation fed the `confluence search` CLI's raw stdout into
-  // a blind /\d{5,}/g scan over the WHOLE blob. `search`'s output — unlike
-  // `find`'s — carries a free-text excerpt per result, so a single, genuinely
-  // unique hit whose excerpt merely mentions a build number ("11060700",
-  // extremely plausible in MicroStrategy docs) produced TWO "ids" and was
-  // refused as ambiguous — defeating the exact case this adapter exists to
-  // serve. Structured rows carry the id in its own field, so prose digits can
-  // never be mistaken for a page id.
-  it('selectConfluencePageIdFromRows does NOT misread digits in a row excerpt as a second page id', () => {
-    const rows = [{
-      id: '424242',
-      title: 'History List Subscriptions',
-      excerpt: 'Supported since build 11060700 for subscription delivery.',
-    }]
-    expect(selectConfluencePageIdFromRows(rows)).toEqual({ status: 'ok', pageId: '424242' })
+  // REGRESSION (review Finding 1): a single genuinely-unique hit whose
+  // excerpt/title merely mention a build number ("11060700") must stay `single`
+  // — the pre-fix regex-over-prose scan read those digits as extra page ids and
+  // refused the hit as ambiguous. Structured rows carry the id in its own field.
+  it('classifyConfluenceFind reads the id from the row FIELD, never from title/excerpt digits', () => {
+    const rows = [{ id: '424242', title: 'History List Subscriptions in 11060700', excerpt: 'Supported since build 11060700 and 99887766.' }]
+    expect(classifyConfluenceFind(rows).status).toBe('single')
+    expect(classifyConfluenceFind(rows).pageId).toBe('424242')
   })
 
-  it('selectConfluencePageIdFromRows ignores digits in a row TITLE too', () => {
-    const rows = [{ id: '424242', title: 'History List Subscriptions in 11060700', excerpt: '' }]
-    expect(selectConfluencePageIdFromRows(rows)).toEqual({ status: 'ok', pageId: '424242' })
+  it('clampSelectedHitIds keeps only valid, deduped ids and clamps to the ceiling (10)', () => {
+    const hits = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, title: `t${i}`, excerpt: '' }))
+    const selected = ['p1', 'p1', 'not-a-hit', ...hits.map((h) => h.id)] // dupes + invalid + over-ceiling
+    const clamped = clampSelectedHitIds(selected, hits)
+    expect(clamped.length).toBe(CONFLUENCE_SELECT_CEILING)
+    expect(clamped).not.toContain('not-a-hit')
+    expect(new Set(clamped).size).toBe(clamped.length)
+    expect(clamped[0]).toBe('p1')
+  })
+
+  it('clampSelectedHitIds returns [] for an empty/absent selection', () => {
+    expect(clampSelectedHitIds([], [{ id: 'p1' }])).toEqual([])
+    expect(clampSelectedHitIds(undefined, [{ id: 'p1' }])).toEqual([])
   })
 
   it('buildCapabilitySearchCql builds a full-text siteSearch CQL page query', () => {
@@ -372,13 +386,11 @@ describe('runCapabilityFetch — orchestrator ownership & receipts', () => {
     expect(manifest.attempts.some((a) => a.tool === 'confluence-export')).toBe(false)
   })
 
-  // The adapter is DESIGNED to refuse often, so an ambiguous receipt that only
-  // says "error" gives an operator nothing to act on. The candidate ids are
-  // computed by classifyPageIdCandidates anyway, and are now trustworthy
-  // structured page ids (from row.id) rather than regex noise — so forwarding
-  // them turns "it refused" into "it refused, here are the pages it saw",
-  // which is what lets a human narrow the legacy_reference by hand.
-  it('confluence search returning an ambiguous match (>1 row) records "error" AND the candidate page ids, never guesses', async () => {
+  // Step 3 (plan 2026-07-18): an ambiguous match with NO summarizer wired is no
+  // longer a hard `error` — it degrades to an audit-only `ambiguous` receipt
+  // carrying the candidate page ids (so a human, or a later summarizer-wired
+  // run, can resolve it), and never guesses / never exports.
+  it('confluence search returning an ambiguous match (>1 row) with no summarizer records "ambiguous" + candidate ids, never guesses', async () => {
     const execFile = scriptedExecFile({
       'node skills/tavily-search/scripts/search.mjs Sorting --deep -n 10': () => ({ status: 0, stdout: '## Sources\n\n', stderr: '' }),
     })
@@ -389,12 +401,14 @@ describe('runCapabilityFetch — orchestrator ownership & receipts', () => {
         confluenceRow('424242', 'Sorting Options', 'How to configure sorting on a grid.'),
         confluenceRow('555555', 'Sorting Overview', 'General sorting behavior across report types.'),
       ]),
+      // no `summarize` injected
     })
     const searchAttempt = manifest.attempts.find((a) => a.tool === 'confluence-search')
-    expect(searchAttempt.status).toBe('error')
+    expect(searchAttempt.status).toBe('ambiguous')
     expect(searchAttempt.reason).toBe('ambiguous')
     expect(searchAttempt.candidate_page_ids).toEqual(['424242', '555555'])
     expect(manifest.attempts.some((a) => a.tool === 'confluence-export')).toBe(false)
+    expect(manifest.attempts.some((a) => a.tool === 'confluence-summary')).toBe(false)
   })
 
   // Step 9 has to report WHY evidence acquisition failed. A single bare
@@ -660,6 +674,7 @@ describe('runCapabilityFetch — orchestrator ownership & receipts', () => {
     const { manifest, fetchRoot } = await runCapabilityFetch({
       reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
       allowOrigins: [], // suppress HTTP hydration for this test
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' }, // strict, so allowOrigins:[] actually filters
       confluenceConfig: null, // Confluence leg not under test here
     })
     const tavilyAttempt = manifest.attempts.find((a) => a.tool === 'tavily')
@@ -805,6 +820,7 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
     const { manifest } = await runCapabilityFetch({
       reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
       allowOrigins: ['strategy.com'], fetchImpl, lookup, confluenceConfig: null,
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' }, // strict: prove the allowlist drops evil.example
     })
     expect(fetchedUrls).toEqual(['https://community.strategy.com/a', 'https://community.strategy.com/b'])
     const httpAttempts = manifest.attempts.filter((a) => a.tool === 'http-fetch')
@@ -874,22 +890,21 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
       reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
       allowOrigins: ['strategy.com'], fetchImpl, lookup: async () => [{ address: '203.0.113.10', family: 4 }],
       confluenceConfig: null,
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' }, // strict: the allowlist must drop evil.example
     })
     expect(called).toBe(false)
     expect(manifest.attempts.filter((a) => a.tool === 'http-fetch')).toHaveLength(0)
   })
 
-  // Task 3: the DEFAULT allowlist (no `allowOrigins` override — the shape
-  // every real phase-2.5/refine call site uses) must widen to admit
-  // microstrategy.com, since that is where the legacy MicroStrategy Web
-  // documentation this lane researches actually lives. Pre-fix, the default
-  // is `['strategy.com']` alone, so the microstrategy.com and
-  // www2.microstrategy.com URLs below would be silently dropped before
-  // fetchImpl is ever called — this test fails RED against that default.
-  // The existing `community.strategy.com` coverage and the two lookalike
-  // rejections (`notmicrostrategy.com`, `evil-microstrategy.com.attacker.net`)
-  // must be unaffected by the widening.
-  it('the DEFAULT allowlist (no override) admits microstrategy.com and its subdomains without narrowing existing strategy.com coverage or admitting lookalikes', async () => {
+  // Task 3 / Step 2: the STRICT-mode default allowlist (opting out with
+  // FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS=0) admits strategy.com AND
+  // microstrategy.com — where the legacy MicroStrategy Web documentation this
+  // lane researches actually lives — while still rejecting the two lookalikes
+  // (`notmicrostrategy.com`, `evil-microstrategy.com.attacker.net`). NOTE: as
+  // of Step 2 (plan 2026-07-18) real phase-2.5/refine call sites run
+  // default-PERMISSIVE (no allowlist at all); this test now documents the
+  // strict off-switch's allowlist, which is why it sets the flag to '0'.
+  it('the STRICT default allowlist (=0) admits microstrategy.com and its subdomains without narrowing strategy.com coverage or admitting lookalikes', async () => {
     const md = [
       '## Sources', '',
       '- **Legacy Web Doc**', '  https://microstrategy.com/documentation/webhistorylist', '',
@@ -920,9 +935,9 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
     const { manifest } = await runCapabilityFetch({
       reference: 'History List subscription', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile,
       now: makeClock(), fetchImpl, lookup, confluenceConfig: null,
-      // Deliberately NO `allowOrigins` override — this exercises the
-      // function's own default parameter, which is the exact thing Task 3
-      // changes.
+      // Deliberately NO `allowOrigins` override — this exercises the function's
+      // own default allowlist. `=0` opts into STRICT so that allowlist applies.
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' },
     })
     expect(fetchedUrls).toEqual([
       'https://community.strategy.com/article/KB1',
@@ -934,16 +949,18 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
     expect(httpAttempts.every((a) => a.status === 'ok')).toBe(true)
   })
 
-  // FIELD EVIDENCE (round 5): this is the exact shape of the first live canary
-  // run. The machine sat behind corporate split-horizon DNS, so a legitimate
-  // public docs host resolved to an RFC1918 address and the SSRF guard
-  // correctly refused. fetchAllowlistedArtifact returned
+  // FIELD EVIDENCE (round 5): the exact shape of the first live canary run.
+  // The machine sat behind corporate split-horizon DNS, so a legitimate public
+  // docs host resolved to an RFC1918 address and the SSRF guard correctly
+  // refused. fetchAllowlistedArtifact returned
   // {ok:false, error:{code:'CAPABILITY_FETCH_PRIVATE_ADDRESS'}} — and
-  // runHttpAdapters threw the code away, leaving `reason: null`. Diagnosing a
-  // one-line answer took a deep dive with hand-instrumentation. Note this very
-  // test existed and passed throughout: asserting only `status === 'error'`
-  // could never have caught a dropped reason.
-  it('a rejected HTTP fetch records the REAL refusal code (private address), not a bare "error"', async () => {
+  // runHttpAdapters threw the code away, leaving `reason: null`. Asserting only
+  // `status === 'error'` could never have caught a dropped reason.
+  // Step 2: under the DEFAULT-permissive posture this very host is now FETCHED
+  // (that is the #363 fix). This test opts into STRICT (=0) so the guard still
+  // refuses and the receipt-fidelity assertion below still has a refusal to
+  // record. The permissive counterpart is proven in the Step 2 describe block.
+  it('a rejected HTTP fetch records the REAL refusal code (private address), not a bare "error" [strict]', async () => {
     const md = ['## Sources', '', '- **Internal**', '  https://community.strategy.com/internal', ''].join('\n')
     const combinedExecFile = (command, args) => {
       if (command === 'node') return { status: 0, stdout: md, stderr: '' }
@@ -954,6 +971,7 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
     const { manifest, fetchRoot } = await runCapabilityFetch({
       reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
       allowOrigins: ['strategy.com'], fetchImpl, lookup, confluenceConfig: null,
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' },
     })
     const httpAttempt = manifest.attempts.find((a) => a.tool === 'http-fetch')
     expect(httpAttempt.status).toBe('error')
@@ -1020,6 +1038,195 @@ describe('runCapabilityFetch — HTTP hydration cap and allowlist wiring', () =>
     expect(httpAttempt.status).toBe('ok')
     expect(httpAttempt.reason).toBeNull()
     expect(httpAttempt.http_status).toBeNull()
+  })
+})
+
+// Step 2 (plan 2026-07-18): the operator lane is default-permissive. Unless a
+// caller explicitly opts out with FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS=0,
+// runHttpAdapters skips the origin pre-filter and passes allowAllOrigins/
+// allowPrivate into the guard, so the SSRF split-horizon failure that blocked
+// BCIN-8194 (#363) no longer refuses the operator's own docs host. The =0
+// off-switch restores the strict allowlist + private-address guard.
+describe('runCapabilityFetch — default-permissive origin/private + #364 (Step 2)', () => {
+  const okHtml = (marker) => ({
+    status: 200,
+    headers: new Headers({ 'content-type': 'text/html' }),
+    body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`<html>${marker}</html>`)); c.close() } }),
+  })
+
+  it('DEFAULT (flag unset): fetches BOTH a private-resolving host and a non-allowlisted public host', async () => {
+    const md = [
+      '## Sources', '',
+      '- **Private docs**', '  https://docs.internal.example/history_list_subscription.htm', '',
+      '- **Arbitrary public**', '  https://arbitrary.example/kb', '',
+    ].join('\n')
+    const combinedExecFile = (command) => {
+      if (command === 'node') return { status: 0, stdout: md, stderr: '' }
+      throw new Error('unexpected')
+    }
+    const fetchedUrls = []
+    const fetchImpl = async (url) => { fetchedUrls.push(url); return okHtml('body') }
+    const lookup = async (hostname) =>
+      hostname === 'docs.internal.example'
+        ? [{ address: '10.12.0.7', family: 4 }] // split-horizon private resolution
+        : [{ address: '203.0.113.10', family: 4 }]
+
+    const { manifest } = await runCapabilityFetch({
+      reference: 'History List subscription', runDir: runDir(), featureId: 'BCIN-1',
+      execFile: combinedExecFile, now: makeClock(), fetchImpl, lookup, confluenceConfig: null,
+      // No env override -> FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS defaults ON.
+    })
+
+    expect(fetchedUrls.sort()).toEqual([
+      'https://arbitrary.example/kb',
+      'https://docs.internal.example/history_list_subscription.htm',
+    ])
+    const http = manifest.attempts.filter((a) => a.tool === 'http-fetch')
+    expect(http).toHaveLength(2)
+    expect(http.every((a) => a.status === 'ok')).toBe(true)
+  })
+
+  it('#364: STRICT (=0) follows an allowlisted->allowlisted redirect across the strategy.com rebrand', async () => {
+    const md = ['## Sources', '', '- **Legacy**', '  https://docs.microstrategy.com/webhistorylist', ''].join('\n')
+    const rebranded = 'https://www.strategy.com/producthelp/webhistorylist'
+    const combinedExecFile = (command) => {
+      if (command === 'node') return { status: 0, stdout: md, stderr: '' }
+      throw new Error('unexpected')
+    }
+    const fetchImpl = async (url) => {
+      if (url === 'https://docs.microstrategy.com/webhistorylist') {
+        return { status: 301, headers: new Headers({ location: rebranded }), body: null }
+      }
+      if (url === rebranded) return okHtml('rebranded body')
+      throw new Error(`unexpected fetch ${url}`)
+    }
+    const lookup = async () => [{ address: '203.0.113.10', family: 4 }]
+
+    const { manifest } = await runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
+      fetchImpl, lookup, confluenceConfig: null,
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' },
+    })
+
+    const http = manifest.attempts.find((a) => a.tool === 'http-fetch')
+    expect(http.status).toBe('ok')
+    expect(http.effective_url).toBe(rebranded)
+  })
+
+  it('the =0 off-switch restores the strict allowlist: a non-allowlisted host is never fetched', async () => {
+    const md = ['## Sources', '', '- **Evil**', '  https://evil.example/x', ''].join('\n')
+    const combinedExecFile = (command) => {
+      if (command === 'node') return { status: 0, stdout: md, stderr: '' }
+      throw new Error('unexpected')
+    }
+    let called = false
+    const fetchImpl = async () => { called = true; throw new Error('must never be called under =0') }
+    const { manifest } = await runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: combinedExecFile, now: makeClock(),
+      fetchImpl, lookup: async () => [{ address: '203.0.113.10', family: 4 }], confluenceConfig: null,
+      env: { FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0' },
+    })
+    expect(called).toBe(false)
+    expect(manifest.attempts.filter((a) => a.tool === 'http-fetch')).toHaveLength(0)
+  })
+})
+
+// Step 3 (plan 2026-07-18): a Confluence multi-hit is a SUCCESS path. A wired
+// summarizer selects up to K related pages (it already saw every hit's
+// title/excerpt), the runner exports the picks as audit-only
+// `confluence-candidate`s, then the summarizer condenses those bodies into ONE
+// grounding `confluence-summary` the RUNNER writes + hashes.
+describe('runCapabilityFetch — Confluence multi-hit summarizer flow (Step 3)', () => {
+  // An execFile that satisfies BOTH legs: Tavily (empty) and a real-ish
+  // confluence export that actually writes the page file so exportPageMarkdown
+  // succeeds and its body reaches the summarizer.
+  const exportingExecFile = (command, args) => {
+    if (command === 'node') return { status: 0, stdout: '## Sources\n\n', stderr: '' }
+    if (command === 'confluence' && args[0] === 'export') {
+      const destDir = args[args.indexOf('--dest') + 1]
+      const filename = args[args.indexOf('--file') + 1]
+      const pageId = args[1]
+      mkdirSync(destDir, { recursive: true })
+      writeFileSync(join(destDir, filename), `# Page ${pageId}\n\nExported body for page ${pageId}.\n`)
+      return { status: 0, stdout: '', stderr: '' }
+    }
+    throw new Error(`unexpected: ${command} ${args.join(' ')}`)
+  }
+
+  it('25 hits + a summarizer selecting 2 -> 2 audit confluence-candidate receipts + 1 grounding confluence-summary; the summary alone grounds the draft prompt', async () => {
+    const hits = Array.from({ length: 25 }, (_, i) => confluenceRow(`page-${i}`, `Title ${i}`, `Excerpt ${i}`))
+    const selectSeen = []
+    const summarizeSeen = []
+    const summarize = {
+      select: async ({ hits: seen }) => { selectSeen.push(seen.length); return { selectedIds: ['page-3', 'page-10'] } },
+      summarize: async ({ pages }) => {
+        summarizeSeen.push(pages.map((p) => p.id))
+        return { summaryMarkdown: `# History List subscription\n\nCondensed from ${pages.length} Confluence pages: ${pages.map((p) => p.id).join(', ')}.\n` }
+      },
+    }
+    const { manifest, fetchRoot } = await runCapabilityFetch({
+      reference: 'History List subscription', runDir: runDir(), featureId: 'BCIN-1', execFile: exportingExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+
+    // The summarizer SAW all 25 hits (no truncation) and got both selected bodies.
+    expect(selectSeen).toEqual([25])
+    expect(summarizeSeen).toEqual([['page-3', 'page-10']])
+
+    const candidates = manifest.attempts.filter((a) => a.tool === 'confluence-candidate')
+    expect(candidates).toHaveLength(2)
+    expect(candidates.every((a) => a.status === 'ok' && a.artifact)).toBe(true)
+
+    const summary = manifest.attempts.find((a) => a.tool === 'confluence-summary')
+    expect(summary.status).toBe('ok')
+    // The runner wrote the bytes and the hash matches the real on-disk file.
+    const onDisk = readFileSync(join(fetchRoot, summary.artifact))
+    expect(createHash('sha256').update(onDisk).digest('hex')).toBe(summary.artifact_sha256)
+    expect(onDisk.toString('utf8')).toContain('page-3, page-10')
+
+    // The search attempt resolved (ok) and forwarded the candidates for audit.
+    const searchAttempt = manifest.attempts.find((a) => a.tool === 'confluence-search')
+    expect(searchAttempt.status).toBe('ok')
+    expect(searchAttempt.candidate_page_ids).toHaveLength(25)
+
+    // Grounding: the summary alone makes the draft prompt renderable (audit
+    // candidates and the empty Tavily row are NOT grounding).
+    const rendered = await renderCapabilityDraftPrompt({
+      manifest, fetchRoot, slug: 'capability-matrix-history-list', decision: { feature_type: 'parity-port', legacy_reference: 'History List subscription' },
+    })
+    expect(rendered.ok).toBe(true)
+    expect(rendered.prompt).toContain(`receipt:${summary.attempt_id}#${summary.artifact_id}`)
+    expect(rendered.prompt).toContain('confluence-summary')
+  })
+
+  it('clamps a >10 selection to the ceiling: at most 10 candidate pages are exported', async () => {
+    const hits = Array.from({ length: 12 }, (_, i) => confluenceRow(`p${i}`, `T${i}`, `E${i}`))
+    const summarize = {
+      select: async () => ({ selectedIds: hits.map((h) => h.content.id) }), // ask for all 12
+      summarize: async ({ pages }) => ({ summaryMarkdown: `# S\n\n${pages.length} pages\n` }),
+    }
+    const { manifest } = await runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: exportingExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+    expect(manifest.attempts.filter((a) => a.tool === 'confluence-candidate')).toHaveLength(10)
+    expect(manifest.attempts.find((a) => a.tool === 'confluence-summary').status).toBe('ok')
+  })
+
+  it('a summarizer selecting nothing degrades to an audit-only ambiguous receipt (no candidates, no summary)', async () => {
+    const hits = [confluenceRow('a', 'A', 'ea'), confluenceRow('b', 'B', 'eb')]
+    const summarize = {
+      select: async () => ({ selectedIds: [] }),
+      summarize: async () => { throw new Error('must not be reached when nothing is selected') },
+    }
+    const { manifest } = await runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: exportingExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+    const searchAttempt = manifest.attempts.find((a) => a.tool === 'confluence-search')
+    expect(searchAttempt.status).toBe('ambiguous')
+    expect(manifest.attempts.some((a) => a.tool === 'confluence-candidate')).toBe(false)
+    expect(manifest.attempts.some((a) => a.tool === 'confluence-summary')).toBe(false)
   })
 })
 

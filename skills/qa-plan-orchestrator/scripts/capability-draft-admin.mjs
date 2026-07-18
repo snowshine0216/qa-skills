@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { readParityShard, removeCapabilityAssociationIfUnreferenced, resolveParityMapDir } from './lib/parityMapStore.mjs'
 import { getSkillRoot } from './lib/workflowState.mjs'
 import { isSafeCapabilitySlug } from './lib/featureTypeRouting.mjs'
+import { isCapabilityMatrixEntry } from '../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
 
 const fail = (code, detail) => ({ ok: false, code, detail })
 
@@ -24,13 +25,35 @@ function articlePathFor(knowledgeDir, slug) {
   return path
 }
 
+// Pure: parse a frontmatter block's `tags:` into an array — inline
+// (`tags: [a, b]`) or YAML-list form — so the shared capabilityMatrixGuard can
+// judge it the same way it judges a catalog entry.
+function parseFrontmatterTags(fm) {
+  const inline = String(fm).match(/^tags:\s*\[([^\]]*)\]/m)
+  if (inline) return inline[1].split(',').map((s) => s.trim()).filter(Boolean)
+  const list = []
+  const lines = String(fm).split('\n')
+  const start = lines.findIndex((l) => /^tags:\s*$/.test(l))
+  if (start >= 0) {
+    for (let i = start + 1; i < lines.length; i += 1) {
+      const m = lines[i].match(/^\s*-\s*(.+?)\s*$/)
+      if (!m) break
+      list.push(m[1])
+    }
+  }
+  return list
+}
+
 // Pure: does this article's OWN frontmatter identify it as the capability
-// article for `slug`? Reuses the same tag/source convention
-// capabilityDraftPersist.mjs validates on write — promote must not trust the
-// map's claim alone; the file itself must agree.
+// article for `slug`? Consults the shared capabilityMatrixGuard
+// (isCapabilityMatrixEntry) for the tag check — Step 6 (2026-07-18): the guard
+// exists to block a bad flip to `reviewed`, so the ONE sanctioned promote path
+// must consult the SAME gate that excludes capability articles from automated
+// promotion, rather than a private regex that could drift from it. `promote`
+// must not trust the map's claim alone; the file itself must agree.
 function articleIdentityMatches(articleText, slug) {
   const fm = String(articleText || '').split('---')[1] || ''
-  const hasTag = /^tags:\s*\[[^\]]*\bcapability-matrix\b[^\]]*\]/m.test(fm)
+  const hasTag = isCapabilityMatrixEntry({ tags: parseFrontmatterTags(fm) })
   const sourceMatch = fm.match(/^source:\s*(.+)$/m)
   const source = sourceMatch ? sourceMatch[1].trim() : ''
   return hasTag && /^legacy-capability-research\//.test(source) && source.includes(slug.replace(/^capability-matrix-/, ''))

@@ -10,11 +10,15 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/decisionContext.mjs'
 import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
 
-const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
+// Issue #365: resolve the module-under-test relative to THIS test file, not the
+// CWD — otherwise running from the skill dir doubled the path and every
+// subprocess silently exercised a nonexistent binary.
+const REFINE_BIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'refine.mjs')
 const FEATURE_ID = 'BCIN-9420'
 
 const BASELINE_PLAN = [

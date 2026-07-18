@@ -834,6 +834,25 @@ async function runPhase7(featureId, runDir, dryRun = false) {
     console.log(`PHASE_7_PARITY_MAP_PERSISTED: ${join(parityMapDir, `${featureId}.json`)}`)
   }
 
+  // Step 6 (plan 2026-07-18): the final-stage promote gate. If this run
+  // CONSUMED a draft capability article (pendingReview), surface it + the
+  // receipts it was grounded on for operator review, and promote draft->reviewed
+  // ONLY on explicit confirmation (FQPO_PROMOTE_CONSUMED_DRAFTS). Never
+  // auto-promotes; a no-op when no draft was consumed. Guarded so a promote
+  // failure can never fail finalization.
+  if (pendingReview) {
+    try {
+      const { finalizeConsumedDraftReview } = await import('./capabilityDraftReview.mjs')
+      const knowledgeDir = process.env.KNOWLEDGE_DIR || join(getSkillRoot(), '..', '..', 'knowledge')
+      await finalizeConsumedDraftReview({
+        pendingReview, featureId, runDir, knowledgeDir,
+        mapDir: resolveParityMapDir(process.env), env: process.env,
+      })
+    } catch (error) {
+      console.log(`CAPABILITY_DRAFT_REVIEW_HOOK_FAILED: ${error.message}`)
+    }
+  }
+
   // refine-evidence-manifest (spec §5 step 6) — hashes of context/ +
   // coverage_spine.json; --refine's own no-op comparison (isRefineNoop) is
   // wired at the --refine call site, not here (phase 7 only records this

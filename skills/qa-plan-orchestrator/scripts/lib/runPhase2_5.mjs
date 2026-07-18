@@ -16,7 +16,7 @@ import { resolveDecisionContext, capabilityStaleNotices } from './decisionContex
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
@@ -171,7 +171,8 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     throw new Error(
       `PHASE_2_5_INVALID_SPINE: CAPABILITY_PROVENANCE_INVALID — ${result.diagnostics.capabilityErrors
         .map((e) => `dimension "${e.dimensionId}" cites ${e.token} but ${e.reason}`).join('; ')}\n` +
-      `Expected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`,
+      `Expected at ${spinePath}; feature ${featureId}.\n` +
+      spineReresolveNextAction(spinePath),
     )
   }
   // Task 6 (2026-07-17 capability-evidence-acquisition plan, decision (a)):
@@ -272,9 +273,10 @@ async function dispatchCapabilityDraftResolver({ decisionContext, runDir, featur
   const slug = deriveCapabilitySlug(decisionContext.decision.legacy_reference)
   const rendered = await renderCapabilityDraftPrompt({ manifest, fetchRoot, slug, decision: decisionContext.decision })
   if (!rendered.ok) {
+    // #363: name the receipt diagnostics + a reachable action, not a hand-repair
+    // of machine-owned artifacts.
     throw new Error(
-      `PHASE_2_5_CAPABILITY_FETCH_${rendered.code}: feature ${featureId}; no groundable evidence excerpt fit the ` +
-      `prompt budget under ${fetchRoot} — repair the fetch manifest/artifacts, then re-run with --resume.`,
+      `PHASE_2_5_${rendered.code}: ${describeCapabilityFetchFailure(rendered, { featureId, fetchRoot, reentry: '--resume' })}`,
     )
   }
   const draftPath = join(runDir, 'context', `capability_matrix_draft_${featureId}.md`)
@@ -342,6 +344,22 @@ const REQUIRED_CONSUMPTION_NEXT_ACTION =
   'FQPO_FEATURE_TYPE (run.sh ... --feature-type "...capability_applicability=not-applicable") if the ' +
   'capability lane genuinely does not apply, or supply the missing capability evidence.'
 
+// #362 (plan 2026-07-18, Step 7): the followable remedy for the two
+// spine-INVALID halts below — capabilityErrors on fresh authoring (:170) and
+// enforceSpineValidation. Both fire ONLY once a spine EXISTS on disk, and
+// --resume routes an existing spine to grandfather/reuse — never a
+// re-dispatch (traced in the REQUIRED_CONSUMPTION note above) — so the old
+// "re-run with --resume after the resolver produces a corrected file" was
+// inert: it re-read the same invalid spine and re-threw forever (the exact
+// unreachable-NEXT_ACTION wedge shape). Deleting the spine forces the
+// `if (!spine)` branch (:80) to re-dispatch the resolver fresh — the one lever
+// that actually produces a corrected spine — mirroring MALFORMED_SPINE's
+// "delete or repair the file" remedy, which IS followable.
+const spineReresolveNextAction = (spinePath) =>
+  `NEXT_ACTION: delete ${spinePath} so the qa-spine-resolver re-dispatches and produces a corrected spine on the ` +
+  'next run. Re-running with --resume alone re-reads the same invalid spine (an existing spine is not re-resolved) ' +
+  'and re-throws this halt.'
+
 // Fix round 2, Finding 1 (evidence-drift wedge): a finalized v2 parity-port
 // plan whose capability evidence no longer resolves at re-entry (real
 // precedent: 8 XF article remaps in v0.15.32.2) with no unconfirmed[]
@@ -371,7 +389,11 @@ function enforceSpineValidation(diagnostics, { degradeV2, spinePath, featureId }
     for (const err of v2Errors) console.warn(`[phase2.5] V2_ERRORS_DEGRADED (finalized re-entry): ${err}`)
     return
   }
-  throw new Error(`PHASE_2_5_INVALID_SPINE: ${errors.join('; ')}\nExpected at ${spinePath}; feature ${featureId}; re-run with --resume after the resolver produces a corrected file.`)
+  throw new Error(
+    `PHASE_2_5_INVALID_SPINE: ${errors.join('; ')}\n` +
+    `Expected at ${spinePath}; feature ${featureId}.\n` +
+    spineReresolveNextAction(spinePath),
+  )
 }
 
 // I/O edge (Item 3.5): read the resolved capability article with a TYPED

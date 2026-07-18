@@ -27,7 +27,7 @@ vi.mock('../../../../lib/confluence/read-config.mjs', async (importOriginal) => 
 })
 import { resolveConfluenceReadConfig } from '../../../../lib/confluence/read-config.mjs'
 
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from '../lib/ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from '../lib/ensureCapabilityEvidence.mjs'
 import { deriveCapabilitySlug } from '../lib/capabilityFetchRunner.mjs'
 import { hashCapabilityReference, normalizeReference } from '../lib/featureTypeRouting.mjs'
 import { persistFeatureDecision, readParityShard } from '../lib/parityMapStore.mjs'
@@ -737,10 +737,44 @@ describe('renderCapabilityDraftPrompt', () => {
     expect(result.prompt).not.toContain('tavily excerpt') // discovery-only text never inlined as grounding
   })
 
-  it('returns CAPABILITY_FETCH_PROMPT_BUDGET_EXHAUSTED when no eligible (ok, grounding-tool) artifact exists at all', async () => {
+  // Step 5 / #363: when NO grounding-tool attempt ever succeeded, the failure
+  // is NOT a budget overflow — it is "every grounding leg failed". The result
+  // must carry the FAILED grounding attempts' real receipt diagnostics
+  // (reason/http_status) so the remedy can name a reachable action instead of
+  // "repair the machine-owned manifest by hand".
+  it('returns CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE (with the failed grounding receipts) when a grounding leg was attempted but failed — the BCIN-8194 #363 shape', async () => {
+    const manifest = writeManifestFixture({ attempts: [
+      { attempt_id: 'att-1', tool: 'confluence-search', argv: [], started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ambiguous', reason: 'ambiguous', http_status: null, query_or_url: REFERENCE, result_urls: [], candidate_page_ids: ['1', '2'], effective_url: null, artifact_id: null, artifact: null, artifact_sha256: null },
+      TAVILY_ATTEMPT(),
+      { attempt_id: 'att-4', tool: 'http-fetch', argv: ['native-fetch'], started_at: 't0', finished_at: 't1', exit_code: null, status: 'error', reason: 'CAPABILITY_FETCH_PRIVATE_ADDRESS', http_status: null, query_or_url: 'https://docs.example/x', result_urls: [], candidate_page_ids: [], effective_url: null, artifact_id: null, artifact: null, artifact_sha256: null },
+    ] })
+    const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE')
+    expect(result.failures).toEqual([
+      { tool: 'http-fetch', status: 'error', reason: 'CAPABILITY_FETCH_PRIVATE_ADDRESS', http_status: null, query_or_url: 'https://docs.example/x' },
+    ])
+  })
+
+  it('returns CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE with empty failures when NO grounding leg was ever attempted (tavily-only)', async () => {
     const manifest = writeManifestFixture({ attempts: [TAVILY_ATTEMPT()] })
     const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
-    expect(result).toEqual({ ok: false, code: 'CAPABILITY_FETCH_PROMPT_BUDGET_EXHAUSTED' })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE')
+    expect(result.failures).toEqual([])
+  })
+
+  it('describeCapabilityFetchFailure (#363) names the receipt reason/http_status + a reachable action, never "repair the manifest by hand"', async () => {
+    const manifest = writeManifestFixture({ attempts: [
+      TAVILY_ATTEMPT(),
+      { attempt_id: 'att-4', tool: 'http-fetch', argv: [], started_at: 't0', finished_at: 't1', exit_code: null, status: 'error', reason: 'CAPABILITY_FETCH_PRIVATE_ADDRESS', http_status: null, query_or_url: 'https://docs.example/x', result_urls: [], candidate_page_ids: [], effective_url: null, artifact_id: null, artifact: null, artifact_sha256: null },
+    ] })
+    const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
+    const body = describeCapabilityFetchFailure(result, { featureId: FEATURE_ID, fetchRoot: fetchRootFor(), reentry: '--resume' })
+    expect(body).toContain('CAPABILITY_FETCH_PRIVATE_ADDRESS') // the real receipt reason
+    expect(body).toContain('http-fetch')
+    expect(body).toContain('--resume')
+    expect(body).not.toMatch(/repair the fetch manifest\/artifacts/) // the old unactionable remedy is gone
   })
 
   it('caps a single artifact at 128 KiB, never cutting through a UTF-8 code point', async () => {

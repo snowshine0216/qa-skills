@@ -45,6 +45,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { runCapabilityFetch } from './lib/capabilityFetchRunner.mjs'
 import { resolveConfluenceReadConfig } from '../../../lib/confluence/read-config.mjs'
+import { loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { GROUNDING_TOOLS, isPathInside } from './lib/capabilityDraftPersistHelpers.mjs'
 
 export const CANARY_REFERENCE = 'Developer Report Editor sorting'
@@ -99,8 +100,12 @@ function hasGroundedArtifact(hashResults) {
   return hashResults.some((r) => r.ok && GROUNDING_TOOLS.has(r.tool))
 }
 
-function hasSuccessfulConfluenceExport(hashResults) {
-  return hashResults.some((r) => r.ok && r.tool === 'confluence-export')
+// Step 3 (plan 2026-07-18): a Confluence multi-hit now resolves to a
+// hash-verified `confluence-summary` grounding artifact, not only a single-hit
+// `confluence-export` — both count as "Confluence produced usable evidence".
+// (`hasGroundedArtifact` already recognizes both via GROUNDING_TOOLS.)
+function hasSuccessfulConfluenceEvidence(hashResults) {
+  return hashResults.some((r) => r.ok && (r.tool === 'confluence-export' || r.tool === 'confluence-summary'))
 }
 
 // I/O edge: the canary's whole run. Injectable
@@ -163,7 +168,7 @@ export async function runCanaryCapabilityFetch({
     return 1
   }
 
-  if (hasSuccessfulConfluenceExport(hashResults)) {
+  if (hasSuccessfulConfluenceEvidence(hashResults)) {
     console.log('CANARY_FULL')
     return 0
   }
@@ -195,7 +200,19 @@ function resolveCanaryConfluenceConfig(env) {
   }
 }
 
+// I/O edge: the canary's effective env, layering the main-worktree `.env`
+// UNDER process.env (env vars win). Issue #366: the canary used to read
+// process.env only, so in a linked worktree where the gitignored `.env` never
+// reached the shell it spurious-printed CANARY_SKIPPED. loadDotenv now resolves
+// `.env` from the main-worktree root (lib/env.mjs), so the key is found even
+// when the worktree shell never exported it. `load` is injectable so the merge
+// is proven offline (canaryCapabilityFetch.test.mjs) rather than only live.
+export function loadCanaryEnv({ processEnv = process.env, load = loadDotenv } = {}) {
+  return mergeConfig(processEnv, load())
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runCanaryCapabilityFetch({ confluenceConfig: resolveCanaryConfluenceConfig(process.env) })
+  const env = loadCanaryEnv()
+  runCanaryCapabilityFetch({ env, confluenceConfig: resolveCanaryConfluenceConfig(env) })
     .then((exitCode) => { process.exitCode = exitCode })
 }

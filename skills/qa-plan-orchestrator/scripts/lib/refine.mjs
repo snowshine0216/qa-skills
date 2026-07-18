@@ -18,7 +18,7 @@ import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './decisionContext.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
 import { CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
@@ -638,9 +638,10 @@ async function dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, 
   const slug = deriveCapabilitySlug(decisionContext.decision.legacy_reference)
   const rendered = await renderCapabilityDraftPrompt({ manifest, fetchRoot, slug, decision: decisionContext.decision })
   if (!rendered.ok) {
+    // #363: name the receipt diagnostics + a reachable action, not a hand-repair
+    // of machine-owned artifacts.
     throw new Error(
-      `REFINE_CAPABILITY_FETCH_${rendered.code}: feature ${featureId}; no groundable evidence excerpt fit the ` +
-      `prompt budget under ${fetchRoot} — repair the fetch manifest/artifacts, then re-run --refine.`,
+      `REFINE_${rendered.code}: ${describeCapabilityFetchFailure(rendered, { featureId, fetchRoot, reentry: '--refine' })}`,
     )
   }
   const draftPath = join(runDir, 'context', `capability_matrix_draft_${featureId}.md`)

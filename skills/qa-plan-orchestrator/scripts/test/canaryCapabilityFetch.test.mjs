@@ -20,7 +20,7 @@ vi.mock('../lib/capabilityFetchRunner.mjs', async (importOriginal) => {
 })
 
 import { runCapabilityFetch } from '../lib/capabilityFetchRunner.mjs'
-import { runCanaryCapabilityFetch, verifyManifestArtifactHashes, CANARY_REFERENCE } from '../canary-capability-fetch.mjs'
+import { runCanaryCapabilityFetch, verifyManifestArtifactHashes, loadCanaryEnv, CANARY_REFERENCE } from '../canary-capability-fetch.mjs'
 
 let logSpy
 let errorSpy
@@ -68,6 +68,32 @@ function confluenceSearchFetch(results, rest) {
     throw new Error(`unexpected fetch: ${url}`)
   }
 }
+
+// Issue #366: before the fix the canary read process.env directly, so in a
+// linked worktree where the gitignored .env is absent from the shell it
+// spurious-printed CANARY_SKIPPED. The main guard now layers loadDotenv() (which
+// resolves the MAIN-worktree .env) under process.env; loadCanaryEnv is that
+// merge, exported + injectable so it is proven offline here rather than only in
+// a live run.
+describe('loadCanaryEnv — .env is layered under process.env (#366)', () => {
+  it('finds TAVILY_API_KEY from the loaded .env when the shell env lacks it', () => {
+    const merged = loadCanaryEnv({ processEnv: {}, load: () => ({ TAVILY_API_KEY: 'from-dotenv' }) })
+    expect(merged.TAVILY_API_KEY).toBe('from-dotenv')
+  })
+
+  it('shell env wins over .env (env-vars-win merge)', () => {
+    const merged = loadCanaryEnv({
+      processEnv: { TAVILY_API_KEY: 'from-shell' },
+      load: () => ({ TAVILY_API_KEY: 'from-dotenv' }),
+    })
+    expect(merged.TAVILY_API_KEY).toBe('from-shell')
+  })
+
+  it('absent from BOTH → still absent, so the genuine exit-2 skip is preserved', () => {
+    const merged = loadCanaryEnv({ processEnv: {}, load: () => ({}) })
+    expect(merged.TAVILY_API_KEY).toBeUndefined()
+  })
+})
 
 describe('runCanaryCapabilityFetch — (a) missing TAVILY_API_KEY', () => {
   it('exits 2 with CANARY_SKIPPED before runCapabilityFetch (or any fake) is ever invoked', async () => {

@@ -28,23 +28,60 @@ export function classifyPageIdCandidates(ids) {
   return { status: 'ok', pageId: unique[0] }
 }
 
-// Pure: classifies STRUCTURED Confluence search rows ({id, title, excerpt} as
-// mapped by lib/confluence/read-client.mjs's mapSearchRow) via the shared
-// contract above.
+// Step 3 (plan 2026-07-18): classifies STRUCTURED Confluence search rows
+// ({id, title, excerpt} as mapped by lib/confluence/read-client.mjs's
+// mapSearchRow) into empty | single | ambiguous. This REPLACES the old
+// selectConfluencePageIdFromRows, whose `>1 = error` rule made a multi-hit a
+// hard failure. The operator's decision (2026-07-18) is that a multi-hit is a
+// SUCCESS path: `ambiguous` carries the FULL deduped {id,title,excerpt} hit
+// list so a summarizer can SELECT the related page(s) — up to K, clamped by
+// clampSelectedHitIds below — WITHOUT a second fetch (title/excerpt are already
+// in the `find` output).
 //
 // Rows, never raw CLI stdout, is the whole point. This lane previously
 // text-scanned `confluence search`'s stdout with a blind /\d{5,}/g regex.
 // Unlike `find`'s output, a search result carries a free-text EXCERPT, so a
 // single unique hit whose excerpt merely mentioned a build number
 // ("Supported since build 11060700...") yielded two "ids" and was refused as
-// ambiguous — defeating the exact case this adapter exists to serve. Reading
-// the id from its own structured field makes that class of bug impossible,
-// and removes any dependency on the unpinned confluence-cli's stdout format.
-export function selectConfluencePageIdFromRows(rows) {
-  const ids = (rows || [])
-    .map((row) => String(row?.id ?? '').trim())
-    .filter(Boolean)
-  return classifyPageIdCandidates(ids)
+// ambiguous. Reading the id from its own structured field makes that class of
+// bug impossible, and removes any dependency on the unpinned confluence-cli's
+// stdout format.
+export function classifyConfluenceFind(rows) {
+  const seen = new Set()
+  const hits = []
+  for (const row of rows || []) {
+    const id = String(row?.id ?? '').trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    hits.push({ id, title: row?.title ?? '', excerpt: row?.excerpt ?? '' })
+  }
+  if (hits.length === 0) return { status: 'empty', hits: [] }
+  if (hits.length === 1) return { status: 'single', hits, pageId: hits[0].id }
+  return { status: 'ambiguous', hits }
+}
+
+// Pure: the summarizer's typical selection is 1-3 pages; CONFLUENCE_SELECT_CEILING
+// is a hard COST guard (not a visibility cap — the summarizer already SAW every
+// hit's title/excerpt), so a runaway selection can never export/summarize more
+// than 10 bodies.
+export const CONFLUENCE_SELECT_CEILING = 10
+
+// Pure: normalize a summarizer's selected id list against the actual hit set —
+// drop ids that are not real hits, dedupe, and clamp to the ceiling. This is
+// the trust boundary on the (response-only) summarizer's selection: the runner
+// only ever exports pages the search actually returned.
+export function clampSelectedHitIds(selectedIds, hits, ceiling = CONFLUENCE_SELECT_CEILING) {
+  const valid = new Set((hits || []).map((h) => String(h?.id ?? '').trim()).filter(Boolean))
+  const seen = new Set()
+  const out = []
+  for (const raw of selectedIds || []) {
+    const id = String(raw ?? '').trim()
+    if (!id || !valid.has(id) || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+    if (out.length >= ceiling) break
+  }
+  return out
 }
 
 // Pure: CQL literals are double-quoted, so a reference containing a quote or

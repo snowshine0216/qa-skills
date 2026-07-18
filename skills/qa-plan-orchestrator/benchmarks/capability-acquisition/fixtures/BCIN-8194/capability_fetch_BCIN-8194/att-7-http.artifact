@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html xmlns:MadCap="http://www.madcapsoftware.com/Schemas/MadCap.xsd" lang="en-us" xml:lang="en-us" class="_Skins_MSTR_Generic_EN_New" data-mc-search-type="Stem" data-mc-help-system-file-name="index.xml" data-mc-path-to-help-system="../" data-mc-has-content-body="True" data-mc-toc-path="Manage Subscriptions" data-mc-conditions="MSTR_Guides.Webstation" data-mc-target-type="WebHelp2" data-mc-runtime-file-type="Topic;Default" data-mc-preload-images="false" data-mc-in-preview-mode="false">
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta charset="utf-8" />
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><title>Create History List Subscriptions</title>
+        <!--The div.header class below is set to display:none, until the JavaScript (header.js) loads. This is done to avoid the preloading of unstyled list items.-->
+        <div class="header" style="display:none;">
+            <ul id="header-ul">
+                <li id="navigation">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="rows" width="24px" height="100%">
+                        <path d="M21.5 6.5h-19c-.3 0-.7-.4-.7-.7V4.4c0-.4.4-.7.7-.7h19c.3 0 .7.3.7.7v1.4c0 .3-.4.7-.7.7zm0 6.8h-19c-.3 0-.7-.3-.7-.7v-1.3c0-.4.4-.7.7-.7h19c.3 0 .7.3.7.7v1.4c0 .3-.4.6-.7.6zm0 7h-19c-.3 0-.7-.3-.7-.7v-1.4c0-.3.4-.7.7-.7h19c.3 0 .7.4.7.7v1.4c0 .4-.4.7-.7.7z" />
+                    </svg>
+                </li>
+                <li id="logo-li"><a href="https://community.microstrategy.com/s/"><img id="logo" src="Resources/Images/strategy_logo.png" /></a>
+                </li>
+                <li title="MicroStrategy Community" id="community">COMMUNITY</li>
+                <li class="header-item" title="Home"><a href="https://community.microstrategy.com/s/">Home</a>
+                </li>
+                <li class="header-item" title="Gallery"><a href="https://community.microstrategy.com/s/gallery">Gallery</a>
+                </li>
+                <li class="header-item" title="Learning Center"><a href="https://community.strategy.com/video/tutorials">Tutorials</a>
+                </li>
+                <li class="header-item" title="Discussions"><a href="https://community.microstrategy.com/s/discussions">Discussions</a>
+                </li>
+                <li class="header-item" title="Downloads"><a href="https://community.microstrategy.com/s/products">Downloads</a>
+                </li>
+                <li class="header-item" title="Cases"><a href="https://support-cases.microstrategy.com/">Cases</a>
+                </li>
+                <li class="header-item" title="Activation Site"><a href="https://licensing.microstrategy.com/">Activation Site</a>
+                </li>
+                <li class="header-item" title="Announcements"><a href="https://community.strategy.com/topic/news-announcements">Announcements</a>
+                </li>
+                <li class="header-item" title="More" id="more"><a href="#">More</a>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="chevrondown">
+                        <path d="M22 8.2l-9.5 9.6c-.3.2-.7.2-1 0L2 8.2c-.2-.3-.2-.7 0-1l1-1c.3-.3.8-.3 1.1 0l7.4 7.5c.3.3.7.3 1 0l7.4-7.5c.3-.2.8-.2 1.1 0l1 1c.2.3.2.7 0 1z" />
+                    </svg>
+                </li>
+            </ul>
+            <ul class="overflow">
+            </ul>
+            <ul class="nav-header">
+                <li class="znav-item" title="Home"><a href="https://community.microstrategy.com/s/">Home</a>
+                </li>
+                <li class="znav-item" title="Gallery"><a href="https://community.microstrategy.com/s/gallery">Gallery</a>
+                </li>
+                <li class="znav-item" title="Learning Center"><a href="https://community.strategy.com/video/tutorials">Tutorials</a>
+                </li>
+                <li class="znav-item" title="Discussions"><a href="https://community.microstrategy.com/s/discussions">Discussions</a>
+                </li>
+                <li class="znav-item" title="Downloads"><a href="https://community.microstrategy.com/s/products">Downloads</a>
+                </li>
+                <li class="znav-item" title="Cases"><a href="https://support-cases.microstrategy.com/">Cases</a>
+                </li>
+                <li class="znav-item" title="Activation Site"><a href="https://licensing.microstrategy.com/">Activation Site</a>
+                </li>
+                <li class="znav-item" title="Announcements"><a href="https://community.strategy.com/topic/news-announcements">Announcements</a>
+                </li>
+            </ul>
+        </div>
+        <!-- Google Tag Manager -->
+        <!-- tabs for mobile/web iOS/Android etc. script -->
+        <link href="../Skins/Default/Stylesheets/Slideshow.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/TextEffects.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Topic.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Styles.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Tablet.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Mobile.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Default/Stylesheets/Components/Print.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/foundation.6.2.3.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Styles.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Tablet.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Mobile.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="../Skins/Fluid/Stylesheets/Print.css" rel="stylesheet" type="text/css" data-mc-generated="True" />
+        <link href="Resources/Stylesheets/EN_DocStyles.css" rel="stylesheet" type="text/css" />
+        <link href="Resources/fontawesome/css/all.css" rel="stylesheet" />
+        <style>/*&lt;meta /&gt;*/
+
+.button.select-language-button
+{
+	-pie-background: linear-gradient(#ffffff, #ececec);
+}
+
+.needs-pie
+{
+	behavior: url('../Resources/Scripts/PIE-no-motw.htc');
+}
+
+</style>
+        <script src="../Resources/Scripts/jquery.min.js" type="text/javascript">
+        </script>
+        <script src="../Resources/Scripts/purify.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/require.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/require.config.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/foundation.6.2.3_custom.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/plugins.min.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="../Resources/Scripts/MadCapAll.js" type="text/javascript" defer="defer">
+        </script>
+        <script src="Resources/js/header.js">
+        </script>
+        <script src="Resources/js/gtm.js">
+        </script>
+        <script src="Resources/js/new_tabs.js" type="application/javascript">
+        </script>
+        <script type="text/javascript" src="../Skins/Default/Scripts/Toolbar_NewLook_noPDF.js">
+        </script>
+    </head>
+    <body>
+        <div class="foundation-wrap off-canvas-wrapper">
+            <div class="off-canvas-wrapper-inner" data-off-canvas-wrapper="">
+                <aside class="off-canvas position-right" role="navigation" id="offCanvas" data-off-canvas="" data-position="right" data-mc-ignore="true">
+                    <ul class="off-canvas-accordion vertical menu off-canvas-list" data-accordion-menu="" data-mc-back-link="Back" data-mc-css-tree-node-expanded="is-accordion-submenu-parent" data-mc-css-tree-node-collapsed="is-accordion-submenu-parent" data-mc-css-sub-menu="vertical menu is-accordion-submenu nested" data-mc-include-indicator="False" data-mc-include-icon="False" data-mc-include-parent-link="True" data-mc-include-back="False" data-mc-defer-expand-event="True" data-mc-expand-event="click.zf.accordionMenu" data-mc-toc="True">
+                    </ul>
+                </aside>
+                <div class="off-canvas-content inner-wrap" data-off-canvas-content="">
+                    <div data-sticky-container="" class="title-bar-container">
+                        <nav class="title-bar tab-bar sticky" role="banner" data-sticky="" data-options="marginTop:0" style="width:100%" data-sticky-on="only screen and (max-width: 1279px)" data-mc-ignore="true"><a class="skip-to-content fluid-skip showOnFocus" href="#">Skip To Main Content</a>
+                            <div class="middle title-bar-section outer-row clearfix">
+                                <div class="menu-icon-container relative clearfix">
+                                    <div class="central-account-wrapper">
+                                        <div class="central-dropdown"><a class="central-account-drop"><span class="central-account-image"></span><span class="central-account-text">Account</span></a>
+                                            <div class="central-dropdown-content"><a class="MCCentralLink central-dropdown-content-settings">Settings</a>
+                                                <hr class="central-separator" /><a class="MCCentralLink central-dropdown-content-logout">Logout</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button class="menu-icon" aria-label="Show Navigation Panel" data-toggle="offCanvas"><span></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="title-bar-layout outer-row">
+                                <div class="logo-wrapper"><a class="logo" href="home_workstation.htm" alt="Logo"></a>
+                                </div>
+                                <div class="navigation-wrapper nocontent">
+                                    <ul class="navigation clearfix" role="navigation" data-mc-css-tree-node-has-children="has-children" data-mc-css-sub-menu="sub-menu" data-mc-expand-event="mouseenter" data-mc-top-nav-menu="True" data-mc-max-depth="3" data-mc-include-icon="False" data-mc-include-indicator="False" data-mc-include-children="True" data-mc-include-siblings="True" data-mc-include-parent="True" data-mc-toc="True">
+                                        <li class="placeholder" style="visibility:hidden"><a>placeholder</a>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="central-account-wrapper">
+                                    <div class="central-dropdown"><a class="central-account-drop"><span class="central-account-image"></span><span class="central-account-text">Account</span></a>
+                                        <div class="central-dropdown-content"><a class="MCCentralLink central-dropdown-content-settings">Settings</a>
+                                            <hr class="central-separator" /><a class="MCCentralLink central-dropdown-content-logout">Logout</a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="nav-search-wrapper">
+                                    <div class="nav-search row">
+                                        <form class="search" action="#">
+                                            <div class="search-bar search-bar-container needs-pie">
+                                                <input class="search-field needs-pie" type="search" aria-label="Search Field" placeholder="Search" />
+                                                <div class="search-filter-wrapper"><span class="invisible-label" id="search-filters-label">Filter: </span>
+                                                    <div class="search-filter" aria-haspopup="true" aria-controls="sf-content" aria-expanded="false" aria-label="Search Filter" title="All Files" role="button" tabindex="0">
+                                                    </div>
+                                                    <div class="search-filter-content" id="sf-content">
+                                                        <ul>
+                                                            <li>
+                                                                <button class="mc-dropdown-item" aria-labelledby="search-filters-label filterSelectorLabel-00001"><span id="filterSelectorLabel-00001">All Files</span>
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                                <div class="search-submit-wrapper" dir="ltr">
+                                                    <div class="search-submit" title="Search" role="button" tabindex="0"><span class="invisible-label">Submit Search</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </nav>
+                    </div>
+                    <div class="main-section">
+                        <div class="row outer-row sidenav-layout">
+                            <nav class="sidenav-wrapper">
+                                <div class="sidenav-container">
+                                    <ul class="off-canvas-accordion vertical menu sidenav" data-accordion-menu="" data-mc-css-tree-node-expanded="is-accordion-submenu-parent" data-mc-css-tree-node-collapsed="is-accordion-submenu-parent" data-mc-css-sub-menu="'vertical menu accordion-menu' is-accordion-submenu nested" data-mc-include-indicator="False" data-mc-include-icon="False" data-mc-include-parent-link="False" data-mc-include-back="False" data-mc-defer-expand-event="True" data-mc-expand-event="click.zf.accordionMenu" data-mc-toc="True" data-mc-side-nav-menu="True">
+                                        <li class="tree-node tree-node-preloaded"><a href="home_workstation.htm">Strategy Workstation</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="whatsnew_workstation.htm">What's New</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="About_MicroStrategy.htm">Introduction</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Installing_MicroStrategy.htm">Install Workstation<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="navigating_Workstation.htm">Navigate the Workstation Window<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="workstation_environments_main.htm">Manage Environments<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="preview_features.htm">Preview Features</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="Viewing_the_library.htm">View My Library</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="intro_applications.htm">Manage Projects<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="Intro_to_Dossiers.htm">Dashboard Authoring<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="document_authoring.htm">Document Authoring</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Introduction to HyperIntelligence<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Introduction to Reports<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Introduction to Datasets<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="view_schema.htm">View Schema Information<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="monitor_workstation.htm">Monitor Workstation<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="object_management.htm">Create and Manage Objects<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="workstation_manage_users_groups.htm">Manage Users and Groups<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="time_zone_based_reporting.htm">Time-Based Reporting<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="monitor_subscriptions.htm">Manage Subscriptions<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="true"><span class="submenu-toggle">&#160;</span></span></a>
+                                            <ul class="'vertical menu accordion-menu'">
+                                                <li class="tree-node tree-node-preloaded"><a href="create_subscriptions.htm">Create Email Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="cache_subscriptions.htm">Create Cache Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded tree-node-selected"><a href="#" class="selected">Create History List Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="ftp_subscriptions.htm">Create FTP Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_file_subscriptions.htm">Create File Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_mobile_subscriptions.htm">Create Mobile Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_onedrive_subscriptions.htm">Create OneDrive Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_sharepoint_subscriptions.htm">Create SharePoint Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_s3_subscriptions.htm">Create S3 Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_google_drive_subscriptions.htm">Create Google Drive Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_google_cloud_storage_subscriptions.htm">Create Google Cloud Storage Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Bursting Subscriptions<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="subscription_delivery_types.htm">View or Edit Subscription Delivery Types</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="subscription_delivery_device.htm">Manage Subscription Delivery Devices<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="create_dyn_address_list.htm">Create a Dynamic Address List</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="view_manage_library_subscriptions.htm">Manage Library Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="view_dependent_subscriptions.htm">View Dependent Subscriptions</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="subscription_template.htm">Manage Subscription Templates</a>
+                                                </li>
+                                                <li class="tree-node tree-node-preloaded"><a href="certificates.htm">Manage Certificates</a>
+                                                </li>
+                                            </ul>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="create_schedules.htm">Manage Schedules</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="manage_oauth_iam.htm">Manage Enterprise Security<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Strategy AI<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="#">Search<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="monitor_data_sources.htm">Manage Data Sources<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="intro_scripts.htm">Python within Workstation<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="licenses.htm">Manage License Compliance</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="custom_application.htm">Manage Applications<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="content_groups.htm">Manage Content Groups</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="migrations.htm">Manage Migrations<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="test_center.htm">Manage Tests<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="workflows.htm">Manage Workflows<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="project_documentation.htm">Manage Documentation</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="view_change_history.htm">View Change History<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded"><a href="workstation_legacy_features.htm">Workstation vs Legacy Tools Feature Parity</a>
+                                        </li>
+                                        <li class="tree-node tree-node-preloaded has-children is-accordion-submenu-parent"><a href="tenant_partitioning.htm">Tenant Partitioning<span class="submenu-toggle-container" role="button" tabindex="0" aria-expanded="false"><span class="submenu-toggle">&#160;</span></span></a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </nav>
+                            <div class="body-container">
+                                <div data-mc-content-body="True">
+                                    <div class="main-content">
+                                        <div class="row">
+                                            <div class="medium-9 columns">
+                                                <div class="buttons popup-container clearfix topicToolbarProxy _Skins_Toolbar_NewLook_noPDF mc-component nocontent" style="mc-topic-toolbar-items: SelectLanguage;">
+                                                    <div class="button-group-container-left">
+                                                        <button class="button needs-pie select-language-button" title="Change language">
+                                                            <div>
+                                                                <div role="img" class="button-icon-wrapper" aria-label="Change language">
+                                                                    <div class="button-icon"> </div>
+                                                                </div>
+                                                            </div>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="medium-3 columns">
+                                                <p id="version">&#160;</p>
+                                            </div>
+                                        </div>
+                                        <div role="main" id="mc-main-content">
+                                            <h1>Create History List Subscriptions</h1>
+                                            <p data-mc-conditions="MSTR_Guides.Workstation Only">Starting in Strategy One (May 2026), you can toggle on an option to only display schedules you own.</p>
+                                            <p data-mc-conditions="MSTR_Guides.Workstation Only">Starting in Strategy One (July 2025), you can create schedules in the subscription editor.</p>
+                                            <p>History list subscriptions  allow you to have dashboards, documents, and reports to be sent to your History List on a specific schedule. This subscription allows you to keep shortcuts and view the results of scheduled dashboards, documents, or reports and to  execute multiple dashboards simultaneously.</p>
+                                            <p>Dashboard, document, and report results do not remain in the History List indefinitely. The number of results that you can have in the History List and the length of time they remain there are defined by your <span class="mc-variable Company_ProductNames.CompanyName variable">Strategy</span> administrator.</p>
+                                            <p data-mc-conditions="MSTR_Guides.Workstation Only">Check out the video below to learn more!</p>
+                                            <script src="https://fast.wistia.com/embed/medias/hhk5lxjd5g.jsonp" async="async">
+                                            </script>
+                                            <script src="https://fast.wistia.com/assets/external/E-v1.js" async="async">
+                                            </script>
+                                            <div class="wistia_responsive_padding" style="padding:56.25% 0 0 0;position:relative;" data-mc-conditions="MSTR_Guides.Workstation Only">
+                                                <div class="wistia_responsive_wrapper" style="height:100%;left:0;position:absolute;top:0;width:100%;">
+                                                    <div class="wistia_embed wistia_async_hhk5lxjd5g videoFoam=true" style="height:100%;position:relative;width:100%">
+                                                        <div class="wistia_swatch" style="height:100%;left:0;opacity:0;overflow:hidden;position:absolute;top:0;transition:opacity 200ms;width:100%;">
+                                                            <img src="https://fast.wistia.com/embed/medias/hhk5lxjd5g/swatch" style="filter: blur(5px);height: 100%;object-fit: contain;width: 100%;" alt="" aria-hidden="true" onload="this.parentNode.style.opacity=1;" />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <ol>
+                                                <li value="1" data-mc-conditions="MSTR_Guides.Workstation Only">
+                                                    <p>Open the <a href="navigating_Workstation.htm">Workstation window</a> with the Navigation pane in smart mode.</p>
+                                                </li>
+                                                <li value="2" data-mc-conditions="MSTR_Guides.Workstation Only">
+                                                    <p>In the Navigation pane, inside the <b>Administration</b> group, click <img src="Resources/Images/plus_icon__workstation.png" style="width: 25px;"></img>, next to <b>Subscriptions</b>.</p>
+                                                </li>
+                                                <li value="3" data-mc-conditions="MSTR_Guides.Workstation Only">
+                                                    <p>Choose an environment and project, then click <b>Select</b>.</p>
+                                                </li>
+                                                <li value="4">
+                                                    <p>In <b>Name</b>, enter a descriptive name for the subscription.</p>
+                                                </li>
+                                                <li value="5">
+                                                    <p>From the <b>Type</b> drop-down, choose <b>History&#160;List</b>. </p>
+                                                    <p>
+                                                        <img src="Resources/Images/new_subscription_history_list.png" />
+                                                    </p>
+                                                </li>
+                                                <li value="6">
+                                                    <p>To add content to the subscription, click <img src="Resources/Images/plus.png"></img> in the Content pane.</p>
+                                                </li>
+                                                <li value="7">
+                                                    <p>
+                                                        <MadCap:conditionalText data-mc-conditions="MSTR_Guides.Workstation Only">Starting in Strategy One (July 2025), expand</MadCap:conditionalText> the <b>Schedule</b> drop-down list and choose an existing schedule or click <b>Add New Schedule</b>. For information on creating schedules, see <a href="create_schedules.htm" class="MCXref xref">Create and Edit Schedules</a>.</p>
+                                                    <p data-mc-conditions="MSTR_Guides.Workstation Only">Prior to Strategy One (July 2025), choose from time-based schedule objects or event-based triggers and choose a schedule to control how often the subscription occurs. For information on creating schedules, see <a href="create_schedules.htm" class="MCXref xref">Create and Edit Schedules</a>.</p>
+                                                    <p class="Note">To only view schedules you own, toggle on <b>Show my schedules only</b>.</p>
+                                                </li>
+                                                <li value="8">
+                                                    <p>Once the schedule is set, you can optionally specify the date when the subscription should stop by selecting the date in <b>Expire on</b> or <b>Stop After</b> and choose a <b>Timezone</b>, if available.</p>
+                                                </li>
+                                                <li value="9">
+                                                    <p>In the <b>Users or Groups</b> section, add the users or set of users to receive the subscription.</p>
+                                                </li>
+                                                <li value="10">
+                                                    <p>To overwrite the older version of the schedule, select <b>The new scheduled report will overwrite its older version</b>. </p>
+                                                </li>
+                                                <li value="11">
+                                                    <p>To send a notification when the subscription executes and the history list is updated, select <b>Send notification to user’s email</b>.</p>
+                                                </li>
+                                                <li value="12">
+                                                    <p>You can choose to <b>Run the subscription immediately after saving</b>.</p>
+                                                </li>
+                                                <li value="13">
+                                                    <p>Click <b>Save</b>.</p>
+                                                </li>
+                                            </ol>
+                                        </div>
+                                        <!-- <MadCap:topicToolbarProxy style="mc-topic-toolbar-items: ;" data-mc-skin="/Project/Skins/TopicToolbar_next.flskn" /> -->
+                                        <div id="clearfix">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div><a data-close="true"></a>
+                </div>
+            </div>
+        </div>
+    </body>
+    <footer data-sticky-container="">
+        <div data-options="marginBottom:0;" style="width:100%">
+            <div id="feedback-survey" class="english" style="display: none;"><span class="question">Did you find this helpful?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+                    Yes
+                </div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Great!</p>
+                        <p>Thanks for taking the time to give us some feedback.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+                    No
+                </div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Sorry about that</p>
+                        <p>Why wasn't this helpful? (check all that apply)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">I couldn't find what I was looking for.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">The instructions are confusing or unclear.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">The instructions didn't work.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p><b>Thanks for your feedback</b>.</p>
+                                <p>Want to tell us more? Send us an email to leave your feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Email us</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="german" style="display: none;"><span class="question">Waren Ihnen die Informationen hilfreich?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Ja
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Großartig!</p>
+                        <p>Vielen Dank, das Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Nein
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Das tut uns leid!</p>
+                        <p>Warum waren diese Informationen nicht hilfreich? (Zutreffendes bitte auswählen)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Ich konnte nicht finden, wonach ich gesucht habe</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Anweisungen waren verwirrend oder unklar</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Anweisungen haben nicht zum Ziel geführt</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Vielen Dank für Ihre Antworten.</p>
+                                <p>möchten Sie uns noch etwas mitteilen? Senden Sie uns eine E-Mail mit Ihrem Feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">E-Mail an uns senden</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="french" style="display: none;"><span class="question">Ces informations vous ont-elles été utiles ?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Oui
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Superbe !</p>
+                        <p>Merci de nous avoir accordé un peu de votre temps.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Non
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Nous en sommes désolés</p>
+                        <p>Pourquoi ne vous ont-elles pas été utiles ? (cochez tous les choix applicables)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Je n’ai pas trouvé ce que je recherchais</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Instructions confuses ou obscures</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Les instructions ne fonctionnaient pas</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Merci de vos commentaires.</p>
+                                <p>Vous voulez nous en dire plus ? Envoyez-nous un e-mail pour nous laisser vos commentaires.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envoyez-nous un e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="italian" style="display: none;"><span class="question">Questo contenuto ti è stato utile?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sì
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Perfetto!</p>
+                        <p>Grazie per avere dedicato del tempo per fornirci un tuo commento.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						No
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Siamo spiacenti</p>
+                        <p>Perché non è stato utile? (selezionare tutte le risposte adeguate)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Non ho trovato quello che stavo cercando</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Le istruzioni erano confuse o poco chiare</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Le istruzioni non hanno dato il risultato previsto</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Grazie per il feedback.</p>
+                                <p>Vuoi inviarci un commento? Inviaci un’e-mail o lasciaci un commento.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Inviaci un’e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="spanish" style="display: none;"><span class="question">¿Le ha resultado útil?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sí
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>¡Genial!</p>
+                        <p>Gracias por dedicar su tiempo a proporcionarnos sus comentarios.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						No
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Lo sentimos</p>
+                        <p>¿Por qué no ha sido útil? (Marque todos los que correspondan)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">No he encontrado lo que buscaba</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Las instrucciones eran confusas o no eran claras.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">Las instrucciones no funcionaban.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Gracias por sus comentarios.</p>
+                                <p>¿Desea informarnos de más cosas? Envíenos un correo electrónico para dejar sus comentarios.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envíenos un correo electrónico</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="portuguese" style="display: none;"><span class="question">Você achou isso útil?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						Sim
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>Ótimo!</p>
+                        <p>Obrigado por aproveitar o tempo para nos dar alguns comentários.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						Não
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>Desculpe por isso</p>
+                        <p>Por que isso não foi útil? (marque todas as que se aplicam)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">Não consegui encontrar o que estava procurando</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">Instruções confusas ou não claras.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">As instruções não funcionaram.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Obrigado pelos seus comentários.</p>
+                                <p>Quer nos contar mais? Envie-nos um e-mail para deixar seus comentários.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Envie-nos um e-mail</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="japanese" style="display: none;"><span class="question">役に立ちましたか?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						はい
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>ありがとうございます。</p>
+                        <p>お時間を割いてご意見をお寄せいただき誠にありがとうございます。</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						いいえ
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>それは残念です</p>
+                        <p>役に立たなかった理由は何ですか? (該当するものをすべてチェックしてください)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">目的の情報を見つけられなかった</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">手順がややこしいまたは不明確</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">手順が間違っていた</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">ご意見をいただき誠にありがとうございます。</p>
+                                <p>もっと詳しくお聞かせいただけますか? メールでご意見をお聞かせください。</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">メール</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="korean" style="display: none;"><span class="question">도움이 되었습니까?</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile fa-2x feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						예
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>수고하셨습니다.</p>
+                        <p>피드백을 위해 시간 내 주셔서 감사합니다.</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-2x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						아니오
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>죄송합니다.</p>
+                        <p>도움이 되지 않은 이유는 무엇입니까? (해당되는 모든 사항 선택)</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">찾는 내용이 없습니다.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">지침이 혼동되거나 불분명합니다.</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">지침이 효과가 없습니다.</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">Thanks for your feedback.</p>
+                                <p>Want to tell us more? Send us an email to leave your feedback.</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">Email us</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="feedback-survey" class="chinese" style="display: none;"><span class="question">您觉得这篇文章有用吗？</span>
+                <div id="feedback-yes" class="feedback-option yes">
+                    <div class="feedback-option-button"><i class="far fa-smile feedback-yes" aria-hidden="true" title="Yes, this article was helpful." alt="Yes, this article was helpful." data-eventCategory="Feedback" data-eventLabel="yes"></i>
+						是
+					</div>
+                    <div class="feedback-dialog yes"><span class="close">x</span>
+                        <p>好极了！</p>
+                        <p>感谢您抽出时间给我们提供一些反馈。</p>
+                    </div>
+                </div>
+                <div id="feedback-no" class="feedback-option no">
+                    <div class="feedback-option-button"><i class="far fa-frown fa-1x feedback-no" title="No, this article wasn't helpful." alt="No, this article wasn't helpful."></i>
+						否
+					</div>
+                    <div class="feedback-dialog"><span class="close">x</span>
+                        <p>我们对此感到抱歉</p>
+                        <p>为什么您觉得没什么用？ （选中所有适用项）</p><span class="divider"></span>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option1" value="Couldn't find what I was looking for" data-analytics-label="Could not find" data-eventCategory="Feedback" data-eventLabel="No-Couldn't Find" />
+                            <label for="option1">无法找到我需要的内容</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option2" value="Instructions confusing or unclear" data-analytics-label="Confusing or unclear" data-eventCategory="Feedback" data-eventLabel="No-Confusing/Unclear" />
+                            <label for="option2">说明含混或者不明确</label>
+                        </div>
+                        <div class="check-option">
+                            <input type="checkbox" class="option no" id="option3" value="Instructions didn't work" data-analytics-label="Did not work" data-eventCategory="Feedback" data-eventLabel="No-Didn't Work" />
+                            <label for="option3">说明没有用</label>
+                        </div>
+                        <div class="thank-you-message">
+                            <div class="text">
+                                <p style="font-weight: bold;">感谢您的反馈。</p>
+                                <p>希望告诉我们更多信息吗？ 请发送电子邮件给我们，留下您的反馈。</p>
+                            </div><a class="feedback-button" href="mailto:documentationfeedback@microstrategy.com?subject=Feedback" id="feedbackEmailLink">给我们发送电子邮件</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!--Feedback Script-->
+            <script src="Resources/js/feedback_redo.js" type="application/javascript">
+            </script>
+            <div id="page-footer">
+                <div class="row align-justify">
+                    <nav id="footer-navigation" role="navigation">
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-red">
+                                <li class="menu-label">Products</li>
+                                <li class="menu-item"><a href="https://www2.strategy.com/producthelp/Current/Readme/en-us/content/whats_new.htm">What's New</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.strategy.com/producthelp/Current/Library/index.htm">Library</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.strategy.com/producthelp/Current/Workstation/WebHelp/Lang_1033/index.htm">Workstation</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.strategy.com/producthelp/Current/Mosaic/en-us/Content/home_mosaic.htm">Mosaic</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-blue">
+                                <li class="menu-label">Interact</li>
+                                <li class="menu-item"><a href="mailto:documentationfeedback@microstrategy.com">Documentation Feedback</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.strategy.com/software/events">Events</a>
+                                </li>
+                                <li class="menu-item"><a href="https://community.strategy.com/">Community</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-orange">
+                                <li class="menu-label">Resources</li>
+                                <li class="menu-item"><a href="https://community.strategy.com/video/tutorials">Tutorial Videos</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www2.microstrategy.com/producthelp/Current/Readme/en-us/content/certified_configurations.htm">Platform Certifications</a>
+                                </li>
+                                <li class="menu-item"><a href="https://community.strategy.com/gallery">Solutions Gallery</a>
+                                </li>
+                                <li class="menu-item"><a href="https://community.strategy.com/">Technical Support</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="columns medium-3">
+                            <ul class="menu vertical compact component-navy-blue">
+                                <li class="menu-label">Company</li>
+                                <li class="menu-item"><a href="https://www.strategy.com/investor-relations">Investor Relations</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.strategy.com/careers">Careers</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.strategy.com/software/company/contact-us">Contact Strategy</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </nav>
+                </div>
+                <div id="legal-row" class="row">
+                    <div id="copyright-column" class="columns small-12 medium-6">
+                        <p id="copyright">Copyright © <span class="mc-variable MSTR_Default_Variables.CurrentYear variable">2026</span> MicroStrategy Incorporated. All Rights Reserved.</p>
+                    </div>
+                    <div id="legal-links" class="columns small-12 medium-5 medium-offset-1">
+                        <nav role="navigation">
+                            <ul class="menu">
+                                <li class="menu-item"><a href="https://www.strategy.com/en/legal">Legal Policies |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.strategy.com/en/legal/privacy-policy">Privacy Policy |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://www.strategy.com/en/legal/terms-of-use">Terms of Use |</a>
+                                </li>
+                                <li class="menu-item"><a href="https://secure.ethicspoint.com/domain/media/en/gui/18986/index.html" target="_blank">Ethics Line</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+</html>

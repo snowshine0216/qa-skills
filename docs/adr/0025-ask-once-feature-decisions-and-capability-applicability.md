@@ -448,3 +448,61 @@ pre-existing, correct wording, unchanged when `mode` is omitted).
 HTTP allowlist, the `FQPO_ENABLE_CAPABILITY_FETCH` default/predicate, or anything keyed on
 `feature_type` rather than `capability_applicability` (§2). `associateCapabilityArticle` remains the
 sole association writer; nothing here auto-binds or fabricates a `capability_reference_hash`.
+
+## Amendment (2026-07-18, `docs/2026-07-18-capability-fetch-reach-fixes/plan.md`) — blocker #4 RESOLVED: the fetch lane now grounds; §4's origin/private-address anchor deliberately disabled by default for this operator lane (risk accepted, flag-gated)
+
+The 2026-07-17 close-out amendment above recorded blocker #4 as OPEN and stated the SSRF
+private-address guard "is not a bug and must not be weakened." **The operator has since decided
+otherwise (2026-07-18, via AskUserQuestion), and this amendment records that reversal as a
+deliberate, risk-accepted change** — the two amendments must be read together.
+
+**What changed (Steps 1–5 of the 2026-07-18 plan):**
+
+- **§4's origin/private-address anchor is now flag-gated and default-permissive for this lane.**
+  `FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS` (default **on**; off-synonyms `0|false|no|off|n|''`
+  restore strict) bypasses the origin allowlist **and** the private-address rejection in
+  `runHttpAdapters`. The reason the 2026-07-17 amendment named as unfixable-by-code — the product
+  docs host resolving to a private `10.13.65.105` under corporate split-horizon DNS — is exactly
+  what this unlocks: a permissive fetch of that host now succeeds. Every OTHER SSRF cap stays
+  enforced regardless of the flag: https-only, no URL credentials, no non-standard ports, no
+  IP-literal hosts, the per-hop redirect budget, the byte cap, and the content-type allowlist.
+  **Residual risk accepted:** on a permissive run the lane will fetch any https host a
+  Tavily/Confluence result points at, including private-resolving ones — acceptable because (a)
+  the lane only runs for a `required` decision an operator opted into, (b) the fetched bytes are
+  UNTRUSTED DATA the tool-less draft agent cannot execute (§4's "no forger in reach" is unchanged),
+  and (c) the off-switch restores the strict posture in one env var.
+
+- **#364 (redirect-scope) fixed for strict mode.** The per-hop guard previously confined redirects
+  to `[hostOrigin]`, so an allowlisted→allowlisted redirect across the microstrategy.com→strategy.com
+  rebrand was refused. Strict mode now passes the configured domain **suffixes** to the guard
+  (`allowOriginSuffixes`), so such a redirect is followed. Permissive mode moots this (no origin
+  check at all).
+
+- **Confluence multi-hit is a grounding SUCCESS path (§3 contract evolved).** `>1` hit is no longer
+  a hard `error`. `classifyConfluenceFind` returns `ambiguous` carrying the full `{id,title,excerpt}`
+  hit list; an injected `summarize` seam selects up to K (1–3, ceiling 10), the runner exports the
+  picks as audit-only `confluence-candidate`s and writes ONE `confluence-summary` — a NEW grounding
+  tool (`GROUNDING_TOOLS`), authored by a zero-tool response-only agent, **written and hashed by the
+  runner** (the ADR 0025 §4 trust anchor is preserved: bytes are written by the runner, never the
+  agent). With no summarizer wired, a multi-hit degrades to an audit-only `ambiguous` receipt — still
+  a strict improvement over the old hard error.
+
+- **#362/#363 remedy fixes.** The two spine-`INVALID` halts and the prompt-render failure now name
+  reachable actions (delete the spine to re-dispatch; fix the named reachability failure from the
+  receipt `reason`/`http_status`) instead of "repair the machine-owned manifest by hand." A new typed
+  `CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE` failure distinguishes "every grounding leg failed" from a
+  genuine prompt-budget overflow.
+
+**Verified live (2026-07-18).** A real fetch for `MicroStrategy Web History List subscription` under
+the permissive default grounded multiple `www2.strategy.com/producthelp/.../history_list_subscription.htm`
+docs (200, `text/html`, hash-verified) — the exact host the 2026-07-17 canary refused. That grounded
+generation is captured, curated, and committed as the `eval:capability-acquisition` fixture
+(`benchmarks/capability-acquisition/fixtures/BCIN-8194/`); the eval replays it fully offline and
+asserts a grounded article. **Blocker #4 is resolved for BCIN-8194.**
+
+**What this amendment does NOT change:** §4's "no forger in reach" trust model (still no receipt
+signing; the draft agent is still tool-less), §2's `capability_applicability`-keyed gate, the
+`FQPO_ENABLE_CAPABILITY_FETCH` default/predicate (already default-on since 2026-07-17 Task 4), or the
+required-consumption exit-6 gate. The live summarizer *dispatch* (production Agent spawn) is deferred:
+the repo has no synchronous agent call, and permissive HTTP already grounds BCIN-8194, so the
+summarizer is a second grounding path whose live wiring is not the exit-gate dependency.

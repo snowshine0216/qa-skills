@@ -30,7 +30,7 @@
 //      independently resolve and contain-check an artifact path without
 //      trusting a caller-supplied absolute path, the encoding has to be
 //      self-sufficient from `fetchRoot` alone.
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
@@ -38,7 +38,8 @@ import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { exportPageMarkdown, searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
 import { fetchAllowlistedArtifact } from './capabilityHttpFetch.mjs'
 import {
-  selectConfluencePageIdFromRows,
+  classifyConfluenceFind,
+  clampSelectedHitIds,
   buildCapabilitySearchCql,
   parseTavilyResultUrls,
   dedupeSortUrls,
@@ -68,6 +69,22 @@ const HTTP_MAX_BYTES_PER_ARTIFACT = 5_242_880
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
 const defaultClock = () => new Date().toISOString()
+
+// Pure: the default-permissive origin/private posture for this operator lane
+// (Step 2, plan 2026-07-18; ADR 0025 §4). ON by default — the operator chose
+// to remove the origin allowlist + private-address SSRF guard for their own
+// network (corporate split-horizon DNS resolves public docs hosts to RFC1918
+// addresses, the BCIN-8194 #363 failure). An operator restores the strict
+// guard by setting FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS to an explicit
+// off-synonym (0 | false | no | off | n | "", trimmed/case-insensitive). Any
+// other value stays permissive: the lane's purpose is reachability, so an
+// ambiguous flag never silently re-narrows it.
+const ALLOW_ALL_ORIGINS_OFF = new Set(['0', 'false', 'no', 'off', 'n', ''])
+export function resolveAllowAllOrigins(env = {}) {
+  const raw = env?.FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS
+  if (raw === undefined || raw === null) return true
+  return !ALLOW_ALL_ORIGINS_OFF.has(String(raw).trim().toLowerCase())
+}
 
 // Revision 6: collision-safe, deterministic slug — normalized name capped at
 // 40 chars + 8-hex content hash of the FULL normalized reference, so distinct
@@ -198,8 +215,44 @@ function classifyExportFailure(error) {
 // ambiguous rows — `status` carries that verdict), and null means "no call
 // completed at all" (no config, transport/API failure). There is no process,
 // so these are the honest analogues rather than invented process codes.
+// I/O edge: export ONE Confluence page to `fetchRoot` and return a shaped
+// attempt PLUS the exported body text (for the summarizer). `tool` distinguishes
+// the single-hit grounding export ('confluence-export') from an ambiguous-hit
+// AUDIT candidate ('confluence-candidate') — same bytes on disk, different
+// grounding eligibility (only confluence-export/confluence-summary ground).
+async function exportConfluencePage({ pageId, tool, execFile, confluenceBin, fetchRoot, timeoutMs, now, nextAttemptId }) {
+  const attemptId = nextAttemptId()
+  const filename = `${attemptId}-confluence-${pageId}.page.md`
+  const outputPath = join(fetchRoot, filename)
+  const exportArgv = [confluenceBin, 'export', String(pageId), '--dest', fetchRoot, '--file', filename, '--skip-attachments']
+  const started = now()
+  try {
+    const result = await exportPageMarkdown({ pageId, outputPath, spawnSyncFn: execFile, confluenceBin, timeoutMs })
+    const finished = now()
+    let body = null
+    try { body = await readFile(result.outputPath, 'utf8') } catch { body = null }
+    return {
+      attempt: makeAttempt({
+        attempt_id: attemptId, tool, argv: exportArgv, started_at: started, finished_at: finished,
+        exit_code: 0, status: 'ok', query_or_url: String(pageId),
+        artifact_id: attemptId, artifact: artifactRelativePath(fetchRoot, result.outputPath), artifact_sha256: result.sha256,
+      }),
+      title: result.title, body,
+    }
+  } catch (error) {
+    const finished = now()
+    return {
+      attempt: makeAttempt({
+        attempt_id: attemptId, tool, argv: exportArgv, started_at: started, finished_at: finished,
+        exit_code: null, status: 'error', reason: classifyExportFailure(error), query_or_url: String(pageId),
+      }),
+      title: null, body: null,
+    }
+  }
+}
+
 async function runConfluenceAdapter({
-  reference, execFile, confluenceBin, confluenceConfig, searchPages, fetchImpl,
+  reference, execFile, confluenceBin, confluenceConfig, searchPages, fetchImpl, summarize,
   fetchRoot, timeoutMs, now, nextAttemptId,
 }) {
   const cql = buildCapabilitySearchCql(reference)
@@ -208,64 +261,83 @@ async function runConfluenceAdapter({
   const search = await searchConfluenceRows({ searchPages, config: confluenceConfig, cql, fetchImpl, timeoutMs })
   const finishedSearch = now()
   const searchAttemptId = nextAttemptId()
-
-  if (!search.ok) {
-    return [makeAttempt({
-      attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
-      started_at: startedSearch, finished_at: finishedSearch, exit_code: null, status: 'error',
-      reason: search.reason, http_status: search.httpStatus,
-      query_or_url: reference,
-    })]
-  }
-
-  const selection = selectConfluencePageIdFromRows(search.rows)
-  if (selection.status !== 'ok') {
-    // `empty` carries no reason (nothing failed — the wiki simply has no such
-    // page). `ambiguous` forwards the candidates the classifier already
-    // computed, so the receipt tells an operator which pages to disambiguate
-    // between instead of leaving them to re-run the search by hand.
-    return [makeAttempt({
-      attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
-      started_at: startedSearch, finished_at: finishedSearch, exit_code: 0, status: selection.status,
-      reason: selection.reason ?? null, candidate_page_ids: selection.ids ?? [],
-      query_or_url: reference,
-    })]
-  }
-
-  const searchAttempt = makeAttempt({
+  const mkSearch = ({ status, reason = null, candidateIds = [] }) => makeAttempt({
     attempt_id: searchAttemptId, tool: 'confluence-search', argv: searchArgv,
-    started_at: startedSearch, finished_at: finishedSearch, exit_code: 0, status: 'ok',
-    query_or_url: reference,
+    started_at: startedSearch, finished_at: finishedSearch,
+    exit_code: search.ok ? 0 : null, status, reason, http_status: search.httpStatus ?? null,
+    candidate_page_ids: candidateIds, query_or_url: reference,
   })
 
-  const { pageId } = selection
-  const exportAttemptId = nextAttemptId()
-  const filename = `${exportAttemptId}-confluence-${pageId}.page.md`
-  const outputPath = join(fetchRoot, filename)
-  const exportArgv = [confluenceBin, 'export', String(pageId), '--dest', fetchRoot, '--file', filename, '--skip-attachments']
-  const startedExport = now()
-  try {
-    const result = await exportPageMarkdown({
-      pageId, outputPath, spawnSyncFn: execFile, confluenceBin, timeoutMs,
+  if (!search.ok) return [mkSearch({ status: 'error', reason: search.reason })]
+
+  const find = classifyConfluenceFind(search.rows)
+
+  // `empty` carries no reason — the wiki simply has no such page.
+  if (find.status === 'empty') return [mkSearch({ status: 'empty' })]
+
+  // Single hit: export it as the grounding artifact (unchanged pre-Step-3 path).
+  if (find.status === 'single') {
+    const exportResult = await exportConfluencePage({
+      pageId: find.pageId, tool: 'confluence-export', execFile, confluenceBin, fetchRoot, timeoutMs, now, nextAttemptId,
     })
-    const finishedExport = now()
-    return [searchAttempt, makeAttempt({
-      attempt_id: exportAttemptId, tool: 'confluence-export', argv: exportArgv,
-      started_at: startedExport, finished_at: finishedExport, exit_code: 0, status: 'ok',
-      query_or_url: String(pageId),
-      artifact_id: exportAttemptId,
-      artifact: artifactRelativePath(fetchRoot, result.outputPath),
-      artifact_sha256: result.sha256,
-    })]
-  } catch (error) {
-    const finishedExport = now()
-    return [searchAttempt, makeAttempt({
-      attempt_id: exportAttemptId, tool: 'confluence-export', argv: exportArgv,
-      started_at: startedExport, finished_at: finishedExport, exit_code: null, status: 'error',
-      reason: classifyExportFailure(error),
-      query_or_url: String(pageId),
-    })]
+    return [mkSearch({ status: 'ok' }), exportResult.attempt]
   }
+
+  // Ambiguous (>1 hits). Step 3 (plan 2026-07-18): NO LONGER an error. If a
+  // summarizer is wired it SELECTS up to K related pages (it already saw every
+  // hit's title/excerpt), the runner exports only the picks as audit-only
+  // `confluence-candidate`s, then the summarizer condenses those bodies into ONE
+  // grounding `confluence-summary` the RUNNER writes + hashes. With no summarizer
+  // wired it degrades to an audit-only `ambiguous` receipt carrying the
+  // candidates — better than the old hard error, and resolvable by a later run.
+  const candidateIds = find.hits.map((h) => h.id)
+  if (!summarize) return [mkSearch({ status: 'ambiguous', reason: 'ambiguous', candidateIds })]
+
+  let selectedIds = []
+  try {
+    const selection = await summarize.select({ reference, hits: find.hits })
+    selectedIds = clampSelectedHitIds(selection?.selectedIds, find.hits)
+  } catch { selectedIds = [] }
+  if (selectedIds.length === 0) return [mkSearch({ status: 'ambiguous', reason: 'ambiguous', candidateIds })]
+
+  const candidateAttempts = []
+  const pages = []
+  for (const pageId of selectedIds) {
+    const exportResult = await exportConfluencePage({
+      pageId, tool: 'confluence-candidate', execFile, confluenceBin, fetchRoot, timeoutMs, now, nextAttemptId,
+    })
+    candidateAttempts.push(exportResult.attempt)
+    if (exportResult.body != null) pages.push({ id: pageId, title: exportResult.title, markdown: exportResult.body })
+  }
+  // Every selected export failed — candidates recorded (as error attempts); no
+  // bodies to ground a summary on.
+  if (pages.length === 0) return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts]
+
+  let summaryMarkdown = null
+  try {
+    const result = await summarize.summarize({ reference, pages })
+    summaryMarkdown = typeof result?.summaryMarkdown === 'string' && result.summaryMarkdown.trim() ? result.summaryMarkdown : null
+  } catch { summaryMarkdown = null }
+  if (!summaryMarkdown) return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts]
+
+  // The RUNNER is the single writer of the grounding bytes + receipt — the
+  // summarizer agent authors text only (ADR 0025 §4: no forger in reach).
+  const summaryAttemptId = nextAttemptId()
+  const summaryFilename = `${summaryAttemptId}-confluence-summary.md`
+  const summaryPath = join(fetchRoot, summaryFilename)
+  const startedSummary = now()
+  await writeFileAtomic(summaryPath, summaryMarkdown)
+  const finishedSummary = now()
+  const summaryAttempt = makeAttempt({
+    attempt_id: summaryAttemptId, tool: 'confluence-summary',
+    argv: ['confluence-summary', '--pages', selectedIds.join(',')],
+    started_at: startedSummary, finished_at: finishedSummary, exit_code: 0, status: 'ok',
+    query_or_url: reference,
+    artifact_id: summaryAttemptId,
+    artifact: artifactRelativePath(fetchRoot, summaryPath),
+    artifact_sha256: createHash('sha256').update(summaryMarkdown, 'utf8').digest('hex'),
+  })
+  return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts, summaryAttempt]
 }
 
 // I/O edge: Tavily discovery. Always writes a raw-excerpt artifact (for audit)
@@ -313,9 +385,14 @@ async function runTavilyAdapter({ reference, execFile, fetchRoot, timeoutMs, max
 // cap check fails; an already-started fetch (there is at most one in flight
 // at a time here) always completes.
 async function runHttpAdapters({
-  urls, allowOrigins, fetchImpl, lookup, fetchRoot, now, nextAttemptId, maxHttpFetches, maxHttpTotalBytes,
+  urls, allowOrigins, allowAllOrigins, fetchImpl, lookup, fetchRoot, now, nextAttemptId, maxHttpFetches, maxHttpTotalBytes,
 }) {
-  const candidates = dedupeSortUrls(urls).filter((u) => isAllowedCapabilityOrigin(u, allowOrigins))
+  // Default-permissive (Step 2): skip the origin pre-filter entirely — the
+  // guard still enforces https/creds/port/IP-literal, so a non-https URL is
+  // still rejected there, just not by a suffix allowlist. In STRICT mode the
+  // suffix pre-filter stays.
+  const deduped = dedupeSortUrls(urls)
+  const candidates = allowAllOrigins ? deduped : deduped.filter((u) => isAllowedCapabilityOrigin(u, allowOrigins))
   const attempts = []
   let acceptedBytes = 0
   let issued = 0
@@ -330,10 +407,18 @@ async function runHttpAdapters({
     const argv = ['native-fetch', '--max-redirects', String(HTTP_MAX_REDIRECTS), '--max-bytes', String(HTTP_MAX_BYTES_PER_ARTIFACT), url]
     const started = now()
     const hostOrigin = new URL(url).origin
+    // Permissive: no origin/private guard. Strict: exact host origin PLUS the
+    // configured domain suffixes for the per-hop guard, so an allowlisted->
+    // allowlisted redirect across the strategy.com/microstrategy.com rebrand
+    // is followed instead of refused (#364) — the pre-Step-2 code passed only
+    // [hostOrigin], confining every redirect to the single requested origin.
     const result = await fetchAllowlistedArtifact({
       url,
       artifactTemp: artifactPath,
-      allowOrigins: [hostOrigin],
+      allowOrigins: allowAllOrigins ? [] : [hostOrigin],
+      allowOriginSuffixes: allowAllOrigins ? [] : allowOrigins,
+      allowAllOrigins,
+      allowPrivate: allowAllOrigins,
       maxRedirects: HTTP_MAX_REDIRECTS,
       maxBytes: HTTP_MAX_BYTES_PER_ARTIFACT,
       fetchImpl,
@@ -403,6 +488,7 @@ export async function runCapabilityFetch({
   execFile,
   fetchImpl,
   lookup,
+  summarize = null,
   confluenceConfig = null,
   searchPages = defaultSearchPages,
   allowOrigins = ['strategy.com', 'microstrategy.com'],
@@ -432,13 +518,14 @@ export async function runCapabilityFetch({
 
   const confluenceAttempts = await runConfluenceAdapter({
     reference, execFile, confluenceBin, confluenceConfig,
-    searchPages, fetchImpl, fetchRoot, timeoutMs, now, nextAttemptId,
+    searchPages, fetchImpl, summarize, fetchRoot, timeoutMs, now, nextAttemptId,
   })
   const tavilyResult = await runTavilyAdapter({
     reference, execFile, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId,
   })
   const httpAttempts = await runHttpAdapters({
-    urls: tavilyResult.urls, allowOrigins, fetchImpl, lookup, fetchRoot, now, nextAttemptId,
+    urls: tavilyResult.urls, allowOrigins, allowAllOrigins: resolveAllowAllOrigins(env),
+    fetchImpl, lookup, fetchRoot, now, nextAttemptId,
     maxHttpFetches, maxHttpTotalBytes,
   })
 

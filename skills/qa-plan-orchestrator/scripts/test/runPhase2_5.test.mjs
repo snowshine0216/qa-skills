@@ -336,6 +336,59 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
     await runPhase2_5('BCIN-8337', runDir, env())
     expect(readSpine(runDir).dimensions).toEqual(once)
   })
+
+  // #362 (Step 7): the fresh-authoring CAPABILITY_PROVENANCE_INVALID halt
+  // (:170) must name a FOLLOWABLE remedy. The bad citation below cites the real
+  // #metric-data-type stanza from a dimension whose id does not match it
+  // (id-mismatch), so capabilityErrors is non-empty while the spine stays
+  // structurally valid (the unconfirmed row satisfies the parity gate) — so
+  // enforceSpineValidation does NOT throw first and this halt is reached. The
+  // old "re-run with --resume after the resolver produces a corrected file" was
+  // inert; the fix names "delete coverage_spine.json", and following it
+  // re-dispatches the resolver.
+  it('(prov-remedy) #362: the CAPABILITY_PROVENANCE_INVALID halt names "delete coverage_spine.json" not --resume, and following it re-dispatches (halt clears)', async () => {
+    seed8337Shard()
+    const runDir = makeRunDir(base, 'BCIN-8337')
+    const badSpine = {
+      feature_key: 'BCIN-8337',
+      dimensions: [
+        { id: 'sort-order', values: ['Ascending'], source: `capability:${CAP_SLUG}#metric-data-type`, status: 'confirmed' },
+      ],
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: 'd' }],
+      taxonomy_dispositions: AXIS_DISPOSITIONS,
+      unconfirmed: [{ id: 'parity-gap', reason: 'bad citation — nothing consumed' }],
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(badSpine))
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let caught
+    try {
+      await runPhase2_5('BCIN-8337', runDir, env())
+    } catch (err) { caught = err } finally { warnSpy.mockRestore() }
+
+    expect(caught?.message).toMatch(/PHASE_2_5_INVALID_SPINE[\s\S]*CAPABILITY_PROVENANCE_INVALID/)
+    expect(caught.message).toMatch(/id-mismatch/)
+    expect(caught.message).toMatch(/delete[\s\S]*coverage_spine\.json/)
+    expect(caught.message).not.toMatch(/re-run with --resume after the resolver produces a corrected file/)
+
+    // Follow the printed remedy: delete the spine, then re-run under the
+    // orchestrator bridge — the absent spine re-dispatches the resolver
+    // instead of re-throwing the identical CAPABILITY_PROVENANCE_INVALID halt.
+    rmSync(join(runDir, 'coverage_spine.json'))
+    const previousBridge = process.env.SPAWN_BRIDGE
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const warnSpy2 = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let redispatch
+    try {
+      await runPhase2_5('BCIN-8337', runDir, env())
+    } catch (err) { redispatch = err } finally {
+      warnSpy2.mockRestore()
+      if (previousBridge === undefined) delete process.env.SPAWN_BRIDGE
+      else process.env.SPAWN_BRIDGE = previousBridge
+    }
+    expect(redispatch?.message ?? '').not.toMatch(/PHASE_2_5_INVALID_SPINE/)
+    expect(redispatch?.manifestPath).toBeTruthy()
+  })
 })
 
 // Item 5.5: the real committed `capability-matrix-advanced-sort.md` article
@@ -825,6 +878,50 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
 
     // Old spine preserved byte-for-byte — validation failure never writes.
     expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(badSpine)
+  })
+
+  // #362 (Step 7): the enforceSpineValidation halt (:374) must name a
+  // FOLLOWABLE remedy. Its old "re-run with --resume after the resolver
+  // produces a corrected file" was inert — an existing spine routes to
+  // grandfather/reuse, never a re-dispatch, so --resume re-read the same
+  // invalid spine forever. This pins the fix: the printed remedy is "delete
+  // coverage_spine.json", and FOLLOWING it (delete + re-run) actually clears
+  // the halt by re-dispatching the resolver.
+  it('(c-remedy) #362: the INVALID_SPINE halt names "delete coverage_spine.json" not --resume, and following it re-dispatches the resolver (halt clears)', async () => {
+    const featureId = 'BCIN-GATE-C-RM'
+    const runDir = makeRunDir(base, featureId)
+    const badSpine = {
+      ...BASELINE_SPINE,
+      feature_key: featureId,
+      dimensions: [{ id: 'd1', values: ['a'], source: 'sibling:999999#page (an unknown sibling page)', status: 'confirmed' }],
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(badSpine))
+
+    // Round 1: halts. The remedy must name deleting the spine, never the inert --resume-alone.
+    let caught
+    try {
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    } catch (err) { caught = err }
+    expect(caught?.message).toMatch(/PHASE_2_5_INVALID_SPINE[\s\S]*SPINE_SIBLING_PROVENANCE_INVALID/)
+    expect(caught.message).toMatch(/delete[\s\S]*coverage_spine\.json/)
+    expect(caught.message).not.toMatch(/re-run with --resume after the resolver produces a corrected file/)
+
+    // Follow the printed remedy: delete the spine, then re-run. The absent
+    // spine now routes to the !spine dispatch branch — the resolver
+    // re-dispatches (OrchestratorSpawnSignal carrying manifestPath) instead of
+    // re-throwing the identical INVALID_SPINE halt.
+    rmSync(join(runDir, 'coverage_spine.json'))
+    const previousBridge = process.env.SPAWN_BRIDGE
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    let redispatch
+    try {
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    } catch (err) { redispatch = err } finally {
+      if (previousBridge === undefined) delete process.env.SPAWN_BRIDGE
+      else process.env.SPAWN_BRIDGE = previousBridge
+    }
+    expect(redispatch?.message ?? '').not.toMatch(/PHASE_2_5_INVALID_SPINE/)
+    expect(redispatch?.manifestPath).toBeTruthy()
   })
 
   it('(d) manifest outcome "used" but the spine cites nothing -> source_accounting.sibling_plans is "empty" (acceptance criterion 9)', async () => {

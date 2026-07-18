@@ -414,6 +414,130 @@ describe('fetchAllowlistedArtifact — byte cap', () => {
   })
 })
 
+// Step 2 (plan 2026-07-18): the operator lane runs default-permissive. The
+// guard gains two opt-in relaxations — allowAllOrigins (skip the origin
+// allowlist) and allowPrivate (skip the private-address rejection) — plus an
+// allowOriginSuffixes option that lets the runner permit allowlisted->
+// allowlisted redirects across the strategy.com/microstrategy.com rebrand in
+// STRICT mode (#364). Every existing test above passes none of these, so their
+// behavior is byte-for-byte unchanged; the guard's core predicates
+// (scheme/creds/port/IP-literal/private-address/exact-origin) are untouched.
+describe('fetchAllowlistedArtifact — flag-gated origin/private relaxations (Step 2)', () => {
+  it('permissive (allowAllOrigins+allowPrivate) fetches a host that resolves to a PRIVATE address', async () => {
+    const url = 'https://docs.internal.example/history_list_subscription.htm'
+    const body = '<html>history list subscription docs</html>'
+    const fetchImpl = scriptedFetch({ [url]: textResponse({ body }) })
+    // Corporate split-horizon DNS resolves a public docs host to an RFC1918
+    // address — the exact BCIN-8194 field failure. Permissive mode fetches it.
+    const lookup = scriptedLookup({ 'docs.internal.example': [{ address: '10.12.0.7', family: 4 }] })
+
+    const result = await fetchAllowlistedArtifact({
+      url,
+      artifactTemp: artifactPath(),
+      allowOrigins: [],
+      allowAllOrigins: true,
+      allowPrivate: true,
+      fetchImpl,
+      lookup,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(result.status).toBe(200)
+    expect(result.bytes).toBe(Buffer.byteLength(body))
+  })
+
+  it('STRICT (default flags) still rejects the same private-resolving host', async () => {
+    const url = 'https://docs.internal.example/x'
+    const fetchImpl = scriptedFetch({ [url]: textResponse({ body: 'never streamed' }) })
+    const lookup = scriptedLookup({ 'docs.internal.example': [{ address: '10.12.0.7', family: 4 }] })
+
+    const result = await fetchAllowlistedArtifact({
+      url,
+      artifactTemp: artifactPath(),
+      allowOrigins: ['https://docs.internal.example'],
+      fetchImpl,
+      lookup,
+    })
+
+    expect(result.ok).toBe(false)
+    expect(result.error.code).toBe('CAPABILITY_FETCH_PRIVATE_ADDRESS')
+  })
+
+  it('permissive still fails CLOSED on a DNS-unresolved host (allowPrivate is not allow-anything)', async () => {
+    const url = 'https://nx.example/x'
+    const fetchImpl = scriptedFetch({ [url]: textResponse({ body: 'x' }) })
+    const lookup = async () => { throw new Error('ENOTFOUND') }
+    const result = await fetchAllowlistedArtifact({
+      url, artifactTemp: artifactPath(), allowOrigins: [], allowAllOrigins: true, allowPrivate: true, fetchImpl, lookup,
+    })
+    expect(result.ok).toBe(false)
+    expect(result.error.code).toBe('CAPABILITY_FETCH_DNS_UNRESOLVED')
+  })
+
+  it('permissive still rejects a non-https scheme and an IP-literal (only the origin/private checks relax)', async () => {
+    const httpResult = await fetchAllowlistedArtifact({
+      url: 'http://anything.example/x', artifactTemp: artifactPath(),
+      allowOrigins: [], allowAllOrigins: true, allowPrivate: true,
+      fetchImpl: scriptedFetch({}), lookup: scriptedLookup({}),
+    })
+    expect(httpResult.error.code).toBe('CAPABILITY_FETCH_SCHEME_DISALLOWED')
+
+    const ipResult = await fetchAllowlistedArtifact({
+      url: 'https://10.0.0.5/x', artifactTemp: artifactPath(),
+      allowOrigins: [], allowAllOrigins: true, allowPrivate: true,
+      fetchImpl: scriptedFetch({}), lookup: scriptedLookup({}),
+    })
+    expect(ipResult.error.code).toBe('CAPABILITY_FETCH_IP_LITERAL')
+  })
+
+  it('#364: allowOriginSuffixes permits an allowlisted->allowlisted cross-origin redirect (rebrand)', async () => {
+    const start = 'https://docs.microstrategy.com/webhistorylist'
+    const rebranded = 'https://www.strategy.com/producthelp/webhistorylist'
+    const body = 'rebranded docs body'
+    const fetchImpl = scriptedFetch({
+      [start]: redirectResponse(301, rebranded),
+      [rebranded]: textResponse({ body }),
+    })
+    const lookup = scriptedLookup({
+      'docs.microstrategy.com': PUBLIC_A,
+      'www.strategy.com': PUBLIC_A,
+    })
+
+    const result = await fetchAllowlistedArtifact({
+      url: start,
+      artifactTemp: artifactPath(),
+      allowOrigins: [],
+      allowOriginSuffixes: ['strategy.com', 'microstrategy.com'],
+      fetchImpl,
+      lookup,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(result.effectiveUrl).toBe(rebranded)
+  })
+
+  it('WITHOUT allowOriginSuffixes, the same cross-origin redirect is refused (proves the mechanism)', async () => {
+    const start = 'https://docs.microstrategy.com/webhistorylist'
+    const rebranded = 'https://www.strategy.com/producthelp/webhistorylist'
+    const fetchImpl = scriptedFetch({
+      [start]: redirectResponse(301, rebranded),
+      [rebranded]: textResponse({ body: 'unreached' }),
+    })
+    const lookup = scriptedLookup({ 'docs.microstrategy.com': PUBLIC_A, 'www.strategy.com': PUBLIC_A })
+
+    const result = await fetchAllowlistedArtifact({
+      url: start,
+      artifactTemp: artifactPath(),
+      allowOrigins: ['https://docs.microstrategy.com'], // only the start origin
+      fetchImpl,
+      lookup,
+    })
+
+    expect(result.ok).toBe(false)
+    expect(result.error.code).toBe('CAPABILITY_FETCH_ORIGIN_DISALLOWED')
+  })
+})
+
 describe('fetchAllowlistedArtifact — trust-boundary pins', () => {
   it('never mixes redirect metadata into the artifact bytes', async () => {
     const start = 'https://allowed.example/start'

@@ -40,6 +40,17 @@
 // article. A fixture that can only ever succeed is not the coverage this
 // task exists to add.
 //
+// STEP 2/3 (plan 2026-07-18): the operator lane is now default-PERMISSIVE
+// (no origin allowlist, no private-address SSRF refusal), and a Confluence
+// multi-hit is `ambiguous` (a success path), not an `error`. This scenario
+// deliberately opts into STRICT origin mode (FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS=0,
+// set in `env` below) so it keeps exercising the SSRF-refusal + mixed-outcome
+// path it was built for — the permissive default is covered by
+// capabilityFetchRunner/capabilityHttpFetch unit tests. The confluence-search
+// receipt is now `ambiguous` (no summarizer is wired here, so a multi-hit
+// degrades to an audit-only receipt carrying the 25 candidate ids, still no
+// export) — the assertions below track that.
+//
 // The draft-resolver step (qa-capability-draft-resolver) is the ONE place
 // this scenario still writes bytes directly rather than calling production
 // code -- it is a zero-tool, response-only LLM agent by design (Item 5.3),
@@ -220,6 +231,9 @@ export async function run() {
     const env = F.buildEnv(mapDir, {
       KNOWLEDGE_DIR: knowledgeDir,
       FQPO_FEATURE_TYPE: `feature_type=parity-port legacy_reference=${REFERENCE} capability_applicability=required`,
+      // STRICT origin mode: preserves this scenario's SSRF-refusal coverage
+      // under Step 2's default-permissive flip (see the header note).
+      FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS: '0',
     })
     const decisionContext = await resolveDecisionContext({ featureId, task: {}, env })
     check(decisionContext.ok, `expected a decided context, got halt: ${decisionContext.haltText}`)
@@ -254,7 +268,7 @@ export async function run() {
     check(manifest.attempts.length === 4, `expected 4 attempts (search, tavily, 2x http-fetch), got ${manifest.attempts.length}: ${JSON.stringify(manifest.attempts.map((a) => a.tool))}`)
 
     const searchAttempt = manifest.attempts.find((a) => a.tool === 'confluence-search')
-    check(searchAttempt?.status === 'error', `expected confluence-search to be an error attempt, got ${JSON.stringify(searchAttempt)}`)
+    check(searchAttempt?.status === 'ambiguous', `expected confluence-search to be an ambiguous (audit, non-error) attempt, got ${JSON.stringify(searchAttempt)}`)
     check(searchAttempt?.reason === 'ambiguous', `expected reason=ambiguous, got ${searchAttempt?.reason}`)
     check(searchAttempt?.http_status === null, `an ambiguous selection refusal carries no http_status, got ${searchAttempt?.http_status}`)
     check(Array.isArray(searchAttempt?.candidate_page_ids) && searchAttempt.candidate_page_ids.length === 25, `expected 25 candidate_page_ids, got ${searchAttempt?.candidate_page_ids?.length}`)

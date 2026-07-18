@@ -326,15 +326,40 @@ never reaches them** — `benchmarks/phase2_5-integration/lib/fixtures.mjs`'s
 scenario asks for anything else.
 
 When fetch runs, it goes Confluence (full-text CQL search via the sanctioned
-`searchPages` read client) → Tavily discovery → allow-listed HTTP hydration
-(`strategy.com` / `microstrategy.com`, `https:` only, SSRF-guarded — see
-`scripts/lib/capabilityHttpFetch.mjs`'s own module header for the guard's
-design). Receipts are diagnosable
-per attempt: `reason` (`no-config` | `transport` | `ambiguous` | a
+`searchPages` read client) → Tavily discovery → HTTP hydration. Receipts are
+diagnosable per attempt: `reason` (`no-config` | `transport` | `ambiguous` | a
 `CAPABILITY_FETCH_*` code | `export-empty` | `export-failed`), `http_status`,
 `candidate_page_ids`. The Confluence export leg is coarse *on purpose* — the
 underlying CLI's stderr carries no structured code, and raw stderr must never
 enter a receipt.
+
+### 2a. Default-permissive origin/SSRF (`FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS`, 2026-07-18)
+
+As of the 2026-07-18 plan the HTTP leg is **default-permissive**:
+`FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS` (default **on**; off-synonyms
+`0`/`false`/`no`/`off`/`n`/`''`) bypasses the origin allowlist **and** the
+private-address rejection in `runHttpAdapters`, so the corporate split-horizon
+DNS that resolved the product-docs host to a private `10.13.65.105` no longer
+blocks it. Every other SSRF cap stays enforced (https-only, no URL credentials,
+no non-standard ports, no IP-literal hosts, redirect budget, byte cap,
+content-type allowlist). Set the flag to an off-synonym to restore the strict
+allowlist (`strategy.com` / `microstrategy.com`) + private-address guard; strict
+mode also follows an allowlisted→allowlisted redirect across the
+microstrategy.com→strategy.com rebrand (#364, via `allowOriginSuffixes`). See
+ADR 0025's 2026-07-18 amendment for the risk-accepted rationale.
+
+**Confluence multi-hit** (`>1`) is now a grounding **success path**, not an
+error: `classifyConfluenceFind` returns `ambiguous` with the full hit list; a
+wired summarizer selects up to K (1–3, ceiling 10) → the runner exports
+audit-only `confluence-candidate`s and writes ONE `confluence-summary` grounding
+receipt. With no summarizer wired, a multi-hit degrades to an audit-only
+`ambiguous` receipt (still no hard error). `confluence-summary` is a grounding
+tool alongside `confluence-export` / `http-fetch`.
+
+A prompt-render failure now distinguishes `CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE`
+(every grounding leg failed — the message names each leg's `reason`/`http_status`)
+from a genuine `CAPABILITY_FETCH_PROMPT_BUDGET_EXHAUSTED`; both name a reachable
+action, never "repair the manifest by hand" (#363).
 
 ### 3. Required-consumption gate — exit code 6 (Task 6)
 
@@ -515,6 +540,13 @@ cases, and 100% XMind discovery+conversion — and reports the legacy `includes(
 baseline for comparison. A Vitest integration test runs the same evaluator so `npm test` also
 blocks regressions.
 
+`npm run eval:capability-acquisition` (2026-07-18) is the BCIN-8194 exit gate for the
+capability-fetch reachability work: it replays a REAL, persisted, grounded fetch generation
+(`benchmarks/capability-acquisition/fixtures/BCIN-8194/`, captured live under the permissive HTTP
+posture) fully offline and asserts the persisted evidence grounds a draft article — proving the
+lane retrieves grounded evidence, not that it merely runs. Regenerate the fixture by re-running the
+live fetch and curating the manifest to the grounded core.
+
 ## Phase 4.5 XF Audit Defaults
 
 Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
@@ -577,6 +609,7 @@ that fed the deterministic token-bag retrieval.
 | `FQPO_RUN_KEY` | Explicit run key (UUID) |
 | `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
 | `FQPO_ENABLE_CAPABILITY_FETCH` | Gates the remote capability-evidence fetch lane AND Confluence credential resolution (one flag, both — see "Capability evidence lane" above). Unset = **enabled** (default). `0`/`false`/`no`/`off`/`n`/`''` = disabled. `1`/`true`/`yes`/`on`/`y` = enabled. Any other value throws. |
+| `FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS` | The HTTP leg's origin/private-address posture (2026-07-18). Unset = **permissive** (default): bypasses the origin allowlist + private-address SSRF guard (other caps stay). `0`/`false`/`no`/`off`/`n`/`''` = strict (allowlist `strategy.com`/`microstrategy.com` + private-address refusal + #364 suffix-redirect). See §2a and ADR 0025's 2026-07-18 amendment. |
 | `TAVILY_API_KEY` | Required for the capability-fetch lane's Tavily discovery leg (and for `npm run canary:capability-fetch`, which reads `process.env` directly and does **not** load `.env` — source it first: `set -a; . ./.env; set +a`) |
 
 ## Orchestrator Loop

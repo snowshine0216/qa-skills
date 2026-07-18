@@ -6,7 +6,12 @@
 // already reads on the consumption side.
 import { resolve, sep } from 'node:path'
 
-export const GROUNDING_TOOLS = new Set(['confluence-export', 'http-fetch'])
+// Step 3 (plan 2026-07-18): `confluence-summary` — the ONE curated grounding
+// doc the runner writes from a summarizer's condensation of the selected
+// multi-hit candidate bodies — grounds a claim. Raw `confluence-candidate`
+// exports are AUDIT-only (deliberately absent here), so a candidate body can
+// never ground a claim; only the curated summary can.
+export const GROUNDING_TOOLS = new Set(['confluence-export', 'confluence-summary', 'http-fetch'])
 const RECEIPT_TOKEN_RE = /^receipt:([^#\s]+)#(\S+)$/
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'is', 'are', 'with', 'by', 'as', 'at', 'be',
