@@ -42,6 +42,13 @@ import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 
 const PER_ARTIFACT_MAX_BYTES = 128 * 1024
 const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
+// The draft-resolver has zero tools by design (ADR 0025 §4), so ALL of its
+// evidence must arrive inline in one prompt. The byte budget above is
+// token-blind and permits ~1.5 MiB — roughly 2x what any subagent context can
+// hold. This ceiling is what keeps the rendered prompt actually deliverable,
+// with headroom left for the system prompt and the article being authored.
+const TOTAL_MAX_TOKENS = 120_000
+const CHARS_PER_TOKEN = 3.5
 
 const fetchRootFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_${featureId}`)
 const manifestPathFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_manifest_${featureId}.json`)
@@ -366,11 +373,67 @@ function utf8SafeSlice(buf, maxBytes) {
   return buf.subarray(0, end)
 }
 
+// Pure: does this artifact look like a full HTML document? Deliberately narrow
+// (doctype/html/head/body only, in the first 4 KiB) so a Confluence Markdown
+// export that merely happens to contain an inline `<div>` is never mistaken for
+// one and put through the tag stripper.
+export function looksLikeHtml(text) {
+  return /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(text.slice(0, 4096))
+}
+
+// Pure: reduce an HTML document to the text a reader would actually see.
+//
+// The draft-resolver cites prose, never markup — and on the first live
+// BCIN-8194 run, script/style/nav chrome was 85% of every fetched artifact
+// (991 KiB raw → 147 KiB text across 15 artifacts). Inlining the markup bought
+// zero grounding and cost the entire context window, so it is dropped here
+// rather than paid for. Block-level closers become newlines so the extracted
+// text keeps the document's reading structure (headings/list items stay on
+// their own lines) instead of collapsing into one run-on paragraph.
+export function htmlToText(html) {
+  return html
+    // Element bodies that are never prose. Paired-only on purpose: an unpaired
+    // opener means the source was already truncated, and stripping to
+    // end-of-string there would discard real evidence after it.
+    .replace(/<(script|style|noscript|svg|template|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article|td|th)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&[a-z0-9#]+;/gi, ' ')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n[^\S\n]*(?:\n[^\S\n]*)+/g, '\n')
+    .trim()
+}
+
+// Pure: chars-per-token is a deliberate under-estimate of tokenizer efficiency
+// (real prose runs ~4). Erring low makes the ceiling bind EARLIER, which is the
+// safe direction — an over-budget prompt is undeliverable, an under-budget one
+// merely carries less evidence.
+export function estimateTokens(text) { return Math.ceil(text.length / CHARS_PER_TOKEN) }
+
+// Curated Confluence grounding outranks raw HTTP: when a budget binds, the
+// summary the summarizer distilled (ADR 0025 §4) is the LAST thing to shed, no
+// matter where it landed in manifest order.
+const TOOL_PRIORITY = new Map([['confluence-summary', 0], ['confluence-export', 1], ['http-fetch', 2]])
+const toolRank = (tool) => (TOOL_PRIORITY.has(tool) ? TOOL_PRIORITY.get(tool) : TOOL_PRIORITY.size)
+
 async function readEligibleExcerpts(manifest, fetchRoot) {
-  const eligible = (manifest?.attempts || []).filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
+  const eligible = (manifest?.attempts || [])
+    .filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
+    .map((attempt, order) => ({ attempt, order }))
+    .sort((a, b) => toolRank(a.attempt.tool) - toolRank(b.attempt.tool) || a.order - b.order)
+    .map(({ attempt }) => attempt)
   const included = []
   const omitted = []
   let totalBytes = 0
+  let totalTokens = 0
 
   for (let i = 0; i < eligible.length; i += 1) {
     const attempt = eligible[i]
@@ -381,16 +444,30 @@ async function readEligibleExcerpts(manifest, fetchRoot) {
       omitted.push({ attempt, reason: 'unreadable' })
       continue // an unreadable artifact does not consume budget; try the next one
     }
-    const capped = utf8SafeSlice(buf, PER_ARTIFACT_MAX_BYTES)
-    if (totalBytes + capped.length > TOTAL_MAX_BYTES) {
-      // STOP — the total budget is exhausted; note this one and every
-      // remaining eligible artifact as omitted rather than opportunistically
-      // packing a smaller one in out of order.
-      for (let j = i; j < eligible.length; j += 1) omitted.push({ attempt: eligible[j], reason: 'total-budget-exhausted' })
+    // Extract text BEFORE capping, so the per-artifact budget buys 128 KiB of
+    // actual prose rather than 128 KiB of markup that reduces to a few KiB.
+    const raw = buf.toString('utf8')
+    const text = looksLikeHtml(raw) ? htmlToText(raw) : raw
+    const textBuf = Buffer.from(text, 'utf8')
+    const capped = utf8SafeSlice(textBuf, PER_ARTIFACT_MAX_BYTES)
+    const excerpt = capped.toString('utf8')
+    const tokens = estimateTokens(excerpt)
+
+    // Two ceilings, same shed rule. The byte budget is the original contract;
+    // the token budget is what actually keeps the prompt DELIVERABLE to a
+    // zero-tool subagent that must receive every byte of evidence inline.
+    const overBytes = totalBytes + capped.length > TOTAL_MAX_BYTES
+    const overTokens = totalTokens + tokens > TOTAL_MAX_TOKENS
+    if (overBytes || overTokens) {
+      // STOP — note this one and every remaining eligible artifact as omitted
+      // rather than opportunistically packing a smaller one in out of order.
+      const reason = overTokens ? 'token-budget-exhausted' : 'total-budget-exhausted'
+      for (let j = i; j < eligible.length; j += 1) omitted.push({ attempt: eligible[j], reason })
       break
     }
     totalBytes += capped.length
-    included.push({ attempt, text: capped.toString('utf8'), truncated: capped.length < buf.length })
+    totalTokens += tokens
+    included.push({ attempt, text: excerpt, truncated: capped.length < textBuf.length })
   }
 
   return { included, omitted }
@@ -417,7 +494,7 @@ function renderPromptText({ included, omitted, slug, decision }) {
     'Citation grammar: every stanza `source:` and every `## Evidence bindings` row `receipt_token` MUST be exactly `receipt:<attempt_id>#<artifact_id>`, copied from the excerpt headers below — never a bare URL or free text.',
     'Tavily/search-discovery excerpts are discovery-only and can NEVER ground a claim — only Confluence-export/Confluence-summary/HTTP-fetch excerpts (tool: confluence-export | confluence-summary | http-fetch) may be cited as a stanza source or an evidence-binding receipt_token.',
     '',
-    'Evidence excerpts (bounded — 128 KiB per artifact, 1.5 MiB total):',
+    'Evidence excerpts (bounded — 128 KiB per artifact, 1.5 MiB total, ~120K tokens overall). HTML artifacts are inlined as extracted text, so quote the excerpt text as given:',
     '',
     ...excerptBlocks,
     '',
