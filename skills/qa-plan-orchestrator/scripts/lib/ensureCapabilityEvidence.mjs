@@ -38,6 +38,7 @@ import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
 import { hashCapabilityReference, normalizeReference } from './featureTypeRouting.mjs'
 import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
 import { discoverCapabilityCandidate, renderCapabilityDiscoveryHalt, CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
+import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 
 const PER_ARTIFACT_MAX_BYTES = 128 * 1024
 const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
@@ -309,6 +310,13 @@ export async function ensureCapabilityEvidence({
         runDir, featureId, env, execFile, fetchImpl, lookup, now, confluenceConfig, summarize,
       })
     } catch (error) {
+      // A spawn signal is control flow, not a fetch failure: the live Confluence
+      // summarizer (via the runner's seam) throws it to hand off to the
+      // orchestrator, which spawns qa-capability-summarizer and re-enters via
+      // --resume. Degrading it to `unreachable` would silently skip the
+      // summarizer and never wait for the summary. Same invariant refine.mjs's
+      // prepareRefineCapabilityEvidence already holds for its own catch.
+      if (error instanceof OrchestratorSpawnSignal) throw error
       console.warn(`[capability-evidence] CAPABILITY_FETCH_FAILED: ${error.message}`)
       return unreachable(decisionContext, [{ code: 'CAPABILITY_FETCH_FAILED', message: error.message }], fetchManifestPath)
     }

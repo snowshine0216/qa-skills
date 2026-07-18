@@ -17,6 +17,7 @@ import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
 import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
+import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
@@ -301,13 +302,20 @@ async function prepareCapabilityEvidence({ decisionContext, runDir, featureId, e
   // neither is ever resolved inside the library code below.
   const execFile = resolveCapabilityFetchExecFile(env)
   const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
-  let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig })
+  // Step 3 live dispatch (ADR 0025 §4): a real qa-capability-summarizer, threaded
+  // in as DATA exactly like execFile/confluenceConfig above. On a Confluence
+  // multi-hit its select/summarize throw OrchestratorSpawnSignal (via the
+  // runner's seam) so the orchestrator spawns the summarizer and re-enters via
+  // --resume — the phase WAITS for the summary before it can advance. runDir is
+  // the summarizer's write root; runSingleAgent is already this module's bridge.
+  const summarize = makeConfluenceSummarizer({ runSingleAgent, runDir, featureId, phaseId: 'phase2_5' })
+  let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig, summarize })
   if (ensured.stage === 'fetch-prepared') {
     await dispatchCapabilityDraftResolver({ decisionContext, runDir, featureId, env, fetchManifestPath: ensured.fetchManifestPath })
     // Only reached under a non-throwing bridge — re-run to pick up the
     // just-written draft, mirroring the spine resolver's own
     // re-read-after-dispatch pattern (loadExistingSpineOrThrow below).
-    ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig })
+    ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'fresh', execFile, confluenceConfig, summarize })
   }
   logCapabilityEvidenceStage(ensured)
   return flattenEvidenceState(resolvedCapabilityMatrixState(ensured).decisionContext, ensured.pendingReview)
