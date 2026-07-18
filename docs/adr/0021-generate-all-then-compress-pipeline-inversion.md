@@ -115,3 +115,30 @@ byte-pinned `Iterates:` grammar from a shared constant; no grammar edit.
 - Recall becomes a mechanical consequence of the spine, not drafter restraint.
 - The pipeline gains one phase and one agent, both flag-gated and revertible by one env var.
 - The priority budget becomes collected calibration data (§8.1) rather than a gate.
+
+## Amendment (2026-07-18, BCIN-8194 live run): spine-mapping augmentation runs in BOTH modes
+
+Item 005 gated `augmentSpineMappingFromDraft` behind `isExhaustiveMode`, and pinned legacy as
+"returns exactly `buildLedgerMappingTable`'s output, with no derived entries, even when the draft
+could supply them." That gate is now removed — `resolveSpineMappingTable` augments unconditionally.
+
+**Why.** `seedLedgerFromSpine` (runPhase.mjs) seeds placeholder candidates whose
+`title === knowledge_pack_row_id` **unconditionally**, in both modes. A legacy run that carries a
+coverage spine therefore built a mapping table whose every entry named a title no live scenario
+has. Phase 6's `spine coverage` gate failed every dimension-value row (40/40 on BCIN-8194), and the
+failure set `return_to_phase: phase5b` — a bounce that cannot clear it, because no draft edit can
+repair a mapping defect. Legacy + spine was structurally unpassable, and the run looped.
+
+The interaction was invisible at item-005 time: the gate and the unconditional seeding were correct
+in isolation, and only a legacy run that also resolved a spine exercised both at once.
+
+**Why widening is safe, not a rubber stamp.** `augmentSpineMappingFromDraft` yields to reality — a
+ledger entry that resolves to a LIVE scenario keeps precedence (`liveTitles.has(existing)`), so
+augmentation only ever fills entries that were already dead. A spine value that no scenario proves
+stays underived and still fails the gate; the validator's ability to report a genuine coverage gap
+is unchanged. Both properties are pinned by tests in
+`runPhase.resolveSpineMappingTable.test.mjs`.
+
+**Scope note.** This does not touch the "Flag-gated coexistence" no-op guarantee above, which covers
+the 4a/4b prompts, the phase sequence, the priority-budget directive and the lens demotion — none of
+which are affected. The `phaseDescriptions.byteIdentical.test.mjs` snapshot still guards those.

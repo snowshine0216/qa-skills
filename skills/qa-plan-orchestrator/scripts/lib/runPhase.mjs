@@ -1572,9 +1572,21 @@ export function buildLedgerMappingTable(coverageLedgerDocument) {
 // (augmentSpineMappingFromDraft; ledger entries resolving to a live scenario keep
 // precedence, derivation fills only absent/dangling ids). Phase 4b has no
 // spine-coverage call site — only 4c and 6 consult this.
+// Augments in BOTH drafting modes. This was exhaustive-only, with legacy pinned
+// as "byte-identical, no derived entries" — but `seedLedgerFromSpine` seeds
+// placeholder candidates (title === knowledge_pack_row_id) UNCONDITIONALLY, so
+// any legacy run carrying a coverage spine built a mapping whose every entry
+// named a title no live scenario has. Phase 6's spine-coverage gate then failed
+// every dimension-value row, and its `return_to_phase: phase5b` bounce could not
+// clear it: no draft edit can fix a mapping defect. Legacy + spine was
+// structurally unpassable (observed on the BCIN-8194 live run, 40/40 rows).
+//
+// Safe because augmentSpineMappingFromDraft yields to reality — a ledger entry
+// that resolves to a LIVE scenario always wins, so this only fills entries that
+// were already dead, and a spine value no scenario proves stays underived and
+// still fails the gate.
 export function resolveSpineMappingTable(task, coverageLedger, scenarios, spine) {
   const base = buildLedgerMappingTable(coverageLedger)
-  if (!isExhaustiveMode(task)) return base
   return augmentSpineMappingFromDraft(spine, scenarios, base)
 }
 
