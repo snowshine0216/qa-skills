@@ -348,13 +348,21 @@ mode also follows an allowlisted→allowlisted redirect across the
 microstrategy.com→strategy.com rebrand (#364, via `allowOriginSuffixes`). See
 ADR 0025's 2026-07-18 amendment for the risk-accepted rationale.
 
-**Confluence multi-hit** (`>1`) is now a grounding **success path**, not an
-error: `classifyConfluenceFind` returns `ambiguous` with the full hit list; a
-wired summarizer selects up to K (1–3, ceiling 10) → the runner exports
-audit-only `confluence-candidate`s and writes ONE `confluence-summary` grounding
-receipt. With no summarizer wired, a multi-hit degrades to an audit-only
-`ambiguous` receipt (still no hard error). `confluence-summary` is a grounding
-tool alongside `confluence-export` / `http-fetch`.
+**Confluence multi-hit** (`>1`) is a grounding **success path**, not an error:
+`classifyConfluenceFind` returns `ambiguous` with the full hit list, then the
+production entry points (`prepareCapabilityEvidence` / refine) dispatch the LIVE
+`qa-capability-summarizer` and **the phase blocks until it finishes before
+advancing** (2026-07-18b amendment). The summarizer `select`s up to K (1–3,
+ceiling 10) → the runner exports audit-only `confluence-candidate`s and writes
+ONE `confluence-summary` grounding receipt (the runner, never the agent, owns the
+receipt bytes). Dispatch rides the throw→spawn→`--resume` protocol: the runner's
+seam and `ensureCapabilityEvidence`'s fetch catch **re-throw
+`OrchestratorSpawnSignal`** rather than swallowing it into a best-effort degrade.
+A genuine summarizer failure (nothing selected / exports fail / empty summary)
+still degrades to an audit-only `ambiguous` receipt — the summarizer is an
+*added* grounding path, never a new hard-fail — as does the offline/no-summarizer
+path. `confluence-summary` is a grounding tool alongside `confluence-export` /
+`http-fetch`.
 
 A prompt-render failure now distinguishes `CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE`
 (every grounding leg failed — the message names each leg's `reason`/`http_status`)

@@ -37,6 +37,7 @@ import {
   runCapabilityFetch,
 } from '../lib/capabilityFetchRunner.mjs'
 import { renderCapabilityDraftPrompt } from '../lib/ensureCapabilityEvidence.mjs'
+import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 import {
   classifyPageIdCandidates,
   classifyConfluenceFind,
@@ -1227,6 +1228,35 @@ describe('runCapabilityFetch — Confluence multi-hit summarizer flow (Step 3)',
     expect(searchAttempt.status).toBe('ambiguous')
     expect(manifest.attempts.some((a) => a.tool === 'confluence-candidate')).toBe(false)
     expect(manifest.attempts.some((a) => a.tool === 'confluence-summary')).toBe(false)
+  })
+
+  // The live adapter's select/summarize throw OrchestratorSpawnSignal on first
+  // entry (the orchestrator spawns the agent, then re-enters via --resume). The
+  // seam's best-effort try/catch must NOT swallow that control-flow signal into
+  // an empty selection / null summary — it must re-throw so the fetch unwinds to
+  // the orchestrator. These pin the re-throw guard.
+  it('propagates OrchestratorSpawnSignal thrown by summarize.select (does not degrade to ambiguous)', async () => {
+    const hits = [confluenceRow('a', 'A', 'ea'), confluenceRow('b', 'B', 'eb')]
+    const summarize = {
+      select: async () => { throw new OrchestratorSpawnSignal('/run/context/.orch-select.json') },
+      summarize: async () => { throw new Error('unreachable — select threw first') },
+    }
+    await expect(runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: exportingExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+
+  it('propagates OrchestratorSpawnSignal thrown by summarize.summarize (does not degrade to no-summary ok)', async () => {
+    const hits = [confluenceRow('a', 'A', 'ea'), confluenceRow('b', 'B', 'eb')]
+    const summarize = {
+      select: async () => ({ selectedIds: ['a'] }),
+      summarize: async () => { throw new OrchestratorSpawnSignal('/run/context/.orch-summary.json') },
+    }
+    await expect(runCapabilityFetch({
+      reference: 'Sorting', runDir: runDir(), featureId: 'BCIN-1', execFile: exportingExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 })
 

@@ -20,6 +20,7 @@ import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capability
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
 import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
 import { CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
+import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
 import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
 import { runRefineUxGate } from './refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
@@ -695,13 +696,18 @@ async function prepareRefineCapabilityEvidence({ decisionContext, runDir, featur
     // explicit opt-in gate; the library never resolves either itself.
     const execFile = resolveCapabilityFetchExecFile(env)
     const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
-    let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig })
+    // Step 3 live dispatch (ADR 0025 §4), refine leg: same real summarizer as the
+    // fresh phase-2.5 lane, tagged phaseId:'refine' so its spawn manifests and
+    // --refine re-entry stay leg-correct. The catch below already re-throws the
+    // OrchestratorSpawnSignal it raises on a Confluence multi-hit.
+    const summarize = makeConfluenceSummarizer({ runSingleAgent, runDir, featureId, phaseId: 'refine' })
+    let ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig, summarize })
     if (ensured.stage === 'fetch-prepared') {
       await dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, featureId, env, fetchManifestPath: ensured.fetchManifestPath })
       // Only reached under a non-throwing bridge — re-run to pick up the
       // just-written draft, mirroring resolveRefineSpine's own
       // dispatch/resume shape for the spine resolver itself.
-      ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig })
+      ensured = await ensureCapabilityEvidence({ decisionContext, runDir, featureId, env, mode: 'refine', execFile, confluenceConfig, summarize })
     }
     if (ensured.pendingReview) console.log(`CAPABILITY_DRAFT_PENDING_REVIEW: ${ensured.pendingReview.slug}`)
     if (ensured.stage === 'unreachable') {

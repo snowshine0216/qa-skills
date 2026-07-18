@@ -28,6 +28,7 @@ vi.mock('../../../../lib/confluence/read-config.mjs', async (importOriginal) => 
 import { resolveConfluenceReadConfig } from '../../../../lib/confluence/read-config.mjs'
 
 import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from '../lib/ensureCapabilityEvidence.mjs'
+import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 import { deriveCapabilitySlug } from '../lib/capabilityFetchRunner.mjs'
 import { hashCapabilityReference, normalizeReference } from '../lib/featureTypeRouting.mjs'
 import { persistFeatureDecision, readParityShard } from '../lib/parityMapStore.mjs'
@@ -343,6 +344,44 @@ describe('ensureCapabilityEvidence — capability discovery (Task 5) halts befor
       decisionContext, runDir: runDirFor(), featureId: FEATURE_ID, env: { KNOWLEDGE_DIR: knowledgeDir },
     })
     expect(result.stage).toBe('fetch-prepared')
+  })
+
+  // Step 3 live dispatch (ADR 0025 §4): the fetch try/catch here degrades a
+  // GENUINE fetch failure to `unreachable` (CAPABILITY_FETCH_FAILED). It must
+  // NOT do that to an OrchestratorSpawnSignal — that signal is the live
+  // Confluence summarizer handing off to the orchestrator, and swallowing it
+  // would silently skip the multi-hit summarizer and treat the run as evidence-
+  // unreachable instead of waiting for the summary. Pins the re-throw guard.
+  it('re-throws an OrchestratorSpawnSignal from the fetch (summarizer dispatch) instead of degrading to unreachable', async () => {
+    const CONFLUENCE_CONFIG = {
+      origin: 'env', baseUrl: 'https://example.atlassian.net', apiPath: '/wiki/rest/api',
+      authType: 'basic', email: 'qa@example.com', token: 't',
+    }
+    const multiHitFetch = async (url) => {
+      if (String(url).includes('/content/search')) {
+        return {
+          status: 200, ok: true, headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ results: [
+            { content: { id: 'a', title: 'A' }, excerpt: 'ea' },
+            { content: { id: 'b', title: 'B' }, excerpt: 'eb' },
+          ], _links: {} }),
+        }
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }
+    const summarize = {
+      select: async () => { throw new OrchestratorSpawnSignal('/run/context/.orch-confl-select.json') },
+      summarize: async () => { throw new Error('unreachable — select threw first') },
+    }
+    const decisionContext = buildDecisionContext({ mapDir: join(dir, 'parity-map'), capabilityMatrixPaths: [] })
+
+    await expect(ensureCapabilityEvidence({
+      decisionContext, runDir: runDirFor(), featureId: FEATURE_ID,
+      execFile: (c, a) => EMPTY_FETCH_EXEC_FILE(c, a), confluenceConfig: CONFLUENCE_CONFIG,
+      fetchImpl: multiHitFetch, summarize, env: emptyKnowledgeEnv(),
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    // And nothing was sealed to disk — the next --resume re-enters the fetch.
+    expect(existsSync(manifestPathFor())).toBe(false)
   })
 
   // The livelock fix, end to end at this layer.

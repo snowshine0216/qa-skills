@@ -37,6 +37,7 @@ import { createHash } from 'node:crypto'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { exportPageMarkdown, searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
 import { fetchAllowlistedArtifact } from './capabilityHttpFetch.mjs'
+import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import {
   classifyConfluenceFind,
   clampSelectedHitIds,
@@ -297,7 +298,14 @@ async function runConfluenceAdapter({
   try {
     const selection = await summarize.select({ reference, hits: find.hits })
     selectedIds = clampSelectedHitIds(selection?.selectedIds, find.hits)
-  } catch { selectedIds = [] }
+  } catch (e) {
+    // A spawn signal is control flow, not a summarizer failure: the live
+    // adapter throws it to hand off to the orchestrator, which re-enters via
+    // --resume. Swallowing it here would silently skip the summarizer. The
+    // best-effort degrade below is only for a genuine select failure.
+    if (e instanceof OrchestratorSpawnSignal) throw e
+    selectedIds = []
+  }
   if (selectedIds.length === 0) return [mkSearch({ status: 'ambiguous', reason: 'ambiguous', candidateIds })]
 
   const candidateAttempts = []
@@ -317,7 +325,13 @@ async function runConfluenceAdapter({
   try {
     const result = await summarize.summarize({ reference, pages })
     summaryMarkdown = typeof result?.summaryMarkdown === 'string' && result.summaryMarkdown.trim() ? result.summaryMarkdown : null
-  } catch { summaryMarkdown = null }
+  } catch (e) {
+    // Same control-flow-vs-failure split as select above: re-throw the spawn
+    // signal so the summarize dispatch reaches the orchestrator; only a real
+    // summarize failure degrades to an audit-only ok (no grounding summary).
+    if (e instanceof OrchestratorSpawnSignal) throw e
+    summaryMarkdown = null
+  }
   if (!summaryMarkdown) return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts]
 
   // The RUNNER is the single writer of the grounding bytes + receipt — the

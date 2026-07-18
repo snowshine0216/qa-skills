@@ -506,3 +506,55 @@ signing; the draft agent is still tool-less), §2's `capability_applicability`-k
 required-consumption exit-6 gate. The live summarizer *dispatch* (production Agent spawn) is deferred:
 the repo has no synchronous agent call, and permissive HTTP already grounds BCIN-8194, so the
 summarizer is a second grounding path whose live wiring is not the exit-gate dependency.
+
+## Amendment (2026-07-18b) — the Confluence multi-hit summarizer is now LIVE-DISPATCHED and the phase WAITS for it
+
+The amendment above deferred the summarizer's live dispatch ("the repo has no synchronous agent
+call... the summarizer is a second grounding path whose live wiring is not the exit-gate
+dependency"). **This amendment reverses that deferral by operator request:** on a Confluence
+multi-hit the phase now dispatches `qa-capability-summarizer` for real and **blocks until it
+finishes** before it can advance to the next stage, rather than degrading to an audit-only
+`ambiguous` receipt and leaning on HTTP to ground. The two amendments must be read together — this
+one supersedes the "deferred" clause and nothing else in it.
+
+**Mechanism (no new dispatch model).** The runner's `summarize` seam already existed and already
+`await`s `select` → export candidates → `summarize`; the only missing piece was a production object
+that fills those two methods. `makeConfluenceSummarizer` (`capabilityConfluenceSummarizer.mjs`)
+supplies it, backed by `runSingleAgent`, and is threaded into `ensureCapabilityEvidence` at the two
+entry points (`runPhase2_5.mjs`'s `prepareCapabilityEvidence`, `refine.mjs`'s
+`prepareRefineCapabilityEvidence`) exactly as `execFile` / `confluenceConfig` already are — as DATA
+resolved only at the opt-in edge, never inside the library. Under `SPAWN_BRIDGE=orchestrator` each
+method throws `OrchestratorSpawnSignal` on first entry (the orchestrator spawns the agent, writes the
+output, re-enters via `--resume`) and returns the cached output on resume. **This IS the "wait then
+advance" the operator asked for:** the throw unwinds the fetch, the orchestrator runs the summarizer
+to completion, and only the resumed run proceeds. It is the same throw→spawn→resume protocol the
+draft-resolver and spine-resolver already use.
+
+**Ordering / cost.** `runConfluenceAdapter` runs first in `runCapabilityFetch` and the manifest is
+written only at the end, so the two summarizer spawn cycles (select, then summarize) abort the fetch
+*before* the Tavily/HTTP legs run and *before* any manifest is sealed. Each `--resume` therefore
+cleanly re-enters the fetch (`!existing.present` stays true) and picks up cached agent outputs;
+Tavily/HTTP run exactly once, on the final resume. The Confluence search + candidate exports re-run a
+few times — accepted, and only on the ambiguous path.
+
+**The load-bearing invariant this adds: a spawn signal is control flow, not a summarizer failure.**
+The seam's best-effort `try/catch` (degrade select→`[]` / summary→`null`) and
+`ensureCapabilityEvidence`'s fetch `try/catch` (degrade to `unreachable`/`CAPABILITY_FETCH_FAILED`)
+now **re-throw** `OrchestratorSpawnSignal` before degrading — otherwise they would swallow the
+hand-off and the summarizer would never spawn. `refine.mjs`'s own catch already held this invariant
+for the spine/draft dispatch; this extends it to the two new swallow points. Genuine summarizer
+failures (selects nothing, every candidate export fails, empty summary) still degrade best-effort
+per the operator's decision: the summarizer is an *added* grounding path, never a new hard-fail, so a
+multi-hit that the summarizer can't ground falls through to HTTP grounding or the pre-existing
+no-grounding gate.
+
+**What this amendment does NOT change:** §4's "no forger in reach" trust model — the summarizer is
+still tool-less (`.claude`/`.github/agents/qa-capability-summarizer.agent.md`, now pinned live by
+`capabilitySummarizerAgentContract.test.mjs`) and the **runner**, not the agent, still writes and
+hashes the `confluence-summary` grounding receipt; the required-consumption exit-6 gate; the
+`FQPO_ENABLE_CAPABILITY_FETCH` opt-in (the summarizer only engages when a real `confluenceConfig` is
+resolved AND the search is a multi-hit — inert by default and on single/zero-hit references). Proven
+end-to-end offline by `capabilityConfluenceSummarizerResume.test.mjs`, which hand-plays the
+orchestrator across both spawn cycles and asserts the run reaches `fetch-prepared` grounded by the
+summary. The remaining gap is the same one every amendment on this lane carries: a full live
+multi-agent run under the production bridge (the offline resume test is the committed stand-in).
