@@ -24,6 +24,8 @@ import {
 } from './workflowState.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
+import { partitionExecutableScenarios } from './executableScenarios.mjs'
+import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
@@ -1486,14 +1488,14 @@ async function buildFindingsSectionForReport(runDir, entries) {
   for (const id of scenarioDirs.sort()) {
     const m = await readJson(unitMetaPath(scenarioContainerDir(runDir, id)), null)
     if (m && typeof m.findings_captured === 'number') {
-      rows.push(`| ${m.scenario_id ?? id} | scenario | ${m.findings_captured} |`)
+      rows.push({ item: m.scenario_id ?? id, type: 'scenario', count: m.findings_captured })
     }
   }
   const objectDirs = await readdir(join(runDir, 'objects')).catch(() => [])
   for (const name of objectDirs.sort()) {
     const m = await readJson(join(runDir, 'objects', name, 'meta.json'), null)
     if (m && typeof m.findings_captured === 'number') {
-      rows.push(`| ${m.object_name ?? name} | object | ${m.findings_captured} |`)
+      rows.push({ item: m.object_name ?? name, type: 'object', count: m.findings_captured })
     }
   }
   // Backward-compat: legacy meta files at run-dir root (rare; resume from old runs).
@@ -1502,18 +1504,25 @@ async function buildFindingsSectionForReport(runDir, entries) {
       if (/^scenario_meta_scenario-\d+\.json$/.test(f)) {
         const m = await readJson(join(runDir, f), null)
         if (m && typeof m.findings_captured === 'number') {
-          rows.push(`| ${m.scenario_id} | scenario | ${m.findings_captured} |`)
+          rows.push({ item: m.scenario_id, type: 'scenario', count: m.findings_captured })
         }
       } else if (/^object_meta_.+\.json$/.test(f)) {
         const m = await readJson(join(runDir, f), null)
         if (m && typeof m.findings_captured === 'number') {
-          rows.push(`| ${m.object_name} | object | ${m.findings_captured} |`)
+          rows.push({ item: m.object_name, type: 'object', count: m.findings_captured })
         }
       }
     }
   }
-  if (rows.length === 0) return ''
-  return `| Item | Type | Findings Captured |\n|------|------|-------------------|\n${rows.join('\n')}`
+  // #8: the CONSOLIDATED findings.jsonl is the authoritative headline; per-unit rows are
+  // attribution detail. Sourcing the count from per-unit meta alone reported 0 across every
+  // unit while a populated findings.jsonl sat next to the report — a report that contradicts
+  // the file beside it. formatFindingsSection reconciles the two and flags any untagged delta.
+  const run = await readJson(join(runDir, 'run.json'), null)
+  const consolidatedCount = run?.strategy_test_run_dir
+    ? await countFindings(run.strategy_test_run_dir)
+    : 0
+  return formatFindingsSection({ rows, consolidatedCount })
 }
 
 async function collectZeroFindingObjectEntries(runDir, allItems) {
@@ -1586,12 +1595,20 @@ async function runExecution(state, opts) {
   if (hasProgress) {
     const testProgressText = await readFile(testProgressPath, 'utf8')
     const parsed = parseTestProgress(testProgressText)
-    // Task 10 (Gap A): a v2 unit (parseTestProgress's v2 branch, Task 4) carries
-    // `scenario.checks`/`scenario.setup_steps`, never `scenario.steps` — the v1 branch
-    // never sets `.checks`. This OR-condition ADDS v2 eligibility without touching the
-    // v1 steps-based check at all, so a v1 document's executable set is byte-identical.
-    const executable = parsed.scenarios.filter(s => s.status !== 'skipped'
-      && ((s.steps || []).length > 0 || (s.checks || []).length > 0))
+    // Workstream A (#1): a v2 unit carries `checks`/`setup_steps`, never `steps` (only
+    // the v1 branch sets `steps`, and it never sets `checks`/`setup_steps`). The shared
+    // partition treats a unit as executable if it carries steps (v1), checks (v2) OR
+    // setup_steps (v2 setup-only) — the last term closes the silent-drop where a
+    // setup-only v2 unit (steps=[] & checks=[]) fell out of dispatch. v1 documents are
+    // byte-identical. Any non-skipped unit with none of the three lands in `empty` and
+    // is announced loudly below, so a silent "execution complete" can never recur.
+    const { executable, empty: nonExecutableUnits } = partitionExecutableScenarios(parsed.scenarios)
+    if (nonExecutableUnits.length > 0) {
+      console.error(
+        `DISPATCH_EMPTY_UNITS_EXCLUDED\n  ${nonExecutableUnits.length} non-skipped unit(s) carry no steps, checks, or setup_steps and cannot be dispatched: `
+        + nonExecutableUnits.map(s => s.id).join(', '),
+      )
+    }
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))

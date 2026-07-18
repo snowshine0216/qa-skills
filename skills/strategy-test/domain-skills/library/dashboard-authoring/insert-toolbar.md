@@ -1,6 +1,12 @@
 **Purpose:** Library 26.07 authoring-toolbar inventory — full `data-feature-id` list, submenu vs single-click patterns, the selection-context insert rule, and per-widget insertion specifics (Text, Shape, Image, KPI, Visualization gallery).
 **Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./layout-modes.md](./layout-modes.md), [./panel-stack.md](./panel-stack.md), [./groups.md](./groups.md), [../selector-catalog.md](../selector-catalog.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
+## Dashboard/Web-Dossier 'Add Data -> Existing Objects' object browser is the LEGACY mstrmojo flat/tree list, NOT the ag-Grid used by the Report Editor object browser.
 
+```text
+document.querySelector('[data-feature-id=authoring-toolbar-add-data]').click(); Array.from(document.querySelectorAll('.mstrmojo-ui-Menu-item')).find(e=>e.textContent.trim()==='Existing Objects...').click(); // then assert document.querySelectorAll('.ag-root').length===0
+```
+
+Evidence: On DASH_WebDossier (OBJ_Dashboard, id A81B2D9DB44D9885F802B78131ABAEA8) in /edit mode, Add Data submenu offers 'Existing Dataset...' and 'Existing Objects...'. Clicking 'Existing Objects...' opens the 'Add Existing Objects' dialog whose object browser DOM has .ag-root=0, .ag-header-cell=0, [col-id]=0 and 7 legacy mstrmojo tables; objects render as tree-nodes with a type-filter dropdown ('Attributes') and a search box. localStorage 'mstr.report.objectBrowserGridColumnOptions' stays null before AND after opening it.
 ## Toolbar inventory
 
 ```bash

@@ -48,3 +48,10 @@ playwright-cli click '.ant-tree-title:has-text("Customer Region")' right ; playw
 ```
 
 Evidence: On NoMergeReport (relational, Data Retrieval Paused) report editor, Data Explorer in tree mode scoped to the Customers hierarchy. Right-clicked the 'Customer Region' attribute node with NO element pre-selected/expanded; context menu '.ant-dropdown.object-browser-ctx_menu' offered Add to Report Objects/Rows/Columns/Page-by/Report Filter. Clicked 'Add to Report Filter'.
+## Report Filter qualification element grid for a large attribute paginates via a Prev/Next PAGED control (1000 elements/page, offset-based), NOT infinite fetch-on-scroll append
+
+```text
+button.grid-pagination-btn[aria-label='Next page'] ; .grid-pagination-info (page num) ; footer 'N-M elements' ; GET /api/attributes/<id>/elements?offset=<1001|2001>&limit=1000&includeFormValues=true
+```
+
+Evidence: Report editor FILTER tab > Report Filter > '+' qualification > Based On=Customer (Schema Objects, ~10000 elements), Qualify On=Elements. First render fired GET /api/attributes/<id>/elements?instanceId=<id>&limit=1000&includeFormValues=true (200) loading exactly 1000 rows (ag-grid scrollHeight 30000px, row-index 0-999). Scrolling the ag-body-viewport to the very bottom (scrollTop 29445=max, row-index 999 visible) fired NO further /elements request and appended NO rows. The next batch loads ONLY by clicking the footer 'Next page' button (button.grid-pagination-btn aria-label='Next page'); footer reads '1-1000 elements' / '1001-2000 elements' with a .grid-pagination-info page number and Prev/Next arrows. Page 2 fired ?offset=1001&limit=1000, page 3 fired ?offset=2001&limit=1000; each REPLACED grid content (model stayed 1000 rows, first row changed Alen Aaby->Lelia Cohen->Sheri Farley, no duplicates).

@@ -172,3 +172,38 @@ playwright-cli press Enter
 ```
 
 Evidence: object 'Delimiter-in-label grid' (RPT_BCIN8337_DelimiterInLabelGrid), Library 26.x report editor.
+## Object-browser column-visibility localStorage key is 'mstr.report.objectBrowserGridColumnOptions', NOT the bare 'objectBrowserGridColumnOptions' used in test plans; clearing the bare key is a no-op.
+
+```text
+localStorage.getItem('mstr.report.objectBrowserGridColumnOptions')  // full toggleable-column visibility map, name (locked) omitted
+```
+
+Evidence: On report-editor object browser (RPT_MixedTypes, build 11.6.0800.00662), unticking Modification Time in the ag-Grid Columns sidebar hid the column and wrote a preference. Enumerating localStorage showed the bare key 'objectBrowserGridColumnOptions' stayed null; the real key written was 'mstr.report.objectBrowserGridColumnOptions' with value {"type":true,"owner":false,"acg":false,"dateCreated":false,"dateModified":false,"description":true} (full state of all 6 toggleable columns; locked Name omitted).
+## Access Granted cell renders 'Full Access' only for acg=255; partial rights render as comma-space concatenated bit abbreviations (B, U/E, R, W, U, E); these abbreviations are the raw non-localized descriptors.
+
+```text
+document.querySelector('.ag-root').querySelector('.ag-row[row-id="24ABC549774D535E7F3BF98B311958D9"] [col-id=acg]').textContent // 'B, U/E, U, E'
+```
+
+Evidence: Report editor object-browser ag-Grid (11.6.0800.00697). acg cell reads via `.ag-row[row-id] [col-id=acg]`. As admin ai-admin-4, OBJ_Report_Grid (35B2573E...) acg cell = literal 'Full Access'. As non-admin USR_LimitedACG in same folder: fully-controlled objects render 'B, U/E, R, W, U, E', OBJ_PartialRights (24ABC549...) renders 'B, U/E, U, E'. 'Full Access' appears ONLY when all bits (acg=255) are granted; any partial grant renders the concatenated bit-abbreviation list (comma-space separated), never a number. Also: with localStorage objectBrowserGridColumnOptions===null the acg column was HIDDEN by default for admin but VISIBLE by default for USR_LimitedACG (default-column set diverged by user).
+## Object-browser ag-Grid sort survives hiding+re-showing the sorted column (aria-sort and row order both persist); re-shown column re-appends at the grid end, not its original position.
+
+```text
+sort: click '.ag-header-cell[col-id=dateModified] .ag-header-cell-label'; hide/show: '.ag-side-button-button:has-text("Columns")' then '.ag-column-select-column:has-text("Modification Time") .ag-checkbox-input-wrapper'; read order by row-index attr, read aria-sort on the header cell
+```
+
+Evidence: RPT_MixedTypes object browser (ag-Grid). Clicked .ag-header-cell[col-id=dateModified] .ag-header-cell-label -> aria-sort none->ascending, 12 rows reordered by true timestamp. Opened Columns side-panel, unchecked Modification Time: header col-ids dropped dateModified, localStorage mstr.report.objectBrowserGridColumnOptions wrote dateModified:false, and the ascending row order stayed byte-identical (did NOT reset to unsorted/name-sorted). Re-checked it: aria-sort stayed 'ascending' with sort icon, order still identical, ls dateModified:true. Column re-appeared at the END (name,type,description,dateModified) not its original slot between type and description.
+## The report-editor object-browser grid can never surface a numeric column: attributes do not expand into element-form grids there, so a numeric (grid-sort-comparator) check on the object browser is not exercisable and must be blocked, not routed to a non-object-browser grid.
+
+```text
+[...document.querySelectorAll('.ag-root .ag-header-cell[col-id]')].map(c=>c.getAttribute('col-id')) // => name,type,owner,acg,dateCreated,dateModified,description — no numeric col; dblclick on attribute row keeps the same 7 metadata cols
+```
+
+Evidence: On build 11.6.0800.00662 the report-editor object-browser ag-Grid exposes exactly 7 sortable columns (name/type/owner/acg/dateCreated/dateModified/description), all text or date — none numeric. Enabling every column via the Columns tool panel adds no numeric column. Drilling Data Explorer > <hierarchy> > <attribute> keeps showing attribute OBJECTS with the same 7 metadata columns; double-clicking an attribute (Year, and the large-element-list Customer on QA-BCIN7624) does NOT expand it into an element-form grid (grid stays on attribute metadata / adds to report), and the attribute right-click menu offers only Add to Rows/Columns/Page-by/Report Filter/Report Objects (no browse-elements). Tree mode replaces the sortable ag-Grid with an ant-tree (no sortable headers). Per data-explorer.md, element browsing renders elements as ant-tree text nodes (concatenated forms), not per-form grid columns; the only numeric per-form column (ID in First Name/ID/Last Name) lives in the Report Filter qualification Elements grid, a filter dialog — not the object browser.
+## Object-browser selection: folders navigate on single-click, objects select; multi-select requires Cmd/Meta (not Ctrl on macOS) AND only engages whole-row from the NAME (first) column, not from the Type cell
+
+```text
+playwright-cli click '.ag-row[row-id="<guid>"] [col-id=name]' --modifiers ControlOrMeta --modifiers ControlOrMeta   # repeat flag to force array; ControlOrMeta = Cmd on mac. Type-cell click with same modifier does NOT add.
+```
+
+Evidence: RPT_MixedTypes report editor object-browser ag-Grid (11.6.0800.00662, m2021, macOS Playwright). Single-click on a FOLDER row name-cell NAVIGATES into it (level label changes); single-click on an OBJECT row (Attribute/Metric/Report/Filter/Prompt) SELECTS it (.ag-row-selected, aria-selected). Multi-select: playwright-cli click --modifiers ControlOrMeta (=Cmd/Meta on macOS) from the NAME cell added a row (selectedCount 1->2); plain --modifiers Control did NOT multi-select on this Mac (count stayed 1). Shift-click from name cell extends a contiguous range (5 rows). Cmd-click from a non-first (Type) cell does NOT multi-select - it replaces selection with just the clicked row. Grid has rowSelection:multiple (AG Grid deprecation warning), NO per-row selection checkboxes.

@@ -5,7 +5,20 @@ This file is the **entry point**: the end-to-end authoring workflows below are t
 deeper specifics gathered from live runs — save/Save-As mechanics, prompts, the object browser, Data
 Explorer, filters, export macros — live in the sibling [`./report-authoring/`](./report-authoring/README.md)
 sub-folder, indexed by [`./report-authoring/README.md`](./report-authoring/README.md).
+## Object-browser Columns tool panel only renders 1 entry until its 'Columns' side-button is clicked; must open the panel before counting/asserting available columns.
 
+```text
+const col = Array.from(document.querySelectorAll('.ag-side-button-button')).find(b => b.textContent.trim() === 'Columns'); col.click(); // then read .ag-column-select-column (7). Locked col: .ag-column-select-column-readonly + input.disabled + wrapper 'ag-checked ag-disabled'
+```
+
+Evidence: In the report-editor object browser (ag-Grid, .ag-root index 0), the ag side bar can be PRESENT (.ag-side-bar exists) while the Columns tool panel is COLLAPSED. In that collapsed state only ONE .ag-column-select-column renders (Name), so a naive query returns columnSelectCount=1 and would falsely conclude 'only 1 column is offerable'. After clicking the side-button `.ag-side-button-button` whose text is 'Columns', the tool panel opens (.ag-tool-panel-wrapper:not(.ag-hidden)) and all 7 .ag-column-select-column entries render (Name/Type/Owner/Access granted/Creation Time/Modification Time/Description).
+## Report Editor object-browser default column set (localStorage null, admin ai-admin-1): Owner is VISIBLE here, contradicting the earlier scenario-06 probe where Owner was HIDDEN. Only Description still diverges from the design contract (design=hidden, observed=visible).
+
+```text
+Array.from(document.querySelectorAll('.ag-column-select-column')).map(c=>({t:c.innerText.trim(),checked:!!c.querySelector('.ag-checkbox-input-wrapper.ag-checked'),readonly:c.classList.contains('ag-column-select-column-readonly')})) // requires the Columns side-button opened first: click '.ag-side-buttons .ag-side-button:first-child button'
+```
+
+Evidence: scenario-29, RPT_MixedTypes report editor, localStorage 'mstr.report.objectBrowserGridColumnOptions' cleared + confirmed null. Object-browser ag-Grid Columns tool panel checkbox states read directly from DOM (.ag-column-select-column + .ag-checkbox-input-wrapper.ag-checked). Default VISIBLE = Name(locked/readonly), Type, Owner, Modification Time, Description; HIDDEN = Access granted, Creation Time.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

@@ -316,6 +316,7 @@ When you discover something durable — an obfuscated selector, a workflow trap,
 \`\`\`bash
 cat > /tmp/finding.json <<'JSON'
 {
+  "unit_id": "${scenario.id}",
   "captured_at": "<ISO 8601 timestamp>",
   "type": "selector | workflow | api | trap",
   "surface": "library | webstation | bi-web",
