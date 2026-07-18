@@ -147,6 +147,57 @@ The two commit paths are asymmetric — do not copy the File > Save recipe onto 
 
 Evidence: On RPT_MultiPanelLayout (11.6.0800.00662), File > 'Save As...' opens a SINGLE 'Save Report' mstrmojo dialog that already embeds the User Comments textarea inline, plus Name / Description / Certified Report / Set as Template / 'Save in' folder combo (pre-populated to the source folder BCIN-8324).
 
+## Resume / Data-Retrieval-Paused detection: the resume control is an unlabelled `span[role=button].single-icon-library-resume` (NOT a `<button>`), its PRESENCE is the paused signal, and the 'Loading Data...' label is a stale phantom
+
+A saved report reopened at /edit comes back PAUSED even if saved with data live (0 `.ag-cell` until Resume is clicked) — re-click resume on each editor open. The control has NO aria-label/title/text (searches for 'Resume' return zero); match the class. It is a span, so `closest('button')` / button-only queries miss it — index it among `.report-toolbar [role=button]`. Do NOT gate on the `Loading Data...` label (`.mstrmojo-Label.mstrWaitMsg`): after a metric edit it stays visible while the report is paused and idle, so a visibility-wait hangs forever. The reliable 'paused' signal is: `span.single-icon-library-resume` exists.
+
+```text
+playwright-cli --raw eval '() => !!document.querySelector("span.single-icon-library-resume")'   # true == paused
+playwright-cli --raw eval '() => [...document.querySelectorAll(".report-toolbar [role=button]")].map((s,i)=>({i, cls:(s.className||"").split(" ").find(c=>c.startsWith("single-icon"))||""}))'
+# order: undo, redo, ?, re-execute, resume(idx 4), prompt, ... -> click the enclosing div.btn-wrapper (real pointer)
+# enabled-state on siblings: /disabled/.test(icon.className) ; then gate on real data: .ag-cell count > 0
+```
+
+Evidence: RPT_ColMetricAllDataTypes and 'Custom-group grid' opened at /edit, Library 26.07/26.08 tec-l-1183620. A grid rendered 0 `.ag-cell` while 'Data Retrieval Paused' showed; clicking the resume span rendered 36 `.ag-cell` / 9 `.ag-header-cell`. `el.closest('button') === null` for the resume icon. Misreading the phantom label led to a false 'query hangs >7min' diagnosis.
+
+## A report referencing a server-missing font opens the editor behind a blocking 'Missing Font' ant-modal that silently swallows the File-menu gesture; the ONLY signal is `elementFromPoint` at the menubar returning `.ant-modal-wrap`
+
+The modal sits over the menubar: a real-pointer click at the File `.mstrd-DropDown` coords reports success yet the menu never opens, with no error. It re-appears on EVERY editor open (the Save-As copy inherits the base's font formatting), so dismiss it after each editor navigation.
+
+```text
+playwright-cli --raw eval '() => { const w=document.querySelector(".ant-modal-wrap"); return w ? w.innerText.replace(/\s+/g," ").slice(0,60) : null; }'  # => 'Missing Font ...'
+playwright-cli click '.ant-modal .ant-btn-primary'   # OK
+# gate the menubar on hit-testing, NOT the click's exit code:
+playwright-cli --raw eval '() => { const e=document.elementFromPoint(80,20); return {cls:String(e.className), txt:e.innerText.trim().slice(0,10)}; }'
+# blocked => cls 'ant-modal-wrap ...' ; clear => cls 'menu-item-name', txt 'File'
+```
+
+Evidence: opening subtotals_pageby_biweb and its copy RPT_BCIN8337_WithPageByStructure (Monotype Corsiva -> Dancing Script fallback), Library 26.07 report editor. Analogous to the curtain-swallows-clicks findings above.
+
+## Clicking the 2nd (unlabelled, empty-innerText) `.ant-tabs-tab` in the editor's left panel crashes the editor to 'Application Error - React has failed to render' and loses ALL unsaved template edits; save incrementally
+
+The tab right of EDITOR has empty innerText and is easy to hit while probing for the FILTER funnel; clicking it throws 'ReferenceError: Cannot access Y3 before initialization' from a lazy chunk and unmounts the grid (`.ag-root` gone). One page reload recovers (unsaved edits are NOT recoverable), so do not batch a long scale-up behind a single terminal Save.
+
+```text
+// never blind-click .ant-tabs-tab by index. Detect the crash before trusting any assertion:
+const dead=/Application Error|React has failed to render/.test(document.body.innerText||'');
+// recover: playwright-cli goto <editor url>  ; mitigate: Save after each batch (span.save-btn -> .okBtn)
+```
+
+Evidence: RPT_ColMetricsLargeScale, Library 26.07 report editor, chunk 34297.0c917b0388ffe767.js. Sibling to the FILTER-tab TDZ crash finding above.
+
+## The report editor cannot be entered by URL: a direct goto to `/K53--K46/edit` renders 'Server Error'; load the VIEW url first, wait for `.ag-cell`, then click Edit
+
+After a browser crash the Library SPA can also restore a DIFFERENT last-viewed object on goto, so assert the report name/URL after navigating.
+
+```text
+playwright-cli goto '.../app/<proj>/<report>'   # view first, wait for .ag-cell > 0
+playwright-cli click '[data-feature-id="navbar-authoring-enter"]'   # then enter edit mode
+# assert: location.href ends /edit AND REPORT OBJECTS is populated
+```
+
+Evidence: fixture repair, Library 26.07 tec-l-1183620.
+
 ## Core selectors
 
 ```javascript

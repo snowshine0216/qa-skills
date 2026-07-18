@@ -122,3 +122,53 @@ done
 ```
 
 Evidence: Building RPT_OverwriteTarget (26.07, tec-l-1183620). After adding Region from inside the Attributes shortcut, one click on span[aria-label='Go to parent folder'] moved the level combobox to 'Schema Objects' and rendered ZERO [aria-label^='Shortcut,'] tiles — the level listed Region plus folders (Attributes, Facts, Functions and Operators, Hierarchies, Partition Mappings, Tables, Transformations) and hierarchies (Customers, Geography). A second 'Go to parent folder' click moved the level to 'MicroStrategy Tutorial' and restored all four shortcut tiles: 'Shortcut, Attributes.', 'Shortcut, Metrics.', 'Shortcut, Hierarchies.', 'Shortcut, Data Explorer.'. The Metrics shortcut was only clickable at that second level.
+
+## Do NOT author a custom group — MicroStrategy Tutorial ships 6 OOB custom groups under Public Objects > Custom Groups; place one via ALL OBJECTS right-click > Add to Rows and discriminate by the ICON class (a custom group's aria-label is prefixed 'Filter,')
+
+A custom group is a filter-family object in the MSTR model, so its ALL OBJECTS aria-label reads 'Filter, <Name>.' — matching on the label makes an agent conclude no custom group exists in the folder it is standing in. The reliable type discriminator is the icon class `icon-objects-custom-group` in the browser list, which becomes `icon-custom-grp` on the placed editor-panel unit. Placed on Rows it renders real banded groups (Age Groups => '< 25', '25-35', '36-50', '51-60', '> 60') and the vis-dropzone counts it as an Attribute.
+
+```text
+playwright-cli dblclick '.object-item-container[aria-label="Folder, Public Objects."]'
+playwright-cli dblclick '.object-item-container[aria-label="Folder, Custom Groups."]'
+# discriminate by ICON, not label:
+# [...document.querySelectorAll('.object-item-container')].filter(e=>/icon-objects-custom-group/.test((e.querySelector('[class*=icon]')||{}).className))
+playwright-cli click '.object-item-container[aria-label="Filter, Age Groups."]' right
+playwright-cli click 'li[aria-label="Add to Rows"]'
+# verify placement by icon on the editor-panel unit: icon-custom-grp (NOT icon-attribute)
+```
+
+Evidence: object unit 'Custom-group grid' (RPT_BCIN8337_CustomGroupGrid, Tutorial B7CA92F04B9FAE8D941C3E9B7E0CD754, Library 26.07). The 6 shipped groups: Age Groups, Custom Categories, Customers Deciling, Customers Value Banding, High Income Customers, Top 5 Contributors vs. All.
+
+## Tutorial ships 5 OOB Consolidations under Public Objects > Consolidations — never author one; place via the ALL OBJECTS right-click item `data-menu-id ~ /addToRows/`, and prove the type by icon (`icon-objects-consolidation` in the browser, `icon-consolidation` on the placed row card)
+
+The 5: '2015 & 2016', 'Customer Geography', 'Customer Geography Ratio', 'New Consolidation', 'Seasons'. The menu item click times out under a locator, so JS-click it. The placed row card wrapper is `div.inner-wrap.consolidation` (vs `.inner-wrap.attribute` for a real attribute). 'Seasons' resolves Winter/Spring/Summer/Fall against Cost/Revenue.
+
+```text
+# discover (browse Public Objects > Consolidations):
+[...document.querySelectorAll('.mstr-object-browser-object-list .object-item-container')].map(e=>e.getAttribute('aria-label')+' || '+(String([...e.querySelectorAll('span')].map(s=>s.className).join(' ')).match(/icon-objects-[a-z-]+/)||[])[0])
+# => 'Consolidation, Seasons. || icon-objects-consolidation'
+# place on Rows (JS-click the menu item; locator click times out):
+playwright-cli click '[aria-label="Consolidation, Seasons."]' right
+playwright-cli --raw eval "() => { const it=[...document.querySelectorAll('[data-menu-id]')].find(i=>/addToRows/.test(i.getAttribute('data-menu-id')) && i.getBoundingClientRect().width>0); it.click(); }"
+# prove type: closest('.inner-wrap').className === 'inner-wrap consolidation' ; icons include 'icon-consolidation'
+```
+
+Evidence: object build 'Consolidation grid' (report DA31CFD1DE4567370C3937B1AC119111), MicroStrategy Tutorial, Library 26.07. Menu also offers addToTemplate/addToColumns/addToPageBy/addToReportFilter.
+
+## Rename a metric label on a report WITHOUT mutating the shared project metric: the Rename control lives ONLY in the REPORT OBJECTS panel right-click menu (an ant-dropdown), NOT the grid header menu; pick a SAFE target by icon (`icon-derived-metric` = report-local, `icon-metric` = shared project object)
+
+Rename edits a report-local label and leaves the project catalog untouched. The grid column-header right-click menu has NO Rename (it yields the Metrics-unit menu). Verify locality with a project search: a renamed derived metric returns ZERO ALL OBJECTS hits while a real project metric (Revenue) returns many.
+
+```text
+# 1. right-click the metric in the REPORT OBJECTS panel (real pointer), NOT the grid header
+playwright-cli mousemove <x> <y>; playwright-cli mousedown right; playwright-cli mouseup right
+# 2. menu is ant-design, portal-rendered -> read .ant-dropdown-menu-item (NOT .mtxt):
+#    => Add to Rows | Add to Columns | Add to Page-by | Create Metric... | Edit... | Rename | Remove from Report
+# 3. classify by icon: icon-derived-metric = report-local (SAFE) ; icon-metric = shared project object
+# 4. Rename -> inline <input class="editable">; use fill (NOT Ctrl+A, which steals focus)
+playwright-cli fill "input.editable" "Cost; Total"
+playwright-cli press Enter
+# 5. prove locality: reopen the BASE report -> original label intact; project search returns 0 hits
+```
+
+Evidence: object 'Delimiter-in-label grid' (RPT_BCIN8337_DelimiterInLabelGrid), Library 26.x report editor.

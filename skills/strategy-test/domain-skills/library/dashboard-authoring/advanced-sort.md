@@ -162,3 +162,64 @@ const m=document.querySelector('.mstrmojo-AdvancedSortEditorReact');
 ```
 
 Evidence: an earlier run scenario-04, lane qa-an earlier run-w1, dashboard C6905BA4FA4929EC00121BBC1BBB8632 page W8E44222BADC04C87B1C3283257A87284--K46. Applied Advanced Sort (Flights Cancelled@2011 Descending) -> grid 179,157,153,104,91,88,74,73,63,N/A. Performed a FULL playwright-cli goto reload (title re-gated). Order after reload: IDENTICAL 179..63,N/A, and reopening the modal re-displayed the rule. Deleting the rule + OK reverted the grid to alphabetical-by-row-attribute, and that deletion ALSO survived a reload (modal reopened with empty slots).
+## On a SUBTOTALED modern-grid crosstab, the flat metric leaf-header context menu gains 'Sort with Subtotals' (mnu--xtab-sort-subtotal) and 'Clear' (mnu--xtab-sort-clear) in addition to the usual asc/desc/all/within/within-attr/adv quick-sort entries; a non-subtotaled flat metric header lacks these two.
+
+```text
+playwright-cli click '[id*="<vizKey>"] .ag-header-cell[col-id="flightsCancelled2"]' right
+// menu classes present on the subtotaled grid: mnu--xtab-sort-asc, -desc, -clear, -all, -within, -within-attr, -subtotal, -adv
+```
+
+Evidence: scenario-55, Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632 page 'Hierarchical Sort | sort on rows', subtotal grid vizKey 7DF8E2978E3E4DAF96F871B64D259706 (11 'Total' cells), authoring /edit. Right-clicked the flat metric leaf header .ag-header-cell[col-id=flightsCancelled2].
+## To decide whether a dashboard actually contains a DERIVED metric (vs plain/OLAP) without trusting page labels, read metric.um off the client-model datasets: um=true marks a derived/user metric, um=false a plain/OLAP metric. Cross-check the grid's Advanced Sort 'Sort by' options — a derived metric placed on no page never appears there.
+
+```text
+playwright-cli --raw eval '() => { const o=window.mstrmojo.all["mstr156"]; const ds=(o.datasets||o.model.datasets)||{}; return Object.values(ds).flatMap(d=>(d.mx||[]).map(m=>d.name+" :: "+m.n+" (um="+m.um+")")); }'
+// => New Dataset 1 :: Row Count (um=true)  <- the only derived metric; on no page. OP-page grid carries Flights Cancelled/Flights Delayed (um=false).
+```
+
+Evidence: an earlier run scenario-57 (object-type=derived metric) on Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632, page 'Metric type | OP'. Read via mstrmojo model on tec-l-1183620.
+## When the ROW axis is a multi-form attribute, the Advanced Sort Rows-tab 'Sort by' (L1 .mstr-advanced-sort-metricSelect) lists EACH display form as a SEPARATE option -- 'Category (DESC)' and 'Category (ID)' -- alongside the metrics; sorting by an attribute FORM needs no Criteria (L2 stays empty), unlike a metric sort on a crosstab. Desc->Asc drove an exact 4-row reversal.
+
+```text
+// Rows-tab Sort-by enumeration on a multi-form row attribute:
+// open L1 combobox with the hover phase, then read the body-level portal:
+// [...document.querySelectorAll('.mstr-rc-base-dropdown [role=option]')].map(o=>o.innerText.trim())
+// => ['Category (DESC)','Category (ID)','Profit1','Revenue']
+// The multi-form attribute's two forms are the row-axis 'Category' header's forms:
+//   .ag-cell[col-id='subcategory0category97']   -> DESC form (Books/Electronics/Movies/Music)
+//   .ag-cell[col-id='subcategory0category97_1'] -> ID form   (1/2/3/4)
+// Selecting 'Category (DESC)' leaves .mstr-advanced-sort-rowContextSelect (Criteria) empty -- attribute-form sorts need no column-context key.
+```
+
+Evidence: an earlier run scenario-61, Advanced Sort Test Dashboard (C6905BA4FA4929EC00121BBC1BBB8632) page 'Multiform | Page 1' (K07009E709446D9CD6D0B898C3C11D746--K6791BEEA3540940F582FD395DE247139), authoring /edit, lane qa-an earlier run-w5
+## To decide DERIVED vs plain ATTRIBUTE without REST, read dataset att[] off the client model: a plain attribute is t=12 st=3072 with no expr; a derived attribute would carry an expression. A managed/imported cube dataset (mngd:true) cannot host derived attributes at all, so object-type=derived-attribute sort probes are unsatisfiable there and must be reported blocked, not pass.
+
+```text
+playwright-cli --raw eval '() => { const o=window.mstrmojo.all["mstr61"]; const ds=(o.datasets||o.model.datasets)||{}; return Object.values(ds).map(d=>({name:d.name, mngd:d.mngd, attrs:(d.att||[]).map(a=>a.n+" [t="+a.t+" st="+a.st+" expr="+(a.expr?1:0)+"]")})); }' // => both datasets mngd:true; all 9 attrs t=12 st=3072 expr=0 (plain)
+```
+
+Evidence: an earlier run scenario-59 (object-type=derived attribute) on Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632 page 'Multiform | Page 1'. Read via mstrmojo client model on tec-l-1183620.
+## On a metric-in-row / attribute-in-column modern grid, the Advanced Sort Rows-tab 'Sort by' is a LICENSED EMPTY (0 options, aria-expanded=true, scrollHeight==clientHeight, 'No Data' portal) because the row axis holds only the Metrics placeholder; the metric-cell quick-sort exists (asc/desc) but is a COLUMN-axis op — it reorders the column attribute elements and writes into the COLUMNS-tab Advanced Sort slot 1, never the Rows tab. Row order stays byte-identical Desc vs Asc while columns reverse exactly. So 'sort the row axis by a metric' is structurally absent regardless of metric count (verified on both the 1-row and 2-row viz), and is type-agnostic (Integer here).
+
+```text
+// Row-header metric cell lives in the pinned-left column with col-id of the COLUMN attribute (here airlineName0), text = metric name.
+// Metric quick-sort on it reorders COLUMNS, not rows; verify via column-order reversal + Columns-tab slot1:
+//   playwright-cli click '[data-qa-metriccell] ' right ; playwright-cli click 'a.mnu--xtab-sort-desc'
+//   -> Advanced Sort reopens on Columns tab slot1 = <metric>/<metric>/Ascending (a COLUMN sort)
+// Rows-tab empty check (licensed empty):
+//   open .mstr-advanced-sort-metricSelect with hover phase; dd=[...document.querySelectorAll('.mstr-rc-base-dropdown')].filter(d=>d.offsetHeight>0)[0];
+//   0 [role=option] + dd.scrollHeight==dd.clientHeight + 'No Data' => no row-sort key exists.
+```
+
+Evidence: an earlier run scenario-37, Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632 page 'Grid structure | only metric in row' (W3DAC334C2ACB4B0BBC0AC7F42D426687--K46), grids 4BD7F3A11EB746AFA7E0736D7D2FCAAB (1 metric row) + W905A51AB240C435DA0EEBCD085DA74AC (2 metric rows), consumption view.
+## A multi-key Advanced Sort on a metric-in-column grid (primary = low-cardinality row attribute Year Descending, secondary = metric Flights Cancelled Descending) FLATTENS a 2-level row axis (Airline Name > Year) and orders purely by the two keys: Year DESC groups (2011->2010->2009) with Flights Cancelled DESC breaking ties inside each year group. Flipping only the primary direction (Year DESC->ASC) reverses the year grouping while preserving the secondary's within-group DESC order - the cleanest within-lane differential proof that multi-key sort is live.
+
+```text
+// Build 2-key row sort in .mstrmojo-AdvancedSortEditorReact (Rows tab):
+// rule i metric: open .mstr-advanced-sort-metricSelect input[i] via hover+focus+click, pick option in body-level .mstr-rc-base-dropdown
+// rule i direction: same pointer sequence on .mstr-advanced-sort-sortSelect input[i], pick 'Ascending'|'Descending'
+// selecting a METRIC key auto-binds its .mstr-advanced-sort-rowContextSelect (Criteria) to the same metric on a metric-only column axis
+// Read result per-year FC sequence to prove primary-group + secondary-tiebreak; then flip only rule-0 direction and re-read for the reversal differential.
+```
+
+Evidence: scenario-49 Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632 page 'Grid structure | only metric in col' (K53--K46/edit), Grid0 vizKey 47BCF86B670E459A8790AFAD5D37CA93, lane qa-an earlier run-w2

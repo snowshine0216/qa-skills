@@ -1,3 +1,8 @@
+## [0.15.38.1] - 2026-07-18
+
+### Added
+- **BCIN-8337 Advanced Sort domain knowledge, with the held-back `report-authoring` findings editorially re-routed into curated sub-topics.** The 83 findings still pointing at the split `report-authoring.md` (a 157-line index since `989a0747`, not a monolith) were agent-authored into **4 new sub-topic files** — `advanced-sort-report-editor.md`, `sort-verification.md`, `save-as-folder-targeting.md`, `metric-editor.md` — and **merged into 5 existing files** (`panels-and-grid`, `report-editor`, `save-and-save-as`, `object-browser`, `consumption-view`) + the `report-authoring/README.md` index, so the index stays a pointer instead of rebuilding the ~1305-line monolith. 5 findings dropped (1 stale + 4 duplicates of `advanced-sort.md`), 1 skipped-redundant. Also lands the batch-3/4 dashboard Advanced Sort knowledge in `advanced-sort.md` + `dashboard-authoring/advanced-sort.md` (the `#hrl-sort-checkbox` default lifecycle, subtotaled-grid metric sort, multi-form-attribute sort, multi-key sort, the `metric.dt` data-type oracle, plain-vs-derived attribute detection, and the row-axis metric-sort ceiling that replicates from the report surface to the dashboard grid). Every file ≤250 lines (`enforce-line-limit` hard gate), source-hygiene clean, 0 run-id leaks in prose. The underlying systemic gap — the findings sync (including the `write-meta` path) re-inflates a split index — remains open; see TODOS.md.
+
 ## [0.15.38.0] - 2026-07-17
 
 ### Added

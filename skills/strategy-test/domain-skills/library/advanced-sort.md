@@ -223,3 +223,28 @@ const gridFor = (KEY) => [...document.querySelectorAll('.ag-root')]
 ```
 
 Evidence: an earlier run scenario-50, page 'Hierarchical Sort | sort on rows'. The page has 3 .ag-root grids, ALL visible (offsetHeight 944) — so an offsetHeight gate alone does NOT disambiguate them, and col-id is not page-unique ('flightsCancelled2' -> 105 page-wide hits, 'airlineName0' -> 49, 'originAirport1' -> 67). The vizKey is NOT on the .ag-root itself; it lives in an ancestor id of the form *l<layoutKey>*k<vizKey>*x1*t<ts> on the .mstrmojo-AgXtab node. Extracted via /\*k([A-Z0-9]+)\*/ walking up from .ag-root: 7DF8E2978E3E4DAF96F871B64D259706 (11 Total cells), WB416E04E0E254DDFB90BFFAAB2D57EF5 (0), D361CD431BD643F88100D2007270D666 (0).
+## #hrl-sort-checkbox ('Sort metrics hierarchically') default lifecycle: at the empty-default Advanced Sort modal (all 3 rule slots blank) the checkbox is present but disabled=true AND checked=false; establishing ANY Sort-by key on the hierarchical row axis flips it to disabled=false while it stays checked=false (default UNCHECKED once enabled). The Total companion .mstr-advanced-sort-sttSelect input stays disabled until the checkbox is actually checked (the checkbox gates it). On this metric-only-in-col page the Rows-tab Sort-by combobox enumerates [Year, Month, Flights Cancelled] and picking the metric auto-populates Criteria (rowContextSelect) with the SAME metric name ('Flights Cancelled'), not a column element (columns hold no attribute).
+
+```text
+const cb=document.querySelector('#hrl-sort-checkbox');
+// empty default -> {disabled:true, checked:false}; after a Sort-by key -> {disabled:false, checked:false}
+const stt=document.querySelector('.mstr-advanced-sort-sttSelect input'); // stt.disabled true until cb.checked
+```
+
+Evidence: an earlier run scenario-25, Advanced Sort Test Dashboard C6905BA4FA4929EC00121BBC1BBB8632, page 'Grid structure | only metric in col' (K53--K46), viz vizKey B4E41675CE4A4DF79722D1234AC5AE7B (rows Year>Month, columns = Flights Cancelled only), authoring /edit.
+## Metric DATA TYPE (Long/Integer/Double/Text/HTML) is never surfaced in the grid headers or the Advanced Sort modal — metrics appear by NAME only, and Library exposes no data-type selector. So a metric-data-type dimension (e.g. value=Long) is unsatisfiable unless the fixture already carries a metric of that type; the correct verdict is an evidenced block, not a hunt for a non-existent control.
+
+```text
+// Authoritative sortable-metric list = Advanced Sort Columns-tab 'Sort by' options; prove completeness, then match by name only.
+// options were ['Year','Flights Cancelled','Avg Delay (min)'] with scrollHeight==clientHeight (92==92) => no hidden/Long metric.
+const opts=[...document.querySelectorAll('[role=option]')].filter(o=>o.offsetHeight>0).map(o=>o.innerText.trim());
+```
+
+Evidence: an earlier run scenario-05, page 'attr and metric in col - top' (W8E44222BADC04C87B1C3283257A87284--K46), viz KCDF097C91742525E3723EEA9D3D39803, authoring.
+## Read metric.dt off the mstrmojo client model as the authoritative metric-data-type oracle for ceiling probes
+
+```text
+dt mapping: 0=derived/other, 1=Integer, 6=Double (observed); Library has no metric data-type authoring UI so unlisted dt values are unauthorable
+```
+
+Evidence: On the col-top dashboard grid, reading metric.dt off the mstrmojo client model returned {Flights Cancelled: dt=1 (Integer), Avg Delay (min): dt=6 (Double)}; no metric with a Float/Long/Big Decimal dt exists on any dataset.

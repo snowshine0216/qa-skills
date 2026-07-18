@@ -1001,10 +1001,17 @@ curated `report-authoring/save-and-save-as.md`. `topicGrowth.mjs` deliberately n
 (*"an editorial decision made by humans"*), but nothing tells a finding its destination has since
 been split, and nothing warns when a promotion would inflate an index file by 12×.
 
-Held back manually this run; the 83 findings still need editorial re-routing to sub-topics.
+**Manual re-route DONE (2026-07-18, v0.15.38.1):** the 83 were agent-authored into 4 new sub-topic
+files (`advanced-sort-report-editor`, `sort-verification`, `save-as-folder-targeting`, `metric-editor`)
++ merged into 5 existing files + README index; report-authoring.md stays a 157-line index; 5 dropped
+(1 stale + 4 dup), 1 skipped-redundant; all files ≤250, 0 run-id leaks. The 83 were then archived out of
+findings.jsonl. **The SYSTEMIC gap below is still OPEN** and it re-bit hard this session: because
+`write-meta` runs the findings sync on every unit commit, each dashboard batch commit re-promoted the 83
+(still pointing at the split `report-authoring.md`) and rebuilt the ~1305-line monolith — three times —
+until they were archived out. So the fix must cover the `write-meta` sync path, not just finalize.
 
 **Fix options:** (a) when `<topic>/` exists alongside `<topic>.md`, refuse to promote into the flat
-file and report `not_scoped` with the sub-folder in the reason; (b) warn in the finalize output when a
+file and report `not_scoped` with the sub-folder in the reason; (b) warn in the finalize/sync output when a
 single promotion would grow a destination past some multiple of its current size; (c) let a topic
 index declare itself non-promotable via frontmatter.
 

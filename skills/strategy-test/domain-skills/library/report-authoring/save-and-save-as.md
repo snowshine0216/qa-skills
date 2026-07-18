@@ -43,6 +43,22 @@ playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'NewName'   # Name (
 
 Evidence: On Library 26.08 (11.6.0800.00648) report editor, File > 'Save As...' opens the legacy mstrmojo 'Save Report' dialog. Enumerating all visible inputs showed the Name field is NOT an .ant-input: the three visible .ant-input nodes all belong to the editor panels behind the dialog (Search boxes at x=63/43/286) and all have value ''. The real Name field is input.mstrmojo-SaveAsEditor-nameInput (id mstr560, x=757 y=264 w=294) pre-filled with the source report name. A value-matched .ant-input lookup therefore matches nothing (or the wrong panel input).
 
+## Save-As name-field OVERWRITE hazards: the Name field pre-fills BYTE-IDENTICAL to the source, and Ctrl+A steals focus into the OBList type-ahead — either can silently overwrite the wrong object; use `fill`, then re-assert Name AND 'Save in' before Save
+
+Because the name input pre-fills identical to the source title, a blind Save As on a shared fixture OVERWRITES the source (corrupting every concurrent lane reading it) — rename before committing, and never touch mnu-dSave (in-place Save) on a shared fixture. Do NOT clear the field with Ctrl+A: mstrmojo intercepts it at the SaveAsEditor level as 'select all list items', moving focus off the input onto the editor container; typing is then consumed by the OBList TYPE-AHEAD, which jumps to the nearest prefix-matching EXISTING object and silently copies that object's name into the field (typing a '..._DelimiterInLabelGrid' name left the field reading a sibling '..._CustomGroupGrid'). Also: 26.07 File-menu items are `.mstrd-MenuItem` (mnu-dSave/mnu-saveAs/mnu-close) — an `a.item`/`.mstrmojo-ui-Menu-item` probe returns [] and reads as 'menu failed to open', and a bare `.mnu-saveAs`+offsetHeight>0 pick can grab an empty-innerText twin that no-ops, so filter on verified innerText.
+
+```text
+# RIGHT: fill sets the value natively and keeps focus on the input (NOT Ctrl+A + type)
+playwright-cli fill '.mstrmojo-SaveAsEditor-nameInput' 'RPT_MyNewObject'
+# pick Save As by VERIFIED TEXT (empty-innerText twin no-ops otherwise):
+playwright-cli --raw eval '() => { const s=[...document.querySelectorAll(".mnu-saveAs")].filter(e=>e.offsetHeight>0 && e.innerText.trim()==="Save As..."); if(s.length!==1) throw new Error("ambiguous"); s[0].setAttribute("data-qa-saveas","1"); }'
+# MANDATORY pre-Save assert: Name (never an existing sibling's) AND destination folder
+playwright-cli --raw eval '() => { const vis=e=>e&&e.offsetHeight>0; const tt=[...document.querySelectorAll(".mstrmojo-OB-titleTable")].filter(vis)[0]; return { saveIn: [...tt.querySelectorAll("*")].filter(e=>vis(e)&&e.children.length===0).map(e=>e.textContent.trim()).filter(Boolean), name: document.querySelector(".mstrmojo-SaveAsEditor-nameInput").value }; }'
+# expect saveIn == ["Save in:", "<target folder>"] and name == your intended NEW name
+```
+
+Evidence: object builds 'Delimiter-in-label grid' (RPT_BCIN8337_DelimiterInLabelGrid) and scenario-26 on RPT_HierQuarterRegionEmployee, Library 26.x report editor. Clicking Save with a type-ahead-swapped name would have OVERWRITTEN another object; the pre-filled source name means an un-renamed Save As silently overwrites the shared fixture.
+
 ## Confirm Overwrite is an in-page mstrmojo dialog with Yes/No buttons that matches none of the usual Alert/Confirm/mojoAlert selectors; locate it by exact button text, not by dialog class.
 
 ```text
@@ -196,6 +212,8 @@ Evidence: Scenario-66 independent confirming run on 11.6.0800.00662 (26.08), rep
 # ONE bash call (File menu closes between bash calls):
 playwright-cli mousemove 80 20; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 3
 playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]'
+# alt opener on an already-saved report: the TOOLBAR Save span.save-btn (real-pointer mousedown/mouseup)
+#   also opens the 'User Comments' modal committed via .okBtn (distinct from the Save-As dialog's .okButton)
 # open-gate (NOT offsetHeight): li.contains(document.elementFromPoint(cx,cy))
 # commit button is an mstrmojo widget, not a native <button>:
 #   document.querySelectorAll('button') text-filtered => []   |   .mstrmojo-Button.okBtn => 1

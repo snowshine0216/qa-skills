@@ -28,6 +28,23 @@ document.elementFromPoint(handleCx, handleCy).closest('.ag-header-cell') !== nul
 ```
 
 Evidence: R02_Big Amount of Filters (report, consumption mode) with FilterSummaryPanel pinned (panelBottom=538). Grid (.ag-root-wrapper) reflowed to gridTop=553, sitting entirely below the docked panel, no DossierViewCurtain. All in-canvas grid affordances verified reachable below the panel: (1) column Sort via Shift+F10 column menu -> Sort Descending applied (menu re-open showed [checked] + a new 'Clear Sort' item); (2) column resize handle hit-tested topmost at its center (elementFromPoint == grid header cell), cursor=col-resize, coveredByPinnedPanel=false; (3) Drill via both the Shift+F10 column menu and a right-click cell context menu (Drill/Number Format/Copy Cell) - both opened full drill-target submenus below the panel.
+## A report's page-by (paging) axis is INVISIBLE in the editor and only mounts in consumption view as `.mstrmojo-ReportPageBySelector-Box`; PRESENCE IS NOT FUNCTION — drive a selector and diff `.ag-cell` values (headers are identical across pages)
+
+Assert one `.mstrmojo-ReportPageBySelector-Box` per page-by attribute (each = a `.mstrmojo-Label[aria-label=<attr>]` + a `.mstrmojo-ui-SearchablePulldown`). The option list is PORTALED to the id in the combobox's aria-controls/aria-owns; items are `div.item[role=menuitem]` each wrapping a `<span class=sp-highlight>`, so a leaf-node filter (`children.length===0`) finds ZERO options and falsely reads as an empty list. The widget fully REBUILDS after every selection — data-qa tags die and the popup id changes — so re-find the popup by visibility+content each interaction, never by a cached id. (Editor-side, the axis is only assertable via the template panel `.template-editor-content-pageby`; the page-by selectors do not render in the editor.)
+
+```text
+# consumption-view: one Box per page-by attribute
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrmojo-ReportPageBySelector-Box")].map(b => b.querySelector(".mstrmojo-Label").getAttribute("aria-label"))'  # => ['Category','Subcategory','Year']
+# FUNCTIONAL proof: drive a selector, diff .ag-cell values (re-tag every time — widget rebuilds)
+playwright-cli --raw eval '() => { const p=[...document.querySelectorAll(".mstrmojo-ReportPageBySelector-Box")][2].querySelector(".mstrmojo-ui-Pulldown"); p.setAttribute("data-qa-pull","1"); }'
+playwright-cli click '[data-qa-pull="1"]'
+# options are PORTALED: find the popup by visibility+content, NOT a cached id
+playwright-cli --raw eval '() => { const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).display!=="none";}; const norm=s=>(s||"").replace(/\s+/g," ").trim(); const pop=[...document.querySelectorAll(".mstrmojo-PopupList")].filter(vis).find(p=>[...p.querySelectorAll(".item")].some(i=>norm(i.textContent)==="2021")); [...pop.querySelectorAll(".item")].find(i=>norm(i.textContent)==="2021").setAttribute("data-qa-opt","1"); }'
+playwright-cli click '[data-qa-opt="1"]'
+# verify on CELLS: Total row Profit1 $5,293,624 (Total) -> $1,740,085 (2021); round-trip back restores it
+```
+
+Evidence: object unit 'With-page-by structure' (Save-As of subtotals_pageby_biweb -> RPT_BCIN8337_WithPageByStructure), MicroStrategy Tutorial, Library 26.07. Only counting page-by widgets (or screenshotting a saved copy) cannot distinguish a real paging axis from a dead one.
 ## Filter Data flyout pin affordance is .mstrd-IconButton.icon-pin / .icon-unpin (aria-label Pin/Unpin), distinct from .mstrd-FilterSummaryPanel-pinButton
 
 ```text

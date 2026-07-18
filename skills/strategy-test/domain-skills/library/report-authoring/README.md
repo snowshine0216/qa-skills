@@ -15,6 +15,10 @@
 - [export-macros.md](./export-macros.md) — `{&ReportSQL}` / `{&ReportDetails}` export header/footer macros: Excel banner-cell placement, grid offset, Text-Assistant insertion.
 - [filter-summary.md](./filter-summary.md) — the pinned filter-summary panel in the consumption view: pin a11y, keyboard/mouse resize, viewport re-clamp, persistence, and the export-render gap.
 - [report-identity.md](./report-identity.md) — proving report-vs-cube identity and resolving an object id before trusting a fixture.
+- [advanced-sort-report-editor.md](./advanced-sort-report-editor.md) — Advanced Sort on the **report** surface: the xtab cell/header sort menu, opening the `.mstrmojo-AdvancedSortEditorReact` dialog, the L1/L2 Columns selector, object-type Sort-by contents, and the axis-restructure wedge (dialog-reading rules cross-ref [../advanced-sort.md](../advanced-sort.md)).
+- [sort-verification.md](./sort-verification.md) — sort **verification methodology**: `.ag-root` read scoping, constant-column positive control, tied-key vs broken-sort discrimination + committed-key oracle, degenerate-oracle traps, and the row-axis metric-sort ceiling.
+- [save-as-folder-targeting.md](./save-as-folder-targeting.md) — the session-sticky **"Save in"** folder-targeting half of the Save-As dialog: OBNavigatorPopup tree reseed, scrollIntoView + double-click, assert-before-commit, new-folder cache/reopen, search-matches-objects-not-folders (commit mechanics live in [./save-and-save-as.md](./save-and-save-as.md)).
+- [metric-editor.md](./metric-editor.md) — the report-embedded **Metric / Formula editor**: Create Metric… → Validate → Save, formula-return-type → data-type mapping, the disabled HTML-content checkbox, and the metric types that need Developer/Workstation.
 
 ## Cross-folder
 

@@ -74,3 +74,119 @@ playwright-cli --raw eval '() => (window.__wins||[]).forEach(w=>{ if(!w.closed) 
 ```
 
 Evidence: Library 26.08 (11.6.0800.00662), tec-l-1183620. Source tutorial_linkReportTest (0A97202BF94592F61561A0BE584C34B2, verified a Report via Global Search 'Reports (4)' tab and ABSENT from 'Data (3)') carries two cell Links on the Cost2 metric: LinkToNewTabReport + LinkToNewTabDashboard. Following LinkToNewTabReport calls window.open() with NO ARGUMENTS (a hook recorded url=undefined,name=undefined), then drives the returned WindowProxy's location - so the parent page's URL never changes and playwright-cli's network log for the parent stays EMPTY, making the link look like it did nothing. The opened tab is same-origin and fully readable/closable from the parent via the captured ref. Target = 54415D7115463F93BBB2ACBDF1807153 'Report formatting', which renders EXECUTED (no 'Data Retrieval Paused'), showing Subcategory/Category/Cost2 across ALL categories (Books + Electronics) i.e. the link passes NO cell-context filter - it is a plain open-target-report link. Save As (POST /api/model/reports/0A97202B.../instances/saveAs => 201, reuseInstance:true, + POST /api/library => 204 x2) rebound the editor in place to the copy BCIN8324_S60_LinkedCopy (DAF81A3E8C456271413B18AA834358C7): the copy STAYED EXECUTED in the live editor (180 Rows/2 Columns, first row 'Milwaukee | 63269.362 | $17,487', no Resume button) and BOTH links carried over and resolved to the SAME target. The link mirrors the invoking mode: invoked from /edit it opens the target at /edit; invoked from the consumption view it opens the target in consumption view (editMode:false).
+
+## The metric axis is governed by the single 'Metric Names' unit; `.template-editor-content-metrics` is an INVENTORY, not an axis — moving that one unit flips ALL metrics between row and column axes at once
+
+The four template zones are `.template-editor-content-{pageby,rows,columns,metrics}`. Metrics render wherever the one 'Metric Names' unit sits: on `-columns` they are column headers; drag it to `-rows` and every metric (however many) flips to the row axis at once, leaving Columns (0). NEVER drag individual metric units — they never leave the Metrics bucket. Read axis membership per-zone (a flat `.object-card-item-unit` scan cannot tell rows from columns from the bucket). Right-click on 'Metric Names' opens NO context menu (no 'Move to Rows') — drag is the only path.
+
+```text
+# read true axis state (visible zones only; metrics zone is an inventory)
+playwright-cli --raw eval '() => { const grab=(c)=>[...document.querySelectorAll("."+c)].filter(e=>e.offsetHeight>0).flatMap(z=>[...z.querySelectorAll(".object-card-item-unit")].map(u=>u.textContent.trim())); return { rows: grab("template-editor-content-rows"), columns: grab("template-editor-content-columns"), metrics: grab("template-editor-content-metrics") }; }'
+# => rows:[Category] columns:['Metric Names'] metrics:[Cost2,Profit1,Revenue]  == metrics ON the column axis
+```
+
+Evidence: object builds RPT_RowMetricAllDataTypes (reused from RPT_ColMetricAllDataTypes) and RPT_ColMetricMultiRowAttr (base 'product sales report'), Library 26.07 tec-l-1183620. col-metric->row-metric is a stepped real-pointer drag of the ONE 'Metric Names' unit from the columns zone to just below the last unit in the rows zone (result rows=['Category','Metric Names'], columns=[]). Reading `.template-editor-content-metrics` as 'the metric axis' yields the wrong verdict on whether a fixture already satisfies a column-metric contract.
+
+## Cross-axis drag between editor axis zones WORKS (no context menu on release, unlike drags from ALL OBJECTS); a stepped glide is required to land at a chosen index, and Save-As must precede a cross-tab pivot
+
+`playwright-cli drag` between the axis zones works and the axis units expose NO right-click menu. A single-jump drag lands at an ARBITRARY index (dropping 'Metric Names' on Rows put it 2nd); a stepped real-mouse glide (mousedown at source, ~8 mousemoves, mouseup at the target y) lands it where intended in one pass. To build a CROSS-TAB (attributes on both axes, metrics still on columns), drag ONE row attribute onto `.template-editor-content-columns` ABOVE the 'Metric Names' unit. Order is load-bearing: Save-As FIRST so the editor rebinds to the copy, THEN pivot, else you mutate the base.
+
+```text
+# cross-axis move (arbitrary index on single jump; use a stepped glide):
+playwright-cli mousemove <srcX> <srcY>; playwright-cli mousedown
+for y in 320 340 365 390 415 435 450 458; do playwright-cli mousemove <srcX> $y; sleep 0.4; done
+playwright-cli mouseup
+# verify: columns == [<PivotedAttr>,'Metric Names']; rows lost only that attr
+```
+
+Evidence: RPT_RowMetrics (Metric Names column->row) and RPT_CrossTabStructure (base 'product sales report', one row attribute pivoted above Metric Names), Library 26.07. Cross-tab PROOF (Resume Data Retrieval first — a paused grid renders 0 `.ag-cell`): `.ag-header-row` count >= 2 with a `.ag-header-group-cell` row listing the attr + its values; metric col-ids become value-keyed (e.g. '2020Q25profit121'). ag-grid virtualizes horizontally (~16-24 of 36 metric cols in DOM), so span proof must come from the NON-virtualized group header row.
+
+## Remove an attribute/metric from an axis by a REAL click on the unit's sibling `span.clear-icon`; a raw mousemove+mousedown+mouseup at the icon centre silently no-ops with every visibility check passing
+
+Each dropzone card is `.object-card-item-unit > .outer-wrap` holding `.content > .editor-panel-card.attribute-card|.metric-card[data-id=<GUID>]` plus a SIBLING `span.mstr-ws-icons.icon-clear.clear-icon` (the X). The X is NOT a descendant of the card, so `.editor-panel-card ... .remove` finds nothing. A real playwright-cli click removes it and the axis header count decrements (Rows (3) -> Rows (1)); a raw pointer gesture no-ops even though `elementFromPoint` confirms the icon is the hit target and it computes fully interactive — the React onClick fires ONLY for the CLI's own click. Units carry no stable per-unit id and the list reflows after each removal, so re-tag per attribute (remove LAST-first). The same wrapper-click rule applies to the Show Subtotals `.ant-checkbox` (click the wrapper, not the hidden input).
+
+```text
+playwright-cli --raw eval '() => { document.querySelectorAll("[data-qa-clear]").forEach(e=>e.removeAttribute("data-qa-clear")); const rows=document.querySelector(".template-editor-content-rows"); const u=[...rows.querySelectorAll(".object-card-item-unit")].find(e=>e.textContent.trim()==="Category"); u.querySelector("span.clear-icon").setAttribute("data-qa-clear","1"); }'
+playwright-cli click '[data-qa-clear]'   # real click => removed. raw mousedown/mouseup => silent no-op
+```
+
+Evidence: RPT_ColMetricsOneRowAttr and RPT_HierQuarterRegionEmployee axis trims, Library 26.07 tec-l-1183620. `.object-card-item-unit .icon-clear.clear-icon` is also the only edit path that arms the editor Undo stack (see the undo section above).
+
+## Group subtotals are enabled from the METRIC unit's right-click 'Show Totals' (not any File/Format/View menu or grid-cell menu), gated behind Resume Data Retrieval; the 'Group By' applied-level makes Done SILENTLY DISCARD the config
+
+Right-click a `.template-editor-content-metrics .object-card-item-unit` -> 'Show Totals' opens `.mstr-rc-dialog` titled 'Show Subtotals - <report>' listing 13 functions, each with a checkbox and an 'Applied Level' ant-select (By Position | Across Level | Group By). Check 'Total', LEAVE Applied Level at its default 'By Position' -> a Total row per innermost group, per outer level, plus a grand total. Selecting 'Group By' makes the Done click discard everything (reopening shows nothing checked). No subtotals affordance exists while Data Retrieval is Paused; after Done, re-execute (`.single-icon-library-re-execute`) to render the Total rows.
+
+```text
+# 1. Resume Data Retrieval first (else no Show Totals path exists)
+playwright-cli click '<tagged .template-editor-content-metrics .object-card-item-unit>' right
+playwright-cli click '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Show Totals")'
+# 2. check the .ant-checkbox WRAPPER for 'Total'; LEAVE Applied Level 'By Position' (Group By => Done discards all)
+# 3. Done, then re-execute. Verify on col-id, not text: a cell textContent==='Total' carries the col-id of the level it totals.
+```
+
+Evidence: RPT_HierQuarterRegionEmployee, Library 26.07 tec-l-1183620. The 'Group By' silent-discard costs a full debug cycle — the DOM confirms checked=true/level='Group By' until Done, then the config vanishes with no error.
+
+## A subtotal Total-row's col-id is the column the 'Total' LABEL renders in — ONE LEVEL DEEPER than the group it aggregates; reading it as 'the level being totalled' inverts the hierarchy
+
+On rows Quarter > Region > Employee: a 'Total' cell with col-id 'employee2' is the per-REGION subtotal, 'region1' is the per-QUARTER subtotal, 'quarter0' is the grand total. Confirm by arithmetic against child rows, not the col-id name. ag-grid virtualizes (~87-120 of 124 rows in DOM), so a single-pass count under-reports outer-level subtotals — verify arithmetic on a visible block instead of counting.
+
+```text
+const rows=[...document.querySelectorAll('.ag-row')];
+const subtotals=rows.map(r=>{const cells=[...r.querySelectorAll('.ag-cell')]; const label=cells.find(c=>c.textContent.trim()==='Total'); if(!label) return null; return {labelCol: label.getAttribute('col-id'), values: cells.filter(c=>c!==label).map(c=>c.getAttribute('col-id')+'='+c.textContent.trim())};}).filter(Boolean);
+// verify by arithmetic: quarter 2020 Q1 subtotal revenue $166 === 126 + 30 + 10 of its three region rows
+```
+
+Evidence: RPT_HierQuarterRegionEmployee group subtotals (rows Quarter > Region > Employee), Library 26.07. Combined with virtualization hiding the last row, the naive col-id read produces a confident-but-wrong 'outermost level has no subtotal' verdict.
+
+## In VIEW mode a row-metric report emits `[role=columnheader]` only for the row ATTRIBUTES — the metric-name and value columns have EMPTY header text; assert on `.ag-cell` contents, never on header text
+
+With 'Metric Names' on the row axis, a header-based assertion for metric names finds ZERO of them (and `[role=rowheader]` is 0) and reads as a failed fixture. The metrics are present as ag CELL VALUES, interleaved vertically as metricName/value pairs once per attribute combination.
+
+```text
+// FALSE NEGATIVE — metric-name + value columns have EMPTY header text:
+[...document.querySelectorAll('[role=columnheader]')].map(e=>e.textContent.trim());  // => ['Year','Call Center','Region']
+// CORRECT — row-axis metrics are vertically interleaved cell values:
+[...document.querySelectorAll('.ag-cell')].slice(0,12).map(e=>e.textContent.trim());  // => ['Cost','$121','Revenue','$115','Profit1','$(6)', ...]
+[...document.querySelectorAll('.ag-header-cell')].map(e=>e.textContent.trim());        // => ['Year','Call Center','Region','','']
+```
+
+Evidence: RPT_RowMetricPositions (reused from BaseReport), Library 26.07 tec-l-1183620.
+
+## MSTR row-SPANS repeated outer attribute values, and those spanned cells are NOT children of `.ag-center-cols-container .ag-row` — querying by row container silently DROPS every outer nesting level; rebuild the grid by cell geometry
+
+A Quarter>Region>Employee report queried by row container reports NO quarter0 cell on any row, making a correctly-nested report look flat. The header cell for quarter0 IS present, so header-vs-cell disagreement is the tell. Group every `.ag-cell[col-id]` by rounded `getBoundingClientRect().y`.
+
+```text
+const cells=[...document.querySelectorAll('.ag-cell[col-id]')];
+const rows={};
+for(const c of cells){ const y=Math.round(c.getBoundingClientRect().y); (rows[y]=rows[y]||{})[c.getAttribute('col-id')]=(c.textContent||'').trim(); }
+// rows[y].quarter0 is populated only on each group's FIRST row => carry the last non-empty outer value forward
+```
+
+Evidence: RPT_HierGroupTotalGrid (copy of RPT_HierQuarterRegionEmployee), Library 26.07. Distinct from advanced-sort.md's dashboard multi-grid spanned-cell note (single-grid report editor here).
+
+## The report EDITOR grid shows only a truncated preview; VIEW mode executes the full result set — never read row counts from the editor grid, and ag-grid virtualizes so `.ag-row` length is a WINDOW size, not a count
+
+The same saved report showed 359 rows in the editor but 6912 in view mode (19x); in view mode only ~91 rows render regardless of total. The authoritative count is max(row-index)+1 after scrolling to the bottom, cross-checked against `ag-body-viewport.scrollHeight / rowHeight` (22px).
+
+```text
+// view mode (NOT editor):
+const vp=document.querySelector('.ag-body-viewport'); vp.scrollTop=vp.scrollHeight;  // re-read after ~3s
+const idx=[...document.querySelectorAll('.ag-center-cols-container .ag-row')].map(r=>parseInt(r.getAttribute('row-index'))).filter(n=>!isNaN(n));
+const TOTAL_ROWS=Math.max(...idx)+1;  // 6912 ; cross-check Math.round(vp.scrollHeight/22)===TOTAL_ROWS
+```
+
+Evidence: RPT_ColMetricsLargeScale build (base 'product sales report'), Library 26.07. Both traps are silent — no error, no truncation marker.
+
+## Widening a Tutorial report's metric axis with metrics from OTHER fact tables silently blanks the report's EXISTING metrics on most rows; measure density whole-grid by row-index, never from the first window
+
+Base 'product sales report' (Cost2/Profit1/Revenue on 5 attributes) is 384/384 populated. Adding 10 Sales Metrics on the SAME attributes keeps the row count at 384 but drops Cost2/Profit1/Revenue to 140/384 (36.5%) — only Cost and Average Revenue stay 100%. Row-attribute count is NOT the trigger (identical collapse with 5/6/7 attributes); the added cross-fact metrics are. Pick sort columns verified 100% populated.
+
+```text
+// accumulate populated-vs-N/A by row-index ACROSS scroll, then union (never sample one window)
+const t={};
+document.querySelectorAll('.ag-center-cols-container .ag-row .ag-cell[col-id]').forEach(c=>{ const id=c.getAttribute('col-id'), v=(c.innerText||'').trim(); const ri=c.closest('.ag-row').getAttribute('row-index'); (t[id]=t[id]||{})[ri]=(v==='N/A'||v==='')?0:1; });
+// merge t across several vp.scrollTop steps; populated = Object.values(agg[col]).filter(v=>v===1).length
+```
+
+Evidence: RPT_ColMetricsLargeScale scale-up, MicroStrategy Tutorial, Library 26.07. The first rendered window is populated and hides the effect (sampling scrollTop=0 reports a false 0% N/A).
