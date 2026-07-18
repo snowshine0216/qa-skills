@@ -203,15 +203,36 @@ describe('BCIN-8194 real reference must never propose the Advanced Sort article 
   const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
   const BCIN_8194_REFERENCE = 'MicroStrategy Web History List subscription'
 
-  it('scores 0 against the real corpus and proposes nothing — it falls through to research', () => {
+  // Pinned to the ADVANCED SORT entry specifically, not to "proposes nothing".
+  //
+  // The original form asserted `proposal === null` and `scored[0].score === 0`.
+  // That premise held only while the corpus contained no article matching this
+  // reference — and the research lane's whole job is to author exactly such an
+  // article. Once BCIN-8194's own capability-matrix article was written (it
+  // scores 0.8/overlap 4 against its own reference, as it should), the original
+  // assertions failed even though nothing regressed.
+  //
+  // Worse, `knowledge/_catalog.json` is gitignored and regenerated locally, so
+  // that form made the test's outcome depend on whether the developer had run
+  // the BCIN-8194 pipeline — green in CI, red on any machine that ran it.
+  //
+  // The durable guarantee is the one the false-positive risk was ever about:
+  // a History List subscription feature must never be handed the Advanced Sort
+  // article. That holds in both states and is what is pinned here. (Belt and
+  // braces in production: discovery also never re-proposes a slug the feature's
+  // shard is already bound to, which BCIN-8194's now is.)
+  it('never proposes the Advanced Sort article — it scores 0 against a History List reference', () => {
     const catalog = JSON.parse(readFileSync(join(REPO_ROOT, 'knowledge', '_catalog.json'), 'utf8'))
     const capabilityEntries = catalog.entries.filter((e) => (e.tags || []).includes('capability-matrix'))
     expect(capabilityEntries.length).toBeGreaterThan(0) // the corpus really does have the entry
+    expect(capabilityEntries.some((e) => e.slug === 'capability-matrix-advanced-sort')).toBe(true)
 
     const { proposal, scored } = proposeCapabilityCandidate(BCIN_8194_REFERENCE, capabilityEntries)
-    expect(proposal).toBeNull()
-    expect(scored[0].score).toBe(0)
-    expect(scored[0].overlap).toBe(0)
+    expect(proposal?.slug).not.toBe('capability-matrix-advanced-sort')
+
+    const advancedSort = scored.find((s) => s.slug === 'capability-matrix-advanced-sort')
+    expect(advancedSort.score).toBe(0)
+    expect(advancedSort.overlap).toBe(0)
   })
 
   it('the real corpus entry is still discoverable for a genuinely matching reference (proves the pin above is not vacuous)', () => {

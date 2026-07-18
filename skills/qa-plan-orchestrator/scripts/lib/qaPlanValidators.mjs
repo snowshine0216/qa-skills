@@ -259,12 +259,25 @@ function extractTableRows(section, minCells = 1) {
     })
     .map((line) => {
       if (line.startsWith('- ')) {
-        return line.slice(2).split('|').map((cell) => cell.trim());
+        return splitTableCells(line.slice(2));
       }
-      // Standard markdown: strip leading/trailing pipes then split
-      return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+      // Standard markdown: strip leading/trailing pipes then split. The
+      // trailing strip must not eat an ESCAPED pipe that ends the line.
+      return splitTableCells(line.replace(/^\|/, '').replace(/(?<!\\)\|$/, ''));
     })
     .filter((cells) => cells.length >= minCells);
+}
+
+// Split a table row on unescaped `|` only, then unescape `\|` back to a literal
+// pipe. Without this, no cell could ever contain a pipe — which made phase 5a
+// UNPASSABLE for BCIN-8194: listContextAuditRequirements captures `##` headings
+// verbatim, and one Jira child-issue summary legitimately contains a pipe
+// ("## Child Issue: BCDS-3814 — Server | Add the flag to disable email
+// notifications"), so the required audit row could not be expressed at all.
+// `\|` is the standard Markdown escape; honouring it costs nothing for the rows
+// that don't use it (a row with no backslash-pipe splits exactly as before).
+function splitTableCells(row) {
+  return row.split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
 }
 
 function includesAny(text, phrases) {
