@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildXfAuditorPrompt } from '../lib/buildXfAuditorPrompt.mjs'
 import { projectXfReservoirArticle } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
+import { CANONICAL_TOP_LAYERS } from '../lib/qaPlanValidators.mjs'
 
 const FIXTURE = {
   draftMarkdown: '# Plan\n\n## End',
@@ -154,5 +155,23 @@ body`,
     expect(prompt).toContain('"pattern_id": "xf_pat"')
     expect(prompt).toContain('"target_category": "Regression / Known Risks"')
     expect(prompt).toContain('"scenario_template":')
+  })
+
+  // BCIN-8194 live run: the prompt told the auditor target_category was a
+  // "<10-layer-enum-OR-cross-cut AC>" without ever NAMING the enum, so the agent
+  // had to guess and emitted recognizable truncations — "Regression" for
+  // "Regression / Known Risks", "Error" for "Error Handling / Recovery",
+  // "Functional" for "Core Functional Flows", and a "UI" layer that does not
+  // exist. Nine of nineteen verdicts were invalid and phase 4.5 hard-failed
+  // after a full audit had already been paid for. The authoritative list must
+  // reach the agent verbatim.
+  it('names every canonical top layer verbatim so the auditor never has to guess the enum', () => {
+    const p = buildXfAuditorPrompt(FIXTURE)
+    for (const layer of CANONICAL_TOP_LAYERS) {
+      expect(p).toContain(layer)
+    }
+    expect(p).toContain('cross-cut AC')
+    // The bare placeholder must be gone — it is what invited the guessing.
+    expect(p).not.toContain('<10-layer-enum-OR-cross-cut AC>')
   })
 })

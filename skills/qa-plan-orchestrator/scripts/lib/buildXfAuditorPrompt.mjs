@@ -4,6 +4,19 @@
 // reservoir entries are expected to come from skills/strategy-knowledge/scripts/lib/
 // xfReservoirProjection.mjs (auditor-ready shape: pattern_id, target_category,
 // scenario_template, normalized applies_to_keywords, etc.).
+import { CANONICAL_TOP_LAYERS } from './qaPlanValidators.mjs'
+
+// The `target_category` enum, rendered from the SAME constant the validator
+// rejects against. This used to be the opaque literal
+// `"<10-layer-enum-OR-cross-cut AC>"` — the prompt asserted a 10-layer enum
+// existed without ever naming its members, so the auditor had to guess. On the
+// BCIN-8194 live run it guessed recognizable truncations ("Regression" for
+// "Regression / Known Risks", "Error" for "Error Handling / Recovery",
+// "Functional" for "Core Functional Flows") plus a "UI" layer that does not
+// exist, and 9 of 19 verdicts were rejected by `TARGET_CATEGORY_ENUM` after a
+// full audit had already been paid for. Deriving the hint from the constant
+// keeps prompt and validator from ever disagreeing again.
+const TARGET_CATEGORY_HINT = `${CANONICAL_TOP_LAYERS.join(' | ')} | cross-cut AC`
 
 /**
  * AC-DISPATCH-1: build the auditor prompt.
@@ -87,7 +100,7 @@ export function buildXfAuditorPrompt(args) {
     '    {',
     '      "pattern_id": "<slug>",',
     '      "verdict": "APPLIED | ALREADY_COVERED | SKIPPED",',
-    '      "target_category": "<10-layer-enum-OR-cross-cut AC>",',
+    `      "target_category": ${JSON.stringify(TARGET_CATEGORY_HINT)},`,
     '      "reasoning": ["<quoted clause>"],',
     '      "placeholders_filled": [{ "name": "<n>", "value": "<v>", "source": "<src>" }],',
     '      "scenarios": [{ "priority": "P1", "title": "[XF-<pattern_id>] ...", "body": "...", "acceptance_invariants": ["..."] }],',
