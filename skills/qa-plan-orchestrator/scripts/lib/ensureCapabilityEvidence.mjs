@@ -559,7 +559,7 @@ export function describeCapabilityFetchFailure(rendered, { featureId, fetchRoot,
   const ids = (rendered.omitted || []).map((o) => `receipt:${o.attempt_id}#${o.artifact_id} (${o.reason})`).join(', ')
   return (
     `feature ${featureId}: grounding evidence exists but none fit the prompt budget ` +
-    `(128 KiB/artifact, 1.5 MiB total) or was unreadable: ${ids || 'n/a'}. ` +
+    `(128 KiB/artifact, 1.5 MiB total, ~120K tokens overall) or was unreadable: ${ids || 'n/a'}. ` +
     `NEXT_ACTION: regenerate the fetch (delete ${fetchRoot} and re-run with ${reentry}) rather than editing the oversized/unreadable artifacts by hand.`
   )
 }
