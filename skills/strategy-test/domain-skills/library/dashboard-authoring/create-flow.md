@@ -1,6 +1,12 @@
 **Purpose:** Library 26.07 — most reliable Create Dashboard path (Template picker → Blank Dashboard) and the canonical Existing Dataset attach flow after the editor opens.
 **Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [../../_shared/dashboard-preflight.md](../../_shared/dashboard-preflight.md)
+## Dashboard object browser (Add Existing Objects) browses hierarchies/attributes via legacy /servlet/taskProc, NOT the REST /api/hierarchies endpoints used by the Report-editor Data Explorer.
 
+```text
+grep -cE 'servlet/taskProc' net.log => 35 ; grep -cE '/api/hierarchies|dataExplorer|/attributes' net.log => 0 ; attribute node img class = 'mstrmojo-TreeNode-state leaf'
+```
+
+Evidence: In the dashboard (Web-Dossier / mstrmojo) authoring editor, opening 'Add Existing Objects' and expanding the Customers hierarchy produced 35 POST /servlet/taskProc calls and ZERO REST /api/hierarchies/{id}/attributes or /api/hierarchies/{id}/dataExplorer across 93 total requests. Member attributes render as mstrmojo-TreeNode-state 'leaf' nodes (span.mstrmojo-TreeNode-text.attribute) with no expand caret, so there is no element-level drill and dataExplorer is never invoked. The only /api/model call was reports/{id}/instances (grid data), unrelated to hierarchy browse.
 ## Two creation entry points on `Create New > Dashboard` — prefer the inner anchor
 
 The `Create New > Dashboard` menuitem in Library 26.07 has two click targets that produce different dialogs:

@@ -12,7 +12,7 @@ import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { estimateUnitUsage } from './usageEstimator.mjs'
 import { runFindingsSync } from './findingsSyncRunner.mjs'
-import { countFindings, readFindingsBeforeCache } from './findingsTracker.mjs'
+import { countFindings, readFindingsBeforeCache, readSharedFindingsForUnit } from './findingsTracker.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { mintFindingId } from './findingId.mjs'
 import { maybeRecordToInventory } from './inventorySyncHook.mjs'
@@ -131,9 +131,25 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     }
   }
 
-  // Per-scenario findings: stamp committer-assigned finding_id (<unit_id>:<gen>:<seq>)
-  // on any record lacking one, and count from THIS file (never a shared delta).
+  const run = await readJson(join(runDir, 'run.json'), null)
+  const stRunDir = run?.strategy_test_run_dir
+
+  // Per-scenario findings (#7): the executor captures live into the SHARED
+  // strategyTestRunDir/findings.jsonl (never the per-unit path), tagging each record with
+  // its unit_id. Hydrate the per-unit file from the shared store, filtered by unit_id —
+  // race-safe under parallel lanes, unlike a before/after count delta which misattributes
+  // one lane's findings to another. Only when the shared store owns records for this unit;
+  // never clobber a per-unit file written directly (resume / legacy direct writes).
   const perUnitFindingsPath = join(containerDir, 'findings.jsonl')
+  if (stRunDir) {
+    const owned = await readSharedFindingsForUnit(join(stRunDir, 'findings.jsonl'), unitId)
+    if (owned.length > 0) {
+      await writeFileAtomic(perUnitFindingsPath, owned.map(r => JSON.stringify(r)).join('\n') + '\n')
+    }
+  }
+
+  // Stamp committer-assigned finding_id (<unit_id>:<gen>:<seq>) on any record lacking one,
+  // and count from THIS file.
   let findingsCaptured = 0
   try {
     const raw = await readFile(perUnitFindingsPath, 'utf8')
@@ -157,9 +173,6 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     if (e.code !== 'ENOENT') throw e
     findingsCaptured = 0
   }
-
-  const run = await readJson(join(runDir, 'run.json'), null)
-  const stRunDir = run?.strategy_test_run_dir
   let findingsBefore = 0
   let findingsAfter = 0
   let findingsSynced = []

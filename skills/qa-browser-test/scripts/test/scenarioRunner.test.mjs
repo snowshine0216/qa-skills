@@ -119,6 +119,14 @@ describe('scenarioRunner', () => {
       expect(prompt).not.toContain('WIKI_INJECTED')
     })
 
+    it('tags every captured finding with this unit id (#7 attribution)', () => {
+      // Findings land in the SHARED strategyTestRunDir/findings.jsonl; the `unit_id`
+      // tag is what lets the committer attribute each one back to its scenario at
+      // commit time (race-safe filter, not a timing delta).
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toContain(`"unit_id": "${SC.id}"`)
+    })
+
     it('throws when opts.strategyTestRunDir is missing', () => {
       expect(() => buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', {})).toThrow(/strategyTestRunDir/)
     })

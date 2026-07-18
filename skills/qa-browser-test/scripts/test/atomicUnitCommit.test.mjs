@@ -540,6 +540,58 @@ describe('commitUnit — findings_captured from per-scenario file (C2)', () => {
   })
 })
 
+describe('commitUnit — hydrates per-unit findings from the SHARED store by unit_id (#7)', () => {
+  let runDir
+  let stRunDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => {
+    if (stRunDir) rmSync(stRunDir, { recursive: true, force: true })
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('attributes the executor\'s live shared-store findings back to THIS unit and writes the per-unit file', async () => {
+    // Production reality: the executor captures findings LIVE into the shared
+    // strategyTestRunDir/findings.jsonl (never the per-unit path), tagging each with
+    // its unit_id. Nothing wrote scenarios/<id>/findings.jsonl, so findings_captured
+    // read 0 for every unit. The committer must hydrate the per-unit file from the
+    // shared store, filtering by unit_id (race-safe under parallel lanes).
+    stRunDir = mkdtempSync(join(tmpdir(), 'st-hydrate-'))
+    writeFileSync(join(stRunDir, 'findings.jsonl'),
+      JSON.stringify({ unit_id: 'scenario-20', captured_at: 't1', finding: 'mine-1' }) + '\n' +
+      JSON.stringify({ unit_id: 'scenario-21', captured_at: 't2', finding: 'other-lane' }) + '\n' +
+      JSON.stringify({ unit_id: 'scenario-20', captured_at: 't3', finding: 'mine-2' }) + '\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    seedScenario(runDir, 'scenario-20', 'pass')
+    // before-cache == shared count so the sync path is not triggered (no real spawn)
+    writeFileSync(join(runDir, 'scenarios', 'scenario-20', '.findings_before'), '3', 'utf8')
+
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-20' })
+
+    expect(meta.findings_captured).toBe(2)
+    const perUnit = readFileSync(join(runDir, 'scenarios', 'scenario-20', 'findings.jsonl'), 'utf8')
+      .split('\n').filter(l => l.trim()).map(l => JSON.parse(l))
+    expect(perUnit.map(r => r.finding)).toEqual(['mine-1', 'mine-2'])
+    // committer-assigned finding_id stamped on the hydrated records
+    expect(perUnit.every(r => typeof r.finding_id === 'string' && r.finding_id.length > 0)).toBe(true)
+  })
+
+  it('does NOT clobber a per-unit file that already exists (resume / direct write)', async () => {
+    stRunDir = mkdtempSync(join(tmpdir(), 'st-noclobber-'))
+    writeFileSync(join(stRunDir, 'findings.jsonl'), '') // empty shared store -> owned=0
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    seedScenario(runDir, 'scenario-22', 'pass')
+    writeFileSync(join(runDir, 'scenarios', 'scenario-22', 'findings.jsonl'),
+      JSON.stringify({ captured_at: 't1', finding: 'preexisting' }) + '\n')
+
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-22' })
+    expect(meta.findings_captured).toBe(1)
+  })
+})
+
 describe('commitUnit — fenced promote (C1)', () => {
   let runDir
   beforeEach(() => { runDir = makeRunDir() })

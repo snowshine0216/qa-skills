@@ -19,6 +19,54 @@ export function deltaFindings(before, after) {
   return diff > 0 ? diff : 0
 }
 
+// #7 attribution: pull the records a given unit captured out of the SHARED strategy-test
+// findings.jsonl, keyed by the `unit_id` tag the executor stamps on each finding. This is
+// race-safe — a filter on unit_id is independent of append ordering, unlike a before/after
+// count delta, which misattributes one lane's findings to another under parallel lanes.
+// Untagged and malformed lines are skipped (the shared store is the source of truth for
+// the consolidated headline; per-unit attribution is best-effort).
+export async function readSharedFindingsForUnit(sharedFindingsPath, unitId) {
+  let raw
+  try {
+    raw = await readFile(sharedFindingsPath, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
+  }
+  const owned = []
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue
+    let rec
+    try { rec = JSON.parse(line) } catch { continue }
+    if (rec && rec.unit_id === unitId) owned.push(rec)
+  }
+  return owned
+}
+
+// #8 report: format the "Findings captured" section so the CONSOLIDATED findings.jsonl
+// count is the authoritative headline, with per-unit rows as attribution detail. When the
+// two disagree (consolidated > sum of attributed rows) the untagged remainder is flagged
+// explicitly, rather than the report silently trusting a per-unit count that reads 0 while
+// a populated findings.jsonl sits next to it.
+export function formatFindingsSection({ rows = [], consolidatedCount = 0 } = {}) {
+  const attributed = rows.reduce((sum, r) => sum + (r.count ?? 0), 0)
+  if (consolidatedCount === 0 && rows.length === 0) return ''
+
+  const parts = [`Total findings captured (consolidated): ${consolidatedCount}`]
+  if (rows.length > 0) {
+    const table = rows.map(r => `| ${r.item} | ${r.type} | ${r.count} |`).join('\n')
+    parts.push(`| Item | Type | Findings Captured |\n|------|------|-------------------|\n${table}`)
+  }
+  const untagged = consolidatedCount - attributed
+  if (untagged > 0) {
+    parts.push(
+      `> Reconciliation: ${untagged} finding(s) in the consolidated findings.jsonl were captured `
+      + 'without a resolvable unit_id tag and are not attributed to a unit above.',
+    )
+  }
+  return parts.join('\n\n')
+}
+
 export function buildFindingsAnnotation({ before, after, label }) {
   return {
     findings_before: before ?? 0,
