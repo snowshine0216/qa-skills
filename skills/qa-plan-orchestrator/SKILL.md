@@ -21,36 +21,62 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-plan-orchestrator
 
-Generates a comprehensive QA test plan for a Jira feature ticket across 7 phases:
+Generates a comprehensive QA test plan for a Jira feature ticket.
+
+The pipeline runs **eight numbered phases (0–7)**, of which three carry
+subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4
+splits into `4a`, `4c`, `4b` and `4.5`. That is **fourteen executed steps** in
+total, thirteen of them unconditional — `4c` runs only in exhaustive-draft mode.
+(This document previously called the pipeline "7-phase", which matched neither
+the phase numbering nor the step count.)
+
+The table below is listed in **execution order**, which is the order
+`scripts/run.sh` invokes `run_phase`. `run.sh` is the phase-order authority;
+`phaseOrderContract.test.mjs` parses it and fails if this table disagrees.
 
 | Phase | Name | Description |
 |-------|------|-------------|
 | 0 | Runtime Setup | Reindex knowledge catalog + promote pending drafts, load task state, retrieve wiki knowledge, write runtime setup artifacts |
+| 0.5 | UX Evidence Preflight Gate | Gate the run on Figma/UX evidence when a design link is supplied; `--allow-provisional-ux` is the escape hatch |
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
+| 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
 | 4a | Subcategory Draft | Produce subcategory-only QA plan draft |
-| 4c | Compress (exhaustive draft only) | Mechanically group same-behavior exhaustive-4a candidates and merge them via the `qa-compress` agent; audited, flag-gated (`FQPO_EXHAUSTIVE_DRAFT=1`), runs between 4a and 4b |
+| 4c | Compress (exhaustive draft only) | Mechanically group same-behavior exhaustive-4a candidates and merge them via the `qa-compress` agent; audited, flag-gated (`FQPO_EXHAUSTIVE_DRAFT=1`), runs between 4a and 4b. **Conditional** — dispatched only when `task.json` carries a `drafting_mode: exhaustive` stamp |
 | 4b | Top-Category Draft | Group Phase 4a output into canonical top-layer labels |
+| 4.5 | XF Audit | Audit the draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs between 4b and 5a |
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
-| 4.5 | XF Audit | Audit the draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs between 4b and 5a |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ## Usage
 
 ```bash
-bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--confluence-url <url>]
+# Phase pipeline
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] \
+    [--confluence-url <url>] [--figma-url <url>] [--feature-type <decl>] [--allow-provisional-ux]
+
+# Refine verb (mutually exclusive with the phase pipeline)
+bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux] [--feature-type <decl>]
 ```
 
 ### Arguments
 
+Every option `run.sh --help` prints is documented here;
+`cliOptionParity.test.mjs` fails if the two ever diverge.
+
 - `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
 - `--dry-run` — Run phases but skip the Phase 7 notification (both Feishu and Teams)
 - `--resume` — Resume from last completed phase (skips phases already in `task.json`)
+- `--no-xf-audit` — One-shot opt-out of Phase 4.5 for this run (sets `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`, overriding `FQPO_XF_AUDIT_ENABLED`)
 - `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
+- `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
+- `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
+- `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: diff the hand-edited `qa_plan_final.md` against new evidence and merge (idempotent). It has its own argument parser and accepts only `--allow-provisional-ux` and `--feature-type`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead).
+- `--help` / `-h` — Print usage and exit 0.
 
 ### Examples
 
@@ -403,29 +429,20 @@ at all). See the ADR 0025 amendment for the full trace; do not re-add
 | 5 | `HALT_ROUTING_UNCONFIRMED` — the ask-once feature-decision gate (both fresh and `--refine`) |
 | **6** | **new** — required-consumption gate (§3 above), both fresh and `--refine` |
 
-### Honest status of the fetch lane — read before assuming it works
+### Running the live canary
 
-The lane above is **correct where it runs and diagnosable when it refuses** —
-that is not the same as "produces evidence in practice." A live run of
-`npm run canary:capability-fetch` against real Tavily/Confluence/HTTP
-services on 2026-07-17 **failed**: exit 1, `CANARY_NO_GROUNDED_ARTIFACT`.
-Tavily and one allow-listed HTTP host worked and hash-verified; Confluence
-returned `reason=ambiguous` (25 candidates — the intended "never guess"
-contract, but it means Confluence contributes no evidence for a typical
-full-text reference); the product-docs host resolves to a private address
-under this network's split-horizon DNS, so the SSRF guard correctly refused
-(**not a bug — do not weaken it**); and `www2.microstrategy.com` (the host
-the HTTP allowlist was widened for) 302-redirects to `www2.strategy.com`, but
-the per-hop redirect guard confines a redirect to the *originally requested*
-origin, never the general allowlist, so the redirect is refused too — the
-allowlist widening does not unlock the docs it targeted. None of this is a
-defect to "fix" here; see the ADR 0025 amendment (2026-07-17, Task 8
-close-out) for the full account and why each refusal is either correct
-by design or an external network fact.
-
-Also: `npm run canary:capability-fetch` does not load `.env` — it reads
-`process.env` directly. Run `set -a; . ./.env; set +a` first, or it reports
+`npm run canary:capability-fetch` exercises the lane against real
+Tavily/Confluence/HTTP services. It does **not** load `.env` — it reads
+`process.env` directly, so run `set -a; . ./.env; set +a` first or it reports
 `CANARY_SKIPPED: TAVILY_API_KEY not set` even with a real key on disk.
+
+The canary is operator tooling, not a gate: it needs live credentials and
+network reach, so no automated suite depends on it. Its historical results —
+including the 2026-07-17 run that returned no grounded artifact, and the
+subsequent fixes that resolved it — are recorded in the ADR 0025 amendments
+(2026-07-17 Task 8 close-out, and 2026-07-18) rather than here, so this
+operator contract states current behavior rather than a snapshot of one run's
+outcome.
 
 ## Wiki Knowledge Integration (bidirectional)
 
@@ -573,8 +590,13 @@ Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
   all runs.
 - **Bootstrap escape hatch:** `FQPO_XF_RESERVOIR_OPTIONAL=1` downgrades
   *missing/unavailable* knowledge setup to empty-reservoir behavior. It does
-  **not** downgrade reindex failures or projection-invalid selected articles —
-  those still emit `reservoir_status: failed` with a named slug and reason.
+  **not** downgrade projection-invalid selected articles — when every selected
+  XF article fails projection the phase still emits `reservoir_status: failed`
+  (source `reservoir_projection_invalid`) with a named slug and reason,
+  regardless of this flag. (This bullet previously also claimed the flag does
+  not downgrade *reindex* failures. That case is unreachable: Phase 4.5 no
+  longer owns a reindex preflight — Phase 0 does — so the phase has no reindex
+  step whose failure could reach this flag.)
 
 Each enabled run writes the debug artifact `xf_feature_keyword_bag.json` to
 the run directory, listing the per-source character counts and token counts

@@ -1,0 +1,94 @@
+// Production-source contract (drift-remediation plan §4.5).
+//
+// Runtime comments and operator-facing remediation text describe the SAME
+// architecture the ADRs describe. Two specific regressions are pinned:
+//
+//   1. Policy comments at the capability-fetch decision sites still called the
+//      lane an "explicit opt-in" and described a failure as "inert by default",
+//      terminology ADR 0025 retired when the lane became default-on. A comment
+//      that misstates a default is worse than no comment: it is the thing the
+//      next reader trusts before reading the predicate.
+//
+//   2. describeCapabilityFetchFailure told an operator facing an ambiguous
+//      Confluence multi-hit to "wire the summarizer" — an action that cannot be
+//      taken, because the summarizer is already wired on both production legs.
+//      A NEXT_ACTION naming an unreachable action is the same defect class as a
+//      halt whose remediation cannot be followed, which this ADR lane has hit
+//      repeatedly.
+//
+// SCOPE: assertions are limited to the named production sites. Historical test
+// descriptions and ADR quotations legitimately contain the retired terms, so a
+// repository-wide word ban would be both wrong and unmaintainable.
+
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { repoRoot } from '../../../../test-support/testRoots.mjs'
+import { describeCapabilityFetchFailure } from '../lib/ensureCapabilityEvidence.mjs'
+
+const LIB = join(repoRoot(), 'skills', 'qa-plan-orchestrator', 'scripts', 'lib')
+
+const SOURCES = {
+  'ensureCapabilityEvidence.mjs': readFileSync(join(LIB, 'ensureCapabilityEvidence.mjs'), 'utf8'),
+  'runPhase2_5.mjs': readFileSync(join(LIB, 'runPhase2_5.mjs'), 'utf8'),
+  'refine.mjs': readFileSync(join(LIB, 'refine.mjs'), 'utf8'),
+}
+
+// A comment line that describes the lane in the PRESENT TENSE. A line that
+// explicitly marks the term as historical ("the old opt-in default") is fine —
+// that is a change record, not a claim about current behavior.
+const HISTORICAL = /\b(old|former|formerly|previously|no longer|used to|was|retired|before)\b/i
+
+function presentTenseClaims(source, termRe) {
+  return source.split('\n')
+    .filter((line) => line.trim().startsWith('//') || line.trim().startsWith('*'))
+    .filter((line) => termRe.test(line))
+    .filter((line) => !HISTORICAL.test(line))
+}
+
+describe('capability-fetch policy comments match the default-on architecture', () => {
+  for (const [file, source] of Object.entries(SOURCES)) {
+    it(`${file} does not describe the lane as an explicit opt-in in the present tense`, () => {
+      expect(presentTenseClaims(source, /explicit opt-in|explicit opt in/i)).toEqual([])
+    })
+
+    it(`${file} does not describe the lane as inert by default in the present tense`, () => {
+      expect(presentTenseClaims(source, /inert by default/i)).toEqual([])
+    })
+  }
+
+  it('the decision sites state the opt-OUT default positively (non-vacuous)', () => {
+    const combined = Object.values(SOURCES).join('\n')
+    expect(combined).toMatch(/opt-out|opt out|ON by default|default-on/i)
+  })
+})
+
+describe('describeCapabilityFetchFailure names only reachable actions', () => {
+  const rendered = {
+    code: 'CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE',
+    failures: [
+      { tool: 'confluence-export', status: 'refused', reason: 'ambiguous', query_or_url: 'History List subscription' },
+    ],
+  }
+  const body = describeCapabilityFetchFailure(rendered, {
+    featureId: 'BCIN-8194',
+    fetchRoot: '/tmp/fetch-root',
+    reentry: '--resume',
+  })
+
+  it('does not tell the operator to wire the already-wired summarizer', () => {
+    expect(body).not.toMatch(/wire the summarizer/i)
+  })
+
+  it('offers an action reachable when the wired summarizer itself fails', () => {
+    // At least one of: inspect the selection/export diagnostics, fix
+    // credentials, or narrow the legacy reference.
+    expect(body).toMatch(/diagnostic|selection|export|credential|re-auth|narrow/i)
+  })
+
+  it('still names the receipt diagnostics and the leg-correct re-entry flag', () => {
+    expect(body).toMatch(/reason=ambiguous/)
+    expect(body).toMatch(/--resume/)
+    expect(body).toMatch(/NEXT_ACTION/)
+  })
+})

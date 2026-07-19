@@ -142,3 +142,33 @@ is unchanged. Both properties are pinned by tests in
 **Scope note.** This does not touch the "Flag-gated coexistence" no-op guarantee above, which covers
 the 4a/4b prompts, the phase sequence, the priority-budget directive and the lens demotion — none of
 which are affected. The `phaseDescriptions.byteIdentical.test.mjs` snapshot still guards those.
+
+## Amendment (2026-07-19, drift remediation): an unstamped task is LEGACY — the env fallback described above never shipped
+
+The "fix round 1, finding 1" amendment above closes by saying `run.sh`'s phase4c gate reads the
+stamp from `task.json`, "falling back to the env var only when no stamp exists yet — pre-003 runs,
+back-compat." **That fallback was removed in fix round 2 (finding 2) and this ADR never recorded
+it.** The sentence is left in place as history; this amendment is the correction.
+
+The three decisions that actually hold:
+
+- **Unstamped means legacy.** A `task.json` carrying no valid `drafting_mode` stamp can only be a
+  pre-003 run resumed mid-pipeline, which is legacy by definition — every validator in that run is
+  already in legacy mode and its 4a draft is a legacy draft. Dispatching 4c against it was the old
+  fallback's only reachable live path, and it produced a pipeline desynchronized from itself.
+- **The env var warns, it does not dispatch.** `FQPO_EXHAUSTIVE_DRAFT=1` on an unstamped task emits
+  a loud warning and **skips phase 4c**, treating the run as legacy. It never re-enables the
+  exhaustive path mid-run. The remedy named in that warning is to start a fresh run.
+- **The env flag seeds only the first stamp.** Env is consulted exactly once, to seed the first
+  `drafting_mode` stamp written at phase-4a start (`postValidatePhase3`, immediately before 4a
+  dispatches). After that every mode-sensitive site reads the sticky stamp via `isExhaustiveMode(task)`
+  and never `process.env` again. A resume whose live env contradicts an already-stamped mode is a
+  non-fatal warning that still honors the stamp.
+
+This is stamp-wins semantics end to end: `run.sh` and the node sites now agree, where the removed
+fallback had made the shell gate the one place a stale env var could still steer a run.
+
+**Scope note.** This amendment corrects the ADR's description of shipped behavior only. No
+production behavior changed here — the code has behaved this way since fix round 2, and the
+`run.sh` phase4c gate comment already documented it. The decision itself (flag-gated coexistence,
+byte-off-equivalence, revertible for a FRESH run) is unchanged.

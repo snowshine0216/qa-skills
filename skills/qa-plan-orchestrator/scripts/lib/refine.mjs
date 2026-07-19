@@ -693,7 +693,8 @@ async function prepareRefineCapabilityEvidence({ decisionContext, runDir, featur
   try {
     // Entry-point edge: resolve both live-fetch dependencies here (subprocess
     // handle + Confluence credentials) and pass them down as data. Same
-    // explicit opt-in gate; the library never resolves either itself.
+    // default-on lane gate as phase 2.5 (unset runs; only an explicit off-token
+    // opts out); the library never resolves either itself.
     const execFile = resolveCapabilityFetchExecFile(env)
     const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
     // Step 3 live dispatch (ADR 0025 §4), refine leg: same real summarizer as the

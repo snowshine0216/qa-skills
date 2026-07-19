@@ -298,8 +298,10 @@ async function prepareCapabilityEvidence({ decisionContext, runDir, featureId, e
   }
   // This is the entry-point edge, so the two live-fetch dependencies are
   // resolved HERE and passed down as data: the subprocess handle and the
-  // Confluence credentials. Both are gated on the same explicit opt-in, and
-  // neither is ever resolved inside the library code below.
+  // Confluence credentials. Both are gated on the same default-on lane flag
+  // (FQPO_ENABLE_CAPABILITY_FETCH: unset means the lane RUNS; only an explicit
+  // off-token opts out), and neither is ever resolved inside the library code
+  // below.
   const execFile = resolveCapabilityFetchExecFile(env)
   const confluenceConfig = resolveCapabilityFetchConfluenceConfig(env)
   // Step 3 live dispatch (ADR 0025 §4): a real qa-capability-summarizer, threaded

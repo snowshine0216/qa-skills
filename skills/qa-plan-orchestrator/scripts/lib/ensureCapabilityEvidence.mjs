@@ -436,7 +436,14 @@ export function describeCapabilityFetchFailure(rendered, { featureId, fetchRoot,
       `Receipt diagnostics (see ${fetchRoot}): ${diag}. ` +
       'NEXT_ACTION: fix the named reachability failure at its source — e.g. an SSRF-refused host ' +
       '(set FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS if the host is trusted), a 401 (re-auth Confluence), ' +
-      'or an ambiguous Confluence multi-hit (wire the summarizer or narrow the legacy_reference) — ' +
+      // The summarizer is already wired on both production legs (ADR 0025,
+      // 2026-07-18b), so "wire the summarizer" — the remedy this replaces —
+      // named an action the operator could not take. When a multi-hit still
+      // yields nothing, the reachable moves are to read why selection/export
+      // refused, or to make the reference specific enough to stop being
+      // ambiguous.
+      'or an ambiguous Confluence multi-hit (inspect the confluence-export/confluence-summary ' +
+      'selection diagnostics in the receipt above, then narrow legacy_reference to the specific page title) — ' +
       `then re-run with ${reentry}. Do NOT hand-edit the manifest or artifacts; they are machine-owned receipts.`
     )
   }
