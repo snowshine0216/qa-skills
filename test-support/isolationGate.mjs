@@ -80,10 +80,11 @@ function buildPoisonedTestRoot() {
   return root
 }
 
-function fail(message) {
-  console.error(`isolation gate FAILED: ${message}`)
-  process.exit(1)
-}
+// Collects failures rather than exiting inline: `process.exit` inside the try
+// block would skip the finally and leak the temp knowledge copy on every failed
+// run.
+const failures = []
+const fail = (message) => failures.push(message)
 
 const root = buildPoisonedTestRoot()
 try {
@@ -97,31 +98,77 @@ try {
     fail('temp root is missing the committed articles the corpus test needs')
   }
 
-  const result = spawnSync(
-    process.execPath,
-    [VITEST_BIN, 'run', '--reporter=basic', ...AFFECTED_SUITES],
-    {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env: {
-        ...process.env,
-        QA_SKILLS_TEST_ROOT: root,
-        FQPO_RUN_DIR: join(root, 'run'),
-        FQPO_PARITY_MAP_DIR: join(root, 'parity'),
-        CI: '1',
-      },
-    },
-  )
-
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
-  if (result.status !== 0) {
-    console.error(output.slice(-6000))
-    fail(`nested run exited ${result.status}${result.signal ? ` (signal ${result.signal})` : ''}`)
+  // vitest treats trailing arguments as FILTERS, not as required files: a run
+  // whose filters match only some suites still exits 0. So a renamed or moved
+  // suite would silently drop out of this gate while it still printed PASSED —
+  // the same "check that cannot fail" defect this branch exists to remove.
+  // Verify each path exists BEFORE running, and verify the count AFTER.
+  const missing = AFFECTED_SUITES.filter((rel) => !existsSync(join(REPO_ROOT, rel)))
+  if (missing.length > 0) {
+    fail(`these suites no longer exist at the paths this gate checks: ${missing.join(', ')}`)
   }
 
-  console.log('isolation gate PASSED — affected suites are green against a poisoned, output-free test root')
-  console.log(`  temp root: knowledge/ articles present, _catalog.json invalid, no output/qa-plan-orchestrator`)
+  if (failures.length === 0) {
+    const result = spawnSync(
+      process.execPath,
+      [VITEST_BIN, 'run', '--reporter=dot', ...AFFECTED_SUITES],
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: {
+          ...process.env,
+          QA_SKILLS_TEST_ROOT: root,
+          FQPO_RUN_DIR: join(root, 'run'),
+          FQPO_PARITY_MAP_DIR: join(root, 'parity'),
+          CI: '1',
+        },
+      },
+    )
+
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
+    if (result.status !== 0) {
+      console.error(output.slice(-6000))
+      fail(`nested run exited ${result.status}${result.signal ? ` (signal ${result.signal})` : ''}`)
+    } else {
+      // "Test Files  4 passed (4)" — the parenthesised total is how many files
+      // the run actually collected.
+      const counted = output.match(/Test Files\s+.*?\((\d+)\)/)
+      if (!counted) {
+        fail(`could not read the nested run's test-file count from its output:\n${output.slice(-2000)}`)
+      } else if (Number(counted[1]) !== AFFECTED_SUITES.length) {
+        fail(`nested run covered ${counted[1]} test file(s), expected ${AFFECTED_SUITES.length} — a suite was renamed, moved, or filtered out`)
+      }
+      // The parenthesised total counts skipped files too, so `1 passed | 3
+      // skipped (4)` would otherwise satisfy the count check above.
+      //
+      // Scoped to vitest's own summary lines: a bare /skipped/ over all output
+      // also matches application logging (capabilityDiscovery legitimately
+      // prints "discovery skipped, degrading to no candidate" while proving the
+      // invalid-catalog path), which made this gate fail on a healthy run.
+      const summary = output.match(/(Test Files|Tests)\s+.*$/gm)?.join('\n') ?? ''
+      if (/\bskipped\b/.test(summary)) {
+        fail(`nested run reported skipped tests; this gate requires all ${AFFECTED_SUITES.length} suites to execute:\n${summary}`)
+      }
+    }
+  }
 } finally {
   rmSync(root, { recursive: true, force: true })
 }
+
+if (failures.length > 0) {
+  for (const message of failures) console.error(`isolation gate FAILED: ${message}`)
+  process.exit(1)
+}
+
+console.log(`isolation gate PASSED — ${AFFECTED_SUITES.length} suites green against a poisoned, output-free test root`)
+console.log('  temp root: knowledge/ articles present, _catalog.json invalid, no output/qa-plan-orchestrator')
+// Be precise about what this proves. Only capabilityDiscovery resolves its
+// corpus through knowledgeRoot(), so it is the suite the invalid catalog
+// actually tests. The other three are proven hermetic a different way: they read
+// COMMITTED fixtures by file-relative path, and the static scanner
+// (test-support/tests/testFixtureIsolation.test.mjs) is what stops them
+// reaching for the developer's output tree. Claiming the poison exercises all
+// four would overstate this gate.
+console.log('  poison exercised by: capabilityDiscovery (resolver-routed corpus);')
+console.log('  the fixture suites are covered by committed-fixture reads + the static scanner')

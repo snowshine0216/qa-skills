@@ -48,10 +48,13 @@ describe('active governance names only existing owners', () => {
   const REMOVED_PHANTOMS = ['reference.md', 'references/qa-plan-contract.md', 'evals/evals.json']
 
   it('the freshness table and ownership model do not assign ownership to missing files', () => {
-    const owners = [
-      ...(section(GOVERNANCE_MD, /^## Docs Freshness/) ?? '').split('\n'),
-      ...(section(GOVERNANCE_MD, /^## Ownership model/) ?? '').split('\n'),
-    ]
+    const freshness = section(GOVERNANCE_MD, /^## Docs Freshness/)
+    const ownership = section(GOVERNANCE_MD, /^## Ownership model/)
+    // Without these, renaming either heading makes the scan run over an empty
+    // string and pass while checking nothing.
+    expect(freshness, 'the Docs Freshness section is gone or renamed').not.toBeNull()
+    expect(ownership, 'the Ownership model section is gone or renamed').not.toBeNull()
+    const owners = [...freshness.split('\n'), ...ownership.split('\n')]
     const missing = []
     for (const line of owners) {
       for (const m of line.matchAll(/`([^`*]+\.(?:md|json))`/g)) {
@@ -67,10 +70,11 @@ describe('active governance names only existing owners', () => {
   })
 
   it('the phantom owners are not reintroduced as ownership assignments', () => {
-    const assignments = [
-      section(GOVERNANCE_MD, /^## Docs Freshness/) ?? '',
-      section(GOVERNANCE_MD, /^## Ownership model/) ?? '',
-    ].join('\n')
+    const freshness = section(GOVERNANCE_MD, /^## Docs Freshness/)
+    const ownership = section(GOVERNANCE_MD, /^## Ownership model/)
+    expect(freshness).not.toBeNull()
+    expect(ownership).not.toBeNull()
+    const assignments = [freshness, ownership].join('\n')
     for (const phantom of REMOVED_PHANTOMS) {
       expect(assignments).not.toContain(`\`${phantom}\``)
     }
@@ -144,13 +148,29 @@ describe('CONTEXT.md glossary reflects current behavior', () => {
     expect(unmarked).toEqual([])
   })
 
-  it('names only the two reservoir_failure sources that the XF audit can still emit', () => {
-    for (const source of ['retrieve_threw', 'retrieval_returned_unavailable', 'reservoir_projection_invalid']) {
+  it('names exactly the three reservoir_failure sources the XF audit can still emit', () => {
+    const CURRENT = ['retrieve_threw', 'retrieval_returned_unavailable', 'reservoir_projection_invalid']
+    for (const source of CURRENT) {
       expect(CONTEXT_MD, `CONTEXT.md no longer documents the ${source} source`).toContain(source)
     }
+    // The "exactly" half: any other `reservoir_failure.source:` value documented
+    // as current would otherwise slip in unnoticed, which is how the retired
+    // catalog_reindex_failed source survived in the first place.
+    const documented = new Set(
+      [...CONTEXT_MD.matchAll(/source[`'\": ]+([a-z_]+)/g)].map((m) => m[1]),
+    )
+    const unexpected = [...documented].filter(
+      (v) => v.endsWith('_failed') || v.endsWith('_invalid') || v.endsWith('_threw') || v.endsWith('_unavailable'),
+    ).filter((v) => !CURRENT.includes(v) && v !== 'catalog_reindex_failed')
+    expect(unexpected).toEqual([])
   })
 
   it('describes the UX preflight as agent-driven with no CDP port', () => {
-    expect(CONTEXT_MD).toMatch(/agent-driven|agent driven/i)
+    // Scoped to the preflight entry: a stray "agent-driven" anywhere else in a
+    // 560-line glossary would otherwise satisfy this.
+    const entry = CONTEXT_MD.split('\n').find((l) => l.includes('deterministic phase-0.5 step'))
+    expect(entry, 'the UX evidence preflight glossary entry is gone or reworded').toBeTruthy()
+    expect(entry).toMatch(/agent-driven|agent driven/i)
+    expect(entry).toMatch(/no CDP port|two-tier/i)
   })
 })

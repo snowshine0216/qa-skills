@@ -17,7 +17,7 @@
 //
 // Unset (the normal case) => the real repository root.
 
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // This file lives at <repo>/test-support/testRoots.mjs, so '..' is the repo root.
@@ -36,7 +36,16 @@ export function repoRoot() {
  */
 export function testRoot(env = process.env) {
   const override = env.QA_SKILLS_TEST_ROOT
-  return typeof override === 'string' && override.trim() !== '' ? resolve(override.trim()) : REPO_ROOT
+  if (typeof override !== 'string' || override.trim() === '') return REPO_ROOT
+  const trimmed = override.trim()
+  // Must be absolute. `resolve()` on a relative value would reintroduce exactly
+  // the cwd-dependence this module exists to eliminate: the same override would
+  // point at different directories from the repository root and from a skill
+  // package.
+  if (!isAbsolute(trimmed)) {
+    throw new Error(`QA_SKILLS_TEST_ROOT must be an absolute path, got "${trimmed}"`)
+  }
+  return trimmed
 }
 
 /** The knowledge corpus root (committed articles live under domain/, operational/, cross_functional/). */

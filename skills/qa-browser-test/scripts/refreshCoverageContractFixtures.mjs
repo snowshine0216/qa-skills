@@ -59,7 +59,14 @@ function parseArgs(argv) {
     const arg = argv[i]
     if (arg === '--apply') { apply = true; continue }
     if (arg === '--check') { check = true; continue }
-    if (arg === '--review-dir') { reviewDir = resolve(argv[i += 1] ?? ''); continue }
+    if (arg === '--review-dir') {
+      const dir = argv[i += 1]
+      // Without this, a trailing `--review-dir` resolves to '' -> cwd, and
+      // staging would scatter <KEY>/qa_plan_final.md into the repository root.
+      if (!dir || dir.startsWith('--')) throw new Error('--review-dir requires a directory')
+      reviewDir = resolve(dir)
+      continue
+    }
     if (arg === '--from') {
       const spec = argv[i += 1] ?? ''
       const eq = spec.indexOf('=')
@@ -69,8 +76,10 @@ function parseArgs(argv) {
     }
     throw new Error(`Unknown option: ${arg}`)
   }
-  // --check is the default when no source is staged.
-  return { from, apply, check: check || from.size === 0, reviewDir }
+  // --check is the default when no source is staged. It is also HONOURED
+  // alongside --from: an operator who asks to verify must get a verification,
+  // never a silent write with a green exit.
+  return { from, apply, check: check || from.size === 0, checkRequested: check, reviewDir }
 }
 
 function pinLines(pins) {
@@ -169,10 +178,28 @@ function runStage({ from, apply, reviewDir }) {
       contract_purpose: existing?.contract_purpose
         ?? 'Frozen real-plan snapshot for the coverage-contract v2 smoke test.',
       source: {
-        run_path: existing?.source?.run_path ?? relative(REPO_ROOT, sourcePath),
+        // The ACTUAL source these bytes came from. Carrying forward the previous
+        // record's run_path would emit provenance that names one artifact while
+        // hashing another — a provenance record that lies is worse than none,
+        // and both --check and fixtureProvenance.test.mjs would still pass.
+        run_path: relative(REPO_ROOT, sourcePath),
         generated_at: statSync(sourcePath).mtime.toISOString(),
         sha256: sha256(bytes),
-        redaction: 'none — reviewed for secrets/internal data before freezing',
+        // The human-review narrative cannot be regenerated. It is preserved when
+        // the bytes are unchanged, and REPLACED WITH A REVIEW MARKER when they
+        // are not, so a refresh can never silently inherit the previous
+        // artifact's rationale.
+        ...(existing?.source?.sha256 === sha256(bytes)
+          ? {
+            ...(existing.source.source_checkout ? { source_checkout: existing.source.source_checkout } : {}),
+            ...(existing.source.selection_rationale ? { selection_rationale: existing.source.selection_rationale } : {}),
+            redaction: existing.source.redaction,
+          }
+          : {
+            source_checkout: 'TODO(review): record which checkout these bytes came from',
+            selection_rationale: 'TODO(review): state why THESE bytes are the last human-reviewed artifact',
+            redaction: 'TODO(review): re-run the secret/internal-data scan and record the outcome',
+          }),
       },
       recompute_command:
         'node skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs --check',
@@ -180,11 +207,16 @@ function runStage({ from, apply, reviewDir }) {
     }
     writeFileSync(join(outDir, 'provenance.json'), `${JSON.stringify(provenance, null, 2)}\n`)
 
+    const bytesChanged = existing != null && existing.fixture_sha256 !== sha256(bytes)
     const drift = diffPins(existing?.pins, pins)
     console.log(`${apply ? 'APPLIED' : 'STAGED '} ${key} -> ${relative(REPO_ROOT, outDir)}`)
     console.log(`  sha256: ${provenance.fixture_sha256}`)
     console.log(`  pins:\n${pinLines(pins)}`)
     console.log(drift.length > 0 ? `  PIN DELTA vs committed:\n${drift.join('\n')}` : '  pin delta vs committed: none')
+    if (bytesChanged) {
+      console.log('  NOTE: fixture BYTES changed. Identical pins do not mean an identical artifact —')
+      console.log('        diff the fixture and complete the TODO(review) provenance fields before committing.')
+    }
   }
 
   if (!apply) {
@@ -203,6 +235,15 @@ function main() {
     return 2
   }
   try {
+    // --check wins over --from: verification is read-only and must not be
+    // silently swallowed by a staging request on the same command line.
+    if (opts.checkRequested) {
+      if (opts.from.size > 0) {
+        console.error('--check is read-only and cannot be combined with --from; refusing to stage.')
+        return 2
+      }
+      return runCheck()
+    }
     return opts.from.size > 0 ? runStage(opts) : runCheck()
   } catch (err) {
     console.error(err.message)

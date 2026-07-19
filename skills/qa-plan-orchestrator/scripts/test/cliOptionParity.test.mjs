@@ -59,6 +59,37 @@ describe('run.sh --help', () => {
   })
 })
 
+// Options the ARGUMENT PARSER accepts, read straight out of run.sh's `case`
+// arms. --help only shows what usage() chose to print, so a flag wired into the
+// parser but never added to usage() is invisible to a --help-only guard — and
+// that is the likelier drift direction, since the parser is what you edit to add
+// a flag.
+function parserOptions(script) {
+  const opts = new Set()
+  for (const m of script.matchAll(/^\s*(--[a-z][a-z0-9-]*)\)/gm)) opts.add(m[1])
+  return [...opts].sort()
+}
+
+const PARSER_OPTIONS = parserOptions(readFileSync(join(SKILL_ROOT, 'scripts', 'run.sh'), 'utf8'))
+
+describe('run.sh argument parser', () => {
+  it('exposes a plausible set of options (parser scan is not vacuous)', () => {
+    expect(PARSER_OPTIONS.length).toBeGreaterThanOrEqual(6)
+    expect(PARSER_OPTIONS).toContain('--feature-type')
+  })
+
+  it('every option the parser accepts is documented in SKILL.md', () => {
+    const undocumented = PARSER_OPTIONS.filter((opt) => !SKILL_MD.includes(opt))
+    expect(undocumented).toEqual([])
+  })
+
+  it('every option the parser accepts is also advertised by --help', () => {
+    // Otherwise an operator can only discover the flag by reading the source.
+    const unadvertised = PARSER_OPTIONS.filter((opt) => !HELP_OPTIONS.includes(opt))
+    expect(unadvertised).toEqual([])
+  })
+})
+
 describe('SKILL.md documents every option run.sh prints', () => {
   it('has no undocumented options', () => {
     const undocumented = HELP_OPTIONS.filter((opt) => !SKILL_MD.includes(opt))

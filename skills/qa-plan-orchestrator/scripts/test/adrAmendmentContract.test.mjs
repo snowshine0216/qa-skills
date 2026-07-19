@@ -55,6 +55,21 @@ function latestAmendment(markdown) {
   return sections[sections.length - 1]
 }
 
+/**
+ * The LATEST amendment that actually discusses `subjectRe`.
+ *
+ * Keying on "the last section in the file" would make every future append-only
+ * amendment — on any unrelated subject — inherit the duty to restate these
+ * corrections or fail the build. That would punish the very append-only policy
+ * this suite exists to enforce. Instead: find the newest section that speaks to
+ * the subject, and require the correction to live there.
+ */
+function latestAmendmentAbout(markdown, subjectRe) {
+  const matching = amendmentSections(markdown).filter((s) => subjectRe.test(s.body))
+  expect(matching.length, `no amendment discusses ${subjectRe}`).toBeGreaterThan(0)
+  return matching[matching.length - 1]
+}
+
 function lineOf(markdown, needle) {
   const idx = markdown.split('\n').findIndex((l) => l.includes(needle))
   expect(idx, `expected to find the stale text: ${needle}`).toBeGreaterThan(-1)
@@ -64,7 +79,7 @@ function lineOf(markdown, needle) {
 // ---- ADR 0021 -----------------------------------------------------------
 
 describe('ADR 0021 — latest amendment records the sticky-mode correction', () => {
-  const latest = latestAmendment(ADR_0021)
+  const latest = latestAmendmentAbout(ADR_0021, /unstamped/i)
 
   it('states that an unstamped task means legacy', () => {
     expect(latest.body).toMatch(/unstamped/i)
@@ -86,13 +101,15 @@ describe('ADR 0021 — latest amendment records the sticky-mode correction', () 
     // The obsolete clause stays put as history.
     const staleLine = lineOf(ADR_0021, 'falling back to the env var only when no stamp exists yet')
     expect(latest.start).toBeGreaterThan(staleLine)
+    // And the correction is not buried before an older amendment.
+    expect(latest.start).toBeGreaterThanOrEqual(amendmentSections(ADR_0021)[0].start)
   })
 })
 
 // ---- ADR 0025 -----------------------------------------------------------
 
 describe('ADR 0025 — latest amendment records the capability-lane correction', () => {
-  const latest = latestAmendment(ADR_0025)
+  const latest = latestAmendmentAbout(ADR_0025, /FQPO_ENABLE_CAPABILITY_FETCH/)
 
   it('states the capability-fetch flag is default-on', () => {
     expect(latest.body).toMatch(/FQPO_ENABLE_CAPABILITY_FETCH/)

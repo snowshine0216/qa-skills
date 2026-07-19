@@ -49,8 +49,15 @@ function parseRunPhaseCalls(script) {
     const opens = (line.match(/(?:^|;\s*|then\s+|do\s+|else\s+)if\s/g) || []).length
     const closes = (line.match(/(?:^|;\s*)fi\b/g) || []).length
 
-    const call = raw.match(/^\s*run_phase\s+(\S+)/)
-    if (call) calls.push({ phaseId: call[1], conditional: depth + opens > 0 })
+    // `run_phase` as a COMMAND, wherever it appears — not just at line start.
+    // A phase added in a `case` arm (`fast) run_phase phase8 ;;`), behind an
+    // `&&`, or in a one-liner `if ...; then run_phase phase8; fi` would
+    // otherwise be invisible to this parser, and an undocumented phase would
+    // then keep BOTH the order test and the "documents every executed phase"
+    // test green — a false green on exactly the drift this guard exists for.
+    for (const m of line.matchAll(/(?:^|[;&|)]\s*|then\s+|do\s+|else\s+)run_phase\s+([^\s;&|)]+)/g)) {
+      calls.push({ phaseId: m[1], conditional: depth + opens > 0 })
+    }
 
     depth = Math.max(0, depth + opens - closes)
   }
@@ -103,6 +110,30 @@ describe('run.sh is the phase-order authority', () => {
     expect(order.indexOf('4.5')).toBeGreaterThan(order.indexOf('4b'))
     expect(order.indexOf('4.5')).toBeLessThan(order.indexOf('5a'))
     expect(order.indexOf('4.5')).toBeLessThan(order.indexOf('6'))
+  })
+})
+
+describe('the run_phase parser sees phases in every shape run.sh could use', () => {
+  // Guard against the parser silently narrowing again. Each snippet is a
+  // plausible future edit to run.sh.
+  const cases = [
+    ['line start', 'run_phase phase9', 'phase9', false],
+    ['case arm', 'fast) run_phase phase9 ;;', 'phase9', false],
+    ['one-line if', 'if [[ -n "$X" ]]; then run_phase phase9; fi', 'phase9', true],
+    ['after &&', '[[ -n "$X" ]] && run_phase phase9', 'phase9', false],
+    ['inside then block', 'if [[ -n "$X" ]]; then\n  run_phase phase9\nfi', 'phase9', true],
+  ]
+
+  for (const [label, snippet, expectedId, expectedConditional] of cases) {
+    it(`detects a run_phase call ${label}`, () => {
+      const parsed = parseRunPhaseCalls(snippet)
+      expect(parsed.map((c) => c.phaseId)).toContain(expectedId)
+      expect(parsed.find((c) => c.phaseId === expectedId).conditional).toBe(expectedConditional)
+    })
+  }
+
+  it('does not treat the run_phase function definition as a call', () => {
+    expect(parseRunPhaseCalls('run_phase() {\n  local phase_name="$1"\n}')).toEqual([])
   })
 })
 

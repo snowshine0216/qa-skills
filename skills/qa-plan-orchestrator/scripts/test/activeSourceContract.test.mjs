@@ -37,7 +37,7 @@ const SOURCES = {
 // A comment line that describes the lane in the PRESENT TENSE. A line that
 // explicitly marks the term as historical ("the old opt-in default") is fine —
 // that is a change record, not a claim about current behavior.
-const HISTORICAL = /\b(old|former|formerly|previously|no longer|used to|was|retired|before)\b/i
+const HISTORICAL = /\b(old|former|formerly|previously|no longer|used to|retired|superseded)\b/i
 
 function presentTenseClaims(source, termRe) {
   return source.split('\n')
@@ -57,10 +57,13 @@ describe('capability-fetch policy comments match the default-on architecture', (
     })
   }
 
-  it('the decision sites state the opt-OUT default positively (non-vacuous)', () => {
-    const combined = Object.values(SOURCES).join('\n')
-    expect(combined).toMatch(/opt-out|opt out|ON by default|default-on/i)
-  })
+  for (const [file, source] of Object.entries(SOURCES)) {
+    it(`${file} states the opt-OUT / default-on behaviour positively (non-vacuous)`, () => {
+      // Per file, not over the three joined: otherwise one file silently losing
+      // its corrected wording still passes on its siblings' text.
+      expect(source).toMatch(/opt-out|opt out|ON by default|default-on|default-ON/i)
+    })
+  }
 })
 
 describe('describeCapabilityFetchFailure names only reachable actions', () => {

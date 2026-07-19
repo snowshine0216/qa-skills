@@ -78,6 +78,18 @@ describe('frozen fixture provenance', () => {
         expect(provenance.source.run_path.startsWith('..')).toBe(false)
       })
 
+      it('records the approved pins alongside the checksum', () => {
+        const provenance = JSON.parse(readFileSync(provenancePath, 'utf8'))
+        // The checksum proves the bytes are unchanged; the pins are what the
+        // reviewer actually approved. Without this, a provenance record could
+        // carry a correct hash and no approved numbers at all.
+        expect(provenance.pins, 'provenance records no approved pins').toBeTruthy()
+        expect(Object.keys(provenance.pins).length).toBeGreaterThan(0)
+        for (const [name, value] of Object.entries(provenance.pins)) {
+          expect(Number.isInteger(value), `pin ${name} is not an integer`).toBe(true)
+        }
+      })
+
       it('fixture bytes still match the SHA-256 recorded in provenance', () => {
         const provenance = JSON.parse(readFileSync(provenancePath, 'utf8'))
         const fixturePath = join(dir, provenance.fixture_file)
