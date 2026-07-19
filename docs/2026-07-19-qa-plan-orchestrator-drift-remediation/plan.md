@@ -48,6 +48,43 @@ When implementation and the latest accepted ADR genuinely disagree, stop that wo
 - Do not rewrite historical ADR rationale. Append a correction or supersession note.
 - Do not begin the oversized-module refactor in this plan.
 - Do not add GitHub Actions workflows.
+- If a genuine ADR/implementation behavior mismatch appears, stop that workstream, preserve a failing
+  reproduction, and create a separate behavioral-fix plan. Plan 1 may not repair production behavior.
+
+## Grill Decision Record
+
+The plan was grilled and approved with these binding decisions:
+
+1. Canonical test fixtures come from the last human-reviewed artifacts, never arbitrary local `output/`
+   bytes. If no reviewed source exists, regenerate once under controlled inputs and review it before
+   freezing its checksum.
+2. Consumer counts and pins are recomputed mechanically from the approved fixture bytes. Parser or
+   contract semantics are never weakened to preserve old numbers.
+3. Full snapshots may be committed only after secret/internal-data review. Otherwise use deterministic
+   redacted copies that preserve the required structure, counts, source hash, and provenance.
+4. ADR 0021/0025 history remains intact; corrections are dated append-only amendments. A new ADR is
+   required only for an actual decision change.
+5. The poisoned-workspace proof targets catalog/plan/seed consumers; a repository-wide static guard
+   prevents new live-output dependencies. Relocating the full monorepo is unnecessary.
+6. Root `npm test` must be fully green. An unrelated pre-existing failure is separately triaged but still
+   blocks Plan 1 completion.
+7. Documentation tests pin load-bearing facts, not paragraph wording.
+8. Root and skill-local Vitest use the same major and equivalent configuration.
+9. `knowledge/_catalog.json` remains generated and gitignored; tests build catalog state from committed
+   article sources in memory.
+10. Obsolete operational incident history is removed from `SKILL.md` and retained in ADR/delivery history.
+11. Error codes, exit codes, and structured markers are stable API. Human remediation prose may change
+    when its replacement names a reachable action.
+12. `SKILL.md` frontmatter version must equal the skill package version.
+13. `run.sh` remains phase-order authority in Plan 1; introducing a shared registry is deferred to the
+    decomposition plan.
+14. Frozen fixture refresh is manual, diff-reviewed, checksum/provenance-updated, and never performed by
+    a test.
+15. Work lands as independently reversible workstream commits; each RED contract test lands with its GREEN
+    correction.
+16. Final evidence is written to this plan directory's `verification.md`.
+17. Plan 2 unlocks only when this plan is marked `Completed`, `verification.md` records every required gate
+    green, all remediation commits exist, and the worktree is clean.
 
 ## Workstream 1 — Pin the Authority Contract
 
@@ -114,7 +151,15 @@ Include the BCIN-8337 and BCIN-8171 plan snapshots needed by the coverage-contra
 - contract purpose;
 - the command used to recompute pinned counts.
 
+Source selection is strict: use the last human-reviewed artifact. If none exists, perform one controlled
+regeneration, review the result, and only then freeze it. Run a secret/internal-data scan before commit.
+When a complete snapshot cannot be committed safely, create a deterministic redacted derivative that
+preserves the tested grammar, coverage structures, counts, source hash, and provenance.
+
 Update the test to always read the committed fixtures. It must no longer skip based on local output presence. Recompute numeric pins once from those frozen bytes and review the resulting delta rather than copying the current mutable-output counts blindly.
+
+Pin recomputation must be mechanical. Do not change parser behavior, coverage semantics, or validation
+expectations merely to keep the old counts.
 
 Apply the same migration to `skills/qa-browser-test/scripts/test/seedNormalizer.test.mjs`, which currently reads
 `output/qa-plan-orchestrator/BCDA-9155/objects_to_create.json`. Move that seed into a committed
@@ -123,6 +168,9 @@ Apply the same migration to `skills/qa-browser-test/scripts/test/seedNormalizer.
 Every migrated fixture's provenance must use repository-relative, secret-reviewed source metadata and
 must contain the fixture SHA-256. Add a test that recomputes the checksum and fails when the fixture and
 its provenance record diverge.
+
+Provide a manual fixture-refresh command that writes candidate fixtures and recomputed pin output for
+review. It must never overwrite committed expectations during a test run.
 
 ### 2.5 Add a mutable-state dependency guard
 
@@ -172,10 +220,9 @@ Do not make production code depend on a test helper.
 
 ### 3.3 Align Vitest configuration
 
-Ensure root and skill-local configurations use the same setup files and exclusions. Resolve the root Vitest v3 versus skill-local Vitest v4 execution difference deliberately:
-
-- preferred: use the root toolchain as the single dependency authority while preserving `npm test --prefix ...` as a working convenience command;
-- alternative only if required: align declared Vitest versions and document why two installations remain.
+Ensure root and skill-local configurations use the same setup files, exclusions, and Vitest major. Align
+the skill package with the root Vitest major while preserving its local `test` script for standalone
+execution. Do not retain two major versions.
 
 Acceptance requires both commands to exercise equivalent QPO behavior, even if the root command also covers other skills.
 The supported invocations are defined precisely. From the repository root, first resolve:
@@ -194,10 +241,12 @@ Do not claim that a relative `--prefix skills/...` works from arbitrary director
 Update the operator contract to:
 
 - add `version: 0.1.0` to frontmatter;
+- assert the frontmatter version equals `skills/qa-plan-orchestrator/package.json`'s version;
 - describe the workflow without the misleading "7-phase" label, or define clearly how numbered phases and subphases are counted;
 - order all phases exactly as `run.sh` executes them;
 - include all supported pipeline and refine options in usage;
-- remove or explicitly mark the 2026-07-17 failed-canary narrative as historical and superseded by the 2026-07-18 grounded acquisition result;
+- remove the 2026-07-17 failed-canary narrative from the current operator contract; retain it in ADR 0025
+  and dated delivery history;
 - keep current default-permissive HTTP risk language and live summarizer behavior;
 - remove the unreachable statement that Phase-4.5 reindex failures bypass the optional downgrade, because Phase 4.5 no longer owns that preflight.
 
@@ -267,6 +316,10 @@ Add narrow tests rather than one large brittle prose snapshot:
 
 Do not require exact prose outside of load-bearing tokens and enumerations.
 
+The phase-order test must mechanically parse the ordered `run_phase` calls in `run.sh`, including the
+conditional 4c gate, and compare them with the `SKILL.md` phase table. Do not introduce a new production
+phase registry in this plan.
+
 ## Execution Order
 
 1. Capture the current failing root and package-local test outputs in the work log.
@@ -275,9 +328,19 @@ Do not require exact prose outside of load-bearing tokens and enumerations.
 4. Freeze QPO consumer fixtures and remove live-output reads.
 5. Repair cwd-independent test paths and Vitest alignment.
 6. Reconcile `SKILL.md`, `CONTEXT.md`, ADR amendments, governance, comments, and remediation text.
-7. Add final recurrence guards.
-8. Run all acceptance gates and record results.
-9. Only after completion, begin the module-decomposition plan.
+7. Add final recurrence guards. Throughout steps 2–7, land one independently reversible commit per
+   completed workstream, keeping each RED test with its GREEN change.
+8. Run all technical gates and capture their results without yet claiming plan completion.
+9. Write `docs/2026-07-19-qa-plan-orchestrator-drift-remediation/verification.md` with commands,
+   tool versions, pass counts, approved fixture hashes, and supplementary canary notes without raw secrets
+   or oversized logs.
+10. After verifying every required result is green, update this document's status to `Completed` and add
+    the final verification summary.
+11. Create one final closure commit containing `verification.md` and the status/summary update.
+12. Run `git status --porcelain` after the closure commit and require empty output. If it is not empty,
+    resolve or commit the remaining authorized evidence changes and repeat the cleanliness check.
+13. Only after the closure commit exists and the post-commit cleanliness check passes, begin the
+    module-decomposition plan.
 
 ## Verification Commands
 
@@ -307,12 +370,16 @@ No live canary belongs in the required gate. If an operator runs it separately, 
   `npm test --prefix "$REPO_ROOT/skills/qa-plan-orchestrator"` passes from the repository root.
 - Plain `npm test` passes from the skill package directory.
 - All listed offline evaluations pass.
+- `verification.md` records commands, versions, pass counts, and approved fixture hashes.
 - No committed test depends on a developer-generated knowledge catalog.
 - No committed test depends on mutable `output/qa-plan-orchestrator/*` content.
 - `SKILL.md`, `CONTEXT.md`, ADR 0021, ADR 0025, active references, code comments, and remediation messages agree on the audited behaviors.
 - Required SKILL frontmatter is present.
 - Active governance names only existing owners.
 - No production workflow, artifact, prompt, exit-code, or trust-boundary change is included.
+- This document is marked `Completed`, all remediation workstreams plus the final evidence/status closure
+  are committed, and a post-closure `git status --porcelain` returns empty before the module-decomposition
+  prerequisite is considered satisfied.
 
 ## Rollback
 
