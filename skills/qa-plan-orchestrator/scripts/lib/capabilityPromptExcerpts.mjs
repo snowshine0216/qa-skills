@@ -29,7 +29,14 @@ export const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
 // hold. This ceiling is what keeps the rendered prompt actually deliverable,
 // with headroom left for the system prompt and the article being authored.
 export const TOTAL_MAX_TOKENS = 120_000
-const CHARS_PER_TOKEN = 3.5
+// Bytes, not characters. The per-artifact cap below is a UTF-8 BYTE budget, so
+// an estimate read off UTF-16 `.length` disagrees with it by up to 3x on
+// non-Latin text — a CJK corpus fit nine max-size artifacts under the ceiling
+// while really costing ~393K tokens, defeating the one guarantee the ceiling
+// exists to give. Identical to the old arithmetic for ASCII, where 1 char == 1
+// byte. Still an approximation: CJK runs nearer 3 bytes/token, so this
+// under-counts such corpora by ~15% rather than by 250%.
+const BYTES_PER_TOKEN = 3.5
 
 // Curated Confluence grounding outranks raw HTTP: when a budget binds, the
 // summary the summarizer distilled (ADR 0025 §4) is the LAST thing to shed, no
@@ -47,7 +54,9 @@ export function utf8SafeSlice(buf, maxBytes) {
   return buf.subarray(0, end)
 }
 
-export function estimateTokens(text) { return Math.ceil(text.length / CHARS_PER_TOKEN) }
+export function estimateTokens(text) {
+  return Math.ceil(Buffer.byteLength(String(text ?? ''), 'utf8') / BYTES_PER_TOKEN)
+}
 
 // Pure: the receipt token an excerpt is cited by. Kept here so the renderer's
 // header and the validator's lookup key can never drift apart either.
@@ -56,7 +65,7 @@ export const receiptTokenFor = (attempt) => `receipt:${attempt.attempt_id}#${att
 // Deterministic given (manifest, fetchRoot). Returns the excerpts the prompt
 // inlines, in prompt order, plus every eligible artifact it could NOT fit and
 // why.
-export async function selectPromptExcerpts(manifest, fetchRoot) {
+export async function selectPromptExcerpts(manifest, fetchRoot, { announce = true } = {}) {
   const eligible = (manifest?.attempts || [])
     .filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
     .map((attempt, order) => ({ attempt, order }))
@@ -102,6 +111,16 @@ export async function selectPromptExcerpts(manifest, fetchRoot) {
     included.push({ attempt, text: excerpt, truncated: capped.length < textBuf.length })
   }
 
+  // Every other degrade path in this lane warns. Without this, a run grounded
+  // on a third of its evidence is indistinguishable at the console from a
+  // complete one — the omissions were recorded only inside the prompt text,
+  // which no operator reads. `announce` is off for the validator, whose job is
+  // to re-derive the same selection, not to re-report the renderer's decision.
+  if (announce && omitted.length > 0) {
+    const names = omitted.map((o) => `receipt:${o.attempt.attempt_id}#${o.attempt.artifact_id} (${o.reason})`).join(', ')
+    console.warn(`[capability-evidence] CAPABILITY_EVIDENCE_OMITTED: ${omitted.length} grounding artifact(s) did not reach the prompt — ${names}`)
+  }
+
   return { included, omitted }
 }
 
@@ -110,6 +129,6 @@ export async function selectPromptExcerpts(manifest, fetchRoot) {
 // deliberately ABSENT rather than mapped to its full text, so a span citing it
 // cannot resolve.
 export async function promptExcerptsByReceipt(manifest, fetchRoot) {
-  const { included } = await selectPromptExcerpts(manifest, fetchRoot)
+  const { included } = await selectPromptExcerpts(manifest, fetchRoot, { announce: false })
   return new Map(included.map(({ attempt, text }) => [receiptTokenFor(attempt), text]))
 }

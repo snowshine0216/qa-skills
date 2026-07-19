@@ -33,12 +33,24 @@ export function normalizeForSpanMatch(text) {
   return String(text ?? '').normalize('NFC').replace(/\r\n?/g, '\n')
 }
 
-// Pure: does this artifact look like a full HTML document? Deliberately narrow
-// (doctype/html/head/body only, in the first 4 KiB) so a Confluence Markdown
-// export that merely happens to contain an inline `<div>` is never mistaken for
-// one and put through the tag stripper.
+// Pure: does this artifact look like a full HTML document? Narrow on PURPOSE,
+// because a false positive silently runs a Markdown export through the tag
+// stripper and collapses its tables and newlines.
+//
+// The marker must be STRUCTURAL, not merely present: a doctype, a
+// document-level tag that OPENS a line, or a document-level tag that is
+// actually CLOSED. Matching `<body>` anywhere caught every Confluence page that
+// merely writes the word `<body>` in prose or in a table cell — which is
+// exactly the corpus this lane fetches.
+//
+// The paired-tag arm exists so a minified document whose first line begins with
+// a comment (`<!-- ... --><html>…`) is still recognised: prose that mentions
+// `<html>` essentially never also writes `</html>`.
 export function looksLikeHtml(text) {
-  return /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(String(text ?? '').slice(0, 4096))
+  const head = String(text ?? '').slice(0, 4096)
+  if (/^[ \t]*<!doctype\s+html/im.test(head)) return true
+  if (/^[ \t]*<(?:html|head|body)[\s>]/im.test(head)) return true
+  return /<(html|head|body)[\s>][\s\S]*<\/\1>/i.test(head)
 }
 
 // Pure: reduce an HTML document to the text a reader would actually see.
@@ -53,7 +65,13 @@ export function htmlToText(html) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|h[1-6]|li|tr|section|article|td|th)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    // Only sequences that actually OPEN like a tag. The old /<[^>]+>/ treated
+    // any `<`..`>` span as markup, so ordinary technical prose — `if a < b and
+    // c > d` — had the whole clause between the operators deleted, with no
+    // marker. Requiring a letter (or `/`, `!`, `?`) immediately after `<` keeps
+    // comparisons and arrows intact while still stripping real tags. `<b>` in
+    // prose remains ambiguous with the bold tag; that is the accepted limit.
+    .replace(/<[!?/]?[a-zA-Z][^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
