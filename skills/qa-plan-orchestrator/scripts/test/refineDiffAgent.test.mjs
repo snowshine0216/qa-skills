@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join } from 'node:path'
+import { repoRoot } from '../../../../test-support/testRoots.mjs'
 
-const GH = resolve('.github/agents/qa-refine-diff.agent.md')
-const CL = resolve('.claude/agents/qa-refine-diff.agent.md')
+// File-relative so both supported invocations (repository root and
+// skills/qa-plan-orchestrator) resolve the same file — drift-remediation plan §3.2.
+const GH = join(repoRoot(), '.github', 'agents', 'qa-refine-diff.agent.md')
+const CL = join(repoRoot(), '.claude', 'agents', 'qa-refine-diff.agent.md')
 
 describe('qa-refine-diff agent', () => {
   it('emits JSON-validated per-scenario dispositions and forbids sub-spawning', () => {

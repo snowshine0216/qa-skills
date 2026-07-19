@@ -14,12 +14,14 @@
 //   4. `status: draft` articles ARE proposable — the only real corpus entry
 //      is draft, and drafts are already legitimate (pending-review) evidence
 //      elsewhere in this pipeline (ensureCapabilityEvidence's localStage).
-import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { describe, it, expect, beforeAll } from 'vitest'
+import { readFileSync, existsSync } from 'node:fs'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildCatalog } from '../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs'
+import { knowledgeRoot } from '../../../../test-support/testRoots.mjs'
 import {
   CANDIDATE_SCORE_THRESHOLD,
   MIN_OVERLAP_TOKEN_COUNT,
@@ -194,14 +196,53 @@ describe('Important 2 regression — short generic references must not draw high
 // Advanced Sort article for a History List subscription feature would be a
 // false positive on live operator state.
 //
-// Reads the REAL committed knowledge/_catalog.json READ-ONLY (never writes,
-// never adds an entry) — the same read-only-real-fixture precedent
-// benchmarks/phase2_5-integration scenario19 uses. The reference string is
-// hardcoded verbatim rather than read from the live BCIN-8194.json shard, so
-// this test never couples to (or touches) an in-flight run's operator state.
+// Corpus source (drift-remediation plan §2.1/§2.2): this block builds catalog
+// state IN MEMORY with `buildCatalog(knowledgeRoot())` over the COMMITTED
+// `knowledge/**/*.md` article sources. It deliberately does NOT read
+// `knowledge/_catalog.json`: that file is generated and gitignored, so reading
+// it made this suite's verdict depend on whichever pipelines the developer had
+// run locally — and, worse, on WHEN it was read inside a full `vitest run`,
+// because other suites rebuild the real catalog concurrently. That is exactly
+// how this pin failed in a full root `npm test` (Advanced Sort scored 0.2)
+// while passing when the file was run alone (0.0).
+//
+// buildCatalog() is the SAME parser that produces the real catalog, so nothing
+// about the scoring contract is relaxed here — only the mutable cache is cut
+// out of the loop. It never writes: `writeCatalogAndIndex` is not called and
+// the developer's catalog is left untouched.
+//
+// The reference string is hardcoded verbatim rather than read from the live
+// BCIN-8194.json shard, so this test never couples to (or touches) an
+// in-flight run's operator state.
 describe('BCIN-8194 real reference must never propose the Advanced Sort article (exit-gate pin)', () => {
-  const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
   const BCIN_8194_REFERENCE = 'MicroStrategy Web History List subscription'
+  const ADVANCED_SORT_SLUG = 'capability-matrix-advanced-sort'
+
+  // Built once from committed article sources; shared read-only by every case
+  // below. `buildCatalog` is async, hence beforeAll rather than a bare const.
+  let capabilityEntries
+  beforeAll(async () => {
+    const { catalog } = await buildCatalog(knowledgeRoot())
+    capabilityEntries = catalog.entries.filter((e) => (e.tags || []).includes('capability-matrix'))
+  })
+
+  // §2.2: the candidate must be traceable to a COMMITTED source file, not to a
+  // generated cache. `body_path` is the article's repo-relative path, and the
+  // entry's own title/tags must still be readable out of that file's
+  // frontmatter — if the corpus entry were coming from a stale cache, the file
+  // it names could disagree with it (or not exist at all).
+  it('the proposed corpus entry is produced from committed article sources, not a generated catalog', () => {
+    const entry = capabilityEntries.find((e) => e.slug === ADVANCED_SORT_SLUG)
+    expect(entry).toBeDefined()
+    expect(entry.body_path).toBe('domain/capability-matrix-advanced-sort.md')
+
+    const articlePath = join(knowledgeRoot(), entry.body_path)
+    expect(existsSync(articlePath)).toBe(true)
+
+    const frontmatter = readFileSync(articlePath, 'utf8').split('---')[1]
+    expect(frontmatter).toContain(entry.title)
+    for (const tag of entry.tags) expect(frontmatter).toContain(tag)
+  })
 
   // Pinned to the ADVANCED SORT entry specifically, not to "proposes nothing".
   //
@@ -222,24 +263,20 @@ describe('BCIN-8194 real reference must never propose the Advanced Sort article 
   // braces in production: discovery also never re-proposes a slug the feature's
   // shard is already bound to, which BCIN-8194's now is.)
   it('never proposes the Advanced Sort article — it scores 0 against a History List reference', () => {
-    const catalog = JSON.parse(readFileSync(join(REPO_ROOT, 'knowledge', '_catalog.json'), 'utf8'))
-    const capabilityEntries = catalog.entries.filter((e) => (e.tags || []).includes('capability-matrix'))
     expect(capabilityEntries.length).toBeGreaterThan(0) // the corpus really does have the entry
-    expect(capabilityEntries.some((e) => e.slug === 'capability-matrix-advanced-sort')).toBe(true)
+    expect(capabilityEntries.some((e) => e.slug === ADVANCED_SORT_SLUG)).toBe(true)
 
     const { proposal, scored } = proposeCapabilityCandidate(BCIN_8194_REFERENCE, capabilityEntries)
-    expect(proposal?.slug).not.toBe('capability-matrix-advanced-sort')
+    expect(proposal?.slug).not.toBe(ADVANCED_SORT_SLUG)
 
-    const advancedSort = scored.find((s) => s.slug === 'capability-matrix-advanced-sort')
+    const advancedSort = scored.find((s) => s.slug === ADVANCED_SORT_SLUG)
     expect(advancedSort.score).toBe(0)
     expect(advancedSort.overlap).toBe(0)
   })
 
   it('the real corpus entry is still discoverable for a genuinely matching reference (proves the pin above is not vacuous)', () => {
-    const catalog = JSON.parse(readFileSync(join(REPO_ROOT, 'knowledge', '_catalog.json'), 'utf8'))
-    const capabilityEntries = catalog.entries.filter((e) => (e.tags || []).includes('capability-matrix'))
     const { proposal } = proposeCapabilityCandidate('Report Editor sorting', capabilityEntries)
-    expect(proposal?.slug).toBe('capability-matrix-advanced-sort')
+    expect(proposal?.slug).toBe(ADVANCED_SORT_SLUG)
   })
 })
 

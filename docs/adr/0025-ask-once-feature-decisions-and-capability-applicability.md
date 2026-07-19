@@ -558,3 +558,37 @@ end-to-end offline by `capabilityConfluenceSummarizerResume.test.mjs`, which han
 orchestrator across both spawn cycles and asserts the run reaches `fetch-prepared` grounded by the
 summary. The remaining gap is the same one every amendment on this lane carries: a full live
 multi-agent run under the production bridge (the offline resume test is the committed stand-in).
+
+## Amendment (2026-07-19, drift remediation) — the capability-fetch lane is DEFAULT-ON; the summarizer's inertness is conditional, not a default
+
+The 2026-07-18b amendment above closes its "does NOT change" paragraph by naming
+"the `FQPO_ENABLE_CAPABILITY_FETCH` opt-in (the summarizer only engages when a real
+`confluenceConfig` is resolved AND the search is a multi-hit — inert by default and on single/zero-hit
+references)." Two words in that sentence are stale, and they contradict the amendment immediately
+before it, which correctly records the flag as "already default-on since 2026-07-17 Task 4." The
+original sentence is left in place as history; this amendment is the correction.
+
+- **`FQPO_ENABLE_CAPABILITY_FETCH` is default-on, not opt-in.** With the variable unset the lane
+  RUNS. What exists is an opt-**out** predicate (`0 | false | no | off | n | ""`, case-insensitive
+  and trimmed), and it is deliberately fail-safe rather than symmetric: an unrecognized value
+  throws instead of resolving to live. Calling this an opt-in inverts the default a reader would
+  configure against, which is why it is corrected here rather than left to context.
+- **The summarizer is inert only in bounded, nameable cases** — when the lane is disabled, when
+  Confluence credentials cannot be resolved, or when the reference is not a multi-hit search
+  (single- and zero-hit references ground by other means). "Inert by default" is wrong: on a
+  default configuration with credentials present and a multi-hit reference, it engages.
+- **Both production legs wire the live summarizer.** Phase 2.5 on a fresh authoring run and the
+  `--refine` leg both dispatch `qa-capability-summarizer` for real and block until it finishes.
+  Neither degrades to an audit-only `ambiguous` receipt, which is what the "deferred" clause the
+  2026-07-18b amendment superseded used to describe.
+
+**What this amendment does NOT change:** §4's "no forger in reach" trust model — the summarizer
+remains tool-less and the runner, not the agent, still writes and hashes the `confluence-summary`
+grounding receipt; the required-consumption exit-6 gate; and, explicitly, the **risk-accepted
+permissive-origin decision** recorded in the 2026-07-18 amendment
+(`FQPO_CAPABILITY_FETCH_ALLOW_ALL_ORIGINS` default-on for this operator lane). That trade-off stands
+as decided; nothing here reopens it.
+
+**Scope note.** This is a documentation correction. No production behavior changed: the lane has
+been default-on since Task 4 and the summarizer live-dispatched since 2026-07-18b. Only this ADR's
+description of them is corrected.

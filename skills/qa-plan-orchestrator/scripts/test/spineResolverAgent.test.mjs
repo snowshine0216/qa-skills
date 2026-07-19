@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join } from 'node:path'
+import { repoRoot } from '../../../../test-support/testRoots.mjs'
 
-const GH = resolve('.github/agents/qa-spine-resolver.agent.md')
-const CL = resolve('.claude/agents/qa-spine-resolver.agent.md')
+// File-relative so both supported invocations (repository root and
+// skills/qa-plan-orchestrator) resolve the same file — drift-remediation plan §3.2.
+const GH = join(repoRoot(), '.github', 'agents', 'qa-spine-resolver.agent.md')
+const CL = join(repoRoot(), '.claude', 'agents', 'qa-spine-resolver.agent.md')
 
 describe('qa-spine-resolver agent definition', () => {
   it('carries the anti-delegation line, the search try-order, and selects (never invents) coordinates', () => {

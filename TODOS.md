@@ -21,6 +21,42 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
   - [x] **Recall methodology gap — structural half resolved by items 001–005; scope-tension half tracked below.** The original diagnosis ("phase-4a never expands enumerable dimensions into per-value scenarios") is now fixed: exhaustive-mode expansion (item 002+), per-axis dimension-id splitting for `metric-data-type` (item 001, all 20 column-axis data-type leaves now covered), and 3 live validator defects found+fixed during the 005 acceptance run (`docs/2026-07-13-parity-recall-fix/items/005-notes.md` findings 5–7) collectively moved combined recall from 8.3% to 49.0% and calibration agreement from 68.4% to 75%. What remains is genuine scope-tension (golden enumerates cells the ticket doesn't own — pre-existing row-axis regression territory, deferred column-axis permutations already reviewed and risk-accepted in phase5b), not a scorer/methodology defect. Tracked as a new, narrower follow-up below.
   - [ ] **`object-type` per-axis dimension-id split (RD-1 G6 lever, not yet applied).** `object-type` is not split into `-rows`/`-columns` the way `metric-data-type` already is (item 001 precedent), so column-axis object-type scenarios (metric OP, derived metric, multi-form) never get drafted — the 2026-07-13/14 recall judge confirmed the plan's object-type coverage is row-axis only. Applying the same per-axis split used for `metric-data-type` would recover an estimated ~4-6 golden leaves (~4-6 recall points) on a future acceptance re-run. Identified but NOT applied in item 005 (would have required burning the one allowed Q1 adjustment round on a fix too small to close the 21-point gap to 0.70; operator confirmed ship-honest instead). `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`. **2026-07-14 update:** the deterministic judge-trust + firewall machinery (three-trial all-pass calibration, live-judge execution-identity binding, bundle v3, per-leaf diagnostic, golden-information firewall, review-only 96-row scope audit) landed via **PR #334** (branch `autodev/parity-recall-residual-followup`, ADR 0023). This `object-type` per-axis split is plan Task 9 and is now **BLOCKED** by active concurrent ownership of `knowledge/domain/capability-matrix-advanced-sort.md` (owner removed the machine-liftable `## Capability matrix` stanza block). The **live acceptance (Tasks 8/10/11) is deferred** to an operator-run judge-dispatch cycle; **trusted recall <0.70 remains OPEN/uncertified**. See `docs/2026-07-14-parity-recall-residual-autodev/CLOSE-OUT.md`. **2026-07-15 update:** the removed stanza block was a **regression** the consolidation merge (PR #335) shipped to `main` — it dropped the whole `## Capability matrix`/`## Unconfirmed` block AND deleted the per-feature article, hard-crashing phase 2.5 for BCIN-8337 (`SPINE_PARITY_EVIDENCE_MISSING`) and reddening 10 tests. **Repaired via PR #336** (block byte-recovered from `32498601`; `metric-data-type` per-axis expansion verified; suite 6805/0). The **live acceptance then ran 2026-07-15** (`docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15.md`): six real opus calibration dispatches → **judge UNTRUSTED** (trials 0.792/0.75/0.833, min 0.75 < 0.90; `contract_valid: true`, non-mechanical/model-semantic branch → judge certification blocked); deterministic recall **2/96 = 0.021** on the old-format plan (zero `Iterates:` lines). **Residual STILL OPEN.** Two open paths: (1) regenerate an exhaustive-draft plan for deterministic ≥0.70 (full orchestrator run — not yet done); (2) recalibrate the judge under a new ADR for the trusted-combined gate. **2026-07-15 regen update (path 1 DONE):** ran the full exhaustive-draft pipeline fresh on branch `feat/bcin8337-fresh-recall-regen` (Phases 2.5→7 live; capability-matrix block restored so 2.5 routes T0 parity-port). Plan now emits **48 `Iterates:` lines covering all 54 spine values** (78 scen), promoted to `qa_plan_final.md`. Deterministic recall **20/96 = 0.208** — a **10× lift over the committed 2/96 = 0.021**, all `declaration-expansion` credit. **Still below the 0.70 gate; residual OPEN.** Root cause (see `docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15-regen.md`): `declarationCredits` needs the plan `Iterates:` `(base,value)` to normalize-equal the golden leaf's `(penultimate-segment, last-segment)`. Only `metric data type` aligns (20 leaves) because the golden exposes it as a flat penultimate segment; the 76 residual leaves nest their dimension (`grid structure > … > metric on top [S]`, `objects type > attribute > multi-form`, `using different subtotal > avg`, `Platform > library > authoring`), so a faithful source-driven spine (flat dims: `grid-metric-position`, `object-type`, `hierarchical-variant`, `platform-leg`) produces no textual match. Closing it would require renaming spine dims/values to the oracle's exact nested strings = **overfitting to the answer key** — declined; the HANDOFF step-4 "regen + re-score once" lever was intentionally not pulled. Confirms the `object-type` per-axis split lever above is too small (object-type residual is nested under `attribute` dimSeg, not `object-type`, so even the split wouldn't credit). Genuine remediation is upstream: recalibrate the judge (path 2) OR evolve `declarationCredits` to credit nested-taxonomy leaves from flat declarations (a scorer change, not a plan change).
 
+## qa-plan-gap-miner subprocess tests — signal-kill flake under full-suite load
+
+Tracked as [#374](https://github.com/xuyin_mstr/qa-skills/issues/374).
+
+`skills/qa-plan-gap-miner/scripts/test/run.help.test.mjs` and `run.missingFindings.test.mjs` fail
+nondeterministically in a full root `npm test` — `spawnSync` returns `status: null` (signal-killed
+child) or the test times out at 30s — while both pass in isolation and the whole gap-miner directory
+passes alone (24 files, 135 tests). They spawn `bash run.sh`, which sources nvm on every invocation.
+Pre-existing: the same signature is present at `c646522c`, before the drift remediation.
+
+Also worth separating out: `[vitest-worker]: Timeout calling "onTaskUpdate"` unhandled errors make
+`npm test` exit non-zero even at 0 test failures.
+
+Blocks marking `docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` as `Completed`, which
+in turn keeps the module-decomposition plan (Plan 2) locked. Full run-by-run evidence is in that
+plan directory's `verification.md`.
+
+**Fix options:** (a) treat `status === null` as a retryable spawn condition — genuinely different
+from raising the timeout, which would mask a slow-but-correct run; (b) avoid sourcing nvm for the
+`--help` / arg-validation paths; (c) run the reference suite on a quiet CI host.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** none
+
+## qa-plan-orchestrator drift remediation — Plan 1 completion
+
+Plan 1 is fully implemented and verified except for the root `npm test` gate above. Once #374 is
+resolved (or a green run is obtained on a quiet host), mark
+`docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` `Completed`, append the verification
+summary, and commit — a one-line closure change. Only then does Plan 2 (module decomposition) unlock.
+
+**Effort:** XS
+**Priority:** P2
+**Depends on:** #374
+
 ## qa-browser-test coverage-contract v2 — deferred wiring follow-ups (v0.15.33.7)
 
 The v2 coverage contract (ADR 0024) landed with its authoritative data path (manifest → journal → `result.json` → `aggregateStatus`) fully live and tested, but three additive capabilities are built + unit-tested yet not wired into the live execution loop. None affects coverage correctness or can produce a false pass today (the authoritative JSON/journal is correct); they are the next integration increment.

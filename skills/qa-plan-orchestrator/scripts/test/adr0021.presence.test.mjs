@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join } from 'node:path'
+import { repoRoot } from '../../../../test-support/testRoots.mjs'
 
 describe('ADR 0021 (pipeline inversion)', () => {
-  const adr = readFileSync(resolve('docs/adr/0021-generate-all-then-compress-pipeline-inversion.md'), 'utf8')
+  const adr = readFileSync(join(repoRoot(), 'docs', 'adr', '0021-generate-all-then-compress-pipeline-inversion.md'), 'utf8')
   it('records the flag, the 4c phase, the agent, the extracted engine, and budget-as-diagnostic', () => {
     expect(adr).toMatch(/Status: accepted/)
     expect(adr).toMatch(/FQPO_EXHAUSTIVE_DRAFT/)

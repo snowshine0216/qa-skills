@@ -3,10 +3,13 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/decisionContext.mjs'
 
-const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
+// File-relative so the path is identical whether the run starts at the repository
+// root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).
+const REFINE_BIN = fileURLToPath(new URL('../lib/refine.mjs', import.meta.url))
 const FEATURE_ID = 'BCIN-9101'
 
 const WELL_INDENTED_PLAN = [

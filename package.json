@@ -7,9 +7,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test:vitest && npm run test:bash && npm run test:bash:cleanup",
+    "test": "npm run test:vitest && npm run test:isolation && npm run test:bash && npm run test:bash:cleanup",
     "test:watch": "vitest",
     "test:vitest": "vitest run",
+    "test:isolation": "node test-support/isolationGate.mjs",
     "test:bash": "bats tests/bash/*.bats",
     "test:bash:cleanup": "bash tests/qa-cleanup-strays.sh",
     "test:all": "./test-all.sh",
