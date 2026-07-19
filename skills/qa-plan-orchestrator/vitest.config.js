@@ -1,15 +1,44 @@
 import { defineConfig } from 'vitest/config'
 
+// Must stay equivalent to the root vitest.config.js. The two supported
+// invocations — `npm test --prefix "$REPO_ROOT/skills/qa-plan-orchestrator"`
+// from the repository root, and plain `npm test` from this directory — have to
+// exercise the same QPO behaviour, so anything that changes what a suite SEES
+// (setup files, timeouts, worker caps) belongs in both files.
+//
+// The Vitest MAJOR is aligned with the root package deliberately: this package
+// installs no node_modules of its own, so a standalone run resolves the root's
+// vitest binary. Declaring a different major here made the manifest describe a
+// version that never actually ran (drift-remediation plan §3.3).
 export default defineConfig({
   test: {
     exclude: ['**/node_modules/**'],
-    // Must mirror the root config: without this, a run started from this directory
-    // resolves the parity map to the COMMITTED shards and phase-2.5 subprocess tests
-    // write real shards over operator decisions. Guarded by parityMapIsolation.test.mjs.
-    // capability-fetch-isolation.mjs mirrors the same guard for Task 4's
+    // parity-map-isolation: without this, a run started from this directory
+    // resolves the parity map to the COMMITTED shards and phase-2.5 subprocess
+    // tests write real shards over operator decisions. Guarded by
+    // parityMapIsolation.test.mjs.
+    // capability-fetch-isolation: mirrors the same guard for Task 4's
     // default-on capability-fetch lane (subprocess/process.env inheritance).
-    setupFiles: ['../../test-setup/parity-map-isolation.mjs', '../../test-setup/capability-fetch-isolation.mjs'],
+    // dispatch-credentials: primes the credential env the dispatch lane
+    // expects, so a standalone run does not diverge from the root run.
+    // npm-prefix-isolation: drops npm_config_prefix, which `npm test --prefix`
+    // exports and nvm refuses to load under — without it, every subprocess test
+    // that spawns an nvm-sourcing run.sh exits 11 under that invocation only.
+    setupFiles: [
+      '../../test-setup/parity-map-isolation.mjs',
+      '../../test-setup/capability-fetch-isolation.mjs',
+      '../../test-setup/dispatch-credentials.mjs',
+      '../../test-setup/npm-prefix-isolation.mjs',
+    ],
     testTimeout: 30000,
     hookTimeout: 30000,
+    // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
+    // kills (a saturated run reports spawnSync status === null, which reads as
+    // a spurious assertion failure). Mirrors the root config.
+    poolOptions: {
+      threads: {
+        maxThreads: 6,
+      },
+    },
   },
 })

@@ -14,10 +14,13 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildRefineSpineStaleMessage } from '../lib/refine.mjs'
 
-const REFINE_BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')
+// File-relative so the path is identical whether the run starts at the repository
+// root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).
+const REFINE_BIN = fileURLToPath(new URL('../lib/refine.mjs', import.meta.url))
 const FEATURE_ID = 'BCIN-9512'
 const MALFORMED_SPINE_TEXT = '{ "feature_key": "BCIN-9512", "dimensions": [ NOT VALID JSON'
 

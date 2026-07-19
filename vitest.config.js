@@ -9,7 +9,15 @@ export default defineConfig({
     // production) for every suite that inherits process.env, unless it opts
     // back in itself — see capability-fetch-isolation.mjs. dispatch-credentials
     // primes the credential env the dispatch lane expects.
-    setupFiles: ['./test-setup/parity-map-isolation.mjs', './test-setup/capability-fetch-isolation.mjs', './test-setup/dispatch-credentials.mjs'],
+    // npm-prefix-isolation drops npm_config_prefix, which `npm test --prefix`
+    // exports and nvm refuses to load under — without it, every subprocess test
+    // that spawns an nvm-sourcing run.sh exits 11 under that invocation only.
+    setupFiles: [
+      './test-setup/parity-map-isolation.mjs',
+      './test-setup/capability-fetch-isolation.mjs',
+      './test-setup/dispatch-credentials.mjs',
+      './test-setup/npm-prefix-isolation.mjs',
+    ],
     testTimeout: 30000,
     hookTimeout: 30000,
     // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync kills
