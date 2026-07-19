@@ -1,8 +1,9 @@
 ---
 name: qa-plan-orchestrator
 description: >
-  7-phase QA test plan generator for Jira feature tickets — source-family analysis,
+  QA test plan generator for Jira feature tickets — source-family analysis,
   coverage ledger, scenario drafting, review, and Feishu notification.
+version: 0.1.0
 command: bash skills/qa-plan-orchestrator/scripts/run.sh
 ---
 

@@ -4,11 +4,27 @@
 
 | File | Role | Owner trigger |
 | --- | --- | --- |
-| `SKILL.md` | workflow entrypoint | any phase change |
-| `reference.md` | runtime/artifact contract | any artifact or state change |
+| `SKILL.md` | operator workflow entrypoint: phase sequence, CLI, high-level artifacts | any phase, CLI or artifact change |
+| `references/*.md` | detailed active contracts (writer, reviewer, schema, benchmark) | any write or review rule change |
 | `templates/qa-plan-template.md` | output scaffold | any section or shape change |
-| `references/qa-plan-contract.md` | hard planning contract | any write or review rule change |
-| `evals/evals.json` | behavior checks | any contract change |
+| `../../CONTEXT.md` | shared vocabulary and summaries | any terminology change |
+| `../../docs/adr/*.md` | decisions and dated amendments | any decision change |
+
+Every file named above exists.
+
+## Owners removed 2026-07-19
+
+The freshness table and ownership model previously assigned ownership to three
+files that do not exist in this package: a top-level runtime/artifact contract,
+a hard planning contract under `references/`, and an `evals` manifest. The
+governance model therefore pointed at nothing and could not be satisfied.
+
+They were removed rather than recreated. No consumer requires those names, and
+restoring duplicate contract files merely to satisfy stale prose would
+reintroduce the split-authority problem this document exists to prevent
+(drift-remediation plan §1.2). Their responsibilities are covered by the owners
+listed above: runtime and artifact detail by `references/*.md`, planning rules by
+the phase contracts, and behavior checks by the executable test suites.
 
 ## Active vs Archive
 
@@ -16,15 +32,33 @@ Active governance and benchmark reference material for this skill lives under `r
 
 `docs/` holds long-form design notes that are not phase contracts (for example supporting-artifact design). Historical plans, prior reviews, and superseded implementation summaries belong in `docs/archive/` or must be explicitly marked `Superseded`.
 
+Dated plans under `docs/<date>-<topic>/` record implementation history and
+evidence. They are not active runtime authority: when a plan and an active
+contract disagree, the contract wins and the plan stays as history.
+
 ## Update Rule
 
-Any future change to plan structure, write instructions, review instructions, runtime state, or validators is incomplete unless the matching docs and eval entries are updated in the same change.
+Any future change to plan structure, write instructions, review instructions, runtime state, or validators is incomplete unless the matching docs are updated in the same change.
 
 ## Ownership model
 
-- `SKILL.md` owns the workflow summary.
-- `reference.md` owns runtime state, artifact naming, and validator inventory.
-- `references/*.md` own detailed writer, reviewer, schema contracts, governance (`docs-governance.md`), and benchmark specification docs.
-- `README.md` owns the short package map only.
+- `SKILL.md` owns the operator workflow: phase sequence, CLI surface, and high-level artifacts.
+- `references/*.md` own the detailed active contracts — writer, reviewer, schema, runtime and artifact detail, governance (`references/docs-governance.md`), and benchmark specification docs.
+- `../../CONTEXT.md` (repository root) owns shared vocabulary and summaries, not independent behavior.
+- `../../docs/adr/*.md` (repository root) own decisions. Corrections are appended as dated amendments; historical rationale is never rewritten in place.
 - `docs/*.md` (non-archive) own supplementary long-form design material that is not a phase contract.
 - `docs/archive/*` owns historical and superseded design material.
+
+## Authority precedence
+
+When two active documents disagree, resolve in this order:
+
+1. the latest accepted ADR amendment;
+2. executable contract tests plus the current implementation;
+3. `SKILL.md`;
+4. active `references/*.md`;
+5. `CONTEXT.md`;
+6. historical plans and superseded ADR text (never authoritative).
+
+If the implementation and the latest accepted ADR genuinely disagree, stop and
+record a separate behavioral decision. Do not silently edit prose to match code.
