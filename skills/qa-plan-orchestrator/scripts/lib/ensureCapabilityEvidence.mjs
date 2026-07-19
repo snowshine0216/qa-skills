@@ -37,18 +37,9 @@ import { validateCapabilityDraft, persistCapabilityDraft } from './capabilityDra
 import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
 import { hashCapabilityReference, normalizeReference } from './featureTypeRouting.mjs'
 import { GROUNDING_TOOLS, artifactExcerptText } from './capabilityDraftPersistHelpers.mjs'
+import { selectPromptExcerpts } from './capabilityPromptExcerpts.mjs'
 import { discoverCapabilityCandidate, renderCapabilityDiscoveryHalt, CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
-
-const PER_ARTIFACT_MAX_BYTES = 128 * 1024
-const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
-// The draft-resolver has zero tools by design (ADR 0025 §4), so ALL of its
-// evidence must arrive inline in one prompt. The byte budget above is
-// token-blind and permits ~1.5 MiB — roughly 2x what any subagent context can
-// hold. This ceiling is what keeps the rendered prompt actually deliverable,
-// with headroom left for the system prompt and the article being authored.
-const TOTAL_MAX_TOKENS = 120_000
-const CHARS_PER_TOKEN = 3.5
 
 const fetchRootFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_${featureId}`)
 const manifestPathFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_manifest_${featureId}.json`)
@@ -366,74 +357,6 @@ export function resolvedCapabilityMatrixState(ensured) {
 // UTF-8 multi-byte sequence. Continuation bytes match 10xxxxxx (0x80-0xBF) —
 // walking back off any continuation byte lands on the sequence's lead byte
 // (or ASCII), which is always a valid truncation point.
-function utf8SafeSlice(buf, maxBytes) {
-  if (buf.length <= maxBytes) return buf
-  let end = maxBytes
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1
-  return buf.subarray(0, end)
-}
-
-// Pure: chars-per-token is a deliberate under-estimate of tokenizer efficiency
-// (real prose runs ~4). Erring low makes the ceiling bind EARLIER, which is the
-// safe direction — an over-budget prompt is undeliverable, an under-budget one
-// merely carries less evidence.
-export function estimateTokens(text) { return Math.ceil(text.length / CHARS_PER_TOKEN) }
-
-// Curated Confluence grounding outranks raw HTTP: when a budget binds, the
-// summary the summarizer distilled (ADR 0025 §4) is the LAST thing to shed, no
-// matter where it landed in manifest order.
-const TOOL_PRIORITY = new Map([['confluence-summary', 0], ['confluence-export', 1], ['http-fetch', 2]])
-const toolRank = (tool) => (TOOL_PRIORITY.has(tool) ? TOOL_PRIORITY.get(tool) : TOOL_PRIORITY.size)
-
-async function readEligibleExcerpts(manifest, fetchRoot) {
-  const eligible = (manifest?.attempts || [])
-    .filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
-    .map((attempt, order) => ({ attempt, order }))
-    .sort((a, b) => toolRank(a.attempt.tool) - toolRank(b.attempt.tool) || a.order - b.order)
-    .map(({ attempt }) => attempt)
-  const included = []
-  const omitted = []
-  let totalBytes = 0
-  let totalTokens = 0
-
-  for (let i = 0; i < eligible.length; i += 1) {
-    const attempt = eligible[i]
-    let buf
-    try {
-      buf = await readFile(join(fetchRoot, attempt.artifact))
-    } catch {
-      omitted.push({ attempt, reason: 'unreadable' })
-      continue // an unreadable artifact does not consume budget; try the next one
-    }
-    // Extract text BEFORE capping, so the per-artifact budget buys 128 KiB of
-    // actual prose rather than 128 KiB of markup that reduces to a few KiB.
-    const raw = buf.toString('utf8')
-    const text = artifactExcerptText(raw)
-    const textBuf = Buffer.from(text, 'utf8')
-    const capped = utf8SafeSlice(textBuf, PER_ARTIFACT_MAX_BYTES)
-    const excerpt = capped.toString('utf8')
-    const tokens = estimateTokens(excerpt)
-
-    // Two ceilings, same shed rule. The byte budget is the original contract;
-    // the token budget is what actually keeps the prompt DELIVERABLE to a
-    // zero-tool subagent that must receive every byte of evidence inline.
-    const overBytes = totalBytes + capped.length > TOTAL_MAX_BYTES
-    const overTokens = totalTokens + tokens > TOTAL_MAX_TOKENS
-    if (overBytes || overTokens) {
-      // STOP — note this one and every remaining eligible artifact as omitted
-      // rather than opportunistically packing a smaller one in out of order.
-      const reason = overTokens ? 'token-budget-exhausted' : 'total-budget-exhausted'
-      for (let j = i; j < eligible.length; j += 1) omitted.push({ attempt: eligible[j], reason })
-      break
-    }
-    totalBytes += capped.length
-    totalTokens += tokens
-    included.push({ attempt, text: excerpt, truncated: capped.length < textBuf.length })
-  }
-
-  return { included, omitted }
-}
-
 function renderPromptText({ included, omitted, slug, decision }) {
   const excerptBlocks = included.map(({ attempt, text, truncated }) => [
     `--- receipt:${attempt.attempt_id}#${attempt.artifact_id} (tool: ${attempt.tool}${truncated ? ', TRUNCATED at 128 KiB' : ''}) ---`,
@@ -471,7 +394,7 @@ function renderPromptText({ included, omitted, slug, decision }) {
 // instead of an empty-evidence prompt when NOTHING fits (delta: zero eligible
 // grounding-tool attempts, or every one is unreadable).
 export async function renderCapabilityDraftPrompt({ manifest, fetchRoot, slug, decision }) {
-  const { included, omitted } = await readEligibleExcerpts(manifest, fetchRoot)
+  const { included, omitted } = await selectPromptExcerpts(manifest, fetchRoot)
   if (included.length === 0) {
     // #363: distinguish the two ways "no excerpt made it into the prompt" can
     // happen — they need DIFFERENT operator actions:

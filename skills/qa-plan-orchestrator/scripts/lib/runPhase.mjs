@@ -1688,8 +1688,9 @@ async function postValidatePhase4c(featureId, runDir, state) {
   const spine = await loadCoverageSpine(runDir, featureId)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const compressedScenarios = spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
-  // Item 005: exhaustive mode augments the ledger mapping from the compressed draft's own
-  // scenarios (see resolveSpineMappingTable) — legacy mode is byte-identical to before.
+  // Item 005: BOTH modes augment the ledger mapping from the compressed draft's own
+  // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
+  // live run proved legacy+spine structurally unpassable without it.
   const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, compressedScenarios, spine)
   const dupOnCompressed = findDuplicateCandidates(parseDraftScenarioEntries(compressedDraft), COMPRESS_GROUP_THRESHOLD)
 
@@ -2092,8 +2093,9 @@ async function postValidatePhase6(runDir, state) {
   // only appended to runValidations when `spine.platform_matrix` exists.
   const spine = await loadCoverageSpine(runDir, featureId)
   const { scenarios: parsedScenarios } = parseQaPlan(draftContent)
-  // Item 005: exhaustive mode augments the ledger mapping from the final draft's own
-  // scenarios (see resolveSpineMappingTable) — legacy mode is byte-identical to before.
+  // Item 005: BOTH modes augment the ledger mapping from the final draft's own
+  // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
+  // live run proved legacy+spine structurally unpassable without it.
   const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine)
 
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }

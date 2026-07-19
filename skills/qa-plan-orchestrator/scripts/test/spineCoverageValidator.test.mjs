@@ -371,4 +371,26 @@ describe('augmentSpineMappingFromDraft (item 005 — exhaustive-mode mapping aug
     const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
     expect(augmented['subtotal-x-hierarchy']).toBeUndefined()
   })
+
+  // Title derivation and `scenarioProvesValue` share one substring rule, so a
+  // derived row proves ITSELF — the mapping is the gate's only witness. That is
+  // tolerable for a real value (some scenario genuinely names it) but not for a
+  // degenerate one: `''.includes` is true of every title, so an empty dimension
+  // value would silently mark itself covered by whatever scenario came first.
+  // Since item 005's augmentation now runs in legacy mode too — the mode live
+  // runs use — this has to fail closed.
+  it('never derives a mapping for an empty or whitespace-only dimension value', () => {
+    const spine = { dimensions: [{ id: 'd', values: ['', '   '] }], interactions: [] }
+    const scenarios = [{ title: 'Some unrelated scenario', steps: [], matrix: [], iterates: [] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['d:']).toBeUndefined()
+    expect(augmented['d:   ']).toBeUndefined()
+  })
+
+  it('still derives a degenerate value when a scenario ITERATES it explicitly (declared, not coincidental)', () => {
+    const spine = { dimensions: [{ id: 'd', values: [''] }], interactions: [] }
+    const scenarios = [{ title: 'Unrelated', steps: [], matrix: [], iterates: [{ dimension: 'd', values: [''] }] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['d:']).toBe('Unrelated')
+  })
 })

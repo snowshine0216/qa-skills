@@ -27,6 +27,7 @@ import {
   parseReceiptToken,
   stanzaTokens,
 } from '../lib/capabilityDraftPersistHelpers.mjs'
+import { estimateTokens } from '../lib/capabilityPromptExcerpts.mjs'
 import { readCapabilityMatrixArticle } from '../lib/capabilityArticle.mjs'
 import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
 import { persistFeatureDecision, readParityShard } from '../lib/parityMapStore.mjs'
@@ -717,5 +718,101 @@ describe('persistCapabilityDraft — overwrite guard (never replaces a non-match
     expect([draftA, draftB]).toContain(onDisk)
     const shard = await readParityShard(mapDir, 'BCIN-1')
     expect(shard.capability_matrix).toBe(SLUG)
+  })
+})
+
+// ---- grounding parity: the validator may only accept what the prompt showed ----
+//
+// The draft-resolver is tool-less (ADR 0025 §4): the ONLY text it can quote is
+// what `renderCapabilityDraftPrompt` inlined. Validating an assertion_span
+// against anything wider — the whole artifact when the prompt truncated it, or
+// an artifact the budget shed entirely — makes the grounding gate fail OPEN: a
+// span the resolver could never have read validates clean and is persisted as
+// evidence. These pin the gate to the prompt's actual contents.
+describe('validateCapabilityDraft — grounding parity with the rendered prompt', () => {
+  // 128 KiB per artifact / 120K tokens overall @ 3.5 chars-per-token: three
+  // max-size artifacts spend ~112K tokens, so a fourth is always shed.
+  const filler = (marker) => `${marker}\n${'lorem ipsum dolor sit amet consectetur. '.repeat(4200)}`
+
+  function bigExportAttempt(n, text) {
+    return {
+      attempt_id: `att-${n}`, tool: 'confluence-export', argv: ['confluence', 'export', String(n)],
+      started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ok', query_or_url: String(n),
+      result_urls: [], effective_url: null, artifact_id: `att-${n}`,
+      artifact: `att-${n}-confluence-${n}.page.md`, artifact_sha256: sha256(text),
+    }
+  }
+
+  it('REJECTS a span quoted from an artifact the token budget shed from the prompt', async () => {
+    const fetchRoot = join(dir, 'fetch-root')
+    mkdirSync(fetchRoot, { recursive: true })
+
+    // Three oversized confluence exports exhaust the token ceiling...
+    const attempts = []
+    for (const n of [2, 3, 4]) {
+      const text = filler(`# Export ${n}`)
+      writeFileSync(join(fetchRoot, `att-${n}-confluence-${n}.page.md`), text)
+      attempts.push(bigExportAttempt(n, text))
+    }
+    // ...so this http-fetch (TOOL_PRIORITY ranks it last) is omitted entirely.
+    // It must be big enough not to fit the ~7.6K tokens the three exports left
+    // over, or it would simply be included and prove nothing.
+    const SHED_SPAN = 'The grid metric position control offers top placement but was never shown to the resolver.'
+    const shedText = `# Shed\n\n${SHED_SPAN}\n${'padding text to exceed the remaining token budget. '.repeat(1200)}`
+    expect(estimateTokens(shedText)).toBeGreaterThan(7_653)
+    writeFileSync(join(fetchRoot, 'att-9-http.artifact'), shedText)
+    attempts.push({
+      attempt_id: 'att-9', tool: 'http-fetch', argv: ['native-fetch'],
+      started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ok', query_or_url: 'https://x',
+      result_urls: [], effective_url: 'https://x', artifact_id: 'att-9',
+      artifact: 'att-9-http.artifact', artifact_sha256: sha256(shedText),
+    })
+
+    const manifestPath = join(dir, 'manifest.json')
+    writeFileSync(manifestPath, JSON.stringify(buildManifest({ attempts }), null, 2))
+
+    const draftText = buildDraftText({
+      stanzas: [{ id: 'grid-metric-position', values: ['top'], axes: [], source: 'receipt:att-9#att-9' }],
+      bindingsRows: [{ stanza_id: 'grid-metric-position', value: 'top', receipt_token: 'receipt:att-9#att-9', assertion_span: SHED_SPAN }],
+    })
+
+    const result = await validateCapabilityDraft({ draftText, manifestPath, fetchRoot })
+    expect(result.ok).toBe(false)
+    // The nested receipt code is carried in the wrapper's message, the way
+    // every other unresolvable-receipt case in this suite reports it.
+    expect(result.errors.map((e) => e.message).join('\n')).toContain('CAPABILITY_RECEIPT_ARTIFACT_NOT_IN_PROMPT')
+    expect(result.errors.map((e) => e.code)).toContain('CAPABILITY_EVIDENCE_RECEIPT_INVALID')
+  })
+
+  it('REJECTS a span quoted from past the per-artifact truncation point', async () => {
+    const fetchRoot = join(dir, 'fetch-root')
+    mkdirSync(fetchRoot, { recursive: true })
+
+    const TAIL_SPAN = 'The grid metric position control sits beyond the truncation cut.'
+    // >128 KiB, with the quotable sentence deliberately AFTER the cut.
+    const text = `${filler('# Big export')}\n${TAIL_SPAN}\n`
+    expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(128 * 1024)
+    writeFileSync(join(fetchRoot, 'att-2-confluence-2.page.md'), text)
+
+    const manifestPath = join(dir, 'manifest.json')
+    writeFileSync(manifestPath, JSON.stringify(buildManifest({ attempts: [bigExportAttempt(2, text)] }), null, 2))
+
+    const draftText = buildDraftText({
+      stanzas: [{ id: 'grid-metric-position', values: ['top'], axes: [], source: 'receipt:att-2#att-2' }],
+      bindingsRows: [{ stanza_id: 'grid-metric-position', value: 'top', receipt_token: 'receipt:att-2#att-2', assertion_span: TAIL_SPAN }],
+    })
+
+    const result = await validateCapabilityDraft({ draftText, manifestPath, fetchRoot })
+    expect(result.ok).toBe(false)
+    expect(result.errors.map((e) => e.code)).toContain('CAPABILITY_EVIDENCE_SPAN_NOT_FOUND')
+  })
+
+  // Non-vacuity control: the two rejections above must come from the budget,
+  // not from having broken ordinary grounding.
+  it('still ACCEPTS a span from an artifact the prompt included in full', async () => {
+    const { manifestPath, fetchRoot } = writeManifestFixture({ attempts: [OK_EXPORT_ATTEMPT()] })
+    const result = await validateCapabilityDraft({ draftText: happyPathDraft(), manifestPath, fetchRoot })
+    expect(result.errors).toEqual([])
+    expect(result.ok).toBe(true)
   })
 })
