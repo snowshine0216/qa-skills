@@ -91,7 +91,14 @@ export function augmentSpineMappingFromDraft(spine, scenarios, ledgerMappingTabl
       const existing = mapping[id]
       if (existing !== undefined && liveTitles.has(existing)) continue   // live ledger entry wins
       const byIterates = scens.find((s) => (s.iterates || []).some((e) => e.dimension === d.id && (e.values || []).includes(v)))
-      const prover = byIterates || scens.find((s) => (s.title || '').includes(v))
+      // Title derivation is a substring test, and `scenarioProvesValue` re-checks
+      // the title with the SAME rule — so a title-derived row is its own witness.
+      // For a degenerate value that is vacuous: `''.includes` matches every
+      // title, so an empty value would mark itself covered by whichever scenario
+      // happened to be first. Only an EXPLICIT `iterates` declaration (above) can
+      // carry such a value; coincidence must not.
+      const derivableFromTitle = String(v ?? '').trim().length > 0
+      const prover = byIterates || (derivableFromTitle ? scens.find((s) => (s.title || '').includes(v)) : undefined)
       if (prover) derived[id] = prover.title
     }
   }

@@ -23,6 +23,7 @@ import { createHash } from 'node:crypto'
 import { writeFileAtomicExclusive } from '../../../../lib/json-io.mjs'
 import { parseCapabilityMatrixStanzas, parseUnconfirmedIds, subtractUnconfirmedValues } from './capabilityArticle.mjs'
 import { isSafeCapabilitySlug, isReferenceHash } from './featureTypeRouting.mjs'
+import { promptExcerptsByReceipt } from './capabilityPromptExcerpts.mjs'
 import { associateCapabilityArticle } from './parityMapStore.mjs'
 import {
   GROUNDING_TOOLS,
@@ -57,7 +58,12 @@ async function readManifestFromDisk(manifestPath) {
 // I/O edge: resolve a `receipt:<attempt_id>#<artifact_id>` token against the
 // manifest + fetch root. Shared by stanza-source validation and evidence-row
 // validation — the SAME rules ground both.
-async function resolveReceiptToken(token, manifest, fetchRoot) {
+//
+// `promptExcerpts` is the receipt-token -> excerpt-text map from
+// capabilityPromptExcerpts.mjs, i.e. exactly what the prompt inlined. It is
+// computed ONCE per validation and threaded through rather than recomputed per
+// row: selection reads every eligible artifact, and a draft binds many rows.
+async function resolveReceiptToken(token, manifest, fetchRoot, promptExcerpts) {
   const parsed = parseReceiptToken(token)
   if (!parsed) return { ok: false, code: 'CAPABILITY_RECEIPT_TOKEN_MALFORMED' }
 
@@ -83,13 +89,22 @@ async function resolveReceiptToken(token, manifest, fetchRoot) {
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   if (sha256 !== attempt.artifact_sha256) return { ok: false, code: 'CAPABILITY_RECEIPT_HASH_MISMATCH' }
 
-  return { ok: true, artifactText: bytes.toString('utf8') }
+  // The excerpt the PROMPT carried — never the artifact's full text. The
+  // resolver is tool-less and can only quote what it was shown, so grounding
+  // against anything wider fails open: a span from past the per-artifact
+  // truncation cut, or from an artifact the budget shed entirely, would
+  // validate clean against text that never reached the agent. Both sides read
+  // the same selection (capabilityPromptExcerpts.mjs), so they are identical by
+  // construction, not by comment.
+  const excerpt = promptExcerpts?.get(token)
+  if (excerpt === undefined) return { ok: false, code: 'CAPABILITY_RECEIPT_ARTIFACT_NOT_IN_PROMPT' }
+  return { ok: true, artifactText: excerpt }
 }
 
-function validateStanzaSources(stanzas, manifest, fetchRoot) {
+function validateStanzaSources(stanzas, manifest, fetchRoot, promptExcerpts) {
   return Promise.all(stanzas.map(async (stanza) => {
     if (!stanza.source) return err('CAPABILITY_DRAFT_STANZA_MISSING_SOURCE', `stanza "${stanza.id}" has no source`)
-    const receipt = await resolveReceiptToken(stanza.source, manifest, fetchRoot)
+    const receipt = await resolveReceiptToken(stanza.source, manifest, fetchRoot, promptExcerpts)
     if (!receipt.ok) {
       return { ...err('CAPABILITY_DRAFT_STANZA_SOURCE_INVALID', `stanza "${stanza.id}" source "${stanza.source}" is not a groundable receipt (${receipt.code})`), stanzaId: stanza.id }
     }
@@ -106,11 +121,11 @@ function spanIsRelated(normalizedSpan, value, stanzaId) {
   return { containsValue, hasToken }
 }
 
-async function validateBindingRow(row, manifest, fetchRoot) {
+async function validateBindingRow(row, manifest, fetchRoot, promptExcerpts) {
   if (String(row.assertion_span || '').length > MAX_ASSERTION_SPAN_LENGTH) {
     return [err('CAPABILITY_EVIDENCE_SPAN_TOO_LONG', `${row.stanza_id}/${row.value}: assertion_span exceeds ${MAX_ASSERTION_SPAN_LENGTH} chars`)]
   }
-  const receipt = await resolveReceiptToken(row.receipt_token, manifest, fetchRoot)
+  const receipt = await resolveReceiptToken(row.receipt_token, manifest, fetchRoot, promptExcerpts)
   if (!receipt.ok) {
     return [err('CAPABILITY_EVIDENCE_RECEIPT_INVALID', `${row.stanza_id}/${row.value}: receipt_token "${row.receipt_token}" is not groundable (${receipt.code})`)]
   }
@@ -126,7 +141,7 @@ async function validateBindingRow(row, manifest, fetchRoot) {
   return errors
 }
 
-async function validateEvidenceBindings(normalizedDraftText, stanzas, manifest, fetchRoot) {
+async function validateEvidenceBindings(normalizedDraftText, stanzas, manifest, fetchRoot, promptExcerpts) {
   const rows = parseEvidenceBindingsTable(normalizedDraftText)
   const byKey = new Map()
   for (const row of rows) {
@@ -148,7 +163,7 @@ async function validateEvidenceBindings(normalizedDraftText, stanzas, manifest, 
       errors.push(err('CAPABILITY_EVIDENCE_DUPLICATE_ROW', `${matches.length} rows for ${pair.stanzaId}/${pair.value}`))
       continue
     }
-    errors.push(...(await validateBindingRow(matches[0], manifest, fetchRoot)))
+    errors.push(...(await validateBindingRow(matches[0], manifest, fetchRoot, promptExcerpts)))
   }
   return errors
 }
@@ -193,8 +208,9 @@ export async function validateCapabilityDraft({ draftText, manifestPath, fetchRo
   }
 
   if (stanzas.length > 0) {
-    errors.push(...(await validateStanzaSources(stanzas, manifest, fetchRoot)))
-    errors.push(...(await validateEvidenceBindings(normalizedDraftText, stanzas, manifest, fetchRoot)))
+    const promptExcerpts = await promptExcerptsByReceipt(manifest, fetchRoot)
+    errors.push(...(await validateStanzaSources(stanzas, manifest, fetchRoot, promptExcerpts)))
+    errors.push(...(await validateEvidenceBindings(normalizedDraftText, stanzas, manifest, fetchRoot, promptExcerpts)))
   }
 
   return { ok: errors.length === 0, errors, stanzas, normalizedDraftText }

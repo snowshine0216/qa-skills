@@ -55,6 +55,36 @@ describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)'
     expect(result.failures).toHaveLength(0)
   })
 
+  // BCIN-8194 live-run regression: a Jira child-issue summary legitimately
+  // contains a pipe ("## Child Issue: BCDS-3814 — Server | Add the flag to
+  // disable email notifications"). listContextAuditRequirements captures the
+  // heading VERBATIM, but extractTableRows split every row on a bare `|`, so
+  // that heading could never survive as one cell — no audit row could satisfy
+  // the requirement, and phase 5a became unpassable no matter what the reviewer
+  // wrote. Escaping the pipe is the standard Markdown answer; the splitter has
+  // to honour it.
+  it('honours an escaped pipe (\\|) inside a cell rather than splitting on it', () => {
+    const content = `## Context Artifact Coverage Audit
+| Artifact | Section | Disposition | Mapped Plan Section | Checkpoint | Notes |
+|---|---|---|---|---|---|
+| context/jira_related_issues_FEAT-1.md | ## Child Issue: BCDS-3814 — Server \\| Add the flag | consumed | Core Functional Flows | pass | ok |
+`
+    const result = validateContextCoverageAudit(content, [
+      'context/jira_related_issues_FEAT-1.md::## Child Issue: BCDS-3814 — Server | Add the flag',
+    ])
+    expect(result.failures).toHaveLength(0)
+  })
+
+  it('honours an escaped pipe in list-row format too', () => {
+    const content = `## Context Artifact Coverage Audit
+- context/jira_related_issues_FEAT-1.md | ## Child Issue: BCDS-3814 — Server \\| Add the flag | consumed | Core Functional Flows | pass | ok
+`
+    const result = validateContextCoverageAudit(content, [
+      'context/jira_related_issues_FEAT-1.md::## Child Issue: BCDS-3814 — Server | Add the flag',
+    ])
+    expect(result.failures).toHaveLength(0)
+  })
+
   it('ignores markdown separator rows (|---|---|)', () => {
     const content = `## Context Artifact Coverage Audit
 | Artifact | Section | Disposition | Mapped Plan Section | Checkpoint | Notes |

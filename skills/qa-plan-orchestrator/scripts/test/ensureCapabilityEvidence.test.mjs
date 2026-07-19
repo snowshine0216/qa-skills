@@ -845,3 +845,119 @@ describe('renderCapabilityDraftPrompt', () => {
     expect(result.prompt).toContain('att-22') // the last (13th) attempt id must be named as omitted
   })
 })
+
+// ---- prompt deliverability (BCIN-8194 live-run regression) -----------------
+//
+// The byte budget above (128 KiB/artifact, 1.5 MiB total) is TOKEN-BLIND, and
+// the draft-resolver has zero tools BY DESIGN (ADR 0025 §4) — so every byte of
+// its evidence must fit inline in one prompt. The first live BCIN-8194 run
+// rendered a 942 KiB prompt (~283K tokens) that no subagent context can hold,
+// which means the lane could fetch grounded evidence it could never deliver.
+//
+// Measured on that run's real artifacts: HTML markup (script/style/nav chrome)
+// was 85% of the payload and grounded nothing — 991 KiB raw vs 147 KiB of
+// actual text. So the fix is to inline the TEXT of an HTML artifact, plus a
+// token-aware backstop that sheds raw http-fetch before curated Confluence
+// grounding.
+describe('renderCapabilityDraftPrompt — prompt deliverability', () => {
+  const HTML_ARTIFACT = [
+    '<!doctype html>',
+    '<html lang="en"><head>',
+    '<title>History List Subscriptions</title>',
+    '<style>.nav{color:red;font-family:Roboto}</style>',
+    '<script>var tracker=1;function beacon(){return "never evidence"}</script>',
+    '</head><body>',
+    '<nav><a href="/home">Home</a><a href="/docs">Docs</a></nav>',
+    '<h1>History List</h1>',
+    '<p>History List subscriptions support <b>OLAP</b> cubes only.</p>',
+    '<!-- an HTML comment that is not evidence -->',
+    '</body></html>',
+  ].join('\n')
+
+  const HTTP_ATTEMPT = (overrides = {}) => ({
+    attempt_id: 'att-7', tool: 'http-fetch', argv: ['native-fetch'],
+    started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ok',
+    query_or_url: 'https://www2.strategy.com/producthelp/x', result_urls: [],
+    candidate_page_ids: [], effective_url: null, artifact_id: 'att-7',
+    artifact: 'att-7-http.artifact', artifact_sha256: sha256(HTML_ARTIFACT),
+    ...overrides,
+  })
+
+  // Writes N artifacts of arbitrary text and returns the manifest.
+  function writeMulti(specs) {
+    mkdirSync(fetchRootFor(), { recursive: true })
+    specs.forEach(({ attempt, text }) => writeFileSync(join(fetchRootFor(), attempt.artifact), text))
+    const manifest = { schema_version: 1, owner: 'orchestrator', reference: REFERENCE, attempts: specs.map((s) => s.attempt) }
+    mkdirSync(contextDir(), { recursive: true })
+    writeFileSync(manifestPathFor(), JSON.stringify(manifest, null, 2))
+    return manifest
+  }
+
+  it('inlines the TEXT of an HTML artifact — prose survives, script/style/markup never reach the prompt', async () => {
+    const manifest = writeMulti([{ attempt: HTTP_ATTEMPT(), text: HTML_ARTIFACT }])
+    const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
+
+    expect(result.ok).toBe(true)
+    // The grounding prose — and its receipt token — must survive intact.
+    expect(result.prompt).toContain('receipt:att-7#att-7')
+    expect(result.prompt).toMatch(/History List subscriptions support\s+OLAP\s+cubes only\./)
+    // Inert markup must NOT: it is pure token cost and grounds nothing.
+    expect(result.prompt).not.toContain('<script')
+    expect(result.prompt).not.toContain('never evidence')
+    expect(result.prompt).not.toContain('font-family')
+    expect(result.prompt).not.toContain('<!doctype')
+    expect(result.prompt).not.toContain('an HTML comment')
+  })
+
+  it('sheds raw http-fetch before curated Confluence grounding when the token ceiling binds', async () => {
+    // Each artifact is plain text well under the 128 KiB/artifact byte cap, and
+    // the total stays under 1.5 MiB — so ONLY a token-aware ceiling can bind.
+    const filler = 'History List subscription behavior prose. '.repeat(2_400) // ~100 KB each
+    const httpSpecs = Array.from({ length: 8 }, (_, i) => ({
+      attempt: HTTP_ATTEMPT({
+        attempt_id: `att-${i + 10}`, artifact_id: `att-${i + 10}`,
+        artifact: `att-${i + 10}-http.artifact`, artifact_sha256: sha256(filler),
+      }),
+      text: filler,
+    }))
+    // The curated summary is LAST in manifest order — the position that a
+    // naive first-come budget would starve.
+    const summary = {
+      attempt: OK_EXPORT_ATTEMPT({
+        attempt_id: 'att-99', artifact_id: 'att-99', tool: 'confluence-summary',
+        artifact: 'att-99-confluence-summary.md', artifact_sha256: sha256(ARTIFACT_TEXT),
+      }),
+      text: ARTIFACT_TEXT,
+    }
+    const manifest = writeMulti([...httpSpecs, summary])
+
+    const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
+    expect(result.ok).toBe(true)
+    // The curated Confluence summary SURVIVES — it is the highest-value grounding.
+    expect(result.prompt).toContain('receipt:att-99#att-99')
+    expect(result.prompt).toContain('Top and Bottom placement')
+    // Raw http-fetch is shed instead, and named rather than silently dropped.
+    expect(result.prompt).toMatch(/omit/i)
+    expect(result.prompt).toMatch(/token-budget-exhausted/)
+  })
+
+  it('keeps the rendered prompt inside a deliverable context budget on the real BCIN-8194 shape', async () => {
+    // 10 HTML artifacts at the 128 KiB/artifact cap = the exact live shape that
+    // produced an undeliverable 942 KiB prompt.
+    const bigHtml = `${HTML_ARTIFACT}\n${'<div class="filler"><span>chrome chrome chrome</span></div>\n'.repeat(2_000)}`
+    const specs = Array.from({ length: 10 }, (_, i) => ({
+      attempt: HTTP_ATTEMPT({
+        attempt_id: `att-${i + 20}`, artifact_id: `att-${i + 20}`,
+        artifact: `att-${i + 20}-http.artifact`, artifact_sha256: sha256(bigHtml),
+      }),
+      text: bigHtml,
+    }))
+    const manifest = writeMulti(specs)
+
+    const result = await renderCapabilityDraftPrompt({ manifest, fetchRoot: fetchRootFor(), slug: SLUG, decision: baseDecision() })
+    expect(result.ok).toBe(true)
+    // A subagent context is ~200K tokens; the rendered prompt must leave room
+    // for the system prompt and the article the agent has to write.
+    expect(result.prompt.length).toBeLessThan(600_000)
+  })
+})

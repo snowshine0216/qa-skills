@@ -36,12 +36,10 @@ import { runCapabilityFetch, deriveCapabilitySlug } from './capabilityFetchRunne
 import { validateCapabilityDraft, persistCapabilityDraft } from './capabilityDraftPersist.mjs'
 import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
 import { hashCapabilityReference, normalizeReference } from './featureTypeRouting.mjs'
-import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
+import { GROUNDING_TOOLS, artifactExcerptText } from './capabilityDraftPersistHelpers.mjs'
+import { selectPromptExcerpts } from './capabilityPromptExcerpts.mjs'
 import { discoverCapabilityCandidate, renderCapabilityDiscoveryHalt, CapabilityDiscoveryHalt } from './capabilityDiscovery.mjs'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
-
-const PER_ARTIFACT_MAX_BYTES = 128 * 1024
-const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
 
 const fetchRootFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_${featureId}`)
 const manifestPathFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_manifest_${featureId}.json`)
@@ -359,43 +357,6 @@ export function resolvedCapabilityMatrixState(ensured) {
 // UTF-8 multi-byte sequence. Continuation bytes match 10xxxxxx (0x80-0xBF) —
 // walking back off any continuation byte lands on the sequence's lead byte
 // (or ASCII), which is always a valid truncation point.
-function utf8SafeSlice(buf, maxBytes) {
-  if (buf.length <= maxBytes) return buf
-  let end = maxBytes
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1
-  return buf.subarray(0, end)
-}
-
-async function readEligibleExcerpts(manifest, fetchRoot) {
-  const eligible = (manifest?.attempts || []).filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
-  const included = []
-  const omitted = []
-  let totalBytes = 0
-
-  for (let i = 0; i < eligible.length; i += 1) {
-    const attempt = eligible[i]
-    let buf
-    try {
-      buf = await readFile(join(fetchRoot, attempt.artifact))
-    } catch {
-      omitted.push({ attempt, reason: 'unreadable' })
-      continue // an unreadable artifact does not consume budget; try the next one
-    }
-    const capped = utf8SafeSlice(buf, PER_ARTIFACT_MAX_BYTES)
-    if (totalBytes + capped.length > TOTAL_MAX_BYTES) {
-      // STOP — the total budget is exhausted; note this one and every
-      // remaining eligible artifact as omitted rather than opportunistically
-      // packing a smaller one in out of order.
-      for (let j = i; j < eligible.length; j += 1) omitted.push({ attempt: eligible[j], reason: 'total-budget-exhausted' })
-      break
-    }
-    totalBytes += capped.length
-    included.push({ attempt, text: capped.toString('utf8'), truncated: capped.length < buf.length })
-  }
-
-  return { included, omitted }
-}
-
 function renderPromptText({ included, omitted, slug, decision }) {
   const excerptBlocks = included.map(({ attempt, text, truncated }) => [
     `--- receipt:${attempt.attempt_id}#${attempt.artifact_id} (tool: ${attempt.tool}${truncated ? ', TRUNCATED at 128 KiB' : ''}) ---`,
@@ -417,7 +378,7 @@ function renderPromptText({ included, omitted, slug, decision }) {
     'Citation grammar: every stanza `source:` and every `## Evidence bindings` row `receipt_token` MUST be exactly `receipt:<attempt_id>#<artifact_id>`, copied from the excerpt headers below — never a bare URL or free text.',
     'Tavily/search-discovery excerpts are discovery-only and can NEVER ground a claim — only Confluence-export/Confluence-summary/HTTP-fetch excerpts (tool: confluence-export | confluence-summary | http-fetch) may be cited as a stanza source or an evidence-binding receipt_token.',
     '',
-    'Evidence excerpts (bounded — 128 KiB per artifact, 1.5 MiB total):',
+    'Evidence excerpts (bounded — 128 KiB per artifact, 1.5 MiB total, ~120K tokens overall). HTML artifacts are inlined as extracted text, so quote the excerpt text as given:',
     '',
     ...excerptBlocks,
     '',
@@ -433,7 +394,7 @@ function renderPromptText({ included, omitted, slug, decision }) {
 // instead of an empty-evidence prompt when NOTHING fits (delta: zero eligible
 // grounding-tool attempts, or every one is unreadable).
 export async function renderCapabilityDraftPrompt({ manifest, fetchRoot, slug, decision }) {
-  const { included, omitted } = await readEligibleExcerpts(manifest, fetchRoot)
+  const { included, omitted } = await selectPromptExcerpts(manifest, fetchRoot)
   if (included.length === 0) {
     // #363: distinguish the two ways "no excerpt made it into the prompt" can
     // happen — they need DIFFERENT operator actions:
@@ -482,7 +443,7 @@ export function describeCapabilityFetchFailure(rendered, { featureId, fetchRoot,
   const ids = (rendered.omitted || []).map((o) => `receipt:${o.attempt_id}#${o.artifact_id} (${o.reason})`).join(', ')
   return (
     `feature ${featureId}: grounding evidence exists but none fit the prompt budget ` +
-    `(128 KiB/artifact, 1.5 MiB total) or was unreadable: ${ids || 'n/a'}. ` +
+    `(128 KiB/artifact, 1.5 MiB total, ~120K tokens overall) or was unreadable: ${ids || 'n/a'}. ` +
     `NEXT_ACTION: regenerate the fetch (delete ${fetchRoot} and re-run with ${reentry}) rather than editing the oversized/unreadable artifacts by hand.`
   )
 }
