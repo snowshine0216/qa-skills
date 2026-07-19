@@ -1,0 +1,27 @@
+{
+  "feature_key": "BCIN-8171",
+  "fixture_file": "qa_plan_final.md",
+  "fixture_sha256": "3d791fe17ad69e95b700bf6e9be72ce2362022c91a2137641cd545087d03d4fe",
+  "contract_purpose": "Frozen snapshot of the reviewed BCIN-8171 (Library Report object browser) QA plan. Feeds the coverage-contract v2 real-plan smoke test, and is the only fixture that exercises the duplicate-declaration pin (scenario-12 and scenario-25 each carry a duplicated Iterates value that must collapse to ONE check).",
+  "source": {
+    "run_path": "output/qa-plan-orchestrator/BCIN-8171/qa_plan_final.md",
+    "source_checkout": "~/Documents/Repository/qa-skills/.claude/worktrees/worktree-from-main",
+    "generated_at": "2026-07-15T10:46:58.508Z",
+    "sha256": "3d791fe17ad69e95b700bf6e9be72ce2362022c91a2137641cd545087d03d4fe",
+    "redaction": "none — full snapshot committed after a secret/internal-data scan (no IPs, credentials, tokens or API keys; the only hosts are microstrategy.atlassian.net and www.figma.com, both of which already appear in tracked repository content)",
+    "selection_rationale": "Three divergent copies of this plan existed across local checkouts. These bytes are the ones that mechanically reproduce every pin the smoke test already asserted, which identifies them as the artifact the shipped contract was reviewed against. The primary checkout's copy has since been edited further (56 scenarios as of 2026-07-17) and no reviewed pin has ever been computed from it; adopting it would have silently changed the contract, so it was deliberately NOT used. A future refresh to those later bytes is a reviewed pin change, not a drift fix."
+  },
+  "recompute_command": "node skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs --check",
+  "pins": {
+    "sourceScenarios": 59,
+    "appliesToLines": 51,
+    "browserUnits": 62,
+    "unsupportedUnits": 5,
+    "declaringScenarios": 20,
+    "declarationLines": 22,
+    "rawMembers": 73,
+    "dedupedMembers": 70,
+    "masterUnits": 62,
+    "secondaryUnits": 0
+  }
+}

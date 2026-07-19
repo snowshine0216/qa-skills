@@ -6,7 +6,12 @@ import { normalizeSeed } from '../lib/seedNormalizer.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const matrixSeed = () => JSON.parse(readFileSync(join(HERE, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
-const BCDA_FIXTURE = join(HERE, '..', '..', '..', '..', 'output', 'qa-plan-orchestrator', 'BCDA-9155', 'objects_to_create.json')
+// Committed fixture, not the developer's mutable output/ tree (drift-remediation
+// plan §2.4). These are the identical bytes that shipped in f812fe1a, relocated
+// with `git mv`; the SHA-256 in the adjacent provenance.json is unchanged from
+// that commit, so the round-trip expectations below are provably unaffected by
+// the move. fixtureProvenance.test.mjs fails if the bytes ever drift from it.
+const BCDA_FIXTURE = join(HERE, 'fixtures', 'seedNormalizer', 'BCDA-9155', 'objects_to_create.json')
 
 describe('normalizeSeed — empty input', () => {
   it('returns empty arrays for empty seed', () => {

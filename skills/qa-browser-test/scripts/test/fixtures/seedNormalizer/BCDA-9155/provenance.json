@@ -1,0 +1,23 @@
+{
+  "feature_key": "BCDA-9155",
+  "fixture_file": "objects_to_create.json",
+  "fixture_sha256": "afd63841c2097f5f03c85a2ae23394f279043c39136fa56a06d9034689b2291c",
+  "contract_purpose": "Frozen real seed for the seedNormalizer round-trip test: proves the rich → flat schema conversion against genuine operator output (38 flattened entries — 9 dashboards, 23 personal views, 1 document, 5 users) rather than a hand-written mock, and pins typed_payload preservation for PV_ChangeFilter and DOC_BaseReport.",
+  "source": {
+    "run_path": "output/qa-plan-orchestrator/BCDA-9155/objects_to_create.json",
+    "source_checkout": "this repository — the artifact was already committed and human-reviewed at this path",
+    "generated_at": "2026-05-14T16:13:04+08:00",
+    "committed_in": "f812fe1a283ff57c41f1de1ce9a245e0c64fa1b7",
+    "sha256": "afd63841c2097f5f03c85a2ae23394f279043c39136fa56a06d9034689b2291c",
+    "redaction": "none — full snapshot relocated byte-for-byte after a secret/internal-data scan (no IPs, credentials, tokens, API keys or URLs of any kind)",
+    "selection_rationale": "Not a regeneration: these are the identical bytes that shipped in f812fe1a, relocated with `git mv` out of the mutable output/ tree into the committed fixture tree. The SHA-256 is unchanged from the original commit, so the test's expectations are provably unaffected by the move."
+  },
+  "recompute_command": "node skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs --check verifies checksum/provenance agreement for the coverage-contract fixtures; this seed's counts are asserted directly by skills/qa-browser-test/scripts/test/seedNormalizer.test.mjs and its checksum by fixtureProvenance.test.mjs",
+  "pins": {
+    "strategyObjects": 38,
+    "dashboards": 9,
+    "personalViews": 23,
+    "documents": 1,
+    "users": 5
+  }
+}

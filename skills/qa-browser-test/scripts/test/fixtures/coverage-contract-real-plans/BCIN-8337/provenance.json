@@ -1,0 +1,27 @@
+{
+  "feature_key": "BCIN-8337",
+  "fixture_file": "qa_plan_final.md",
+  "fixture_sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89",
+  "contract_purpose": "Frozen snapshot of the operator-finalized BCIN-8337 (Advanced Sort) QA plan. Feeds the coverage-contract v2 real-plan smoke test: parseQaPlan source/Applies-to/unit counts, declaring-scenario and member-dedup counts, and the buildManifest master/secondary split over real (not synthetic) scenario data.",
+  "source": {
+    "run_path": "output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md",
+    "source_checkout": "~/Documents/Repository/qa-skills (primary working checkout)",
+    "generated_at": "2026-07-15T06:51:31.333Z",
+    "sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89",
+    "redaction": "none — full snapshot committed after a secret/internal-data scan (no IPs, credentials, tokens or API keys; the only hosts are microstrategy.atlassian.net, strategyagile.atlassian.net and www.figma.com, all of which already appear in tracked repository content)",
+    "selection_rationale": "Last human-reviewed artifact for this feature: qa_plan_final.md is the operator-finalized plan. These exact bytes mechanically reproduce every pin the smoke test already asserted, which identifies them as the artifact the shipped contract was reviewed against. An older divergent copy exists under knowledge/raw/ (78 scenarios) and was deliberately NOT used."
+  },
+  "recompute_command": "node skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs --check",
+  "pins": {
+    "sourceScenarios": 77,
+    "appliesToLines": 77,
+    "browserUnits": 244,
+    "unsupportedUnits": 3,
+    "declaringScenarios": 48,
+    "declarationLines": 48,
+    "rawMembers": 54,
+    "dedupedMembers": 54,
+    "masterUnits": 143,
+    "secondaryUnits": 101
+  }
+}
