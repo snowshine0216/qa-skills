@@ -105,16 +105,28 @@ themselves, a load-independent arithmetic bug — fixed and guarded by
 once via `test-support/spawnResilient.mjs` and, on failure, explain which of the two `status: null`
 causes occurred. Both originally-reported gap-miner tests now pass in a full run.
 
-**RESIDUAL (still open):** `npm test` exits 1 on a run where all 8567 tests and all four gates pass,
-because of 1–2 `[vitest-worker]: Timeout calling "onTaskUpdate"` unhandled errors. Not fixable from
-this repo — vitest 3.2.4 vendors birpc with `DEFAULT_TIMEOUT = 6e4` hardcoded and exposes no
-`rpcTimeout` option. Options: pin/upgrade vitest to a version exposing the knob; reduce worker
-concurrency (6→4 was tried and did nothing); or gate on the printed per-gate summary rather than the
-exit code. `dangerouslyIgnoreUnhandledErrors` was considered and rejected — it would also swallow
-genuine unhandled rejections. **Plan 1 closure remains blocked on this residual.**
+**2026-07-20 — RESIDUAL RESOLVED.** Took the first of the options this entry listed: pinned/upgraded
+vitest to exact `4.1.10` across the root, `skills/qa-plan-orchestrator`, and
+`skills/qa-plan-gap-miner` (manifests, lockfiles, and installed runtimes all verified at 4.1.10).
+Alongside the pin: legacy `poolOptions.threads.maxThreads` was migrated to top-level `maxWorkers: 6`
+in all three vitest configs — `skills/qa-plan-gap-miner`'s config had been the one uncapped
+subprocess-heavy participant and was capped in a follow-up review fix, with the parity guard widened
+to cover all three configs; and the strategy-knowledge subprocess fixture (see the item below) was
+made hermetic via a dedicated `TEST_HOME`, with its per-spawn timeout cut 30s→10s so the two-call
+idempotency test's child budget (20s) stays inside Vitest's 30s `testTimeout`. The vitest 3→4 major
+upgrade required zero test-compat fixes across ~11,800 tests. Verified with a three-run soak
+(`for run in 1 2 3; do ./test-all.sh > /tmp/qa-skills-issue-374-run-${run}.log 2>&1; done`, Node
+v22.22.2, vitest 4.1.10 confirmed via the `RUN v4.1.10` banner on every gate): all three runs exited
+0 — 805/805 test files passed, 8580/8580 tests passed, all four gates (JavaScript/vitest, Isolation
+gate, Bash/bats, Bash/cleanup-strays) green on every run — and
+`grep -nE 'onTaskUpdate|Channel closed|Unhandled Error|unhandled worker'` over the three retained logs
+returned no matches. Three clean consecutive runs is strong evidence against the intermittent flake,
+not a mathematical proof it can never recur. `dangerouslyIgnoreUnhandledErrors` was **not** used —
+this entry's original rejection of it (it would also swallow genuine unhandled rejections) still
+holds. **Plan 1 closure is unblocked.**
 
 **Effort:** S
-**Priority:** P2
+**Priority:** ~~P2~~ DONE (2026-07-20)
 **Depends on:** none
 
 ## qa-plan-orchestrator drift remediation — Plan 1 completion
@@ -124,9 +136,14 @@ resolved (or a green run is obtained on a quiet host), mark
 `docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` `Completed`, append the verification
 summary, and commit — a one-line closure change. Only then does Plan 2 (module decomposition) unlock.
 
+**2026-07-20 update:** #374 is now closed (see the resolved-residual record above), so this plan's
+dependency is cleared and it is unblocked. The one-line closure edit to
+`docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` itself is intentionally deferred to a
+future session, not done here.
+
 **Effort:** XS
 **Priority:** P2
-**Depends on:** #374
+**Depends on:** ~~#374~~ unblocked (2026-07-20)
 
 ## qa-browser-test coverage-contract v2 — deferred wiring follow-ups (v0.15.33.7)
 
@@ -582,7 +599,15 @@ These read clauses from `qa-object-creator.agent.md` that appear to have diverge
 
 **Context:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs`. May need `testTimeout` increase or test isolation.
 
-**Priority:** P0
+**Fix:** Made the subprocess fixture hermetic — the test now runs against a dedicated `TEST_HOME`
+instead of sharing ambient state — and cut each spawned child's per-spawn timeout from 30s to 10s, so
+the two-call idempotency test's child budget (20s) stays inside Vitest's 30s `testTimeout`. Landed in
+`b1bffee4`. Verified via a clean three-run soak of the full suite (`./test-all.sh`, 3/3 exit 0,
+805/805 files passed, 8580/8580 tests passed, no `onTaskUpdate`/`Channel closed`/`Unhandled Error`
+strings across the three retained logs) — see the 2026-07-20 resolved-residual record under
+"qa-plan-gap-miner subprocess tests — signal-kill flake under full-suite load" above.
+
+**Priority:** ~~P0~~ DONE (2026-07-20)
 
 ---
 
