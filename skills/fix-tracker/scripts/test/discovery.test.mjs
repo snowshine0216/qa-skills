@@ -118,3 +118,64 @@ describe('parseDockerTag (§13 open item — resolved against live mstr_internal
     expect(parseDockerTag(JSON.stringify({ number: 1, result: 'SUCCESS' }))).toBeNull()
   })
 })
+
+// Task 6 regression: METRICS_DOCKER can carry multiple repository entries in one build
+// (e.g. an ARM/cgr image plus the real web-dossier image). The old parser picked
+// entries[0] / the first regex match unconditionally, so a non-web-dossier entry
+// ordered first silently produced the wrong tag on the board. The parser must select by
+// repository identity, not array position.
+describe('parseDockerTag selects by repository identity, not array position (Task 6)', () => {
+  it('selects the web-dossier tag from a real build shape when it is NOT the first METRICS_DOCKER entry', () => {
+    expect(parseDockerTag(read('docker-build-multi-repository.json'))).toBe('m2021-.-11.6.0700.01430')
+  })
+
+  it('selects the web-dossier tag when METRICS_DOCKER is wrapped in Jenkins log noise plus ANSI residue, and web-dossier is not first', () => {
+    const b = {
+      number: 26891, result: 'SUCCESS',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        {
+          name: 'METRICS_DOCKER',
+          value: '2026-07-15T07:14:58.933Z [Pipeline] echo\n' +
+            '[{"DOCKER_BUILD_REPOSITORY":"web-dossier-cgr","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01430-cgr-arm64","DOCKER_BUILD_STATUS":"PASS"},' +
+            '{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01430","DOCKER_BUILD_STATUS":"PASS"}]\x1b[0m',
+        },
+      ] }],
+    }
+    expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-.-11.6.0700.01430')
+  })
+
+  it('falls back to the description/displayName behavior (or null) when valid JSON has no web-dossier entry', () => {
+    const b = {
+      number: 26892, result: 'SUCCESS', description: null,
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        {
+          name: 'METRICS_DOCKER',
+          value: JSON.stringify([
+            { DOCKER_BUILD_REPOSITORY: 'web-dossier-cgr', DOCKER_BUILD_TAG: 'm2021-.-11.6.0700.01440-cgr-arm64', DOCKER_BUILD_STATUS: 'PASS' },
+            { DOCKER_BUILD_REPOSITORY: 'web-dossier-arm64', DOCKER_BUILD_TAG: 'm2021-.-11.6.0700.01440-arm64', DOCKER_BUILD_STATUS: 'PASS' },
+          ]),
+        },
+      ] }],
+    }
+    expect(parseDockerTag(JSON.stringify(b))).toBeNull()
+  })
+
+  it('does not mutate its input object', () => {
+    const original = {
+      number: 26893, result: 'SUCCESS',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        {
+          name: 'METRICS_DOCKER',
+          value: JSON.stringify([
+            { DOCKER_BUILD_REPOSITORY: 'web-dossier-cgr', DOCKER_BUILD_TAG: 'm2021-.-11.6.0700.01450-cgr-arm64', DOCKER_BUILD_STATUS: 'PASS' },
+            { DOCKER_BUILD_REPOSITORY: 'web-dossier', DOCKER_BUILD_TAG: 'm2021-.-11.6.0700.01450', DOCKER_BUILD_STATUS: 'PASS' },
+          ]),
+        },
+      ] }],
+    }
+    const snapshot = JSON.parse(JSON.stringify(original))
+    const tag = parseDockerTag(original)
+    expect(tag).toBe('m2021-.-11.6.0700.01450')
+    expect(original).toEqual(snapshot)
+  })
+})

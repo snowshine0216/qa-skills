@@ -86,23 +86,69 @@ export function parseApplicationVersion(buildJson) {
   return { value: env.BUILD_TAG ?? null, source: 'build_tag' }
 }
 
-// Pure (§13, resolved against live mstr_internal): docker tag — prefer the real
-// METRICS_DOCKER ParametersAction value's embedded DOCKER_BUILD_TAG, then fall back to
-// the placeholder displayName/description "tag:" shape.
+const WEB_DOSSIER_REPOSITORY = 'web-dossier'
+
+// Pure: strip ANSI escape sequences (e.g. the trailing `\x1b[0m` reset that live image
+// builds append inside the METRICS_DOCKER value, before its closing `]`).
+function stripAnsi(text) {
+  return text.replace(/\x1b\[[0-9;]*m/g, '')
+}
+
+// Pure: parse METRICS_DOCKER's JSON-array-string value into candidate entries. Tries a
+// clean parse first, then a parse after stripping ANSI residue (the common live-build
+// pollution — a single reset code inline). Returns null, not [], when still unparseable
+// (e.g. genuine Jenkins log noise around the array) so the caller knows to fall back to
+// the scoped regex extractor instead of silently treating "can't parse" as "no entries".
+function parseDockerCandidates(metricsDocker) {
+  try {
+    return JSON.parse(metricsDocker)
+  } catch { /* fall through to ANSI-stripped attempt */ }
+  try {
+    return JSON.parse(stripAnsi(metricsDocker))
+  } catch {
+    return null
+  }
+}
+
+// Pure: the candidate entry whose repository matches, or null.
+function selectByRepository(candidates, repository) {
+  return candidates.find((c) => c?.DOCKER_BUILD_REPOSITORY === repository) ?? null
+}
+
+// Pure: regex fallback for METRICS_DOCKER strings too polluted to parse as JSON even
+// after stripping ANSI (e.g. extra log text around the array). Scoped to a single
+// `{...}` object that itself identifies the target repository — never the first
+// generic DOCKER_BUILD_TAG match in the string, which may belong to another image
+// (ARM/cgr variants ship alongside the real web-dossier entry).
+function extractTagByScopedRegex(metricsDocker, repository) {
+  const escRepo = repository.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const repoTest = new RegExp(`"DOCKER_BUILD_REPOSITORY"\\s*:\\s*"${escRepo}"`)
+  for (const raw of metricsDocker.match(/\{[^{}]*\}/g) ?? []) {
+    const clean = stripAnsi(raw)
+    if (!repoTest.test(clean)) continue
+    const tagMatch = clean.match(/"DOCKER_BUILD_TAG"\s*:\s*"([^"]+)"/)
+    if (tagMatch) return tagMatch[1]
+  }
+  return null
+}
+
+// Pure: the web-dossier DOCKER_BUILD_TAG from a raw METRICS_DOCKER value, or null.
+function extractWebDossierTag(metricsDocker) {
+  const candidates = parseDockerCandidates(metricsDocker)
+  if (candidates) return selectByRepository(candidates, WEB_DOSSIER_REPOSITORY)?.DOCKER_BUILD_TAG ?? null
+  return extractTagByScopedRegex(metricsDocker, WEB_DOSSIER_REPOSITORY)
+}
+
+// Pure (§13, resolved against live mstr_internal; Task 6 — selected by repository
+// identity, not array position): docker tag — prefer the real METRICS_DOCKER
+// ParametersAction value's embedded DOCKER_BUILD_TAG for the web-dossier repository,
+// then fall back to the placeholder displayName/description "tag:" shape.
 export function parseDockerTag(dockerBuildJson) {
   const b = typeof dockerBuildJson === 'string' ? JSON.parse(dockerBuildJson) : dockerBuildJson
   const metricsDocker = buildParameters(b).METRICS_DOCKER
   if (metricsDocker) {
-    // METRICS_DOCKER is a JSON array string, but live image builds ship it with ANSI
-    // escape residue (a trailing `\x1b[0m` before the closing `]`) that makes JSON.parse
-    // throw. Prefer a clean parse (exact entries[0]); on failure, extract the first
-    // DOCKER_BUILD_TAG directly with a regex, which is tolerant of that pollution.
-    try {
-      const tag = JSON.parse(metricsDocker)[0]?.DOCKER_BUILD_TAG
-      if (tag) return tag
-    } catch { /* polluted JSON — fall through to regex extraction */ }
-    const m = metricsDocker.match(/"DOCKER_BUILD_TAG"\s*:\s*"([^"]+)"/)
-    if (m) return m[1]
+    const tag = extractWebDossierTag(metricsDocker)
+    if (tag) return tag
   }
   const fromDesc = b.description?.match(/tag:\s*\S+:(\S+)/)
   if (fromDesc) return fromDesc[1]
