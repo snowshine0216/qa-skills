@@ -125,8 +125,17 @@ resolving that conflict by hand means recomputing SHA-256. The `rebuild` verb
 (`scripts/lib/inventoryRebuild.mjs`, exposed as `rebuildInventory`) regenerates `metadata.json` from
 the shard files under the lock, and is the one operation that skips recovery, since recovery throws
 on precisely the invalid state it repairs. It validates shard entries through the same pure layout
-functions, so unparseable or invariant-violating shards fail loudly: it repairs the derived file and
-never invents data. Stray non-dot files in the directory are quarantined, not deleted. When the old
+functions, so unparseable or invariant-violating shards fail loudly, and it applies one check the
+shared read path does not: every entry's `object` must be a non-null plain object carrying a string
+`name`. That check exists only here because `others.json` is the catch-all category and
+`categoryForObjectType(undefined)` is `'others'`, so the layout validation waves through *any* value
+placed in that shard — `null`, a bare string, `{}`. Rebuild is the only path that could then stamp a
+fresh, matching SHA-256 over such an entry and promote it into a store that reads back as valid
+(nothing else can forge the digest by hand), after which consumers dereference `.name` on `null`. It
+is deliberately **not** pushed down into `inventoryLayout.mjs`: tightening the shared read path would
+re-validate every already-committed store against a rule it was not written under. So rebuild repairs
+the derived file, never invents data, and never blesses data it cannot vouch for. Stray non-dot files
+in the directory are quarantined, not deleted. When the old
 `metadata.json` cannot be parsed at all, `env`/`scan_roots`/`last_scanned_at` — which live only in
 that file — reset to the seed and the operator is told to re-scan.
 

@@ -187,6 +187,43 @@ describe('rebuildInventory', () => {
   })
 })
 
+// `others.json` is the catch-all category, and categoryForObjectType(undefined) is 'others', so
+// the shared layout validation waves through ANY garbage placed there — it only checks the
+// envelope's key set, position and category routing. rebuild is the one path that can bless such
+// an entry with a fresh, matching SHA-256, so rebuild carries the stricter object check.
+describe('rebuildInventory with structurally corrupt shard objects', () => {
+  const corruptOthers = (object) => {
+    const document = JSON.parse(read('others.json'))
+    write('others.json', JSON.stringify({ ...document, entries: [{ position: document.entries[0].position, object }] }))
+  }
+
+  it.each([
+    ['null', null],
+    ['a bare string', 'i am a string'],
+    ['an object with no name', {}],
+    ['an array', []],
+  ])('refuses to bless %s as an object, leaving the store untouched', async (_label, object) => {
+    await makeStore()
+    corruptOthers(object)
+    const before = read('metadata.json')
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_SHARD_INVALID' }))
+
+    expect(read('metadata.json')).toBe(before)
+    expect(strayQuarantines()).toEqual([])
+    expect(existsSync(rollbackDir())).toBe(false)
+  })
+
+  it('names the offending shard and position', async () => {
+    await makeStore()
+    corruptOthers(null)
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_SHARD_INVALID', category: 'others', position: 2 }))
+  })
+})
+
 // promoteStaging renames the active directory onto `.inventory-rollback`, and POSIX rename
 // fails onto a non-empty directory. Because rebuild skips recovery, nothing has resolved a
 // leftover rollback first — so it must resolve one itself, and by a policy that cannot

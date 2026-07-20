@@ -4,11 +4,11 @@
 // from its explicit archive path because no runtime code path resolves v1 any more.
 import { afterAll, describe, it, expect } from 'vitest'
 import { execSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { readInventory } from '../lib/inventoryRepository.mjs'
+import { readInventory, rebuildInventory } from '../lib/inventoryRepository.mjs'
 import { emptyInventory } from '../lib/inventoryStore.mjs'
 import { queryCore } from '../lib/queryCore.mjs'
 
@@ -61,6 +61,22 @@ describe('real inventory regression (tec-l-1183620)', () => {
     expect(v2).toEqual(v1)
     for (const feature of ['BCIN-8324', 'BCIN-8337', 'BCED-4945']) {
       expect(queryCore(v2, { feature, limit: 30 })).toEqual(queryCore(v1, { feature, limit: 30 }))
+    }
+  })
+
+  // rebuild validates shard objects more strictly than the shared read path does. Real data must
+  // clear that stricter bar, and a rebuild of an already-valid store must be a byte-identical
+  // rewrite — so this runs against a COPY, never the committed store itself.
+  it('rebuilds the committed store to byte-identical files', async () => {
+    const { root, envDir } = tempEnvironment()
+    const committed = join(REPO_ROOT, 'environments', ENV_ID, 'inventory')
+    cpSync(committed, join(envDir, 'inventory'), { recursive: true })
+
+    const result = await rebuildInventory(root, ENV_ID)
+
+    expect(result).toMatchObject({ rebuilt: true, totalObjects: 253, metadataRecovered: true, quarantined: [] })
+    for (const file of ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']) {
+      expect(readFileSync(join(envDir, 'inventory', file), 'utf8')).toBe(readFileSync(join(committed, file), 'utf8'))
     }
   })
 })
