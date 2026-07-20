@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, statSync, mkdirSync, appendFileSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -100,7 +100,7 @@ describe('recoverInventoryState — nine-state matrix', () => {
     await makeState(rollbackDir(), 'invalid', inv(['B']))
     await recoverInventoryState(repoRoot, ENV)
     expect(quarantines()).toHaveLength(1)
-    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-rollback-\d+-\d+$/)
+    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-rollback-\d+-\d+-[0-9a-f]{8}$/)
     expect(readdirSync(join(envDir(), quarantines()[0])).sort()).toEqual([...SIX].sort())
   })
 
@@ -109,7 +109,7 @@ describe('recoverInventoryState — nine-state matrix', () => {
     await makeState(rollbackDir(), 'valid', inv(['B']))
     await recoverInventoryState(repoRoot, ENV)
     expect(quarantines()).toHaveLength(1)
-    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-active-\d+-\d+$/)
+    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-active-\d+-\d+-[0-9a-f]{8}$/)
     expect(names(await readInventory(repoRoot, ENV, seed()))).toEqual(['B'])
   })
 
@@ -119,6 +119,27 @@ describe('recoverInventoryState — nine-state matrix', () => {
     await recoverInventoryState(repoRoot, ENV)
     expect(existsSync(rollbackDir())).toBe(false)
     expect(quarantines()).toEqual([])
+  })
+
+  it('keeps two same-role quarantines from the same process distinct even when Date.now() collides', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1700000000000)
+    try {
+      await makeState(activeDir(), 'valid', inv(['A']))
+      await makeState(rollbackDir(), 'invalid', inv(['B1']))
+      await recoverInventoryState(repoRoot, ENV)
+
+      await makeState(rollbackDir(), 'invalid', inv(['B2']))
+      await recoverInventoryState(repoRoot, ENV)
+    } finally {
+      vi.restoreAllMocks()
+    }
+
+    const dirs = quarantines()
+    expect(dirs).toHaveLength(2)
+    expect(new Set(dirs).size).toBe(2)
+    for (const dir of dirs) {
+      expect(dir).toMatch(/^\.inventory-invalid-rollback-\d+-\d+-[0-9a-f]{8}$/)
+    }
   })
 })
 
@@ -212,7 +233,7 @@ describe('promoteStaging fault injection', () => {
 
     expect(existsSync(rollbackDir())).toBe(true) // retained so the next access can restore it
     expect(names(await readInventory(repoRoot, ENV, seed()))).toEqual(['A'])
-    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-active-\d+-\d+$/)
+    expect(quarantines()[0]).toMatch(/^\.inventory-invalid-active-\d+-\d+-[0-9a-f]{8}$/)
   })
 
   it('reports the rollback steps when an active snapshot already exists', async () => {

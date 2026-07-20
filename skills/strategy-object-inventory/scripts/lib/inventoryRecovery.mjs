@@ -2,6 +2,7 @@
 // Every function here assumes the environment lock is already held by the caller.
 import { readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { environmentDirectory, inventoryDirectory, readInventoryDirectory } from './inventoryStoreV2.mjs'
 import { inventoryError } from './inventoryErrors.mjs'
 
@@ -11,8 +12,11 @@ const ROLLBACK_DIRECTORY = '.inventory-rollback'
 const STAGING_PATTERN = /^\.inventory-staging-\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export const rollbackDirectory = (repoRoot, envId) => join(environmentDirectory(repoRoot, envId), ROLLBACK_DIRECTORY)
+// A trailing UUID8 makes the name collision-proof: two quarantines of the same role from
+// the same pid within one millisecond would otherwise target the same path, and `rename`
+// onto a non-empty directory raises a bare ENOTEMPTY with no stable error code.
 const quarantineDirectory = (repoRoot, envId, role) =>
-  join(environmentDirectory(repoRoot, envId), `.inventory-invalid-${role}-${Date.now()}-${process.pid}`)
+  join(environmentDirectory(repoRoot, envId), `.inventory-invalid-${role}-${Date.now()}-${process.pid}-${randomUUID().slice(0, 8)}`)
 
 export function selectRecoveryAction(activeState, rollbackState) {
   return {
