@@ -34,6 +34,49 @@ describe('countModuleLines', () => {
     expect(countModuleLines(src)).toBe(2)
     expect(() => findFunctionSpans(src, 'bin.mjs')).not.toThrow()
   })
+
+  // acorn's line-break class matches CRLF, a bare CR, U+2028 LINE SEPARATOR,
+  // and U+2029 PARAGRAPH SEPARATOR as line terminators — not just LF and
+  // CRLF. countModuleLines must split on the same class acorn uses
+  // internally, or the module line count and the acorn-derived function
+  // spans can disagree — see the invariant below.
+  it('bare CR line endings count the same as LF (matches acorn line-break class)', () => {
+    const src = 'function f() {\rreturn 1\r}\r'
+    expect(countModuleLines(src)).toBe(3)
+  })
+
+  it('U+2028 LINE SEPARATOR counts the same as LF', () => {
+    expect(countModuleLines('a b ')).toBe(2)
+  })
+
+  it('U+2029 PARAGRAPH SEPARATOR counts the same as LF', () => {
+    expect(countModuleLines('a b ')).toBe(2)
+  })
+})
+
+// The property that actually matters: a function span is a sub-range of the
+// module that contains it, so it can never report more lines than the module
+// itself. This only holds if countModuleLines and acorn agree on what counts
+// as a line break — see the reproduction in the qpo-ratchet CR review.
+describe('invariant: no function span may exceed its module line count', () => {
+  it('holds for a bare-CR-terminated module (module and function span agree: 3 lines)', () => {
+    const src = 'function f() {\rreturn 1\r}\r'
+    const { lines, functions } = measureModule(src, 'bare-cr.mjs')
+    expect(lines).toBe(3)
+    expect(functions).toHaveLength(1)
+    expect(functions[0].endLine).toBe(3)
+    expect(functions[0].endLine).toBeLessThanOrEqual(lines)
+  })
+
+  it('holds for U+2028 and U+2029 line terminators too', () => {
+    const lineSeparator = 'function f() { return 1 } '
+    const paragraphSeparator = 'function f() { return 1 } '
+    for (const src of [lineSeparator, paragraphSeparator]) {
+      const { lines, functions } = measureModule(src, 'sep.mjs')
+      expect(functions).toHaveLength(1)
+      expect(functions[0].endLine).toBeLessThanOrEqual(lines)
+    }
+  })
 })
 
 describe('findFunctionSpans — signature and span boundaries', () => {

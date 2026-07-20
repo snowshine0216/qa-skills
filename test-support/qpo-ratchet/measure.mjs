@@ -7,12 +7,19 @@ import { parseModuleSource } from './parse.mjs'
 
 const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
 
+// The same line-break class acorn uses internally (see acorn's `lineBreak`
+// regex). Splitting on anything narrower — e.g. LF/CRLF only — lets a module
+// line count disagree with the acorn-derived function spans measured from
+// the same source, which can make a function span report more lines than
+// the module that contains it.
+const LINE_BREAK = /\r\n?|[\n\u2028\u2029]/
+
 /** Counts physical source lines, including comments and imports. A file with
- * and without a single trailing newline report the identical count; CRLF
- * counts the same as LF. */
+ * and without a single trailing newline report the identical count; CRLF,
+ * bare CR, U+2028, and U+2029 all count the same as LF. */
 export function countModuleLines(source) {
   if (source === '') return 0
-  const lines = source.replace(/\r\n/g, '\n').split('\n')
+  const lines = source.split(LINE_BREAK)
   if (lines[lines.length - 1] === '') lines.pop()
   return lines.length
 }
