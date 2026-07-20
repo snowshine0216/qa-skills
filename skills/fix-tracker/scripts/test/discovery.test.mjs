@@ -179,3 +179,42 @@ describe('parseDockerTag selects by repository identity, not array position (Tas
     expect(original).toEqual(snapshot)
   })
 })
+
+// Task 6 regression: parseDockerCandidates returns whatever JSON.parse produces without
+// checking it's an array. A METRICS_DOCKER value that is valid JSON but not an array
+// (e.g. "{}") makes selectByRepository call .find on a non-array and throw, instead of
+// falling through to the description/displayName fallbacks like the pre-Task-6 code did.
+describe('parseDockerTag falls through when METRICS_DOCKER parses to non-array JSON', () => {
+  it('does not throw and falls back to displayName when METRICS_DOCKER is the valid-JSON object "{}"', () => {
+    const b = {
+      number: 26900, result: 'SUCCESS', displayName: '#26900 web-dossier:m2021-11.6.0700.09999',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        { name: 'METRICS_DOCKER', value: '{}' },
+      ] }],
+    }
+    expect(() => parseDockerTag(JSON.stringify(b))).not.toThrow()
+    expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-11.6.0700.09999')
+  })
+
+  it('does not throw and returns null when METRICS_DOCKER is the valid-JSON object "{}" and there is no fallback source', () => {
+    const b = {
+      number: 26901, result: 'SUCCESS',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        { name: 'METRICS_DOCKER', value: '{}' },
+      ] }],
+    }
+    expect(() => parseDockerTag(JSON.stringify(b))).not.toThrow()
+    expect(parseDockerTag(JSON.stringify(b))).toBeNull()
+  })
+
+  it('does not throw when METRICS_DOCKER is a valid-JSON-but-non-array scalar (a quoted string)', () => {
+    const b = {
+      number: 26902, result: 'SUCCESS', description: 'tag: web-dossier:m2021-11.6.0700.08888',
+      actions: [{ _class: 'hudson.model.ParametersAction', parameters: [
+        { name: 'METRICS_DOCKER', value: '"just-a-string"' },
+      ] }],
+    }
+    expect(() => parseDockerTag(JSON.stringify(b))).not.toThrow()
+    expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-11.6.0700.08888')
+  })
+})

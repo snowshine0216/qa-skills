@@ -97,14 +97,19 @@ function stripAnsi(text) {
 // Pure: parse METRICS_DOCKER's JSON-array-string value into candidate entries. Tries a
 // clean parse first, then a parse after stripping ANSI residue (the common live-build
 // pollution — a single reset code inline). Returns null, not [], when still unparseable
-// (e.g. genuine Jenkins log noise around the array) so the caller knows to fall back to
-// the scoped regex extractor instead of silently treating "can't parse" as "no entries".
+// (e.g. genuine Jenkins log noise around the array) or when the parse succeeds but isn't
+// an array (e.g. METRICS_DOCKER is the valid JSON "{}") so the caller knows to fall back
+// to the scoped regex extractor instead of silently treating "can't parse" as "no
+// entries" — matching the pre-Task-6 behavior where a non-array parse evaluated to
+// undefined and fell through to the description/displayName fallbacks.
 function parseDockerCandidates(metricsDocker) {
   try {
-    return JSON.parse(metricsDocker)
+    const parsed = JSON.parse(metricsDocker)
+    if (Array.isArray(parsed)) return parsed
   } catch { /* fall through to ANSI-stripped attempt */ }
   try {
-    return JSON.parse(stripAnsi(metricsDocker))
+    const parsed = JSON.parse(stripAnsi(metricsDocker))
+    return Array.isArray(parsed) ? parsed : null
   } catch {
     return null
   }
