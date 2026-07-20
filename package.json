@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test:vitest && npm run test:isolation && npm run test:bash && npm run test:bash:cleanup",
+    "test": "./test-all.sh",
     "test:watch": "vitest",
     "test:vitest": "vitest run",
     "test:isolation": "node test-support/isolationGate.mjs",
