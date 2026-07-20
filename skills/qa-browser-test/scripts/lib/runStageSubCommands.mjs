@@ -5,6 +5,36 @@ import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../lib/json-io.mjs'
 import { assertSafeUnitName, unitMetaPath, scenarioContainerDir, objectContainerDir } from './unitContainer.mjs'
 
+// Pure: a dispatch generation is a positive integer. Returns { ok:true, value } or
+// { ok:false, reason }. Deliberately does NOT coerce (#374): the old `Number(x) || 1`
+// mapped '0', '-1', 'abc' and absent alike onto attempt 1, which collapses every redispatch
+// onto one idempotency key — so an exhausted retry budget looked untouched, and a scenario
+// that never ran could look like it had run three times.
+export function parseAttemptArg(raw, { flag = '--attempt' } = {}) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return { ok: false, reason: `${flag} is required and must be a positive integer` }
+  }
+  const text = String(raw).trim()
+  if (!/^\d+$/.test(text)) {
+    return { ok: false, reason: `${flag} must be a positive integer, got "${text}"` }
+  }
+  const value = Number.parseInt(text, 10)
+  if (value < 1) return { ok: false, reason: `${flag} must be >= 1, got "${text}"` }
+  return { ok: true, value }
+}
+
+// Effect boundary: resolve an attempt/generation flag or exit(2) with an actionable message.
+// Absent + optional → 1. Present-but-malformed ALWAYS fails, required or not.
+function resolveAttemptOrExit(raw, { flag, required, command }) {
+  if (raw === undefined && !required) return 1
+  const parsed = parseAttemptArg(raw, { flag })
+  if (parsed.ok) return parsed.value
+  console.error(`${command}: ${parsed.reason}.`)
+  console.error(`  Pass the generation of the manifest you dispatched: ${flag} <request.generation>`)
+  console.error(`  (read it from the manifest's requests[] entry — it is what charges the retry budget)`)
+  return process.exit(2)
+}
+
 export async function handleUpdateMeta(opts) {
   if (!opts.runDir || !opts.metaId) {
     console.error('Usage: runStage.mjs update-meta <runDir> <id-or-name> --nothing-durable <true|false>')
@@ -52,24 +82,31 @@ export async function handleReconcile(opts) {
 }
 
 export async function handleMarkDispatched(opts) {
+  const isObject = opts.stage === 'mark-object-dispatched'
+  // #374: a scenario dispatch is what charges the retry budget, so its generation must be
+  // stated explicitly. Object creation has no per-unit generation fan-out and keeps the default.
+  const attemptUsage = isObject ? '[--attempt N]' : '--attempt <request.generation>'
   if (!opts.runDir || !opts.unitId) {
-    console.error(`Usage: runStage.mjs ${opts.stage} <runDir> <unitId> --subagent <name> --manifest-path <path> [--attempt N]`)
+    console.error(`Usage: runStage.mjs ${opts.stage} <runDir> <unitId> --subagent <name> --manifest-path <path> ${attemptUsage}`)
     process.exit(1)
   }
   try {
-    assertSafeUnitName(opts.unitId, opts.stage === 'mark-object-dispatched' ? 'objectName' : 'scenarioId')
+    assertSafeUnitName(opts.unitId, isObject ? 'objectName' : 'scenarioId')
   } catch (err) {
     console.error(err.message)
     process.exit(2)
   }
+  const attempt = resolveAttemptOrExit(opts.attempt ?? opts.generation, {
+    flag: '--attempt', required: !isObject, command: opts.stage,
+  })
   const { markUnitDispatched } = await import('./runStageMarkDispatched.mjs')
   await markUnitDispatched({
     runDir: opts.runDir,
-    kind: opts.stage === 'mark-object-dispatched' ? 'object' : 'scenario',
+    kind: isObject ? 'object' : 'scenario',
     unitId: opts.unitId,
     subagent: opts.subagent ?? '',
     manifestPath: opts.manifestPath ?? '',
-    attempt: opts.attempt ?? 1,
+    attempt,
   })
 }
 
@@ -82,6 +119,11 @@ export async function handleCommitUnit(opts) {
   try {
     assertSafeUnitName(idArg, opts.stage === 'write-object-meta' ? 'objectName' : 'scenarioId')
   } catch (err) { console.error(err.message); process.exit(2) }
+  // Both flags stay optional here (absent → 1, the serial default), but a present-but-malformed
+  // value now fails loudly rather than silently collapsing onto generation 1 (#374) — which
+  // would promote the WRONG attempts/<gen>/result.json into the canonical container.
+  const attempt = resolveAttemptOrExit(opts.attempt, { flag: '--attempt', required: false, command: opts.stage })
+  const generation = resolveAttemptOrExit(opts.generation, { flag: '--generation', required: false, command: opts.stage })
   const { commitUnit } = await import('./atomicUnitCommit.mjs')
   try {
     await commitUnit({
@@ -91,10 +133,10 @@ export async function handleCommitUnit(opts) {
       agentName: opts.agentName,
       agentRuntime: opts.agentRuntime,
       fallbackUsed: opts.fallbackUsed ?? false,
-      attempt: opts.attempt ?? 1,
+      attempt,
       // Plan-D parallel wiring: the orchestrator passes --generation/--parallel once lanes
       // activate (parallel iff lanes>1). Default 1/false → serial promote (unchanged).
-      generation: opts.generation ?? 1,
+      generation,
       parallel: opts.parallel ?? false,
     })
   } catch (err) {

@@ -86,7 +86,7 @@ describe('runStage mark-scenario-dispatched', () => {
 
   it('appends scenario_start and spawn events idempotently', () => {
     seedRun(runDir)
-    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json'])
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1'])
     expect(r.status).toBe(0)
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'scenario_start' && e.id === 'scenario-01')).toBeDefined()
@@ -95,8 +95,61 @@ describe('runStage mark-scenario-dispatched', () => {
 
   it('creates the scenario screenshots directory before dispatch', () => {
     seedRun(runDir)
-    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json'])
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1'])
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'scenarios/scenario-01/screenshots'))).toBe(true)
+  })
+
+  // #374 Task 3: the attempt number is the retry budget. Coercing a missing or malformed
+  // value to 1 silently mis-books the budget (every redispatch collapses onto attempt 1,
+  // so the idempotency key dedupes them and the scenario appears never to have retried).
+  describe('attempt validation', () => {
+    it('requires --attempt: omitting it exits non-zero and names the flag', () => {
+      seedRun(runDir)
+      const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json'])
+      expect(r.status).not.toBe(0)
+      expect(r.stderr).toMatch(/--attempt/)
+    })
+
+    for (const bad of ['0', '-1', 'abc', '1.5']) {
+      it(`rejects --attempt ${bad} instead of coercing it to 1`, () => {
+        seedRun(runDir)
+        const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', bad])
+        expect(r.status).not.toBe(0)
+        expect(r.stderr).toMatch(/--attempt/)
+        expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+      })
+    }
+
+    it('accepts --generation as an alias for --attempt', () => {
+      seedRun(runDir)
+      const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--generation', '2'])
+      expect(r.status).toBe(0)
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      expect(events.filter(e => e.kind === 'scenario_start').map(e => e.attempt)).toEqual([2])
+    })
+  })
+
+  describe('per-generation idempotency', () => {
+    it('same scenario at the same generation twice yields ONE scenario_start', () => {
+      seedRun(runDir)
+      const args = ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1']
+      expect(run(args).status).toBe(0)
+      expect(run(args).status).toBe(0)
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      expect(events.filter(e => e.kind === 'scenario_start').length).toBe(1)
+      expect(events.filter(e => e.kind === 'spawn').length).toBe(1)
+    })
+
+    it('generation 2 produces a SECOND scenario_start event', () => {
+      seedRun(runDir)
+      const at = (n) => ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', String(n)]
+      expect(run(at(1)).status).toBe(0)
+      expect(run(at(2)).status).toBe(0)
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      const starts = events.filter(e => e.kind === 'scenario_start')
+      expect(starts).toHaveLength(2)
+      expect(starts.map(e => e.attempt).sort((a, b) => a - b)).toEqual([1, 2])
+    })
   })
 })

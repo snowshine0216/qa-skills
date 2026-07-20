@@ -175,12 +175,13 @@ After each Stage 6 scenario subagent completes, the orchestrator must commit the
 
 The three-step per-unit commit pattern for Stage 6:
 
-1. `mark-scenario-dispatched <runDir> <scenarioId> --subagent qa-scenario-executor --manifest-path <path>`
+1. `mark-scenario-dispatched <runDir> <id> --subagent qa-scenario-executor --manifest-path <path> --attempt <request.generation>`
 2. Spawn the subagent (qa-scenario-executor).
 3. `write-meta <runDir> <scenarioId> --agent-name qa-scenario-executor --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
 
 Subagents write their result to `scenarios/<id>/result.json`; findings sync is automatic inside `write-meta`.
 
+- `--attempt` is **required** and must be the dispatched manifest's `requests[].generation`. It is what charges the retry budget (`MAX_SPAWN_ATTEMPTS`), so it is booked at dispatch, never at manifest emission — rebuilding a manifest you do not spawn costs nothing. A missing or non-positive value is rejected, never coerced to 1.
 - `--agent-name` is always the **expected** named agent from the manifest (e.g. `qa-scenario-executor`). Do not set it to `general-purpose` on fallback — it records what was intended, not what ran.
 - Set `--fallback-used true` if and only if you dispatched to a general-purpose Agent instead of the named agent. Set `--agent-runtime general-purpose` in that case.
 - `write-meta` automatically computes the findings delta from disk — no `--findings-count` flag needed.
@@ -414,7 +415,7 @@ When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`,
 2. **Ensure lanes authed — run BEFORE every batch, including the first.** `buildEnsureLanesAuthedBlock(lane_sessions, { appUrl, headless })` forces a hard `goto` and only THEN reads `location.href`, so a lane that lapsed after ~30 min idle is caught instead of hiding behind a stale cached href; any lane sitting on the login page is re-authenticated in place.
 3. **Dispatch concurrently.** For each `requests[]` entry, spawn its `qa-scenario-executor` (manifest-forwarding contract applies — forward `task` verbatim) pinned to `entry.openclaw.env.QA_BROWSER_PW_SESSION` (its lane, already authenticated in step 1b). Run up to `lane_count` at once.
 4. **Commit each unit as it returns**, with the parallel flags:
-   - `mark-scenario-dispatched <runDir> <id> --subagent qa-scenario-executor --manifest-path <path>`
+   - `mark-scenario-dispatched <runDir> <id> --subagent qa-scenario-executor --manifest-path <path> --attempt <request.generation>`
    - `write-meta <runDir> <id> --agent-name qa-scenario-executor --agent-runtime <runtime> --fallback-used <bool> --parallel true --generation <entry.generation>`
    `commitUnit` promotes `attempts/<gen>/result.json` → canonical under `commitLock` (single-writer), so concurrent commits are safe.
 5. **On a lane timeout/hang:** `closeAndVerifyGone({ session })` (close + verify via `list`, never `kill-all`), then redispatch that scenario into a fresh `generation` on a free lane. **Auto-reset idle-lapse blocks:** for any returned scenario where `isLoginPageBlock(result)` is true, RESET and re-queue it into a fresh `generation` rather than reporting it — a lapsed-lane login bounce is an idle artifact, never a product BLOCKED verdict.

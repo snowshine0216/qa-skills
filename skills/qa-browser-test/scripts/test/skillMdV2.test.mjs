@@ -26,6 +26,18 @@ describe('SKILL.md — coverage-contract v2 documentation', () => {
     expect(md).toContain('pass_with_parity')
   })
 
+  // #374 Task 3: attempts are charged at dispatch, so the orchestrator MUST pass the
+  // manifest's authoritative generation to mark-scenario-dispatched. Without the flag
+  // documented in both the serial and parallel protocols, every dispatch books attempt 1
+  // and the retry budget never advances.
+  it('instructs both Stage 6 protocols to pass --attempt <request.generation> to mark-scenario-dispatched', () => {
+    const lines = md.split('\n').filter(l => l.includes('mark-scenario-dispatched'))
+    expect(lines.length).toBeGreaterThanOrEqual(2)
+    for (const line of lines) {
+      expect(line).toMatch(/--attempt <(request|entry)\.generation>/)
+    }
+  })
+
   it('documents the review-exhaustion three-choice operator behavior', () => {
     expect(md).toMatch(/review.exhaustion/i)
     expect(md).toContain('retry_batch')

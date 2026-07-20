@@ -37,19 +37,45 @@ describe('runExecution — D3 events', () => {
     writeFileSync(join(runDir, 'scenarios', scenarioId, 'result.json'), JSON.stringify(body))
   }
 
-  it('emits scenario_start when dispatching a scenario, scenario_end when consuming the result', () => {
+  // #374: manifest emission no longer writes scenario_start (attempts are charged at
+  // dispatch), so the emitted manifest — not events.jsonl — is what tells us which scenario
+  // was selected. Every request carries the unit id in its env block on both the serial and
+  // parallel paths.
+  function dispatchedScenarioId(stdout) {
+    const manifestPath = stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)[1]
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+  }
+
+  function markDispatched(runDir, scenarioId, attempt = 1) {
+    return spawnSync(process.execPath, [
+      RUNSTAGE, 'mark-scenario-dispatched', runDir, scenarioId,
+      '--subagent', 'qa-scenario-executor', '--manifest-path', '/tmp/m.json',
+      '--attempt', String(attempt),
+    ], { env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000 })
+  }
+
+  it('emits scenario_start on dispatch (not on emission), scenario_end when consuming the result', () => {
     setupExecutionRun(runDir)
-    // First call: dispatch scenario-01
+    // First call: emit the manifest for scenario-01
     const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
+    const scenarioId = dispatchedScenarioId(r1.stdout)
+    expect(scenarioId).toBeTruthy()
+
+    // Emission alone charges nothing — the attempt is booked by mark-scenario-dispatched.
     let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map(l => JSON.parse(l))
+    expect(events.find(e => e.kind === 'scenario_start')).toBeUndefined()
+
+    expect(markDispatched(runDir, scenarioId).status).toBe(0)
+    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
     const startEv = events.find(e => e.kind === 'scenario_start')
     expect(startEv).toBeTruthy()
-    const scenarioId = startEv.scenario_id
-    expect(scenarioId).toBeTruthy()
+    expect(startEv.scenario_id).toBe(scenarioId)
     expect(startEv.id).toBe(scenarioId)
 
     // Provide a scenario result (per-unit container) and re-resume — scenario_end should fire
@@ -71,9 +97,7 @@ describe('runExecution — D3 events', () => {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
-    let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-      .trim().split('\n').map(l => JSON.parse(l))
-    const scenarioId = events.find(e => e.kind === 'scenario_start').scenario_id
+    const scenarioId = dispatchedScenarioId(r1.stdout)
 
     // result.json with NO status field — the pass-bias bug would mark this 'pass'.
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, steps_total: 1, steps_pass: 0 })
@@ -81,7 +105,7 @@ describe('runExecution — D3 events', () => {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
 
-    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
     const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
     expect(endEv.status).toBe('blocked')
@@ -102,14 +126,12 @@ describe('runExecution — D3 events', () => {
     const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
-    let events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-      .trim().split('\n').map(l => JSON.parse(l))
-    const scenarioId = events.find(e => e.kind === 'scenario_start').scenario_id
+    const scenarioId = dispatchedScenarioId(r1.stdout)
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'error', steps_total: 1, steps_pass: 0 })
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
-    events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
     const endEv = events.find(e => e.kind === 'scenario_end' && e.scenario_id === scenarioId)
     expect(endEv.status).toBe('blocked')
@@ -119,14 +141,14 @@ describe('runExecution — D3 events', () => {
 
   it('emits a progress event on each resume that has at least one completed scenario', () => {
     setupExecutionRun(runDir)
-    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
-    const firstEvents = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-      .trim().split('\n').map(l => JSON.parse(l))
-    const startEv = firstEvents.find(e => e.kind === 'scenario_start')
-    expect(startEv).toBeTruthy()
-    const scenarioId = startEv.scenario_id
+    const scenarioId = dispatchedScenarioId(r1.stdout)
+    expect(scenarioId).toBeTruthy()
+    // resume_count counts REAL dispatches (#374), so the orchestrator's mark step must run —
+    // a run that only rebuilt manifests genuinely has resumed zero times.
+    expect(markDispatched(runDir, scenarioId).status).toBe(0)
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
     spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,

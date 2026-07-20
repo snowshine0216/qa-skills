@@ -308,7 +308,12 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('records attempt:2 in scenario_start event when scenario is dispatched a second time', () => {
+    // #374: this test previously asserted that RUNNING `execution` a second time appended a
+    // second scenario_start — i.e. it encoded the defect (manifest emission charging the retry
+    // budget). Its real intent, attempt numbering advancing on redispatch, is preserved here
+    // against the corrected model: the manifest's generation advances off the RECORDED
+    // dispatch history, while emission itself writes no event.
+    it('offers generation:2 after one recorded dispatch, without charging a second attempt', () => {
       const runDir = mkdtempSync(join(tmpdir(), 'retry-attempt2-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -339,10 +344,16 @@ describe('spawn retry guard', () => {
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
 
+        // The manifest offers the NEXT generation (prior recorded dispatches + 1)...
+        const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)[1]
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+        expect(manifest.requests[0].generation).toBe(2)
+
+        // ...but emitting it charges nothing. Only mark-scenario-dispatched does.
         const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
         const startEvents = events.filter(e => e.kind === 'scenario_start' && e.scenario_id === 'scenario-01')
-        expect(startEvents).toHaveLength(2)
-        expect(startEvents.map(e => e.attempt).sort((a, b) => a - b)).toEqual([1, 2])
+        expect(startEvents).toHaveLength(1)
+        expect(startEvents.map(e => e.attempt)).toEqual([1])
       } finally {
         rmSync(runDir, { recursive: true, force: true })
       }
@@ -391,6 +402,131 @@ describe('spawn retry guard', () => {
         expect(result.status).toBe(0)
         const stdout = result.stdout?.toString() || ''
         expect(stdout).toMatch(/SPAWN_MANIFEST:/)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+  })
+
+  // #374 Task 3: a retry attempt is charged when a scenario is ACTUALLY DISPATCHED
+  // (mark-scenario-dispatched), never when Stage 6 merely emits an execution manifest.
+  // Rebuilding a manifest without dispatching used to burn the retry budget, so a scenario
+  // could exhaust MAX_SPAWN_ATTEMPTS having never once run.
+  describe('subprocess: Stage 6 charges attempts at dispatch, not at manifest emission', () => {
+    // Serial path (QA_BROWSER_LANES=1) so the assertions cover the single-request manifest,
+    // which is the path that historically carried no authoritative generation at all.
+    const SERIAL_ENV = { ...process.env, QA_BROWSER_PARALLEL: 'false' }
+
+    // Seeds a real test_progress.md (not the legacy task.json-only resume path) so that
+    // re-running `execution` re-emits deterministically instead of tripping the
+    // LEGACY_RESUME_NO_TEST_PROGRESS branch, which writes a step-less progress file that
+    // makes the NEXT resume a silent no-op.
+    const TEST_PROGRESS = `# Test Progress — RETRY
+
+## Scenarios
+
+### scenario-01 — Scenario A (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Do something
+
+**Expected:** ok
+**Notes:** none
+`
+
+    function seedExecutionRun(runDir, runId) {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+        envs: {}, project: runId, headless: true,
+      }))
+      const base = defaultTask(runId, '/plan.md', null, {})
+      for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+        base.stages[k].status = 'completed'
+      }
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        ...base,
+        status: 'in_progress',
+        scenarios: [{ id: 'scenario-01', title: 'Scenario A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] }],
+      }))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+        ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run',
+      }))
+      writeFileSync(join(runDir, 'test_progress.md'), TEST_PROGRESS)
+      writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+    }
+
+    function emitExecutionManifest(runDir) {
+      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+        encoding: 'utf8', env: SERIAL_ENV, timeout: 15000,
+      })
+      const stdout = result.stdout ?? ''
+      const match = stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)
+      return { result, stdout, manifestPath: match ? match[1] : null }
+    }
+
+    function readStartEvents(runDir, scenarioId) {
+      let raw
+      try { raw = readFileSync(join(runDir, 'events.jsonl'), 'utf8') } catch { return [] }
+      return raw.trim().split('\n').filter(Boolean).map(JSON.parse)
+        .filter(e => e.kind === 'scenario_start' && e.scenario_id === scenarioId)
+    }
+
+    function markDispatched(runDir, scenarioId, attempt, manifestPath) {
+      return spawnSync(NODE, [
+        RUNSTAGE_PATH, 'mark-scenario-dispatched', runDir, scenarioId,
+        '--subagent', 'qa-scenario-executor',
+        '--manifest-path', manifestPath ?? '/tmp/fake-manifest.json',
+        '--attempt', String(attempt),
+      ], { encoding: 'utf8', env: SERIAL_ENV, timeout: 15000 })
+    }
+
+    it('emitting the execution manifest 3x without dispatching charges zero attempts', () => {
+      const runDir = mkdtempSync(join(tmpdir(), 'exec-emit-no-charge-'))
+      try {
+        seedExecutionRun(runDir, 'EXEC-EMIT-NO-CHARGE')
+
+        for (let i = 0; i < 3; i++) {
+          const { result, stdout, manifestPath } = emitExecutionManifest(runDir)
+          expect(result.status).toBe(0)
+          expect(stdout).toMatch(/SPAWN_MANIFEST:/)
+          // Never dispatched → the request must stay on generation 1 every time.
+          const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+          expect(manifest.requests[0].generation).toBe(1)
+        }
+
+        // The state transition belongs to mark-scenario-dispatched alone.
+        expect(readStartEvents(runDir, 'scenario-01')).toHaveLength(0)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+
+    it('three real dispatches charge attempts 1,2,3 and the fourth build is capped', () => {
+      const runDir = mkdtempSync(join(tmpdir(), 'exec-dispatch-charge-'))
+      try {
+        seedExecutionRun(runDir, 'EXEC-DISPATCH-CHARGE')
+
+        const generations = []
+        for (let i = 0; i < 3; i++) {
+          const { result, stdout, manifestPath } = emitExecutionManifest(runDir)
+          expect(result.status).toBe(0)
+          expect(stdout).toMatch(/SPAWN_MANIFEST:/)
+          const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+          const generation = manifest.requests[0].generation
+          generations.push(generation)
+          const marked = markDispatched(runDir, 'scenario-01', generation, manifestPath)
+          expect(marked.status).toBe(0)
+        }
+
+        // Generation is derived from recorded dispatches, so it advances only because we marked.
+        expect(generations).toEqual([1, 2, 3])
+        expect(readStartEvents(runDir, 'scenario-01').map(e => e.attempt).sort((a, b) => a - b))
+          .toEqual([1, 2, 3])
+
+        // Budget exhausted by real dispatches → no fourth manifest.
+        const fourth = emitExecutionManifest(runDir)
+        expect(fourth.result.status).toBe(0)
+        expect(fourth.stdout).not.toMatch(/SPAWN_MANIFEST:/)
       } finally {
         rmSync(runDir, { recursive: true, force: true })
       }

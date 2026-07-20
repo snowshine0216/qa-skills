@@ -472,6 +472,19 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
     expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/runs/r/scenarios/scenario-01/screenshots')
   })
 
+  // #374 Task 3: the orchestrator reads `request.generation` to pass back to
+  // mark-scenario-dispatched --attempt. The serial request used to omit it entirely,
+  // leaving the orchestrator with nothing authoritative to book the attempt against.
+  it('puts the resolved generation on the request (serial default 1)', () => {
+    const m = buildScenarioManifest('/runs/r', scenario)
+    expect(m.requests[0].generation).toBe(1)
+  })
+
+  it('passes an explicit generation through to the request without recomputing it', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, 'prompt', { generation: 4 })
+    expect(m.requests[0].generation).toBe(4)
+  })
+
   it('with { laneSession, generation }: writes to attempts/<gen>/ and pins the lane session', () => {
     const m = buildScenarioManifest('/runs/r', scenario, undefined, {
       laneSession: deriveLaneSessionName('/runs/r', 2),

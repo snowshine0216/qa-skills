@@ -408,6 +408,12 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
           },
           requires_env: BROWSER_UNIT_REQUIRED_ENV,
         },
+        // The dispatch generation this request represents. #374: the orchestrator reads it
+        // back as `mark-scenario-dispatched --attempt <request.generation>`, which is what
+        // actually charges the retry budget. This is the SINGLE place the serial default is
+        // applied — callers must not re-default it downstream or a missing value gets
+        // masked twice with no single authority for the attempt number.
+        generation: gen,
       },
     ],
   }
@@ -444,14 +450,14 @@ export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
   }
   const { laneCount, laneSessions = [], canaryWaves } = opts
   const requests = entries.map((e) => {
-    const gen = e.generation ?? 1
     const laneSession = resolveWaveLaneSession(e, canaryWaves, laneSessions)
-    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: gen })
+    // Pass the caller's generation straight through — buildScenarioManifest is the single
+    // defaulting site (#374), so this builder must not recompute or re-default it.
+    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: e.generation })
     return {
       ...single.requests[0],
       scenario_id: e.scenario.id,
       lane_session: laneSession,
-      generation: gen,
       parallel: true,
     }
   })

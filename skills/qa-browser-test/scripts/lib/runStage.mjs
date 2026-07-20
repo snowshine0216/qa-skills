@@ -48,7 +48,9 @@ import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } 
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
-import { appendScenarioStartEvent, appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
+// NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
+// emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
@@ -131,8 +133,11 @@ function parseArgs(argv) {
     else if (rest[i] === '--profile') { opts.profileCliDefault = rest[++i] }
     else if (rest[i] === '--subagent') { opts.subagent = rest[++i] }
     else if (rest[i] === '--manifest-path') { opts.manifestPath = rest[++i] }
-    else if (rest[i] === '--attempt') { opts.attempt = Number(rest[++i]) || 1 }
-    else if (rest[i] === '--generation') { opts.generation = Number(rest[++i]) || 1 }
+    // #374: kept RAW. `Number(x) || 1` mapped '0', '-1', 'abc' and absent alike onto 1,
+    // silently mis-booking the retry budget. The sub-command handlers validate via
+    // parseAttemptArg and fail loudly instead.
+    else if (rest[i] === '--attempt') { opts.attempt = rest[++i] }
+    else if (rest[i] === '--generation') { opts.generation = rest[++i] }
     else if (rest[i] === '--parallel') { opts.parallel = rest[++i] === 'true' }
   }
   // Also read from env vars (set by run.sh)
@@ -1757,9 +1762,10 @@ async function runExecution(state, opts) {
     s => s.status !== 'pending' && s.status !== 'error',
   ).length
   if (completedScenariosSoFar > 0) {
-    // Count resumes by scenario_start events (one per dispatch). spawn events would
-    // be more accurate but only the orchestrator's mark-scenario-dispatched writes them,
-    // and tests do not always run that step.
+    // Count resumes by scenario_start events (one per REAL dispatch). Since #374 these are
+    // written only by the orchestrator's mark-scenario-dispatched — the same call that
+    // writes the spawn event — so this counts actual subagent dispatches, not manifest
+    // emissions. A run that only ever rebuilt manifests correctly reports 0.
     const events = await readEvents(opts.runDir)
     const resumeCount = events.filter(e => e.kind === 'scenario_start' && e.stage === 'execution').length
     await appendProgressEvent(opts.runDir, {
@@ -1803,6 +1809,12 @@ async function runExecution(state, opts) {
   const attemptCount = (id) => eventsForRetry.filter(
     (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === id,
   ).length
+  // #374: the authoritative dispatch generation = prior REAL dispatches + 1. Attempts are
+  // recorded by `mark-scenario-dispatched` (runStageMarkDispatched.mjs), the sole writer of
+  // scenario_start. Emitting a manifest is NOT a dispatch and must never charge the budget —
+  // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
+  // scenario ever having run. Computed once here and threaded through the manifest builders.
+  const generationFor = (id) => attemptCount(id) + 1
   const underAttemptCap = (s) => attemptCount(s.id) < MAX_SPAWN_ATTEMPTS
   const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, s.status]))
   const passedSet = new Set((stagedTask.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
@@ -1953,7 +1965,7 @@ async function runExecution(state, opts) {
     const laneSessions = laneSessionNames(opts.runDir, effectiveLanes)
     const assignments = assignLanes(selected.map((s) => s.id), effectiveLanes)
     const entries = selected.map((scenario, i) =>
-      buildEntry(scenario, attemptCount(scenario.id) + 1, laneSessions[assignments[i].lane - 1]))
+      buildEntry(scenario, generationFor(scenario.id), laneSessions[assignments[i].lane - 1]))
     manifest = buildScenarioBatchManifest(opts.runDir, entries, { laneCount: effectiveLanes, laneSessions })
     manifestPath = join(opts.runDir, 'spawn_manifest_exec_batch.json')
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
@@ -1965,8 +1977,9 @@ async function runExecution(state, opts) {
   } else {
     // Serial: single-request, canonical container + shared session (byte-identical legacy path).
     const scenario = selected[0]
-    const { prompt, promptOpts } = buildEntry(scenario, 1, undefined)
-    manifest = buildScenarioManifest(opts.runDir, scenario, prompt)
+    const generation = generationFor(scenario.id)
+    const { prompt, promptOpts } = buildEntry(scenario, generation, undefined)
+    manifest = buildScenarioManifest(opts.runDir, scenario, prompt, { generation })
     manifestPath = join(opts.runDir, `spawn_manifest_exec_${scenario.id}.json`)
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
       scenarioId: scenario.id,
@@ -1982,16 +1995,12 @@ async function runExecution(state, opts) {
   assertRequiredEnv(manifest, process.env)
   await writeJson(manifestPath, manifest)
 
-  // One scenario_start event per dispatched scenario (attempt = prior attempts + 1).
-  for (const scenario of selected) {
-    await appendScenarioStartEvent(opts.runDir, {
-      stage: 'execution',
-      attempt: attemptCount(scenario.id) + 1,
-      scenario_id: scenario.id,
-      timestamp: nowIso(),
-    })
-  }
-
+  // #374: NO scenario_start is written here. Emitting a manifest is not a dispatch — the
+  // orchestrator may rebuild one (resume, reconcile, lane repack) without ever spawning a
+  // subagent, and charging the retry budget for that let a scenario exhaust its attempts
+  // having never run. The attempt is booked by `mark-scenario-dispatched --attempt
+  // <request.generation>` after the spawn actually happens; runStageMarkDispatched.mjs is
+  // the sole writer of scenario_start.
   await saveState({ ...state, task: stagedTask, run: stagedRun })
   throw spawnSignal(manifestPath)
 }
