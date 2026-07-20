@@ -12,13 +12,11 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
 - [ ] **`foldSection`'s first-glyph-wins drops a hand-appended status update.** Appending `**Status:** ❌ Fail` under an existing `⏳ Pending` is discarded by design (it is how executor log noise is stopped from outvoting the author). The automated path is safe — `progressMdWriter`'s `updateScenarioStatus` replaces the line **in place**, so a reconciled status *is* the first one — but a hand-edited retest verdict is silently ignored and the scenario re-dispatched. Accepted trade-off; revisit if hand-editing becomes a real workflow.
 - [ ] **An unreadable Status fails the whole document on the dispatch path.** By design (fail fast beats re-running settled work), and all 16 real `test_progress.md` docs parse clean, but the blast radius is the entire file rather than one scenario. Read-only consumers already degrade. Revisit if a real run ever trips it.
 - [ ] **`'unknown'` folds into the `pending` bucket in `summarize()`.** Cosmetic: a degraded read reports one extra `pending` in the status summary. It does **not** reach dispatch (`isPendingOrError` allows only `pending`/`error`), verified by adversarial review.
-- [x] **Two `strategy-test` domain-skills files exceed the 250-line hard ceiling** (`report-authoring.md` 937, `prompt-answering-ui.md` 280). Pre-existing — `.claude/hooks/enforce-line-limit.mjs` is a PostToolUse hook, so it only fires on edit and never caught them. Consequence is real: any append is now blocked, which already forced a BCIN-8324 trap whose declared destination was `report-authoring.md` into `report-editor.md` instead. **Split in PR #357** (separate from this PR, branched off `main`, zero file overlap): each parent stays the entry point with deeper topics promoted into a sibling sub-folder indexed by a README (`report-authoring/` 10 topics, `prompt-answering-ui/` 2), split by sub-topic per the convention. All 115 statements verified byte-identical to `main` — 0 lost, 0 duplicated, 0 altered — which matters because `gateNonObvious` dedupes against only the file named by `proposed_destination`, so a duplicated statement silently stops promoting. Every `domain-skills/**.md` is now ≤ 250 (largest 204). The redirected Save-As trap stays in `report-editor.md`, where it pairs with the two-click Save trap.
+
 
 ## Followups
 
-- [x] **qa-plan-orchestrator structural-coverage: live golden-oracle acceptance evaluation (spec §6).** RUN 2026-07-12 (`SPAWN_BRIDGE=orchestrator` regen + real judge `claude-opus-4-8`, rubric v2), then RE-RUN 2026-07-13/14 via item 005 (deterministic-credit scorer from item 004 + real judge, rubric v3). Records: `output/qa-plan-orchestrator/BCIN-8337/eval/ACCEPTANCE-RUN-2026-07-12.md` (gitignored, prior run) and `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md` (git-of-record, current); numbers filled into `docs/2026-07-11-qa-plan-structural-coverage/items/001-implementation-summary.md` §6. **2026-07-13/14 results:** duplicate rate **0%** (0/203 candidate pairs judged real duplicates) — **PASS**; size **89 scen / 69,717 B** vs the 60,667 gate — **MISS** (exhaustive-mode residual, honest, not trimmed — trimming would hurt recall); spine-dimension recall **47/96 = 49.0% combined** (20 deterministic + 27 judge) but still **`untrusted`** (calibration agreement 75%, up from 68.4%, still < 90% threshold) — **NOT CERTIFIED, below the 0.70 gate**. G6 disposition: ship honest + file residual (RD-1 branch 1 fallback, operator-confirmed) — the one allowed adjustment round was not spent; see the acceptance doc's missed-leaf classification (mostly already-reviewed scope exclusions, not lever-fixable mismatches). Closed as "live acceptance evaluation, honestly recorded" per criterion 2; two follow-ups remain:
-  - [x] **`--refine`-with-late-Figma → zero new duplicates:** handled per protocol, not a live re-verification. 2026-07-12 run: blocked on the Figma deep-link auth wall (phase 0.5 `cdp-unreachable`). 2026-07-13/14 re-run: identically blocked (`cdp-unreachable`), recorded **blocked-again**, carrying forward the **2026-07-12 operator-authenticated PASS** (0 new duplicates via a `claude-in-chrome` capture) as the standing evidence per RD-3 — this is the designed terminal disposition when no authenticated capture is available, not an open gap. **If a future session has an authenticated Figma session available**, go through an *authenticated* mechanism first (per `skills/qa-plan-orchestrator/references/ux-evidence-preflight.md`, [[reference_figma_design_link_auth_wall]]), drop the capture into the run dir's `context/`, run `bash skills/qa-plan-orchestrator/scripts/run.sh --refine BCIN-8337`. **Access tiers changed in v0.15.35.0 (ADR 0026)** — the debug-port route recorded in the runs above no longer exists: (1) sign into Figma in your everyday Chrome with the `claude-in-chrome` extension connected, and the phase-0.5 probe reuses that session; or (2) let the probe open its headed `-s=qa-ux` browser, log in there (the persistent profile keeps the login), then `--resume`. Figma URL: `https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553`. Then assert `REFINE_DUPLICATE_CANDIDATES` is empty and the `figma-pending` marker clears. (The `cdp-unreachable` halts recorded above are historical — the equivalent halt today reads `HALT_UX_PREFLIGHT` with an MCP/manual-login reason.)
-  - [x] **Recall methodology gap — structural half resolved by items 001–005; scope-tension half tracked below.** The original diagnosis ("phase-4a never expands enumerable dimensions into per-value scenarios") is now fixed: exhaustive-mode expansion (item 002+), per-axis dimension-id splitting for `metric-data-type` (item 001, all 20 column-axis data-type leaves now covered), and 3 live validator defects found+fixed during the 005 acceptance run (`docs/2026-07-13-parity-recall-fix/items/005-notes.md` findings 5–7) collectively moved combined recall from 8.3% to 49.0% and calibration agreement from 68.4% to 75%. What remains is genuine scope-tension (golden enumerates cells the ticket doesn't own — pre-existing row-axis regression territory, deferred column-axis permutations already reviewed and risk-accepted in phase5b), not a scorer/methodology defect. Tracked as a new, narrower follow-up below.
+- [ ] **qa-plan-orchestrator**
   - [ ] **`object-type` per-axis dimension-id split (RD-1 G6 lever, not yet applied).** `object-type` is not split into `-rows`/`-columns` the way `metric-data-type` already is (item 001 precedent), so column-axis object-type scenarios (metric OP, derived metric, multi-form) never get drafted — the 2026-07-13/14 recall judge confirmed the plan's object-type coverage is row-axis only. Applying the same per-axis split used for `metric-data-type` would recover an estimated ~4-6 golden leaves (~4-6 recall points) on a future acceptance re-run. Identified but NOT applied in item 005 (would have required burning the one allowed Q1 adjustment round on a fix too small to close the 21-point gap to 0.70; operator confirmed ship-honest instead). `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`. **2026-07-14 update:** the deterministic judge-trust + firewall machinery (three-trial all-pass calibration, live-judge execution-identity binding, bundle v3, per-leaf diagnostic, golden-information firewall, review-only 96-row scope audit) landed via **PR #334** (branch `autodev/parity-recall-residual-followup`, ADR 0023). This `object-type` per-axis split is plan Task 9 and is now **BLOCKED** by active concurrent ownership of `knowledge/domain/capability-matrix-advanced-sort.md` (owner removed the machine-liftable `## Capability matrix` stanza block). The **live acceptance (Tasks 8/10/11) is deferred** to an operator-run judge-dispatch cycle; **trusted recall <0.70 remains OPEN/uncertified**. See `docs/2026-07-14-parity-recall-residual-autodev/CLOSE-OUT.md`. **2026-07-15 update:** the removed stanza block was a **regression** the consolidation merge (PR #335) shipped to `main` — it dropped the whole `## Capability matrix`/`## Unconfirmed` block AND deleted the per-feature article, hard-crashing phase 2.5 for BCIN-8337 (`SPINE_PARITY_EVIDENCE_MISSING`) and reddening 10 tests. **Repaired via PR #336** (block byte-recovered from `32498601`; `metric-data-type` per-axis expansion verified; suite 6805/0). The **live acceptance then ran 2026-07-15** (`docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15.md`): six real opus calibration dispatches → **judge UNTRUSTED** (trials 0.792/0.75/0.833, min 0.75 < 0.90; `contract_valid: true`, non-mechanical/model-semantic branch → judge certification blocked); deterministic recall **2/96 = 0.021** on the old-format plan (zero `Iterates:` lines). **Residual STILL OPEN.** Two open paths: (1) regenerate an exhaustive-draft plan for deterministic ≥0.70 (full orchestrator run — not yet done); (2) recalibrate the judge under a new ADR for the trusted-combined gate. **2026-07-15 regen update (path 1 DONE):** ran the full exhaustive-draft pipeline fresh on branch `feat/bcin8337-fresh-recall-regen` (Phases 2.5→7 live; capability-matrix block restored so 2.5 routes T0 parity-port). Plan now emits **48 `Iterates:` lines covering all 54 spine values** (78 scen), promoted to `qa_plan_final.md`. Deterministic recall **20/96 = 0.208** — a **10× lift over the committed 2/96 = 0.021**, all `declaration-expansion` credit. **Still below the 0.70 gate; residual OPEN.** Root cause (see `docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15-regen.md`): `declarationCredits` needs the plan `Iterates:` `(base,value)` to normalize-equal the golden leaf's `(penultimate-segment, last-segment)`. Only `metric data type` aligns (20 leaves) because the golden exposes it as a flat penultimate segment; the 76 residual leaves nest their dimension (`grid structure > … > metric on top [S]`, `objects type > attribute > multi-form`, `using different subtotal > avg`, `Platform > library > authoring`), so a faithful source-driven spine (flat dims: `grid-metric-position`, `object-type`, `hierarchical-variant`, `platform-leg`) produces no textual match. Closing it would require renaming spine dims/values to the oracle's exact nested strings = **overfitting to the answer key** — declined; the HANDOFF step-4 "regen + re-score once" lever was intentionally not pulled. Confirms the `object-type` per-axis split lever above is too small (object-type residual is nested under `attribute` dimSeg, not `object-type`, so even the split wouldn't credit). Genuine remediation is upstream: recalibrate the judge (path 2) OR evolve `declarationCredits` to credit nested-taxonomy leaves from flat declarations (a scorer change, not a plan change).
 
 ## spawn-timeout-budget gate — widen coverage beyond the lexical floor
@@ -196,29 +194,7 @@ The v2 coverage contract (ADR 0024) landed with its authoritative data path (man
 **Priority:** P3
 **Depends on:** none
 
-## BCED-4819 sub-object schema — teach the creator/executor agents to consume it
 
-**Canonical model = matrix.** `output/qa-browser-test/BCED-4819/objects_to_create.json` uses the
-`sub-object-v1` **matrix** schema: one dashboard (`DB1`) + `chapters[]` (Excel rows / kinds) +
-`pages[]` (placement × layout) + `objects[]` keyed by `id` with `parent` (containment),
-`targets`/`members`, `kind`, and `status`. The earlier **atomic/composite** variant (per-object
-`phase` + a two-file gate) is **superseded** and archived under
-`output/qa-browser-test/BCED-4819/legacy/objects_to_create.prematrix.json`.
-
-Follow-ups:
-- [x] Teach the pipeline + agents to consume the matrix schema (central pure adapter
-      `skills/qa-browser-test/scripts/lib/subObjectV1.mjs`; Stage 1/5/6 routing; agent docs).
-- [x] **#3 (reframed): chapter-gate, not two-file.** Stage 6 runs a single matrix
-      `test_progress.md` with a **chapter-order gate** (chapter N+1 stays blocked until every
-      chapter N scenario PASSES) via `subObjectV1.isScenarioUnblocked`, wired into
-      `runStage.runExecution` through `scenarioRunner.selectNextUnblockedScenario`. The stale
-      `test_progress.atomic.md`/`test_progress.composite.md` split is dropped.
-- [x] **#4 (mostly done): recipes exist.** Verified create+bind recipes are in `skills/strategy-test`
-      for Element/Value, Attribute/Metric, Panel Selector, Information/Selector Window, Panel Stack,
-      free-form layout, and groups. **Remaining genuine partials** (out of scope here, kept
-      accurately flagged): Parameter Selector target-bind (product UI blocker), Selector Panel
-      source-bind (tooling blocker), Form Panel commit; plus Text/Image/HTML widget create recipes
-      (build-risk — capture during execution).
 
 ### matrix-schema-consume follow-ups (accepted review nits, v0.15.13.0)
 
@@ -315,68 +291,7 @@ Deferred nits from the pre-push review (P2 — none block; see
 **Priority:** P2
 **Depends on:** Repo-wide audit of ignored skill paths
 
-## strategy-knowledge scan test — cross-test contamination flake
 
-**Status:** ✅ COMPLETED (PR #111 — 2026-04-18)
-
-**What:** `skills/strategy-knowledge/scripts/test/run-sh.test.mjs > scan command > reports no uncollected runs when output dir is empty` passes in isolation but fails in the full `npm test` run because another test writes to `output/defects-analysis/` before it. Needs isolation to a tmp dir (`mkdtempSync`) or an `OUTPUT_DIR` env var that `run.sh scan` honors.
-
-**Why:** Surfaced during `/ship` on `claude/pedantic-carson-c7faa9` (2026-04-17). Branch diff does not touch `skills/strategy-knowledge/`; isolating the test passed on the stashed base as well — the ordering-dependent failure is pre-existing. Blocks clean `npm test` on every future ship from this repo.
-
-**Fix:** Added `OUTPUT_DIR_OVERRIDE` env hook to `cmd-scan.mjs` (e94ccd5) and `cmd-collect.mjs` (8f55b28). Both scan test cases now create `mkdtempSync` output dirs and pass `OUTPUT_DIR_OVERRIDE`, fully isolating them from the real repo `output/`. Verified 2026-04-27: passes 26/26 in isolation and 3270/3270 in full `npm test`.
-
-**Priority:** P0
-
----
-
-## fix-script-failure iteration-loop test — timeout flake
-
-**Status:** ✅ COMPLETED (v0.13.0.0 — 2026-04-26)
-
-**What:** `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs > 3 FAIL stubs → ESCALATION_CHOICE with Attempt 1/2/3 + Options` times out at 30000ms during the full `npm test` run.
-
-**Why:** Surfaced during `/ship` on `claude/busy-davinci-dc25cf` (2026-04-24). Branch diff does not touch `skills/fix-script-failure/`; the failure is pre-existing. Unhandled `[vitest-worker]: Timeout calling "onTaskUpdate"` error appears alongside it, suggesting a worker hang under load.
-
-**Fix:** Added explicit 120 s timeouts to all three test cases in `iteration-loop.test.mjs` and capped `vitest maxThreads` at 6 in `vitest.config.js` to prevent CPU saturation from concurrent `spawnSync` calls.
-
-**Priority:** P0
-
----
-
-## qa-plan-v2 benchmark — add Fixtures B and C
-
-**Status:** ✅ COMPLETED (v0.10.1.0 — 2026-04-24)
-
-**What:** Add two more benchmark fixtures for `qa-plan-v2`:
-- **Fixture B (`non_user_facing`)** — BCFR-3801 (`non_user_facing`). Exercises the non_user_facing branches in `validateE2EMinimum`, `validatePhase4bCategoryLayering`, and `validateQualityDelta`. Golden plan at `goldens/BCFR-3801.md`.
-- **Fixture C (different code path)** — BCIN-976 (`user_facing` with a different shape from BCIN-7289). Golden plan at `goldens/BCIN-976.md`.
-
-The canonical phase matrix now covers 2 tickets × 7 phases = 14 cases. Both are registered in `cases.json` and `lib/phaseMatrix.mjs`. Use `bash scripts/generate-fixture.sh <KEY>` to add more.
-
----
-
-## qa-plan-v2 dashboard — replace inline onclick with addEventListener
-
-**Status:** ✅ COMPLETED (2026-04-19)
-
-**What:** `dashboard.mjs:42` builds cell onclick attributes by interpolating `escapeHtml(caseId)` and `escapeHtml(phaseId)` inside a JavaScript string literal. The browser decodes HTML entities before the onclick JS parses, so a single-quote in the interpolated value would close the JS string. Current inputs are controlled (JIRA keys like `BCIN-7289`, phase IDs like `phase4a`) so real-world risk is nil, but a defensive refactor to `data-case`/`data-phase` attributes with a delegated event listener removes the latent coupling and would also make the dashboard safer against future fixtures with unusual IDs.
-
-**Why:** Flagged during pre-landing review on `claude/pedantic-carson-c7faa9`. Not shipped with the initial PR to keep scope minimal.
-
-**Priority:** P3
-
----
-
-## qa-plan-orchestrator advisory gate
-
-**Status:** ✅ COMPLETED (2026-04-19) 
-**Implementation:** Added `bypass-review | <reviewer-id> | <reason>` terminal status with audit logging to `run.bypass_audit_log[]`
-
-**What:** Add an escape hatch for cases where an advisory finding is genuinely inapplicable and `accepted-risk` is not expressive enough (e.g., AI hallucination flags on scope-correct content). Without a bypass, an advisory finding that can't be dismissed blocks all `accept` verdicts.
-
-**Why:** Flagged by both CEO and DX reviewers during autoplan review on `claude/stoic-raman`. Current mitigation: use `accepted-risk` status with a reason. Bypass mechanism would allow per-run override with an explicit justification trail.
-
-**Priority:** P2
 
 ---
 
@@ -436,9 +351,6 @@ The canonical phase matrix now covers 2 tickets × 7 phases = 14 cases. Both are
 
 ### QPO fixture corpus expansion
 
-**Status:** ✅ COMPLETED (v0.10.1.0 — 2026-04-24)
-
-**What:** The canonical phase matrix now covers 2 real-ticket fixtures — BCFR-3801 (`non_user_facing`) and BCIN-976 (`user_facing`) — in addition to BCIN-7289. 14 phase cases total. Golden plans committed to `goldens/`. Unlocks Gap #4 blocking upgrade and journey-type vocabulary tightening (see TODOs above).
 
 ### Prompt-rule stickiness instrumentation
 
@@ -796,22 +708,6 @@ These read clauses from `qa-object-creator.agent.md` that appear to have diverge
 
 ## Completed
 
-### qa-plan-v2 eval benchmark simplified
-
-**What:** Removed deprecated phase6 guardrails (`xmind_hierarchy`, `executable_steps`, `final_layering`, `e2e_minimum`), added `DEFAULT_ALIASES` to coverageMatch for canonical heading normalization, loaded `label_map.json` from `expectedDir` in coverage_match guardrails, exported `getEvaluator` from `perPhase/index.mjs`, removed `hydrateExpectedArtifacts` from adapter, simplified phase6 evaluator to one structural validator + observability quantitative, deleted retired benchmark files and fixtures.
-
-**Completed:** v0.11.1.0 (2026-04-24)
-
-### Fix pre-existing broken test suites
-
-**What:** Four test files failed with errors unrelated to android-jobs-analyze:
-- `bin/qa-skills-update-check.test.mjs` — TC-01 and TC-04 silently exited 0 due to 1-hour throttle cache
-- `skills/defects-analysis/scripts/test/orchestrate.integration.test.mjs` — fixed in an earlier PR
-- `skills/fix-script-failure/scripts/test/iteration-loop.test.mjs` — fixed in an earlier PR
-- `skills/qa-plan-orchestrator/scripts/lib/runPhase.test.mjs` — missing `../test/runPhase.mjs` proxy module
-
-**Done in:** `claude/stoic-raman` — isolated `QA_SKILLS_HOME` per test invocation; created `runPhase.mjs` + proxy module
-**Completed:** v0.7.9 (2026-04-08)
 
 ## qa-browser-test Phase 1 parallel-safety contracts (Plan B) — DONE (v0.15.15.0)
 

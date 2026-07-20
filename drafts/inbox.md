@@ -445,3 +445,29 @@ _Bug found with this oracle:_ the "Advanced Sort Test Dashboard" page
 `attr and metric in row - bottom` (`W3DF092BFD4884D7A8C0B792107EBD704--K46`) is **mis-authored** — it
 duplicates `row - top` (`rows: Metrics > Year`) instead of `Year > Metrics`, so metric-position-rows
 `bottom` has no fixture. Distinct vizKeys + byte-identical 6-row render proved it wasn't lane residue.
+
+## Snapshot-subscription QA scope: cross-surface round trips are mandatory (operator, 2026-07-20)
+
+Fed during the BCIN-8194 plan hand-edit. Draft for review — not yet promoted.
+
+- **Subscription features are consumption-mode, all-content-type.** For subscription
+  work the `Applies to:` spread should be Report + Document + Dashboard at
+  `consumption` — not `authoring`. Creating a subscription happens in an editor but
+  is still a consumption-surface activity; the plan generator defaulted 47 of 102
+  lines to `/authoring`, which the operator rejected wholesale.
+- **A snapshot subscription must be round-tripped across surfaces, both directions.**
+  Read-parity on the far surface is NOT sufficient coverage. Required legs:
+  create in Library with email notification disabled → verify + trigger in BI Web
+  (for report, document AND dashboard); and create in BI Web → verify, edit and
+  trigger in Library. The risk being covered is a surface silently discarding the
+  notification-suppression setting, or forking the record into two copies.
+- **Workstation's Subscriptions list is in scope even when no design evidence names
+  it.** The spine's platform matrix is built from recorded change surfaces, so
+  Workstation gets no coordinate and the generator writes it off as "not applicable".
+  Operator overrides this: the Workstation Subscriptions list must be checked for any
+  subscription-type change. Expected results derive from consistency with Library,
+  since no contract exists for that surface.
+- **Performance is out of scope for subscription features** absent a stated latency
+  target; the generator's template-driven "Performance / Resilience" section is noise.
+  Keep connection-interruption/recovery scenarios — they belong under Error Handling,
+  not Performance.
