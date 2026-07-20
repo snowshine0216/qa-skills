@@ -13,7 +13,10 @@ import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from './unitContainer.mjs'
-import { screenshotBlock, transientErrorsBlock } from './unitPromptBlocks.mjs'
+import {
+  screenshotBlock, transientErrorsBlock, executionInstructionsBlock,
+  findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock,
+} from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
@@ -236,176 +239,94 @@ ${tableRows.join('\n')}
 `
 }
 
-// Pure: build the subagent prompt for one scenario
-export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], generation = 1 } = opts
-  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
-    throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
-  }
-  const preamble = buildPreamble({ runDir: strategyTestRunDir })
-
-  // Task 10 (Gap A): a v2 scenario (parseTestProgress's v2 branch) never sets `.steps` —
-  // only `.setup_steps`/`.checks` (the v1 branch never sets `.checks`). This is the same
-  // discriminator runStage.mjs's runExecution now uses for the executable filter.
-  const isV2Scenario = Array.isArray(scenario.checks)
-
-  const steps = envInfo?.envs
-    ? (scenario.steps || []).map(step => resolveStepSlots(step, envInfo.envs))
-    : (scenario.steps || [])
-
-  const lessonsSection = lessonsText
-    ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n`
-    : ''
-
-  const envPool = formatExecutorEnvPool(envInfo)
-  const envBlock = envInfo?.envs
-    ? `${envPool}\n`
-    : `## Environment
+// Pure: the Environment block — the multi-env pool table when `envInfo.envs` is set,
+// otherwise the flat single-env triple.
+function renderEnvBlock(envInfo) {
+  if (envInfo?.envs) return `${formatExecutorEnvPool(envInfo)}\n`
+  return `## Environment
 - URL: ${envInfo?.url || ''}
 - User: ${envInfo?.user || ''}
 - Project: ${envInfo?.project || ''}
 
 `
+}
 
-  const probesSection = c3Enabled
-    ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`
-    : ''
+// Pure: the opt-in executor probe sections, concatenated in their fixed order. Each is
+// empty unless its own flag (and, for persistence, the scenario itself) asks for it.
+function renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants }) {
+  const probes = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n` : ''
+  const persistence = (persistenceProbeEnabled && scenarioPersists(scenario))
+    ? `\n${renderPersistenceProbeBlock()}\n` : ''
+  const invariants = boundInvariants.length > 0
+    ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n` : ''
+  return `${probes}${persistence}${invariants}`
+}
 
-  const persistenceSection = (persistenceProbeEnabled && scenarioPersists(scenario))
-    ? `\n${renderPersistenceProbeBlock()}\n`
-    : ''
+// Pure: the scenario heading plus its body. Task 10 (Gap A): a v2 scenario
+// (parseTestProgress's v2 branch) never sets `.steps` — only `.setup_steps`/`.checks`
+// (the v1 branch never sets `.checks`) — the same discriminator runStage.mjs's
+// runExecution uses for the executable filter.
+function renderScenarioSection(scenario, envInfo, outputDir, generation) {
+  const isV2 = Array.isArray(scenario.checks)
+  const depth = isV2 ? (scenario.coverage_depth || 'unspecified') : scenario.priority
+  const steps = envInfo?.envs
+    ? (scenario.steps || []).map((step) => resolveStepSlots(step, envInfo.envs))
+    : (scenario.steps || [])
+  const body = isV2
+    ? formatV2ChecksSection(scenario, outputDir, generation)
+    : `### Steps\n${formatSteps(steps)}`
+  return `## Scenario: ${scenario.id} — ${scenario.title} (${depth})
 
-  const invariantSection = boundInvariants.length > 0
-    ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n`
-    : ''
+${body}`
+}
+
+// Pure: build the subagent prompt for one scenario.
+//
+// #374 I7: the body was 173 lines against the plan's <=50-line bar. The four static /
+// near-static sections (execution protocol, findings capture, stale-correction protocol,
+// output contract) moved to unitPromptBlocks.mjs alongside transientErrorsBlock and
+// screenshotBlock, which is where prompt blocks already belonged; the env / probe /
+// scenario-body assembly moved to the three helpers above. The rendered text is
+// byte-identical — this function is now assembly, not authorship.
+export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
+  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [] } = opts
+  // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
+  // on `undefined`, so at `generation: null` this taught ids like `<id>:local:null:1` while
+  // the manifest it was dispatched with said `1` — the prompt and the container disagreeing
+  // about which attempt the executor is in.
+  const generation = opts.generation ?? 1
+  if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
+    throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
+  }
+  const lessonsSection = lessonsText ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n` : ''
+  const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir }
 
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
-${preamble}
+${buildPreamble({ runDir: strategyTestRunDir })}
 
-${envBlock}${buildSessionBootstrapBlock({ headless })}
+${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless })}
 ## Browser environment
 
 ${buildPlaywrightSkillRef(envInfo, headless)}
 
-## Scenario: ${scenario.id} — ${scenario.title} (${isV2Scenario ? (scenario.coverage_depth || 'unspecified') : scenario.priority})
-
-${isV2Scenario ? formatV2ChecksSection(scenario, outputDir, generation) : `### Steps\n${formatSteps(steps)}`}
+${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${probesSection}${persistenceSection}${invariantSection}${transientErrorsBlock()}
+${renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants })}${transientErrorsBlock()}
 
-## Instructions
+${executionInstructionsBlock()}
 
-For each step:
-1. Execute the browser action using the playwright-cli skill.
-2. Verify the expected result (snapshot, text check, screenshot).
-3. If step succeeds: record PASS, move to next step.
-4. If step fails:
-   a. Take a screenshot of the current state.
-   b. Try up to 2 recovery attempts (different selectors, wait longer, etc.).
-   c. If recovered: record PASS and capture a finding (see below) describing the recovery.
-   d. If not recovered: record FAIL or BLOCKED.
-5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED.
-6. If a step is blocking=false and fails: record FAIL for that step and continue.
+${findingsCaptureBlock(findingsArgs)}
 
-## Findings (per discovery)
+${staleCorrectionBlock(findingsArgs)}
 
-When you discover something durable — an obfuscated selector, a workflow trap, a useful private API, a stable ID — capture it inline via Bash:
-
-\`\`\`bash
-cat > /tmp/finding.json <<'JSON'
-{
-  "unit_id": "${scenario.id}",
-  "finding_id": "${scenario.id}:local:${generation}:1",
-  "captured_at": "<ISO 8601 timestamp>",
-  "type": "selector | workflow | api | trap",
-  "surface": "library | webstation | bi-web",
-  "proposed_destination": "domain-skills/<surface>/<topic>.md",
-  "evidence": "what you saw / how you verified",
-  "finding": "one-line summary",
-  "snippet": "exact selector or code that worked",
-  "why": "why this matters for future runs"
-}
-JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
-\`\`\`
-
-One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
-
-Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
-(\`${scenario.id}:local:${generation}:1\`, \`${scenario.id}:local:${generation}:2\`, …). The
-capture command does not hand an id back, so this is the only way you can refer to one of
-your own earlier findings later in the run. Keep the \`${generation}\` segment exactly as
-shown — it is this attempt's generation, and it is what keeps your ids distinct from those
-a previous attempt at this same scenario already wrote to the shared findings store.
-Never reuse a number — two findings sharing an id become ambiguous and BOTH are dropped.
-
-### Correcting an earlier finding of yours
-
-If something you observe LATER contradicts a finding you captured EARLIER in this run, do
-not just capture a new finding — the earlier, now-false claim would still be promoted into
-durable knowledge. Capture a \`stale\` correction that names the earlier finding_id:
-
-\`\`\`bash
-cat > /tmp/finding.json <<'JSON'
-{
-  "unit_id": "${scenario.id}",
-  "finding_id": "${scenario.id}:local:${generation}:<next number>",
-  "captured_at": "<ISO 8601 timestamp>",
-  "type": "stale",
-  "supersedes_finding_id": "${scenario.id}:local:${generation}:<the earlier number you are invalidating>",
-  "surface": "library | webstation | bi-web",
-  "proposed_destination": "domain-skills/<surface>/<topic>.md",
-  "evidence": "current contradictory observation",
-  "finding": "why the earlier claim is no longer true",
-  "snippet": "command or selector that shows the contradiction"
-}
-JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
-\`\`\`
-
-Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned
-to ONE finding captured EARLIER in this run. Do not describe the earlier finding in prose
-and do not invent an id — an unnamed, unknown, or later id makes the correction
-review-only, and the false claim is then promoted anyway. Nothing is ever suppressed by
-matching wording, so naming the id correctly is the whole mechanism.
-A \`stale\` record is a control record: it is never itself written into a durable doc.
-
-## Output
-
-Write your results as:
-1. A status for each step: PASS, FAIL, or BLOCKED.
-2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
-3. Screenshots saved to the screenshots directory${outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : ''}.
-${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
-Output a JSON summary:
-
-Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
-${ERROR_CODES.map(c => `  - \`${c}\``).join('\n')}
-
-Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
-
-\`\`\`json
-{
-  "scenario_id": "${scenario.id}",
-  "status": "pass|fail|blocked",
-  "steps_total": <number>,
-  "steps_pass": <number>,
-  "knowledge_required": "what you needed to know",
-  "observations": ["observation 1"],
-  "errors": [
-    {
-      "component": "step-3",
-      "code": "OPERATION_ABSENT",
-      "detail": "Move To menu absent on grouped visualization",
-      "message": "The Move To option was not present in the right-click context menu when a grouped viz was selected.",
-      "screenshot": "scenarios/${scenario.id}/screenshots/047-step3-fail.png",
-      "captured_at": "<ISO-8601>"
-    }
-  ]
-}
-\`\`\`
+${scenarioOutputBlock({
+    scenarioId: scenario.id,
+    outputDir,
+    errorCodes: ERROR_CODES,
+    screenshotDirNote: outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : '',
+  })}
 
 ${screenshotBlock()}
 `
@@ -450,9 +371,15 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
         },
         // The dispatch generation this request represents. #374: the orchestrator reads it
         // back as `mark-scenario-dispatched --attempt <request.generation>`, which is what
-        // actually charges the retry budget. This is the SINGLE place the serial default is
-        // applied — callers must not re-default it downstream or a missing value gets
-        // masked twice with no single authority for the attempt number.
+        // actually charges the retry budget.
+        //
+        // M2: this used to claim it was the SINGLE place the serial default is applied.
+        // That was false — buildScenarioPrompt defaults too, because the prompt has to
+        // teach the executor the generation segment of its own finding_ids. Two sites are
+        // unavoidable; what matters is that they agree, so BOTH use `?? 1` and a test
+        // (scenarioRunnerGenerationDefault.test.mjs) pins them together. The earlier
+        // destructuring default in the prompt fired only on `undefined`, so at `null` the
+        // prompt taught `<id>:local:null:1` while this said 1.
         generation: gen,
       },
     ],
