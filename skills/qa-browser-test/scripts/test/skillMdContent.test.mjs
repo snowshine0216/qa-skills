@@ -27,3 +27,56 @@ describe('SKILL.md (per-unit rework)', () => {
     expect(md).toMatch(/2026-05-04.*per-unit rework/i)
   })
 })
+
+// I2: the parallel lane must mark dispatch BEFORE/AT spawn, matching the serial contract.
+//
+// Why this is a correctness bug, not a style nit: `mark-scenario-dispatched` is what
+// writes the `scenario_start` retry event. `generationFor` (runStage.mjs) computes the
+// next generation as `attemptCount(id) + 1` from those events. A unit that HANGS never
+// returns, so a mark placed on the return path never runs — attemptCount stays 0 and the
+// "fresh generation" the timeout path redispatches into is the SAME generation. That
+// defeats the attempts/<gen>/ fencing (both attempts write one container) and mints
+// duplicate finding_ids, which Task 5's duplicate_target rule then resolves by
+// suppressing BOTH copies AND the unrelated valid attempt-1 claim.
+describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn', () => {
+  const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+  const parallelSection = md.slice(
+    md.indexOf('### Stage 6 Parallel Dispatch'),
+    md.indexOf('### Stage 6 Preflight Warm-Up'),
+  )
+
+  it('has a parallel-dispatch section to check', () => {
+    expect(parallelSection.length).toBeGreaterThan(500)
+  })
+
+  it('marks dispatch in the spawn step, not the commit-on-return step', () => {
+    const spawnStep = parallelSection.slice(
+      parallelSection.indexOf('3. **Book the attempt'),
+      parallelSection.indexOf('4. **'),
+    )
+    const commitStep = parallelSection.slice(
+      parallelSection.indexOf('4. **'),
+      parallelSection.indexOf('5. **'),
+    )
+    expect(spawnStep).toMatch(/mark-scenario-dispatched/)
+    expect(commitStep).not.toMatch(/mark-scenario-dispatched/)
+  })
+
+  it('orders mark-scenario-dispatched before write-meta in the parallel lane', () => {
+    expect(parallelSection.indexOf('mark-scenario-dispatched'))
+      .toBeLessThan(parallelSection.indexOf('write-meta'))
+  })
+
+  // Without the rationale on the page the next editor reads step 3/step 4 as an
+  // arbitrary ordering and moves it back. Bind the test to the causal chain itself.
+  it('says WHY the mark precedes the spawn, so the order is not re-sorted as cosmetic', () => {
+    const spawnStep = parallelSection.slice(
+      parallelSection.indexOf('3. **Book the attempt'),
+      parallelSection.indexOf('4. **'),
+    )
+    expect(spawnStep).toMatch(/never returns/i)
+    expect(spawnStep).toMatch(/attemptCount/)
+    expect(spawnStep).toMatch(/same.{0,20}generation/i)
+    expect(spawnStep).toMatch(/duplicate_target/)
+  })
+})
