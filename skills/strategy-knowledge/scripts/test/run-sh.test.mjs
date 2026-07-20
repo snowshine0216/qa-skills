@@ -5,8 +5,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { hermeticEnv } from './testHelpers.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_DIR = join(__dirname, '..')
@@ -27,15 +28,15 @@ afterAll(() => rmSync(TEST_HOME, { recursive: true, force: true }))
 // sequence, so the child-process budget must sum to less than the 30s vitest
 // test budget or the test cannot survive its own worst case. 10s x 2 = 20s.
 // Guarded by lib/tests/spawn-timeout-budget.test.mjs.
+// M3 (#374): env building moved to hermeticEnv, which applies HOME LAST. The inline
+// version spread caller overrides after HOME, so `run(args, { HOME })` silently defeated
+// the isolation. Guarded by hermeticEnv.test.mjs.
 function run(args, env = {}) {
-  const childEnv = { ...process.env, HOME: TEST_HOME, ...env }
-  // Vitest sets npm_config_prefix which conflicts with nvm inside run.sh
-  delete childEnv.npm_config_prefix
   return spawnSync('bash', [RUN_SH, ...args], {
     cwd: SCRIPT_DIR,
     encoding: 'utf-8',
     timeout: 10_000,
-    env: childEnv,
+    env: hermeticEnv(process.env, TEST_HOME, env),
   })
 }
 

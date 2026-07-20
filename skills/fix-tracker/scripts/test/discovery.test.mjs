@@ -218,3 +218,43 @@ describe('parseDockerTag falls through when METRICS_DOCKER parses to non-array J
     expect(parseDockerTag(JSON.stringify(b))).toBe('m2021-11.6.0700.08888')
   })
 })
+
+// M4 (#374): the scoped-regex fallback matched candidate objects with `\{[^{}]*\}`, which
+// cannot span a NESTED object. A METRICS_DOCKER value too polluted to JSON.parse whose
+// web-dossier entry carries any nested field therefore matched nothing and returned null.
+// It degraded safely (never a wrong tag), so this is robustness only — but the fix costs
+// a balanced-brace scan and does not weaken the repository scoping, which is the property
+// that matters: the tag must come from an object that itself names web-dossier.
+describe('parseDockerTag scoped-regex fallback handles nested objects (M4)', () => {
+  const polluted = (arrayText) => JSON.stringify({
+    number: 27001, result: 'SUCCESS', description: null,
+    actions: [{
+      _class: 'hudson.model.ParametersAction',
+      parameters: [{ name: 'METRICS_DOCKER', value: `noise {{ not json ${arrayText} trailing garbage }` }],
+    }],
+  })
+
+  it('finds the tag when the web-dossier entry contains a nested object', () => {
+    const value = '[{"DOCKER_BUILD_REPOSITORY":"web-dossier-cgr","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01500-cgr"},'
+      + '{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_META":{"arch":"x86","layers":{"base":"ubi9"}},'
+      + '"DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01500"}]'
+    expect(parseDockerTag(polluted(value))).toBe('m2021-.-11.6.0700.01500')
+  })
+
+  it('still refuses to take a tag from a NON-web-dossier object that has a nested field', () => {
+    const value = '[{"DOCKER_BUILD_REPOSITORY":"web-dossier-arm64","DOCKER_BUILD_META":{"arch":"arm64"},'
+      + '"DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01500-arm64"}]'
+    expect(parseDockerTag(polluted(value))).toBeNull()
+  })
+
+  it('does not leak a tag across object boundaries when web-dossier has no tag of its own', () => {
+    const value = '[{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_META":{"arch":"x86"}},'
+      + '{"DOCKER_BUILD_REPOSITORY":"web-dossier-cgr","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01500-cgr"}]'
+    expect(parseDockerTag(polluted(value))).toBeNull()
+  })
+
+  it('still works for the flat (non-nested) polluted shape', () => {
+    const value = '[{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"m2021-.-11.6.0700.01501"}]'
+    expect(parseDockerTag(polluted(value))).toBe('m2021-.-11.6.0700.01501')
+  })
+})
