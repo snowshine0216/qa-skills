@@ -150,8 +150,9 @@ dispatching `qa-dep-classifier`, Phase 7 resolves an `env-id` (`resolveEnvId` in
 `objectsManifestEmitter.mjs`): an explicit `QA_ENV_ID` wins, otherwise the host label of
 `QA_BI_DEFAULT_URL`/`QA_LIBRARY_DEFAULT_URL`. With an env-id resolved, `resolveInventoryMatches`
 searches the [`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) store at
-`environments/<env-id>/inventory.json` for **any existing object that could satisfy a planned
-fixture** — not only objects already tagged with this feature. It merges two candidate groups,
+`environments/<env-id>/inventory/` (the v2 shard store, read through the skill's locked
+repository — never by opening the shard files directly) for **any existing object that could
+satisfy a planned fixture** — not only objects already tagged with this feature. It merges two candidate groups,
 feature-first:
 
 1. objects tagged with this feature (`{ feature: <ISSUE_KEY> }`), and

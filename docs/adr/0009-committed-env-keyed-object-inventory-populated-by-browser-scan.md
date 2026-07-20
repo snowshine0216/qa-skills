@@ -1,5 +1,13 @@
 # Committed, env-keyed object inventory populated by browser scan
 
+> **Status:** accepted 2026-06-22, amended 2026-07-20. The sections below record the **original v1
+> decision as written** — including its single-file `environments/<env-id>/inventory.json` store,
+> which is **no longer the current contract**. For the store layout in force today, read the
+> [2026-07-20 amendment](#amendment-2026-07-20--v2-sharded-store) at the end of this document. The
+> v1 text is kept verbatim as historical record.
+
+## Original decision (2026-06-22)
+
 The `strategy-object-inventory` skill owns a per-environment inventory of reusable testable
 MicroStrategy objects (reports, dashboards, prompts, users, …) stored as a **committed, in-repo
 JSON file** at repo-root `environments/<env-id>/inventory.json` (parallel to `knowledge/`), where
@@ -48,3 +56,59 @@ out deliberately. In v1 the live browser walk is an interface stub guarded by
   file; a holder-pid-liveness hardening for NFS-hosted stores is a noted follow-up.
 
 Full design and the locked decision table: `docs/2026-06-22-strategy-object-inventory/items/001-spec.md`.
+
+## Amendment (2026-07-20) — v2 sharded store
+
+The single-file store above is **superseded**. The inventory for an environment is now a committed
+**directory** at repo-root `environments/<env-id>/inventory/`. Everything the original decision said
+about *why* the store is committed in-repo, keyed by `env-id`, populated by browser scan, merged on
+`(folder_path, name)`, and never auto-deleting still holds — only the on-disk shape and the access
+rules change. The v1 file grew past the point where a single JSON blob was reviewable in a PR or
+mergeable without whole-file conflicts; sharding by object type localizes both.
+
+**Five categories plus metadata.** The active layout is exactly six files, no more and no fewer:
+`metadata.json`, and one shard per category — `report.json`, `dashboard.json`, `document.json`,
+`user.json`, and `others.json`. The first four are the object types QA reasons about by name; every
+other type (prompts, personal views, filters, …) lands in `others.json`. The category set is closed,
+so a read validates the directory listing exactly: a missing required file and an unexpected extra
+one both throw. Dot-prefixed entries are the one carve-out — they are the recovery and staging
+siblings this design itself creates, and are skipped by name. `metadata.json` holds
+`schema_version`, `env`, `scan_roots`, `last_scanned_at`, `total_objects`, and a per-shard
+`{ file, count, sha256 }` digest that each read verifies, so a hand-edited or half-written shard
+fails loudly instead of quietly shrinking the inventory.
+
+**Ordered envelopes preserve the aggregate order.** Sharding by type would otherwise destroy the
+single order consumers already depend on for deterministic, stable query output. Each shard entry is
+therefore an envelope `{ position, object }`, where `position` is the object's index in the one
+aggregate list. Reassembly concatenates the shards, sorts by `position`, and requires the result to
+be contiguous and unique from zero — so the round trip is exact, and any gap or duplicate is a
+validation error rather than a silently reordered inventory.
+
+**A repository boundary is the only production access.** `scripts/lib/inventoryRepository.mjs`
+(`readInventory` / `updateInventory` / `initializeInventory`) is the sole production entry point.
+No caller reads or writes shard files directly, and none composes its own lock. This is what makes
+the remaining guarantees enforceable in one place instead of at every call site.
+
+**Locked swap with crash recovery.** Every repository operation takes the per-environment lock and
+runs recovery *before* it reads. Writes stage a complete snapshot in a sibling staging directory,
+validate it, then promote by directory swap: the live directory is renamed to `.inventory-rollback`,
+staging is renamed into place, the result is re-validated, and only then is the rollback removed. A
+crash at any point leaves a state the next locked access resolves deterministically — a valid active
+directory wins; otherwise a valid rollback is restored; an unrecoverable pair throws rather than
+returning a partial inventory. Abandoned staging directories are reaped under the same lock, and
+only names this repository generates are ever removed. The one deliberate exception to locking is
+the read fast path: an absent environment directory means no writer has ever run, so the seed is
+returned without taking the lock — which avoids creating a lock file (and the directory itself) as a
+side effect of a pure read. **Browser capture stays outside the lock**; only the final merge of
+captured results is locked, so a slow or hung browser walk cannot block every other consumer.
+
+**The v1 file is archived, audit-only.** `environments/tec-l-1183620/inventory.json` was migrated
+by a one-shot migrator and moved with `git mv` to
+`environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`, byte-identical
+(SHA-256 `670419e449770125a645f5ecb7e777144b31492b175848f03384d170efde9020`). It exists only so the
+migration can be audited and re-verified. **No runtime code path reads it, and there is no fallback
+to v1**: a missing v2 store yields the seed, never a v1 read — proven by tests asserting that a
+repository containing only an archive file, or only a root `inventory.json`, still reads as the
+seed. The archive is read only by the real-data regression test, and by the one-shot migrator when
+explicitly pointed at it with `--source`; the migrator's *default* source remains the historical v1
+location, which is what a not-yet-migrated environment would still have.

@@ -1,13 +1,13 @@
 ---
 name: strategy-object-inventory
-description: Owns a committed, env-keyed inventory of reusable test objects at environments/<env-id>/inventory.json. CLI verbs scan (browser walk via strategy-test) / query (pure read API with deterministic token-overlap ranking) / record (idempotent upsert) / sync-run (backfill created objects from a qa-browser-test run). Consumers query it so QA reuses existing objects instead of re-creating them.
+description: Owns a committed, env-keyed inventory of reusable test objects at environments/<env-id>/inventory/. CLI verbs scan (browser walk via strategy-test) / query (pure read API with deterministic token-overlap ranking) / record (idempotent upsert) / sync-run (backfill created objects from a qa-browser-test run). Consumers query it so QA reuses existing objects instead of re-creating them.
 version: 0.1.0
 command: bash skills/strategy-object-inventory/scripts/run.sh
 ---
 
 # strategy-object-inventory
 
-Single owner/writer of `environments/<env-id>/inventory.json`. `env-id` = first host
+Single owner/writer of `environments/<env-id>/inventory/`. `env-id` = first host
 label of the env URL (e.g. `tec-l-1183620`), overridable with `--env-id`.
 
 ## Verbs
@@ -21,10 +21,29 @@ label of the env URL (e.g. `tec-l-1183620`), overridable with `--env-id`.
 
 ## Store
 
-Repo-root `environments/<env-id>/inventory.json` (committed, diffable). Merge key
-`(folder_path, name)` case-insensitive. v1 adds/updates only — never auto-deletes;
+Repo-root `environments/<env-id>/inventory/` (committed, diffable) — a v2 shard directory of
+exactly six files: `metadata.json` plus one shard per category (`report.json`, `dashboard.json`,
+`document.json`, `user.json`, `others.json`). Each shard holds `{ position, object }` entries;
+`position` is the object's index in the single aggregate order, so reassembly is exact and
+order-preserving regardless of how objects distribute across categories. `metadata.json` carries
+`schema_version`, `env`, `scan_roots`, `last_scanned_at`, `total_objects`, and a per-shard
+`{ file, count, sha256 }` digest that every read verifies.
+
+All production reads and writes go through the repository boundary
+(`scripts/lib/inventoryRepository.mjs`: `readInventory` / `updateInventory` /
+`initializeInventory`), which holds the per-environment lock and runs crash recovery before it
+reads. Writes stage a full snapshot in a sibling directory and promote it by directory swap, so an
+interrupted write is recovered from `.inventory-rollback` on the next locked access. Never read or
+write the shard files directly. Browser capture runs **outside** the lock; only the final merge is
+locked.
+
+Merge key `(folder_path, name)` case-insensitive. Adds/updates only — never auto-deletes;
 `source:"created"` rows are never clobbered by a scan. `last_seen_at` is recorded so an
 opt-in `--prune` can come later.
+
+The superseded v1 monolithic file is retained for audit only at
+`environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`. No runtime code path
+reads it; there is no fallback to v1.
 
 ## Consumers
 

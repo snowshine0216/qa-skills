@@ -1,9 +1,11 @@
 // Real end-to-end guard: the committed v2 shard store for tec-l-1183620 must be an exact
-// migration of the committed v1 monolithic inventory.json (still present pending a later
-// archive task). This never mocks the store — it reads both real committed files directly.
-import { describe, it, expect } from 'vitest'
+// migration of the v1 monolithic inventory, now retained audit-only under `archive/`.
+// This never mocks the store — it reads both real committed files directly, and takes v1
+// from its explicit archive path because no runtime code path resolves v1 any more.
+import { afterAll, describe, it, expect } from 'vitest'
 import { execSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { readInventory } from '../lib/inventoryRepository.mjs'
@@ -13,10 +15,48 @@ import { queryCore } from '../lib/queryCore.mjs'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
 const ENV_ID = 'tec-l-1183620'
+const ARCHIVE_FILE = 'inventory-v1-monolithic-2026-07-20.json'
+const ARCHIVE_V1_PATH = join(REPO_ROOT, 'environments', ENV_ID, 'archive', ARCHIVE_FILE)
+
+const V1_FIXTURE = Object.freeze({
+  env: { id: ENV_ID },
+  scan_roots: ['Shared Reports'],
+  last_scanned_at: '2026-07-20T00:00:00Z',
+  objects: [{ name: 'Legacy monolithic row', object_type: 'report' }],
+})
+
+const tempRoots = []
+
+const tempEnvironment = () => {
+  const root = mkdtempSync(join(tmpdir(), 'inventory-archive-isolation-'))
+  tempRoots.push(root)
+  const envDir = join(root, 'environments', ENV_ID)
+  mkdirSync(envDir, { recursive: true })
+  return { root, envDir }
+}
+
+afterAll(() => tempRoots.forEach((root) => rmSync(root, { recursive: true, force: true })))
+
+describe('archive isolation', () => {
+  it('ignores an archived v1 file and returns the seed', async () => {
+    const { root, envDir } = tempEnvironment()
+    mkdirSync(join(envDir, 'archive'))
+    writeFileSync(join(envDir, 'archive', ARCHIVE_FILE), `${JSON.stringify(V1_FIXTURE, null, 2)}\n`, 'utf8')
+    const seed = emptyInventory({ id: ENV_ID })
+    expect(await readInventory(root, ENV_ID, seed)).toEqual(seed)
+  })
+
+  it('ignores a root v1 inventory.json and returns the seed', async () => {
+    const { root, envDir } = tempEnvironment()
+    writeFileSync(join(envDir, 'inventory.json'), `${JSON.stringify(V1_FIXTURE, null, 2)}\n`, 'utf8')
+    const seed = emptyInventory({ id: ENV_ID })
+    expect(await readInventory(root, ENV_ID, seed)).toEqual(seed)
+  })
+})
 
 describe('real inventory regression (tec-l-1183620)', () => {
   it('preserves aggregate and limited queries exactly', async () => {
-    const v1 = JSON.parse(readFileSync(join(REPO_ROOT, 'environments', ENV_ID, 'inventory.json'), 'utf8'))
+    const v1 = JSON.parse(readFileSync(ARCHIVE_V1_PATH, 'utf8'))
     const v2 = await readInventory(REPO_ROOT, ENV_ID, emptyInventory({ id: ENV_ID }))
     expect(v2).toEqual(v1)
     for (const feature of ['BCIN-8324', 'BCIN-8337', 'BCED-4945']) {

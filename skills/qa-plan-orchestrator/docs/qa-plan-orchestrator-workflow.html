@@ -543,7 +543,7 @@
       <!-- Object inventory store (read by qa-dep-classifier in P7) -->
       <rect x="1040" y="1676" width="390" height="46" rx="6" fill="#0f172a"/>
       <rect x="1040" y="1676" width="390" height="46" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-      <text x="1235" y="1692" fill="white" font-size="10" font-weight="600" text-anchor="middle">environments/&lt;env-id&gt;/inventory.json</text>
+      <text x="1235" y="1692" fill="white" font-size="10" font-weight="600" text-anchor="middle">environments/&lt;env-id&gt;/inventory/</text>
       <text x="1235" y="1705" fill="#94a3b8" font-size="9" text-anchor="middle">strategy-object-inventory · reusable test objects</text>
       <text x="1235" y="1717" fill="#94a3b8" font-size="8" text-anchor="middle">feature-tagged + plan-keyword matches across the env</text>
 
@@ -608,7 +608,7 @@
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
         <li>• <strong>qa-refine-diff</strong> — <code>--refine</code> verb; diffs hand-edited <code>qa_plan_final.md</code> vs new evidence → <code>refine_dispositions.json</code> (add · merge-into · supersede · no-change)</li>
         <li>• <strong>qa-dep-classifier</strong> — P7; emits objects_to_create.json from Pre-Requisites. <strong>When an environment is given</strong> (<code>QA_ENV_ID</code> or env URL), P7 first searches <code>environments/&lt;env-id&gt;</code> for any reusable object and seeds matches → reused ones get <code>created:true, reused_from_inventory:true</code></li>
-        <li>• <strong>strategy-object-inventory</strong> — owns <code>environments/&lt;env-id&gt;/inventory.json</code>; P7 best-effort searches it env-wide so the classifier reuses existing objects instead of re-creating them</li>
+        <li>• <strong>strategy-object-inventory</strong> — owns the v2 shard store <code>environments/&lt;env-id&gt;/inventory/</code>; P7 best-effort searches it env-wide via that skill's locked repository so the classifier reuses existing objects instead of re-creating them</li>
         <li>• <strong>qa-wiki-compiler</strong> — P0 (mergeable-draft LLM fuse) + P7 (compiles wiki article when pending)</li>
         <li>• <strong>improvement-suggester</strong> — post-run; ranks findings → suggestions.md</li>
       </ul>

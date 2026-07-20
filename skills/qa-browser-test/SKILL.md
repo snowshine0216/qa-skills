@@ -234,7 +234,8 @@ Outputs: `objects_audit_report.md` (kept/enriched/inferred tallies + scenario cr
 
 qa-browser-test both **reads** and **writes** the
 [`strategy-object-inventory`](../strategy-object-inventory/SKILL.md) — a per-environment store of
-reusable test objects at repo-root `environments/<env-id>/inventory.json`.
+reusable test objects at repo-root `environments/<env-id>/inventory/` (a v2 shard directory read
+and written only through that skill's locked repository).
 
 - **Read — Stage 2 (seed):** `buildStage2SeedAwarePrompt` best-effort **searches the whole env
   inventory** (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`) for any
