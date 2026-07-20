@@ -80,17 +80,23 @@ describe('root and skill-local Vitest alignment', () => {
   })
 
   // Retargeted from the Vitest 3 `maxThreads` key to Vitest 4's `maxWorkers`
-  // (#374 Task 2). The assertion is unchanged in strength and intent — both
-  // configs must declare the SAME worker cap, and non-vacuously — but the key
-  // it reads had to move with the pool migration: `maxThreads` only ever
-  // existed inside `poolOptions`, which the sibling policy tests below now
-  // forbid, so a `maxThreads` probe could not be satisfied and asserted
-  // non-null at the same time.
-  it('both configs cap workers identically', () => {
+  // (#374 Task 2). The assertion is unchanged in strength and intent — all
+  // three configs must declare the SAME worker cap, and non-vacuously — but
+  // the key it reads had to move with the pool migration: `maxThreads` only
+  // ever existed inside `poolOptions`, which the sibling policy tests below
+  // now forbid, so a `maxThreads` probe could not be satisfied and asserted
+  // non-null at the same time. Widened to include qa-plan-gap-miner (#374
+  // Task 2 follow-up): it also spawns subprocess-heavy tests and was the one
+  // config left uncapped, with no guard noticing.
+  it('root, orchestrator, and gap-miner configs cap workers identically', () => {
     const maxWorkersOf = (src) => src.match(/\bmaxWorkers:\s*(\d+)/)?.[1] ?? null
     const rootCap = maxWorkersOf(readText(join(REPO_ROOT, 'vitest.config.js')))
     const skillCap = maxWorkersOf(readText(join(SKILL_ROOT, 'vitest.config.js')))
+    const gapMinerCap = maxWorkersOf(
+      readText(join(REPO_ROOT, 'skills', 'qa-plan-gap-miner', 'vitest.config.js'))
+    )
     expect(skillCap).toBe(rootCap)
+    expect(gapMinerCap).toBe(rootCap)
     expect(rootCap).not.toBeNull()
   })
 
