@@ -64,6 +64,20 @@ export function extendResultWithChecks(v1Result, journal, manifest, unit) {
   }
 }
 
+// Pure: the check_ids (sorted) a caller must still account for — every REQUIRED check
+// whose final status is still `pending`. "Required" is the same non-conditional reading
+// statusAggregate.mjs and defaultStatusFor above already use: only a predeclared
+// `conditional` check may legitimately go un-journaled, so anything else that is still
+// pending at commit time is a coverage hole worth naming. Fail-closed on purpose — an
+// unknown/absent status_kind counts as required rather than being silently hidden.
+// Diagnostic input only: this decides nothing about a unit's status or exit code.
+export function pendingRequiredCheckIds(checkResults) {
+  return (checkResults || [])
+    .filter((r) => r?.status === 'pending' && r?.status_kind !== 'conditional')
+    .map((r) => r.check_id)
+    .sort()
+}
+
 // Pure: true ONLY when a prior PASS result's check/fixture/environment-build/execution-
 // contract fingerprints all match the check's current expected fingerprint. Any mismatch
 // (or a non-'pass' prior status) means the check must replay — no fuzzy matching, no

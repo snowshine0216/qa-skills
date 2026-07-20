@@ -1,7 +1,7 @@
 // Task 6 — the atomic mark-check commit boundary (commitCheck) + commitUnit's v2
 // check_results/fingerprint/coverage_depth extension to result.json, with v1
 // byte-preservation as the regression guard.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,6 +43,26 @@ function seedManifest(runDir) {
       { check_id: 'check-string', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'String', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
     ],
   }))
+}
+
+// Same shape as seedManifest, but the second check is predeclared CONDITIONAL —
+// omitting it is legitimate and must never be reported as a missing required check.
+function seedManifestWithConditional(runDir) {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+    coverage_contract_version: 2,
+    env_build_identity: { env: 'test-env', build: '11.6.0700' },
+    execution_units: [{ id: UNIT_ID, coverage_depth: 'master' }],
+    checks: [
+      { check_id: 'check-date', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+      { check_id: 'check-char', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Char', fixture_name: 'QA-MetricType-Report', coverage_depth: 'secondary', status_kind: 'conditional' },
+    ],
+  }))
+}
+
+// Only the pending-required diagnostic — commitUnit warns for unrelated reasons too
+// (error-code coercion, findings sync), and those must not pollute the assertion.
+function pendingWarnings(spy) {
+  return spy.mock.calls.filter((args) => String(args[0]).includes('required checks still pending'))
 }
 
 describe('commitCheck — atomic mark-check commit boundary', () => {
@@ -139,5 +159,112 @@ describe('commitUnit — v2 check_results extension (coexists with v1 aggregate 
       expect(result.steps_total).toBe(2)
       expect(result.steps_pass).toBe(2)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+})
+
+// P1 #374 4.1 — a commit that leaves required checks `pending` used to be completely
+// silent about WHICH ones, so the operator had nothing to act on. This is a diagnostic
+// only: it must never change the committed result status or the commit's success/failure.
+describe('commitUnit — names the required checks still pending at commit time', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('warns ONCE naming check-string when a required check was never journaled', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+
+      const warned = pendingWarnings(warn)
+      expect(warned).toHaveLength(1)
+      expect(warned[0][0]).toBe(`[atomicUnitCommit] required checks still pending for ${UNIT_ID}: check-string`)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('lists EVERY pending required check, comma-separated and sorted', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      // Nothing journaled at all — both required checks are still pending.
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+
+      const warned = pendingWarnings(warn)
+      expect(warned).toHaveLength(1)
+      expect(warned[0][0]).toBe(`[atomicUnitCommit] required checks still pending for ${UNIT_ID}: check-date, check-string`)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT warn when the only omitted check is predeclared CONDITIONAL', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifestWithConditional(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+
+      expect(pendingWarnings(warn)).toHaveLength(0)
+      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+      expect(result.check_results.find((c) => c.check_id === 'check-char').status).toBe('conditional')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT warn when every required check reached a terminal status', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-string', status: 'fail', attempt: 1, generation: 1, evidence: EVIDENCE })
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+
+      expect(pendingWarnings(warn)).toHaveLength(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT warn for a pure v1 run (no manifest, so no checks to be pending)', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+      expect(pendingWarnings(warn)).toHaveLength(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('is diagnostic ONLY — the warning changes neither the committed status nor the commit outcome', async () => {
+    const runDir = makeRunDir()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+
+      // Resolves (no new failure mode) even though a required check is still pending.
+      const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+      expect(meta.scenario_id).toBe(UNIT_ID)
+
+      expect(pendingWarnings(warn)).toHaveLength(1)
+      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+      expect(result.status).toBe('pass') // unchanged by the diagnostic
+      expect(result.check_results.find((c) => c.check_id === 'check-string').status).toBe('pending')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

@@ -672,11 +672,24 @@ export async function generateCoverageExecutionManifest(runDir) {
   if (!existsSync(qaPlanPath)) return null
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
-  if (!isCoverageContractV2(parsedPlan)) return null
-  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
-
   const manifestPath = join(runDir, 'coverage_execution_manifest.json')
   const existing = await readJson(manifestPath, null)
+
+  // ADR 0024 decision 1/12, extended (P1 #374): a v1 classification must be checked
+  // against what is already frozen on disk BEFORE returning. Returning null here while a
+  // v2 manifest exists silently downgrades the run to v1 — every coverage artifact
+  // derived from that manifest stays on disk and in use while no longer matching its
+  // source plan. Fail closed instead; only the operator may resolve the contradiction.
+  if (!isCoverageContractV2(parsedPlan)) {
+    if (existing?.coverage_contract_version === 2) {
+      throw new Error(
+        'coverage_execution_manifest: source plan downgraded from v2 to v1 while a frozen ' +
+        'v2 manifest exists; start a fresh run dir or explicitly regenerate the coverage artifacts'
+      )
+    }
+    return null
+  }
+  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
 
   const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
   if (!coverage.ok) {
@@ -1068,14 +1081,23 @@ async function handleReviewExhausted(state, opts, { reviewText, reviewResult, ma
     throw new Error(`review_exhausted: ${decision.reason}`)
   }
 
-  await unlink(resultPath).catch(() => {})
+  // Consume the operator's answer. ENOENT is the only benign outcome (already gone on a
+  // re-entry); a real failure — EACCES, EBUSY — must propagate. Swallowing it left the
+  // answer file on disk to be silently re-consumed on the next resume, with nothing
+  // reported anywhere (P1 #374).
+  await unlink(resultPath).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
 
   return decision.action === 'retry_batch'
     ? grantReviewExhaustionBatch(state, opts, priorResult)
     : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
 }
 
-async function runReview(state, opts) {
+// Exported for in-process regression coverage of the review loop's failure paths
+// (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
+// runObjectCreation stage handlers above. STAGE_HANDLERS remains the production caller.
+export async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
 

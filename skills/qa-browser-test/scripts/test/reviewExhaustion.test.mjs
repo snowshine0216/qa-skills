@@ -14,13 +14,30 @@
  *       (or a forged result file) asks for proceed-at-risk
  *   (d) a clean proceed-at-risk records an audited waiver with manifest_hash + review_hash
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+
+// Narrowest possible boundary mock for the 4.3 regression below: node:fs/promises is
+// passed through verbatim EXCEPT unlink of review_exhaustion_result.json, which reports
+// a non-ENOENT failure. Only the one in-process test imports runStage.mjs; every other
+// test here spawns a real subprocess, where this mock has no effect.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal()
+  const unlink = async (path, ...rest) => {
+    if (String(path).endsWith('review_exhaustion_result.json')) {
+      const err = new Error(`EBUSY: resource busy or locked, unlink '${path}'`)
+      err.code = 'EBUSY'
+      throw err
+    }
+    return actual.unlink(path, ...rest)
+  }
+  return { ...actual, default: { ...actual.default, unlink }, unlink }
+})
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
@@ -326,6 +343,66 @@ describe('review loop — proceed-at-risk records an audited waiver', () => {
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       expect(savedTask.stages.review.status).not.toBe('completed')
       expect(existsSync(join(runDir, 'review_waiver.json'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// P1 #374 4.3 — consuming review_exhaustion_result.json used to be
+// `await unlink(resultPath).catch(() => {})`, a blanket catch that swallowed EVERY
+// unlink failure, not just the benign "already gone" ENOENT. A real EACCES/EBUSY left
+// the operator's answer file on disk to be silently re-consumed on the next resume,
+// with nothing reported. Only ENOENT may be tolerated; anything else must propagate.
+//
+// Inducing a non-ENOENT unlink failure needs surgical precision: coarse mechanisms
+// (a read-only run dir) fail earlier, in reconcileFromDisk's unconditional task.json
+// write, and never reach the cleanup at all. So this one case runs IN-PROCESS with
+// node:fs/promises passed through untouched except for unlink of that exact filename —
+// the narrowest possible boundary mock. Every other test in this file stays a subprocess
+// test, where the mock does not apply.
+describe('review loop — a non-ENOENT result-cleanup failure is reported, not swallowed', () => {
+  it('rejects with the EBUSY unlink error instead of silently completing the waiver', async () => {
+    const { runReview } = await import('../lib/runStage.mjs')
+    const { loadState } = await import('../lib/workflowState.mjs')
+
+    const runDir = writeV2RunDir('REVIEW-EXH-09', {
+      iteration: 3,
+      skipConfirm: false,
+      reviewResultMd: FAIL_REVIEW_RESULT, // exact-match projection — gate is clean
+      exhaustionResult: { choice: 'proceed_at_risk', operator: 'harry' },
+    })
+    try {
+      const state = await loadState(runDir, { runId: 'REVIEW-EXH-09', qaPlanPath: '', envs: null })
+
+      await expect(runReview(state, { runDir })).rejects.toMatchObject({ code: 'EBUSY' })
+
+      // Fail closed: the operator's answer file is still on disk and the stage did NOT
+      // complete behind a cleanup failure it never reported.
+      expect(existsSync(join(runDir, 'review_exhaustion_result.json'))).toBe(true)
+      expect(existsSync(join(runDir, 'review_waiver.json'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('still tolerates ENOENT — an already-consumed result file does not break the waiver path', () => {
+    const runDir = writeV2RunDir('REVIEW-EXH-10', {
+      iteration: 3,
+      skipConfirm: false,
+      reviewResultMd: FAIL_REVIEW_RESULT,
+      exhaustionResult: { choice: 'proceed_at_risk', operator: 'harry' },
+    })
+    try {
+      const result = runReviewStage(runDir)
+      expect(result.status).toBe(0)
+      expect(existsSync(join(runDir, 'review_exhaustion_result.json'))).toBe(false)
+
+      // Re-running with the file already gone must not surface an ENOENT — the stage
+      // simply re-reads its now-completed state.
+      const second = runReviewStage(runDir)
+      expect(second.status).toBe(0)
+      expect((second.stderr?.toString() || '')).not.toMatch(/ENOENT/)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

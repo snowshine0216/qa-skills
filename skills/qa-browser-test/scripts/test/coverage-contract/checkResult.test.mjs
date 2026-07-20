@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { appendCheckEvent } from '../../lib/coverage-contract/checkJournal.mjs'
-import { deriveCheckResults, extendResultWithChecks, canCarryForwardCheck } from '../../lib/coverage-contract/checkResult.mjs'
+import { deriveCheckResults, extendResultWithChecks, canCarryForwardCheck, pendingRequiredCheckIds } from '../../lib/coverage-contract/checkResult.mjs'
 
 const EVIDENCE = { screenshots: ['scenarios/scenario-01--Library-Report--authoring/screenshots/001.png'], console: [], network: [] }
 
@@ -104,6 +104,77 @@ describe('extendResultWithChecks — result.json v1/v2 coexistence', () => {
     extendResultWithChecks(v1Result, journal, { ...MANIFEST, checks: UNIT_CHECKS }, { id: 'u', coverage_depth: 'master' })
     expect(v1Result).toEqual(v1Snapshot)
     expect(journal).toEqual(journalSnapshot)
+  })
+})
+
+// P1 #374 4.1 — a unit that commits with required checks still `pending` must name
+// WHICH check ids are missing, otherwise the operator has nothing to act on. This is the
+// pure selection core behind that diagnostic; it never decides status or exit semantics.
+describe('pendingRequiredCheckIds', () => {
+  it('names the required checks whose final status is still pending', () => {
+    const journal = appendCheckEvent([], { check_id: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+    const results = deriveCheckResults(journal, { ...MANIFEST, checks: UNIT_CHECKS })
+    expect(pendingRequiredCheckIds(results)).toEqual(['check-string'])
+  })
+
+  it('returns the ids SORTED, independent of manifest/journal ordering', () => {
+    const results = [
+      { check_id: 'check-zulu', status: 'pending', status_kind: 'required' },
+      { check_id: 'check-alpha', status: 'pending', status_kind: 'required' },
+      { check_id: 'check-mike', status: 'pending', status_kind: 'required' },
+    ]
+    expect(pendingRequiredCheckIds(results)).toEqual(['check-alpha', 'check-mike', 'check-zulu'])
+  })
+
+  it('excludes conditional checks even when they are still pending', () => {
+    const results = [
+      { check_id: 'check-cond', status: 'pending', status_kind: 'conditional' },
+      { check_id: 'check-req', status: 'pending', status_kind: 'required' },
+    ]
+    expect(pendingRequiredCheckIds(results)).toEqual(['check-req'])
+  })
+
+  it('excludes every non-pending final status (pass, fail, skipped, blocked, conditional)', () => {
+    const results = [
+      { check_id: 'c-pass', status: 'pass', status_kind: 'required' },
+      { check_id: 'c-fail', status: 'fail', status_kind: 'required' },
+      { check_id: 'c-skipped', status: 'skipped', status_kind: 'required' },
+      { check_id: 'c-blocked', status: 'blocked', status_kind: 'required' },
+      { check_id: 'c-conditional', status: 'conditional', status_kind: 'required' },
+    ]
+    expect(pendingRequiredCheckIds(results)).toEqual([])
+  })
+
+  it('returns an empty array for a COMPLETE required journal', () => {
+    let journal = appendCheckEvent([], { check_id: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
+    journal = appendCheckEvent(journal, { check_id: 'check-string', status: 'fail', attempt: 1, generation: 1, evidence: EVIDENCE })
+    const results = deriveCheckResults(journal, { ...MANIFEST, checks: UNIT_CHECKS })
+    expect(pendingRequiredCheckIds(results)).toEqual([])
+  })
+
+  it('returns an empty array for empty / missing input rather than throwing', () => {
+    expect(pendingRequiredCheckIds([])).toEqual([])
+    expect(pendingRequiredCheckIds(null)).toEqual([])
+    expect(pendingRequiredCheckIds(undefined)).toEqual([])
+  })
+
+  it('treats an unknown/absent status_kind as required (fail closed — never hide a pending check)', () => {
+    const results = [
+      { check_id: 'check-canary', status: 'pending', status_kind: 'canary' },
+      { check_id: 'check-unknown', status: 'pending' },
+    ]
+    expect(pendingRequiredCheckIds(results)).toEqual(['check-canary', 'check-unknown'])
+  })
+
+  it('does not mutate the input array or its entries', () => {
+    const results = [
+      { check_id: 'check-zulu', status: 'pending', status_kind: 'required' },
+      { check_id: 'check-alpha', status: 'pending', status_kind: 'required' },
+    ]
+    const snapshot = JSON.parse(JSON.stringify(results))
+    pendingRequiredCheckIds(results)
+    expect(results).toEqual(snapshot)
+    expect(results[0].check_id).toBe('check-zulu') // original order intact
   })
 })
 

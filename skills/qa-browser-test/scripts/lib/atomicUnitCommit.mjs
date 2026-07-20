@@ -17,7 +17,7 @@ import { withCommitLock } from './commitLock.mjs'
 import { mintFindingId } from './findingId.mjs'
 import { maybeRecordToInventory } from './inventorySyncHook.mjs'
 import { appendCheckEvent, isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
-import { extendResultWithChecks } from './coverage-contract/checkResult.mjs'
+import { extendResultWithChecks, pendingRequiredCheckIds } from './coverage-contract/checkResult.mjs'
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
   return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
@@ -109,6 +109,14 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     const journal = await readJson(unitCheckJournalPath(containerDir), [])
     const unit = (coverageManifest.execution_units || []).find((u) => u.id === unitId) || null
     resultWithChecks = extendResultWithChecks(resultWithChecks, journal, { ...coverageManifest, checks: unitChecks }, unit)
+    // Diagnostic ONLY (P1 #374): committing with required checks still `pending` is a
+    // coverage hole the operator has to act on, and until now nothing said WHICH checks
+    // were missing. Deliberately does not change result.status or the commit outcome —
+    // the coverage gate (runStage.mjs) remains the sole enforcement point.
+    const pendingIds = pendingRequiredCheckIds(resultWithChecks.check_results)
+    if (pendingIds.length > 0) {
+      console.warn(`[atomicUnitCommit] required checks still pending for ${unitId}: ${pendingIds.join(', ')}`)
+    }
   }
   // WRITE back only when the result actually changed (error normalization and/or the v2
   // extension), so reconcileFromDisk and auditScreenshots see canonical codes without

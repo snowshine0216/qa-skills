@@ -238,6 +238,49 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
       // Nothing on disk changed — no silent reuse, no silent overwrite.
       expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
     })
+
+    // P1 #374 4.2 — the v1 classification used to return null BEFORE the existing
+    // manifest was ever read, so a source plan that lost its Iterates: declarations
+    // silently downgraded the run to v1 while a frozen v2 manifest (and every artifact
+    // derived from it) stayed on disk and in use. That must fail closed.
+    it('resuming after the source plan was DOWNGRADED from v2 to v1 throws an actionable rejection instead of silently reverting to v1', async () => {
+      seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+
+      const frozen = await generateCoverageExecutionManifest(runDir)
+      expect(frozen.coverage_contract_version).toBe(2)
+      const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+      const onDiskBefore = readFileSync(manifestPath, 'utf8')
+
+      // The operator strips every Iterates: declaration from the source plan mid-run-dir.
+      seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
+
+      await expect(generateCoverageExecutionManifest(runDir))
+        .rejects.toThrow(/source plan downgraded from v2 to v1 while a frozen v2 manifest exists/)
+
+      // The failure path must not partially write: the frozen manifest is byte-identical.
+      expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
+      expect(readdirSync(runDir).some((name) => name.includes('.tmp'))).toBe(false)
+    })
+
+    it('the downgrade rejection names the operator remedy (fresh run dir, or explicit regeneration)', async () => {
+      seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+      await generateCoverageExecutionManifest(runDir)
+      seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
+
+      await expect(generateCoverageExecutionManifest(runDir))
+        .rejects.toThrow(/start a fresh run dir or explicitly regenerate the coverage artifacts/)
+    })
+
+    // Guard the fix's blast radius: a genuine v1 run must be completely unaffected.
+    it('a v1 run with NO existing manifest still returns null — the downgrade guard adds no new failure mode', async () => {
+      seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
+
+      await expect(generateCoverageExecutionManifest(runDir)).resolves.toBeNull()
+      expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
+
+      // Idempotent: a second v1 pass is still a clean no-op.
+      await expect(generateCoverageExecutionManifest(runDir)).resolves.toBeNull()
+    })
   })
 })
 
