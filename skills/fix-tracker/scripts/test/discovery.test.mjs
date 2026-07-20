@@ -258,3 +258,37 @@ describe('parseDockerTag scoped-regex fallback handles nested objects (M4)', () 
     expect(parseDockerTag(polluted(value))).toBe('m2021-.-11.6.0700.01501')
   })
 })
+
+// N1 (#374 re-review finding): nesting-awareness (M4) fixed the false-null case but
+// introduced a worse one — the scoped-regex fallback took the FIRST DOCKER_BUILD_TAG
+// found anywhere inside the matched span, including one belonging to a NESTED sibling
+// object (e.g. a "prev" field). That silently returns another object's tag instead of
+// the entry's own. Before M4 this input returned null (safe); the regression made it
+// return a wrong tag (unsafe) — the exact defect class this fallback exists to prevent.
+describe('parseDockerTag scoped-regex fallback never borrows a nested sibling tag (N1)', () => {
+  it('takes the entry\'s OWN top-level DOCKER_BUILD_TAG, not a nested "prev" sibling\'s', () => {
+    const b = {
+      number: 27100, result: 'SUCCESS',
+      actions: [{
+        _class: 'hudson.model.ParametersAction',
+        parameters: [{
+          name: 'METRICS_DOCKER',
+          value: '{"DOCKER_BUILD_REPOSITORY":"web-dossier","prev":{"DOCKER_BUILD_TAG":"DECOY"},"DOCKER_BUILD_TAG":"REAL"}',
+        }],
+      }],
+    }
+    expect(parseDockerTag(JSON.stringify(b))).toBe('REAL')
+  })
+
+  it('returns null (fail safe) rather than guess when the entry itself carries two same-level tags', () => {
+    const polluted = (arrayText) => JSON.stringify({
+      number: 27101, result: 'SUCCESS', description: null,
+      actions: [{
+        _class: 'hudson.model.ParametersAction',
+        parameters: [{ name: 'METRICS_DOCKER', value: `noise {{ not json ${arrayText} trailing garbage }` }],
+      }],
+    })
+    const value = '[{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"FIRST","DOCKER_BUILD_TAG":"SECOND"}]'
+    expect(parseDockerTag(polluted(value))).toBeNull()
+  })
+})

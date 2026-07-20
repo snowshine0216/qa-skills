@@ -6,10 +6,12 @@ import { defineConfig } from 'vitest/config'
 // exercise the same QPO behaviour, so anything that changes what a suite SEES
 // (setup files, timeouts, worker caps) belongs in both files.
 //
-// The Vitest MAJOR is aligned with the root package deliberately: this package
-// installs no node_modules of its own, so a standalone run resolves the root's
-// vitest binary. Declaring a different major here made the manifest describe a
-// version that never actually ran (drift-remediation plan §3.3).
+// The Vitest MAJOR is aligned with the root package deliberately: this package DOES
+// install its own node_modules (including its own vitest), so a standalone run resolves
+// THIS package's installed binary, not the root's. Declaring a different major here made
+// the manifest describe a version that never actually ran, which is why the parity test
+// reads each sub-package's own installed vitest version when present, rather than
+// assuming the root's (drift-remediation plan §3.3; issue #374).
 export default defineConfig({
   test: {
     exclude: ['**/node_modules/**'],

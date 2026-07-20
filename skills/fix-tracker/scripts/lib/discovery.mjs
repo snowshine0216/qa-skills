@@ -1,4 +1,5 @@
 // skills/fix-tracker/scripts/lib/discovery.mjs
+import { stripAnsi, extractTagByScopedRegex } from './dockerTagFallback.mjs'
 
 // Pure: top-level version from a package.json string
 export function parsePackageVersion(text) {
@@ -88,12 +89,6 @@ export function parseApplicationVersion(buildJson) {
 
 const WEB_DOSSIER_REPOSITORY = 'web-dossier'
 
-// Pure: strip ANSI escape sequences (e.g. the trailing `\x1b[0m` reset that live image
-// builds append inside the METRICS_DOCKER value, before its closing `]`).
-function stripAnsi(text) {
-  return text.replace(/\x1b\[[0-9;]*m/g, '')
-}
-
 // Pure: parse METRICS_DOCKER's JSON-array-string value into candidate entries. Tries a
 // clean parse first, then a parse after stripping ANSI residue (the common live-build
 // pollution — a single reset code inline). Returns null, not [], when still unparseable
@@ -118,58 +113,6 @@ function parseDockerCandidates(metricsDocker) {
 // Pure: the candidate entry whose repository matches, or null.
 function selectByRepository(candidates, repository) {
   return candidates.find((c) => c?.DOCKER_BUILD_REPOSITORY === repository) ?? null
-}
-
-// Pure: every BALANCED `{...}` span in the text, at every nesting depth.
-//
-// M4 (#374): this replaces a `\{[^{}]*\}` match, which by construction cannot span a
-// nested object — so a web-dossier entry carrying any nested field (e.g.
-// "DOCKER_BUILD_META":{...}) matched nothing and the whole fallback returned null. That
-// degraded safely rather than returning a wrong tag, so it was robustness only.
-//
-// Every depth, not just the outermost: unbalanced brace noise in the surrounding log (a
-// stray `{` that never closes) otherwise swallows the real entries into one giant span.
-function balancedObjectSpans(text) {
-  const spans = []
-  const open = []
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '{') open.push(i)
-    else if (text[i] === '}' && open.length > 0) spans.push(text.slice(open.pop(), i + 1))
-  }
-  return spans
-}
-
-// Pure: the TIGHTEST spans naming the repository — those that name it and do not contain
-// a strictly smaller span that also names it.
-//
-// This is what preserves the scoping guarantee under a nesting-aware scan. A span that
-// merely encloses the real entry (log noise, or the whole array under a stray brace) also
-// "names" the repository, and reading a tag from it could borrow the tag of a NEIGHBOURING
-// image — exactly the ARM/cgr mix-up the scoping exists to prevent. Dropping any span that
-// contains a smaller naming one leaves only the real repository objects.
-function tightestNamingSpans(spans, repoTest) {
-  const naming = spans.filter((span) => repoTest.test(stripAnsi(span)))
-  return naming.filter((span, i) => !naming.some(
-    (other, j) => j !== i && other.length < span.length && span.includes(other),
-  ))
-}
-
-// Pure: regex fallback for METRICS_DOCKER strings too polluted to parse as JSON even
-// after stripping ANSI (e.g. extra log text around the array). Scoped to a single
-// `{...}` object that itself identifies the target repository — never the first
-// generic DOCKER_BUILD_TAG match in the string, which may belong to another image
-// (ARM/cgr variants ship alongside the real web-dossier entry). The scoping is
-// unchanged: a span is considered only if it names the repository, and the tag is read
-// from that same span, so a tag can never be borrowed from a neighbouring object.
-function extractTagByScopedRegex(metricsDocker, repository) {
-  const escRepo = repository.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const repoTest = new RegExp(`"DOCKER_BUILD_REPOSITORY"\\s*:\\s*"${escRepo}"`)
-  const spans = tightestNamingSpans(balancedObjectSpans(metricsDocker), repoTest)
-  for (const raw of spans) {
-    const tagMatch = stripAnsi(raw).match(/"DOCKER_BUILD_TAG"\s*:\s*"([^"]+)"/)
-    if (tagMatch) return tagMatch[1]
-  }
-  return null
 }
 
 // Pure: the web-dossier DOCKER_BUILD_TAG from a raw METRICS_DOCKER value, or null.
