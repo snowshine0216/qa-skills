@@ -107,6 +107,29 @@ returned without taking the lock — which avoids creating a lock file (and the 
 side effect of a pure read. **Browser capture stays outside the lock**; only the final merge of
 captured results is locked, so a slow or hung browser walk cannot block every other consumer.
 
+**Locking every read is a real cost, accepted deliberately.** In v1 reads were lock-free; a read now
+takes the same *exclusive* lock as a write, because recovery has to run before a read and recovery
+mutates the directory. The consequences are not free. Concurrent readers serialize on a lock none of
+them needed. A stuck writer blocks every reader for up to the 60s acquisition timeout. And the
+degradation is invisible in the artifact: on `LOCK_TIMEOUT` the consumers catch and warn, so a
+Stage-2 query returns `[]` reuse candidates and QA re-creates fixtures it already had — a
+`console.warn`, not a failure, and nothing in the produced plan says the inventory was skipped.
+Under `qa-browser-test`'s parallel lanes, N concurrent Stage-2 queries pay this serialization. We
+accept it: correctness of the recover-then-read sequence is worth more than reader concurrency at
+this scale, and a shared-read path would need its own lock mode plus a recovery split. Anyone
+revisiting this should treat reader starvation, not write throughput, as the thing to measure.
+
+**Metadata is derived, so it is also repairable.** Because every write rewrites all five digests and
+`total_objects`, `metadata.json` conflicts in git between any two branches that both recorded — and
+resolving that conflict by hand means recomputing SHA-256. The `rebuild` verb
+(`scripts/lib/inventoryRebuild.mjs`, exposed as `rebuildInventory`) regenerates `metadata.json` from
+the shard files under the lock, and is the one operation that skips recovery, since recovery throws
+on precisely the invalid state it repairs. It validates shard entries through the same pure layout
+functions, so unparseable or invariant-violating shards fail loudly: it repairs the derived file and
+never invents data. Stray non-dot files in the directory are quarantined, not deleted. When the old
+`metadata.json` cannot be parsed at all, `env`/`scan_roots`/`last_scanned_at` — which live only in
+that file — reset to the seed and the operator is told to re-scan.
+
 **The v1 file is archived, audit-only.** `environments/tec-l-1183620/inventory.json` was migrated
 by a one-shot migrator and moved with `git mv` to
 `environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`, byte-identical
