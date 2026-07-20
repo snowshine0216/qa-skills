@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import {
   environmentDirectory, inventoryDirectory, inventoryPaths, emptyInventory,
   buildSnapshot, writeStagingSnapshot, readInventoryDirectory,
-} from '../lib/inventoryStoreV2.mjs'
+} from '../lib/inventoryStore.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -38,7 +38,7 @@ function rewriteMetadataShard(staged, mutateEntry) {
   writeFileSync(path, `${JSON.stringify(metadata, null, 2)}\n`)
 }
 
-describe('inventoryStoreV2', () => {
+describe('inventoryStore', () => {
   it('computes exact v2 paths', () => {
     expect(environmentDirectory('/repo', 'e1')).toBe(join('/repo', 'environments', 'e1'))
     expect(inventoryDirectory('/repo', 'e1')).toBe(join('/repo', 'environments', 'e1', 'inventory'))

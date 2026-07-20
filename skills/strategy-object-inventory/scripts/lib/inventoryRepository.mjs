@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { INVENTORY_CATEGORIES, SHARD_FILES } from './inventoryLayout.mjs'
-import { environmentDirectory, inventoryDirectory, buildSnapshot, readInventoryDirectory, writeStagingSnapshot } from './inventoryStoreV2.mjs'
+import { environmentDirectory, inventoryDirectory, buildSnapshot, readInventoryDirectory, writeStagingSnapshot } from './inventoryStore.mjs'
 import { promoteStaging, recoverInventoryState } from './inventoryRecovery.mjs'
 import { withInventoryLock } from './inventoryLock.mjs'
 import { inventoryError } from './inventoryErrors.mjs'

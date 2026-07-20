@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, statSync, m
 import { rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { environmentDirectory, inventoryDirectory, writeStagingSnapshot } from '../lib/inventoryStoreV2.mjs'
+import { environmentDirectory, inventoryDirectory, writeStagingSnapshot } from '../lib/inventoryStore.mjs'
 import { selectRecoveryAction, recoverInventoryState, promoteStaging } from '../lib/inventoryRecovery.mjs'
 import { readInventory, updateInventory, initializeInventory, activeSnapshotEquals } from '../lib/inventoryRepository.mjs'
 

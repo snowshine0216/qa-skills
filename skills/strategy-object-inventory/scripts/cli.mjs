@@ -6,7 +6,8 @@ import { envIdFromUrl } from '../../../lib/env-id.mjs'
 import { recordVerb, queryVerb, syncRunVerb } from './lib/verbs.mjs'
 import { scanRoots, BrowserCaptureUnavailableError } from './lib/scanAdapter.mjs'
 import { parseScanRows } from './lib/scanParser.mjs'
-import { loadInventory, saveInventory, emptyInventory } from './lib/inventoryStore.mjs'
+import { emptyInventory } from './lib/inventoryStore.mjs'
+import { readInventory, updateInventory } from './lib/inventoryRepository.mjs'
 import { mergeObjects } from './lib/inventoryMerge.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -36,6 +37,20 @@ function resolveEnvId(flags) {
   const url = process.env.QA_BI_DEFAULT_URL ?? process.env.QA_LIBRARY_DEFAULT_URL
   if (!url) throw new Error('cannot resolve env-id: pass --env-id or set QA_BI_DEFAULT_URL')
   return envIdFromUrl(url)
+}
+
+// The browser capture is long-running, so it runs strictly BETWEEN two short locked
+// operations: a read for the scan roots, then an update that merges the parsed rows into a
+// freshly reloaded aggregate. The pre-scan snapshot is never written back, so a record
+// landing during the capture window survives. `capture` is injectable for tests.
+export async function scanVerb({ repoRoot, envId, roots = [], deep = false, scannedAt, capture = scanRoots }) {
+  const seed = emptyInventory({ id: envId })
+  const before = await readInventory(repoRoot, envId, seed)
+  const scanRootsList = roots.length ? roots.map((path) => ({ path, recursive: true })) : (before.scan_roots ?? [])
+  const rawRows = await capture({ scanRoots: scanRootsList, deep })
+  const parsed = parseScanRows(rawRows, { project: before.env?.project ?? null, scannedAt })
+  await updateInventory(repoRoot, envId, seed, (inventory) => mergeObjects(inventory, parsed, { scannedAt }))
+  return { scanned: parsed.length }
 }
 
 function usage() {
@@ -77,12 +92,8 @@ async function main(argv) {
   }
   if (verb === 'scan') {
     const envId = resolveEnvId(flags)
-    const inv = await loadInventory(repoRoot, envId, emptyInventory({ id: envId }))
-    const scanRootsList = roots.length ? roots.map((path) => ({ path, recursive: true })) : (inv.scan_roots ?? [])
-    const rawRows = await scanRoots({ scanRoots: scanRootsList, deep: Boolean(flags.deep) })
-    const parsed = parseScanRows(rawRows, { project: inv.env?.project ?? null, scannedAt: nowIso })
-    await saveInventory(repoRoot, envId, mergeObjects(inv, parsed, { scannedAt: nowIso }))
-    process.stdout.write(`scanned ${parsed.length} object(s) into env ${envId}\n`)
+    const res = await scanVerb({ repoRoot, envId, roots, deep: Boolean(flags.deep), scannedAt: nowIso })
+    process.stdout.write(`scanned ${res.scanned} object(s) into env ${envId}\n`)
     return 0
   }
   process.stderr.write(`${usage()}\n`)

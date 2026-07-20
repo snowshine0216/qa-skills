@@ -3,7 +3,7 @@
 import { readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { environmentDirectory, inventoryDirectory, readInventoryDirectory } from './inventoryStoreV2.mjs'
+import { environmentDirectory, inventoryDirectory, readInventoryDirectory } from './inventoryStore.mjs'
 import { inventoryError } from './inventoryErrors.mjs'
 
 const ROLLBACK_DIRECTORY = '.inventory-rollback'

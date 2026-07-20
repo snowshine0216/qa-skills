@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { validateDirectoryEntries, validateMetadata, validateShardDocument } from '../lib/inventoryValidation.mjs'
-import { buildSnapshot } from '../lib/inventoryStoreV2.mjs'
+import { buildSnapshot } from '../lib/inventoryStore.mjs'
 
 const inventory = {
   env: { id: 'e1', project: 'P' }, scan_roots: [], last_scanned_at: '2026-07-20T00:00:00Z',
