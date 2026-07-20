@@ -213,6 +213,29 @@ evidence: <ticket id / run id / 1-line context>
 
 **When in doubt, capture.** Capture is cheap; a lost finding costs the next agent hours. The bar is applied at consolidation, not here.
 
+**Correcting an earlier finding (`type: stale`).** When a later observation contradicts a
+finding captured earlier in the same run, capture a `stale` correction that names the
+earlier `finding_id` — otherwise the now-false claim is still promoted:
+
+```json
+{
+  "type": "stale",
+  "supersedes_finding_id": "<earlier finding_id>",
+  "finding": "Why the earlier claim is no longer true",
+  "evidence": "Current contradictory observation",
+  "proposed_destination": "domain-skills/.../topic.md"
+}
+```
+
+`supersedes_finding_id` is required for `type: stale` and must name exactly one finding
+captured **earlier** in the same run. `capture-finding` does not return an id, so on the
+runner path set `finding_id` yourself on every capture — that self-assigned id is the only
+thing a later correction can point at. Both the correction and the finding it supersedes are
+excluded from promotion. A stale record is a **control record** — never rendered as a
+snippet, never durable on its own. A correction whose target is missing, self-referencing,
+forward-referencing, or ambiguous is recorded in `stale_findings_review.json` for review and
+suppresses nothing by text similarity — suppression is by explicit id only.
+
 ### Consolidate (before exiting — mandatory)
 
 1. Read `drafts/inbox.md`.

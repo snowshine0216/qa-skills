@@ -130,6 +130,33 @@ describe('scenarioRunner', () => {
     it('throws when opts.strategyTestRunDir is missing', () => {
       expect(() => buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', {})).toThrow(/strategyTestRunDir/)
     })
+
+    // Task 5.1 — an executor that contradicts its own earlier finding must be able to
+    // say so in a machine-checkable way. Without the id reference the correction is
+    // unusable prose and the false claim still gets promoted.
+    it('teaches the stale-correction shape with an explicit supersedes_finding_id', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toContain('"type": "stale"')
+      expect(prompt).toContain('"supersedes_finding_id"')
+      // must name the EARLIER finding_id, not describe it in prose
+      expect(prompt).toMatch(/earlier finding_id/i)
+    })
+
+    it('tells the executor that a stale correction invalidates the earlier claim', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toMatch(/no longer true/i)
+    })
+
+    // `capture-finding` returns {ok, stored, stored_in} — NOT a finding_id — and the
+    // committer only mints ids after the unit finishes. So unless the executor assigns
+    // its own id at capture time it can never reference an earlier finding, and the
+    // stale mechanism is unreachable in practice however well the resolver works.
+    it('tells the executor to self-assign a finding_id so corrections can reference one', () => {
+      const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
+      expect(prompt).toContain(`"finding_id": "${SC.id}:local:1"`)
+      expect(prompt).toMatch(/does not hand\s+an id back/i)
+      expect(prompt).toMatch(/never reuse a number/i)
+    })
   })
 
   describe('buildScenarioPrompt', () => {

@@ -317,6 +317,7 @@ When you discover something durable — an obfuscated selector, a workflow trap,
 cat > /tmp/finding.json <<'JSON'
 {
   "unit_id": "${scenario.id}",
+  "finding_id": "${scenario.id}:local:1",
   "captured_at": "<ISO 8601 timestamp>",
   "type": "selector | workflow | api | trap",
   "surface": "library | webstation | bi-web",
@@ -331,6 +332,43 @@ bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/f
 \`\`\`
 
 One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
+
+Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
+(\`${scenario.id}:local:1\`, \`${scenario.id}:local:2\`, …). The capture command does not hand
+an id back, so this is the only way you can refer to one of your own earlier findings
+later in the run. Never reuse a number — two findings sharing an id become ambiguous and
+BOTH are dropped.
+
+### Correcting an earlier finding of yours
+
+If something you observe LATER contradicts a finding you captured EARLIER in this run, do
+not just capture a new finding — the earlier, now-false claim would still be promoted into
+durable knowledge. Capture a \`stale\` correction that names the earlier finding_id:
+
+\`\`\`bash
+cat > /tmp/finding.json <<'JSON'
+{
+  "unit_id": "${scenario.id}",
+  "finding_id": "${scenario.id}:local:<next number>",
+  "captured_at": "<ISO 8601 timestamp>",
+  "type": "stale",
+  "supersedes_finding_id": "${scenario.id}:local:<the earlier number you are invalidating>",
+  "surface": "library | webstation | bi-web",
+  "proposed_destination": "domain-skills/<surface>/<topic>.md",
+  "evidence": "current contradictory observation",
+  "finding": "why the earlier claim is no longer true",
+  "snippet": "command or selector that shows the contradiction"
+}
+JSON
+bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
+\`\`\`
+
+Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned
+to ONE finding captured EARLIER in this run. Do not describe the earlier finding in prose
+and do not invent an id — an unnamed, unknown, or later id makes the correction
+review-only, and the false claim is then promoted anyway. Nothing is ever suppressed by
+matching wording, so naming the id correctly is the whole mechanism.
+A \`stale\` record is a control record: it is never itself written into a durable doc.
 
 ## Output
 
