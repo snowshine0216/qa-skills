@@ -95,8 +95,13 @@ validate it, then promote by directory swap: the live directory is renamed to `.
 staging is renamed into place, the result is re-validated, and only then is the rollback removed. A
 crash at any point leaves a state the next locked access resolves deterministically — a valid active
 directory wins; otherwise a valid rollback is restored; an unrecoverable pair throws rather than
-returning a partial inventory. Abandoned staging directories are reaped under the same lock, and
-only names this repository generates are ever removed. The one deliberate exception to locking is
+returning a partial inventory. On the two recoverable paths where one side is invalid, that side is
+never deleted: it is renamed into a quarantine directory (`.inventory-invalid-<role>-<timestamp>-<pid>-
+<uuid8>/`, `role` being `active` or `rollback`) and left on disk, preserving it for forensic inspection
+of the corruption. Quarantine directories are retained indefinitely — unlike abandoned staging
+directories (below), they are never reaped automatically, so evidence from a corruption incident
+survives until an operator removes it by hand. Abandoned staging directories are reaped under the same
+lock, and only names this repository generates are ever removed. The one deliberate exception to locking is
 the read fast path: an absent environment directory means no writer has ever run, so the seed is
 returned without taking the lock — which avoids creating a lock file (and the directory itself) as a
 side effect of a pure read. **Browser capture stays outside the lock**; only the final merge of
