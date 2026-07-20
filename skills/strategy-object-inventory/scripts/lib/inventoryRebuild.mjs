@@ -9,7 +9,7 @@
 // hand means recomputing SHA-256, which nothing else here does. Recovery would throw on the
 // resulting `invalid:missing` state before any write logic ran, so the store would be
 // terminal. `rebuild` repairs the derived file; it never invents data.
-import { mkdir, readdir, rename } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { INVENTORY_CATEGORIES, SHARD_FILES } from './inventoryLayout.mjs'
@@ -55,17 +55,27 @@ async function quarantineStrays(repoRoot, envId, directory) {
 //              treatment recovery gives invalid evidence, and continue.
 //   missing -> nothing to resolve.
 //
+// A fourth case exists only because classifyDirectory scores anything that is not a directory as
+// `missing`: promotion renames onto this exact path, so a FILE or symlink there fails the swap
+// with a bare ENOTDIR. It is refused too — it is not a snapshot, and it is not ours to delete.
+//
 // Classification is read-only, so it runs before the shards are read; the quarantine it implies
 // runs after, keeping a failed rebuild a no-op on disk.
+const blocked = (envId, path, reason) =>
+  inventoryError('INVENTORY_REBUILD_BLOCKED', `cannot rebuild ${envId}: ${reason}`, { envId, path })
+
+const pathExists = async (path) => lstat(path).then(() => true, () => false)
+
 async function classifyLeftoverRollback(repoRoot, envId) {
   const path = rollbackDirectory(repoRoot, envId)
   const { state } = await classifyDirectory(path)
-  if (state !== 'valid') return state
-  throw inventoryError(
-    'INVENTORY_REBUILD_BLOCKED',
-    `a valid rollback snapshot exists for ${envId}: recovery restores it, so rebuilding would discard intact data — run any other verb to recover first`,
-    { envId, path },
-  )
+  if (state === 'valid') {
+    throw blocked(envId, path, 'a valid rollback snapshot exists — recovery restores it, so rebuilding would discard intact data; run any other verb to recover first')
+  }
+  if (state === 'missing' && await pathExists(path)) {
+    throw blocked(envId, path, '.inventory-rollback exists but is not a directory — move it aside before rebuilding')
+  }
+  return state
 }
 
 export async function rebuildFromShards(repoRoot, envId, options = {}) {

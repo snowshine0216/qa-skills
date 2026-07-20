@@ -282,6 +282,22 @@ describe('rebuildInventory with a leftover .inventory-rollback', () => {
     expect(rollbackQuarantines()).toHaveLength(1)
   })
 
+  // classifyDirectory scores anything that is not a directory as `missing`, but promotion renames
+  // onto this exact path — so a FILE sitting there fails the swap with a bare ENOTDIR, the same
+  // class of defect as the ENOTEMPTY above. Refuse with a code rather than delete something we
+  // cannot identify.
+  it('refuses when .inventory-rollback exists but is not a directory', async () => {
+    await makeStore()
+    writeFileSync(rollbackDir(), 'not a directory')
+    const before = read('metadata.json')
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_REBUILD_BLOCKED' }))
+
+    expect(readFileSync(rollbackDir(), 'utf8')).toBe('not a directory')
+    expect(read('metadata.json')).toBe(before)
+  })
+
   it('reports a missing store rather than a bare filesystem error when only a rollback is left', async () => {
     mkdirSync(envDir(), { recursive: true })
     makeInvalidRollback()
