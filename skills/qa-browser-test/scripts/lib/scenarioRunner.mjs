@@ -317,7 +317,7 @@ When you discover something durable — an obfuscated selector, a workflow trap,
 cat > /tmp/finding.json <<'JSON'
 {
   "unit_id": "${scenario.id}",
-  "finding_id": "${scenario.id}:local:1",
+  "finding_id": "${scenario.id}:local:${generation}:1",
   "captured_at": "<ISO 8601 timestamp>",
   "type": "selector | workflow | api | trap",
   "surface": "library | webstation | bi-web",
@@ -334,10 +334,12 @@ bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/f
 One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
 
 Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
-(\`${scenario.id}:local:1\`, \`${scenario.id}:local:2\`, …). The capture command does not hand
-an id back, so this is the only way you can refer to one of your own earlier findings
-later in the run. Never reuse a number — two findings sharing an id become ambiguous and
-BOTH are dropped.
+(\`${scenario.id}:local:${generation}:1\`, \`${scenario.id}:local:${generation}:2\`, …). The
+capture command does not hand an id back, so this is the only way you can refer to one of
+your own earlier findings later in the run. Keep the \`${generation}\` segment exactly as
+shown — it is this attempt's generation, and it is what keeps your ids distinct from those
+a previous attempt at this same scenario already wrote to the shared findings store.
+Never reuse a number — two findings sharing an id become ambiguous and BOTH are dropped.
 
 ### Correcting an earlier finding of yours
 
@@ -349,10 +351,10 @@ durable knowledge. Capture a \`stale\` correction that names the earlier finding
 cat > /tmp/finding.json <<'JSON'
 {
   "unit_id": "${scenario.id}",
-  "finding_id": "${scenario.id}:local:<next number>",
+  "finding_id": "${scenario.id}:local:${generation}:<next number>",
   "captured_at": "<ISO 8601 timestamp>",
   "type": "stale",
-  "supersedes_finding_id": "${scenario.id}:local:<the earlier number you are invalidating>",
+  "supersedes_finding_id": "${scenario.id}:local:${generation}:<the earlier number you are invalidating>",
   "surface": "library | webstation | bi-web",
   "proposed_destination": "domain-skills/<surface>/<topic>.md",
   "evidence": "current contradictory observation",

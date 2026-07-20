@@ -153,9 +153,27 @@ describe('scenarioRunner', () => {
     // stale mechanism is unreachable in practice however well the resolver works.
     it('tells the executor to self-assign a finding_id so corrections can reference one', () => {
       const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
-      expect(prompt).toContain(`"finding_id": "${SC.id}:local:1"`)
+      expect(prompt).toContain(`"finding_id": "${SC.id}:local:1:1"`)
       expect(prompt).toMatch(/does not hand\s+an id back/i)
       expect(prompt).toMatch(/never reuse a number/i)
+    })
+
+    // A retried unit re-runs the SAME scenario id against the SAME shared findings.jsonl,
+    // and readSharedFindingsForUnit filters by unit_id with NO generation filter — so
+    // generation 1's records are still visible when generation 2 self-assigns. Without the
+    // generation in the taught token both attempts emit `<id>:local:1`, the resolver sees a
+    // duplicate_target, and a legitimate generation-2 finding is collaterally suppressed.
+    it('scopes the taught local finding_id by generation so retries cannot collide', () => {
+      const gen1 = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR, generation: 1 })
+      const gen2 = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR, generation: 2 })
+
+      expect(gen1).toContain(`"finding_id": "${SC.id}:local:1:1"`)
+      expect(gen2).toContain(`"finding_id": "${SC.id}:local:2:1"`)
+      // the generation-2 prompt must never teach a generation-1 token
+      expect(gen2).not.toContain(`${SC.id}:local:1:`)
+      // the stale-correction block is self-assigned too, so it must be scoped as well
+      expect(gen2).toContain(`"finding_id": "${SC.id}:local:2:<next number>"`)
+      expect(gen2).toContain(`"supersedes_finding_id": "${SC.id}:local:2:<the earlier number you are invalidating>"`)
     })
   })
 
