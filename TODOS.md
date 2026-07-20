@@ -39,8 +39,14 @@ Four shapes are invisible to it, each a false negative:
 Closing (1) needs the parser to resolve helper identifiers to their definitions and credit
 call sites — real work, and the reason this is a follow-up rather than part of #374.
 
+**2026-07-20 — explicitly DEFERRED to a later plan.** The 2026-07-20 high-priority pass closed #374
+itself and pinned vitest, but deliberately did **not** widen this parser. The one exception is the
+strategy-knowledge run-sh case, which was fixed *at the fixture* (a hermetic `TEST_HOME` plus a
+30s→10s per-spawn timeout) rather than by teaching the gate to see module-level helpers — so the
+lexical floor described above is unchanged and all four false-negative shapes remain open.
+
 **Effort:** M
-**Priority:** P2
+**Priority:** P2 — deferred, not scheduled
 **Depends on:** none
 
 ## `DEFAULT_TEST_TIMEOUT_MS` duplicates `vitest.config.js` `testTimeout`
@@ -62,8 +68,12 @@ This is the bash-side twin of the canary `.env` gap fixed for Node in #366 — `
 resolves relative paths against the main-worktree root, and the bash helpers do not.
 `--help` was fixed incidentally by #374's usage hoist; the underlying resolution is untouched.
 
+**2026-07-20 — explicitly DEFERRED to a later plan.** Confirmed still open after the high-priority
+pass: no bash-side main-worktree-root fallback was added, so every non-`--help` invocation in a linked
+worktree without a local `.env` still aborts silently.
+
 **Effort:** S
-**Priority:** P2
+**Priority:** P2 — deferred, not scheduled
 **Depends on:** none
 
 ## Root `vitest.config.js` `setupFiles` are CWD-relative
@@ -152,9 +162,9 @@ The v2 coverage contract (ADR 0024) landed with its authoritative data path (man
 - [ ] **Wire v2 `test_progress.md` checkbox reconciliation into the live execution loop.** `updateCheckBoxById` (`progressMdWriter.mjs`) and `reconcileChecksById` (`progressReconciler.mjs`) are built + tested but no production caller ticks v2 check/setup boxes — the v1-only `updateScenarioStepBoxesInFile` no-ops on v2's dash-bulleted `- [ ] \`check_id\`` lines. Effect: the human-readable markdown projection stays `[ ]` after a passing v2 run while the JSON source of truth is correct. `skills/qa-browser-test/scripts/lib/runStage.mjs::runExecution`.
 - [ ] **Wire fingerprint-gated resume + carry-forward into the live loop.** `planCheckResume`, `firstIncompleteCheck`, `canCarryForwardCheck`, `carryForwardResults` are implemented + tested but have no live caller. Once wired, the stale-manifest resume guard (currently fail-loud) can become regenerate-a-new-revision + carry-forward compatible results per ADR 0024 decision 12. NOTE: `canCarryForwardCheck`'s identity intentionally excludes assertion text — verify no false-pass carry-forward before enabling.
 - [ ] **Wire secondary parity-canary batching.** `batchSecondaryCanaries` (`scheduler.mjs`) and `planCheckExecutionOrder`/`planScratchCleanup` (`scratchLifecycle.mjs`) are built + tested but `buildScenarioBatchManifest` never passes `canaryWaves` — batching is dormant. Effect: less lane-optimization, never wrong coverage.
-- [ ] **Minor hardening (P1s from ship adversarial review):** `handleReviewExhausted`'s `unlink(resultPath).catch(()=>{})` swallows errors silently (could replay a stale operator choice); a v2→v1 mid-run source-plan downgrade wedges the run (generator re-derives v1, disk consumers read the stale v2 manifest → gate loop → hard throw). Both are edge-case workflows; the wedge fails loud (never a false pass).
-- [ ] **Emitting a Stage-6 spawn manifest burns a dispatch attempt even when nothing is dispatched — 3 idle `--resume`s strand a unit permanently, silently.** `generation` is not stored; it is derived as `attemptCount + 1` where `attemptCount` counts `scenario_start` events in `events.jsonl` (`runStage.mjs:1783-1785`, `:1936`), and **`run.sh --resume` writes a `scenario_start` for every unit in the batch at emit time** — before any executor runs. Eligibility requires `attemptCount < MAX_SPAWN_ATTEMPTS` (=3, `runStage.mjs:69`, `:1786`, `:1832`), so three emit-without-dispatch cycles make a unit permanently ineligible for the batch loop with **no warning anywhere**. Hit live on the BCIN-8337 run 2026-07-17: two exploratory `--resume` calls (no dispatch) silently took scenarios 14/17/18 to 2/3 before it was noticed; 11 units now sit at 2/3 with one attempt left each. A session that emits a manifest and then dies (context exhaustion, crash) burns an attempt per unit for free. **Fix options:** only write `scenario_start` when a dispatch actually occurs; or add an emit-only/dry-run mode; or warn at emit time when a unit's `attemptCount` is about to reach the cap, and when a burned attempt has no matching result. At minimum, surface the burn count in the emitted manifest so the operator can see it. **Effort:** S–M. **Priority:** P1.
-- [ ] **No diagnostic when a dispatched check is never journaled (v0.15.34.4 review residual).** `checkResult.mjs:15-16,34` defaults an un-journaled check to `pending`, `atomicUnitCommit.mjs:104-112` folds it in without comment, and `statusAggregate.mjs:125` maps it to `partial` — while `commitUnit` still returns exit 0. So a check the executor genuinely evaluated as `fail` can surface as `partial` ("not fully covered") with nothing anywhere warning. The v0.15.34.4 fix closed the *emission* half of this (the taught `mark-check` command now carries `--evidence`, and an evidence-less terminal status is rejected at the usage boundary), but the *detection* half is still open: if a verdict never lands for any other reason, the run degrades quietly rather than loudly. **Fix:** emit a `console.warn` (or a run-dir failure marker) in `commitUnitLocked` naming every required check still `pending` at commit, so the signal survives a piped executor that never sees an exit code. **Effort:** S. **Priority:** P1.
+- [x] **Minor hardening (P1s from ship adversarial review): DONE (2026-07-20).** `handleReviewExhausted`'s `unlink(resultPath).catch(()=>{})` swallows errors silently (could replay a stale operator choice); a v2→v1 mid-run source-plan downgrade wedges the run (generator re-derives v1, disk consumers read the stale v2 manifest → gate loop → hard throw). Both fixed in `9346a5f2`: the `resultPath` unlink now rethrows every non-`ENOENT` error instead of swallowing it, and a frozen v2 coverage manifest is rejected outright when the source plan has downgraded to v1 rather than being silently honoured. Guarded by `reviewExhaustion.test.mjs`, `reviewExhaustionCleanup.test.mjs` (added in `aeae7559`, covers the ENOENT-tolerance half so the rethrow cannot regress into a hard failure on a genuinely-absent file), and `coverage-contract/manifestWiring.test.mjs`. NOTE: this fixed the `resultPath` site **only** — two sibling blanket unlink catches remain open, tracked separately below.
+- [ ] **Emitting a Stage-6 spawn manifest burns a dispatch attempt even when nothing is dispatched — 3 idle `--resume`s strand a unit permanently, silently.** `generation` is not stored; it is derived as `attemptCount + 1` where `attemptCount` counts `scenario_start` events in `events.jsonl` (`runStage.mjs:1783-1785`, `:1936`), and **`run.sh --resume` writes a `scenario_start` for every unit in the batch at emit time** — before any executor runs. Eligibility requires `attemptCount < MAX_SPAWN_ATTEMPTS` (=3, `runStage.mjs:69`, `:1786`, `:1832`), so three emit-without-dispatch cycles make a unit permanently ineligible for the batch loop with **no warning anywhere**. Hit live on the BCIN-8337 run 2026-07-17: two exploratory `--resume` calls (no dispatch) silently took scenarios 14/17/18 to 2/3 before it was noticed; 11 units now sit at 2/3 with one attempt left each. A session that emits a manifest and then dies (context exhaustion, crash) burns an attempt per unit for free. **Fix options:** only write `scenario_start` when a dispatch actually occurs; or add an emit-only/dry-run mode; or warn at emit time when a unit's `attemptCount` is about to reach the cap, and when a burned attempt has no matching result. At minimum, surface the burn count in the emitted manifest so the operator can see it. **Effort:** S–M. **Priority:** ~~P1~~ DONE (2026-07-20). **Fixed in `5356ed11`** — took the first option: emitting a Stage-6 manifest no longer writes `scenario_start`. The attempt is charged only when the orchestrator calls the `mark-scenario-dispatched` sub-command after a real dispatch, so an exploratory or died-mid-session `--resume` costs nothing. A `mark-scenario-dispatched` carrying a malformed or missing `--attempt` now exits 2 loudly rather than recording `NaN`. Guarded by `runStageRetry.test.mjs`, `runStageMarkDispatched.test.mjs`, `runStageExecutionInterimEnd.test.mjs`, and `skillMdV2.test.mjs` (the SKILL.md contract). **Trade-off introduced:** Stage 6 emission is no longer self-bounding against a non-compliant orchestrator — see the new follow-up below.
+- [ ] **No diagnostic when a dispatched check is never journaled (v0.15.34.4 review residual).** `checkResult.mjs:15-16,34` defaults an un-journaled check to `pending`, `atomicUnitCommit.mjs:104-112` folds it in without comment, and `statusAggregate.mjs:125` maps it to `partial` — while `commitUnit` still returns exit 0. So a check the executor genuinely evaluated as `fail` can surface as `partial` ("not fully covered") with nothing anywhere warning. The v0.15.34.4 fix closed the *emission* half of this (the taught `mark-check` command now carries `--evidence`, and an evidence-less terminal status is rejected at the usage boundary), but the *detection* half is still open: if a verdict never lands for any other reason, the run degrades quietly rather than loudly. **Fix:** emit a `console.warn` (or a run-dir failure marker) in `commitUnitLocked` naming every required check still `pending` at commit, so the signal survives a piped executor that never sees an exit code. **Effort:** S. **Priority:** ~~P1~~ DONE (2026-07-20). **Fixed in `9346a5f2`** — the incomplete-coverage path now names the specific pending required check IDs instead of degrading anonymously, so a check that was never journaled is identifiable from the output alone. Result semantics are deliberately unchanged (`partial` is still `partial`); this closes the *detection* half only, as the entry scoped it. Guarded by `atomicUnitCommitCheck.test.mjs` and `coverage-contract/checkResult.test.mjs`.
 
 ## parity capability-matrix lane — accepted review residuals (v0.15.33.0)
 
@@ -195,8 +205,10 @@ The v2 coverage contract (ADR 0024) landed with its authoritative data path (man
 
 **Fix:** Add a load-time (or test-time) assertion that no `(repo, branch)` pair appears under more than one canonical key in `release_line_aliases`.
 
+**2026-07-20 — explicitly DEFERRED to a later plan.** The high-priority pass touched `discovery.mjs` in this same skill (the `parseDockerTag` repository-identity fix above) but did **not** add the alias-uniqueness assertion; `canonicalReleaseLine` still returns whichever canonical key object iteration yields first. Still not exploitable with today's single-entry alias table.
+
 **Effort:** S
-**Priority:** P2
+**Priority:** P2 — deferred, not scheduled
 **Depends on:** v0.15.31.3 shipped
 
 ### Remove dead `releaseLine` param threaded through sweep.mjs
@@ -240,8 +252,10 @@ Deferred nits from the pre-push review (P2 — none block; see
 
 **Fix:** Add a `sanitizeSeedMetadata()` helper that validates types (strings only), truncates to reasonable lengths, and strips control characters before embedding in prompts.
 
+**2026-07-20 — explicitly DEFERRED to a later plan.** Confirmed still open after the high-priority pass: `depClassifierBuilder.mjs` continues to embed `seed_metadata` into auditor prompts unsanitized. Unchanged risk assessment — the CLI is run by trusted engineers, so this stays a trust-boundary-hygiene item rather than a live exposure.
+
 **Effort:** S
-**Priority:** P2
+**Priority:** P2 — deferred, not scheduled
 **Depends on:** v0.15.6.0 seed mode shipped
 
 ### Validate `object_type` against allowed whitelist in seedNormalizer
@@ -731,6 +745,153 @@ strings across the three retained logs) — see the 2026-07-20 resolved-residual
 **Priority:** P3
 **Depends on:** `run-eval.mjs` legacy fallback path removed or updated
 
+---
+
+## 2026-07-20 high-priority pass — already-covered items (no work needed)
+
+Three items that circulated as open high-priority work are in fact **already landed and under test**
+on `main`. Verified by reading the named test files during the 2026-07-20 backlog reconciliation —
+recorded here so they are not re-implemented a third time. No action required on any of them.
+
+- **agent-object-creator usage clause** — covered by
+  `skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs`. The suite asserts the
+  subagent is *not* told to write a usage sidecar (no `## Usage Sidecar` heading, no
+  `$QA_BROWSER_USAGE_PATH`, no `"input_tokens"`) nor a markdown `## Usage` block — the orchestrator
+  owns usage capture now — while still documenting `$QA_BROWSER_SCREENSHOT_DIR` and the `errors[]`
+  shape with its `screenshot` field. This supersedes the old P0 "Fix agentObjectCreatorUsageClause
+  pre-existing test failures" entry, already marked complete at v0.14.0.0.
+- **Cross-channel console collapse** — covered by
+  `skills/qa-browser-test/scripts/test/captureAdapterFixture.test.mjs`, which drives a real
+  double-encoded fixture through `normalizeCapture` → `dedupeSignals` and asserts the **corrected**
+  collapse explicitly: the three HTTP-failure requests collapse to their three distinct `req:` keys
+  rather than the naive adapter's single key, with the resource-echo console lines dropped
+  (Amendment A) and the 200-success network event filtered.
+- **`authToken` query redaction** — covered by `skills/qa-browser-test/scripts/test/defectFingerprint.test.mjs`.
+  A dedicated case (Amendment B) redacts **both** `authToken=` and `pwd=` in a realistic MSTR
+  Library URL, asserting `authToken=[REDACTED]`; siblings cover `auth_token`, bare `token`,
+  `password`, Bearer/session tokens, Basic auth, and internal lab hostnames, and
+  `redactEvidenceObject` extends the same redaction through structured and nested evidence objects.
+  A non-secret string is asserted to pass through unchanged, so the redaction is not over-broad.
+
+---
+
+## 2026-07-20 high-priority pass — new follow-ups surfaced by code review
+
+Found while reviewing the eight-task high-priority branch. **None is fixed there** — all were
+deliberately left out of scope and are recorded here.
+
+### Stage 6 emission is no longer self-bounding against a non-compliant orchestrator
+
+**What:** In `skills/qa-browser-test/scripts/lib/runStage.mjs` (`underAttemptCap`, line 1840; used at
+1886/1892/1896), the attempt cap is now the *only* bound on Stage 6 scenario re-selection, and it
+advances only when the orchestrator calls `mark-scenario-dispatched`. Before the dispatch-time
+counting fix, manifest emission itself advanced the counter, so the loop was self-bounding even
+against a misbehaving orchestrator. Now an orchestrator that emits manifests but never marks dispatch
+re-offers generation 1 indefinitely instead of capping and moving on.
+
+**Why:** This is the *intended* trade-off — emission-time counting was the bug being fixed (it
+stranded units after three idle `--resume`s), and reverting it would reintroduce that. So the fix
+must be **additive**, not a rollback. Partly mitigated already: a `mark-scenario-dispatched` call
+with a bad or missing `--attempt` exits 2 loudly rather than silently recording `NaN`, so the common
+misuse is caught.
+
+**Fix:** Track an emission count separately from the attempt count and hard-stop Stage 6 after e.g.
+`MAX_SPAWN_ATTEMPTS * 3` emissions of the same scenario id, so a non-compliant orchestrator fails
+loudly instead of spinning.
+
+**Effort:** S
+**Priority:** P1
+**Depends on:** none
+
+### `markCheckCli.mjs` still coerces `--attempt`/`--generation` without validating
+
+**What:** `skills/qa-browser-test/scripts/lib/markCheckCli.mjs` lines 45-46 parse its own
+`--attempt` and `--generation` with `Number(rest[i += 1])`, so a malformed or missing value yields
+`NaN` and survives into the parsed options — the same weakness class that was fixed in
+`runStageSubCommands.mjs` for `mark-scenario-dispatched`.
+
+**Why:** Found reviewing the dispatch-time attempt-counting fix, which hardened the sibling CLI but
+deliberately did not widen scope to this one.
+
+**Fix:** Reuse the same validation the dispatched-marking path now uses — reject a non-integer or
+absent value at the usage boundary with a loud non-zero exit rather than propagating `NaN`.
+
+**Effort:** XS
+**Priority:** P2
+**Depends on:** none
+
+### Two remaining blanket unlink catches in `runStage.mjs`
+
+**What:** `skills/qa-browser-test/scripts/lib/runStage.mjs` line 509
+(`objects_to_create.json`) and line 1255 (`approvalPath`) still use bare
+`.catch(() => {})`, so a permissions fault, `EMFILE`, or any other non-`ENOENT` error is
+indistinguishable from "file was already absent".
+
+**Why:** The coverage-contract hardening fixed the `resultPath` site at line 1088 only — deliberately
+scoped, since that was the one with a demonstrated false-replay consequence. These two are the
+same pattern with lower blast radius. Related in kind to the pre-existing "Sidecar read swallows
+non-ENOENT errors" nit recorded under the matrix-schema-consume follow-ups above.
+
+**Fix:** Bind the error and rethrow anything that is not `ENOENT`, matching the `resultPath` site.
+
+**Effort:** XS
+**Priority:** P2
+**Depends on:** none
+
+### Module decomposition — `runStage.mjs` and `scenarioRunner.mjs` far past the size guideline
+
+**What:** `skills/qa-browser-test/scripts/lib/runStage.mjs` is 2531 lines and
+`scenarioRunner.mjs` is 625, against the repo's ≤200-line module guideline;
+`generateCoverageExecutionManifest` (`runStage.mjs:670`) is 68 lines against the ≤50 function
+guideline.
+
+**Why:** Both are pre-existing and only marginally worsened by the 2026-07-20 pass. Flagged so the
+drift is recorded rather than silently normalized.
+
+**Fix:** `scenarioRunner.mjs`'s growth is mostly prompt prose, so splitting the prompt template into
+its own module is the natural first step and the cheapest real reduction. `runStage.mjs` needs a
+genuine decomposition pass — note this overlaps the qa-plan-orchestrator "Plan 2 (module
+decomposition)" work referenced above.
+
+**Effort:** L
+**Priority:** P2
+**Depends on:** none
+
+### `capture_watchdog` reads a global and has a narrow TERM-trap window
+
+**What:** In `skills/eks-env/scripts/migrate-nfs.sh` (line 105), `capture_watchdog` takes the pid to
+bound as `$1` but reads its timeout from the global `MIGRATE_CAPTURE_TIMEOUT_SECONDS` rather than a
+parameter — an inconsistent interface. Separately, its `TERM` trap references `$napper`, which is
+assigned on the command *after* `sleep &`, so a `TERM` arriving in that window would orphan the nap.
+
+**Why:** Theoretical hardening only. The capture-bound tests measured **zero** leaked watchdog
+processes across ~10 runs, and `migrate_nfs_plugins_capture_test.sh` asserts no watchdog leak on
+every run, so there is no observed failure to fix.
+
+**Fix:** Pass the timeout as `$2`, and initialize `napper` before installing the trap (or install the
+trap after the assignment) so the trap can never reference an unset variable.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
+### `qa-plan-gap-miner` declares `vitest` as a runtime dependency
+
+**What:** `skills/qa-plan-gap-miner/package.json` lists `vitest` under `dependencies` rather than
+`devDependencies`.
+
+**Why:** Cosmetic/hygiene — a test runner is not a runtime dependency. Left alone deliberately during
+the vitest pin, because moving it is not a free edit: `vitestConfigParity.test.mjs` now asserts
+`gapMinerPkg.dependencies.vitest` is exactly `4.1.10`, so the placement is codified by the guard that
+keeps all three manifests pinned together.
+
+**Fix:** Move the entry to `devDependencies` and update the parity guard's lookup in the same change,
+so the pin assertion keeps holding.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
 ## Completed
 
 
@@ -927,11 +1088,16 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
 
 ## fix-tracker terminal correlation follow-ups (v0.15.31.2 review notes)
 
-- [ ] **`parseDockerTag` assumes `entries[0]` is the x86/web-dossier image (P1, pre-existing).**
-      In `skills/fix-tracker/scripts/lib/discovery.mjs`, both the JSON-parse and the new regex
-      paths take the first `METRICS_DOCKER` `DOCKER_BUILD_TAG`. Live data has the web-dossier
-      image first, but if `mstr_internal` ever emits `arm64`/`cgr` first, the wrong tag ships.
-      Filter by `DOCKER_BUILD_REPOSITORY === "web-dossier"` instead of blindly taking `[0]`.
+- [x] **`parseDockerTag` assumes `entries[0]` is the x86/web-dossier image (P1, pre-existing) —
+      DONE (2026-07-20).** In `skills/fix-tracker/scripts/lib/discovery.mjs`, both the JSON-parse and
+      the new regex paths took the first `METRICS_DOCKER` `DOCKER_BUILD_TAG`. Live data has the
+      web-dossier image first, but if `mstr_internal` ever emits `arm64`/`cgr` first, the wrong tag
+      ships. **Fixed in `cfee549f`** — both paths now select on `DOCKER_BUILD_REPOSITORY` matching
+      `web-dossier` rather than on position, so entry order no longer determines the tag; a
+      multi-repository fixture (`fixtures/docker-build-multi-repository.json`) pins the behaviour.
+      Follow-up `f7f46b26` closed a review finding on the same function: a `METRICS_DOCKER` value that
+      parses as valid JSON but is *not* an array now falls through to the regex path instead of being
+      treated as an empty entry list. Guarded by `skills/fix-tracker/scripts/test/discovery.test.mjs`.
 - [ ] **Overloaded `null` from image/war correlation hides why (P2, observability).** `findWarBuild`
       / `findImageBuildByVersion` return `null` for "not built yet", "outside the 60-build window",
       and "correlation bug" alike, so `model.mjs` shows Building→Stalled without distinguishing them.
@@ -944,19 +1110,25 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
 
 ## eks-env migrate-nfs.sh — adversarial review follow-up (v0.15.31.12)
 
-- [ ] **No timeout on the `kubectl exec` calls used for state capture (P1, pre-existing pattern).**
-      Neither the ODBCINI-resolution exec (`pgrep -x MSTRSvr` + `/proc/<pid>/environ` parse) nor any
-      of the sibling capture execs (configOverride, plugin tarballs) in `migrate-nfs.sh` set a
-      `--request-timeout` or wrap the call in a shell timeout. A degraded API server or a hung
-      container exec blocks the whole pre-flight capture phase indefinitely — not data loss (this
-      runs before the destructive delete+recreate), but it leaves an operator stuck with no bound.
-      Flagged by adversarial review during the ODBCINI-path-resolution fix; the same gap predates
-      that change across every `kc exec` call in the script. Fix: wrap capture-phase execs in
-      `timeout 30 kubectl exec ...` (or `kubectl --request-timeout=30s`), treating a timeout the
-      same as any other capture failure (log + skip, don't abort the whole migration).
+- [x] **No timeout on the `kubectl exec` calls used for state capture (P1, pre-existing pattern) —
+      DONE (2026-07-20).** Neither the ODBCINI-resolution exec (`pgrep -x MSTRSvr` +
+      `/proc/<pid>/environ` parse) nor any of the sibling capture execs (configOverride, plugin
+      tarballs) in `migrate-nfs.sh` set a `--request-timeout` or wrapped the call in a shell timeout.
+      A degraded API server or a hung container exec blocked the whole pre-flight capture phase
+      indefinitely. **Fixed in `7e8d0449`** — every capture-only exec is now bounded by a
+      `capture_watchdog` helper governed by `MIGRATE_CAPTURE_TIMEOUT_SECONDS`, and a timed-out capture
+      is treated exactly like any other capture failure (WARN + skip the artifact, no false-success
+      marker, migration continues). The scope is deliberately **capture-only**: the destructive
+      delete+recreate execs are left unbounded, since killing those mid-flight is worse than waiting.
+      `kubectl` is inlined rather than routed through `kc()` because backgrounding a shell function
+      makes `$!` the subshell's pid, which would orphan the real `kubectl`; `--request-timeout` is not
+      a substitute because it bounds a single server request, not an established streaming exec.
+      Guarded by `migrate_nfs_odbcini_resolve_test.sh` (10 assertions) and
+      `migrate_nfs_plugins_capture_test.sh` (7 assertions), both of which assert a wedged probe
+      finishes inside an 8s deadline and that no watchdog processes leak.
 
 **Effort:** S
-**Priority:** P1
+**Priority:** ~~P1~~ DONE (2026-07-20)
 **Depends on:** None
 
 ## qa-plan-orchestrator Surface-coordinate vocabulary — adversarial review follow-up (v0.15.31.14, design-only)
@@ -1010,8 +1182,26 @@ dropping them silently; (b) honour a `superseded_by` field so a `stale` finding 
 finding it refutes at plan time; (c) surface `skipped_by_reason.not_durable` counts in the finalize
 output so a run cannot end with corrections silently discarded. (a)+(b) compose.
 
+**DONE (2026-07-20)** — shipped the composed (a)+(b), which is what the entry recommended.
+`27ccc7cd` added `lib/strategy-test/staleCorrections.mjs` and `staleReport.mjs`: a `stale` finding
+carrying a `supersedes` reference now **suppresses the durable claim it refutes** at promotion time,
+so the pipeline can no longer promote a known-false claim while silently discarding its correction —
+the exact BCIN-8337 133/136 pairing above. The suppressed correction is no longer dropped on the
+floor either: it is written to an auditable review artifact so a run cannot end with corrections
+invisibly discarded. `041348a3` fixed two review findings on top — self-assigned finding ids are
+scoped by generation (so ids from different generations cannot collide and suppress the wrong claim),
+and the stale-report warning text was corrected. Guarded by `findingSchema.test.mjs` (the
+`supersedes` field contract), `findingPromotion.test.mjs` (suppression), `consolidator.test.mjs`,
+`findingsSync.test.mjs`, `staleReport.test.mjs`, and `scenarioRunner.test.mjs` (the executor-side
+prompt clause that teaches emitting the reference). NOTE: option (c) — surfacing
+`skipped_by_reason.not_durable` counts in finalize — was **not** implemented; the review artifact
+covers the audit need for the `stale` class specifically, but a general not-durable count is still
+absent. The separate `findingPromotion` run-id-scan blocker recorded under "BCIN-8324 Tier A" above
+is untouched by this and remains open.
+
 **Effort:** M
-**Priority:** P1 — this class ships a *known-false* claim into shared knowledge that other skills read.
+**Priority:** ~~P1~~ DONE (2026-07-20) — this class shipped a *known-false* claim into shared
+knowledge that other skills read.
 **Depends on:** none
 
 ---
