@@ -33,6 +33,7 @@
     "jszip": "^3.10.1"
   },
   "devDependencies": {
+    "acorn": "^8.17.0",
     "bats": "^1.11.0",
     "jsdom": "^29.0.2",
     "vitest": "4.1.10"
