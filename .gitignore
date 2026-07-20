@@ -112,3 +112,4 @@ output/fix-tracker/
 **/.inventory-rollback/
 **/.inventory-staging-*/
 **/.inventory-invalid-*/
+**/.inventory-stray-*/
