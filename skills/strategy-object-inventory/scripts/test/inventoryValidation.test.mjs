@@ -94,5 +94,14 @@ describe('inventoryValidation', () => {
       expect(() => validateShardDocument(documents.report, 'report', metadata.shards.report, `${bytes.report}\n`))
         .toThrow(expect.objectContaining({ code: 'INVENTORY_SHARD_INVALID', category: 'report' }))
     })
+
+    // Unreachable while validateMetadata always runs first, but a missing metadata entry must
+    // surface as a stable InventoryStoreError rather than a bare TypeError if that order changes.
+    it('rejects an absent metadata entry with a stable error instead of a TypeError', () => {
+      expect(() => validateShardDocument(documents.report, 'report', undefined, bytes.report))
+        .toThrow(expect.objectContaining({ code: 'INVENTORY_LAYOUT_INVALID', category: 'report' }))
+      expect(() => validateShardDocument(documents.report, 'report', undefined, bytes.report))
+        .not.toThrow(TypeError)
+    })
   })
 })

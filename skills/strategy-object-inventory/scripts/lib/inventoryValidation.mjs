@@ -58,6 +58,11 @@ export function validateMetadata(metadata, directory) {
 
 export function validateShardDocument(document, category, metadataEntry, rawBytes) {
   const path = metadataEntry?.file
+  // validateMetadata normally guarantees this entry, but never dereference it unguarded:
+  // a caller that ever validates a shard first must get a stable InventoryStoreError.
+  if (!metadataEntry || !Number.isInteger(metadataEntry.count)) {
+    throw inventoryError('INVENTORY_LAYOUT_INVALID', `missing metadata entry for ${category} shard`, { category, path })
+  }
   if (document?.schema_version !== SCHEMA_VERSION) {
     throw inventoryError('INVENTORY_SCHEMA_UNSUPPORTED', `unsupported shard schema_version ${document?.schema_version}`, { category, path })
   }
