@@ -476,6 +476,12 @@ Store failures use `InventoryStoreError`, carrying stable `code`, `envId`, `path
   operation needed to restore a valid rollback fails.
 - `INVENTORY_ALREADY_EXISTS` when conditional initialization finds a valid active store whose
   canonical bytes differ from the desired migration output.
+- `INVENTORY_REBUILD_BLOCKED` when `rebuild` — the one path that skips recovery — finds a valid
+  `.inventory-rollback` left over from an interrupted write. That rollback is a complete store and
+  is the copy recovery restores, so rebuilding over it would discard intact data. Any other verb
+  runs recovery and resolves the state; rebuild refuses instead of choosing for the operator. An
+  *invalid* leftover rollback is not blocking: it is quarantined as `.inventory-invalid-rollback-*`
+  and the rebuild proceeds.
 
 Error precedence is explicit:
 

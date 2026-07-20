@@ -130,6 +130,20 @@ never invents data. Stray non-dot files in the directory are quarantined, not de
 `metadata.json` cannot be parsed at all, `env`/`scan_roots`/`last_scanned_at` — which live only in
 that file — reset to the seed and the operator is told to re-scan.
 
+**Skipping recovery means rebuild owns the leftover rollback.** Promotion renames the active
+directory onto `.inventory-rollback`, and POSIX `rename` fails onto a non-empty directory, so a
+rollback left by an interrupted write — which recovery would have resolved before any other write —
+has to be resolved by rebuild itself. The policy never discards an intact snapshot. A **valid**
+leftover rollback is a complete store and is precisely the copy recovery restores, so rebuild
+refuses with `INVENTORY_REBUILD_BLOCKED` rather than deleting the environment's only good data;
+running any other verb recovers the state deterministically, and the operator can then rebuild if
+they still want to. An **invalid** leftover rollback carries no data worth preserving in place, so
+it is quarantined under the same `.inventory-invalid-rollback-*` name recovery uses — never deleted
+— and the rebuild proceeds. This is what lets rebuild repair the `invalid:invalid` and
+`missing:invalid` pairs that recovery declares terminal, which is the whole point of the verb.
+Classification is read-only and runs before the shards are read, so a rebuild that fails on bad
+shard data is still a no-op on disk.
+
 **The v1 file is archived, audit-only.** `environments/tec-l-1183620/inventory.json` was migrated
 by a one-shot migrator and moved with `git mv` to
 `environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`, byte-identical

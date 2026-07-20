@@ -42,7 +42,8 @@ async function directoryExists(path) {
 
 // A directory that is absent is `missing`; one that exists but fails v2 validation is
 // `invalid` and carries the specific validation error for the caller's error precedence.
-async function classifyDirectory(path) {
+// Exported so the rebuild path can classify a leftover rollback by exactly these rules.
+export async function classifyDirectory(path) {
   if (!(await directoryExists(path))) return { state: 'missing' }
   try {
     await readInventoryDirectory(path)
@@ -52,7 +53,9 @@ async function classifyDirectory(path) {
   }
 }
 
-async function quarantine(repoRoot, envId, role, source) {
+// Exported so every quarantine on disk — recovery's and rebuild's — carries the same
+// `.inventory-invalid-<role>-*` name and the same never-deleted guarantee.
+export async function quarantine(repoRoot, envId, role, source) {
   await rename(source, quarantineDirectory(repoRoot, envId, role))
 }
 

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { INVENTORY_CATEGORIES, SHARD_FILES, assembleObjects } from './inventoryLayout.mjs'
 import { environmentDirectory, inventoryDirectory, emptyInventory, writeStagingSnapshot } from './inventoryStore.mjs'
-import { promoteStaging } from './inventoryRecovery.mjs'
+import { classifyDirectory, promoteStaging, quarantine, rollbackDirectory } from './inventoryRecovery.mjs'
 import { inventoryError } from './inventoryErrors.mjs'
 
 const SCHEMA_VERSION = 2
@@ -94,14 +94,43 @@ async function quarantineStrays(repoRoot, envId, directory) {
   return strays
 }
 
+// promoteStaging renames the active directory onto `.inventory-rollback`, and POSIX rename fails
+// onto a non-empty directory. Every other write path has already had recovery resolve a leftover
+// rollback; rebuild skips recovery, so it must resolve one itself — under a policy that can never
+// discard an intact snapshot:
+//
+//   valid   -> REFUSE. A valid rollback is a complete store, and it is the copy ordinary recovery
+//              restores (`invalid:valid` quarantines the active side and restores the rollback;
+//              `missing:valid` restores it outright). Rebuilding over it would delete the only
+//              intact data in the environment. The operator is told to let recovery run first —
+//              any other verb does that — and can then rebuild if they still want to.
+//   invalid -> quarantine as `.inventory-invalid-rollback-*`, the same never-deleted forensic
+//              treatment recovery gives invalid evidence, and continue.
+//   missing -> nothing to resolve.
+//
+// Classification is read-only, so it runs before the shards are read; the quarantine it implies
+// runs after, keeping a failed rebuild a no-op on disk.
+async function classifyLeftoverRollback(repoRoot, envId) {
+  const path = rollbackDirectory(repoRoot, envId)
+  const { state } = await classifyDirectory(path)
+  if (state !== 'valid') return state
+  throw inventoryError(
+    'INVENTORY_REBUILD_BLOCKED',
+    `a valid rollback snapshot exists for ${envId}: recovery restores it, so rebuilding would discard intact data — run any other verb to recover first`,
+    { envId, path },
+  )
+}
+
 export async function rebuildFromShards(repoRoot, envId, options = {}) {
   const directory = inventoryDirectory(repoRoot, envId)
+  const rollbackState = await classifyLeftoverRollback(repoRoot, envId)
   const entries = await Promise.all(INVENTORY_CATEGORIES.map((category) => readShardEntries(directory, category)))
   const shards = Object.fromEntries(INVENTORY_CATEGORIES.map((category, index) => [category, entries[index]]))
   // Contiguity, duplicate positions and wrong-category placement all fail loudly here,
   // before anything is moved or written.
   const objects = assembleObjects(shards)
   const fields = await readAggregateFields(directory, envId)
+  if (rollbackState === 'invalid') await quarantine(repoRoot, envId, 'rollback', rollbackDirectory(repoRoot, envId))
   const quarantined = await quarantineStrays(repoRoot, envId, directory)
   const inventory = { env: fields.env, scan_roots: fields.scan_roots, last_scanned_at: fields.last_scanned_at, objects }
   await promoteStaging(repoRoot, envId, await writeStagingSnapshot(repoRoot, envId, inventory), options)

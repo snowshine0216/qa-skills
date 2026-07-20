@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { environmentDirectory, inventoryDirectory } from '../lib/inventoryStore.mjs'
@@ -14,8 +14,10 @@ afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }) })
 
 const envDir = () => environmentDirectory(repoRoot, ENV)
 const activeDir = () => inventoryDirectory(repoRoot, ENV)
+const rollbackDir = () => join(envDir(), '.inventory-rollback')
 const seed = () => ({ env: { id: ENV }, scan_roots: [], last_scanned_at: null, objects: [] })
 const strayQuarantines = () => readdirSync(envDir()).filter((name) => name.startsWith('.inventory-stray-'))
+const rollbackQuarantines = () => readdirSync(envDir()).filter((name) => name.startsWith('.inventory-invalid-rollback-'))
 const read = (file) => readFileSync(join(activeDir(), file), 'utf8')
 const write = (file, text) => writeFileSync(join(activeDir(), file), text)
 const fingerprint = () => Object.fromEntries(SIX.map((file) => [file, read(file)]))
@@ -37,6 +39,21 @@ async function makeStore() {
 }
 
 const objectNames = async () => (await readInventory(repoRoot, ENV, seed())).objects.map((o) => o.name)
+
+// Real crash residue: interrupt a write after staging has been renamed into place but before
+// the rollback is removed. That leaves a VALID `.inventory-rollback` holding the previous
+// snapshot — the state the `rollback-removed` step exists to clean up.
+async function crashLeavingValidRollback() {
+  const onStep = async (step) => { if (step === 'staging-renamed') throw new Error('injected crash') }
+  const append = async (inventory) => ({ ...inventory, objects: [...inventory.objects, { name: 'R3', object_type: 'report', folder_path: 'f' }] })
+  await expect(updateInventory(repoRoot, ENV, seed(), append, { onStep })).rejects.toThrow('injected crash')
+}
+
+// A half-copied rollback: the directory exists but does not validate as a v2 store.
+function makeInvalidRollback() {
+  mkdirSync(rollbackDir(), { recursive: true })
+  writeFileSync(join(rollbackDir(), 'junk.txt'), 'half-copied')
+}
 
 describe('rebuildInventory', () => {
   it('repairs a store bricked by a stray file, and quarantines the stray', async () => {
@@ -167,5 +184,72 @@ describe('rebuildInventory', () => {
     await rebuildInventory(repoRoot, ENV)
 
     expect(existsSync(join(envDir(), '.inventory-invalid-active-1-2-abc'))).toBe(true)
+  })
+})
+
+// promoteStaging renames the active directory onto `.inventory-rollback`, and POSIX rename
+// fails onto a non-empty directory. Because rebuild skips recovery, nothing has resolved a
+// leftover rollback first — so it must resolve one itself, and by a policy that cannot
+// discard an intact snapshot.
+describe('rebuildInventory with a leftover .inventory-rollback', () => {
+  it('refuses when the rollback is valid, leaving both directories intact', async () => {
+    await makeStore()
+    await crashLeavingValidRollback()
+    // The active side is broken too — this is `invalid:valid`, where the rollback holds the
+    // only intact copy and rebuilding over it would destroy the store.
+    write('report.json', read('report.json').replace('"R1"', '"R1-edited"'))
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_REBUILD_BLOCKED' }))
+
+    expect(existsSync(join(rollbackDir(), 'metadata.json'))).toBe(true)
+    expect(read('report.json')).toContain('R1-edited')
+    // And the refusal is actionable: ordinary recovery restores the good copy.
+    expect(await objectNames()).toEqual(['R1', 'D1', 'P1', 'R2'])
+  })
+
+  it('refuses on ordinary crash residue, where the active directory is also valid', async () => {
+    await makeStore()
+    await crashLeavingValidRollback()
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_REBUILD_BLOCKED' }))
+  })
+
+  it('quarantines an invalid rollback and rebuilds', async () => {
+    await makeStore()
+    makeInvalidRollback()
+    write('report.json', `${read('report.json')}\n`)
+
+    const result = await rebuildInventory(repoRoot, ENV)
+
+    expect(result.rebuilt).toBe(true)
+    expect(await objectNames()).toEqual(['R1', 'D1', 'P1', 'R2'])
+    // Quarantined under recovery's own naming, never deleted.
+    const [quarantine] = rollbackQuarantines()
+    expect(readFileSync(join(envDir(), quarantine, 'junk.txt'), 'utf8')).toBe('half-copied')
+  })
+
+  it('repairs the invalid:invalid state recovery declares terminal', async () => {
+    await makeStore()
+    makeInvalidRollback()
+    write('report.json.orig', '<<<<<<< HEAD\n')
+
+    await expect(readInventory(repoRoot, ENV, seed()))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_RECOVERY_FAILED' }))
+
+    const result = await rebuildInventory(repoRoot, ENV)
+
+    expect(await objectNames()).toEqual(['R1', 'D1', 'P1', 'R2'])
+    expect(result.quarantined).toEqual(['report.json.orig'])
+    expect(rollbackQuarantines()).toHaveLength(1)
+  })
+
+  it('reports a missing store rather than a bare filesystem error when only a rollback is left', async () => {
+    mkdirSync(envDir(), { recursive: true })
+    makeInvalidRollback()
+
+    await expect(rebuildInventory(repoRoot, ENV))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_SHARD_MISSING' }))
   })
 })
