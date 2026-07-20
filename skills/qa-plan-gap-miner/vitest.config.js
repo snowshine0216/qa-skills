@@ -5,7 +5,16 @@ export default defineConfig({
     exclude: ['**/node_modules/**'],
     // Mirrors the root config. This skill has no parity-map tests today, but it
     // spawns the orchestrator's runPhase in subprocesses, which inherit this env.
-    setupFiles: ['../../test-setup/parity-map-isolation.mjs', '../../test-setup/capability-fetch-isolation.mjs'],
+    // npm-prefix-isolation drops npm_config_prefix, which `npm test --prefix`
+    // exports and nvm refuses to load under: without it every subprocess test
+    // that spawns an nvm-sourcing run.sh exits 11 instead of its real status,
+    // so `npm test --prefix skills/qa-plan-gap-miner` failed while a run from
+    // this directory passed. Root and qa-plan-orchestrator already load it.
+    setupFiles: [
+      '../../test-setup/parity-map-isolation.mjs',
+      '../../test-setup/capability-fetch-isolation.mjs',
+      '../../test-setup/npm-prefix-isolation.mjs',
+    ],
     testTimeout: 30000,
     hookTimeout: 30000,
   },

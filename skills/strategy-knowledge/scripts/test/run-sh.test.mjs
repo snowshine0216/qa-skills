@@ -12,14 +12,29 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_DIR = join(__dirname, '..')
 const RUN_SH = join(SCRIPT_DIR, 'run.sh')
 
+// One empty home for this whole module. run.sh sources NVM from $HOME, so a
+// developer's real home makes every spawn here load their NVM installation —
+// seconds of unrelated shell work per call, which is what pushed the two-call
+// idempotency test past its own vitest budget (#374). An empty home has nothing
+// to source, so these router tests measure only the router.
+// NVM behaviour itself stays covered by tests/bash/run-sh-help-no-nvm.bats, and
+// npm-prefix isolation by test-support/tests/npmPrefixIsolation.test.mjs.
+const TEST_HOME = mkdtempSync(join(tmpdir(), 'strategy-knowledge-home-'))
+
+afterAll(() => rmSync(TEST_HOME, { recursive: true, force: true }))
+
+// 10s per spawn, not 30s: the idempotency test below calls run() twice in
+// sequence, so the child-process budget must sum to less than the 30s vitest
+// test budget or the test cannot survive its own worst case. 10s x 2 = 20s.
+// Guarded by lib/tests/spawn-timeout-budget.test.mjs.
 function run(args, env = {}) {
-  const childEnv = { ...process.env, ...env }
+  const childEnv = { ...process.env, HOME: TEST_HOME, ...env }
   // Vitest sets npm_config_prefix which conflicts with nvm inside run.sh
   delete childEnv.npm_config_prefix
   return spawnSync('bash', [RUN_SH, ...args], {
     cwd: SCRIPT_DIR,
     encoding: 'utf-8',
-    timeout: 30000,
+    timeout: 10_000,
     env: childEnv,
   })
 }
