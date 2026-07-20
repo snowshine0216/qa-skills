@@ -1,6 +1,7 @@
 // The only production API for reading and writing the v2 shard store.
-// Every operation runs under the environment lock and recovers before it reads.
-import { readFile } from 'node:fs/promises'
+// Every operation runs under the environment lock and recovers before it reads,
+// except readInventory's absent-directory fast path (see below).
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { INVENTORY_CATEGORIES, SHARD_FILES } from './inventoryLayout.mjs'
 import { environmentDirectory, inventoryDirectory, buildSnapshot, readInventoryDirectory, writeStagingSnapshot } from './inventoryStore.mjs'
@@ -17,6 +18,17 @@ const loadCurrent = async (repoRoot, envId, state, seed) => (
   state.status === 'missing' ? structuredClone(seed) : readInventoryDirectory(inventoryDirectory(repoRoot, envId))
 )
 
+// A writer's first act is creating the environment directory via the lock's own mkdir,
+// so an absent directory means no writer has ever run for this env — the seed is the
+// correct read with no lock (and thus no mkdir/lock-file side effect) required.
+async function environmentDirectoryExists(dir) {
+  try {
+    return (await stat(dir)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 // Byte-for-byte comparison of the six active files against the canonical rendering of
 // `desired`. Any read failure means the active snapshot cannot be identical.
 export async function activeSnapshotEquals(repoRoot, envId, desired) {
@@ -30,7 +42,9 @@ export async function activeSnapshotEquals(repoRoot, envId, desired) {
 }
 
 export async function readInventory(repoRoot, envId, seed) {
-  return withInventoryLock(environmentDirectory(repoRoot, envId), async () => {
+  const dir = environmentDirectory(repoRoot, envId)
+  if (!(await environmentDirectoryExists(dir))) return structuredClone(seed)
+  return withInventoryLock(dir, async () => {
     const state = await recoverInventoryState(repoRoot, envId)
     return loadCurrent(repoRoot, envId, state, seed)
   })

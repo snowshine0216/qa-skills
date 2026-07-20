@@ -172,6 +172,14 @@ describe('readInventory / updateInventory', () => {
     expect(existsSync(activeDir())).toBe(false)
   })
 
+  it('creates no environment directory or lock file for an env-id with no inventory', async () => {
+    const source = seed()
+    const loaded = await readInventory(repoRoot, ENV, source)
+    expect(loaded).toEqual(source)
+    expect(existsSync(envDir())).toBe(false)
+    expect(existsSync(join(envDir(), '.inventory.lock'))).toBe(false)
+  })
+
   it('writes the six canonical files and reads them back', async () => {
     const saved = await updateInventory(repoRoot, ENV, seed(), append('A'))
     expect(names(saved)).toEqual(['A'])
