@@ -34,9 +34,8 @@ export default defineConfig({
     hookTimeout: 30000,
     // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
     // kills (a saturated run reports spawnSync status === null, which reads as
-    // a spurious assertion failure). Mirrors the root config. Vitest 4 replaces
-    // the legacy `poolOptions.threads.maxThreads` knob with a top-level
-    // `maxWorkers` (#374).
+    // a spurious assertion failure). Mirrors the root config. Vitest 4 replaced
+    // the legacy per-pool thread knob with this top-level setting (#374).
     maxWorkers: 6,
   },
 })

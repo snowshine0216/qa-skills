@@ -21,9 +21,9 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 30000,
     // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
-    // kills. Vitest 4 replaces the legacy `poolOptions.threads.maxThreads` knob
-    // with a top-level `maxWorkers` (#374): the old shape ran under the flaky
-    // worker-RPC failure `[vitest-worker]: Timeout calling "onTaskUpdate"`.
+    // kills. Vitest 4 replaced the legacy per-pool thread knob with this
+    // top-level setting (#374): the old shape ran under the flaky worker-RPC
+    // failure `[vitest-worker]: Timeout calling "onTaskUpdate"`.
     maxWorkers: 6,
   }
 })

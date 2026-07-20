@@ -20,8 +20,8 @@ export default defineConfig({
     // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
     // kills. This skill spawns scripts/run.sh in subprocesses across ~24 test
     // files, the same saturation risk as root and qa-plan-orchestrator. Vitest 4
-    // replaces the legacy `poolOptions.threads.maxThreads` knob with a top-level
-    // `maxWorkers` (#374): the old shape ran under the flaky worker-RPC failure
+    // replaced the legacy per-pool thread knob with this top-level setting
+    // (#374): the old shape ran under the flaky worker-RPC failure
     // `[vitest-worker]: Timeout calling "onTaskUpdate"`.
     maxWorkers: 6,
   },
