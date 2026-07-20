@@ -36,6 +36,20 @@ function setupBasenames(configSource) {
   return [...block[1].matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1].split('/').pop()).sort()
 }
 
+// Vitest 4's worker-pool policy for a config's source text (#374 Task 1.2). The
+// legacy Vitest 3 `poolOptions.threads.maxThreads` knob is what the flaky
+// worker-RPC error ("[vitest-worker]: Timeout calling 'onTaskUpdate'") was
+// running under; the migration target is a top-level `maxWorkers`, with no
+// `poolOptions` and no `dangerouslyIgnoreUnhandledErrors` escape hatch.
+function readVitestPolicy(configSource) {
+  const maxWorkersMatch = configSource.match(/\bmaxWorkers:\s*(\d+)/)
+  return {
+    maxWorkers: maxWorkersMatch ? Number(maxWorkersMatch[1]) : null,
+    hasPoolOptions: /\bpoolOptions\s*:/.test(configSource),
+    ignoresUnhandledErrors: /\bdangerouslyIgnoreUnhandledErrors\s*:/.test(configSource),
+  }
+}
+
 describe('root and skill-local Vitest alignment', () => {
   const rootPkg = readJson(join(REPO_ROOT, 'package.json'))
   const skillPkg = readJson(join(SKILL_ROOT, 'package.json'))
@@ -71,5 +85,34 @@ describe('root and skill-local Vitest alignment', () => {
     const skillCap = maxThreadsOf(readText(join(SKILL_ROOT, 'vitest.config.js')))
     expect(skillCap).toBe(rootCap)
     expect(rootCap).not.toBeNull()
+  })
+
+  it('root and orchestrator configs declare Vitest 4 maxWorkers, not legacy pool options', () => {
+    const rootConfig = readText(join(REPO_ROOT, 'vitest.config.js'))
+    const orchestratorConfig = readText(join(SKILL_ROOT, 'vitest.config.js'))
+    const expectedPolicy = { maxWorkers: 6, hasPoolOptions: false, ignoresUnhandledErrors: false }
+
+    expect(readVitestPolicy(rootConfig)).toEqual(expectedPolicy)
+    expect(readVitestPolicy(orchestratorConfig)).toEqual(expectedPolicy)
+  })
+
+  it('neither config declares poolOptions or dangerouslyIgnoreUnhandledErrors', () => {
+    const rootConfig = readText(join(REPO_ROOT, 'vitest.config.js'))
+    const orchestratorConfig = readText(join(SKILL_ROOT, 'vitest.config.js'))
+
+    for (const configSource of [rootConfig, orchestratorConfig]) {
+      expect(configSource).not.toMatch(/\bpoolOptions\s*:/)
+      expect(configSource).not.toMatch(/\bdangerouslyIgnoreUnhandledErrors\s*:/)
+    }
+  })
+
+  it('root pins the exact Vitest 4.1.10 release', () => {
+    expect(rootPkg.devDependencies.vitest).toBe('4.1.10')
+  })
+
+  it('orchestrator and gap-miner pin the same exact Vitest release as root', () => {
+    const gapMinerPkg = readJson(join(REPO_ROOT, 'skills', 'qa-plan-gap-miner', 'package.json'))
+    expect(skillPkg.devDependencies.vitest).toBe('4.1.10')
+    expect(gapMinerPkg.dependencies.vitest).toBe('4.1.10')
   })
 })
