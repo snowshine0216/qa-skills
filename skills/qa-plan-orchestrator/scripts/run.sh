@@ -2,13 +2,11 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=./lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
 
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-
+# #374: --help must not pay for the environment it never uses. Sourcing nvm costs
+# ~0.38s (≈100% of a --help invocation) and the helpers below can abort under
+# `set -e` when config is unresolvable, so a pure-bash usage heredoc is answered
+# here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
@@ -55,6 +53,13 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage
   exit 0
 fi
+# shellcheck source=./lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+
+export NVM_DIR="$HOME/.nvm"
+# shellcheck disable=SC1091
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
 
 # --refine is a VERB, mutually exclusive with the phase pipeline below (spec §5).
 if [[ "${1:-}" == "--refine" ]]; then

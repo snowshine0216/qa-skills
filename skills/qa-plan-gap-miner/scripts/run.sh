@@ -2,10 +2,11 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
+# #374: --help must not pay for the environment it never uses. Sourcing nvm costs
+# ~0.38s (≈100% of a --help invocation) and the helpers below can abort under
+# `set -e` when config is unresolvable, so a pure-bash usage heredoc is answered
+# here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
 Usage:
@@ -31,6 +32,10 @@ EOF
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage; exit 0
 fi
+export NVM_DIR="$HOME/.nvm"
+# shellcheck disable=SC1091
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
 
 # Forward to Node dispatcher — argv parsing + validation lives there for testability
 node "${SCRIPT_DIR}/runPhase.mjs" "$@"

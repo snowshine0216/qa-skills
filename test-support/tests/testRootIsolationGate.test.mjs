@@ -59,6 +59,40 @@ describe('QA_SKILLS_TEST_ROOT redirection (the mechanism the isolation gate reli
 
     const pkg = JSON.parse(readFileSync(join(repoRoot(), 'package.json'), 'utf8'))
     expect(pkg.scripts['test:isolation']).toBe('node test-support/isolationGate.mjs')
-    expect(pkg.scripts.test).toContain('test:isolation')
+
+    // #374: `npm test` no longer inlines the gate list — it delegates to a runner
+    // that executes every gate and aggregates exit codes, because the old
+    // `&&` chain let one vitest worker error silently skip this gate entirely.
+    // The wiring still has to be provable, so follow the indirection rather than
+    // relaxing the assertion.
+    const runner = pkg.scripts.test.trim()
+    const invocation = runner.startsWith('./')
+      ? readFileSync(join(repoRoot(), runner.slice(2)), 'utf8')
+      : runner
+    expect(invocation).toContain('test:isolation')
+  })
+
+  it('#374: every gate npm test claims to run is actually invoked by the runner', () => {
+    // The regression this pins: a gate that stops being invoked at all.
+    //
+    // Matching the raw file text would be VACUOUS — test-all.sh names all four
+    // gates in its header comment, so a `toContain('test:isolation')` assertion
+    // passes even after the gate is deleted from the GATES array. Strip comments
+    // and require the actual `npm run <gate>` invocation, so only executable
+    // lines can satisfy this.
+    const pkg = JSON.parse(readFileSync(join(repoRoot(), 'package.json'), 'utf8'))
+    const runner = pkg.scripts.test.trim()
+    const raw = runner.startsWith('./') ? readFileSync(join(repoRoot(), runner.slice(2)), 'utf8') : runner
+    const executable = raw
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('#'))
+      .join('\n')
+
+    for (const gate of ['test:vitest', 'test:isolation', 'test:bash', 'test:bash:cleanup']) {
+      expect(executable, `npm test must actually invoke ${gate}, not merely mention it`).toContain(
+        `npm run ${gate}`,
+      )
+      expect(pkg.scripts[gate], `${gate} must be a defined script`).toBeTruthy()
+    }
   })
 })

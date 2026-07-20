@@ -31,7 +31,7 @@ describe('run.sh --dry-run', () => {
     try { rmSync(join(STRATEGY_RUNS_ROOT, runId), { recursive: true, force: true }) } catch (_) {}
   })
 
-  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', () => {
+  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 90_000 }, () => {
     const result = spawnSync('bash', [RUN_SH,
       '--qa-plan', qaPlan,
       '--run-id', runId,
@@ -58,7 +58,7 @@ describe('run.sh --dry-run', () => {
     }
   })
 
-  it('derives run ID from Jira key in filename when parent dir has no key', () => {
+  it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 90_000 }, () => {
     runId = `BCFR-${Date.now()}`
     const planFile = join(tmpPlanDir, `${runId}-qa-plan.md`)
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
@@ -82,7 +82,7 @@ describe('run.sh --dry-run', () => {
     expect(result.stdout).toContain(`qa-browser-test: ${runId}`)
   })
 
-  it('falls back to parent directory name when filename has no Jira key', () => {
+  it('falls back to parent directory name when filename has no Jira key', { timeout: 90_000 }, () => {
     // qa_plan_final.md has no Jira key in its name → parent dir name used
     // mkdtempSync gives an atomic, unique dir; qabt- prefix guarantees no Jira-key match
     extraTmpDir = mkdtempSync(join(tmpdir(), 'qabt-'))

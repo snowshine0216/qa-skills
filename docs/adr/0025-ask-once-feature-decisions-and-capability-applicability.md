@@ -338,12 +338,50 @@ cannot fix by writing more code:
   and document only; do not change the redirect-confinement policy, since loosening it to "any
   allow-listed origin" would reopen exactly the open-redirect-to-anywhere-allowlisted class of risk
   `capabilityHttpFetch.mjs`'s module header describes as the reason per-hop validation exists at all.
+
+  > **AMENDMENT (2026-07-20) — the decision above was REVERSED by PR #369 (`a7183597`, Step 2).**
+  > The "instrument only" call was made when the risk was stated as
+  > "open-redirect-to-anywhere-allowlisted". That framing turned out to overstate the exposure, so
+  > the widening shipped after all, filed as [#364](https://github.com/xuyin_mstr/qa-skills/issues/364).
+  > `runHttpAdapters` now passes a second parameter, `allowOriginSuffixes` — the full configured
+  > allowlist — alongside the exact `[hostOrigin]`, so an allowlisted→allowlisted redirect is
+  > followed (`capabilityFetchRunner.mjs:429-435`).
+  >
+  > Why the risk is contained, and why "anywhere-allowlisted" was the wrong description:
+  > - The suffix matcher (`capabilityHttpFetch.mjs:69-75`) is **dot-boundary anchored** —
+  >   `host === s || host.endsWith('.' + s)` — so `evil-microstrategy.com`,
+  >   `microstrategy.com.evil.tld`, and `notmicrostrategy.com` are all refused. Pinned by
+  >   `capabilityFetchRunner.test.mjs:255-263`.
+  > - Per-hop validation is **unchanged and still runs on every hop**. `runFetchChain` fetches with
+  >   `redirect: 'manual'` and re-enters its loop with the new URL, re-running both
+  >   `validateUrlForFetch` and `validateResolvedAddress` before each request. A chain
+  >   `microstrategy.com → (open redirect) → evil.com` is therefore still refused *at the next hop,
+  >   before any fetch* — asserted by `capabilityHttpFetch.test.mjs:153-179` (`evilWasFetched === false`).
+  > - So the widening changes **which allowlisted hosts a redirect may reach**, not whether a redirect
+  >   can escape the allowlist. It cannot. The residual exposure is narrower than the original wording
+  >   implied: an attacker holding a subdomain of `strategy.com`/`microstrategy.com` (i.e. subdomain
+  >   takeover) can receive a redirect from another allowlisted host — a pre-existing property of the
+  >   suffix-based allowlist itself, not something this change introduced.
+  >
+  > The SSRF guard, the private-address refusal, and the https/port/credential/IP-literal checks are
+  > all untouched. The bullet above is retained rather than deleted so the reasoning trail survives —
+  > but it describes **superseded** behaviour, and #364 should not be re-filed against it.
 - **The canary does not load `.env`.** `runCanaryCapabilityFetch` reads `process.env` directly and
   never calls `lib/env.mjs`'s exported `loadDotenv` (unlike `notify.mjs` and
   `sibling/confluenceDeps.mjs`, which do). Running `npm run canary:capability-fetch` in a shell that
   has not separately sourced `.env` reports `CANARY_SKIPPED: TAVILY_API_KEY not set` even when a real
   key is present in `.env`. Workaround: `set -a; . ./.env; set +a; npm run canary:capability-fetch`.
   Documented here as a known gap; fixing it is a behavior change out of this docs-only task's scope.
+
+  > **AMENDMENT (2026-07-20) — FIXED by PR #369 (`a7183597`, Step 1); filed as
+  > [#366](https://github.com/xuyin_mstr/qa-skills/issues/366).** The canary now calls
+  > `loadCanaryEnv()` (`canary-capability-fetch.mjs:210`) from its main guard before the
+  > `TAVILY_API_KEY` gate. `mergeConfig(processEnv, loadDotenv())` layers `.env` **under** real
+  > environment variables (`lib/env.mjs:7-15`), so an explicitly-set var still wins and a genuine
+  > absence still exits 2. `loadDotenv` resolves against the **main-worktree root**, so the shared
+  > gitignored `.env` is reachable from a linked worktree too. The `set -a; . ./.env` workaround
+  > above is no longer needed. Precedence is pinned offline by
+  > `canaryCapabilityFetch.test.mjs:78-92` via an injectable `load`.
 
 **Practical consequence for an operator running a real feature:** a `required` decision whose only
 available evidence lives in Confluence (ambiguous full-text) or behind this network's private-DNS

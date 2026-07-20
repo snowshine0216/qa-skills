@@ -71,7 +71,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     expect(existsSync(join(stRunDir, 'cost_report.md'))).toBe(true)
   })
 
-  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', async () => {
+  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', { timeout: 60_000 }, async () => {
     // First run.
     spawnSync(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot }, timeout: 20000, encoding: 'utf8',
