@@ -3,8 +3,16 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     exclude: ['**/node_modules/**'],
-    // Mirrors the root config. This skill has no parity-map tests today, but it
-    // spawns the orchestrator's runPhase in subprocesses, which inherit this env.
+    // Mirrors the root config — and must, exactly. Root's `exclude` does not
+    // exclude this skill, so these same test files are collected by BOTH the root
+    // run and `npm test --prefix skills/qa-plan-gap-miner`. A setup file present in
+    // one and absent from the other means the two commands silently exercise
+    // different behaviour while both report green.
+    // dispatch-credentials was the one genuine divergence (#374 I5): it primes the
+    // placeholder browser credentials that stand in for run.sh's env exports, and
+    // this skill spawns the orchestrator's runPhase in subprocesses that inherit
+    // exactly that env. It only fills vars that are unset, so a test needing real
+    // values still sets its own.
     // npm-prefix-isolation drops npm_config_prefix, which `npm test --prefix`
     // exports and nvm refuses to load under: without it every subprocess test
     // that spawns an nvm-sourcing run.sh exits 11 instead of its real status,
@@ -13,6 +21,7 @@ export default defineConfig({
     setupFiles: [
       '../../test-setup/parity-map-isolation.mjs',
       '../../test-setup/capability-fetch-isolation.mjs',
+      '../../test-setup/dispatch-credentials.mjs',
       '../../test-setup/npm-prefix-isolation.mjs',
     ],
     testTimeout: 30000,
@@ -24,5 +33,9 @@ export default defineConfig({
     // (#374): the old shape ran under the flaky worker-RPC failure
     // `[vitest-worker]: Timeout calling "onTaskUpdate"`.
     maxWorkers: 6,
+    // `allowOnly` defaults to !isCI and this repo has no CI, so every run is a
+    // "local" run: a stray `it.only` would narrow the suite to one test and still
+    // exit 0. Pinned false in all three configs so a partial suite cannot pass.
+    allowOnly: false,
   },
 })

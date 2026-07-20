@@ -25,5 +25,9 @@ export default defineConfig({
     // top-level setting (#374): the old shape ran under the flaky worker-RPC
     // failure `[vitest-worker]: Timeout calling "onTaskUpdate"`.
     maxWorkers: 6,
+    // `allowOnly` defaults to !isCI and this repo has no CI, so every run is a
+    // "local" run: a stray `it.only` would narrow the suite to one test and still
+    // exit 0. Pinned false in all three configs so a partial suite cannot pass.
+    allowOnly: false,
   }
 })
