@@ -892,6 +892,74 @@ so the pin assertion keeps holding.
 **Priority:** P3
 **Depends on:** none
 
+### `cross_unit` correction gate is advisory, not a boundary
+
+**What:** `lib/strategy-test/staleCorrections.mjs` rejects a `stale` correction that names a
+finding belonging to another unit, which stops a *confused* executor from deleting another
+unit's durable claim. But the gate keys on `unit_id`, which is executor-authored
+(`skills/qa-browser-test/scripts/lib/unitPromptBlocks.mjs` teaches it) and is never re-stamped
+by the committer — `skills/qa-browser-test/scripts/lib/atomicUnitCommit.mjs` hydrates *by* the
+claimed tag. A record that co-lies (declares `unit_id: 'sc-A'` while minting `sc-B:1:1`) is
+still accepted as a VALID correction and deletes A's claim. Separately, ids that do not contain
+`:local:` bypass the ingest shape-check by design, leaving only this soft resolver check.
+
+**Why:** Security-adjacent, but consistent with the pipeline's existing trust model — findings
+are LLM-authored free text throughout, so a co-lying record is not a new category of risk.
+Recorded as a known limitation with that framing, not as an urgent hole.
+
+**Fix:** A real provenance boundary — a committer-stamped `unit_id` rather than an
+executor-authored one — not a tighter regex on the existing field.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** none
+
+### Sub-package vitest guard self-skips when the install is absent
+
+**What:** `skills/qa-plan-orchestrator/scripts/test/vitestConfigParity.test.mjs` does
+`if (!existsSync(localPath)) continue`, so if `skills/qa-plan-orchestrator` or
+`skills/qa-plan-gap-miner` ever stops installing its own `node_modules`, the guard silently
+reverts to the weaker root-only check with no signal.
+
+**Why:** Found alongside the vitest-parity hardening in this pass; deliberately left as-is since
+both sub-packages currently do install locally and the guard passes.
+
+**Fix:** Assert explicitly on the expected set of sub-packages rather than skipping, so a
+missing install fails loudly instead of silently degrading coverage.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
+### A new test uses `process.cwd()` for a path
+
+**What:** `skills/qa-browser-test/scripts/test/skillMdContent.test.mjs` resolves a path via
+`process.cwd()`, which `test-support/testRoots.mjs` exists specifically to eliminate — it
+breaks when the suite is run from anywhere other than the repository root.
+
+**Why:** Harmless today, since this skill has no standalone vitest config, but it re-extends a
+pattern the repo has a module to remove.
+
+**Fix:** Use the `testRoots.mjs` helper instead of `process.cwd()`.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
+### `applyParentLink` mutates caller-owned arrays
+
+**What:** `lib/strategy-test/consolidatorPlanning.mjs` mutates arrays passed in by the caller,
+against `CLAUDE.md`'s "never mutate function arguments" rule.
+
+**Why:** Acknowledged in an inline comment and confined to a single call stack, so this is a
+style regression rather than a correctness risk.
+
+**Fix:** Return new arrays via spread instead of mutating in place.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
 ## Completed
 
 
