@@ -52,9 +52,19 @@ const lockPayload = (nonce) => JSON.stringify({ pid: process.pid, ts: Date.now()
 
 // Rewrite the payload THROUGH THE HELD DESCRIPTOR, never through the path. If another party
 // has already stale-broken this lock and created its own file at lockPath, our descriptor
-// now refers to the orphaned inode — so the refresh is invisible rather than corrupting
-// somebody else's live lock. Refreshing bumps both the payload `ts` and the file mtime,
-// which are the two things isStale() consults.
+// now refers to the orphaned inode, so the refresh lands there instead of overwriting the
+// successor's lock file. Refreshing bumps both the payload `ts` and the file mtime, which are
+// the two things isStale() consults.
+//
+// This does NOT make a broken hold safe, and must not be described as such. Writing through
+// the orphaned inode only stops us from scribbling on the successor's payload; mutual
+// exclusion is already gone by then — we are still inside our critical section while the
+// waiter that broke us is inside its own, and both can be part-way through promoteStaging's
+// multi-step swap. What the refresh buys is that a hold has to stall for a full maxAgeMs
+// WITHOUT the timer firing before it can be broken at all, which for this code means the
+// event loop is blocked: every critical section here is `fs/promises` I/O, which yields, so
+// the timer keeps running and the hold keeps its lock. We accept that residual risk rather
+// than add out-of-process fencing — it costs a >30s synchronous stall to reach.
 //
 // Overwrite in place and only then trim: never truncate first. Readers (release's ownership
 // check, and isStale) parse this file at arbitrary instants, and a truncate-then-write leaves

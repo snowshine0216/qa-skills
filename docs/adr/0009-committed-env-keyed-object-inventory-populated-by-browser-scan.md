@@ -119,6 +119,17 @@ accept it: correctness of the recover-then-read sequence is worth more than read
 this scale, and a shared-read path would need its own lock mode plus a recovery split. Anyone
 revisiting this should treat reader starvation, not write throughput, as the thing to measure.
 
+**The lock's mutual exclusion has one accepted hole.** Each hold stamps a `randomUUID` nonce into
+the lock payload and refreshes it through the held descriptor, so a holder whose lock was
+stale-broken releases only its own file and never evicts its successor. That is the *eviction*
+hazard, and it is closed. It is not the same as mutual exclusion: if a holder stalls past the ~30s
+max age without its refresh timer firing, a waiter breaks in and both are inside their critical
+sections, which can put two writers into `promoteStaging`'s multi-step directory swap. Nothing here
+should be described as making a blocked holder safe. Reaching it requires the event loop to be
+blocked for the full window — every critical section in this design is `fs/promises` I/O, which
+yields, so the timer keeps the hold alive — and we accept that residual risk rather than add
+out-of-process fencing for a same-host advisory lock.
+
 **Metadata is derived, so it is also repairable.** Because every write rewrites all five digests and
 `total_objects`, `metadata.json` conflicts in git between any two branches that both recorded — and
 resolving that conflict by hand means recomputing SHA-256. The `rebuild` verb
@@ -135,7 +146,12 @@ fresh, matching SHA-256 over such an entry and promote it into a store that read
 is deliberately **not** pushed down into `inventoryLayout.mjs`: tightening the shared read path would
 re-validate every already-committed store against a rule it was not written under. So rebuild repairs
 the derived file, never invents data, and never blesses data it cannot vouch for. Stray non-dot files
-in the directory are quarantined, not deleted. When the old
+in the directory are quarantined, not deleted. **Dot-prefixed files placed inside `inventory/` do not
+survive a rebuild**: they are the directory-listing carve-out, so they are never treated as strays and
+never quarantined, but promotion swaps the whole directory and only the six canonical files are
+regenerated — so anything dot-prefixed goes with the discarded rollback. That is what every other
+write already does, and nothing legitimate lives inside `inventory/`: the lock, staging, rollback and
+quarantine siblings this design creates all sit one level up in the environment directory. When the old
 `metadata.json` cannot be parsed at all, `env`/`scan_roots`/`last_scanned_at` — which live only in
 that file — reset to the seed and the operator is told to re-scan.
 
