@@ -3,7 +3,7 @@ import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname } from 'node:path'
 import { envIdFromUrl } from '../../../lib/env-id.mjs'
-import { recordVerb, queryVerb, syncRunVerb } from './lib/verbs.mjs'
+import { recordVerb, queryVerb, syncRunVerb, rebuildVerb } from './lib/verbs.mjs'
 import { scanRoots, BrowserCaptureUnavailableError } from './lib/scanAdapter.mjs'
 import { parseScanRows } from './lib/scanParser.mjs'
 import { emptyInventory } from './lib/inventoryStore.mjs'
@@ -60,6 +60,7 @@ function usage() {
     '  scan   [--env-id X] [--root path]... [--deep]',
     '  record --env-id X --json \'<inventory-object-json>\'',
     '  sync-run <runDir> [--env-id X]',
+    '  rebuild --env-id X   (regenerate metadata.json from the shards after a hand edit or merge conflict)',
   ].join('\n')
 }
 
@@ -88,6 +89,18 @@ async function main(argv) {
     const envId = resolveEnvId(flags)
     const res = await syncRunVerb({ repoRoot, envId, runDir, scannedAt: nowIso })
     process.stdout.write(`synced ${res.added} created object(s)\n`)
+    return 0
+  }
+  if (verb === 'rebuild') {
+    const envId = resolveEnvId(flags)
+    const res = await rebuildVerb({ repoRoot, envId })
+    process.stdout.write(`rebuilt metadata for env ${envId} from ${res.totalObjects} object(s)\n`)
+    if (!res.metadataRecovered) {
+      process.stdout.write('metadata.json was unreadable: env, scan_roots and last_scanned_at were reset — re-run scan to repopulate them\n')
+    }
+    if (res.quarantined.length > 0) {
+      process.stdout.write(`quarantined stray entries: ${res.quarantined.join(', ')}\n`)
+    }
     return 0
   }
   if (verb === 'scan') {

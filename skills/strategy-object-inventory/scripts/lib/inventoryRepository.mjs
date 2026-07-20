@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { INVENTORY_CATEGORIES, SHARD_FILES } from './inventoryLayout.mjs'
 import { environmentDirectory, inventoryDirectory, buildSnapshot, readInventoryDirectory, writeStagingSnapshot } from './inventoryStore.mjs'
 import { promoteStaging, recoverInventoryState } from './inventoryRecovery.mjs'
+import { rebuildFromShards } from './inventoryRebuild.mjs'
 import { withInventoryLock } from './inventoryLock.mjs'
 import { inventoryError } from './inventoryErrors.mjs'
 
@@ -71,4 +72,11 @@ export async function initializeInventory(repoRoot, envId, desired, options = {}
     if (await activeSnapshotEquals(repoRoot, envId, desired)) return { created: false, identical: true }
     throw inventoryError('INVENTORY_ALREADY_EXISTS', `different v2 inventory exists for ${envId}`, { envId })
   })
+}
+
+// The repair path. It is a production write, so it takes the lock like everything else here,
+// but it is the one operation that does NOT run recovery first: recovery throws on an invalid
+// active directory before any write logic runs, and that state is exactly what it repairs.
+export async function rebuildInventory(repoRoot, envId, options = {}) {
+  return withInventoryLock(environmentDirectory(repoRoot, envId), () => rebuildFromShards(repoRoot, envId, options))
 }

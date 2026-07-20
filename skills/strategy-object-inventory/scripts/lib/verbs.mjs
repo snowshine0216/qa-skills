@@ -3,7 +3,7 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { emptyInventory } from './inventoryStore.mjs'
-import { readInventory, updateInventory } from './inventoryRepository.mjs'
+import { readInventory, updateInventory, rebuildInventory } from './inventoryRepository.mjs'
 import { mergeObjects } from './inventoryMerge.mjs'
 import { queryCore } from './queryCore.mjs'
 import { resultToInventoryObject } from './resultToInventory.mjs'
@@ -31,6 +31,12 @@ export async function recordVerb({ repoRoot, envId, object, scannedAt }) {
   const normalized = withDerivedFeatureTags(object)
   await updateInventory(repoRoot, envId, emptyInventory({ id: envId }), (inventory) => mergeObjects(inventory, [normalized], { scannedAt }))
   return { written: true }
+}
+
+// Repair verb: regenerates metadata.json from the shards after a hand edit or a resolved
+// git conflict. See inventoryRebuild.mjs for why this cannot go through the normal path.
+export async function rebuildVerb({ repoRoot, envId }) {
+  return rebuildInventory(repoRoot, envId)
 }
 
 export async function queryVerb({ repoRoot, envId, filter }) {

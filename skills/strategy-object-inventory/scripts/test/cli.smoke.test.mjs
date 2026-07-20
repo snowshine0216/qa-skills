@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -33,6 +33,41 @@ describe('cli.mjs scan (subprocess smoke)', () => {
     const r = run(['frobnicate'])
     expect(r.status).toBe(2)
     expect(`${r.stderr}`).toMatch(/usage/i)
+  })
+
+  it('lists rebuild in the usage text', () => {
+    const r = run(['frobnicate'])
+    expect(`${r.stderr}`).toContain('rebuild')
+  })
+})
+
+describe('cli.mjs rebuild (subprocess smoke)', () => {
+  it('repairs a store bricked by a stray file and reports the quarantine', async () => {
+    await recordVerb({
+      repoRoot,
+      envId: 'e1',
+      object: {
+        name: 'Seed', object_type: 'report', object_id: null, folder_path: 'Shared Reports/BCED-4819',
+        owner: 'mstr1', project: 'Tutorial', capabilities: [], open_url: null, source: 'created',
+        created_by_run: null, feature_tags: ['BCED-4819'], captured_at: AT, last_seen_at: AT, deep: false,
+      },
+      scannedAt: AT,
+    })
+    writeFileSync(join(repoRoot, 'environments', 'e1', 'inventory', 'report.json.orig'), '<<<<<<< HEAD\n')
+
+    const r = run(['rebuild', '--env-id', 'e1'])
+
+    expect(r.status).toBe(0)
+    expect(`${r.stdout}`).toContain('rebuilt metadata for env e1')
+    expect(`${r.stdout}`).toContain('report.json.orig')
+    const out = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
+    expect(out.map((o) => o.name)).toEqual(['Seed'])
+  })
+
+  it('exits 1 when there is nothing to rebuild', () => {
+    const r = run(['rebuild', '--env-id', 'nope'])
+    expect(r.status).toBe(1)
+    expect(`${r.stderr}`).toContain('INVENTORY_SHARD_MISSING')
   })
 })
 
