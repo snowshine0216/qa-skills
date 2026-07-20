@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
-KNOWLEDGE_DIR="${KNOWLEDGE_DIR:-${REPO_ROOT}/knowledge}"
-export KNOWLEDGE_DIR
-
+# #374: --help must not pay for the environment it never uses. Sourcing nvm costs
+# ~0.38s (≈100% of a --help invocation) and the helpers below can abort under
+# `set -e` when config is unresolvable, so a pure-bash usage heredoc is answered
+# here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
 strategy-knowledge — local wiki knowledge base for QA test plans
@@ -41,6 +37,16 @@ if [[ $# -eq 0 ]] || [[ "${1:-}" = "--help" ]] || [[ "${1:-}" = "-h" ]]; then
   usage
   exit 0
 fi
+
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+KNOWLEDGE_DIR="${KNOWLEDGE_DIR:-${REPO_ROOT}/knowledge}"
+export KNOWLEDGE_DIR
+
 
 COMMAND="$1"
 shift
