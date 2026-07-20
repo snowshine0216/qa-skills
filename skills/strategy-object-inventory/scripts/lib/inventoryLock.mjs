@@ -55,10 +55,17 @@ const lockPayload = (nonce) => JSON.stringify({ pid: process.pid, ts: Date.now()
 // now refers to the orphaned inode — so the refresh is invisible rather than corrupting
 // somebody else's live lock. Refreshing bumps both the payload `ts` and the file mtime,
 // which are the two things isStale() consults.
+//
+// Overwrite in place and only then trim: never truncate first. Readers (release's ownership
+// check, and isStale) parse this file at arbitrary instants, and a truncate-then-write leaves
+// a wide window where it reads as empty — which release scores as "not ours", leaking the
+// lock file for a full max-age. Within one hold the payload length is invariant (fixed pid,
+// fixed uuid nonce, 13-digit ms timestamp), so the trailing truncate is a steady-state no-op
+// and exists only to stay correct if that ever stops holding.
 async function refreshThroughHandle(fh, nonce) {
   const buffer = Buffer.from(lockPayload(nonce))
-  await fh.truncate(0)
   await fh.write(buffer, 0, buffer.length, 0)
+  await fh.truncate(buffer.length)
 }
 
 function startRefreshTimer(fh, nonce, maxAgeMs) {

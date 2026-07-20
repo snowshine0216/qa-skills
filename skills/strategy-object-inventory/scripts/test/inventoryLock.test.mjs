@@ -71,6 +71,28 @@ describe('withInventoryLock', () => {
     }, { maxAgeMs })
   })
 
+  // A refresh must never leave the payload momentarily unreadable: release reads the file to
+  // check ownership, and a failed parse there reads as "not ours" and leaks the lock file
+  // until it goes stale. isStale() also parses it, so an empty read would mis-signal staleness.
+  it('keeps the lock payload parseable at every instant during refreshes', async () => {
+    const { readFileSync } = await import('node:fs')
+    const lockPath = join(tmpDir, '.inventory.lock')
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+    const bad = []
+
+    await withInventoryLock(tmpDir, async () => {
+      for (let i = 0; i < 400; i++) {
+        try {
+          const holder = JSON.parse(readFileSync(lockPath, 'utf8'))
+          if (typeof holder.nonce !== 'string') bad.push(holder)
+        } catch (err) { bad.push(err.message) }
+        if (i % 40 === 0) await sleep(1)
+      }
+    }, { maxAgeMs: 15 }) // refresh every 5ms — many refreshes across the read loop
+
+    expect(bad).toEqual([])
+  })
+
   it('breaks a stale lock (expired by age)', async () => {
     // Acquire and release normally to create+delete the lock; then simulate stale by
     // writing a lock with a very old timestamp and re-acquiring with zero tolerance
