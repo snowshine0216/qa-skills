@@ -27,6 +27,13 @@ describe('withInventoryLock', () => {
     await expect(withInventoryLock(tmpDir, async () => 'ok')).resolves.toBe('ok')
   })
 
+  it('retains the 30-second stale-lock max age and 60-second acquisition timeout', () => {
+    // Pinned by the v2 snapshot migration: promotion is still a sub-second directory
+    // swap, so these windows must not drift when the storage layout changes.
+    expect(DEFAULT_MAX_AGE_MS).toBe(30 * 1000)
+    expect(DEFAULT_TIMEOUT_MS).toBe(60 * 1000)
+  })
+
   it('keeps timeout > max-age so a waiter can always break a stale lock before timing out', () => {
     // Guards the timeout-before-stale-break trap: if TIMEOUT <= MAX_AGE a waiter
     // could give up before the holder's lock becomes breakable.

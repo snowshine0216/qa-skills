@@ -1,0 +1,60 @@
+// The only production API for reading and writing the v2 shard store.
+// Every operation runs under the environment lock and recovers before it reads.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { INVENTORY_CATEGORIES, SHARD_FILES } from './inventoryLayout.mjs'
+import { environmentDirectory, inventoryDirectory, buildSnapshot, readInventoryDirectory, writeStagingSnapshot } from './inventoryStoreV2.mjs'
+import { promoteStaging, recoverInventoryState } from './inventoryRecovery.mjs'
+import { withInventoryLock } from './inventoryLock.mjs'
+import { inventoryError } from './inventoryErrors.mjs'
+
+const SNAPSHOT_FILES = Object.freeze([
+  ['metadata', 'metadata.json'],
+  ...INVENTORY_CATEGORIES.map((category) => [category, SHARD_FILES[category]]),
+])
+
+const loadCurrent = async (repoRoot, envId, state, seed) => (
+  state.status === 'missing' ? structuredClone(seed) : readInventoryDirectory(inventoryDirectory(repoRoot, envId))
+)
+
+// Byte-for-byte comparison of the six active files against the canonical rendering of
+// `desired`. Any read failure means the active snapshot cannot be identical.
+export async function activeSnapshotEquals(repoRoot, envId, desired) {
+  const directory = inventoryDirectory(repoRoot, envId)
+  const { bytes } = buildSnapshot(desired)
+  const comparisons = await Promise.all(SNAPSHOT_FILES.map(async ([key, file]) => {
+    const actual = await readFile(join(directory, file), 'utf8').catch(() => null)
+    return actual === bytes[key]
+  }))
+  return comparisons.every(Boolean)
+}
+
+export async function readInventory(repoRoot, envId, seed) {
+  return withInventoryLock(environmentDirectory(repoRoot, envId), async () => {
+    const state = await recoverInventoryState(repoRoot, envId)
+    return loadCurrent(repoRoot, envId, state, seed)
+  })
+}
+
+export async function updateInventory(repoRoot, envId, seed, transform, options = {}) {
+  return withInventoryLock(environmentDirectory(repoRoot, envId), async () => {
+    const state = await recoverInventoryState(repoRoot, envId)
+    const current = await loadCurrent(repoRoot, envId, state, seed)
+    const next = await transform(current)
+    const staging = await writeStagingSnapshot(repoRoot, envId, next)
+    await promoteStaging(repoRoot, envId, staging, options)
+    return next
+  })
+}
+
+export async function initializeInventory(repoRoot, envId, desired, options = {}) {
+  return withInventoryLock(environmentDirectory(repoRoot, envId), async () => {
+    const state = await recoverInventoryState(repoRoot, envId)
+    if (state.status === 'missing') {
+      await promoteStaging(repoRoot, envId, await writeStagingSnapshot(repoRoot, envId, desired), options)
+      return { created: true, identical: false }
+    }
+    if (await activeSnapshotEquals(repoRoot, envId, desired)) return { created: false, identical: true }
+    throw inventoryError('INVENTORY_ALREADY_EXISTS', `different v2 inventory exists for ${envId}`, { envId })
+  })
+}
