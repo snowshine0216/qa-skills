@@ -309,6 +309,11 @@ An `inventoryRepository.mjs` orchestration boundary combines the store with
 - `readInventory(repoRoot, envId, seed) -> aggregate`, under the environment lock.
 - `updateInventory(repoRoot, envId, seed, transform) -> aggregate`, performing locked
   recover-read-transform-save.
+- `initializeInventory(repoRoot, envId, desired) -> { created, identical }`, performing a locked
+  recover-and-conditional-create for the migration utility. A missing store is created. A valid
+  store whose canonical six files are byte-identical to `desired` returns
+  `{ created: false, identical: true }` without writing. Any different valid store throws
+  `INVENTORY_ALREADY_EXISTS` and remains untouched.
 
 If the active `inventory/` directory does not exist and no rollback directory exists,
 `readInventory` returns a deep clone of the seed, preserving the current missing-store behavior.
@@ -337,15 +342,21 @@ For a previously missing inventory, step 1 is skipped and the validated staging 
 renamed directly to `inventory/`.
 
 Readers cannot observe the two-rename gap because they take the same lock. At the start of every
-locked read or update, recovery evaluates the active and rollback directories:
+locked repository operation, recovery evaluates the active and rollback directories using the
+complete state table below. “Quarantine” means rename to the collision-resistant sibling
+`.inventory-invalid-<role>-<timestamp>-<pid>/`; quarantined evidence is retained.
 
-- Valid active, no rollback: proceed.
-- Valid active and valid rollback: keep active and remove the stale rollback.
-- Missing or invalid active with valid rollback: remove/quarantine the invalid active if present,
-  by renaming it to `.inventory-invalid-<timestamp>-<pid>/`; rename rollback back to `inventory/`,
-  validate, and proceed. The invalid directory is retained as repair evidence.
-- Neither active nor rollback exists: treat the inventory as missing and return the seed.
-- No valid copy exists: throw `InventoryStoreError` and retain evidence for manual repair.
+| Active | Rollback | Recovery result |
+|---|---|---|
+| valid | missing | Proceed with active. |
+| valid | valid | Active wins; remove the stale valid rollback; proceed. |
+| valid | invalid | Quarantine invalid rollback; proceed with active. |
+| missing | valid | Rename rollback to active, validate, and proceed. |
+| invalid | valid | Quarantine invalid active; rename rollback to active, validate, and proceed. |
+| missing | missing | Report `missing` to the repository operation; reads return the seed, initialization creates v2. |
+| invalid | missing | Rethrow the active store's specific validation error unchanged. |
+| missing | invalid | Throw `INVENTORY_RECOVERY_FAILED` with the rollback validation error in `rollbackCause`; retain rollback evidence. |
+| invalid | invalid | Throw `INVENTORY_RECOVERY_FAILED` with active error in `cause` and rollback error in `rollbackCause`; retain both. |
 
 After active/rollback resolution succeeds, the lock holder removes every sibling directory whose
 basename matches the repository-generated `.inventory-staging-*` pattern. Because the environment
@@ -384,11 +395,10 @@ snapshot. This avoids holding a lock across a long browser operation, stays comp
    ```
 
    `--source` defaults to `environments/<env-id>/inventory.json`. The utility reads one v1 source,
-   creates the complete v2 staging directory, validates it, and promotes it through
-   `inventoryRepository.mjs` under the environment lock.
-   If an identical valid v2 store already exists, it exits successfully without rewriting. If a
-   different active v2 store exists, it refuses to overwrite and exits non-zero. There is no
-   `--force` flag.
+   builds the desired aggregate and passes it to `initializeInventory` under the environment lock.
+   If an identical valid v2 store already exists, it exits successfully without rewriting any file.
+   If a different active v2 store exists, it receives `INVENTORY_ALREADY_EXISTS`, refuses to
+   overwrite, and exits non-zero. There is no `--force` flag.
 4. Generate `metadata.json` and all five category files from
    `environments/tec-l-1183620/inventory.json`.
 5. Validate the migration before changing the active readers:
@@ -464,12 +474,18 @@ Store failures use `InventoryStoreError`, carrying stable `code`, `envId`, `path
   mismatch.
 - `INVENTORY_RECOVERY_FAILED` when a rollback exists but is also invalid, or when a filesystem
   operation needed to restore a valid rollback fails.
+- `INVENTORY_ALREADY_EXISTS` when conditional initialization finds a valid active store whose
+  canonical bytes differ from the desired migration output.
 
 Error precedence is explicit:
 
 - Invalid active state with no rollback: rethrow its specific schema/layout/shard error unchanged,
   with `recoveryAttempted: false`.
 - Invalid or missing active state with a valid rollback: recover and return successfully.
+- Valid active state with an invalid rollback: quarantine the rollback and return active
+  successfully.
+- Missing active state with an invalid rollback: throw `INVENTORY_RECOVERY_FAILED` with the rollback
+  validation error in `rollbackCause`.
 - Invalid active state with an invalid rollback: throw `INVENTORY_RECOVERY_FAILED` with the active
   validation error in `cause` and the rollback validation error in `rollbackCause`.
 - Valid rollback whose rename/restore fails: throw `INVENTORY_RECOVERY_FAILED` with the filesystem
@@ -516,7 +532,12 @@ All implementation follows red-green-refactor.
 - Repeated deterministic save produces identical files.
 - Fault injection after active-to-rollback rename, staging-to-active rename, validation, and before
   rollback cleanup; the next locked access restores or retains a valid snapshot.
+- Table-driven recovery coverage for all nine active/rollback validity combinations, including
+  quarantine paths and retained causes.
 - Abandoned `.inventory-staging-*` directories are cleaned only after a valid snapshot is selected.
+- Conditional initialization creates a missing store, preserves a different valid store while
+  returning `INVENTORY_ALREADY_EXISTS`, and performs no writes for an identical store; the
+  identical case asserts unchanged bytes and modification times for all six files.
 
 ### Verb and CLI tests
 
