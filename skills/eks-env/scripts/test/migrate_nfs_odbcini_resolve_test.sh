@@ -65,7 +65,15 @@ JSON
   *"containers[0].name"*)               echo "ctr"; exit 0 ;;
   *"tar czf -"*"plugins"*)              printf 'PLUGINDATA' | gzip -c; exit 0 ;;
   *"ls -A"*"plugins"*)                  echo "Sankey"; exit 0 ;;
-  *"pgrep -x MSTRSvr"*)                 echo "$REAL_ODBCINI"; exit 0 ;;
+  *"pgrep -x MSTRSvr"*)
+    # STUB_HANG_EXEC=odbc-probe simulates the ODBCINI probe wedging against a
+    # degraded API server: the exec stream opens and then never returns. \`exec\`
+    # so this pid IS the sleep (like kubectl, it dies on SIGTERM).
+    if [[ "\${STUB_HANG_EXEC:-}" == "odbc-probe" ]]; then
+      echo \$\$ >> "\${STUB_HANG_PIDS:-/dev/null}"
+      exec sleep 60
+    fi
+    echo "$REAL_ODBCINI"; exit 0 ;;
   *"exec"*"cat $REAL_ODBCINI"*)         echo "$DSN_MARKER"; exit 0 ;;
   *"exec"*"configOverride.properties"*) echo "iserver.default.hostname=x"; exit 0 ;;
   *"get secret"*)                       echo "apiVersion: v1"; exit 0 ;;
@@ -165,6 +173,50 @@ if grep -q 'rm -f "\$OUT_DIR/odbc.ini.current"' "$ENTRY" && grep -q "could not r
   note "PASS a failed cat on the resolved path is logged and does not leave a false-success marker"
 else
   note "FAIL a failed cat on the resolved path could still leave a misleading odbc.ini.current.path"
+fi
+
+# Test: a wedged ODBCINI probe is bounded, warns, skips the artifact, and the
+# dry-run still completes. Resolution runs BEFORE anything destructive, so an
+# unbounded exec there strands the operator rather than losing data — but it
+# must still degrade to the existing "could not resolve" best-effort path.
+HANG_PIDS="$TMP/hang.pids"; : > "$HANG_PIDS"
+HANG_EKS="$TMP/eks-hang"; mkdir -p "$HANG_EKS"; : > "$HANG_EKS/$NS.kubeconfig"
+HANG_OUT_DIR="$HANG_EKS/${NS}-nfs-migrate"
+HANG_LOG="$TMP/hang-run.log"
+BOUND=1          # MIGRATE_CAPTURE_TIMEOUT_SECONDS for this run
+DEADLINE=8       # unbounded, the stub sleeps 60
+
+hang_start=$(date +%s)
+MIGRATE_CAPTURE_TIMEOUT_SECONDS="$BOUND" STUB_HANG_EXEC="odbc-probe" \
+  STUB_HANG_PIDS="$HANG_PIDS" EKS_DIR="$HANG_EKS" PATH="$STUB:$PATH" \
+  "$ENTRY" "$ALIAS" --to-sc "$TO_SC" \
+  --backup-s3 "s3://mci-dev-mstrbak/mci-pq2sm-dev/obj.tar.gz" --dry-run \
+  > "$HANG_LOG" 2>&1 &
+hang_pid=$!
+while kill -0 "$hang_pid" 2>/dev/null && [[ $(( $(date +%s) - hang_start )) -lt "$DEADLINE" ]]; do
+  sleep 1
+done
+if kill -0 "$hang_pid" 2>/dev/null; then
+  kill -KILL "$hang_pid" 2>/dev/null
+  hang_rc="hung"
+else
+  wait "$hang_pid"; hang_rc=$?
+fi
+hang_elapsed=$(( $(date +%s) - hang_start ))
+while read -r p; do [[ -n "$p" ]] && kill -KILL "$p" 2>/dev/null; done < "$HANG_PIDS"
+
+if [[ "$hang_rc" == "0" && "$hang_elapsed" -lt "$DEADLINE" ]]; then
+  note "PASS wedged ODBCINI probe bounded (run finished in ${hang_elapsed}s, < ${DEADLINE}s deadline)"
+else
+  note "FAIL wedged ODBCINI probe NOT bounded (rc=$hang_rc elapsed=${hang_elapsed}s, stub sleeps 60)"
+fi
+
+if grep -q "could not resolve ODBCINI" "$HANG_LOG" \
+   && [[ ! -e "$HANG_OUT_DIR/odbc.ini.current" ]] \
+   && grep -q "stopping before any destructive action" "$HANG_LOG"; then
+  note "PASS timed-out ODBCINI probe warns, skips odbc.ini, and still reaches dry-run completion"
+else
+  note "FAIL timed-out ODBCINI probe did not warn/skip and still reach dry-run completion"
 fi
 
 rm -rf "$TMP"

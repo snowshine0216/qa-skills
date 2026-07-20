@@ -28,6 +28,12 @@
 #   ADMIN_KUBECONFIG  default $HOME/.kube/config   (for the Retain patch on the PV)
 #   ADMIN_CONTEXT     default sa-context-Cluster-CTC
 #   WAIT_MAX          default 80 (poll iterations, 30s each) for the RUNNING wait
+#   MIGRATE_CAPTURE_TIMEOUT_SECONDS
+#                     default 30. Wall-clock bound (positive integer, seconds)
+#                     on each best-effort state-capture `kubectl exec` in step 1.
+#                     Capture only — the destructive migration calls are NOT
+#                     bounded by it. A capture that exceeds the bound warns and
+#                     skips that artifact; it never aborts the migration.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,6 +45,7 @@ BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-mci-dev-mstrbak}"
 ADMIN_KUBECONFIG="${ADMIN_KUBECONFIG:-$HOME/.kube/config}"
 ADMIN_CONTEXT="${ADMIN_CONTEXT:-sa-context-Cluster-CTC}"
 WAIT_MAX="${WAIT_MAX:-80}"
+MIGRATE_CAPTURE_TIMEOUT_SECONDS="${MIGRATE_CAPTURE_TIMEOUT_SECONDS:-30}"
 RENDER_PY="$SCRIPT_DIR/lib/render-recreate-yaml.py"
 
 usage() {
@@ -92,7 +99,58 @@ die() { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 kc() { kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" "$@"; }
 admin_kc() { kubectl --kubeconfig "$ADMIN_KUBECONFIG" --context "$ADMIN_CONTEXT" "$@"; }
 
+# Bound one capture pid. The nap runs in the BACKGROUND and is waited on, never
+# in the foreground: a foreground sleep outlives the watchdog when the parent
+# terminates it, leaving one stray process per capture call.
+capture_watchdog() {  # $1=pid to bound; exits 124 if it had to kill it
+  local target="$1" napper=""
+  trap 'kill "$napper" 2>/dev/null; exit 0' TERM
+  sleep "$MIGRATE_CAPTURE_TIMEOUT_SECONDS" & napper=$!
+  wait "$napper" 2>/dev/null || exit 0
+  kill -TERM "$target" 2>/dev/null || exit 0
+  sleep 1 & napper=$!                       # grace period before SIGKILL
+  wait "$napper" 2>/dev/null || exit 0
+  kill -KILL "$target" 2>/dev/null || true
+  exit 124
+}
+
+# Wall-clock-bounded `kubectl exec` for the best-effort state capture in step 1
+# ONLY. kubectl is inlined rather than routed through kc(): backgrounding a
+# shell function makes $! the subshell's pid, so killing it would orphan the
+# real kubectl and the hang would survive. kubectl's --request-timeout is not a
+# substitute either — Kubernetes documents it as a bound on a single server
+# request, while exec is a streaming connection that can wedge after that
+# connection is established.
+capture_exec() {
+  [[ "$MIGRATE_CAPTURE_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] \
+    || die "MIGRATE_CAPTURE_TIMEOUT_SECONDS must be a positive integer"
+
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$@" &
+  local command_pid=$!
+  # The watchdog must not inherit stdout: callers capture this function's stdout
+  # (via $(...) or > file), and a watchdog holding that pipe open would stall
+  # the reader for the whole timeout even on an instant success.
+  capture_watchdog "$command_pid" >/dev/null 2>&1 &
+  local watchdog_pid=$!
+
+  wait "$command_pid"
+  local command_status=$?
+  if kill -TERM "$watchdog_pid" 2>/dev/null; then
+    wait "$watchdog_pid" 2>/dev/null || true
+    return "$command_status"
+  fi
+  wait "$watchdog_pid"
+  local watchdog_status=$?
+  [[ "$watchdog_status" -eq 124 ]] && return 124
+  return "$command_status"
+}
+
 command -v aws >/dev/null 2>&1 || die "aws CLI not found on PATH"
+# Validate here too, not only inside capture_exec: several capture call sites
+# run the wrapper in a subshell ($(...) or a pipeline), where die() could only
+# kill the subshell. Fail the whole run up front instead.
+[[ "$MIGRATE_CAPTURE_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] \
+  || die "MIGRATE_CAPTURE_TIMEOUT_SECONDS must be a positive integer (got '$MIGRATE_CAPTURE_TIMEOUT_SECONDS')"
 [[ -f "$RENDER_PY" ]] || die "render helper not found: $RENDER_PY"
 
 OUT_DIR="$EKS_DIR/${NS}-nfs-migrate"
@@ -121,11 +179,11 @@ if [[ -n "$ISERVER_POD" ]]; then
   # /opt/mstr/ContainerState/iServer/odbc.ini, not .../ContainerState/odbc.ini) —
   # resolve it from the live MSTRSvr process rather than assuming. -x (exact name
   # match) avoids matching this very wrapper's own "pgrep -f MSTRSvr" argv text.
-  ODBCINI_PATH=$(kc exec "$ISERVER_POD" -c "$ISC" -- sh -c \
+  ODBCINI_PATH=$(capture_exec "$ISERVER_POD" -c "$ISC" -- sh -c \
     'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-' \
     2>/dev/null)
   if [[ -n "$ODBCINI_PATH" ]]; then
-    if kc exec "$ISERVER_POD" -c "$ISC" -- cat "$ODBCINI_PATH" > "$OUT_DIR/odbc.ini.current" 2>/dev/null; then
+    if capture_exec "$ISERVER_POD" -c "$ISC" -- cat "$ODBCINI_PATH" > "$OUT_DIR/odbc.ini.current" 2>/dev/null; then
       echo "$ODBCINI_PATH" > "$OUT_DIR/odbc.ini.current.path"
     else
       log "WARN: resolved ODBCINI=$ODBCINI_PATH but could not read it — odbc.ini NOT captured, reapply the warehouse DSN manually after restore"
@@ -138,7 +196,7 @@ fi
 LIB_POD=$(kc get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E -- "^${RELEASE}-library-" | grep -v -- '-init-' | head -1)
 if [[ -n "$LIB_POD" ]]; then
   LC=$(kc get pod "$LIB_POD" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)
-  kc exec "$LIB_POD" -c "$LC" -- cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties \
+  capture_exec "$LIB_POD" -c "$LC" -- cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties \
     > "$OUT_DIR/configOverride.properties.current" 2>/dev/null || true
 fi
 
@@ -155,9 +213,9 @@ capture_plugins() {  # $1=pod  $2=label
   [[ -n "$pod" ]] || return 0
   cont=$(kc get pod "$pod" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)
   # only capture when the plugins dir actually has entries
-  kc exec "$pod" -c "$cont" -- sh -c 'ls -A /usr/local/tomcat/webapps/0/plugins 2>/dev/null | head -1' 2>/dev/null | grep -q . || return 0
+  capture_exec "$pod" -c "$cont" -- sh -c 'ls -A /usr/local/tomcat/webapps/0/plugins 2>/dev/null | head -1' 2>/dev/null | grep -q . || return 0
   tgz="$OUT_DIR/plugins-capture/${label}-webapps0-plugins.tgz"
-  if kc exec "$pod" -c "$cont" -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > "$tgz" 2>/dev/null \
+  if capture_exec "$pod" -c "$cont" -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > "$tgz" 2>/dev/null \
      && [[ -s "$tgz" ]]; then
     log "Captured $label plugins -> plugins-capture/${label}-webapps0-plugins.tgz ($(wc -c < "$tgz" | tr -d ' ') bytes)"
   else
