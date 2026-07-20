@@ -77,17 +77,20 @@ environments/<env-id>/
 Filenames are singular because each names one inventory category. All six active files are always
 present, including an empty `user.json`, so callers and reviewers see a stable layout.
 
-### 2. Keep storage details behind `inventoryStore.mjs`
+### 2. Keep storage details behind the inventory repository boundary
 
 Callers continue to consume and produce the aggregate in-memory inventory. They do not select,
-read, concatenate, or write shards themselves. `loadInventory` assembles the aggregate;
-`saveInventory` partitions it. This preserves the existing dependency direction:
+read, concatenate, or write shards themselves. The locked repository assembles and partitions the
+aggregate through the low-level store. This preserves the dependency direction:
 
 ```text
 qa-plan-orchestrator ─┐
-qa-browser-test ──────┼─> verbs.mjs ─> inventoryStore.mjs ─> inventory/*.json
+qa-browser-test ──────┼─> verbs.mjs ─> inventoryRepository.mjs
 inventory CLI ────────┘
-strategy-test ───────────> inventory CLI query
+                                      │
+                                      ├─> inventoryLock.mjs
+                                      └─> inventoryStore.mjs ─> inventory/*.json
+strategy-test ─────────────> inventory CLI query
 ```
 
 The pure merge and query cores remain unaware of the physical layout.
@@ -122,21 +125,23 @@ The three tiers are implemented and verified in order within one change set:
 
 There is no deployed state in which writers update both formats.
 
-### 5. Preserve logical behavior, not the monolith's incidental array interleaving
+### 5. Preserve global object order and top-N query behavior
 
-Within each shard, migration preserves the relative order from v1. `loadInventory` concatenates
-shards in the documented order `report`, `dashboard`, `document`, `user`, `others`. Object fields
-are not modified or supplemented with storage-only ordering fields.
+Shard assembly must reproduce the monolith's global object order exactly. This is observable
+behavior because feature-only and unfiltered queries apply `limit` without re-ranking. For example,
+`BCIN-8324` currently has 35 matches while inventory consumers cap candidates at 30; category-first
+assembly would change which five objects are excluded.
 
-Keyword queries already rank matches deterministically by score and name. Type-filtered queries
-read a single logical category after assembly. Feature-only and unfiltered queries may expose the
-new documented category order instead of the monolith's historical append order. No API promises
-the append order, and persisting a parallel global-order index would recreate the bloat and
-synchronization problem this refactor is intended to remove.
+Each stored object therefore gains a storage-only integer `_inventory_order`, assigned from its
+zero-based position in the aggregate array. The loader validates that positions are non-negative,
+unique, and contiguous across all shards, sorts by them, removes `_inventory_order`, and returns the
+original object values to callers. The writer assigns fresh positions from the aggregate array it
+receives. Callers and pure merge/query code never see the storage field.
 
-Regression tests must prove that the complete result sets are equivalent when queried with a
-non-truncating limit. Existing caller limits and category priority must remain explicit and
-deterministic; tests cover the features whose current inventories exceed the default limit.
+This adds one small integer per object instead of a second global index of long merge keys. It
+preserves existing limited-query membership and ordering while keeping objects categorized into
+reviewable files. Regression tests compare both complete results and the exact default-limited
+results for mixed-category features.
 
 ## V2 Data Model
 
@@ -155,17 +160,17 @@ deterministic; tests cover the features whose current inventories exceed the def
     "report": {
       "file": "report.json",
       "count": 126,
-      "sha256": "deb7926194ddf13fc57e6f1d6d123eab866558bf2f1c488149b38b7cb9f6c157"
+      "sha256": "0bd89737519dffc91bb4105612113a01df838190c1f45e0d548003ec40908b60"
     },
     "dashboard": {
       "file": "dashboard.json",
       "count": 84,
-      "sha256": "424d82230668b8bf0f04c5a002c8f3b0a87c22da9633b8a49d16f93838a5903b"
+      "sha256": "46d96d07d73ac9a208a0bac5d399942fbf4c47c8b912b186d5e600d844ca3d5b"
     },
     "document": {
       "file": "document.json",
       "count": 10,
-      "sha256": "2371f82c9ab9143b2c36c27643dd407daecb84c79d73dda35fedc342f77b4b44"
+      "sha256": "354fa5b9ccbb043ff4e5c51384a6db8442a09dbfdb15cce5ffce8bfd8604a259"
     },
     "user": {
       "file": "user.json",
@@ -175,7 +180,7 @@ deterministic; tests cover the features whose current inventories exceed the def
     "others": {
       "file": "others.json",
       "count": 33,
-      "sha256": "a6fd38ede576866fc41c057f94735ffc2cfda17210ee1822c69ca4f031e19501"
+      "sha256": "79608a0b4058a80bcd62f4556fbc6c6d78a692f8ae713479fa8fb62fc908428e"
     }
   },
   "total_objects": 253
@@ -189,19 +194,40 @@ are the calculated values for the approved migration format and current v1 sourc
 
 ### Category files
 
-Each category file uses the same envelope:
+Each category file uses the same envelope. `_inventory_order` is shown on the stored object but is
+removed when the aggregate inventory is loaded:
 
 ```json
 {
   "schema_version": 2,
   "category": "report",
-  "objects": []
+  "objects": [
+    {
+      "name": "Example report",
+      "object_type": "report",
+      "_inventory_order": 0
+    }
+  ]
 }
 ```
 
 `category` must agree with the metadata key and filename. Every object in a dedicated shard must
 route back to that category. Every object in `others.json` must route to `others`. Category files
-contain no duplicated environment metadata.
+contain no duplicated environment metadata. Across all files, `_inventory_order` values must be
+exactly the integer range `0..total_objects-1` with no gaps or duplicates.
+
+### Canonical JSON and exact validation
+
+All active files are UTF-8 encoded as `JSON.stringify(value, null, 2) + "\n"`. Builders insert
+properties in the order shown by the schema; `_inventory_order` is appended after the source
+object's existing properties. Digests are calculated over those exact bytes.
+
+`metadata.shards` must contain exactly the five keys `report`, `dashboard`, `document`, `user`, and
+`others`. Every `file` value must equal the fixed filename mapping; absolute paths, `..`, path
+separators, aliases, missing keys, and extra keys are invalid. The active directory must contain
+exactly `metadata.json` and those five JSON shards; unexpected non-dot JSON files are rejected.
+Unrelated platform dotfiles are ignored. This contract prevents metadata from silently activating
+an unreviewed shard or external path.
 
 ## Components and Interfaces
 
@@ -212,52 +238,107 @@ performing I/O. It provides:
 
 - The ordered category list and filename mapping.
 - `categoryForObjectType(objectType) -> category`.
-- `partitionObjects(objects) -> Record<category, object[]>` without mutating input.
-- `assembleObjects(shards) -> object[]` in documented category order.
-- Validation of category membership, byte digests, counts, and total object count.
+- `partitionObjects(objects) -> Record<category, storedObject[]>`, adding positions without
+  mutating input.
+- `assembleObjects(shards) -> object[]`, validating positions, restoring global order, and removing
+  the storage field.
+- Validation of exact shard keys/files, category membership, positions, byte digests, counts, and
+  total object count.
 
 The module is independently understandable and unit-testable. Query and merge logic do not import
 it.
 
 ### Inventory store
 
-`inventoryStore.mjs` remains the only storage boundary and provides:
+`inventoryStore.mjs` remains the low-level storage boundary and provides:
 
 - `inventoryDirectory(repoRoot, envId)`.
 - A helper returning the metadata and category paths.
 - `emptyInventory(env)` with the existing aggregate shape.
-- `loadInventory(repoRoot, envId, seed)` returning the aggregate shape.
-- `saveInventory(repoRoot, envId, inventory)` accepting the aggregate shape.
+- An unlocked snapshot reader returning the aggregate shape.
+- An unlocked staged-directory writer accepting the aggregate shape.
+- Validation and recovery primitives used only while the environment lock is held.
 
-If the active `inventory/` directory does not exist, `loadInventory` returns a deep clone of the
-seed, preserving the current missing-store behavior. If the directory exists but metadata or a
-declared shard is missing, malformed, inconsistent, or miscategorized, loading throws a specific
-store-validation error. A partial store must never masquerade as an empty inventory.
+An `inventoryRepository.mjs` orchestration boundary combines the store with
+`inventoryLock.mjs`. It is the only API used by verbs and the CLI:
 
-### Write transaction and locking
+- `readInventory(repoRoot, envId, seed) -> aggregate`, under the environment lock.
+- `updateInventory(repoRoot, envId, seed, transform) -> aggregate`, performing locked
+  recover-read-transform-save.
 
-The existing environment-level advisory lock remains the writer-serialization boundary. Every
-read-modify-write path, including CLI `scan`, must hold it.
+If the active `inventory/` directory does not exist and no rollback directory exists,
+`readInventory` returns a deep clone of the seed, preserving the current missing-store behavior.
+If the directory exists but metadata or a declared shard is missing, malformed, inconsistent, or
+miscategorized, recovery runs before a validation error can escape. A partial store must never
+masquerade as an empty inventory.
 
-`saveInventory` serializes every file to a sibling temporary path first. Only after all temporary
-files are written and parsed successfully does it promote category files, followed by
-`metadata.json` as the commit marker. The metadata counts and byte digests allow readers to detect
-a partial promotion even when a rewritten shard happens to retain the same object count. Temporary
-files are never read as active shards.
+### Write transaction, reader serialization, and crash recovery
 
-The design does not introduce generation directories or a database-like journal. Inventory writes
-are local, infrequent, and already protected by an advisory lock; staged promotion plus strict
-validation is proportionate to the risk.
+The existing environment-level advisory lock remains outside the active inventory directory and
+serializes every production read and write. `queryVerb`, `recordVerb`, `syncRunVerb`, and the final
+merge/save phase of CLI `scan` use `inventoryRepository`; no production caller invokes the unlocked
+store primitives. Tests may call them directly only to exercise the I/O boundary without
+concurrency.
+
+The writer builds and validates a complete sibling staging directory named from the current
+process and a collision-resistant suffix. Recovery has already removed or restored any prior
+rollback state before promotion begins. With the lock held, promotion is:
+
+1. Rename the valid active `inventory/` directory to the fixed sibling `.inventory-rollback/`.
+2. Rename the validated staging directory to `inventory/`.
+3. Read and validate the promoted active directory.
+4. Remove `.inventory-rollback/` only after step 3 succeeds.
+
+For a previously missing inventory, step 1 is skipped and the validated staging directory is
+renamed directly to `inventory/`.
+
+Readers cannot observe the two-rename gap because they take the same lock. At the start of every
+locked read or update, recovery evaluates the active and rollback directories:
+
+- Valid active, no rollback: proceed.
+- Valid active and valid rollback: keep active and remove the stale rollback.
+- Missing or invalid active with valid rollback: remove/quarantine the invalid active if present,
+  by renaming it to `.inventory-invalid-<timestamp>-<pid>/`; rename rollback back to `inventory/`,
+  validate, and proceed. The invalid directory is retained as repair evidence.
+- Neither active nor rollback exists: treat the inventory as missing and return the seed.
+- No valid copy exists: throw `InventoryStoreError` and retain evidence for manual repair.
+
+Fault-injection tests cover a crash after each rename and before rollback cleanup. This design uses
+one temporary full copy and one short-lived rollback copy during a write, but leaves only the six
+stable active files at rest. It avoids generation-file churn in git while guaranteeing that the
+next locked access restores a valid snapshot after interruption.
+
+### CLI scan lock scope
+
+The browser scan runs without the inventory lock. After raw rows are collected and parsed, CLI
+`scan` calls `updateInventory`, which acquires the lock, recovers if necessary, reloads the latest
+aggregate, merges the parsed rows, and writes the result. It never merges against the pre-scan
+snapshot. This avoids holding a lock across a long browser operation, stays compatible with the
+30-second stale-lock policy, and prevents records written during the scan from being lost.
 
 ## Three-Tier Migration
 
 ### Tier 1: Migrate the monolith into shards
 
 1. Add failing tests for routing, partitioning, assembly, and v2 storage round trips.
-2. Implement the pure layout module and shard-aware store.
-3. Generate `metadata.json` and all five category files from
+2. Implement the pure layout module and new low-level v2 store without switching the existing v1
+   `inventoryStore.mjs` facade yet. During this tier, production readers still use v1.
+3. Add the one-purpose migration utility
+   `skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs` with this interface:
+
+   ```text
+   node skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs \
+     --env-id <env-id> [--source <absolute-or-repo-relative-v1-path>]
+   ```
+
+   `--source` defaults to `environments/<env-id>/inventory.json`. The utility reads one v1 source,
+   creates the complete v2 staging directory, validates it, and promotes it through the v2 store.
+   If an identical valid v2 store already exists, it exits successfully without rewriting. If a
+   different active v2 store exists, it refuses to overwrite and exits non-zero. There is no
+   `--force` flag.
+4. Generate `metadata.json` and all five category files from
    `environments/tec-l-1183620/inventory.json`.
-4. Validate the migration before changing the active readers:
+5. Validate the migration before changing the active readers:
    - 253 objects before and after.
    - Counts are `126/84/10/0/33`.
    - `others.json` contains 27 prompts, 3 filters, and 3 themes.
@@ -265,8 +346,10 @@ validation is proportionate to the risk.
    - Every original object is deeply equal to exactly one v2 object.
    - Environment metadata, scan roots, and scan timestamp are unchanged.
 
-The migration utility is deterministic and testable. Running it twice against the same source
-must produce byte-identical v2 JSON.
+The migration utility is retained as a narrow, tested v1-to-v2 tool for other environment stores.
+After Tier 3, migrating the archived `tec-l-1183620` source requires explicitly passing its archive
+path; the archive is never inferred. Running the utility twice against the same source must produce
+byte-identical v2 JSON and the second run must be a no-op.
 
 ### Tier 2: Migrate callees and callers
 
@@ -274,9 +357,10 @@ The callee changes are concentrated in the inventory skill:
 
 | Component | Required change |
 |---|---|
-| `inventoryStore.mjs` | Replace single-file path/read/write with v2 assembly and partitioning. |
-| `verbs.mjs` | Keep aggregate contracts; use the v2 store and the same environment lock. |
-| `cli.mjs` | Route `scan` through the locked read-modify-write path. CLI flags and output stay compatible. |
+| `inventoryStore.mjs` | Replace the v1 facade with the tested v2 low-level store. |
+| `inventoryRepository.mjs` | Add locked read/update, directory promotion, and crash recovery. |
+| `verbs.mjs` | Keep aggregate contracts; use the locked v2 repository. |
+| `cli.mjs` | Run browser capture unlocked, then reload/merge/save through `updateInventory`. CLI flags and output stay compatible. |
 | `inventoryLock.mjs` | Continue locking the environment directory; update comments/tests that name the v1 file. |
 
 Production callers already use `queryVerb` or `recordVerb`, so they remain storage-agnostic. Their
@@ -307,6 +391,8 @@ Then verify:
 
 - The active environment directory has no root-level `inventory.json`.
 - The archive is byte-identical to the migration source.
+- The archive SHA-256 is
+  `670419e449770125a645f5ecb7e777144b31492b175848f03384d170efde9020`.
 - A repository containing only the archived v1 file is treated as having no active inventory.
 - A root-level legacy file is also ignored, proving there is no hidden fallback.
 - No active source or test references the old path.
@@ -314,7 +400,18 @@ Then verify:
 
 ## Error Handling
 
-- Missing active `inventory/` directory: return the supplied empty seed.
+Store failures use `InventoryStoreError`, carrying stable `code`, `envId`, `path`, and optional
+`category` properties. Codes are:
+
+- `INVENTORY_SCHEMA_UNSUPPORTED` for a non-v2 active schema.
+- `INVENTORY_LAYOUT_INVALID` for missing/extra keys, unsafe filenames, unexpected JSON files, or
+  invalid global positions.
+- `INVENTORY_SHARD_MISSING` for a declared file that does not exist.
+- `INVENTORY_SHARD_INVALID` for malformed JSON, category mismatch, count mismatch, or digest
+  mismatch.
+- `INVENTORY_RECOVERY_FAILED` when neither active nor rollback state can produce a valid snapshot.
+
+- Missing active `inventory/` and rollback directories: return the supplied empty seed.
 - Existing directory with missing `metadata.json`: throw a validation error.
 - Unsupported `schema_version`: throw a validation error naming the version.
 - Missing, malformed, or wrongly categorized shard: throw a validation error naming the shard.
@@ -335,8 +432,10 @@ All implementation follows red-green-refactor.
 - `prompt`, `filter`, `theme`, unknown, empty, and missing types route to `others`.
 - Partitioning and assembly do not mutate their inputs.
 - Relative order within each category is preserved.
+- Global order is restored exactly and `_inventory_order` never leaks to callers.
+- Duplicate, gapped, negative, and non-integer positions are rejected.
 - Empty categories are emitted.
-- Category/digest/count/total validation rejects inconsistent inputs.
+- Exact shard-key/file and category/digest/count/total validation rejects inconsistent inputs.
 
 ### Storage boundary tests with real temporary directories
 
@@ -347,6 +446,8 @@ All implementation follows red-green-refactor.
 - Category mismatch and count mismatch.
 - Temporary files are not loaded.
 - Repeated deterministic save produces identical files.
+- Fault injection after active-to-rollback rename, staging-to-active rename, validation, and before
+  rollback cleanup; the next locked access restores or retains a valid snapshot.
 
 ### Verb and CLI tests
 
@@ -354,7 +455,8 @@ All implementation follows red-green-refactor.
 - Re-record remains idempotent.
 - A type refresh moves an existing merge-key entry to the newly routed shard without duplication.
 - `sync-run` can populate more than one shard.
-- `scan` updates multiple shards while holding the writer lock.
+- `scan` performs browser capture unlocked, then reloads, merges, and updates multiple shards while
+  holding the writer lock.
 - Query filters and keyword ranking operate on the assembled aggregate.
 
 ### Consumer integration tests
@@ -367,10 +469,10 @@ All implementation follows red-green-refactor.
 
 ### Migration and regression gates
 
-- Deep object-set equivalence between the archived v1 source and assembled v2 data.
+- Deep ordered-array equivalence between the archived v1 source and assembled v2 data.
 - Exact counts for the real `tec-l-1183620` inventory.
 - Representative queries for `BCIN-8324`, `BCIN-8337`, and `BCED-4945`, which exercise mixed
-  categories and limits.
+  categories and limits; assert exact default-limited membership and order before versus after.
 - Targeted inventory, `qa-browser-test`, and `qa-plan-orchestrator` suites.
 - Repository-wide `npm test` and applicable Bash tests.
 - Repository search for stale active `inventory.json` assumptions.
@@ -397,6 +499,7 @@ unqualified path would mislead an active workflow.
 - No REST or browser-scan redesign.
 - No stale-object pruning.
 - No changes to matching, merge-key, feature-tag, or capability semantics.
+- No change to query result membership or ordering, including truncated results.
 - No change to public CLI verbs or flags.
 - No legacy runtime fallback, dual-write period, or automatic archive import.
 - No database, generation journal, or general-purpose migration framework.
@@ -408,7 +511,7 @@ unqualified path would mislead an active workflow.
 2. Category counts are report 126, dashboard 84, document 10, user 0, and others 33.
 3. All production callers operate through the v2 store without selecting files themselves.
 4. Record, scan, sync-run, query, Stage-2 reuse, Stage-5 sync, and Phase-7 reuse retain their logical
-   behavior.
+   behavior, including exact limited-query membership and ordering.
 5. Missing stores remain safe; partial or malformed v2 stores fail visibly rather than appearing
    empty.
 6. The original monolith is preserved byte-for-byte at the documented archive path and is never
