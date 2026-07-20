@@ -40,6 +40,37 @@ describe('withInventoryLock', () => {
     expect(DEFAULT_TIMEOUT_MS).toBeGreaterThan(DEFAULT_MAX_AGE_MS)
   })
 
+  // The lock-steal interleaving the final review proved: holder A's lock is stale-broken by
+  // B, B enters the critical section, then A's finally deletes B's lock file — leaving B
+  // inside with no lock on disk, so a third process walks straight in. Under v2 that means
+  // two writers in promoteStaging's multi-step directory swap and a silently lost merge.
+  it('does not delete a lock file that is no longer its own', async () => {
+    const { existsSync, readFileSync, writeFileSync, rmSync: rmFile } = await import('node:fs')
+    const lockPath = join(tmpDir, '.inventory.lock')
+
+    await withInventoryLock(tmpDir, async () => {
+      // Simulate another party breaking our lock and installing its own: unlink then
+      // create, exactly as tryBreakStale + open('wx') would.
+      rmFile(lockPath, { force: true })
+      writeFileSync(lockPath, JSON.stringify({ pid: 424242, ts: Date.now(), nonce: 'other-party' }))
+    })
+
+    expect(existsSync(lockPath)).toBe(true)
+    expect(JSON.parse(readFileSync(lockPath, 'utf8')).nonce).toBe('other-party')
+  })
+
+  it('refreshes the lock during a long hold so a waiter cannot stale-break it', async () => {
+    const maxAgeMs = 150
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+    await withInventoryLock(tmpDir, async () => {
+      await sleep(500) // well past maxAgeMs — only an active refresh keeps this lock fresh
+      await expect(
+        withInventoryLock(tmpDir, async () => 'stolen', { maxAgeMs, timeoutMs: 60, retryMs: 10 }),
+      ).rejects.toThrow(/LOCK_TIMEOUT/)
+    }, { maxAgeMs })
+  })
+
   it('breaks a stale lock (expired by age)', async () => {
     // Acquire and release normally to create+delete the lock; then simulate stale by
     // writing a lock with a very old timestamp and re-acquiring with zero tolerance

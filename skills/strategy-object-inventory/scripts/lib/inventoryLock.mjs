@@ -4,8 +4,13 @@
 // Designed for the inventory skill only — do NOT import from qa-browser-test.
 import { open, readFile, stat, unlink, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 
 const LOCK_FILE = '.inventory.lock'
+// A held lock rewrites its own payload this often (a third of the staleness window), so a
+// legitimately slow hold is never guaranteed to be broken just for outliving DEFAULT_MAX_AGE_MS.
+const REFRESH_DIVISOR = 3
+const MIN_REFRESH_MS = 5
 // Inventory writes are sub-second (load a small snapshot, merge in memory, stage and
 // promote by directory rename), so a lock held longer than this is almost certainly an
 // abandoned holder (e.g. a SIGKILLed writer). Keep it well above a legit hold but small
@@ -43,6 +48,45 @@ async function tryBreakStale(lockPath, maxAgeMs) {
   }
 }
 
+const lockPayload = (nonce) => JSON.stringify({ pid: process.pid, ts: Date.now(), nonce })
+
+// Rewrite the payload THROUGH THE HELD DESCRIPTOR, never through the path. If another party
+// has already stale-broken this lock and created its own file at lockPath, our descriptor
+// now refers to the orphaned inode — so the refresh is invisible rather than corrupting
+// somebody else's live lock. Refreshing bumps both the payload `ts` and the file mtime,
+// which are the two things isStale() consults.
+async function refreshThroughHandle(fh, nonce) {
+  const buffer = Buffer.from(lockPayload(nonce))
+  await fh.truncate(0)
+  await fh.write(buffer, 0, buffer.length, 0)
+}
+
+function startRefreshTimer(fh, nonce, maxAgeMs) {
+  const intervalMs = Math.max(MIN_REFRESH_MS, Math.floor(maxAgeMs / REFRESH_DIVISOR))
+  const timer = setInterval(() => { refreshThroughHandle(fh, nonce).catch(() => { /* best effort */ }) }, intervalMs)
+  timer.unref?.()  // a lock refresh must never hold the process open
+  return timer
+}
+
+const holdsNonce = async (lockPath, nonce) => {
+  try {
+    return JSON.parse(await readFile(lockPath, 'utf8'))?.nonce === nonce
+  } catch {
+    return false  // absent or unreadable -> certainly not ours
+  }
+}
+
+// Release only what we still own. An unconditional unlink here is a lock steal: if our lock
+// was stale-broken and replaced, deleting the path evicts the *current* holder mid-critical-
+// section and lets a third caller straight in — two writers inside promoteStaging's
+// multi-step directory swap, and one merge silently lost to a bare ENOTEMPTY.
+async function releaseLock(lockPath, fh, nonce) {
+  const ours = await holdsNonce(lockPath, nonce)
+  try { await fh.close() } catch { /* best effort */ }
+  if (!ours) return
+  try { await unlink(lockPath) } catch { /* best effort */ }
+}
+
 // Acquire an O_EXCL lock on `dir`, run `fn`, release in finally.
 // A lock timeout surfaces as a non-fatal reason string when called from
 // the Stage-5 hook (caller's responsibility), and throws LOCK_TIMEOUT
@@ -55,16 +99,20 @@ export async function withInventoryLock(dir, fn, {
   await mkdir(dir, { recursive: true })
   const lockPath = join(dir, LOCK_FILE)
   const deadline = Date.now() + timeoutMs
+  // Identifies THIS hold on disk, so release can tell our own lock file from a successor's.
+  const nonce = randomUUID()
   let fh = null
 
   while (fh === null) {
     let acquiredFd = null
     try {
       acquiredFd = await open(lockPath, 'wx')
-      await acquiredFd.writeFile(JSON.stringify({ pid: process.pid, ts: Date.now() }))
+      await acquiredFd.writeFile(lockPayload(nonce))
       fh = acquiredFd
       acquiredFd = null
     } catch (err) {
+      // Unconditional unlink is safe on this path only: O_EXCL just created the file, so it
+      // cannot yet be old enough for anyone to have stale-broken and replaced it.
       if (acquiredFd !== null) {
         try { await acquiredFd.close() } catch { /* best effort */ }
         try { await unlink(lockPath) } catch { /* best effort */ }
@@ -84,10 +132,11 @@ export async function withInventoryLock(dir, fn, {
     }
   }
 
+  const refreshTimer = startRefreshTimer(fh, nonce, maxAgeMs)
   try {
     return await fn()
   } finally {
-    try { await fh.close() } catch { /* best effort */ }
-    try { await unlink(lockPath) } catch { /* best effort */ }
+    clearInterval(refreshTimer)
+    await releaseLock(lockPath, fh, nonce)
   }
 }
