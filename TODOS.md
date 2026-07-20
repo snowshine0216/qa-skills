@@ -21,6 +21,65 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
   - [x] **Recall methodology gap — structural half resolved by items 001–005; scope-tension half tracked below.** The original diagnosis ("phase-4a never expands enumerable dimensions into per-value scenarios") is now fixed: exhaustive-mode expansion (item 002+), per-axis dimension-id splitting for `metric-data-type` (item 001, all 20 column-axis data-type leaves now covered), and 3 live validator defects found+fixed during the 005 acceptance run (`docs/2026-07-13-parity-recall-fix/items/005-notes.md` findings 5–7) collectively moved combined recall from 8.3% to 49.0% and calibration agreement from 68.4% to 75%. What remains is genuine scope-tension (golden enumerates cells the ticket doesn't own — pre-existing row-axis regression territory, deferred column-axis permutations already reviewed and risk-accepted in phase5b), not a scorer/methodology defect. Tracked as a new, narrower follow-up below.
   - [ ] **`object-type` per-axis dimension-id split (RD-1 G6 lever, not yet applied).** `object-type` is not split into `-rows`/`-columns` the way `metric-data-type` already is (item 001 precedent), so column-axis object-type scenarios (metric OP, derived metric, multi-form) never get drafted — the 2026-07-13/14 recall judge confirmed the plan's object-type coverage is row-axis only. Applying the same per-axis split used for `metric-data-type` would recover an estimated ~4-6 golden leaves (~4-6 recall points) on a future acceptance re-run. Identified but NOT applied in item 005 (would have required burning the one allowed Q1 adjustment round on a fix too small to close the 21-point gap to 0.70; operator confirmed ship-honest instead). `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`. **2026-07-14 update:** the deterministic judge-trust + firewall machinery (three-trial all-pass calibration, live-judge execution-identity binding, bundle v3, per-leaf diagnostic, golden-information firewall, review-only 96-row scope audit) landed via **PR #334** (branch `autodev/parity-recall-residual-followup`, ADR 0023). This `object-type` per-axis split is plan Task 9 and is now **BLOCKED** by active concurrent ownership of `knowledge/domain/capability-matrix-advanced-sort.md` (owner removed the machine-liftable `## Capability matrix` stanza block). The **live acceptance (Tasks 8/10/11) is deferred** to an operator-run judge-dispatch cycle; **trusted recall <0.70 remains OPEN/uncertified**. See `docs/2026-07-14-parity-recall-residual-autodev/CLOSE-OUT.md`. **2026-07-15 update:** the removed stanza block was a **regression** the consolidation merge (PR #335) shipped to `main` — it dropped the whole `## Capability matrix`/`## Unconfirmed` block AND deleted the per-feature article, hard-crashing phase 2.5 for BCIN-8337 (`SPINE_PARITY_EVIDENCE_MISSING`) and reddening 10 tests. **Repaired via PR #336** (block byte-recovered from `32498601`; `metric-data-type` per-axis expansion verified; suite 6805/0). The **live acceptance then ran 2026-07-15** (`docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15.md`): six real opus calibration dispatches → **judge UNTRUSTED** (trials 0.792/0.75/0.833, min 0.75 < 0.90; `contract_valid: true`, non-mechanical/model-semantic branch → judge certification blocked); deterministic recall **2/96 = 0.021** on the old-format plan (zero `Iterates:` lines). **Residual STILL OPEN.** Two open paths: (1) regenerate an exhaustive-draft plan for deterministic ≥0.70 (full orchestrator run — not yet done); (2) recalibrate the judge under a new ADR for the trusted-combined gate. **2026-07-15 regen update (path 1 DONE):** ran the full exhaustive-draft pipeline fresh on branch `feat/bcin8337-fresh-recall-regen` (Phases 2.5→7 live; capability-matrix block restored so 2.5 routes T0 parity-port). Plan now emits **48 `Iterates:` lines covering all 54 spine values** (78 scen), promoted to `qa_plan_final.md`. Deterministic recall **20/96 = 0.208** — a **10× lift over the committed 2/96 = 0.021**, all `declaration-expansion` credit. **Still below the 0.70 gate; residual OPEN.** Root cause (see `docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15-regen.md`): `declarationCredits` needs the plan `Iterates:` `(base,value)` to normalize-equal the golden leaf's `(penultimate-segment, last-segment)`. Only `metric data type` aligns (20 leaves) because the golden exposes it as a flat penultimate segment; the 76 residual leaves nest their dimension (`grid structure > … > metric on top [S]`, `objects type > attribute > multi-form`, `using different subtotal > avg`, `Platform > library > authoring`), so a faithful source-driven spine (flat dims: `grid-metric-position`, `object-type`, `hierarchical-variant`, `platform-leg`) produces no textual match. Closing it would require renaming spine dims/values to the oracle's exact nested strings = **overfitting to the answer key** — declined; the HANDOFF step-4 "regen + re-score once" lever was intentionally not pulled. Confirms the `object-type` per-axis split lever above is too small (object-type residual is nested under `attribute` dimSeg, not `object-type`, so even the split wouldn't credit). Genuine remediation is upstream: recalibrate the judge (path 2) OR evolve `declarationCredits` to credit nested-taxonomy leaves from flat declarations (a scorer change, not a plan change).
 
+## spawn-timeout-budget gate — widen coverage beyond the lexical floor
+
+The gate added for [#374](https://github.com/xuyin_mstr/qa-skills/issues/374)
+(`lib/spawnTimeoutBudget.mjs`) only counts spawns written lexically inside an `it(...)` body.
+Four shapes are invisible to it, each a false negative:
+
+1. **Module-level spawn helpers** — the dominant pattern in this repo
+   (`costTrackerHook.runUsage.test.mjs`, `checkFixtureStaleness`, `evalBypass`,
+   `poisonCacheRepair` and others wrap `spawnSync` in a helper). A test calling such a
+   helper three times gets no credit at all.
+2. **Options objects hoisted to a variable** — `spawnSync(cmd, args, OPTS)` never exposes
+   its `timeout`.
+3. **`it.each` tagged-template tables** — ``it.each`...` `` is not matched; the call form
+   `it.each([...])(...)` is.
+4. **Spawns with no `timeout`** — unbounded, and not modelled at all; the gate only compares
+   declared budgets against each other.
+
+Closing (1) needs the parser to resolve helper identifiers to their definitions and credit
+call sites — real work, and the reason this is a follow-up rather than part of #374.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** none
+
+## `DEFAULT_TEST_TIMEOUT_MS` duplicates `vitest.config.js` `testTimeout`
+
+`lib/spawnTimeoutBudget.mjs` hardcodes `30000` to mirror `vitest.config.js`'s `testTimeout: 30000`,
+with nothing pinning them together. Lowering the config would silently leave every default-budget
+test unchecked. Either read the config or add a test asserting the two agree.
+
+**Effort:** XS
+**Priority:** P3
+**Depends on:** none
+
+## `daily-update` bash env resolution has no main-worktree-root fallback
+
+`skills/daily-update/scripts/lib/common.sh` resolves config eagerly at source time; with neither
+`<worktree>/.env` nor `~/.qa-skills/.env` present it yields empty and `set -e` aborts the script.
+Every non-`--help` invocation therefore fails in a linked git worktree with **no output at all**.
+This is the bash-side twin of the canary `.env` gap fixed for Node in #366 — `lib/env.mjs:65-67`
+resolves relative paths against the main-worktree root, and the bash helpers do not.
+`--help` was fixed incidentally by #374's usage hoist; the underlying resolution is untouched.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** none
+
+## Root `vitest.config.js` `setupFiles` are CWD-relative
+
+`setupFiles: ['./test-setup/…']` resolves against the process CWD, so running vitest from any skill
+directory fails at config load before a single test runs. Only the skills with their own
+`vitest.config.js` can be run from their own directory; for every other skill the "obvious" local
+invocation is broken. Surfaced while verifying
+[#365](https://github.com/xuyin_mstr/qa-skills/issues/365).
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** none
+
 ## qa-plan-gap-miner subprocess tests — signal-kill flake under full-suite load
 
 Tracked as [#374](https://github.com/xuyin_mstr/qa-skills/issues/374).
@@ -38,9 +97,23 @@ Blocks marking `docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` 
 in turn keeps the module-decomposition plan (Plan 2) locked. Full run-by-run evidence is in that
 plan directory's `verification.md`.
 
-**Fix options:** (a) treat `status === null` as a retryable spawn condition — genuinely different
-from raising the timeout, which would mask a slow-but-correct run; (b) avoid sourcing nvm for the
-`--help` / arg-validation paths; (c) run the reference suite on a quiet CI host.
+**2026-07-20 update — largely fixed in v0.15.39.5; a narrower residual remains.**
+Three defects were found, only one of which this entry originally described:
+(a) `npm test` was an `&&` chain, so one worker error silently skipped 3 of 4 gates — fixed, all
+gates now run and aggregate; (b) six tests allowed their spawns longer budgets than the tests
+themselves, a load-independent arithmetic bug — fixed and guarded by
+`lib/tests/spawn-timeout-budget.test.mjs`; (c) `--help` sourced nvm to print a heredoc — hoisted,
+~19x faster, guarded by `tests/bash/run-sh-help-no-nvm.bats`. Signal-killed spawns are now retried
+once via `test-support/spawnResilient.mjs` and, on failure, explain which of the two `status: null`
+causes occurred. Both originally-reported gap-miner tests now pass in a full run.
+
+**RESIDUAL (still open):** `npm test` exits 1 on a run where all 8567 tests and all four gates pass,
+because of 1–2 `[vitest-worker]: Timeout calling "onTaskUpdate"` unhandled errors. Not fixable from
+this repo — vitest 3.2.4 vendors birpc with `DEFAULT_TIMEOUT = 6e4` hardcoded and exposes no
+`rpcTimeout` option. Options: pin/upgrade vitest to a version exposing the knob; reduce worker
+concurrency (6→4 was tried and did nothing); or gate on the printed per-gate summary rather than the
+exit code. `dangerouslyIgnoreUnhandledErrors` was considered and rejected — it would also swallow
+genuine unhandled rejections. **Plan 1 closure remains blocked on this residual.**
 
 **Effort:** S
 **Priority:** P2
