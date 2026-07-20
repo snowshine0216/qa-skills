@@ -132,11 +132,12 @@ behavior because feature-only and unfiltered queries apply `limit` without re-ra
 `BCIN-8324` currently has 35 matches while inventory consumers cap candidates at 30; category-first
 assembly would change which five objects are excluded.
 
-Each stored object therefore gains a storage-only integer `_inventory_order`, assigned from its
-zero-based position in the aggregate array. The loader validates that positions are non-negative,
-unique, and contiguous across all shards, sorts by them, removes `_inventory_order`, and returns the
-original object values to callers. The writer assigns fresh positions from the aggregate array it
-receives. Callers and pure merge/query code never see the storage field.
+Each shard stores collision-free entries shaped as `{ position, object }`, where `position` is the
+object's zero-based position in the aggregate array and `object` is the original value without
+added fields. The loader validates that positions are non-negative, unique, and contiguous across
+all shards, sorts entries by position, and returns their object values to callers. The writer
+assigns fresh positions from the aggregate array it receives. Callers and pure merge/query code
+never see the entry envelope.
 
 This adds one small integer per object instead of a second global index of long merge keys. It
 preserves existing limited-query membership and ordering while keeping objects categorized into
@@ -154,33 +155,74 @@ results for mixed-category features.
     "id": "tec-l-1183620",
     "project": "MicroStrategy Tutorial"
   },
-  "scan_roots": [],
+  "scan_roots": [
+    {
+      "path": "Shared Reports",
+      "folder_id": "D3C7D461F69C4610AA6BAA5EF51F4125",
+      "recursive": false
+    },
+    {
+      "path": "Shared Reports/BCDA-8653",
+      "folder_id": "C5CEB0340C449A82874A928F6D87751B",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCDA-9155",
+      "folder_id": "BAF832965C447F5F2E5924B37EF067FF",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCED-4819",
+      "folder_id": "25F9E0ABF8449695617D37A6ED13AFC2",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCED-4945",
+      "folder_id": "1145080755414299270C769E909601DE",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCIN-7624",
+      "folder_id": "9FCB7F44D54D7F2881302BB607E7E083",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/02_Users/bxu",
+      "folder_id": "BDD8B54E6C4EB92E09FDF9B53143C8A9",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/02_Users/xuyin",
+      "folder_id": "0805717A4A4C224D9269C6B77C9D3436",
+      "recursive": true
+    }
+  ],
   "last_scanned_at": "2026-07-17T05:09:18.696Z",
   "shards": {
     "report": {
       "file": "report.json",
       "count": 126,
-      "sha256": "0bd89737519dffc91bb4105612113a01df838190c1f45e0d548003ec40908b60"
+      "sha256": "2606f090e6bdad2dbde34c0e90bcd2af0a8a29f36663e00f3a28b31dd2b7b3c7"
     },
     "dashboard": {
       "file": "dashboard.json",
       "count": 84,
-      "sha256": "46d96d07d73ac9a208a0bac5d399942fbf4c47c8b912b186d5e600d844ca3d5b"
+      "sha256": "2316b2b67f6ab7ce6d83c5f4786dcab6661138d68f5fa1986fddc122089aa563"
     },
     "document": {
       "file": "document.json",
       "count": 10,
-      "sha256": "354fa5b9ccbb043ff4e5c51384a6db8442a09dbfdb15cce5ffce8bfd8604a259"
+      "sha256": "e2854dc88fde570256501f8082a5df499caec6c7656222c43dbe0dfa6126f8d7"
     },
     "user": {
       "file": "user.json",
       "count": 0,
-      "sha256": "4210ef6a346dd8e2b9bab0320da91d41773e02dc6d7194eb1bccef362118787c"
+      "sha256": "a08818b7adcee7de2626b8212c9a40c0bbe3ad85d7dded44a88a8825492d5d5b"
     },
     "others": {
       "file": "others.json",
       "count": 33,
-      "sha256": "79608a0b4058a80bcd62f4556fbc6c6d78a692f8ae713479fa8fb62fc908428e"
+      "sha256": "cf0393d43aa201bc4e13af2428882719c9f55347a4a12063c92c94117bad8dad"
     }
   },
   "total_objects": 253
@@ -194,18 +236,20 @@ are the calculated values for the approved migration format and current v1 sourc
 
 ### Category files
 
-Each category file uses the same envelope. `_inventory_order` is shown on the stored object but is
-removed when the aggregate inventory is loaded:
+Each category file uses the same envelope. The storage entry wraps, but does not modify, the source
+object:
 
 ```json
 {
   "schema_version": 2,
   "category": "report",
-  "objects": [
+  "entries": [
     {
-      "name": "Example report",
-      "object_type": "report",
-      "_inventory_order": 0
+      "position": 0,
+      "object": {
+        "name": "Example report",
+        "object_type": "report"
+      }
     }
   ]
 }
@@ -213,21 +257,22 @@ removed when the aggregate inventory is loaded:
 
 `category` must agree with the metadata key and filename. Every object in a dedicated shard must
 route back to that category. Every object in `others.json` must route to `others`. Category files
-contain no duplicated environment metadata. Across all files, `_inventory_order` values must be
-exactly the integer range `0..total_objects-1` with no gaps or duplicates.
+contain no duplicated environment metadata. Across all files, `position` values must be exactly
+the integer range `0..total_objects-1` with no gaps or duplicates. Each entry must contain exactly
+the keys `position` and `object`, preventing ambiguous storage metadata.
 
 ### Canonical JSON and exact validation
 
 All active files are UTF-8 encoded as `JSON.stringify(value, null, 2) + "\n"`. Builders insert
-properties in the order shown by the schema; `_inventory_order` is appended after the source
-object's existing properties. Digests are calculated over those exact bytes.
+envelope properties in the order shown by the schema and retain each source object's existing
+property order. Digests are calculated over those exact bytes.
 
 `metadata.shards` must contain exactly the five keys `report`, `dashboard`, `document`, `user`, and
 `others`. Every `file` value must equal the fixed filename mapping; absolute paths, `..`, path
 separators, aliases, missing keys, and extra keys are invalid. The active directory must contain
-exactly `metadata.json` and those five JSON shards; unexpected non-dot JSON files are rejected.
-Unrelated platform dotfiles are ignored. This contract prevents metadata from silently activating
-an unreviewed shard or external path.
+exactly `metadata.json` and those five JSON shards. Dotfiles such as `.DS_Store` are ignored; every
+other unexpected file or directory, regardless of extension, is rejected. This contract prevents
+metadata from silently activating an unreviewed shard or external path.
 
 ## Components and Interfaces
 
@@ -238,10 +283,9 @@ performing I/O. It provides:
 
 - The ordered category list and filename mapping.
 - `categoryForObjectType(objectType) -> category`.
-- `partitionObjects(objects) -> Record<category, storedObject[]>`, adding positions without
+- `partitionObjects(objects) -> Record<category, inventoryEntry[]>`, adding entry envelopes without
   mutating input.
-- `assembleObjects(shards) -> object[]`, validating positions, restoring global order, and removing
-  the storage field.
+- `assembleObjects(shards) -> object[]`, validating entries and restoring global order.
 - Validation of exact shard keys/files, category membership, positions, byte digests, counts, and
   total object count.
 
@@ -303,6 +347,11 @@ locked read or update, recovery evaluates the active and rollback directories:
 - Neither active nor rollback exists: treat the inventory as missing and return the seed.
 - No valid copy exists: throw `InventoryStoreError` and retain evidence for manual repair.
 
+After active/rollback resolution succeeds, the lock holder removes every sibling directory whose
+basename matches the repository-generated `.inventory-staging-*` pattern. Because the environment
+lock is held, no such directory can belong to a live writer; these are abandoned pre-promotion
+artifacts. User-named directories that do not match the exact pattern are untouched.
+
 Fault-injection tests cover a crash after each rename and before rollback cleanup. This design uses
 one temporary full copy and one short-lived rollback copy during a write, but leaves only the six
 stable active files at rest. It avoids generation-file churn in git while guaranteeing that the
@@ -321,8 +370,11 @@ snapshot. This avoids holding a lock across a long browser operation, stays comp
 ### Tier 1: Migrate the monolith into shards
 
 1. Add failing tests for routing, partitioning, assembly, and v2 storage round trips.
-2. Implement the pure layout module and new low-level v2 store without switching the existing v1
-   `inventoryStore.mjs` facade yet. During this tier, production readers still use v1.
+2. Implement the pure layout module, `inventoryStoreV2.mjs`, and the final
+   `inventoryRepository.mjs`. During Tier 1, the repository imports `inventoryStoreV2.mjs`
+   directly, while production verbs continue importing the v1 `inventoryStore.mjs`. This names and
+   isolates the temporary boundary: v2 migration/recovery is complete and testable without
+   switching production callers yet.
 3. Add the one-purpose migration utility
    `skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs` with this interface:
 
@@ -332,7 +384,8 @@ snapshot. This avoids holding a lock across a long browser operation, stays comp
    ```
 
    `--source` defaults to `environments/<env-id>/inventory.json`. The utility reads one v1 source,
-   creates the complete v2 staging directory, validates it, and promotes it through the v2 store.
+   creates the complete v2 staging directory, validates it, and promotes it through
+   `inventoryRepository.mjs` under the environment lock.
    If an identical valid v2 store already exists, it exits successfully without rewriting. If a
    different active v2 store exists, it refuses to overwrite and exits non-zero. There is no
    `--force` flag.
@@ -357,8 +410,8 @@ The callee changes are concentrated in the inventory skill:
 
 | Component | Required change |
 |---|---|
-| `inventoryStore.mjs` | Replace the v1 facade with the tested v2 low-level store. |
-| `inventoryRepository.mjs` | Add locked read/update, directory promotion, and crash recovery. |
+| `inventoryStore.mjs` | Remove the v1 implementation, rename tested `inventoryStoreV2.mjs` to this final path, and update the repository import. No `inventoryStoreV2.mjs` remains afterward. |
+| `inventoryRepository.mjs` | Already tested in Tier 1; becomes the production locked read/update, directory-promotion, and crash-recovery boundary. |
 | `verbs.mjs` | Keep aggregate contracts; use the locked v2 repository. |
 | `cli.mjs` | Run browser capture unlocked, then reload/merge/save through `updateInventory`. CLI flags and output stay compatible. |
 | `inventoryLock.mjs` | Continue locking the environment directory; update comments/tests that name the v1 file. |
@@ -404,12 +457,26 @@ Store failures use `InventoryStoreError`, carrying stable `code`, `envId`, `path
 `category` properties. Codes are:
 
 - `INVENTORY_SCHEMA_UNSUPPORTED` for a non-v2 active schema.
-- `INVENTORY_LAYOUT_INVALID` for missing/extra keys, unsafe filenames, unexpected JSON files, or
+- `INVENTORY_LAYOUT_INVALID` for missing/extra keys, unsafe filenames, unexpected files/directories, or
   invalid global positions.
 - `INVENTORY_SHARD_MISSING` for a declared file that does not exist.
 - `INVENTORY_SHARD_INVALID` for malformed JSON, category mismatch, count mismatch, or digest
   mismatch.
-- `INVENTORY_RECOVERY_FAILED` when neither active nor rollback state can produce a valid snapshot.
+- `INVENTORY_RECOVERY_FAILED` when a rollback exists but is also invalid, or when a filesystem
+  operation needed to restore a valid rollback fails.
+
+Error precedence is explicit:
+
+- Invalid active state with no rollback: rethrow its specific schema/layout/shard error unchanged,
+  with `recoveryAttempted: false`.
+- Invalid or missing active state with a valid rollback: recover and return successfully.
+- Invalid active state with an invalid rollback: throw `INVENTORY_RECOVERY_FAILED` with the active
+  validation error in `cause` and the rollback validation error in `rollbackCause`.
+- Valid rollback whose rename/restore fails: throw `INVENTORY_RECOVERY_FAILED` with the filesystem
+  error in `cause`.
+
+Thus repository callers normally retain actionable validation codes; the recovery wrapper is used
+only when attempted recovery itself cannot yield a valid snapshot.
 
 - Missing active `inventory/` and rollback directories: return the supplied empty seed.
 - Existing directory with missing `metadata.json`: throw a validation error.
@@ -432,7 +499,7 @@ All implementation follows red-green-refactor.
 - `prompt`, `filter`, `theme`, unknown, empty, and missing types route to `others`.
 - Partitioning and assembly do not mutate their inputs.
 - Relative order within each category is preserved.
-- Global order is restored exactly and `_inventory_order` never leaks to callers.
+- Global order is restored exactly and entry envelopes never leak to callers.
 - Duplicate, gapped, negative, and non-integer positions are rejected.
 - Empty categories are emitted.
 - Exact shard-key/file and category/digest/count/total validation rejects inconsistent inputs.
@@ -444,10 +511,12 @@ All implementation follows red-green-refactor.
 - Aggregate round trip across all categories with trailing newlines.
 - Missing/malformed metadata and shards.
 - Category mismatch and count mismatch.
+- Unexpected non-dot files or directories are rejected; dotfiles are ignored.
 - Temporary files are not loaded.
 - Repeated deterministic save produces identical files.
 - Fault injection after active-to-rollback rename, staging-to-active rename, validation, and before
   rollback cleanup; the next locked access restores or retains a valid snapshot.
+- Abandoned `.inventory-staging-*` directories are cleaned only after a valid snapshot is selected.
 
 ### Verb and CLI tests
 
