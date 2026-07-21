@@ -31,8 +31,7 @@
 //      trusting a caller-supplied absolute path, the encoding has to be
 //      self-sufficient from `fetchRoot` alone.
 import { mkdir, readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { exportPageMarkdown, searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
@@ -42,13 +41,12 @@ import {
   classifyConfluenceFind,
   clampSelectedHitIds,
   buildCapabilitySearchCql,
-  parseTavilyResultUrls,
   dedupeSortUrls,
   isAllowedCapabilityOrigin,
   makeAttempt,
   artifactRelativePath,
-  runSubprocess,
 } from './capabilityFetchHelpers.mjs'
+import { runTavilyAdapter } from './capabilityTavilyFetchAdapter.mjs'
 
 const MANIFEST_SCHEMA_VERSION = 1
 const CONFLUENCE_SEARCH_LIMIT = 25
@@ -58,16 +56,6 @@ const DEFAULT_TIMEOUT_MS = 30_000
 const DEFAULT_MAX_BUFFER = 5 * 1024 * 1024
 const HTTP_MAX_REDIRECTS = 5
 const HTTP_MAX_BYTES_PER_ARTIFACT = 5_242_880
-
-// Repo root, derived from this module's own path — matches the pattern
-// runPhase.mjs's refreshAndPromoteKnowledge already uses
-// (resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')). The
-// Tavily adapter's argv carries a script path relative to the repo root
-// ('skills/tavily-search/scripts/search.mjs'); without an explicit `cwd`
-// pinned here, that relative path is resolved against whatever directory the
-// orchestrator process happens to be running from, and node dies with
-// MODULE_NOT_FOUND anywhere but the repo root.
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
 const defaultClock = () => new Date().toISOString()
 
@@ -354,44 +342,6 @@ async function runConfluenceAdapter({
   return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts, summaryAttempt]
 }
 
-// I/O edge: Tavily discovery. Always writes a raw-excerpt artifact (for audit)
-// when the subprocess produced output — but grounding (Module 2) rejects this
-// tool type unconditionally, so the artifact's presence never lets a Tavily
-// row cite itself as evidence.
-async function runTavilyAdapter({ reference, execFile, fetchRoot, timeoutMs, maxBuffer, now, nextAttemptId }) {
-  const argv = ['node', 'skills/tavily-search/scripts/search.mjs', reference, '--deep', '-n', '10']
-  const started = now()
-  const result = runSubprocess(execFile, 'node', argv.slice(1), { cwd: REPO_ROOT, timeout: timeoutMs, maxBuffer, encoding: 'utf8' })
-  const finished = now()
-  const attemptId = nextAttemptId()
-
-  if (result.error || result.exitCode !== 0) {
-    return { attempt: makeAttempt({
-      attempt_id: attemptId, tool: 'tavily', argv, started_at: started, finished_at: finished,
-      exit_code: result.exitCode, status: 'error', query_or_url: reference,
-    }), urls: [] }
-  }
-
-  const urls = parseTavilyResultUrls(result.stdout)
-  let artifact = null
-  let artifactSha256 = null
-  if (result.stdout) {
-    const filename = `${attemptId}-tavily.md`
-    const artifactPath = join(fetchRoot, filename)
-    await writeFileAtomic(artifactPath, result.stdout)
-    artifact = artifactRelativePath(fetchRoot, artifactPath)
-    artifactSha256 = createHash('sha256').update(result.stdout, 'utf8').digest('hex')
-  }
-
-  return {
-    attempt: makeAttempt({
-      attempt_id: attemptId, tool: 'tavily', argv, started_at: started, finished_at: finished,
-      exit_code: result.exitCode, status: urls.length === 0 ? 'empty' : 'ok', query_or_url: reference,
-      result_urls: urls, artifact_id: artifact ? attemptId : null, artifact, artifact_sha256: artifactSha256,
-    }),
-    urls,
-  }
-}
 
 // I/O edge: bounded, allowlisted HTTP hydration of Tavily-discovered URLs.
 // Sequential by construction, so "stop issuing new fetches once a cap trips"
