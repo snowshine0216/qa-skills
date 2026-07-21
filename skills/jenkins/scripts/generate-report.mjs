@@ -7,6 +7,7 @@ import { createFeishuClient, sendInteractiveCard } from '../../../lib/feishu/cli
 import { postAdaptiveCard } from '../../../lib/teams/client.mjs'
 import { buildFeishuJenkinsReportCard } from '../../../lib/feishu/templates/jenkins-report.mjs'
 import { buildTeamsJenkinsReportCard } from '../../../lib/teams/templates/jenkins-report.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // Pure: parse a verdict JSON file (LLM output), returning { verdict, reason }
 // Handles both raw JSON and JSON embedded in markdown code blocks
@@ -164,6 +165,6 @@ function parseArgs(argv) {
   return result
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

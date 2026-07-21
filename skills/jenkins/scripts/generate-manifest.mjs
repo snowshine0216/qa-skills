@@ -2,6 +2,7 @@
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const IMAGE_COMPARISON_AGENT = 'image-comparison-reviewer'
 
@@ -86,7 +87,7 @@ function readAnalyses(runDir) {
   return analyses
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const runDir = process.argv[2]
   if (!runDir) {
     console.error('Usage: generate-manifest.mjs <runDir>')

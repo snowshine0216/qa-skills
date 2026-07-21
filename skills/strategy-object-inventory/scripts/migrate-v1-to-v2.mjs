@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { initializeInventory } from './lib/inventoryRepository.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 export function parseMigrationArgs(argv) {
   const flags = {}
@@ -27,7 +28,7 @@ export async function migrateMain(argv, env = process.env) {
   return { code: 0, message: result.created ? 'created v2 inventory' : 'v2 inventory already identical' }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   migrateMain(process.argv.slice(2))
     .then(({ code, message }) => {
       (code === 0 ? process.stdout : process.stderr).write(`${message}\n`)

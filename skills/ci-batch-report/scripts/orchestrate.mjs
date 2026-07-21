@@ -12,6 +12,7 @@ import { buildConsolidatedReport, loadFinalFailures, loadMetadata } from './cons
 import { writeProgress } from './progress.mjs'
 import { validateAndFixReport } from '../../../lib/validate-report.mjs'
 import { runWithSlidingWindow } from './sliding-semaphore.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 
@@ -263,7 +264,7 @@ async function main() {
   await resumePhases(runDir)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => {
     console.error('[ci-batch-report] Fatal error:', err.message)
     process.exit(1)

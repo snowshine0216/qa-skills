@@ -1,6 +1,7 @@
 import { readFile } from 'fs/promises'
 import { getFeishuConfig, loadDotenv, mergeConfig, requireConfig } from '../../../../lib/env.mjs'
 import { createFeishuClient, sendMessage } from '../../../../lib/feishu/client.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // Pure: build notification text from summary content + run metadata
 export function buildNotificationText(summaryContent, runDate, dryRun) {
@@ -34,6 +35,6 @@ async function main() {
   await sendMessage(client, chatId, text)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

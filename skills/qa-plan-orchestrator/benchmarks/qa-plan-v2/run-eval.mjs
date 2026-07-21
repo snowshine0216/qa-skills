@@ -29,6 +29,7 @@ import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
 import { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds, getEffectiveMaxRounds } from './lib/retryConfig.mjs'
 import { runPhaseWithRetries } from './lib/roundLoop.mjs'
 import { hasEvaluator } from './perPhase/index.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PHASE_CLI = 'scripts/lib/runPhase.mjs'
@@ -628,6 +629,6 @@ async function main() {
 }
 
 // import.meta.url guard — prevents vitest from invoking main on import
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => { console.error(err.message); process.exit(1) })
 }

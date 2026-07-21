@@ -2,6 +2,7 @@ import { readFile } from 'fs/promises'
 import { getJiraConfig, loadDotenv, mergeConfig, requireConfig } from '../../../../lib/env.mjs'
 import { jiraRequest } from '../../../../lib/jira/client.mjs'
 import { markdownToAdf, buildCommentPayload, buildMentionNode } from '../../../../lib/jira/adf.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // Pure: build executive summary (first ~300 chars of first substantive paragraph after the header)
 export function buildExecutiveSummary(rcaContent) {
@@ -91,6 +92,6 @@ async function main() {
   await addComment(jiraConfig, issueKey, commentText, mentions)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

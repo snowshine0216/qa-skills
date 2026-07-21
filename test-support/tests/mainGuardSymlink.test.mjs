@@ -26,27 +26,77 @@ import { tmpdir } from 'node:os';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// Repo-relative paths of every module carrying a main guard.
+// Every module carrying a main guard.
+//
+//   args      what to drive it with. Default [] -- no arguments, which every
+//             entry below was verified BY HAND to answer with a usage or
+//             validation message, read-only. A few need a specific flag
+//             instead, and each says why: driving them bare would either run
+//             real work or block, and a script that blocks is silent for a
+//             reason unrelated to the guard, so it could not tell a guard that
+//             fired from one that was skipped.
+//   exitsZero the driving flag legitimately succeeds, so output is the only
+//             signal that main() was entered.
 const ENTRY_POINTS = [
-  'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scripts/coverageRepair.mjs',
-  'skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs',
-  'skills/defects-analysis/scripts/check_runtime_env.mjs',
-  'skills/single-defects-analysis/scripts/lib/build_plan_spawn_manifest.mjs',
-  'skills/single-defects-analysis/scripts/lib/build_review_spawn_manifest.mjs',
-  'skills/qa-summary/scripts/lib/build_summary_draft_spawn_manifest.mjs',
-  'skills/qa-summary/scripts/lib/build_feature_context_spawn_manifest.mjs',
-  'skills/qa-summary/scripts/lib/build_defect_summary_spawn_manifest.mjs',
-  'skills/qa-summary/scripts/lib/build_summary_review_spawn_manifest.mjs',
-  'skills/qa-summary/scripts/lib/validate_summary_review.mjs',
-  'skills/fix-script-failure/scripts/lib/validate-plan.mjs',
-];
+  // --- fixed in the first sweep -------------------------------------------
+  { path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scripts/coverageRepair.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs' },
+  { path: 'skills/defects-analysis/scripts/check_runtime_env.mjs' },
+  { path: 'skills/single-defects-analysis/scripts/lib/build_plan_spawn_manifest.mjs' },
+  { path: 'skills/single-defects-analysis/scripts/lib/build_review_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/build_summary_draft_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/build_feature_context_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/build_defect_summary_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/build_summary_review_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/validate_summary_review.mjs' },
+  { path: 'skills/fix-script-failure/scripts/lib/validate-plan.mjs' },
+  // Bare, these run their real (read-only but expensive) analysis of the tree.
+  { path: 'skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs', args: ['--help'] },
+  { path: 'test-support/qpo-ratchet/cli.mjs', args: ['--help'], exitsZero: true },
 
-// These two are NOT in the list above: with no arguments they run their real
-// (expensive, though read-only) analysis over the tree. They are driven with a
-// help flag instead, which still proves the guard fired and main() was entered.
-const HELP_DRIVEN = [
-  'skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs',
-  'test-support/qpo-ratchet/cli.mjs',
+  // --- the `file://${argv[1]}` template form -------------------------------
+  { path: 'lib/confluence/markdown.mjs' },
+  { path: 'lib/spawn-bridge.mjs' },
+  { path: 'skills/analyze-job-report/scripts/analyze-job-report.mjs' },
+  { path: 'skills/analyze-job-report/scripts/regenerate-report.mjs' },
+  { path: 'skills/analyze-job-report/scripts/update-spectre-baselines.mjs' },
+  { path: 'skills/android-jobs-analyze/scripts/orchestrate.mjs' },
+  { path: 'skills/ci-batch-report/scripts/orchestrate.mjs' },
+  { path: 'skills/fix-tracker/scripts/cli.mjs' },
+  { path: 'skills/jenkins/scripts/analyze-job.mjs' },
+  { path: 'skills/jenkins/scripts/analyze.mjs' },
+  { path: 'skills/jenkins/scripts/generate-manifest.mjs' },
+  { path: 'skills/jenkins/scripts/generate-report.mjs' },
+  { path: 'skills/qa-plan-gap-miner/scripts/runPhase.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/notify.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/phaseLifecycle.mjs' },
+  { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
+  { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
+  { path: 'skills/rca-orchestrator/scripts/lib/publish-jira.mjs' },
+  { path: 'skills/strategy-knowledge/scripts/lib/cmd-promote.mjs' },
+  { path: 'skills/strategy-object-inventory/scripts/cli.mjs' },
+  { path: 'skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs' },
+
+  // --- `argv[1] === new URL(import.meta.url).pathname` ---------------------
+  { path: 'skills/defects-analysis/scripts/lib/gap_bundle_phase.mjs' },
+  { path: 'skills/ready-defects/scripts/lib/build_aggregate_report.mjs' },
+  { path: 'skills/ready-defects/scripts/lib/compute_defect_plan.mjs' },
+  { path: 'skills/ready-defects/scripts/lib/build_feishu_summary.mjs' },
+
+  // --- `argv[1] === fileURLToPath(import.meta.url)` ------------------------
+  { path: 'skills/ocu-sanity-test/scripts/run.mjs' },
+  { path: 'skills/ready-defects/scripts/lib/fetch_defects.mjs' },
+
+  // --- resolve()-wrapped ---------------------------------------------------
+  { path: 'skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs' },
+  // Bare, this runs a real eval (LLM calls). `--validators-only` without
+  // `--run-dir` is refused immediately, which is all this test needs.
+  {
+    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/run-eval.mjs',
+    args: ['--validators-only'],
+  },
+  // Same hazard; this one has a real --help, which exits 0.
+  { path: 'lib/eval-harness/run-eval.mjs', args: ['--help'], exitsZero: true },
 ];
 
 let linkRoot;
@@ -76,23 +126,28 @@ function runThroughSymlink(relPath, args = []) {
 }
 
 describe('main guards fire when the module is reached through a symlink', () => {
-  for (const relPath of ENTRY_POINTS) {
+  for (const { path: relPath, args = [], exitsZero = false } of ENTRY_POINTS) {
     it(`${relPath} runs instead of silently exiting 0`, () => {
-      const result = runThroughSymlink(relPath);
+      const result = runThroughSymlink(relPath, args);
 
-      // The precise code varies by script (1 or 2); what must never happen is
-      // the silent success that a non-firing guard produces.
-      expect(result.status).not.toBe(0);
-      expect(result.output.trim()).not.toBe('');
-    });
-  }
+      // Output is the signal that main() was entered. A guard that does not
+      // fire produces NOTHING on either stream.
+      expect(result.output.trim(), `exit=${result.status}`).not.toBe('');
 
-  for (const relPath of HELP_DRIVEN) {
-    it(`${relPath} runs instead of silently exiting 0`, () => {
-      const result = runThroughSymlink(relPath, ['--help']);
-      // Exit code is not asserted here: --help legitimately exits 0 for some of
-      // these, so OUTPUT is the signal that main() was actually entered.
-      expect(result.output.trim()).not.toBe('');
+      // ...but output alone would pass VACUOUSLY for a module that dies before
+      // the guard is ever reached: a load-time crash also prints and exits
+      // non-zero. Two scripts in this list were in exactly that state
+      // (jenkins/analyze.mjs imported a name jenkins.mjs never exported;
+      // generate-rcas.mjs imported `dirname` from 'fs'), so without this the
+      // test would have certified two scripts that could not run at all.
+      expect(result.output).not.toMatch(
+        /SyntaxError|ReferenceError|ERR_MODULE_NOT_FOUND|Cannot find module|does not provide an export/
+      );
+
+      // Where the driving arguments are meant to be refused, the exit code is
+      // a second, independent witness. The precise code varies by script
+      // (1 or 2); what must never happen is the silent success.
+      if (!exitsZero) expect(result.status).not.toBe(0);
     });
   }
 });

@@ -4,6 +4,7 @@ import { postAdaptiveCard } from '../../../../lib/teams/client.mjs'
 import { createFeishuClient, sendInteractiveCard } from '../../../../lib/feishu/client.mjs'
 import { buildQaPlanCard } from './buildQaPlanCard.mjs'
 import { buildQaPlanFeishuCardFromRunDir } from './buildQaPlanFeishuCard.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // I/O: notify Teams about a completed QA plan; non-throwing when dryRun=true.
 // Item 5.5: `pendingReview` is read ONCE by the caller (phase 7, from
@@ -44,7 +45,7 @@ export async function notifyFeishu(issueKey, runDir, dryRun = false, pendingRevi
 }
 
 // CLI entrypoint: node notify.mjs <issueKey> <summaryFile> [planUrl] [--dry-run]
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const [issueKey, summaryFile, maybePlanUrl, maybeFlag] = process.argv.slice(2)
   const dryRun = maybeFlag === '--dry-run' || maybePlanUrl === '--dry-run'
   const planUrl = maybePlanUrl !== '--dry-run' ? (maybePlanUrl || '') : ''

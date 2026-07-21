@@ -14,6 +14,7 @@ import { resolvePlanPair } from './lib/resolvePlanPair.mjs'
 import { validateComparePlans } from './lib/validateComparePlans.mjs'
 import { dispatchPlanComparator } from './lib/dispatchPlanComparator.mjs'
 import { applyPlanComparisonToFs } from './lib/applyPlanComparisonToFs.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]*-\d+$/
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -223,7 +224,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => {
     console.error(err.message)
     process.exit(err.exitCode ?? 1)

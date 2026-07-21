@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { findOpenAttempt } from '../../../../lib/cost-tracker/lifecycle.mjs'
 import { isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 const PHASE_TO_GATE = {
   phase0: 'phase_0_runtime_setup',
@@ -77,7 +78,7 @@ async function main(argv = process.argv.slice(2)) {
   process.stdout.write(JSON.stringify(decision))
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message)
     process.exit(1)

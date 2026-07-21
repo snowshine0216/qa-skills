@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
-const isMain = process.argv[1] === new URL(import.meta.url).pathname
+const isMain = isMainModule(import.meta.url)
 
 // Pure: compute risk distribution
 export const computeRiskCounts = (defects) => {

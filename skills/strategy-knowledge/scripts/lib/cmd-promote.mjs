@@ -16,6 +16,7 @@ import { join, dirname } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { runPromotePass, buildPromoteManifest, applyPromotion } from './promote.mjs'
 import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 function usage() {
   console.log('Usage: cmd-promote.mjs <knowledge-dir> [--promote-output <file>]')
@@ -83,6 +84,6 @@ export async function main(argv) {
 }
 
 // Main guard: only run when invoked directly, not when imported by tests.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2)).then((code) => process.exit(code))
 }

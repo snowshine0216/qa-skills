@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { isMainModule } from '../../../../lib/isMainModule.mjs';
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -220,7 +221,7 @@ function main() {
   process.stdout.write(`${output}\n`);
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (isMainModule(import.meta.url)) {
   try {
     main();
   } catch (error) {
