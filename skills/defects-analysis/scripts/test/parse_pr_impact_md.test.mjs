@@ -53,3 +53,60 @@ it('returns empty object gracefully on empty input', () => {
   expect(parsePrImpactMd('')).toEqual({});
   expect(parsePrImpactMd(null)).toEqual({});
 });
+
+// --- risk classification -------------------------------------------------
+// parsePrImpactMd and summarizePrImpacts both parse pr-N_impact.md. They must
+// not disagree about risk: the report and the phase-4 summary are read side by
+// side, and a contradiction between them is indistinguishable from a real
+// difference in assessment.
+
+it('reads an explicitly labelled rating', () => {
+  const md = ['# PR Impact Analysis: #100', '', '### QA Regression Risk', '**Rating: High**'].join('\n');
+  expect(parsePrImpactMd(md).risk_level).toBe('HIGH');
+});
+
+it('does not invent HIGH from prose that merely mentions high risk', () => {
+  const md = [
+    '# PR Impact Analysis: #101',
+    '',
+    '## Description',
+    'This is a small refactor with no high risk areas touched. Rating: Low',
+  ].join('\n');
+  expect(parsePrImpactMd(md).risk_level).toBe('LOW');
+});
+
+it('does not invent HIGH from an incidental p0 mention', () => {
+  const md = [
+    '# PR Impact Analysis: #102',
+    '',
+    '## Description',
+    'Backports the fix that shipped in the p0 hotfix train last month.',
+  ].join('\n');
+  expect(parsePrImpactMd(md).risk_level).toBe('MEDIUM');
+});
+
+it('agrees with summarizePrImpacts on the same document', async () => {
+  const { parseRiskLevel } = await import('../lib/summarize_pr_impacts.mjs');
+  const documents = [
+    '# PR Impact Analysis: #200\n\n### QA Regression Risk\n**Rating: High**',
+    '# PR Impact Analysis: #201\n\nRisk Level: Critical',
+    '# PR Impact Analysis: #202\n\nRating: Low',
+    '# PR Impact Analysis: #203\n\nNo rating stated anywhere in this document body.',
+    '# PR Impact Analysis: #204\n\nA small change with no high risk areas touched.',
+  ];
+  for (const md of documents) {
+    expect(parsePrImpactMd(md).risk_level).toBe(parseRiskLevel(md));
+  }
+});
+
+it('reads the heading form the pipeline actually emits', () => {
+  // Shape taken from output/defects-analysis/BCIN-976/context/prs/pr-8_impact.md
+  const md = [
+    '# PR #22668 — QA Regression Risk Analysis',
+    '',
+    '## 3. QA Regression Risk Level',
+    '',
+    '**LOW**',
+  ].join('\n');
+  expect(parsePrImpactMd(md).risk_level).toBe('LOW');
+});

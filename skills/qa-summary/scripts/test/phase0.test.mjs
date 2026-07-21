@@ -287,3 +287,62 @@ describe('phase0 — existing behavior preserved (skip validation in non-FRESH s
     }
   });
 });
+
+describe('phase0 — re-run preserves the Confluence publish target', () => {
+  it('keeps publish_mode, parent_page_id and confluence_target when re-run without them', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase0-rerun-'));
+    const runDir = await makeRunDir(root, 'FEAT-20');
+    await makePlanFile(root, 'FEAT-20');
+    const cap = captureConsole();
+    try {
+      // First run captures the operator-supplied target.
+      await runPhase0('FEAT-20', runDir, {
+        parent_page_id: '6437175676',
+        confluence_parent_url: 'https://wiki.example.com/pages/6437175676',
+      });
+      const first = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(first.publish_mode).toBe('create_new');
+      expect(first.parent_page_id).toBe('6437175676');
+
+      // A later phase records the page it published to.
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ ...first, confluence_target: '6506250359' }, null, 2),
+        'utf8'
+      );
+
+      // orchestrate.sh restarts from phase 0 on every invocation, so this
+      // re-run happens routinely -- and must not discard the target.
+      await runPhase0('FEAT-20', runDir, {});
+      const second = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(second.publish_mode).toBe('create_new');
+      expect(second.parent_page_id).toBe('6437175676');
+      expect(second.confluence_target).toBe('6506250359');
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('lets an explicitly supplied target override the stored one', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase0-override-'));
+    const runDir = await makeRunDir(root, 'FEAT-21');
+    await makePlanFile(root, 'FEAT-21');
+    const cap = captureConsole();
+    try {
+      await runPhase0('FEAT-21', runDir, {
+        parent_page_id: '1111',
+        confluence_parent_url: 'https://wiki.example.com/pages/1111',
+      });
+      await runPhase0('FEAT-21', runDir, {
+        parent_page_id: '2222',
+        confluence_parent_url: 'https://wiki.example.com/pages/2222',
+      });
+      const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(task.parent_page_id).toBe('2222');
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

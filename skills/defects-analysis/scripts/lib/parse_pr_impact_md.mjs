@@ -1,5 +1,26 @@
 #!/usr/bin/env node
 
+/**
+ * Parses a single `pr-N_impact.md` into the entry shape consumed by
+ * generate_feature_report.mjs.
+ *
+ * Risk classification is delegated to summarize_pr_impacts.mjs so the report
+ * and the phase-4 summary cannot disagree about the same document. This file
+ * previously classified risk by proximity —
+ *
+ *     /high.{0,20}risk|risk.{0,20}low|critical|p0/i
+ *
+ * — which read a rating out of narrative text ("no high risk areas touched"
+ * became HIGH, an incidental "p0" became HIGH) while missing the explicit
+ * `### QA Regression Risk` / `**Rating: High**` shape entirely, because `.`
+ * does not cross the newline between label and value.
+ *
+ * The fields below (linked_jira, merged_at, risk_note) have no equivalent in
+ * summarize_pr_impacts.mjs and stay here.
+ */
+
+import { parseRiskLevel } from './summarize_pr_impacts.mjs';
+
 function cleanValue(value) {
   return String(value ?? '')
     .replace(/\r/g, '')
@@ -32,16 +53,6 @@ function extractRiskNote(content) {
     }
   }
   return '';
-}
-
-function normalizeRiskLevel(content) {
-  if (/high.{0,20}risk|risk.{0,20}high|critical|p0/i.test(content)) {
-    return 'HIGH';
-  }
-  if (/low.{0,20}risk|risk.{0,20}low/i.test(content)) {
-    return 'LOW';
-  }
-  return 'MEDIUM';
 }
 
 function extractTitle(markdown) {
@@ -84,6 +95,6 @@ export function parsePrImpactMd(content) {
     linked_jira: extractLinkedJira(markdown),
     merged_at: mergedAt ? mergedAt.slice(0, 10) : undefined,
     risk_note: riskNote || undefined,
-    risk_level: normalizeRiskLevel(markdown),
+    risk_level: parseRiskLevel(markdown),
   };
 }

@@ -213,3 +213,67 @@ describe('summarizePrImpacts', () => {
     expect(summary.repos_changed).toEqual([]);
   });
 });
+
+describe('parseRiskLevel — heading form', () => {
+  // Copied from the shape real subagents emit (see
+  // output/defects-analysis/BCIN-976/context/prs/pr-8_impact.md). phase4.sh
+  // gives the subagent no output template, so this variant is expected.
+  const headingDoc = [
+    '# PR #22668 — QA Regression Risk Analysis',
+    '',
+    '## 1. PR Title and Purpose',
+    '',
+    'Fixes a rendering glitch in the toolbar.',
+    '',
+    '## 3. QA Regression Risk Level',
+    '',
+    '**LOW**',
+    '',
+    '## 4. Notes',
+    '',
+    'Nothing further.',
+  ].join('\n');
+
+  it('reads a bare level stated under a risk heading', () => {
+    expect(parseRiskLevel(headingDoc)).toBe('LOW');
+  });
+
+  it('reads a bare HIGH under a risk heading', () => {
+    expect(parseRiskLevel(headingDoc.replace('**LOW**', '**HIGH**'))).toBe('HIGH');
+  });
+
+  it('reads an unemphasised bare level', () => {
+    expect(parseRiskLevel(headingDoc.replace('**LOW**', 'Critical'))).toBe('CRITICAL');
+  });
+
+  it('does not read prose following a risk heading as a rating', () => {
+    const prose = headingDoc.replace('**LOW**', 'Low latency improvements throughout.');
+    expect(parseRiskLevel(prose)).toBe('MEDIUM');
+  });
+
+  it('prefers whichever rating appears first in the document', () => {
+    const headingFirst = [
+      '## QA Regression Risk Level',
+      '',
+      '**HIGH**',
+      '',
+      '## Appendix',
+      '',
+      'Rating: Low',
+    ].join('\n');
+    expect(parseRiskLevel(headingFirst)).toBe('HIGH');
+
+    const inlineFirst = [
+      'Rating: Low',
+      '',
+      '## QA Regression Risk Level',
+      '',
+      '**HIGH**',
+    ].join('\n');
+    expect(parseRiskLevel(inlineFirst)).toBe('LOW');
+  });
+
+  it('still returns MEDIUM when no rating is stated at all', () => {
+    expect(parseRiskLevel('# PR Impact\n\nJust a description with no rating.')).toBe('MEDIUM');
+  });
+});
