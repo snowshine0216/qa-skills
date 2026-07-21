@@ -40,18 +40,11 @@ import {
   writeRoundFeedbackArtifact,
 } from './postValidate/validationRunner.mjs'
 import { readRequiredText } from './postValidate/requiredTextReader.mjs'
-import { postValidatePhase1 } from './postValidate/postValidatePhase1.mjs'
-import { postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
-import { buildDesignValidationContext, resolveFeatureClassification, buildCanonicalCompletenessContext } from './postValidate/featureClassificationContext.mjs'
-import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
-import { toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
-import { postValidatePhase4c } from './postValidate/postValidatePhase4c.mjs'
-import { postValidatePhase4b } from './postValidate/postValidatePhase4b.mjs'
+import { runPostValidation } from './postValidate/runPostValidation.mjs'
+import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
+import { applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
 import { loadAuditSidecar } from './postValidate/auditSidecarShapeCheck.mjs'
-import { extractReturnToPhase } from './postValidate/reviewDispositionParsing.mjs'
-import { postValidatePhase5a, logBypassEntries } from './postValidate/postValidatePhase5a.mjs'
-import { postValidatePhase5b } from './postValidate/postValidatePhase5b.mjs'
-import { postValidatePhase6 } from './postValidate/postValidatePhase6.mjs'
+import { logBypassEntries } from './postValidate/postValidatePhase5a.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -821,28 +814,8 @@ function findAndRenderBlock(draft, title) {
   return hit ? hit.block : `(block for "${title}" not found)`
 }
 
-async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0) {
-  const state = await loadState(featureId, runDir)
-  if (phaseId === 'phase1') {
-    await postValidatePhase1(state)
-  } else if (phaseId === 'phase3') {
-    await postValidatePhase3(featureId, runDir, state)
-  } else if (phaseId === 'phase4a') {
-    await postValidatePhase4a(featureId, runDir, state, phaseDurationMs)
-  } else if (phaseId === 'phase4c') {
-    await postValidatePhase4c(featureId, runDir, state)
-  } else if (phaseId === 'phase4b') {
-    await postValidatePhase4b(runDir, state)
-  } else if (phaseId === 'phase5a') {
-    await postValidatePhase5a(featureId, runDir, state)
-  } else if (phaseId === 'phase5b') {
-    await postValidatePhase5b(featureId, runDir, state)
-  } else if (phaseId === 'phase6') {
-    await postValidatePhase6(runDir, state)
-  } else {
-    throw new Error(`Unsupported post phase: ${phaseId}`)
-  }
-}
+// Moved to postValidate/runPostValidation.mjs (batch-8, postValidate domain
+// seam): runPostValidation. Never exported.
 
 // Moved to postValidate/postValidatePhase1.mjs (batch-8, postValidate domain
 // seam step 8): postValidatePhase1, validateSupportingContextArtifacts.
