@@ -28,16 +28,6 @@
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "runPhase0",
-      "lines": 132
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "runPhase7",
-      "lines": 160
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "name": "runPhaseCli",
       "lines": 79
     },
@@ -45,11 +35,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "name": "runSpawnPhase",
       "lines": 93
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "runValidations",
-      "lines": 54
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
@@ -65,16 +50,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "name": "spawnPhase4cAgents",
       "lines": 53
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "validateDeepResearchArtifacts",
-      "lines": 87
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase5bReconciliation.mjs",
-      "name": "runPhase5bReconciliation",
-      "lines": 95
     }
   ],
   "cycles": [],
