@@ -98,3 +98,15 @@ it('agrees with summarizePrImpacts on the same document', async () => {
     expect(parsePrImpactMd(md).risk_level).toBe(parseRiskLevel(md));
   }
 });
+
+it('reads the heading form the pipeline actually emits', () => {
+  // Shape taken from output/defects-analysis/BCIN-976/context/prs/pr-8_impact.md
+  const md = [
+    '# PR #22668 — QA Regression Risk Analysis',
+    '',
+    '## 3. QA Regression Risk Level',
+    '',
+    '**LOW**',
+  ].join('\n');
+  expect(parsePrImpactMd(md).risk_level).toBe('LOW');
+});
