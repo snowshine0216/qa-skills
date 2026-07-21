@@ -100,6 +100,16 @@ describe('scanVerb lock scope', () => {
     expect(out.map((o) => o.name).sort()).toEqual(['Recorded-During-Capture', 'Scanned-Row'])
   })
 
+  // scanParser.mjs passes a raw row's `name` through unguarded, so a malformed capture row
+  // reaches the same merge boundary as record/sync-run. It must fail the same way there.
+  it('rejects a scanned row with no name, leaving the store unchanged', async () => {
+    const capture = async () => [{ type: 'report', owner: 'mstr1', folder_path: 'Shared Reports/BCED-4819' }]
+    await expect(scanVerb({
+      repoRoot, envId: 'e1', roots: ['Shared Reports'], deep: false, scannedAt: AT, capture,
+    })).rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
+  })
+
   it('reads scan roots and project from the stored inventory when no --root is given', async () => {
     await recordVerb({
       repoRoot,

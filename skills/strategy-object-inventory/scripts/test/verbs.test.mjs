@@ -101,6 +101,39 @@ describe('recordVerb', () => {
   })
 })
 
+// The escape-hatch `rebuild` verb permanently refuses an entry whose object lacks a usable
+// string `name` (inventoryRebuildInputs.mjs). recordVerb must refuse the same objects at write
+// time, with a stable code, so a sanctioned verb can never push the store into a state only
+// rebuild's failure would reveal.
+describe('recordVerb — object validation', () => {
+  it('rejects an object with no name, leaving the store unchanged', async () => {
+    const { name, ...noName } = createdObj()
+    await expect(recordVerb({ repoRoot, envId: 'e1', object: noName, scannedAt: AT }))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
+  })
+
+  it('rejects an object whose name is not a string, leaving the store unchanged', async () => {
+    await expect(recordVerb({ repoRoot, envId: 'e1', object: createdObj({ name: 42 }), scannedAt: AT }))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
+  })
+
+  it('rejects an object with an empty-string name, leaving the store unchanged', async () => {
+    await expect(recordVerb({ repoRoot, envId: 'e1', object: createdObj({ name: '' }), scannedAt: AT }))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
+  })
+
+  it('still records a normal object, including after a prior rejection', async () => {
+    await expect(recordVerb({ repoRoot, envId: 'e1', object: createdObj({ name: '' }), scannedAt: AT })).rejects.toThrow()
+    await recordVerb({ repoRoot, envId: 'e1', object: createdObj({ name: 'Fine' }), scannedAt: AT })
+    const out = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
+    expect(out).toHaveLength(1)
+    expect(out[0].name).toBe('Fine')
+  })
+})
+
 describe('queryVerb', () => {
   it('returns [] for an env with no inventory file', async () => {
     expect(await queryVerb({ repoRoot, envId: 'missing', filter: {} })).toEqual([])
@@ -178,5 +211,41 @@ describe('syncRunVerb', () => {
     expect(res.added).toBe(planned.length)
     for (const [name, , file] of planned) expect(shardNames('e1', file)).toEqual([name])
     expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toHaveLength(planned.length)
+  })
+
+  // resultToInventoryObject only filters a result whose `object_name` is falsy (missing/'').
+  // A truthy but non-string `object_name` (a stray number in a hand-edited or malformed
+  // result.json) survives that guard and would otherwise reach the store with a non-string name.
+  it('rejects a run whose result.json carries a non-string object_name, leaving the store unchanged', async () => {
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'objects', 'Weird'), { recursive: true })
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'Weird', object_type: 'dashboard', target_location: 'Shared Reports/BCED-4819' }],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'objects', 'Weird', 'result.json'), JSON.stringify({
+      object_name: 42, status: 'created', location: 'G1',
+    }))
+    await expect(syncRunVerb({ repoRoot, envId: 'e1', runDir, scannedAt: AT }))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
+  })
+
+  it('fails the whole batch atomically when one of several created results has an unusable name', async () => {
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'objects', 'Good'), { recursive: true })
+    mkdirSync(join(runDir, 'objects', 'Bad'), { recursive: true })
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [
+        { name: 'Good', object_type: 'dashboard', target_location: 'Shared Reports/BCED-4819' },
+        { name: 'Bad', object_type: 'dashboard', target_location: 'Shared Reports/BCED-4819' },
+      ],
+      standalone_files: [],
+    }))
+    writeFileSync(join(runDir, 'objects', 'Good', 'result.json'), JSON.stringify({ object_name: 'Good', status: 'created', location: 'G1' }))
+    writeFileSync(join(runDir, 'objects', 'Bad', 'result.json'), JSON.stringify({ object_name: 42, status: 'created', location: 'G2' }))
+    await expect(syncRunVerb({ repoRoot, envId: 'e1', runDir, scannedAt: AT }))
+      .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+    expect(await queryVerb({ repoRoot, envId: 'e1', filter: {} })).toEqual([])
   })
 })

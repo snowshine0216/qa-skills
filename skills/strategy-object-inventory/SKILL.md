@@ -43,6 +43,12 @@ Merge key `(folder_path, name)` case-insensitive. Adds/updates only — never au
 `source:"created"` rows are never clobbered by a scan. `last_seen_at` is recorded so an
 opt-in `--prune` can come later.
 
+Every write path (`record`, `sync-run`, `scan`) requires a non-empty string `name` on each
+recorded object — enforced once, in `mergeObjects` (`inventoryMerge.mjs`), the common choke point
+all three funnel through. An object without one fails with `INVENTORY_OBJECT_INVALID` and the
+store is left unchanged, so a sanctioned verb can never write the one kind of entry `rebuild`
+already refuses to promote.
+
 The superseded v1 monolithic file is retained for audit only at
 `environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`. No runtime code path
 reads it; there is no fallback to v1.
