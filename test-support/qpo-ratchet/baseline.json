@@ -8,26 +8,6 @@
   "oversizedFunctions": [
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "postValidatePhase4c",
-      "lines": 57
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "postValidatePhase5a",
-      "lines": 80
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "postValidatePhase5b",
-      "lines": 97
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "postValidatePhase6",
-      "lines": 78
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "name": "runPhaseCli",
       "lines": 79
     },
