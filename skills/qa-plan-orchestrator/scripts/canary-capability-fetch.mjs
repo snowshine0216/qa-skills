@@ -29,84 +29,31 @@
 // already-vetted, stable string here (rather than inventing a fresh query)
 // means a canary failure is never confounded by an untested search term.
 //
-// The hash/hop verification below mirrors the production receipt validator's
-// own re-hash-from-disk check (capabilityDraftPersist.mjs) at the single
-// piece this script needs: every `ok` attempt's declared `artifact_sha256`
-// must match the real bytes on disk. It does not duplicate that validator's
-// full draft-parsing/evidence-binding machinery, which has no role here —
-// this canary proves the FETCH lane, not article authorship.
+// The post-fetch hash/grounding verification (capabilityCanaryVerification.mjs)
+// mirrors the production receipt validator's own re-hash-from-disk check
+// (capabilityDraftPersist.mjs) at the single piece this script needs: every
+// `ok` attempt's declared `artifact_sha256` must match the real bytes on
+// disk. It does not duplicate that validator's full draft-parsing/evidence-
+// binding machinery, which has no role here — this canary proves the FETCH
+// lane, not article authorship.
 import { mkdtempSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { lookup as dnsLookup } from 'node:dns/promises'
-import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { runCapabilityFetch } from './lib/capabilityFetchRunner.mjs'
 import { resolveConfluenceReadConfig } from '../../../lib/confluence/read-config.mjs'
 import { loadDotenv, mergeConfig } from '../../../lib/env.mjs'
-import { GROUNDING_TOOLS, isPathInside } from './lib/capabilityDraftPersistHelpers.mjs'
+import { defaultLookup } from './lib/capabilityDnsPolicy.mjs'
+import { verifyManifestArtifactHashes, reportCanaryOutcome } from './lib/capabilityCanaryVerification.mjs'
+
+// Compatibility facade (Batch 2 decomposition): verifyManifestArtifactHashes
+// now lives in capabilityCanaryVerification.mjs. Re-exported here so every
+// existing import path keeps working — facade removal is Batch 9.
+export { verifyManifestArtifactHashes }
 
 export const CANARY_REFERENCE = 'Developer Report Editor sorting'
 const CANARY_FEATURE_ID = 'CANARY'
-
-// Matches capabilityHttpFetch.mjs's own `defaultLookup` exactly — dns.promises
-// lookup with {all:true}, so every A/AAAA record the SSRF guard checks is the
-// same set a real request would resolve to.
-const defaultLookup = (hostname) => dnsLookup(hostname, { all: true })
-
-// I/O edge (local file reads only, no network): the production-receipt-
-// validator hash check, applied to every `ok` attempt in a fetch manifest —
-// see capabilityDraftPersist.mjs's per-token hash check for the precedent.
-// Resolves each attempt's `artifact` path relative to `fetchRoot`, refuses
-// anything that would escape `fetchRoot`, re-hashes the actual on-disk bytes,
-// and compares against the manifest's own recorded `artifact_sha256`.
-export async function verifyManifestArtifactHashes(manifest, fetchRoot) {
-  const results = []
-  for (const attempt of manifest.attempts || []) {
-    if (attempt.status !== 'ok' || !attempt.artifact) continue
-
-    const resolvedPath = resolve(fetchRoot, attempt.artifact)
-    if (!isPathInside(fetchRoot, resolvedPath)) {
-      results.push({ attemptId: attempt.attempt_id, tool: attempt.tool, ok: false, code: 'CANARY_ARTIFACT_ESCAPES_FETCH_ROOT' })
-      continue
-    }
-
-    let bytes
-    try {
-      bytes = await readFile(resolvedPath)
-    } catch (error) {
-      results.push({ attemptId: attempt.attempt_id, tool: attempt.tool, ok: false, code: 'CANARY_ARTIFACT_MISSING', message: error.message })
-      continue
-    }
-
-    const sha256 = createHash('sha256').update(bytes).digest('hex')
-    if (sha256 !== attempt.artifact_sha256) {
-      results.push({ attemptId: attempt.attempt_id, tool: attempt.tool, ok: false, code: 'CANARY_ARTIFACT_HASH_MISMATCH' })
-      continue
-    }
-    results.push({ attemptId: attempt.attempt_id, tool: attempt.tool, ok: true })
-  }
-  return results
-}
-
-// Pure: >=1 hash-verified attempt whose tool is a grounding tool. Tavily
-// discovery is excluded on purpose — GROUNDING_TOOLS (shared with
-// ensureCapabilityEvidence.mjs's own prompt-eligibility filter) never
-// includes 'tavily', so a Tavily-only manifest can never satisfy this even
-// though its excerpt artifact hash-verifies cleanly above.
-function hasGroundedArtifact(hashResults) {
-  return hashResults.some((r) => r.ok && GROUNDING_TOOLS.has(r.tool))
-}
-
-// Step 3 (plan 2026-07-18): a Confluence multi-hit now resolves to a
-// hash-verified `confluence-summary` grounding artifact, not only a single-hit
-// `confluence-export` — both count as "Confluence produced usable evidence".
-// (`hasGroundedArtifact` already recognizes both via GROUNDING_TOOLS.)
-function hasSuccessfulConfluenceEvidence(hashResults) {
-  return hashResults.some((r) => r.ok && (r.tool === 'confluence-export' || r.tool === 'confluence-summary'))
-}
 
 // I/O edge: the canary's whole run. Injectable
 // execFile/fetchImpl/lookup/env/confluenceConfig so the test suite drives this
@@ -154,27 +101,7 @@ export async function runCanaryCapabilityFetch({
     return 1
   }
 
-  const hashResults = await verifyManifestArtifactHashes(manifest, fetchRoot)
-  const failedHashes = hashResults.filter((r) => !r.ok)
-  if (failedHashes.length > 0) {
-    for (const f of failedHashes) {
-      console.error(`CANARY_HASH_VERIFICATION_FAILED: attempt ${f.attemptId} (${f.tool}) — ${f.code}${f.message ? `: ${f.message}` : ''}`)
-    }
-    return 1
-  }
-
-  if (!hasGroundedArtifact(hashResults)) {
-    console.error('CANARY_NO_GROUNDED_ARTIFACT: no hash-verified confluence-export or http-fetch attempt succeeded')
-    return 1
-  }
-
-  if (hasSuccessfulConfluenceEvidence(hashResults)) {
-    console.log('CANARY_FULL')
-    return 0
-  }
-
-  console.log('CANARY_PARTIAL: confluence unavailable')
-  return 0
+  return reportCanaryOutcome(manifest, fetchRoot)
 }
 
 // I/O edge: running this file directly IS the explicit opt-in, so this is the
