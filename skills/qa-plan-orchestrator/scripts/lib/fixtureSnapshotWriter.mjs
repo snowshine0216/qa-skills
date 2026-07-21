@@ -1,0 +1,148 @@
+// Fixture filesystem copying (Batch 4 extraction from generateFixture.mjs) — the actual I/O
+// side of fixture generation: copying baseline/phase files and writing the evidence/fixture
+// manifests. Which files to copy is decided by fixtureManifestPlan.mjs; this module only
+// executes that plan against disk.
+import { createHash } from 'node:crypto'
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { computeCodeHash, listRelativeFiles } from './evalFixtures.mjs'
+import { buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
+
+const EVIDENCE_SOURCE_FILES = [
+  'scripts/lib/runPhase.mjs',
+  'scripts/lib/runtimeEnv.mjs',
+  'scripts/lib/workflowState.mjs',
+  'scripts/lib/wikiHelpers.mjs',
+  'scripts/lib/artifactLookup.mjs',
+  'scripts/lib/contextRules.mjs',
+]
+
+async function fileExists(path) {
+  try {
+    await stat(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function sha256File(path) {
+  return createHash('sha256').update(await readFile(path)).digest('hex')
+}
+
+async function copyRelativeFile({ sourceRoot, relPath, targetRoot, targetRelPath = relPath }) {
+  const sourcePath = join(sourceRoot, relPath)
+  const targetPath = join(targetRoot, targetRelPath)
+  try {
+    await mkdir(dirname(targetPath), { recursive: true })
+    await copyFile(sourcePath, targetPath)
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new Error(`Missing required fixture source file: ${sourcePath}`)
+    }
+    throw error
+  }
+}
+
+async function writeBaselineEvidenceManifest({ baselineDir, featureId, generatedAt, skillRoot }) {
+  const hashedSourceFiles = []
+  for (const relPath of EVIDENCE_SOURCE_FILES) {
+    if (await fileExists(join(skillRoot, relPath))) hashedSourceFiles.push(relPath)
+  }
+
+  const manifestFiles = []
+  for (const relPath of await listRelativeFiles(baselineDir)) {
+    if (relPath === 'evidence_manifest.json') continue
+    manifestFiles.push({
+      path: relPath,
+      sha256: await sha256File(join(baselineDir, relPath)),
+    })
+  }
+
+  const manifest = {
+    generated_at: generatedAt,
+    source_ticket: featureId,
+    generator_version: '2.0.0',
+    generator_code_hash: hashedSourceFiles.length > 0 ? await computeCodeHash(skillRoot, hashedSourceFiles) : '',
+    source_files_hashed: hashedSourceFiles,
+    files: manifestFiles,
+  }
+
+  await writeFile(join(baselineDir, 'evidence_manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+}
+
+async function writePhaseFixtureManifest({ phaseDir, featureId, phaseId, sourceRunDir, generatedAt, skillRoot, expectedArtifacts }) {
+  const wrapperPath = join(skillRoot, 'scripts', 'generate-fixture.sh')
+  const manifest = {
+    feature_id: featureId,
+    phase_id: phaseId,
+    source_run: sourceRunDir,
+    generated_at: generatedAt,
+    generator_code_hash: await fileExists(wrapperPath) ? await sha256File(wrapperPath) : '',
+    expected_artifacts: expectedArtifacts,
+  }
+  await writeFile(join(phaseDir, 'fixture_manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+}
+
+export async function createBaselineSnapshot({ featureId, sourceRunDir, fixtureRoot, skillRoot, generatedAt, repoGoldenPath }) {
+  const baselineDir = join(fixtureRoot, 'baseline')
+  await copyRelativeFile({ sourceRoot: sourceRunDir, relPath: 'task.json', targetRoot: baselineDir })
+  await copyRelativeFile({ sourceRoot: sourceRunDir, relPath: 'run.json', targetRoot: baselineDir })
+
+  for (const relPath of (await listRelativeFiles(join(sourceRunDir, 'context'))).map((path) => `context/${path}`)) {
+    await copyRelativeFile({ sourceRoot: sourceRunDir, relPath, targetRoot: baselineDir })
+  }
+
+  await copyRelativeFile({
+    sourceRoot: dirname(repoGoldenPath),
+    relPath: `${featureId}.md`,
+    targetRoot: join(baselineDir, 'expected'),
+    targetRelPath: 'golden_qa_plan.md',
+  })
+
+  await writeBaselineEvidenceManifest({ baselineDir, featureId, generatedAt, skillRoot })
+  return baselineDir
+}
+
+export async function createPhaseSnapshots({ featureId, sourceRunDir, fixtureRoot, baselineDir, skillRoot, generatedAt, repoGoldenPath }) {
+  const phasePlan = await buildPhaseSnapshotPlan({ featureId, sourceRunDir })
+
+  for (const { phaseId, input, expected } of phasePlan) {
+    const phaseDir = join(fixtureRoot, 'phases', phaseId)
+    const inputDir = join(phaseDir, 'input')
+    const expectedDir = join(phaseDir, 'expected')
+
+    for (const relPath of input) {
+      if (relPath === 'evidence_manifest.json') {
+        await copyRelativeFile({ sourceRoot: baselineDir, relPath, targetRoot: inputDir })
+        continue
+      }
+      await copyRelativeFile({ sourceRoot: sourceRunDir, relPath, targetRoot: inputDir })
+    }
+
+    for (const relPath of expected) {
+      if (relPath === 'golden_qa_plan.md') {
+        await copyRelativeFile({
+          sourceRoot: dirname(repoGoldenPath),
+          relPath: `${featureId}.md`,
+          targetRoot: expectedDir,
+          targetRelPath: relPath,
+        })
+        continue
+      }
+      await copyRelativeFile({ sourceRoot: sourceRunDir, relPath, targetRoot: expectedDir })
+    }
+
+    await writePhaseFixtureManifest({
+      phaseDir,
+      featureId,
+      phaseId,
+      sourceRunDir,
+      generatedAt,
+      skillRoot,
+      expectedArtifacts: expected,
+    })
+  }
+
+  return phasePlan
+}
