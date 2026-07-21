@@ -1,6 +1,6 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileExists, readJson } from './workflowState.mjs';
+import { fileExists, readJson } from '../../../../lib/json-io.mjs';
 import { detectArtifactMetadata } from './artifactMetadataRules.mjs';
 
 const PHASE_COLUMNS = ['Phase 4a', 'Phase 4b', 'Phase 5a', 'Phase 5b', 'Phase 6'];
