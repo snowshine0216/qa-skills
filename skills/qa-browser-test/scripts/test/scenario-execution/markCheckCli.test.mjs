@@ -7,8 +7,8 @@ import { join, resolve } from 'node:path'
 // Subprocess tests for the mark-check entry point: the Stage-6 task template teaches
 // executors this exact command, so the contract that matters is the one a real process
 // boundary enforces, not the one the module exports.
-const SKILL_ROOT = resolve(import.meta.dirname, '..', '..')
-const CLI = join('scripts', 'lib', 'markCheckCli.mjs')
+const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
+const CLI = join('scripts', 'lib', 'scenario-execution', 'markCheckCli.mjs')
 
 const runCli = (args) =>
   spawnSync(process.execPath, [CLI, ...args], { cwd: SKILL_ROOT, encoding: 'utf8' })

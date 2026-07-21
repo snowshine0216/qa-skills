@@ -11,11 +11,11 @@ import {
   selectUnblockedBatch,
   buildExecutionPlan,
   filterByIds,
-} from '../lib/scenarioRunner.mjs'
-import { parseTestProgress } from '../lib/progress-tracking/parseTestProgress.mjs'
-import { attemptResultPath, attemptScreenshotsDir } from '../lib/unit-commit/unitContainer.mjs'
-import { deriveLaneSessionName } from '../lib/sessionName.mjs'
-import { batchSecondaryCanaries } from '../lib/coverage-contract/scheduler.mjs'
+} from '../../lib/scenario-execution/scenarioRunner.mjs'
+import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
+import { attemptResultPath, attemptScreenshotsDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { deriveLaneSessionName } from '../../lib/sessionName.mjs'
+import { batchSecondaryCanaries } from '../../lib/coverage-contract/scheduler.mjs'
 
 const __scenarioDir = _dirname(_ftu(import.meta.url))
 
@@ -418,7 +418,7 @@ describe('buildScenarioPrompt — unresolved slot refs', () => {
 
 describe('buildScenarioPrompt — fed by parseTestProgress', () => {
   it('includes all steps from the BCFR-3695 fixture for a multi-step scenario', () => {
-    const md = readFileSync(_resolve(__scenarioDir, 'fixtures/test_progress_BCFR-3695.md'), 'utf8')
+    const md = readFileSync(_resolve(__scenarioDir, '../fixtures/test_progress_BCFR-3695.md'), 'utf8')
     const { scenarios } = parseTestProgress(md)
     // Pick the scenario with the most steps to assert full step transmission
     const target = scenarios.reduce((best, s) =>

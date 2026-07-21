@@ -4,8 +4,8 @@ import {
   derivePhase2PromptOpts,
   planEndOfRunScratchGc,
   resolveCommitParallel,
-} from '../lib/phase2Wiring.mjs'
-import { mintInvId } from '../../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
+} from '../../lib/scenario-execution/phase2Wiring.mjs'
+import { mintInvId } from '../../../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 const STR = '/tmp/strategy-run'
 

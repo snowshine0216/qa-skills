@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/executorProbes.test.mjs
 import { describe, it, expect } from 'vitest'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, scenarioPersists, renderInvariantAssertionsBlock } from '../lib/executorProbes.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, scenarioPersists, renderInvariantAssertionsBlock } from '../../lib/scenario-execution/executorProbes.mjs'
 
 describe('renderC3ReadLoopBlock', () => {
   it('instructs a ts watermark -> act -> read console+network with ts>watermark via page.on (no --clear)', () => {

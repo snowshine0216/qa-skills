@@ -3,7 +3,7 @@ import {
   SCENARIO_RESULT_STATUSES,
   isValidScenarioStatus,
   resolveScenarioStatus,
-} from '../lib/scenarioStatus.mjs'
+} from '../../lib/scenario-execution/scenarioStatus.mjs'
 
 describe('scenarioStatus — legal enum', () => {
   it('exposes the pass/fail/blocked result enum', () => {

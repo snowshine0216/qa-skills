@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { partitionExecutableScenarios } from '../lib/executableScenarios.mjs'
+import { partitionExecutableScenarios } from '../../lib/scenario-execution/executableScenarios.mjs'
 
 // Workstream A (#1): the Stage-6 dispatch filter used to be
 //   status !== 'skipped' && (steps.length>0 || checks.length>0)

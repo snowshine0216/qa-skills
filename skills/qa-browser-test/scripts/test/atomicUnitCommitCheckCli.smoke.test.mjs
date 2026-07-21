@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const MARK_CHECK_CLI_PATH = resolve(SCRIPT_DIR, '../lib/markCheckCli.mjs')
+const MARK_CHECK_CLI_PATH = resolve(SCRIPT_DIR, '../lib/scenario-execution/markCheckCli.mjs')
 const NODE = process.execPath
 const UNIT_ID = 'scenario-01--Library-Report--authoring'
 

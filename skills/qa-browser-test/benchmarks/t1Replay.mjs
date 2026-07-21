@@ -11,7 +11,7 @@
 import { parseStructuredCapture, normalizeCapture } from '../scripts/lib/defect-detection/captureAdapter.mjs'
 import { dedupeSignals, applyAllowlist, classifyIntermittency } from '../scripts/lib/defect-detection/errorChannel.mjs'
 import { computeFingerprint } from '../scripts/lib/defect-detection/defectFingerprint.mjs'
-import { bindInvariants, evaluateRuntimeGate } from '../scripts/lib/invariantOracle.mjs'
+import { bindInvariants, evaluateRuntimeGate } from '../scripts/lib/scenario-execution/invariantOracle.mjs'
 import { mintInvId } from '../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 // ── C3 — error-channel replay ──────────────────────────────────────────────

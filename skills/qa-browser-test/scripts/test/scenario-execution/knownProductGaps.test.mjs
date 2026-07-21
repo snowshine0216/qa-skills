@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { KNOWN_PRODUCT_GAPS, renderKnownGapsBlock } from '../lib/knownProductGaps.mjs'
+import { KNOWN_PRODUCT_GAPS, renderKnownGapsBlock } from '../../lib/scenario-execution/knownProductGaps.mjs'
 
 const __testDir = dirname(fileURLToPath(import.meta.url))
 
@@ -97,7 +97,7 @@ describe('known-product-gaps.md drift guard', () => {
   it('the paired .md contains every id from KNOWN_PRODUCT_GAPS', () => {
     const mdPath = resolve(
       __testDir,
-      '../../../strategy-test/domain-skills/library/known-product-gaps.md',
+      '../../../../strategy-test/domain-skills/library/known-product-gaps.md',
     )
     const md = readFileSync(mdPath, 'utf8')
     for (const gap of KNOWN_PRODUCT_GAPS) {

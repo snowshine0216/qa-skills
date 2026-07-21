@@ -14,7 +14,7 @@ import {
   recipeStatusMismatches,
   KNOWN_VERIFIED_KINDS,
 } from '../../lib/test-plan/subObjectV1.mjs'
-import { selectNextUnblockedScenario } from '../../lib/scenarioRunner.mjs'
+import { selectNextUnblockedScenario } from '../../lib/scenario-execution/scenarioRunner.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const readFixture = (name) =>

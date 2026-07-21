@@ -6,7 +6,7 @@ import {
   bindInvariants,
   deriveRuntimePredicate,
   evaluateRuntimeGate,
-} from '../lib/invariantOracle.mjs'
+} from '../../lib/scenario-execution/invariantOracle.mjs'
 
 // ─────────────────────────────────────────────────────────────
 // B1 — deriveOperationClass

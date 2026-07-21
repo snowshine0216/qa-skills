@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildScenarioPrompt } from '../lib/scenarioRunner.mjs'
+import { buildScenarioPrompt } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const SCENARIO = {
   id: 'scenario-01',

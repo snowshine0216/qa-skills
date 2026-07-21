@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { screenshotBlock } from '../lib/unitPromptBlocks.mjs'
+import { screenshotBlock } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
 
 describe('screenshotBlock', () => {
   it('includes QA_BROWSER_SCREENSHOT_DIR', () => {

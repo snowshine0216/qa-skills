@@ -16,8 +16,8 @@
 //
 // Exit codes: 0 ok; 1 argv usage error; 3 EVIDENCE_REQUIRED; 4 STALE_GENERATION; 2 other.
 
-import { commitCheck } from './unit-commit/atomicUnitCommit.mjs'
-import { TERMINAL_CHECK_STATUSES, hasSufficientEvidence } from './coverage-contract/checkJournal.mjs'
+import { commitCheck } from '../unit-commit/atomicUnitCommit.mjs'
+import { TERMINAL_CHECK_STATUSES, hasSufficientEvidence } from '../coverage-contract/checkJournal.mjs'
 
 // Evidence is structured JSON only when it parses to an object/array; anything else is the
 // prose the executor meant. hasSufficientEvidence accepts a non-blank string but rejects
