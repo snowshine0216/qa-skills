@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INVENTORY_CATEGORIES, SHARD_FILES } from '../lib/inventoryLayout.mjs'
 import { readAggregateFields, readShardObjects } from '../lib/inventoryRebuildInputs.mjs'
+
+// Root ignores permission bits, so the chmod-000 fault-injection test below would pass for the
+// wrong reason (no fault would ever materialize) if this suite ran as root.
+const IS_ROOT = process.getuid?.() === 0
 
 let directory
 beforeEach(() => { directory = mkdtempSync(join(tmpdir(), 'inv-inputs-')) })
@@ -84,5 +88,24 @@ describe('readAggregateFields', () => {
     expect(await readAggregateFields(directory, 'e1')).toEqual({
       recovered: false, env: { id: 'e1' }, scan_roots: [], last_scanned_at: null,
     })
+  })
+
+  it('falls back to the seed when metadata.json is simply missing', async () => {
+    expect(await readAggregateFields(directory, 'e1')).toEqual({
+      recovered: false, env: { id: 'e1' }, scan_roots: [], last_scanned_at: null,
+    })
+  })
+
+  // A bare catch made EACCES indistinguishable from a conflict-marker file, silently resetting
+  // env/scan_roots/last_scanned_at to the seed. A real I/O fault must propagate instead.
+  it.runIf(!IS_ROOT)('propagates a real I/O fault instead of silently falling back to the seed', async () => {
+    const metadataPath = join(directory, 'metadata.json')
+    writeFileSync(metadataPath, JSON.stringify({ env: { id: 'e1' } }))
+    chmodSync(metadataPath, 0o000)
+    try {
+      await expect(readAggregateFields(directory, 'e1')).rejects.toMatchObject({ code: 'EACCES' })
+    } finally {
+      chmodSync(metadataPath, 0o644)
+    }
   })
 })

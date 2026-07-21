@@ -81,13 +81,20 @@ const aggregateFallback = (envId) => {
 
 // `env`, `scan_roots` and `last_scanned_at` live only in metadata.json — the file being
 // regenerated. Carry them forward whenever the existing file still parses (a digest-only
-// break leaves them perfectly intact). When it does not parse — a conflict-marker file is
-// not JSON — they are unrecoverable, so they reset to the seed rather than being invented,
-// and the caller is told via `recovered: false` so an operator can re-scan.
+// break leaves them perfectly intact). When it is genuinely missing or does not parse — a
+// conflict-marker file is not JSON — they are unrecoverable, so they reset to the seed rather
+// than being invented, and the caller is told via `recovered: false` so an operator can
+// re-scan. Any OTHER read failure (EACCES, EIO, ...) is a real fault, indistinguishable from a
+// conflict marker under a bare catch, and must propagate rather than silently reset the fields.
 export async function readAggregateFields(directory, envId) {
   const fallback = aggregateFallback(envId)
+  const raw = await readFile(join(directory, 'metadata.json'), 'utf8').catch((err) => {
+    if (err.code === 'ENOENT') return null
+    throw err
+  })
+  if (raw === null) return { recovered: false, ...fallback }
   try {
-    const metadata = JSON.parse(await readFile(join(directory, 'metadata.json'), 'utf8'))
+    const metadata = JSON.parse(raw)
     return {
       recovered: true,
       env: metadata.env ?? fallback.env,
