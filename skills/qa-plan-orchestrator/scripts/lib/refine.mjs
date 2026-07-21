@@ -8,26 +8,26 @@ import { createHash } from 'node:crypto'
 import { readFile, writeFile, rename, copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJson, fileExists } from '../../../../lib/json-io.mjs'
-import { loadState, saveState, getSkillRoot } from './runStateIO.mjs'
-import { nowCompactTimestamp } from './workflowStateDefaults.mjs'
+import { loadState, saveState, getSkillRoot } from './workflowState/runStateIO.mjs'
+import { nowCompactTimestamp } from './workflowState/workflowStateDefaults.mjs'
 import { runSingleAgent, OrchestratorSpawnSignal } from './spawnAgents.mjs'
-import { validateDraftCoveragePreservation } from './coveragePreservationContract.mjs'
-import { parseDraftScenarioEntries } from './draftScenarioEntries.mjs'
-import { validateJourneySynthesisTablePreservation } from './journeySynthesisContract.mjs'
-import { findDuplicateCandidates } from './duplicateGate.mjs'
-import { readSpineContractInputs } from './spineResolverInputs.mjs'
-import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
-import { finalizeSpineContract } from './finalizeSpineContract.mjs'
-import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './decisionContext.mjs'
-import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './ensureCapabilityEvidence.mjs'
-import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capabilityDraftPromptRenderer.mjs'
-import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capabilityFetchEnvPolicy.mjs'
-import { CapabilityDiscoveryHalt } from './capabilityDiscoveryHalt.mjs'
-import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
-import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
-import { runRefineUxGate } from './refineUxGate.mjs'
-import { shouldClearFigmaPending, hasFigmaPendingMarker } from './captureArrivalRecognizer.mjs'
+import { validateDraftCoveragePreservation } from './coveragePreservation/coveragePreservationContract.mjs'
+import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
+import { validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
+import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
+import { readSpineContractInputs } from './spine/spineResolverInputs.mjs'
+import { readCapabilityMatrixArticle } from './capability/capabilityArticle.mjs'
+import { finalizeSpineContract } from './spine/finalizeSpineContract.mjs'
+import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './featureRouting/decisionContext.mjs'
+import { deriveCapabilitySlug } from './capability/capabilityFetchRunner.mjs'
+import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './capability/ensureCapabilityEvidence.mjs'
+import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capability/capabilityDraftPromptRenderer.mjs'
+import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capability/capabilityFetchEnvPolicy.mjs'
+import { CapabilityDiscoveryHalt } from './capability/capabilityDiscoveryHalt.mjs'
+import { makeConfluenceSummarizer } from './capability/capabilityConfluenceSummarizer.mjs'
+import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendingReviewNotice.mjs'
+import { runRefineUxGate } from './uxEvidence/refineUxGate.mjs'
+import { shouldClearFigmaPending, hasFigmaPendingMarker } from './uxEvidence/captureArrivalRecognizer.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import {
   BULLET_RE,
@@ -39,7 +39,7 @@ import {
   findScenarioBlock,
   removeScenarioBlock,
   computeBaseIndent,
-} from './scenarioBlockEngine.mjs'
+} from './scenarioOps/scenarioBlockEngine.mjs'
 
 // Strict-grammar lint gate for the refine baseline (spec §5 step 0): enforces
 // the 4-space-multiple indent grammar required by the downstream qa-browser-test
@@ -927,7 +927,7 @@ export async function runRefine(featureId, runDir) {
   // (see the buildRefineEvidenceManifest import above).
   let plannedCommit = plan
   if (willClearFigmaPending) {
-    const { reRenderClearedFigmaHeader } = await import('./finalPlanHeader.mjs')
+    const { reRenderClearedFigmaHeader } = await import('./final/finalPlanHeader.mjs')
     const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
     const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
       ? await readFile(jiraIssueArtifactPath, 'utf8')

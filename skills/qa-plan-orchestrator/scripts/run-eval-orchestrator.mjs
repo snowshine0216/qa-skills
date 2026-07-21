@@ -3,18 +3,18 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeReport } from '../../../lib/eval-harness/reporter.mjs'
-import { HELP_TEXT, parseArgs, usesLegacyOnlyOptions } from './lib/evalOrchestratorArgs.mjs'
+import { HELP_TEXT, parseArgs, usesLegacyOnlyOptions } from './lib/eval/evalOrchestratorArgs.mjs'
 import {
   loadCaseDefs,
   validateCasePaths,
   loadLegacyCaseIds,
   shouldUseLegacyEvalFallback,
-} from './lib/evalCaseLoader.mjs'
-import { buildCaseRunnerAgents, buildDispatchPlan, dispatchCases } from './lib/evalCaseRunnerDispatch.mjs'
-import { resolveEvalAuthority, readConfiguredEvalModel, buildOrchestratorReport } from './lib/evalOrchestratorReport.mjs'
-import { loadOrchestratorState, persistOrchestratorState, clearOrchestratorState } from './lib/evalOrchestratorState.mjs'
-import { buildLegacyArgv, runLegacyEval } from './lib/evalLegacyRunner.mjs'
-import { isMissingSpawnAuthority, runEvalOrchestratorPipeline } from './lib/evalOrchestratorCliSteps.mjs'
+} from './lib/eval/evalCaseLoader.mjs'
+import { buildCaseRunnerAgents, buildDispatchPlan, dispatchCases } from './lib/eval/evalCaseRunnerDispatch.mjs'
+import { resolveEvalAuthority, readConfiguredEvalModel, buildOrchestratorReport } from './lib/eval/evalOrchestratorReport.mjs'
+import { loadOrchestratorState, persistOrchestratorState, clearOrchestratorState } from './lib/eval/evalOrchestratorState.mjs'
+import { buildLegacyArgv, runLegacyEval } from './lib/eval/evalLegacyRunner.mjs'
+import { isMissingSpawnAuthority, runEvalOrchestratorPipeline } from './lib/eval/evalOrchestratorCliSteps.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 export {

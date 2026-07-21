@@ -28,8 +28,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runValidations } from '../lib/runPhase.mjs'
-import { validateCoverageCompletenessLensAudit } from '../lib/qaPlanValidators.mjs'
-import { defaultRun } from '../lib/workflowState.mjs'
+import { validateCoverageCompletenessLensAudit } from '../lib/reviewContracts/qaPlanValidators.mjs'
+import { defaultRun } from '../lib/workflowState/workflowState.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const RUNPHASE_SRC = join(__dirname, '..', 'lib', 'runPhase.mjs')

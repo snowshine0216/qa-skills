@@ -3,10 +3,10 @@
 // "feature_type=net-new") -> no capability path anywhere in the resolver
 // prompt or spine, temp map updated, stale-slug notice.
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
-import { buildSpineResolverPrompt } from '../../../scripts/lib/spineResolverInputs.mjs'
-import { readParityShard } from '../../../scripts/lib/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
+import { buildSpineResolverPrompt } from '../../../scripts/lib/spine/spineResolverInputs.mjs'
+import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'gap2-stale-map-correction'

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clearMatchingProvisional, applyRefine } from '../lib/refine.mjs'
-import { parseDraftScenarioEntries } from '../lib/qaPlanValidators.mjs'
+import { parseDraftScenarioEntries } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
 describe('clearMatchingProvisional', () => {
   it('drops figma-pending immutably and keeps others', () => {

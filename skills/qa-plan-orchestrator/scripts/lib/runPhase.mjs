@@ -3,44 +3,44 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile }
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic, fileExists, readJson, writeJson } from '../../../../lib/json-io.mjs'
-import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
-import { stripDeadFixtures } from './stripDeadFixtures.mjs'
+import { buildPhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
+import { stripDeadFixtures } from './qaPlanGrammar/stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
-import { classifyReportState, updateLatestDraftMetadata } from './draftDiscovery.mjs'
-import { isActiveStatus, isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
-import { applyRequestModel, buildRequestFulfillmentModel } from './requestModel.mjs'
-import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './runStateIO.mjs'
-import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './runtimeInputNormalization.mjs'
-import { appendAdvisory, appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowStateDefaults.mjs'
-import { buildRuntimeSetup } from './runtimeEnv.mjs'
-import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
-import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
-import { convertMarkdownToXmindmark } from './xmindmarkConverter.mjs'
-import { exportXMindFile } from './xmindExporter.mjs'
-import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from './contextEvidenceCompletenessContract.mjs'
-import { validateRequestFulfillmentStatus } from './contextRequestFulfillmentContract.mjs'
-import { evaluateSpawnPolicy } from './contextSpawnPolicyContract.mjs'
-import { writeArtifactLookup } from './artifactLookup.mjs'
-import { validateAcceptanceCriteriaCoverageAudit } from './acceptanceCriteriaAuditContract.mjs'
-import { extractBypassEntries, getAdvisorySection } from './advisoryStatusGrammar.mjs'
-import { validateCheckpointAudit } from './checkpointAuditContract.mjs'
-import { validateCheckpointDelta } from './checkpointDeltaContract.mjs'
-import { validateContextCoverageAudit, validateArtifactInventoryCoverage } from './contextCoverageAuditContract.mjs'
-import { validateCoverageCompletenessLensAudit } from './coverageCompletenessLensAuditContract.mjs'
-import { validateCoveragePreservationAudit, validateDraftCoveragePreservation } from './coveragePreservationContract.mjs'
-import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from './executableStepsContract.mjs'
-import { validateFinalLayering } from './finalLayeringContract.mjs'
-import { lintGestureShorthand } from './gestureShorthandLint.mjs'
-import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './journeySynthesisContract.mjs'
-import { validatePhase4aSubcategoryDraft } from './phase4aLayeringContract.mjs'
-import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './phase4bLayeringContract.mjs'
-import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from './phase5aAcceptanceGateContract.mjs'
-import { validatePriorKnowledgeApplied } from './priorKnowledgeConsumptionContract.mjs'
-import { validateQualityDelta } from './qualityDeltaContract.mjs'
-import { validateReviewDelta } from './reviewDeltaContract.mjs'
-import { validateSectionReviewChecklist } from './sectionReviewChecklistContract.mjs'
-import { validateCoverageLedger, validatePreRequisitesPlan } from './sourceAccountingContract.mjs'
-import { loadDesignVocabulary } from './designVocabulary.mjs'
+import { classifyReportState, updateLatestDraftMetadata } from './workflowState/draftDiscovery.mjs'
+import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
+import { applyRequestModel, buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
+import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
+import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
+import { appendAdvisory, appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
+import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
+import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coveragePreservation/coverageLedger.mjs'
+import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
+import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
+import { exportXMindFile } from './xmind/xmindExporter.mjs'
+import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from './context/contextEvidenceCompletenessContract.mjs'
+import { validateRequestFulfillmentStatus } from './context/contextRequestFulfillmentContract.mjs'
+import { evaluateSpawnPolicy } from './context/contextSpawnPolicyContract.mjs'
+import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
+import { validateAcceptanceCriteriaCoverageAudit } from './reviewContracts/acceptanceCriteriaAuditContract.mjs'
+import { extractBypassEntries, getAdvisorySection } from './qaPlanGrammar/advisoryStatusGrammar.mjs'
+import { validateCheckpointAudit } from './reviewContracts/checkpointAuditContract.mjs'
+import { validateCheckpointDelta } from './reviewContracts/checkpointDeltaContract.mjs'
+import { validateContextCoverageAudit, validateArtifactInventoryCoverage } from './context/contextCoverageAuditContract.mjs'
+import { validateCoverageCompletenessLensAudit } from './coveragePreservation/coverageCompletenessLensAuditContract.mjs'
+import { validateCoveragePreservationAudit, validateDraftCoveragePreservation } from './coveragePreservation/coveragePreservationContract.mjs'
+import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from './reviewContracts/executableStepsContract.mjs'
+import { validateFinalLayering } from './layeringContracts/finalLayeringContract.mjs'
+import { lintGestureShorthand } from './reviewContracts/gestureShorthandLint.mjs'
+import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
+import { validatePhase4aSubcategoryDraft } from './layeringContracts/phase4aLayeringContract.mjs'
+import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './layeringContracts/phase4bLayeringContract.mjs'
+import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from './reviewContracts/phase5aAcceptanceGateContract.mjs'
+import { validatePriorKnowledgeApplied } from './reviewContracts/priorKnowledgeConsumptionContract.mjs'
+import { validateQualityDelta } from './reviewContracts/qualityDeltaContract.mjs'
+import { validateReviewDelta } from './reviewContracts/reviewDeltaContract.mjs'
+import { validateSectionReviewChecklist } from './reviewContracts/sectionReviewChecklistContract.mjs'
+import { validateCoverageLedger, validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
+import { loadDesignVocabulary } from './promptDrafting/designVocabulary.mjs'
 import {
   buildPhase1Agents,
   buildSinglePhaseAgent,
@@ -49,31 +49,31 @@ import {
   getApprovedSkillForFamily,
   getDisallowedToolsForFamily,
   resolvePhaseSpawnOutputFiles,
-} from './promptBuilders.mjs'
+} from './promptDrafting/promptBuilders.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { normalizeSiblingMetadata } from './sibling/metadataNormalize.mjs'
 import { runSiblingRetrieval } from './sibling/retrieve.mjs'
 import { resolveDefaultConfluenceDeps } from './sibling/confluenceDeps.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
-import { isKnowledgePromoteEnabled } from './knowledgePromoteEnv.mjs'
-import { copyFixtures, loadManifest, validateManifest } from './evalFixtures.mjs'
-import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
-import { notifyFeishu, notifyTeams } from './notify.mjs'
-import { applyCapabilityPendingReviewNotice } from './capabilityPendingReviewNotice.mjs'
-import { toSnakeCase } from './validatorLabels.mjs'
+import { isKnowledgePromoteEnabled } from './knowledge/knowledgePromoteEnv.mjs'
+import { copyFixtures, loadManifest, validateManifest } from './eval/evalFixtures.mjs'
+import { generateFinalPlanSummaryFromRunDir } from './final/finalPlanSummary.mjs'
+import { notifyFeishu, notifyTeams } from './notify/notify.mjs'
+import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendingReviewNotice.mjs'
+import { toSnakeCase } from './reviewContracts/validatorLabels.mjs'
 import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
-import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './priorityBudget.mjs'
-import { validateAuditSidecar } from './coveragePreservationAudit.mjs'
-import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft } from './spineCoverageValidator.mjs'
+import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './promptDrafting/priorityBudget.mjs'
+import { validateAuditSidecar } from './coveragePreservation/coveragePreservationAudit.mjs'
+import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft } from './spine/spineCoverageValidator.mjs'
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
-import { seedLedgerFromSpine, countSpineDimensionValues } from './coverageSpine.mjs'
-import { persistFeatureDecision, resolveParityMapDir } from './parityMapStore.mjs'
+import { seedLedgerFromSpine, countSpineDimensionValues } from './spine/coverageSpine.mjs'
+import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine.mjs'
 import {
   isExhaustiveMode,
   nextDraftingModeStamp,
   draftingModeContradictsEnv,
-} from './exhaustiveDraftEnv.mjs'
+} from './promptDrafting/exhaustiveDraftEnv.mjs'
 import {
   planPhase4aShards,
   assemblePhase4aCandidateDraft,
@@ -81,11 +81,11 @@ import {
   estimateShardCandidateCount,
   countShardCandidateRows,
   SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
-} from './phase4aShards.mjs'
-import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './compressEngine.mjs'
-import { findDuplicateCandidates } from './duplicateGate.mjs'
+} from './promptDrafting/phase4aShards.mjs'
+import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
+import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseLintBaseline } from './refine.mjs'
-import { parseDraftScenarioEntries } from './draftScenarioEntries.mjs'
+import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -518,7 +518,7 @@ async function runPhase0(featureId, runDir) {
     }
     if (!task.confluence_page_title && task.seed_confluence_url) {
       try {
-        const { fetchConfluencePageTitle } = await import('./confluenceTitleFetcher.mjs')
+        const { fetchConfluencePageTitle } = await import('./artifact/confluenceTitleFetcher.mjs')
         const confEnv = {
           baseUrl: process.env.CONFLUENCE_BASE_URL,
           email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
@@ -703,7 +703,7 @@ export async function buildRefineEvidenceManifest(runDir, extraHashes = {}) {
 // (a pre-0025 plan), the key is omitted and the next refine simply treats the
 // lifecycle as changed — a false "do work", never a false no-op.
 async function capabilityLifecycleHashes(featureId, task) {
-  const { resolveDecisionContext, buildCapabilityLifecycleFingerprint } = await import('./decisionContext.mjs')
+  const { resolveDecisionContext, buildCapabilityLifecycleFingerprint } = await import('./featureRouting/decisionContext.mjs')
   const decisionContext = await resolveDecisionContext({ featureId, task, env: process.env, allowTaskSelfHeal: true })
   if (!decisionContext.ok) return {}
   return { 'capability:lifecycle': await buildCapabilityLifecycleFingerprint({ decisionContext }) }
@@ -730,7 +730,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   state.run.finalized_at = new Date().toISOString()
 
   // Prepend deterministic metadata header
-  const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
+  const { buildFinalPlanHeader } = await import('./final/finalPlanHeader.mjs')
   const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
   const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
     ? await readFile(jiraIssueArtifactPath, 'utf8')
@@ -808,7 +808,7 @@ async function runPhase7(featureId, runDir, dryRun = false) {
   // failure can never fail finalization.
   if (pendingReview) {
     try {
-      const { finalizeConsumedDraftReview } = await import('./capabilityDraftReview.mjs')
+      const { finalizeConsumedDraftReview } = await import('./capability/capabilityDraftReview.mjs')
       const knowledgeDir = process.env.KNOWLEDGE_DIR || join(getSkillRoot(), '..', '..', 'knowledge')
       await finalizeConsumedDraftReview({
         pendingReview, featureId, runDir, knowledgeDir,

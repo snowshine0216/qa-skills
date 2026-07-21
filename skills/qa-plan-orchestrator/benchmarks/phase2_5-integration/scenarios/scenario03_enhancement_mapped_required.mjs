@@ -1,7 +1,7 @@
 // Scenario 3 (plan Item 6.3, #3): enhancement with a mapped legacy
 // capability -> applicability `required`, lane runs, `used`.
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'enhancement-mapped-required-used'

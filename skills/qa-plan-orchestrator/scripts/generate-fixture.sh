@@ -7,4 +7,4 @@ export NVM_DIR="$HOME/.nvm"
 # shellcheck disable=SC1091
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-exec node "${SCRIPT_DIR}/lib/generateFixture.mjs" "$@"
+exec node "${SCRIPT_DIR}/lib/fixtureGeneration/generateFixture.mjs" "$@"

@@ -39,7 +39,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runPhase5bReconciliation } from '../lib/runPhase5bReconciliation.mjs'
 import { resolvePreviousDraftPath, loadAuditSidecar, findLatestPhaseDraftPath } from '../lib/runPhase.mjs'
-import { parseRoundFromDraftPath } from '../lib/qaPlanValidators.mjs'
+import { parseRoundFromDraftPath } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
 let runDir, oldEnabled
 

@@ -21,9 +21,9 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { renderCapabilityDraftPrompt } from '../../scripts/lib/ensureCapabilityEvidence.mjs'
-import { validateCapabilityDraft } from '../../scripts/lib/capabilityDraftPersist.mjs'
-import { deriveCapabilitySlug } from '../../scripts/lib/capabilityFetchRunner.mjs'
+import { renderCapabilityDraftPrompt } from '../../scripts/lib/capability/ensureCapabilityEvidence.mjs'
+import { validateCapabilityDraft } from '../../scripts/lib/capability/capabilityDraftPersist.mjs'
+import { deriveCapabilitySlug } from '../../scripts/lib/capability/capabilityFetchRunner.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = resolve(HERE, 'fixtures', 'BCIN-8194')

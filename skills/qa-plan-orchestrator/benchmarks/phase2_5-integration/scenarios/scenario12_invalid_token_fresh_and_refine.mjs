@@ -4,7 +4,7 @@
 // (operator-added platform_matrix provenance citing an unknown stanza).
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
 import { runRefine } from '../../../scripts/lib/refine.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'invalid-capability-token-fresh-and-refine'

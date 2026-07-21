@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadAuditSidecar, resolveDraftPath, buildSpineValidationChecks } from '../lib/runPhase.mjs'
-import { validateDraftCoveragePreservation, parseRoundFromDraftPath } from '../lib/qaPlanValidators.mjs'
+import { validateDraftCoveragePreservation, parseRoundFromDraftPath } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
 const RUN_PHASE_SOURCE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'runPhase.mjs'),
@@ -203,7 +203,7 @@ describe('phase5aMergesRound resolution is self-loop-safe (Task 3.4b fix-round-1
 // uses (not a bespoke throw).
 describe('phase5a/phase5b/phase6 post-validation schema-validates the audit sidecar (Task 3.3 + fast-follow)', () => {
   it('source pin: validateAuditSidecar is imported and wired at the phase5a, phase5b, and phase6 post-validation sites', () => {
-    expect(RUN_PHASE_SOURCE).toMatch(/import\s*\{[^}]*validateAuditSidecar[^}]*\}\s*from\s*'\.\/coveragePreservationAudit\.mjs'/)
+    expect(RUN_PHASE_SOURCE).toMatch(/import\s*\{[^}]*validateAuditSidecar[^}]*\}\s*from\s*'\.\/coveragePreservation\/coveragePreservationAudit\.mjs'/)
     // Wired via a shared buildAuditSidecarShapeCheck(label, sidecar, ...) helper
     // (rather than a bare validateAuditSidecar(...) call at each site) so the
     // "skip when absent" gate isn't duplicated per phase.
@@ -242,7 +242,7 @@ describe('phase5a/phase5b/phase6 post-validation schema-validates the audit side
       expect(preservation.ok).toBe(true)
 
       // validateAuditSidecar independently catches the malformed disposition.
-      const { validateAuditSidecar } = await import('../lib/coveragePreservationAudit.mjs')
+      const { validateAuditSidecar } = await import('../lib/coveragePreservation/coveragePreservationAudit.mjs')
       const shape = validateAuditSidecar(sidecar)
       expect(shape.ok).toBe(false)
       expect(shape.failures[0]).toMatch(/unknown disposition/)
@@ -287,7 +287,7 @@ describe('phase5a/phase5b/phase6 post-validation schema-validates the audit side
       expect(preservation.ok).toBe(true)
 
       // validateAuditSidecar independently catches the malformed disposition.
-      const { validateAuditSidecar } = await import('../lib/coveragePreservationAudit.mjs')
+      const { validateAuditSidecar } = await import('../lib/coveragePreservation/coveragePreservationAudit.mjs')
       const shape = validateAuditSidecar(sidecar)
       expect(shape.ok).toBe(false)
       expect(shape.failures[0]).toMatch(/unknown disposition/)
@@ -306,7 +306,7 @@ describe('phase5a/phase5b/phase6 post-validation schema-validates the audit side
       writeFileSync(join(dir, 'coverage_preservation_audit_phase5b_r1.json'), JSON.stringify(wellFormed), 'utf8')
       const sidecar = await loadAuditSidecar(dir, 'phase5b', 1)
 
-      const { validateAuditSidecar } = await import('../lib/coveragePreservationAudit.mjs')
+      const { validateAuditSidecar } = await import('../lib/coveragePreservation/coveragePreservationAudit.mjs')
       expect(validateAuditSidecar(sidecar).ok).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })

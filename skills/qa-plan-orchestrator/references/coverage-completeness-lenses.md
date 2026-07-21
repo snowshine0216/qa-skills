@@ -197,8 +197,8 @@ Below the priority budget (spec §3), the reviewer pairs each `status=fail` row 
 
 ## Implementation
 
-- Validator: `validateCoverageCompletenessLensAudit(content, { overBudget })` in `scripts/lib/qaPlanValidators.mjs` — `overBudget` demotes only the pairing-with-Blocking-Findings rule above; every other rule (schema, evidence, gap_summary) stays blocking regardless of budget.
+- Validator: `validateCoverageCompletenessLensAudit(content, { overBudget })` in `scripts/lib/reviewContracts/qaPlanValidators.mjs` — `overBudget` demotes only the pairing-with-Blocking-Findings rule above; every other rule (schema, evidence, gap_summary) stays blocking regardless of budget.
 - Canonical lens list exported as `COVERAGE_COMPLETENESS_LENSES` (9 entries) from the same module
-- `overBudget` is computed by the caller via `isDraftOverPriorityBudget(draftContent, task.priority_budget)` in `scripts/lib/priorityBudget.mjs` — absent `priority_budget` (older runs / no ledger) always evaluates to `false`, so the gate stays blocking (back-compat).
+- `overBudget` is computed by the caller via `isDraftOverPriorityBudget(draftContent, task.priority_budget)` in `scripts/lib/promptDrafting/priorityBudget.mjs` — absent `priority_budget` (older runs / no ledger) always evaluates to `false`, so the gate stays blocking (back-compat).
 - Wired into `runValidations('phase5a', ...)` in `scripts/lib/runPhase.mjs`
-- Tests: `scripts/test/qaPlanValidators.completenessLensAudit.test.mjs`, `scripts/test/priorityBudget.test.mjs`
+- Tests: `scripts/test/reviewContracts/qaPlanValidators.completenessLensAudit.test.mjs`, `scripts/test/promptDrafting/priorityBudget.test.mjs`

@@ -5,8 +5,8 @@
 // retention). Proves the gate keys on the DECIDED applicability, not on the
 // mere presence of a capability_matrix slug.
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'enhancement-explicit-not-applicable'

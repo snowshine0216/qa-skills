@@ -1,8 +1,8 @@
 // Scenario 10 (plan Item 6.3, #10): mapped required refine -> projection +
 // token contract injected, contextual pairs credited.
 import { runRefine, buildRefineSpineResolvePrompt } from '../../../scripts/lib/refine.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'refine-mapped-required'

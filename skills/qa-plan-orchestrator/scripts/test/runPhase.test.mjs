@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,8 +18,22 @@ import {
   writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
 import { readdirSync } from 'node:fs'
-import { defaultRun } from '../lib/workflowState.mjs'
+import { defaultRun } from '../lib/workflowState/workflowState.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
+
+// Merged from the colocated lib/runPhase.test.mjs (directory-restructure stage
+// 1, commit 3). Mocks the spawn module so 'runPhaseCli — OrchestratorSpawnSignal
+// outer catch' below (the merged-in describe block, at the end of this file)
+// can force runSourceFamilyAgents to throw and observe the outer-catch
+// behavior. Kept scoped to that one describe block's needs — every other
+// describe in this file uses the real spawnAgents.mjs.
+vi.mock('../lib/spawnAgents.mjs', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    // runSourceFamilyAgents is overridden per-test via vi.spyOn()
+  }
+})
 
 describe('handleWikiInjectionResult — pending state', () => {
   afterEach(() => { vi.restoreAllMocks() })
@@ -754,6 +768,65 @@ describe('selectPromotionSource — phase4_5 fallback (Defect C)', () => {
       // task=null forces the phase-scan fallback (task.json lost).
       const source = await selectPromotionSource(runDir, null)
       expect(source).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'))
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Merged from the colocated lib/runPhase.test.mjs (directory-restructure
+// stage 1, commit 3). Tests the OrchestratorSpawnSignal propagation through
+// runPhaseCli's outer catch: mocks runSourceFamilyAgents (the spawn function,
+// mocked via the vi.mock('../lib/spawnAgents.mjs', ...) declared above) to
+// throw OrchestratorSpawnSignal, then spies on process.stdout.write and
+// process.exit to verify the catch handler behavior.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('runPhaseCli — OrchestratorSpawnSignal outer catch', () => {
+  let exitSpy
+  let stdoutSpy
+
+  beforeEach(() => {
+    exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
+      // Prevent actual process exit; throw so async chain stops
+      throw new Error('process.exit called')
+    })
+    stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('emits SPAWN_MANIFEST to stdout and calls process.exit(0) when OrchestratorSpawnSignal is thrown', async () => {
+    // Import the module under test (the proxy re-export, for mock isolation)
+    // and the spawn module (mocked above).
+    const { runPhaseCli } = await import('./runPhase.mjs')
+    const spawnModule = await import('../lib/spawnAgents.mjs')
+
+    // Make the spawn function throw OrchestratorSpawnSignal with a known manifest path
+    const testManifestPath = '/tmp/test-orch-manifest.json'
+    vi.spyOn(spawnModule, 'runSourceFamilyAgents').mockRejectedValue(
+      new OrchestratorSpawnSignal(testManifestPath)
+    )
+
+    // Use a fresh temp dir so the max-attempts counter starts at 0 every run.
+    // A fixed path (/tmp/test-rundir) accumulates phase1_attempts across runs and
+    // triggers the guardrail after 5 invocations.
+    const runDir = mkdtempSync(join(tmpdir(), 'orch-spawn-test-'))
+    try {
+      // runPhaseCli will call process.exit — we mock it to throw so the test can catch it
+      await expect(
+        runPhaseCli(['phase1', 'TEST-123', runDir])
+      ).rejects.toThrow('process.exit called')
+
+      // Verify the signal was emitted to stdout
+      const writeCalls = stdoutSpy.mock.calls.map((c) => c[0])
+      expect(writeCalls.some((s) => s === `SPAWN_MANIFEST: ${testManifestPath}\n`)).toBe(true)
+
+      // Verify process.exit(0) was called — not exit(1)
+      expect(exitSpy).toHaveBeenCalledWith(0)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
