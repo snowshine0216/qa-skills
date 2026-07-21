@@ -5,24 +5,12 @@
       "lines": 218
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/artifactLookup.mjs",
-      "lines": 213
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/buildQaPlanFeishuCard.mjs",
-      "lines": 239
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityDiscovery.mjs",
       "lines": 345
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityDraftPersist.mjs",
       "lines": 298
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityDraftPersistHelpers.mjs",
-      "lines": 219
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchHelpers.mjs",
@@ -45,28 +33,12 @@
       "lines": 483
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/costTrackerHook.mjs",
-      "lines": 203
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs",
       "lines": 456
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/evalFixtures.mjs",
-      "lines": 238
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
       "lines": 274
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/featureTypeRouting.mjs",
-      "lines": 236
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/finalPlanSummary.mjs",
-      "lines": 230
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/finalizeSpineContract.mjs",
@@ -77,16 +49,8 @@
       "lines": 379
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/parityMapStore.mjs",
-      "lines": 246
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/phase4aShards.mjs",
       "lines": 501
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase4a.mjs",
-      "lines": 222
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs",
@@ -137,10 +101,6 @@
       "lines": 893
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/xmindmarkConverter.mjs",
-      "lines": 204
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
       "lines": 723
     }
@@ -150,16 +110,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs",
       "name": "runCanaryCapabilityFetch",
       "lines": 54
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/artifactLookup.mjs",
-      "name": "detectArtifactMetadata",
-      "lines": 56
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/buildQaPlanFeishuCard.mjs",
-      "name": "buildQaPlanFeishuCard",
-      "lines": 61
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorPrompt.mjs",
@@ -217,11 +167,6 @@
       "lines": 66
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/finalPlanSummary.mjs",
-      "name": "generateFinalPlanSummary",
-      "lines": 67
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/finalizeSpineContract.mjs",
       "name": "finalizeSpineContract",
       "lines": 60
@@ -230,11 +175,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase3.mjs",
       "name": "buildPhase3Description",
       "lines": 91
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase4a.mjs",
-      "name": "buildPhase4aDescription",
-      "lines": 191
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase4b.mjs",
@@ -450,11 +390,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs",
       "name": "defaultTask",
       "lines": 57
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/xmindmarkConverter.mjs",
-      "name": "convertMarkdownToXmindmark",
-      "lines": 150
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
