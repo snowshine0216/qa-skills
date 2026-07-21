@@ -65,6 +65,8 @@ import { buildDesignValidationContext, resolveFeatureClassification, buildCanoni
 import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
 import { toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
 import { postValidatePhase4c } from './postValidate/postValidatePhase4c.mjs'
+import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './postValidate/auditSidecarShapeCheck.mjs'
+import { extractReturnToPhase } from './postValidate/reviewDispositionParsing.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -77,7 +79,6 @@ import {
   buildFinalizationLineage,
 } from './workflowState/requestFulfillmentTracking.mjs'
 import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './promptDrafting/priorityBudget.mjs'
-import { validateAuditSidecar } from './coveragePreservation/coveragePreservationAudit.mjs'
 import {
   countLedgerRows,
   loadCoverageSpine,
@@ -989,17 +990,6 @@ export async function emitGestureLintArtifact(featureId, runDir, draftPath) {
   await writeFile(outPath, body, 'utf8')
 }
 
-// Pure: build zero or one runValidations check entry that schema-validates
-// the round's audit sidecar via validateAuditSidecar (Task 3.1). Task 3.2
-// only wired auditedRemovals() into the preservation validators — that
-// helper accepts any row with a truthy removed_title, so a malformed
-// disposition/reason/target_title silently suppressed a real regression
-// (Task 3.3 mandated obligation #2). Skips the check when the sidecar is
-// absent ({} from loadAuditSidecar) so runs with no removals stay silent.
-function buildAuditSidecarShapeCheck(label, sidecar, advisoryContext) {
-  if (!sidecar || Object.keys(sidecar).length === 0) return []
-  return [{ label, result: validateAuditSidecar(sidecar), advisoryContext }]
-}
 
 async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
@@ -1268,33 +1258,10 @@ async function postValidatePhase6(runDir, state) {
 // never exported; imported above only where still called from this file.
 export { formatStructuredHalt, runValidations }
 
-// Coverage-preservation audit sidecar (spec §4, CONTEXT.md term): the
-// per-round JSON qa-refactor (phase5a/5b) or the phase6 draft agent emits
-// when a round removes scenarios
-// (`{round, removed: [{removed_title, disposition, target_title, reason}]}`).
-// Absent file -> {} (back-compat with runs that predate Task 3.1/3.3, and
-// with rounds that removed nothing). Unparseable file -> {} rather than a
-// thrown SyntaxError: auditedRemovals({}) resolves to an empty audited set,
-// so any real removal still surfaces as a "silent coverage regression"
-// validation failure instead of crashing post-validation.
-//
-// Filename is phase-qualified (coverage_preservation_audit_<phaseId>_r<N>.json),
-// deliberately DIVERGING from the bare coverage_preservation_audit_r<N>.json
-// pinned in spec/CONTEXT.md: round counters are per-phase (task[phaseId +
-// '_round'], workflowState.mjs getNextPhaseRound), so a single run dir can
-// hold a round-1 draft for phase5a AND phase6 (and phase5b) at once — the
-// bare filename would let a later phase's round-N write silently clobber an
-// earlier phase's round-N sidecar. See Task 3.3 report for the writeup.
-export async function loadAuditSidecar(runDir, phaseId, round) {
-  const sidecarPath = join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`)
-  if (!(await fileExists(sidecarPath))) return {}
-  try {
-    return JSON.parse(await readFile(sidecarPath, 'utf8'))
-  } catch (err) {
-    console.warn(`[${phaseId}] coverage-preservation audit sidecar at ${sidecarPath} is not valid JSON (${err.message}); treating as absent.`)
-    return {}
-  }
-}
+// Moved to postValidate/auditSidecarShapeCheck.mjs (batch-8, postValidate
+// domain seam): loadAuditSidecar, buildAuditSidecarShapeCheck. loadAuditSidecar
+// was part of this module's public export surface — re-exported below (facade).
+export { loadAuditSidecar }
 
 // readRequiredText moved to postValidate/requiredTextReader.mjs (batch-8); imported above.
 // selectPromotionSource moved to final/phase7PlanPromotion.mjs (batch-8); re-exported above.
@@ -1339,31 +1306,9 @@ async function listContextAuditRequirements(runDir, featureId) {
   return required
 }
 
-function extractReturnToPhase(content, headings = []) {
-  const disposition = extractDisposition(content, headings)
-  const match = disposition.match(/^return\s+(phase5a|phase5b)$/i)
-  return match ? match[1].toLowerCase() : null
-}
-
-function extractDisposition(content, headings = []) {
-  for (const heading of headings) {
-    const section = extractSection(content, heading)
-    if (!section) continue
-    const match = section.match(/^- (accept|return phase5a|return phase5b)\s*$/im)
-    if (match) return match[1].toLowerCase()
-  }
-  return ''
-}
-
-function extractSection(content, heading) {
-  const text = String(content || '').replace(/\r\n/g, '\n')
-  const start = text.indexOf(`${heading}\n`)
-  if (start === -1) return ''
-  const rest = text.slice(start + heading.length + 1)
-  const nextHeadingOffset = rest.search(/\n##\s+/)
-  if (nextHeadingOffset === -1) return rest.trim()
-  return rest.slice(0, nextHeadingOffset).trim()
-}
+// Moved to postValidate/reviewDispositionParsing.mjs (batch-8, postValidate
+// domain seam): extractReturnToPhase, extractDisposition, extractSection.
+// None were exported; imported above only where still called from this file.
 
 // Moved to phase0/phase0RequestArtifacts.mjs (batch-8). None were exported; not re-imported
 // here (this file's only remaining phase0-related call site, runPhase0, also moved).

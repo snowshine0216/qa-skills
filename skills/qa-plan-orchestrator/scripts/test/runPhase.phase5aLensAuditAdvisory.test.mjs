@@ -23,7 +23,7 @@
  *     wired — "advisory" means retrievable, not deleted.
  */
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,25 +31,33 @@ import { runValidations } from '../lib/runPhase.mjs'
 import { validateCoverageCompletenessLensAudit } from '../lib/reviewContracts/qaPlanValidators.mjs'
 import { defaultRun } from '../lib/workflowState/workflowState.mjs'
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const RUNPHASE_SRC = join(__dirname, '..', 'lib', 'runPhase.mjs')
+const LIB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib')
+// postValidatePhase5a's physical home as of batch-8's postValidate domain
+// seam: its own leaf file once extracted, runPhase.mjs (the facade
+// dispatcher) beforehand — checked in that order so this pin keeps working
+// across the extraction commit without needing to be touched again.
+const PHASE5A_HOME = existsSync(join(LIB_DIR, 'postValidate', 'postValidatePhase5a.mjs'))
+  ? join(LIB_DIR, 'postValidate', 'postValidatePhase5a.mjs')
+  : join(LIB_DIR, 'runPhase.mjs')
 
 function extractPostValidatePhase5aBody(source) {
   const startMarker = 'async function postValidatePhase5a('
-  const endMarker = '\nasync function postValidatePhase5b'
   const startIdx = source.indexOf(startMarker)
-  if (startIdx === -1) throw new Error('could not locate postValidatePhase5a in runPhase.mjs')
+  if (startIdx === -1) throw new Error(`could not locate postValidatePhase5a in ${PHASE5A_HOME}`)
+  // In its own leaf file there is no "postValidatePhase5b" text to bound
+  // against — fall back to end-of-file in that case (still resident in
+  // runPhase.mjs, the sibling function follows immediately and IS the bound).
+  const endMarker = '\nasync function postValidatePhase5b'
   const endIdx = source.indexOf(endMarker, startIdx)
-  if (endIdx === -1) throw new Error('could not locate postValidatePhase5b boundary in runPhase.mjs')
-  return source.slice(startIdx, endIdx)
+  return endIdx === -1 ? source.slice(startIdx) : source.slice(startIdx, endIdx)
 }
 
 describe('phase5a lens-audit advisory wiring (source pin — Task 2.5b review fix)', () => {
   it('passes advisoryContext on the phase5a lens-audit check, mirroring the phase6 pattern', () => {
-    const source = readFileSync(RUNPHASE_SRC, 'utf8')
+    const source = readFileSync(PHASE5A_HOME, 'utf8')
     const body = extractPostValidatePhase5aBody(source)
     const lensAuditLine = body.split('\n').find((line) => line.includes('phase5a coverage completeness lens audit'))
-    expect(lensAuditLine, 'lens-audit check line not found in postValidatePhase5a').toBeTruthy()
+    expect(lensAuditLine, `lens-audit check line not found in postValidatePhase5a (${PHASE5A_HOME})`).toBeTruthy()
     expect(lensAuditLine).toContain('advisoryContext')
   })
 })
