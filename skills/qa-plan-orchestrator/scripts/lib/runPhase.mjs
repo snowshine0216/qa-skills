@@ -20,12 +20,10 @@ import { validateRequestFulfillmentStatus } from './context/contextRequestFulfil
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
 import { validateDraftCoveragePreservation } from './coveragePreservation/coveragePreservationContract.mjs'
 import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from './reviewContracts/executableStepsContract.mjs'
-import { validateFinalLayering } from './layeringContracts/finalLayeringContract.mjs'
 import { lintGestureShorthand } from './reviewContracts/gestureShorthandLint.mjs'
 import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
 import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './layeringContracts/phase4bLayeringContract.mjs'
 import { validateRoundProgression, parseRoundFromDraftPath } from './reviewContracts/phase5aAcceptanceGateContract.mjs'
-import { validateQualityDelta } from './reviewContracts/qualityDeltaContract.mjs'
 import { validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
 import { loadDesignVocabulary } from './promptDrafting/designVocabulary.mjs'
 import { buildPhase1Agents } from './promptDrafting/phase1RequestBuilders.mjs'
@@ -55,10 +53,11 @@ import { buildDesignValidationContext, resolveFeatureClassification, buildCanoni
 import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
 import { toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
 import { postValidatePhase4c } from './postValidate/postValidatePhase4c.mjs'
-import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './postValidate/auditSidecarShapeCheck.mjs'
+import { loadAuditSidecar } from './postValidate/auditSidecarShapeCheck.mjs'
 import { extractReturnToPhase } from './postValidate/reviewDispositionParsing.mjs'
 import { postValidatePhase5a, logBypassEntries } from './postValidate/postValidatePhase5a.mjs'
 import { postValidatePhase5b } from './postValidate/postValidatePhase5b.mjs'
+import { postValidatePhase6 } from './postValidate/postValidatePhase6.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -70,7 +69,6 @@ import {
   isResolvedRequestStatus,
   buildFinalizationLineage,
 } from './workflowState/requestFulfillmentTracking.mjs'
-import { validateBudgetBandForPhase6 } from './promptDrafting/priorityBudget.mjs'
 import {
   countLedgerRows,
   loadCoverageSpine,
@@ -81,7 +79,6 @@ import {
   loadCoverageLedgerDocument,
   buildSpineValidationChecks,
 } from './spine/coverageLedgerMapping.mjs'
-import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
 import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine/evidenceManifest.mjs'
 import {
@@ -985,84 +982,9 @@ export async function emitGestureLintArtifact(featureId, runDir, draftPath) {
 // Moved to postValidate/postValidatePhase5b.mjs (batch-8, postValidate domain seam):
 // postValidatePhase5b. Never exported.
 
-async function postValidatePhase6(runDir, state) {
-  const featureId = state.task.feature_id
-  const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
-  const qualityDeltaPath = join(runDir, 'context', `quality_delta_${featureId}.md`)
-  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase6')
-  const beforeContent = await readRequiredText(beforePath)
-  const rawDraftContent = await readRequiredText(draftPath)
-  const draftContent = await applyPendingReviewNoticeAtBoundary(
-    draftPath,
-    await autoStripDeadFixtures(draftPath, rawDraftContent, 'phase6'),
-    state.task,
-    featureId,
-  )
-  const qualityDeltaContent = await readRequiredText(qualityDeltaPath)
-  const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  const designVocab = await loadDesignVocabulary(runDir, featureId)
-  const phase6AuditSidecar = await loadAuditSidecar(runDir, 'phase6', parseRoundFromDraftPath(draftPath))
-  // Task 3.5 (spec §3-§4): spine-coverage + off-menu vocabulary validators.
-  // coverage_spine.json is written by phase 2.5 (Milestone ④, not yet built),
-  // so `spine` is routinely `{}` pre-Milestone-④ — the validators below are
-  // only appended to runValidations when `spine.platform_matrix` exists.
-  const spine = await loadCoverageSpine(runDir, featureId)
-  const { scenarios: parsedScenarios } = parseQaPlan(draftContent)
-  // Item 005: BOTH modes augment the ledger mapping from the final draft's own
-  // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
-  // live run proved legacy+spine structurally unpassable without it.
-  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine)
+// Moved to postValidate/postValidatePhase6.mjs (batch-8, postValidate domain seam):
+// postValidatePhase6. Never exported.
 
-  const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
-  await runValidations('phase6', runDir, [
-    { label: 'phase6 round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
-    // spec §3 (Task 2.4): minScenariosPerCanonical drops to 1-with-justification —
-    // the priority budget, not a fixed per-layer floor, is what bounds volume now.
-    { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 1, coverageLedger }), advisoryContext: advisoryCtx6 },
-    // spec §3 tolerance band: <= budget passes; <= 1.25x budget is a visible
-    // non-blocking warning; > 1.25x hard-fails into the standard rerun loop.
-    // No priority_budget on task.json (older runs / no ledger) -> silent
-    // no-op pass. budget === 0 IS reachable (explicit-"none" ledger ->
-    // ledgerRows 0; spine resolver unbuilt -> spineDimensionValues 0) and is
-    // handled distinctly from "absent" by validateBudgetBandForPhase6: band
-    // enforcement is waived (placeholder §8.1 formula) but that waiver is a
-    // visible, non-blocking warning rather than a silent Infinity fallback.
-    { label: 'phase6 priority budget band', result: validateBudgetBandForPhase6(draftContent, state.task?.priority_budget), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 internal state invariants', result: validateInternalStateInvariants(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 hierarchy', result: validateXMindMarkHierarchy(draftContent), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 e2e minimum', result: validateE2EMinimum(draftContent, {
-      featureClassification: resolveFeatureClassification(state.task),
-      requireJourneySynthesisTable: resolveFeatureClassification(state.task) === 'user_facing',
-    }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 quality delta', result: validateQualityDelta(qualityDeltaContent, {
-      deep_research_topics: Array.isArray(state.task.deep_research_topics) ? state.task.deep_research_topics : [],
-      hasSupportingContext: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
-      requirePackBackedPreservation: Array.isArray(coverageLedger?.candidates) && coverageLedger.candidates.length > 0,
-      beforeContent,
-      afterContent: draftContent,
-    }), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 pre-requisites', result: validatePreRequisitesPlan(draftContent), advisoryContext: advisoryCtx6 },
-    ...buildAuditSidecarShapeCheck('phase6 audit sidecar shape', phase6AuditSidecar, advisoryCtx6),
-    // Task 3.5 (spec §3-§4, ADR 0012/0015): deterministic, never-by-similarity.
-    // Skipped entirely (no entries) when spine.platform_matrix is absent —
-    // pre-Milestone-④ runs have no coverage_spine.json, keeping the pipeline
-    // green. Case A/B off-menu escalation is reviewer guidance
-    // (references/review-rubric-phase6.md); this validator only reports the
-    // offending pair/row.
-    ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
-  ])
-
-  state.task.current_phase = 'phase_6_quality_refactor'
-  state.task.return_to_phase = extractReturnToPhase(qualityDeltaContent, ['## Verdict'])
-  updateLatestDraftMetadata(state.task, draftPath, 'phase6')
-  state.run.refactor_completed_at = new Date().toISOString()
-  await saveState(state)
-  console.log('PHASE_6_COMPLETE')
-}
 
 // Moved to postValidate/validationRunner.mjs (batch-8, postValidate service step 1):
 // writePostValidationRecord, formatStructuredHalt, safeReadTask, safeReadFeatureId,
