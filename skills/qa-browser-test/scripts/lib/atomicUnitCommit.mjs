@@ -6,7 +6,7 @@ import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, unitCheckJournalPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { normalizeTiming } from './normalizeTiming.mjs'
-import { normalizeErrors } from './errorCodes.mjs'
+import { normalizeErrors } from './defect-detection/errorCodes.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'

@@ -20,4 +20,4 @@ export function computeFingerprint({ source, signal, operation, invId }) {
 // strategy-test's stale_findings_review.json) can share the ONE implementation instead of
 // importing across the lib/ -> skills/ boundary or growing a second, weaker copy.
 // Re-exported here so every existing `defectFingerprint.mjs` import site is unchanged.
-export { redactEvidence, redactEvidenceObject } from '../../../../lib/redaction.mjs'
+export { redactEvidence, redactEvidenceObject } from '../../../../../lib/redaction.mjs'

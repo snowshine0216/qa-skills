@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/errorChannel.test.mjs
 import { describe, it, expect } from 'vitest'
-import { dedupeSignals, applyAllowlist, classifyIntermittency, serializeDedupedSignal } from '../lib/errorChannel.mjs'
+import { dedupeSignals, applyAllowlist, classifyIntermittency, serializeDedupedSignal } from '../../lib/defect-detection/errorChannel.mjs'
 
 const netErr = { channel: 'network', level: 'error', url: 'https://h/api/x', status: 500, message: 'boom', ts: 5 }
 const consoleEcho = { channel: 'console', level: 'error', url: 'https://h/api/x', status: 500, message: 'Failed to load 500', ts: 6 }

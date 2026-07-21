@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseTestProgress } from './parseTestProgress.mjs'
-import { redactEvidenceObject } from './defectFingerprint.mjs'
+import { redactEvidenceObject } from './defect-detection/defectFingerprint.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 

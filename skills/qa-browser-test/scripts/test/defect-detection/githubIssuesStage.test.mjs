@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtemp, writeFile, readFile, rm, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runGithubIssuesStage } from '../lib/githubIssuesStage.mjs'
+import { runGithubIssuesStage } from '../../lib/defect-detection/githubIssuesStage.mjs'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 

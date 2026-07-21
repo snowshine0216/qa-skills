@@ -5,7 +5,7 @@ import {
   redactDefectForOutput,
   defectToSuggestion,
   decideDefectFiling,
-} from '../lib/defectTriage.mjs'
+} from '../../lib/defect-detection/defectTriage.mjs'
 
 // Minimal valid defect factory
 function makeDefect(overrides = {}) {

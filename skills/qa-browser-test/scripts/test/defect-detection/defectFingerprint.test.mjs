@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/defectFingerprint.test.mjs
 import { describe, it, expect } from 'vitest'
-import { computeFingerprint, redactEvidence } from '../lib/defectFingerprint.mjs'
+import { computeFingerprint, redactEvidence } from '../../lib/defect-detection/defectFingerprint.mjs'
 
 describe('computeFingerprint', () => {
   const signal = { channel: 'network', level: 'error', url: 'https://h/api', status: 500, message: 'boom', ts: 1 }
@@ -69,7 +69,7 @@ describe('redactEvidence', () => {
   })
 })
 
-import { redactEvidenceObject } from '../lib/defectFingerprint.mjs'
+import { redactEvidenceObject } from '../../lib/defect-detection/defectFingerprint.mjs'
 
 describe('redactEvidenceObject', () => {
   it('redacts string fields inside the structured evidence object (nit #3)', () => {

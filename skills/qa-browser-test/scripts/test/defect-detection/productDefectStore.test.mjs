@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendDefect, readDefects } from '../lib/productDefectStore.mjs'
+import { appendDefect, readDefects } from '../../lib/defect-detection/productDefectStore.mjs'
 
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pd-')) })

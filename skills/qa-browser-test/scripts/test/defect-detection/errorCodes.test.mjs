@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ERROR_CODES, validateErrorCode, normalizeErrors } from '../lib/errorCodes.mjs'
+import { ERROR_CODES, validateErrorCode, normalizeErrors } from '../../lib/defect-detection/errorCodes.mjs'
 
 // ---------------------------------------------------------------------------
 // ERROR_CODES enum

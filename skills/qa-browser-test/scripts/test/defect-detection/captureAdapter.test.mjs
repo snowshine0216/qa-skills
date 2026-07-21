@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/captureAdapter.test.mjs
 import { describe, it, expect } from 'vitest'
-import { parseStructuredCapture, normalizeCapture } from '../lib/captureAdapter.mjs'
+import { parseStructuredCapture, normalizeCapture } from '../../lib/defect-detection/captureAdapter.mjs'
 
 describe('parseStructuredCapture', () => {
   it('parses a double-encoded JSON string (playwright-cli --raw run-code output)', () => {
@@ -68,7 +68,7 @@ describe('normalizeCapture — per-event mapping', () => {
   })
 })
 
-import { decideCaptureCapability } from '../lib/captureAdapter.mjs'
+import { decideCaptureCapability } from '../../lib/defect-detection/captureAdapter.mjs'
 
 describe('decideCaptureCapability', () => {
   it('enables C3 when both console and network channels are available', () => {

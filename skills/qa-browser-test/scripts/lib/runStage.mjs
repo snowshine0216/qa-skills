@@ -2207,7 +2207,7 @@ async function runReproReport(state, opts) {
 
 async function runGithubIssues(state, opts) {
   const runId = state.run.run_id
-  await (await import('./githubIssuesStage.mjs')).runGithubIssuesStage({
+  await (await import('./defect-detection/githubIssuesStage.mjs')).runGithubIssuesStage({
     runId,
     runDir: opts.runDir,
   })

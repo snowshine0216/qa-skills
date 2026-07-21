@@ -4,7 +4,7 @@ import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir }
 import { screenshotBlock } from './unitPromptBlocks.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
-import { ERROR_CODES } from './errorCodes.mjs'
+import { ERROR_CODES } from './defect-detection/errorCodes.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir, headless = true } = opts

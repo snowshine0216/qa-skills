@@ -1,7 +1,7 @@
 // Pure: prompt + spawn-manifest builders for the final_report stage.
 
 import { join } from 'node:path'
-import { ERROR_CODES } from './errorCodes.mjs'
+import { ERROR_CODES } from './defect-detection/errorCodes.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
 // (statusAggregate.mjs) as its own report section, distinct from the plain pass/fail

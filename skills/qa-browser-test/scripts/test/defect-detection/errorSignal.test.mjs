@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/errorSignal.test.mjs
 import { describe, it, expect } from 'vitest'
-import { signalKey } from '../lib/errorSignal.mjs'
+import { signalKey } from '../../lib/defect-detection/errorSignal.mjs'
 
 describe('signalKey', () => {
   it('keys console and network signals for the same failed url+status identically', () => {

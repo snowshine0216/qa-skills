@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/productDefect.test.mjs
 import { describe, it, expect } from 'vitest'
-import { validateProductDefect, SEVERITIES, TRIAGE_STATES } from '../lib/productDefect.mjs'
+import { validateProductDefect, SEVERITIES, TRIAGE_STATES } from '../../lib/defect-detection/productDefect.mjs'
 
 const base = {
   detected_at: '2026-06-10T00:00:00.000Z',

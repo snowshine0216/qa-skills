@@ -6,9 +6,9 @@
 import { writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { runGithubIssuesStage as sharedRun } from '../../../../lib/github-issue-creator/stageRunner.mjs'
+import { runGithubIssuesStage as sharedRun } from '../../../../../lib/github-issue-creator/stageRunner.mjs'
 import { readDefects } from './productDefectStore.mjs'
-import { fileIssuesForSuggestions } from '../../../../lib/github-issue-creator/index.mjs'
+import { fileIssuesForSuggestions } from '../../../../../lib/github-issue-creator/index.mjs'
 import {
   dedupeDefectsByFingerprint,
   filterDefectsBySeverity,

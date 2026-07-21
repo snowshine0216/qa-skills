@@ -22,7 +22,7 @@ import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
-import { ERROR_CODES } from './errorCodes.mjs'
+import { ERROR_CODES } from './defect-detection/errorCodes.mjs'
 import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
