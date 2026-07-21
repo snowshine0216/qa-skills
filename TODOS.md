@@ -145,19 +145,44 @@ holds. **Plan 1 closure is unblocked.**
 
 ## qa-plan-orchestrator drift remediation — Plan 1 completion
 
-Plan 1 is fully implemented and verified except for the root `npm test` gate above. Once #374 is
-resolved (or a green run is obtained on a quiet host), mark
-`docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` `Completed`, append the verification
-summary, and commit — a one-line closure change. Only then does Plan 2 (module decomposition) unlock.
-
-**2026-07-20 update:** #374 is now closed (see the resolved-residual record above), so this plan's
-dependency is cleared and it is unblocked. The one-line closure edit to
-`docs/2026-07-19-qa-plan-orchestrator-drift-remediation/plan.md` itself is intentionally deferred to a
-future session, not done here.
+**DONE (2026-07-21).** Marked `Completed` in `d549a7d5` after a fresh full gate run on a quiet host:
+root `npm test` green (all four gates), both skill-local invocations green, the targeted trio green,
+four evals exit 0, and `eval:capability-article` holding its regression contract exactly
+(`unsupported_confirmed` 18, `misplaced_unconfirmed` 18, baseline pin PASS with 0 regressions, six
+expected-green gates PASS). Post-closure `git status --porcelain` was empty. Plan 2 (module
+decomposition) is unlocked and batches 1-4 of 9 have since landed.
 
 **Effort:** XS
+**Priority:** ~~P2~~ DONE (2026-07-21)
+**Depends on:** ~~#374~~ resolved (2026-07-20)
+
+## qa-plan-orchestrator module decomposition — batches 5-9 outstanding
+
+Batches 1-4 are closed (`node test-support/qpo-ratchet/cli.mjs --close-batch batch-N` exits 0 for
+N=1..4). **36 -> 8 modules over 200 lines, 63 -> 25 functions over 50.** Remaining, by batch:
+
+- **batch-5** (9 violations): `promptBuilders.mjs` (968), `phase4aShards.mjs` (501),
+  `compressEngine.mjs` (202) and oversized phase-description functions.
+- **batch-6** (5): `runPhase4_5.mjs` (338), `runPhase2_5.mjs` (451), `uxAccessProbe.mjs` (252).
+  **Batch 6.0 must run first** — extract draft-path resolution out of `runPhase.mjs` into a leaf
+  before decomposing `runPhase4_5.mjs`, which today statically imports `resolvePreviousDraftPath`
+  from the central dispatcher.
+- **batch-7** (4): `refine.mjs` (1,018).
+- **batch-8** (15): `runPhase.mjs` (2,900).
+- **batch-9** (0 assigned violations, but real work): remove compatibility facades once all imports
+  are migrated, empty the grandfathering baseline, and update architecture docs with the final
+  module map.
+
+Full state, constraints and per-batch evidence:
+`docs/2026-07-19-qa-plan-orchestrator-module-decomposition/progress.md`. Two constraints matter
+before touching batches 6-8: a pre-existing `runPhase.mjs` <-> `refine.mjs` cycle (closed via
+`featureKeywordBag.mjs`'s dynamic import) blocks two seams until 6.0/7/8 break it, and four modules
+still import through the `featureTypeRouting.mjs` facade and must be repointed before it can be
+dropped.
+
+**Effort:** L
 **Priority:** P2
-**Depends on:** ~~#374~~ unblocked (2026-07-20)
+**Depends on:** none
 
 ## qa-browser-test coverage-contract v2 — deferred wiring follow-ups (v0.15.33.7)
 
