@@ -22,63 +22,49 @@ import { tryHeadingRule, tryTableRowRule, tryBulletRule, tryNumberedListRule } f
  * @returns {string}
  */
 export function convertMarkdownToXmindmark(markdown) {
-  // Mimic Python's str.splitlines() for common Markdown inputs by splitting on
-  // CRLF, LF, or bare CR line endings without leaving trailing '\r' characters.
-  // String.prototype.split with this regex still produces a trailing empty element
-  // when the input ends with a newline, so strip it to preserve the
-  // no-trailing-empty-line behavior.
+  // Mimic Python's str.splitlines(): split on CRLF/LF/bare-CR without
+  // leaving trailing '\r', and drop the trailing empty element a
+  // terminal newline would otherwise produce.
   const raw = markdown.split(/\r\n|\r|\n/)
   const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
-  // Indent of the most recently emitted topic. Sentinel -4 means "central
-  // topic level" so a numbered-list child computed as lastTopicIndent + 4
-  // lands at indent 0 (root) when no other parent is present.
+  // lastTopicIndent sentinel -4 = central-topic level, so a numbered-list
+  // child computed as lastTopicIndent + 4 lands at indent 0 when no other
+  // parent topic is present.
   let state = { centralEmitted: false, preservedTableSection: false, preservedTableHeaders: null, lastTopicIndent: -4 }
 
   for (const line of lines) {
     const stripped = line.trim()
 
-    // Rules 1-3: headings
+    // Rules 1-3: headings (see xmindmarkLineRules.mjs for each rule's detail)
     const heading = tryHeadingRule(line, state)
     if (heading) { out.push(...heading.emit); state = heading.state; continue }
 
-    // Rule 4: bare "---" separator → drop
-    if (stripped === '---') {
-      continue
-    }
+    if (stripped === '---') continue // Rule 4: bare separator → drop
 
-    // Rule 5: Markdown table rows
-    const tableRow = tryTableRowRule(line, stripped, state)
+    const tableRow = tryTableRowRule(line, stripped, state) // Rule 5
     if (tableRow) { out.push(...tableRow.emit); state = tableRow.state; continue }
 
-    // Rules 6-8: bold-meta / star bullet / dash bullet
-    const bullet = tryBulletRule(line, stripped, state)
+    const bullet = tryBulletRule(line, stripped, state) // Rules 6-8
     if (bullet) { out.push(...bullet.emit); state = bullet.state; continue }
 
-    // Rule 9: numbered list item
-    const numbered = tryNumberedListRule(line, state)
+    const numbered = tryNumberedListRule(line, state) // Rule 9
     if (numbered) { out.push(...numbered.emit); state = numbered.state; continue }
 
-    // Rule 10: blank line → preserve. Blank lines are ignored by the parser
-    // between same-level topics but help readability of the source.
+    // Rule 10: blank line → preserve as-is
     if (stripped === '') {
       out.push(line)
       state = { ...state, preservedTableHeaders: null }
       continue
     }
 
-    // Rule 11: first non-blank line that did not match any rule above is the
-    // implicit central topic (supports idempotent round-tripping of an
-    // already-converted file where "# " has been stripped).
+    // Rule 11: first unmatched non-blank line is the implicit central topic
     if (!state.centralEmitted) {
       out.push(line)
       state = { ...state, centralEmitted: true, lastTopicIndent: -4 }
       continue
     }
-
-    // Default: drop orphan free-text. Free-text paragraphs after the central
-    // topic are not valid XMindMark content and would prevent the file from
-    // converting on https://markxmind.js.org/.
+    // Default: drop orphan free-text — not valid XMindMark content.
   }
 
   return out.join('\n')
