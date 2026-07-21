@@ -11,7 +11,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { runJiraCli } from './jiraCli.mjs';
 import { resolvePlannerArtifact } from './resolvePlannerArtifact.mjs';
 import { buildFeatureOverviewTable } from './buildFeatureOverviewTable.mjs';
 import { persistPlannerResolution } from './persistPlannerResolution.mjs';
@@ -31,12 +31,12 @@ const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
  */
 async function fetchJiraDescriptionText(featureKey) {
   try {
-    const result = spawnSync('jira', ['issue', 'view', featureKey], {
-      encoding: 'utf8',
-      env: { ...process.env },
-    });
-    if (result.status !== 0 || !result.stdout) return '';
-    const text = result.stdout;
+    const outcome = runJiraCli(['issue', 'view', featureKey]);
+    if (!outcome.ok) {
+      console.error(`WARNING: could not read Jira description for ${featureKey} — ${outcome.reason}`);
+      return '';
+    }
+    const text = outcome.stdout;
     const m = text.match(/\*\*1\.\s+Description\*\*[^\n]*\n([\s\S]*?)(?=\*\*\d+\.\s|$)/i);
     if (!m) return '';
     return m[1]
@@ -99,12 +99,14 @@ function parseFeatureNameFromPlanH1(planMarkdown, featureKey) {
 async function fetchJiraFeatureMeta(featureKey, deps = {}) {
   try {
     if (deps.spawnJira) return deps.spawnJira(featureKey);
-    const result = spawnSync('jira', ['issue', 'view', featureKey, '--output', 'json'], {
-      encoding: 'utf8',
-      env: { ...process.env },
-    });
-    if (result.status !== 0 || !result.stdout) return null;
-    const issue = JSON.parse(result.stdout);
+    // `--raw` prints the raw Jira API response. There is no `--output` flag on
+    // this CLI; passing one exits non-zero and used to null out every field.
+    const outcome = runJiraCli(['issue', 'view', featureKey, '--raw']);
+    if (!outcome.ok) {
+      console.error(`WARNING: could not read Jira metadata for ${featureKey} — ${outcome.reason}`);
+      return null;
+    }
+    const issue = JSON.parse(outcome.stdout);
     const fields = issue.fields || issue;
     const fixVersions = fields.fixVersions || [];
     const release = fixVersions[0]?.name || null;
