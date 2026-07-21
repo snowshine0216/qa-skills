@@ -1,3 +1,6 @@
+// Moved verbatim from ../refine.contextFailure.test.mjs (batch-7, step 5:
+// spine refresh) — physical home is now lib/refine/resolveRefineSpine.mjs.
+//
 // Fix round 2, Finding 4 (contract breach): buildRefineValidationContext can
 // throw — parseTaxonomyAxisValues fail-louds with TAXONOMY_AXIS_UNRESOLVED on
 // an incompatible interrogation-taxonomy.md heading rename (RD-Q3), and that
@@ -8,12 +11,16 @@
 //
 // resolveRefineSpine takes an injectable contextBuilder (same injected-deps
 // style as commitRefinedPlan's fsOps) so the throw can be forced without
-// mocking modules or corrupting the real committed taxonomy reference.
+// mocking modules or corrupting the real committed taxonomy reference. This
+// is exactly the pre-existing characterization the batch-7 brief required be
+// green BEFORE the try/catch it exercises was ever moved into
+// buildSpineResultOrDegrade (a separate helper function, same file) — it is
+// unchanged here (still calling the same public resolveRefineSpine signature).
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { resolveRefineSpine } from '../lib/refine.mjs'
+import { resolveRefineSpine } from '../../lib/refine/resolveRefineSpine.mjs'
 
 const FEATURE_ID = 'BCIN-CTX1'
 
