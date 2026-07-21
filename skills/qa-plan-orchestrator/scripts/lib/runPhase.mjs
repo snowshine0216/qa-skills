@@ -10,7 +10,7 @@ import { classifyReportState } from './workflowState/draftDiscovery.mjs'
 import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
 import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
-import { parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
+import { normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
 import { DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
@@ -79,6 +79,7 @@ import { groupDuplicateCandidates, applyCompressGroups, validateCompressDisposit
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawn/spawnRoundFeedback.mjs'
+import { applyEvalFixtureIssueFilter, rewritePhase1JiraRelatedIssuesArtifact } from './spawn/evalFixtureIssueFilter.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -119,9 +120,6 @@ const PHASE_TO_GATE = {
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',
 }
-
-const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i
-const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/
 
 /**
  * Handle the result of injectKnowledge. Encapsulates all four branches:
@@ -253,60 +251,13 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
 
 // safeUrlDisplay moved to phase0/confluenceUrlSeed.mjs (batch-8) alongside applySeedConfluenceUrl.
 
-function buildExcludedIssueTypeSet(env = process.env) {
-  const configured = parseExcludedIssueTypes(env.EVAL_EXCLUDE_ISSUE_TYPES)
-  const excluded = configured.length > 0
-    ? configured
-    : (String(env.EVAL_FIXTURE_MODE || '').trim() === '1' ? ['Defect'] : [])
-  return new Set(excluded.map((issueType) => issueType.toLowerCase()))
-}
-
-function isExcludedIssueBullet(line, excludedIssueTypes) {
-  const match = line.match(/\bissuetype\s*:\s*([^|\n]+)/i)
-  if (!match) return false
-  return excludedIssueTypes.has(match[1].trim().toLowerCase())
-}
-
-function isExcludedIssueTableRow(line, excludedIssueTypes) {
-  const trimmed = line.trim()
-  if (!trimmed.startsWith('|')) return false
-  const cells = trimmed.split('|').slice(1, -1).map((cell) => cell.trim())
-  const lowerCells = cells.map((cell) => cell.toLowerCase())
-  const hasIssueKey = cells.some((cell) => ISSUE_KEY_RE.test(cell))
-  return hasIssueKey && lowerCells.some((cell) => excludedIssueTypes.has(cell))
-}
-
-export function applyEvalFixtureIssueFilter(content, env = process.env) {
-  const excludedIssueTypes = buildExcludedIssueTypeSet(env)
-  if (String(env.EVAL_FIXTURE_MODE || '').trim() !== '1' || !excludedIssueTypes.has('defect')) {
-    return content
-  }
-
-  let skipSection = false
-  return content
-    .split('\n')
-    .filter((line) => {
-      const sectionMatch = line.match(/^##\s+(.+)$/)
-      if (sectionMatch) {
-        skipSection = DEFECT_SECTION_RE.test(sectionMatch[1].trim())
-        return !skipSection
-      }
-      if (skipSection) return false
-      if (isExcludedIssueBullet(line, excludedIssueTypes)) return false
-      if (isExcludedIssueTableRow(line, excludedIssueTypes)) return false
-      return true
-    })
-    .join('\n')
-}
-
-async function rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir, env = process.env) {
-  const jiraRelatedPath = join(runDir, 'context', `jira_related_issues_${featureId}.md`)
-  if (!(await fileExists(jiraRelatedPath))) return
-  const originalContent = await readFile(jiraRelatedPath, 'utf8')
-  const filteredContent = applyEvalFixtureIssueFilter(originalContent, env)
-  if (filteredContent === originalContent) return
-  await writeFile(jiraRelatedPath, filteredContent, 'utf8')
-}
+// Moved to spawn/evalFixtureIssueFilter.mjs (batch-8, spawn/CLI domain seam):
+// DEFECT_SECTION_RE, ISSUE_KEY_RE, buildExcludedIssueTypeSet, isExcludedIssueBullet,
+// isExcludedIssueTableRow, applyEvalFixtureIssueFilter, rewritePhase1JiraRelatedIssuesArtifact.
+// applyEvalFixtureIssueFilter was part of this module's public export surface —
+// re-exported below (facade). rewritePhase1JiraRelatedIssuesArtifact was never
+// exported; imported above only where still called from this file.
+export { applyEvalFixtureIssueFilter }
 
 // Moved to phase0/confluenceUrlSeed.mjs (batch-8). Was part of this module's public
 // export surface — re-exported below (facade).
