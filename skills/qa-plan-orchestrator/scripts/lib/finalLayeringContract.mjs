@@ -11,6 +11,7 @@ import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { normalizeContent, stripHtmlComments } from './qaPlanSectionGrammar.mjs';
 import { bulletLines, bulletIndent, nestedBlocks } from './qaPlanBulletGrammar.mjs';
 import { CANONICAL_TOP_LAYERS, STANDARD_QA_CHECKLIST_SECTIONS } from './canonicalLayeringConstants.mjs';
+import { escapeRegex } from './mergeXfInjections.mjs';
 
 function collectFinalLayeringBlockFailures(content, blocks, minScenariosPerCanonical) {
   const failures = [];
@@ -63,7 +64,7 @@ export function validateFinalLayering(content, options = {}) {
     const scenarioLayerText = scenarioLayerLines.join('\n');
     for (const rowId of requiredRowIds) {
       // Use ID-safe check: rowId must not be followed by a digit (prevents BCIN-7 matching BCIN-77)
-      const rowIdRe = new RegExp(rowId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9])');
+      const rowIdRe = new RegExp(escapeRegex(rowId) + '(?![0-9])');
       if (!rowIdRe.test(scenarioLayerText)) {
         failures.push(`Required analog gate row "${rowId}" is not referenced in any scenario-layer (indent-8) bullet.`);
       }

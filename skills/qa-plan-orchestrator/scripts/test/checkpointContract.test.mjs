@@ -33,21 +33,63 @@ describe('validateCheckpointDelta', () => {
     expect(validateCheckpointDelta(VALID).ok).toBe(true)
   })
 
+  it('requires at least one blocking-checkpoint row or an explicit none marker', () => {
+    const content = VALID.replace('| CP-1 | evidence | changed something | resolved |', '')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain('Blocking Checkpoint Resolution must contain at least one row or explicit none marker.')
+  })
+
   it('flags a blocking checkpoint marked resolved with no recorded change', () => {
     const content = VALID.replace('changed something', 'no change')
     const result = validateCheckpointDelta(content)
-    expect(result.failures.some((f) => f.includes('marked resolved without a recorded change'))).toBe(true)
+    expect(result.failures).toContain('CP-1 is marked resolved without a recorded change.')
   })
 
-  it('requires reviewer id and reason for an advisory bypass-review entry', () => {
+  it('requires at least one advisory-checkpoint row or an explicit none marker', () => {
+    const content = VALID.replace('| CP-2 | acknowledged |', '')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain(
+      '## Advisory Checkpoint Resolution must contain at least one row or explicit none marker.'
+    )
+  })
+
+  it('requires reviewer id and reason for an advisory bypass-review entry with too few cells', () => {
     const content = VALID.replace('| CP-2 | acknowledged |', '| CP-2 | bypass-review |')
     const result = validateCheckpointDelta(content)
-    expect(result.failures.some((f) => f.includes('reviewer ID and reason'))).toBe(true)
+    expect(result.failures).toContain('Advisory checkpoint bypass-review entry must include reviewer ID and reason.')
+  })
+
+  it('rejects an inline-reason bypass-review status collapsed into one cell', () => {
+    const content = VALID.replace('| CP-2 | acknowledged |', '| CP-2 | bypass-review — reason: ok |')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain(
+      'Advisory checkpoint bypass-review entry must include reviewer ID and reason in separate cells.'
+    )
+  })
+
+  it('flags an advisory checkpoint with a non-terminal status', () => {
+    const content = VALID.replace('| CP-2 | acknowledged |', '| CP-2 | open |')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain(
+      'Advisory checkpoint has non-terminal status: open. Expected: resolved, acknowledged, accepted-risk, or bypass-review.'
+    )
   })
 
   it('requires the Final Disposition section', () => {
     const content = VALID.replace('## Final Disposition\n- accept', '')
     const result = validateCheckpointDelta(content)
     expect(result.failures).toContain('Final Disposition is required.')
+  })
+
+  it('requires one disposition bullet when the Final Disposition has only a "* " bullet, not "- "', () => {
+    const content = VALID.replace('- accept', '* accept')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain('Final Disposition must contain one disposition bullet.')
+  })
+
+  it('flags an invalid disposition token in the Final Disposition', () => {
+    const content = VALID.replace('- accept', '- reject')
+    const result = validateCheckpointDelta(content)
+    expect(result.failures).toContain('Final Disposition has invalid disposition: reject')
   })
 })

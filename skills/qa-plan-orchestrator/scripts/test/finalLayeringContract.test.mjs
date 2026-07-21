@@ -14,18 +14,35 @@ describe('validateFinalLayering', () => {
   it('requires both subcategory and scenario layers under a canonical top layer', () => {
     const content = '- EndToEnd\n    * Sub\n'
     const result = validateFinalLayering(content)
-    expect(result.failures.some((f) => f.includes('must preserve the subcategory layer and scenario layer'))).toBe(true)
+    expect(result.failures).toContain('Final draft top layer "EndToEnd" must preserve the subcategory layer and scenario layer.')
   })
 
   it('flags a non-canonical top layer with no exception comment', () => {
     const content = '- Custom Non-Canonical\n    * Sub\n        - <P1> Scenario'
     const result = validateFinalLayering(content)
-    expect(result.failures.some((f) => f.includes('non-canonical top-layer label without exception comment'))).toBe(true)
+    expect(result.failures).toContain('Final draft uses non-canonical top-layer label without exception comment: Custom Non-Canonical')
   })
 
   it('enforces a minimum scenario count per canonical layer', () => {
     const content = '- EndToEnd\n    * Sub\n        - <P1> Only one scenario'
     const result = validateFinalLayering(content, { minScenariosPerCanonical: 2 })
-    expect(result.failures.some((f) => f.includes('requires at least 2'))).toBe(true)
+    expect(result.failures).toContain('Final draft top layer "EndToEnd" has 1 scenario line(s) but requires at least 2.')
+  })
+
+  // This message (the coverage-ledger join) had ZERO test coverage before this
+  // change — proven by mutation: changing "is not referenced" to "is NOT
+  // referenced" at finalLayeringContract.mjs:68 left the whole QPO suite green.
+  it('requires every coverage-ledger required analog row to be referenced in a scenario-layer bullet', () => {
+    const content = '- EndToEnd\n    * Sub\n        - <P1> Scenario with no row id\n'
+    const coverageLedger = { candidates: [{ knowledge_pack_row_id: 'BCIN-7', row_type: 'analog_gate', required_gate: true }] }
+    const result = validateFinalLayering(content, { coverageLedger })
+    expect(result.failures).toContain('Required analog gate row "BCIN-7" is not referenced in any scenario-layer (indent-8) bullet.')
+  })
+
+  it('does NOT flag a required analog row that IS referenced in a scenario-layer bullet', () => {
+    const content = '- EndToEnd\n    * Sub\n        - <P1> Scenario referencing BCIN-7\n'
+    const coverageLedger = { candidates: [{ knowledge_pack_row_id: 'BCIN-7', row_type: 'analog_gate', required_gate: true }] }
+    const result = validateFinalLayering(content, { coverageLedger })
+    expect(result.failures.some((f) => f.includes('BCIN-7'))).toBe(false)
   })
 })

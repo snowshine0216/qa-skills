@@ -40,9 +40,29 @@ describe('validateCoveragePreservationAuditHeader', () => {
     expect(validateCoveragePreservationAuditHeader('no section here')).toEqual([])
   })
 
-  it('flags an unrecognizable header row', () => {
+  it('flags an unrecognizable header row verbatim', () => {
     const content = '## Coverage Preservation Audit\n| foo | bar |'
-    expect(validateCoveragePreservationAuditHeader(content).length).toBeGreaterThan(0)
+    expect(validateCoveragePreservationAuditHeader(content)).toEqual([
+      'Coverage Preservation Audit column header missing or unrecognized: expected `| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |` (or recognizable synonyms — see references/review-rubric-phase5a.md). First pipe row: `| foo | bar |`.',
+    ])
+  })
+
+  it('flags an out-of-position canonical column by index, verbatim', () => {
+    // 6 recognizable columns, but disposition and reason are swapped (columns
+    // 5 and 6) relative to the canonical order.
+    const content = '## Coverage Preservation Audit\n| path | prior_status | current_status | evidence | reason | disposition |'
+    const failures = validateCoveragePreservationAuditHeader(content)
+    expect(failures).toContain(
+      'Coverage Preservation Audit column 5 should be `disposition` (or a synonym: verdict, action), got `reason`. The downstream validator parses by column position (see references/review-rubric-phase5a.md for the worked example).'
+    )
+    expect(failures).toContain(
+      'Coverage Preservation Audit column 6 should be `reason` (or a synonym: reasoning, rationale, notes, comment), got `disposition`. The downstream validator parses by column position (see references/review-rubric-phase5a.md for the worked example).'
+    )
+  })
+
+  it('accepts a well-formed header using canonical column names', () => {
+    const content = '## Coverage Preservation Audit\n| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |'
+    expect(validateCoveragePreservationAuditHeader(content)).toEqual([])
   })
 })
 

@@ -36,12 +36,13 @@ describe('validateStandardQaChecklist', () => {
   it('requires the Platform section for user_facing features', () => {
     const result = validateStandardQaChecklist('', { featureClassification: 'user_facing' })
     expect(result.missingSections).toContain('Platform')
+    expect(result.failures).toContain('Standard QA checklist section "Platform" is missing from the plan.')
   })
 
   it('requires the Workstation sub-item under Platform', () => {
     const content = '- Platform\n    * Something Else\n'
     const result = validateStandardQaChecklist(content, { featureClassification: 'user_facing' })
-    expect(result.failures.some((f) => f.includes('missing required sub-item "Workstation"'))).toBe(true)
+    expect(result.failures).toContain('Standard QA checklist section "Platform" is missing required sub-item "Workstation".')
   })
 
   it('requires UI Responsive only when hasUi is true', () => {
@@ -49,5 +50,6 @@ describe('validateStandardQaChecklist', () => {
     expect(withoutUi.missingSections).not.toContain('UI Responsive')
     const withUi = validateStandardQaChecklist('', { featureClassification: 'user_facing', hasUi: true })
     expect(withUi.missingSections).toContain('UI Responsive')
+    expect(withUi.failures).toContain('Standard QA checklist section "UI Responsive" is missing from the plan (feature has UI).')
   })
 })

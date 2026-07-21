@@ -2,6 +2,8 @@
 // qa-plan-orchestrator validators. Pure text transforms only — no I/O, no
 // project-specific vocabulary. Extracted from qaPlanValidators.mjs (Batch 3B).
 
+import { escapeRegex } from './mergeXfInjections.mjs';
+
 export function normalizeContent(content) {
   return String(content || '').replace(/\r\n/g, '\n');
 }
@@ -54,7 +56,7 @@ export function listMissingHeadings(content, headings) {
 export function stripSection(content, heading) {
   const normalized = normalizeContent(content)
   const level = (heading.match(/^#+/) || [''])[0].length
-  const headingPattern = new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm')
+  const headingPattern = new RegExp(`^${escapeRegex(heading)}\\s*$`, 'm')
   const start = normalized.search(headingPattern)
   if (start === -1) return normalized
   const afterStart = normalized.slice(start + heading.length)
