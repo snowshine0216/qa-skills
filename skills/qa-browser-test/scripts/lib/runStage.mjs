@@ -23,7 +23,7 @@ import {
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
 import { parseQaPlan } from './test-plan/parseQaPlan.mjs'
-import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
+import { parseTestProgress, reconcileScenariosWithTask } from './progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from './executableScenarios.mjs'
 import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './test-plan/testPlanBuilder.mjs'
@@ -41,7 +41,7 @@ import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './phase2Wiring.mj
 import { deriveSessionName, laneSessionNames } from './sessionName.mjs'
 import { assignLanes } from './laneScheduler.mjs'
 import { resolveLaneCount } from './environment/envParser.mjs'
-import { initProgressFile, updateProgressFile } from './progressTracker.mjs'
+import { initProgressFile, updateProgressFile } from './progress-tracking/progressTracker.mjs'
 import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './environment/profileRegistry.mjs'
@@ -1746,7 +1746,7 @@ async function runExecution(state, opts) {
 
     // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
     if (await fileExists(progressPath)) {
-      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progressMdWriter.mjs')
+      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progress-tracking/progressMdWriter.mjs')
       await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
         status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,

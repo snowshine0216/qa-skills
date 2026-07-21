@@ -12,7 +12,7 @@ import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
 import { aggregateStatus } from './coverage-contract/statusAggregate.mjs'
-import { parseTestProgress } from './parseTestProgress.mjs'
+import { parseTestProgress } from './progress-tracking/parseTestProgress.mjs'
 
 // ---------------------------------------------------------------------------
 // Pure helpers

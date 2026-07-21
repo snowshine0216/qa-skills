@@ -14,7 +14,7 @@ import {
   hasNonPendingStepBox,
   updateMatrixObjectRow,
   updateCheckBoxById,
-} from '../lib/progressMdWriter.mjs'
+} from '../../lib/progress-tracking/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
 const FIXTURE_MD = `# Test Progress — BCED-4945

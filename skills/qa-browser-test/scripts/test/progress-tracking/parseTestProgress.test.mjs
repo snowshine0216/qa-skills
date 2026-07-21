@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { parseTestProgress, parseSidFromLine } from '../lib/parseTestProgress.mjs'
-import { STATUS_LABEL } from '../lib/progressReconciler.mjs'
+import { parseTestProgress, parseSidFromLine } from '../../lib/progress-tracking/parseTestProgress.mjs'
+import { STATUS_LABEL } from '../../lib/progress-tracking/progressReconciler.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -500,7 +500,7 @@ describe('parseTestProgress — uses, steps, expected edge cases', () => {
 })
 
 const FIXTURE = readFileSync(
-  resolve(__dirname, 'fixtures/test_progress_BCFR-3695.md'),
+  resolve(__dirname, '../fixtures/test_progress_BCFR-3695.md'),
   'utf8',
 )
 

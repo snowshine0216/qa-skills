@@ -9,7 +9,7 @@ import {
   initProgressFile,
   updateProgressFile,
   formatPrerequisiteProgressSection,
-} from '../lib/progressTracker.mjs'
+} from '../../lib/progress-tracking/progressTracker.mjs'
 
 const PASS_RESULT = {
   id: 'scenario-01',

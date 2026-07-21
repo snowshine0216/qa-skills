@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reconcileProgress, reconcileChecksById } from '../lib/progressReconciler.mjs'
+import { reconcileProgress, reconcileChecksById } from '../../lib/progress-tracking/progressReconciler.mjs'
 
 describe('reconcileProgress', () => {
   it('scans scenario_result_*.json and updates checkboxes + Status Summary in test_progress.md', async () => {

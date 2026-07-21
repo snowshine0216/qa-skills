@@ -303,7 +303,7 @@ fi
 if [[ -n "${RECONCILE_PROGRESS}" ]]; then
   export RECONCILE_PROGRESS
   log_info "Reconcile progress: scanning existing scenario_result_*.json"
-  if ! node "${SCRIPT_DIR}/lib/reconcileCli.mjs" "${RUN_DIR}"; then
+  if ! node "${SCRIPT_DIR}/lib/progress-tracking/reconcileCli.mjs" "${RUN_DIR}"; then
     printf '[%s] WARN  Reconcile failed (non-fatal)\n' "$(date +"%Y-%m-%dT%H:%M:%S")" >&2
   fi
 fi

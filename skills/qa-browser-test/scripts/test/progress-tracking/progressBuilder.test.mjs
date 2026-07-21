@@ -8,7 +8,7 @@ import {
   buildTestMatrixSection,
   buildProgressDocument,
   updateTestResult,
-} from '../lib/progressBuilder.mjs'
+} from '../../lib/progress-tracking/progressBuilder.mjs'
 
 const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'mstr1', project: 'Tutorial' }
 

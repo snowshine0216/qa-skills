@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
-import { parseTestProgress, reconcileScenariosWithTask } from '../lib/parseTestProgress.mjs'
+import { parseTestProgress, reconcileScenariosWithTask } from '../lib/progress-tracking/parseTestProgress.mjs'
 import { buildTestPlanPromptV2 } from '../lib/test-plan/testPlanBuilder.mjs'
 import { validateFixtureCoverage } from '../lib/coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from '../lib/coverage-contract/manifestBuilder.mjs'
