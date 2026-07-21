@@ -57,7 +57,7 @@ third time.
 
 ## Inventory
 
-### 1. `scripts/test/skillGovernance/activeSourceContract.test.mjs` — FIXED this session
+### 1. `scripts/test/skillGovernance/activeSourceContract.test.mjs` — FIXED twice now (batch-6 session, batch-7)
 
 - **Asserts:** the capability-fetch default-on policy comment does not use
   the retired "explicit opt-in" / "inert by default" wording (present tense)
@@ -65,23 +65,43 @@ third time.
   default-on behavior positively. A second, unrelated `describe` block checks
   that `describeCapabilityFetchFailure` never tells an operator to "wire the
   summarizer."
-- **Hardcoded paths (`SOURCES` map):** `capability/ensureCapabilityEvidence.mjs`,
-  `runPhase2_5.mjs`, `refine.mjs`, and now `capability/prepareCapabilityEvidence.mjs`
-  (added this session).
-- **Batch 7/8 risk:** **`refine.mjs` is named directly and IS at risk from
-  batch 7.** `refine.mjs`'s `prepareRefineCapabilityEvidence` (around line
-  700) carries the exact same "default-on lane gate as phase 2.5 ... only an
-  explicit off-token opts out" policy comment that just bit batch 6 in
-  `runPhase2_5.mjs`. If batch 7 extracts `prepareRefineCapabilityEvidence`
-  into a new leaf (the refine-leg twin of `capability/prepareCapabilityEvidence.mjs`)
-  and leaves only a pointer comment in `refine.mjs`, this guard will go
-  silently blind to it exactly as it did to `runPhase2_5.mjs` in batch 6 —
-  **unless the new leaf is added to `SOURCES` in the same commit that moves
-  the comment.** Flag this explicitly to whoever executes batch 7.
-  `runPhase.mjs` is not named in `SOURCES` at all (the policy comment never
-  lived there), so batch 8 does not put this guard at risk on its own — but
-  if batch 8's decomposition of `runPhase.mjs` ever touches a file that *is*
-  named here, re-verify.
+- **Hardcoded paths (`SOURCES` map), current as of batch-7:**
+  `capability/ensureCapabilityEvidence.mjs`, `runPhase2_5.mjs`,
+  `capability/prepareCapabilityEvidence.mjs`,
+  `refine/prepareRefineCapabilityEvidence.mjs`,
+  `refine/resolveRefineRoundDecision.mjs`. **`refine.mjs` is no longer in the
+  map** — batch-7 step 8 moved the last capability-fetch call site out of it
+  entirely (see below), so keeping a `refine.mjs` entry with no real site
+  behind it would itself have been a decoy of the exact kind this guard
+  exists to catch.
+- **What happened in batch 7 (both predicted risks materialized, both fixed
+  in the same commit as the extraction that caused them):**
+  1. Step 4 extracted `prepareRefineCapabilityEvidence` out of `refine.mjs`
+     into `refine/prepareRefineCapabilityEvidence.mjs`, carrying the policy
+     comment with it — exactly as this document warned. Fixed by adding the
+     new leaf to `SOURCES` and leaving a pointer comment at `refine.mjs`'s
+     (then-still-direct) call site. Mutation-proved: planted the retired
+     wording in the new leaf, 2 failed / 16 passed; reverted, 18 passed.
+  2. Step 8 then moved that SAME call site one level deeper again — out of
+     `refine.mjs` and into `refine/resolveRefineRoundDecision.mjs` (part of
+     shrinking `runRefine` under the 50-line limit) — a move this document
+     did not anticipate, because it was not one of the named 9 extraction
+     steps. This was caught proactively (not by the guard going red — by
+     noticing during the extraction that the call site had moved) and fixed
+     in the same commit: removed the now-decoy `refine.mjs` entry, added
+     `refine/resolveRefineRoundDecision.mjs`, moved the pointer comment.
+  3. `runPhase.mjs` was never touched by batch 7 (batch 8's target) and
+     remains correctly absent from `SOURCES`.
+- **Batch 8/9 risk:** none of the currently-named files (`runPhase2_5.mjs`,
+  `capability/prepareCapabilityEvidence.mjs`,
+  `refine/prepareRefineCapabilityEvidence.mjs`,
+  `refine/resolveRefineRoundDecision.mjs`) are inside `runPhase.mjs`'s own
+  decomposition scope, so batch 8 does not put this guard at risk on its own
+  — but the pattern in batch 7 point 2 above generalizes: **any decomposition
+  that moves a call site referencing an already-named file — not just a
+  policy-comment-carrying function's OWN extraction — can re-stale this map.**
+  Re-verify after touching any named file, not only when moving the comment
+  itself.
 - **Discovery-based instead?** No — considered and rejected. The guard's
   assertions are per-file, content-specific (present-tense wording bans,
   positive-statement requirements) tied to two named historical regressions,
@@ -265,17 +285,14 @@ this document, or when adding a new guard:
   **`testFixtureIsolation.test.mjs`** — both discover the test files they
   scan via `git ls-files '*.test.mjs'` rather than a hardcoded list.
 
-## Recommendation for batch 7
+## Recommendation for batch 7 — DONE
 
-Before batch 7 lands, whoever extracts `prepareRefineCapabilityEvidence`
-(or any other policy-comment-carrying function) out of `refine.mjs` should, in
-the same commit:
+Batch 7 landed. `prepareRefineCapabilityEvidence`'s extraction (step 4) and
+its call site's further move (step 8) both updated `SOURCES` and were both
+mutation-proved in the same commit as the code move, per the recipe above.
+See item 1's inventory entry for the full account, including the
+step-8 case this document did not originally anticipate.
 
-1. Add the new leaf's path to `SOURCES` in
-   `scripts/test/skillGovernance/activeSourceContract.test.mjs`.
-2. Mutation-test it per the recipe above (plant the retired wording in the
-   new leaf, confirm RED; revert, confirm GREEN) before merging.
-
-No other guard in this inventory requires a pre-emptive change for batch 7 or
-8 — items 3–5 above are flagged as things to watch during review, not things
-to fix now.
+No other guard in this inventory required a pre-emptive change for batch 7 —
+items 3–5 (as numbered before batch 7) were flagged as things to watch during
+review, not things to fix now, and remain accurate for batch 8/9.
