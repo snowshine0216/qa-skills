@@ -1,40 +1,12 @@
 {
   "oversizedModules": [
     {
-      "path": "skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs",
-      "lines": 218
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityDiscovery.mjs",
-      "lines": 345
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityDraftPersist.mjs",
-      "lines": 298
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchHelpers.mjs",
-      "lines": 222
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchRunner.mjs",
-      "lines": 555
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityHttpFetch.mjs",
-      "lines": 352
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/compressEngine.mjs",
       "lines": 202
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/contextRules.mjs",
       "lines": 483
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs",
-      "lines": 456
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
@@ -107,39 +79,9 @@
   ],
   "oversizedFunctions": [
     {
-      "path": "skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs",
-      "name": "runCanaryCapabilityFetch",
-      "lines": 54
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorPrompt.mjs",
       "name": "buildXfAuditorPrompt",
       "lines": 113
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchRunner.mjs",
-      "name": "runCapabilityFetch",
-      "lines": 59
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchRunner.mjs",
-      "name": "runConfluenceAdapter",
-      "lines": 101
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityFetchRunner.mjs",
-      "name": "runHttpAdapters",
-      "lines": 75
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityHttpFetch.mjs",
-      "name": "streamToArtifact",
-      "lines": 53
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/capabilityPromptExcerpts.mjs",
-      "name": "selectPromptExcerpts",
-      "lines": 58
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/contextRules.mjs",
@@ -155,11 +97,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/coverageLedger.mjs",
       "name": "extractAnalogGateCandidates",
       "lines": 69
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs",
-      "name": "ensureCapabilityEvidence",
-      "lines": 84
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
