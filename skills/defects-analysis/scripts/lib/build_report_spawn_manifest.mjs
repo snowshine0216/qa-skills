@@ -3,6 +3,8 @@ import { join, dirname } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { resolveJiraBaseUrl } from './resolve_jira_base_url.mjs';
+
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const SECTION_HEADINGS = [
@@ -161,17 +163,18 @@ export function buildManifest(prompt) {
   };
 }
 
-async function loadJiraBaseUrl(repoRoot) {
-  if (process.env.JIRA_SERVER) return process.env.JIRA_SERVER.replace(/\/$/, '');
-  const envPath = join(repoRoot, 'workspace-reporter', '.env');
-  try {
-    const text = await readFile(envPath, 'utf8');
-    const match = text.match(/^JIRA_SERVER=(.+)$/m);
-    if (match) return match[1].replace(/["']/g, '').replace(/\/$/, '');
-  } catch {
-    // not found
-  }
-  return 'https://jira.example.com';
+// Accepts JIRA_SERVER and JIRA_BASE_URL, from the environment or any candidate env
+// file. Shared with phase5.sh so the two resolvers cannot drift apart — accepting only
+// JIRA_SERVER, and only under workspace-reporter/, silently pointed every generated
+// issue link at the https://jira.example.com placeholder.
+function loadJiraBaseUrl(repoRoot) {
+  return resolveJiraBaseUrl({
+    envFilePaths: [
+      join(repoRoot, 'skills', 'jira-cli', '.env'),
+      join(repoRoot, '.env'),
+      join(repoRoot, 'workspace-reporter', '.env'),
+    ],
+  });
 }
 
 async function main() {
@@ -187,7 +190,7 @@ async function main() {
   const round = (task.phase5_round ?? 0) + 1;
 
   const repoRoot = join(SKILL_ROOT, '..', '..', '..');
-  const jiraBaseUrl = await loadJiraBaseUrl(repoRoot);
+  const jiraBaseUrl = loadJiraBaseUrl(repoRoot);
 
   const jiraRaw = await (async () => {
     const indexPath = join(runDir, 'context', 'defect_index.json');
