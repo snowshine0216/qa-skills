@@ -436,7 +436,12 @@ async function main() {
   process.exit(code);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Matches the guard used by phase0/2/3/4/5/6. Do NOT compare
+// fileURLToPath(import.meta.url) to process.argv[1]: node resolves
+// import.meta.url to the real path while argv[1] keeps the path as typed, so
+// reaching this file through the .claude/skills/qa-summary symlink made the
+// guard never fire -- phase1.sh exited 0 having printed nothing at all.
+if (process.argv[1]?.includes('phase1.mjs')) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);
