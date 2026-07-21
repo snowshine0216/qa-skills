@@ -1,7 +1,5 @@
-import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import {
   normalizeContent,
-  stripHtmlComments,
   getSection,
   hasNonEmptyBullet,
   stripSelfCheckSection,
@@ -10,12 +8,6 @@ import {
   extractTableRows,
   extractRowsForSection,
 } from './qaPlanTableGrammar.mjs';
-import {
-  bulletLines,
-  bulletIndent,
-  topLevelBullets,
-  nestedBlocks,
-} from './qaPlanBulletGrammar.mjs';
 import {
   parseDraftScenarioEntries,
 } from './draftScenarioEntries.mjs';
@@ -53,19 +45,16 @@ import {
   validateRoundProgression,
   validatePhase5aAcceptanceGate,
 } from './phase5aAcceptanceGateContract.mjs';
-import {
-  CANONICAL_TOP_LAYERS,
-  STANDARD_QA_CHECKLIST_SECTIONS,
-  CONDITIONAL_QA_CHECKLIST_SECTIONS,
-  STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS,
-  CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS,
-} from './canonicalLayeringConstants.mjs';
+import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs';
 import { validateSectionReviewChecklist } from './sectionReviewChecklistContract.mjs';
 import { validatePhase4aSubcategoryDraft } from './phase4aLayeringContract.mjs';
 import {
   validateCanonicalLayerCompleteness,
   validatePhase4bCategoryLayering,
 } from './phase4bLayeringContract.mjs';
+import { validateFinalLayering } from './finalLayeringContract.mjs';
+import { validateSubcategoryCohesion } from './subcategoryCohesionContract.mjs';
+import { validateStandardQaChecklist } from './standardQaChecklistContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -96,61 +85,9 @@ export { CANONICAL_TOP_LAYERS };
 export { validateSectionReviewChecklist };
 export { validatePhase4aSubcategoryDraft };
 export { validateCanonicalLayerCompleteness, validatePhase4bCategoryLayering };
-
-export function validateFinalLayering(content, options = {}) {
-  const failures = [];
-  const { minScenariosPerCanonical, coverageLedger } = options;
-
-  if (stripHtmlComments(content).includes('->')) {
-    failures.push('Final draft must not contain compressed arrow-chain steps.');
-  }
-
-  const blocks = nestedBlocks(content);
-  for (const block of blocks) {
-    const isStandardChecklist = STANDARD_QA_CHECKLIST_SECTIONS.includes(block.title) || block.title === 'UI Responsive';
-    if (isStandardChecklist) {
-      continue;
-    }
-    const isCanonical = CANONICAL_TOP_LAYERS.includes(block.title);
-    const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
-    const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
-    const hasSubcategoryLayer = subcategoryLines.some((line) => !/<P\d+>/i.test(line));
-    const hasScenarioLayer = scenarioLines.some((line) => /<P\d+>/i.test(line));
-    if (isCanonical && (!hasSubcategoryLayer || !hasScenarioLayer)) {
-      failures.push(`Final draft top layer "${block.title}" must preserve the subcategory layer and scenario layer.`);
-    }
-    if (!isCanonical && !normalizeContent(content).includes('top_layer_exception')) {
-      failures.push(`Final draft uses non-canonical top-layer label without exception comment: ${block.title}`);
-    }
-
-    // Gap #5: minimum scenario count per canonical layer
-    if (isCanonical && typeof minScenariosPerCanonical === 'number' && minScenariosPerCanonical > 0) {
-      const scenarioCount = scenarioLines.length;
-      if (scenarioCount < minScenariosPerCanonical) {
-        failures.push(
-          `Final draft top layer "${block.title}" has ${scenarioCount} scenario line(s) but requires at least ${minScenariosPerCanonical}.`
-        );
-      }
-    }
-  }
-
-  // Gap #5: coverage ledger join — required analog rows must appear in scenario-layer (indent-8) bullets
-  if (coverageLedger) {
-    const requiredRowIds = collectRequiredAnalogRowIds(coverageLedger.candidates || []);
-    // Scenario-layer lines are indent-8 bullets only
-    const scenarioLayerLines = bulletLines(content).filter((line) => bulletIndent(line) === 8);
-    const scenarioLayerText = scenarioLayerLines.join('\n');
-    for (const rowId of requiredRowIds) {
-      // Use ID-safe check: rowId must not be followed by a digit (prevents BCIN-7 matching BCIN-77)
-      const rowIdRe = new RegExp(rowId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9])');
-      if (!rowIdRe.test(scenarioLayerText)) {
-        failures.push(`Required analog gate row "${rowId}" is not referenced in any scenario-layer (indent-8) bullet.`);
-      }
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
+export { validateFinalLayering };
+export { validateSubcategoryCohesion };
+export { validateStandardQaChecklist };
 
 export function validateQualityDelta(content) {
   const options = arguments[1] || {};
@@ -252,127 +189,6 @@ function extractRewriteSourceFragments(fewShotsSection) {
     fragments.push(headQuotes[headQuotes.length - 1]);
   }
   return fragments;
-}
-
-// Returns true when two subcategory labels are em-dash/en-dash/double-dash variants sharing a
-// common prefix but differing in their suffix — these are intentionally distinct subcategories.
-function areEmDashVariants(labelA, labelB) {
-  const separatorRe = /\s+(?:—|–|--|-)(\s+)/;
-  const matchA = separatorRe.exec(labelA);
-  const matchB = separatorRe.exec(labelB);
-  if (!matchA || !matchB) return false;
-  const prefixA = labelA.slice(0, matchA.index).trim().toLowerCase();
-  const prefixB = labelB.slice(0, matchB.index).trim().toLowerCase();
-  const suffixA = labelA.slice(matchA.index + matchA[0].length).trim().toLowerCase();
-  const suffixB = labelB.slice(matchB.index + matchB[0].length).trim().toLowerCase();
-  return prefixA === prefixB && suffixA !== suffixB;
-}
-
-// Parse indent-4 subcategory labels from a Phase 4b block along with their indent-0 parent.
-// Standard QA checklist top layers are excluded — their sub-items (Workstation, mobile clients, etc.)
-// are checklist entries, not groupable subcategories.
-// Returns Map<subcategoryLabel, Set<topLayerLabel>>.
-function buildSubcategoryTopLayerMap(content) {
-  const lines = normalizeContent(content).split('\n');
-  const map = new Map();
-  let currentTopLayer = null;
-  let skipCurrentLayer = false;
-  for (const line of lines) {
-    if (/^- [^\s]/.test(line)) {
-      currentTopLayer = line.replace(/^-\s+/, '').trim();
-      skipCurrentLayer = STANDARD_QA_CHECKLIST_SECTIONS.includes(currentTopLayer) || currentTopLayer === 'UI Responsive';
-    } else if (/^    \* /.test(line) && currentTopLayer && !skipCurrentLayer) {
-      const label = line.replace(/^\s*\*\s+/, '').replace(/<P\d+>/gi, '').trim();
-      if (!map.has(label)) map.set(label, new Set());
-      map.get(label).add(currentTopLayer);
-    }
-  }
-  return map;
-}
-
-// Parse indent-0 subcategory labels from a Phase 4a draft (subcategory-only, no top layers).
-function extractPhase4aSubcategoryLabels(content) {
-  return normalizeContent(content)
-    .split('\n')
-    .filter((line) => /^- [^\s]/.test(line))
-    .map((line) => line.replace(/^-\s+/, '').trim())
-    .filter(Boolean);
-}
-
-export function validateSubcategoryCohesion(phase4aContent, phase4bContent) {
-  const failures = [];
-  const splitSubcategories = [];
-  const phase4aLabels = new Set(extractPhase4aSubcategoryLabels(phase4aContent));
-  const subcategoryMap = buildSubcategoryTopLayerMap(phase4bContent);
-
-  for (const [label, topLayers] of subcategoryMap.entries()) {
-    if (topLayers.size <= 1) continue;
-    // Only report if the label appeared in Phase 4a — subcategories introduced by Phase 4b
-    // grouping are out of scope for this check.
-    if (phase4aLabels.size > 0 && !phase4aLabels.has(label)) continue;
-    splitSubcategories.push(label);
-    failures.push(
-      `Subcategory "${label}" is split across ${[...topLayers].join(', ')}. Keep entire subcategory under one top layer.`
-    );
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [], splitSubcategories };
-}
-
-export function validateStandardQaChecklist(content, options = {}) {
-  const { featureClassification, hasUi = false } = options;
-  if (featureClassification !== 'user_facing') {
-    return { ok: true, failures: [], warnings: [], missingSections: [] };
-  }
-  const failures = [];
-  const missingSections = [];
-  const presentTopLayers = new Set(topLevelBullets(content));
-  const blocks = nestedBlocks(content);
-
-  const getSubItems = (sectionLabel) => {
-    const block = blocks.find((b) => b.title === sectionLabel);
-    if (!block) return new Set();
-    return new Set(
-      block.lines
-        .filter((line) => bulletIndent(line) === 4)
-        .map((line) => line.replace(/^\s*\*\s+/, '').replace(/<P\d+>/gi, '').trim())
-    );
-  };
-
-  const checkSubItems = (sectionLabel, requiredSubItems, context = '') => {
-    if (!requiredSubItems) return; // null = any sub-item acceptable
-    const present = getSubItems(sectionLabel);
-    for (const required of requiredSubItems) {
-      if (!present.has(required)) {
-        failures.push(
-          `Standard QA checklist section "${sectionLabel}" is missing required sub-item "${required}"${context}.`
-        );
-      }
-    }
-  };
-
-  for (const section of STANDARD_QA_CHECKLIST_SECTIONS) {
-    if (!presentTopLayers.has(section)) {
-      missingSections.push(section);
-      failures.push(`Standard QA checklist section "${section}" is missing from the plan.`);
-    } else {
-      checkSubItems(section, STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS[section]);
-    }
-  }
-
-  for (const { label, condition } of CONDITIONAL_QA_CHECKLIST_SECTIONS) {
-    const conditionMet = condition === 'has_ui' ? hasUi : false;
-    if (conditionMet) {
-      if (!presentTopLayers.has(label)) {
-        missingSections.push(label);
-        failures.push(`Standard QA checklist section "${label}" is missing from the plan (feature has UI).`);
-      } else {
-        checkSubItems(label, CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS[label], ' (feature has UI)');
-      }
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [], missingSections };
 }
 
 /**
