@@ -312,7 +312,7 @@ fi
 ENV_EXPORTS_FILE="$(mktemp)"
 trap 'rm -f "${ENV_EXPORTS_FILE}"' EXIT
 
-if ! node "${SCRIPT_DIR}/lib/envParserCli.mjs" "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" --write-exports "${ENV_EXPORTS_FILE}"; then
+if ! node "${SCRIPT_DIR}/lib/environment/envParserCli.mjs" "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" --write-exports "${ENV_EXPORTS_FILE}"; then
   log_error "Env parse failed — fix the flags above and retry."
   exit 1
 fi

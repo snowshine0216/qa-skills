@@ -11,7 +11,7 @@
 //   `pass_env` field naming the env var that holds the password at runtime.
 // - Library is required (at least one URL slot + one user slot).
 
-import { MAX_LANES } from './sessionName.mjs'
+import { MAX_LANES } from '../sessionName.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 const ROLE_ENV_PREFIX = { library: 'QA_LIBRARY', webstation: 'QA_WEBSTATION', bi_web: 'QA_BI' }

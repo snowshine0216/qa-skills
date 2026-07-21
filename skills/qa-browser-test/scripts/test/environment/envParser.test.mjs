@@ -9,8 +9,8 @@ import {
   stripPasswords,
   resolveLaneCount,
   EnvParseError,
-} from '../lib/envParser.mjs'
-import { MAX_LANES } from '../lib/sessionName.mjs'
+} from '../../lib/environment/envParser.mjs'
+import { MAX_LANES } from '../../lib/sessionName.mjs'
 
 describe('envParser.parseSlotToken', () => {
   it('returns shorthand for a bare value', () => {

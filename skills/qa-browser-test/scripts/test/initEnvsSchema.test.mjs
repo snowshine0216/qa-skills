@@ -15,7 +15,7 @@ import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
-const ENVPARSER_CLI = resolve(SCRIPT_DIR, '../lib/envParserCli.mjs')
+const ENVPARSER_CLI = resolve(SCRIPT_DIR, '../lib/environment/envParserCli.mjs')
 const NODE = process.execPath
 
 // Clean the host env to avoid flakes from stray QA_* values.

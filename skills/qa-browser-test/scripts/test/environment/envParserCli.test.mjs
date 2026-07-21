@@ -9,10 +9,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseCliArgs } from '../lib/envParserCli.mjs'
+import { parseCliArgs } from '../../lib/environment/envParserCli.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const CLI_PATH = resolve(SCRIPT_DIR, '../lib/envParserCli.mjs')
+const CLI_PATH = resolve(SCRIPT_DIR, '../../lib/environment/envParserCli.mjs')
 const NODE = process.execPath
 
 function runCli(args, env = {}) {

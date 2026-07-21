@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseProfileFlags } from '../lib/profileCli.mjs'
+import { parseProfileFlags } from '../../lib/environment/profileCli.mjs'
 
 describe('profileCli — parseProfileFlags', () => {
   it('returns empty structure when no profile flags are present', () => {

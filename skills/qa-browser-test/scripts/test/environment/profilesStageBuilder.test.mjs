@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractProfilesNeeded, computeMissingFields, buildProfilesManifest } from '../lib/profilesStageBuilder.mjs'
+import { extractProfilesNeeded, computeMissingFields, buildProfilesManifest } from '../../lib/environment/profilesStageBuilder.mjs'
 
 describe('profilesStageBuilder — extractProfilesNeeded', () => {
   it('returns unique profile names from strategy_objects', () => {

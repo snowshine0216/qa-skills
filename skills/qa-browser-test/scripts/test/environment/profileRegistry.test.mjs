@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { emptyRegistry, parseRegistry } from '../lib/profileRegistry.mjs'
+import { emptyRegistry, parseRegistry } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — parseRegistry', () => {
   it('returns an emptyRegistry shape for null/undefined input', () => {
@@ -42,7 +42,7 @@ describe('profileRegistry — emptyRegistry', () => {
   })
 })
 
-import { upsertProfile } from '../lib/profileRegistry.mjs'
+import { upsertProfile } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — upsertProfile', () => {
   it('adds a new profile to an empty registry', () => {
@@ -77,7 +77,7 @@ describe('profileRegistry — upsertProfile', () => {
   })
 })
 
-import { deleteProfile, resolveDefaultProfile } from '../lib/profileRegistry.mjs'
+import { deleteProfile, resolveDefaultProfile } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — deleteProfile', () => {
   it('removes the named profile', () => {
@@ -125,7 +125,7 @@ describe('profileRegistry — resolveDefaultProfile', () => {
   })
 })
 
-import { mergeProfileWithOverrides } from '../lib/profileRegistry.mjs'
+import { mergeProfileWithOverrides } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — mergeProfileWithOverrides', () => {
   const baseProfile = {
@@ -163,7 +163,7 @@ describe('profileRegistry — mergeProfileWithOverrides', () => {
   })
 })
 
-import { missingRequiredFields, REQUIRED_PROFILE_FIELDS } from '../lib/profileRegistry.mjs'
+import { missingRequiredFields, REQUIRED_PROFILE_FIELDS } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — missingRequiredFields', () => {
   it('exports the canonical required field list (no url/credentials — slot-aware)', () => {
@@ -217,7 +217,7 @@ describe('profileRegistry — missingRequiredFields', () => {
   })
 })
 
-import { detectConflicts } from '../lib/profileRegistry.mjs'
+import { detectConflicts } from '../../lib/environment/profileRegistry.mjs'
 
 describe('profileRegistry — detectConflicts', () => {
   it('returns empty array when runtime values are absent', () => {
