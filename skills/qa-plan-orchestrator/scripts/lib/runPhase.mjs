@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic, fileExists, writeJson } from '../../../../lib/json-io.mjs'
 import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
-import { classifyReportState, updateLatestDraftMetadata } from './workflowState/draftDiscovery.mjs'
+import { classifyReportState } from './workflowState/draftDiscovery.mjs'
 import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
 import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
-import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
+import { parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
 import { DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
@@ -18,14 +18,7 @@ import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmind/xmindExporter.mjs'
 import { validateRequestFulfillmentStatus } from './context/contextRequestFulfillmentContract.mjs'
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
-import { validateDraftCoveragePreservation } from './coveragePreservation/coveragePreservationContract.mjs'
-import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from './reviewContracts/executableStepsContract.mjs'
 import { lintGestureShorthand } from './reviewContracts/gestureShorthandLint.mjs'
-import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
-import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './layeringContracts/phase4bLayeringContract.mjs'
-import { validateRoundProgression, parseRoundFromDraftPath } from './reviewContracts/phase5aAcceptanceGateContract.mjs'
-import { validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
-import { loadDesignVocabulary } from './promptDrafting/designVocabulary.mjs'
 import { buildPhase1Agents } from './promptDrafting/phase1RequestBuilders.mjs'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
 import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from './promptDrafting/sourceFamilyPolicy.mjs'
@@ -53,6 +46,7 @@ import { buildDesignValidationContext, resolveFeatureClassification, buildCanoni
 import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
 import { toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
 import { postValidatePhase4c } from './postValidate/postValidatePhase4c.mjs'
+import { postValidatePhase4b } from './postValidate/postValidatePhase4b.mjs'
 import { loadAuditSidecar } from './postValidate/auditSidecarShapeCheck.mjs'
 import { extractReturnToPhase } from './postValidate/reviewDispositionParsing.mjs'
 import { postValidatePhase5a, logBypassEntries } from './postValidate/postValidatePhase5a.mjs'
@@ -879,49 +873,8 @@ export { isPhase3ResumeAfterDispatch }
 // surface — re-exported below (facade).
 export { applyPendingReviewNoticeAtBoundary }
 
-async function postValidatePhase4b(runDir, state) {
-  const featureId = state.task.feature_id
-  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase4b')
-  const draftPath = await resolveDraftPath(state.task, runDir, 'phase4b')
-  const [beforeContent, rawContent] = await Promise.all([
-    readRequiredText(beforePath),
-    readRequiredText(draftPath),
-  ])
-  const content = await applyPendingReviewNoticeAtBoundary(
-    draftPath,
-    await autoStripDeadFixtures(draftPath, rawContent, 'phase4b'),
-    state.task,
-    featureId,
-  )
-  const designVocab = await loadDesignVocabulary(runDir, featureId)
-  // Item 003 (RD-Q1): exhaustive mode defers the JST-present check from 4a to 4b — the
-  // compressed draft's titles are now final, so 4b is where a NEW JST must actually exist.
-  // Legacy path is unchanged (no presence check at 4b; 4a's check already ran).
-  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
-  const exhaustive = isExhaustiveMode(state.task)
-  const jstPresentCheck = exhaustive
-    ? [{ label: 'phase4b journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) }]
-    : []
-  await runValidations('phase4b', runDir, [
-    { label: 'phase4b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
-    { label: 'phase4b coverage preservation', result: validateDraftCoveragePreservation(beforeContent, content, { allowTopLayerChange: true }) },
-    { label: 'phase4b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, content) },
-    ...jstPresentCheck,
-    { label: 'phase4b category layering', result: validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)) },
-    { label: 'phase4b canonical layer completeness', result: validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)) },
-    { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
-    { label: 'phase4b executable steps', result: validateExecutableSteps(content, { designVocab }) },
-    { label: 'phase4b internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
-    { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
-    { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },
-    { label: 'phase4b pre-requisites', result: validatePreRequisitesPlan(content) },
-  ])
-  state.task.current_phase = 'phase_4b_top_category_draft'
-  updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
-  state.run.draft_generated_at = new Date().toISOString()
-  await saveState(state)
-  console.log('PHASE_4B_COMPLETE')
-}
+// Moved to postValidate/postValidatePhase4b.mjs (batch-8, postValidate domain
+// seam): postValidatePhase4b. Never exported.
 
 // Moved to postValidate/postValidatePhase5a.mjs (batch-8, postValidate domain
 // seam): logBypassEntries. Was part of this module's public export surface —
