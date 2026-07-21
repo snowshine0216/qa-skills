@@ -1,7 +1,6 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { detectScenarioTableColumnMismatch } from './journeySync.mjs';
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
-import { auditedRemovals } from './coveragePreservationAudit.mjs';
 import {
   normalizeContent,
   stripHtmlComments,
@@ -33,7 +32,6 @@ import {
 } from './qaPlanTextMatching.mjs';
 import {
   parseDraftScenarioEntries,
-  findScenarioBlockByTitle,
 } from './draftScenarioEntries.mjs';
 import { validateScenarioGranularity } from './scenarioGranularityContract.mjs';
 import {
@@ -48,15 +46,12 @@ import {
   validateJourneySynthesisTablePresent,
   validateJourneySynthesisTablePreservation,
 } from './journeySynthesisContract.mjs';
+import { overlapRatio } from './scenarioEquivalence.mjs';
 import {
-  overlapRatio,
-  areEquivalentScenarioTitles,
-  hasContradictoryTokens,
-  areEquivalentScenarioEntries,
-  isClarifiedBodyPreserved,
-  areRelatedScenarioEntries,
-  classifyAuditCurrentStatus,
-} from './scenarioEquivalence.mjs';
+  parseCoveragePreservationRows,
+  validateCoveragePreservationAudit,
+  validateDraftCoveragePreservation,
+} from './coveragePreservationContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -74,6 +69,7 @@ export {
   validateJourneySynthesisTablePreservation,
 };
 export { overlapRatio };
+export { validateCoveragePreservationAudit, validateDraftCoveragePreservation };
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -157,22 +153,6 @@ function extractCandidateIds(section) {
     .filter((line) => line.startsWith('- '))
     .map((line) => line.slice(2).split('|')[0]?.trim())
     .filter(Boolean);
-}
-
-function parseCoveragePreservationRows(content) {
-  return extractRowsForSection(content, '## Coverage Preservation Audit', 6).map((cells) => ({
-    renderedPlanPath: cells[0],
-    priorRoundStatus: cells[1],
-    currentRoundStatus: cells[2],
-    evidenceSource: cells[3],
-    disposition: String(cells[4] || '').toLowerCase(),
-    reason: cells[5],
-  }));
-}
-
-function hasScopeReductionJustification(text) {
-  return /(evidence|jira|confluence|source|user|confirmed|confirmation|unsupported|explicit|dependency|excluded|exclusion|proven)/i
-    .test(String(text || ''));
 }
 
 export function parseRoundFromDraftPath(path) {
@@ -635,191 +615,6 @@ export function validateContextCoverageAudit(content, requiredEntries = [], opti
       failures.push('Missing ## Deep Research Coverage Audit section.');
     }
   }
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
-
-/**
- * Pure: scan the `## Coverage Preservation Audit` section header for column shape.
- * Returns a list of failure strings (empty when the header is absent or matches the
- * expected shape — i.e. each canonical column appears at its expected index, with
- * synonyms accepted).
- *
- * The validator parses the audit by column position (see `parseCoveragePreservationRows`);
- * when the column order is wrong, downstream errors like "invalid disposition" surface
- * with no actionable hint. This header check fires a clear up-front diagnostic.
- *
- * Synonyms (case-insensitive, underscore/space/hyphen tolerant) are accepted so
- * older reviews that used shorthand column names still pass.
- *
- * Two distinct failure modes:
- *   1. The first pipe row has NO recognizable column name (likely a missing/header-less
- *      table). Emits a single "missing or unrecognized" failure and returns immediately.
- *   2. The header is recognizable but one or more canonical columns appear at the wrong
- *      index. Emits a per-column failure for each out-of-position column, since the
- *      column-position-aware downstream parser will read by index and produce misleading
- *      errors otherwise.
- */
-const COVERAGE_AUDIT_HEADER_SYNONYMS = [
-  ['rendered_plan_path', 'rendered_path', 'scenario', 'scenario_path', 'plan_path', 'path'],
-  ['prior_round_status', 'prior_status', 'previous_status', 'before_status'],
-  ['current_round_status', 'current_status', 'after_status', 'now_status', 'status'],
-  ['evidence_source', 'evidence', 'source', 'source_evidence', 'citation'],
-  ['disposition', 'verdict', 'action'],
-  ['reason', 'reasoning', 'rationale', 'notes', 'comment'],
-];
-
-function normalizeAuditHeaderCell(cell) {
-  return String(cell || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-}
-
-function findAuditHeaderColumn(normalized, expectedSynonyms) {
-  for (let index = 0; index < normalized.length; index += 1) {
-    if (expectedSynonyms.includes(normalized[index])) return index;
-  }
-  return -1;
-}
-
-function validateCoveragePreservationAuditHeader(reviewNotesContent) {
-  const failures = [];
-  const section = getSection(reviewNotesContent, '## Coverage Preservation Audit');
-  if (!section) return failures; // Section is optional in some contexts.
-  for (const rawLine of section.split('\n')) {
-    const trimmed = rawLine.trim();
-    if (!trimmed.startsWith('|')) continue;
-    const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells.every((c) => /^[-:]+$/.test(c))) continue; // separator row
-    const normalized = cells.map(normalizeAuditHeaderCell);
-    // Confirm at least one of the canonical synonyms is recognizable; if none,
-    // the row is probably a data row and there is no header at all.
-    const anyRecognizable = COVERAGE_AUDIT_HEADER_SYNONYMS.some(
-      (synonyms) => findAuditHeaderColumn(normalized, synonyms) !== -1,
-    );
-    if (!anyRecognizable) {
-      failures.push(
-        `Coverage Preservation Audit column header missing or unrecognized: expected \`| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |\` (or recognizable synonyms — see references/review-rubric-phase5a.md). First pipe row: \`| ${cells.join(' | ')} |\`.`,
-      );
-      return failures;
-    }
-    // For each canonical column, the column-position-aware validator will read by index.
-    // Emit a per-column failure when the column at that index doesn't match a synonym —
-    // out-of-position columns must be flagged because positional parsing depends on order.
-    for (let index = 0; index < COVERAGE_AUDIT_HEADER_SYNONYMS.length && index < normalized.length; index += 1) {
-      const synonyms = COVERAGE_AUDIT_HEADER_SYNONYMS[index];
-      if (!synonyms.includes(normalized[index])) {
-        failures.push(
-          `Coverage Preservation Audit column ${index + 1} should be \`${synonyms[0]}\` (or a synonym: ${synonyms.slice(1).join(', ') || '—'}), got \`${normalized[index] || '(empty)'}\`. The downstream validator parses by column position (see references/review-rubric-phase5a.md for the worked example).`,
-        );
-      }
-    }
-    return failures; // First pipe row IS the header; stop after checking it.
-  }
-  return failures;
-}
-
-export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent) {
-  const failures = validateCoveragePreservationAuditHeader(reviewNotesContent);
-  const beforeEntries = parseDraftScenarioEntries(beforeDraftContent);
-  const afterEntries = parseDraftScenarioEntries(afterDraftContent);
-  const auditRows = parseCoveragePreservationRows(reviewNotesContent);
-  const rowsByPath = new Map(auditRows.map((row) => [row.renderedPlanPath, row]));
-  const afterPaths = new Set(afterEntries.map((entry) => entry.path));
-  const afterByTitle = new Map(afterEntries.map((entry) => [entry.title, entry]));
-  const missingEntries = beforeEntries.filter((entry) => !afterPaths.has(entry.path));
-
-  if (missingEntries.length > 0 && auditRows.length === 0) {
-    failures.push('## Coverage Preservation Audit is required when a later round has fewer scenarios than the prior round.');
-  }
-
-  for (const row of auditRows) {
-    if (!row.renderedPlanPath || !row.priorRoundStatus || !row.currentRoundStatus || !row.evidenceSource || !row.reason) {
-      failures.push('Coverage Preservation Audit rows must include rendered path, prior status, current status, evidence source, disposition, and reason.');
-    }
-    if (!['pass', 'rewrite_required'].includes(row.disposition)) {
-      failures.push(`Coverage Preservation Audit row has invalid disposition: ${row.disposition || 'none'}`);
-    }
-  }
-
-  for (const beforeEntry of missingEntries) {
-
-    const auditRow = rowsByPath.get(beforeEntry.path);
-    if (!auditRow) {
-      failures.push(`Missing coverage audit row for prior-round scenario: ${beforeEntry.path}`);
-      continue;
-    }
-
-    const equivalentEntry = afterEntries.find((entry) => areEquivalentScenarioEntries(beforeEntry, entry));
-    const movedEntry = afterByTitle.get(beforeEntry.title);
-    const relatedEntries = afterEntries.filter((entry) => areRelatedScenarioEntries(beforeEntry, entry, { allowTopLayerChange: true }));
-    const statusClass = classifyAuditCurrentStatus(auditRow.currentRoundStatus);
-    // A `clarified` (retitled) scenario preserves coverage when its steps survive under a new
-    // title, even if the retitle drops title-token overlap below the equivalence gate.
-    const clarifiedBodyPreserved = statusClass === 'clarified'
-      && afterEntries.some((entry) => isClarifiedBodyPreserved(beforeEntry, entry));
-    const movedToOutOfScope = movedEntry?.topLayer === 'Out of Scope / Assumptions'
-      || equivalentEntry?.topLayer === 'Out of Scope / Assumptions'
-      || statusClass === 'out_of_scope';
-
-    if ((statusClass === 'preserved' || statusClass === 'clarified') && !equivalentEntry && !clarifiedBodyPreserved) {
-      failures.push(`Coverage Preservation Audit row claims ${statusClass} but the rewritten draft does not preserve the scenario: ${beforeEntry.path}`);
-      continue;
-    }
-
-    if (statusClass === 'split' && relatedEntries.length < 2) {
-      failures.push(`Coverage Preservation Audit row claims split but the rewritten draft does not split the scenario into multiple preserved children: ${beforeEntry.path}`);
-      continue;
-    }
-
-    if ((statusClass === 'removed' || statusClass === 'deferred' || statusClass === 'out_of_scope')
-      && equivalentEntry && auditRow.disposition === 'pass') {
-      failures.push(`Coverage Preservation Audit row claims ${statusClass} but an equivalent scenario is still present in the rewritten draft: ${beforeEntry.path}`);
-      continue;
-    }
-
-    if ((statusClass === 'removed' || statusClass === 'deferred' || movedToOutOfScope)
-      && !hasScopeReductionJustification(`${auditRow.evidenceSource} ${auditRow.reason}`)) {
-      failures.push(
-        `Removed, deferred, or Out of Scope treatment requires source evidence or explicit user direction: ${beforeEntry.path}`
-      );
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
-
-export function validateDraftCoveragePreservation(beforeDraftContent, afterDraftContent, options = {}) {
-  const failures = [];
-  const beforeEntries = parseDraftScenarioEntries(beforeDraftContent);
-  const afterEntries = parseDraftScenarioEntries(afterDraftContent);
-  const afterPaths = new Set(afterEntries.map((entry) => entry.path));
-  const afterByTitle = new Map(afterEntries.map((entry) => [entry.title, entry]));
-  const allowTopLayerChange = Boolean(options.allowTopLayerChange);
-  const audited = auditedRemovals(options.auditSidecar);
-
-  for (const beforeEntry of beforeEntries) {
-    if (afterPaths.has(beforeEntry.path)) continue;
-    const clarifiedEntry = afterEntries.find((entry) => {
-      if (allowTopLayerChange) {
-        return areRelatedScenarioEntries(beforeEntry, entry, { allowTopLayerChange: true })
-          && areEquivalentScenarioTitles(beforeEntry.title, entry.title);
-      }
-      return areEquivalentScenarioEntries(beforeEntry, entry);
-    });
-    if (clarifiedEntry) continue;
-    const movedEntry = afterByTitle.get(beforeEntry.title);
-    const relatedOutOfScopeEntry = afterEntries.find((entry) => {
-      return entry.topLayer === 'Out of Scope / Assumptions'
-        && areRelatedScenarioEntries(beforeEntry, entry, { allowTopLayerChange: true });
-    });
-    const movedBlock = relatedOutOfScopeEntry ? relatedOutOfScopeEntry.block : (movedEntry ? findScenarioBlockByTitle(afterDraftContent, movedEntry.title) : '');
-    const justifiedOutOfScope = (movedEntry?.topLayer === 'Out of Scope / Assumptions'
-      || relatedOutOfScopeEntry?.topLayer === 'Out of Scope / Assumptions')
-      && hasScopeReductionJustification(movedBlock);
-    if (audited.has(beforeEntry.title)) continue;
-    if (!justifiedOutOfScope) {
-      failures.push(`silent coverage regression detected for prior reviewed scenario: ${beforeEntry.path}`);
-    }
-  }
-
   return { ok: failures.length === 0, failures, warnings: [] };
 }
 
