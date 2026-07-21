@@ -37,6 +37,12 @@ const SOURCES = {
   // it must stay named here or this guard stops watching the site it exists
   // to police (mutation-proved: see fragile-guards.md).
   'prepareCapabilityEvidence.mjs': readFileSync(join(LIB, 'capability', 'prepareCapabilityEvidence.mjs'), 'utf8'),
+  // batch-7 moved the SAME class of comment out of refine.mjs's
+  // prepareRefineCapabilityEvidence and into this leaf (the refine-leg twin
+  // of prepareCapabilityEvidence.mjs above) — it must stay named here for the
+  // same reason (mutation-proved: see fragile-guards.md, "Recommendation for
+  // batch 7").
+  'refine/prepareRefineCapabilityEvidence.mjs': readFileSync(join(LIB, 'refine', 'prepareRefineCapabilityEvidence.mjs'), 'utf8'),
 }
 
 // A comment line that describes the lane in the PRESENT TENSE. A line that
