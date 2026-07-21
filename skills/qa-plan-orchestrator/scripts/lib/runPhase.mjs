@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeJson } from '../../../../lib/json-io.mjs'
-import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath, seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
+import { resolvePreviousDraftPath, seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { classifyReportState } from './workflowState/draftDiscovery.mjs'
-import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
+import { isActiveStatus, isPhasePast } from './workflowState/phaseOrder.mjs'
 import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
 import { DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
@@ -19,7 +18,7 @@ import { validateRequestFulfillmentStatus } from './context/contextRequestFulfil
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhaseSpawnOutputFiles } from './promptDrafting/phasePaths.mjs'
-import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
+import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
 import { isKnowledgePromoteEnabled } from './knowledge/knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './eval/evalFixtures.mjs'
@@ -32,7 +31,6 @@ import {
   archiveFailedRoundOutputs,
   writeRoundFeedbackArtifact,
 } from './postValidate/validationRunner.mjs'
-import { readRequiredText } from './postValidate/requiredTextReader.mjs'
 import { runPostValidation } from './postValidate/runPostValidation.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
@@ -65,15 +63,12 @@ import {
   isExhaustiveMode,
   draftingModeContradictsEnv,
 } from './promptDrafting/exhaustiveDraftEnv.mjs'
-import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
-import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
-import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
-import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawn/spawnRoundFeedback.mjs'
 import { applyEvalFixtureIssueFilter } from './spawn/evalFixtureIssueFilter.mjs'
 import { backfillAndRetrieveSiblings } from './spawn/siblingBackfill.mjs'
 import { emitGestureLintArtifact } from './spawn/gestureLintArtifact.mjs'
 import { spawnPhase1Agents } from './spawn/spawnPhase1.mjs'
 import { spawnPhase4aShards } from './spawn/spawnPhase4a.mjs'
+import { spawnPhase4cAgents } from './spawn/spawnPhase4c.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -469,100 +464,16 @@ export { backfillAndRetrieveSiblings }
 
 // Moved to spawn/spawnRoundFeedback.mjs (batch-8, spawn/CLI domain seam):
 // loadSpawnRoundFeedback, prependSpawnRoundFeedback. Neither was exported;
-// imported above only where still called from this file.
+// this file's own two call sites (inside spawnPhase4aShards/spawnPhase4cAgents)
+// moved with those functions, so spawn/spawnPhase4a.mjs and
+// spawn/spawnPhase4c.mjs now import them directly from their physical home.
 
-// Item 003 (C-lane): phase-4c compress. Forms same-behavior candidate groups mechanically,
-// persists their ids into task (RD-Q3), dispatches one qa-compress agent per multi-member group
-// (single-member groups inert), and on --resume applies the dispositions with applyCompressGroups.
-// Routes through runSpawnPhase so the attempt/cached-resume guard is exactly phase-1's.
-async function spawnPhase4cAgents(featureId, runDir, state) {
-  const candidatePath = await resolveDraftPath(state.task, runDir, 'phase4a')
-  const candidateDraft = await readRequiredText(candidatePath)
-  const round = getNextPhaseRound(state.task, 'phase4c')
-
-  // Form groups once and persist their ids (idempotent across resume — the candidate draft
-  // is stable within a round).
-  const scenarios = parseDraftScenarioEntries(candidateDraft)
-  const groups = groupDuplicateCandidates(findDuplicateCandidates(scenarios, COMPRESS_GROUP_THRESHOLD))
-  const compressGroups = groups.map((members, i) => ({ gid: `g${i}`, members }))
-  state.task.compress_groups = compressGroups.map((g) => ({ gid: g.gid, members: g.members }))
-  await saveState(state)
-
-  if (compressGroups.length === 0) {
-    // No multi-member groups: nothing to compress. The 4c draft is the candidate draft verbatim.
-    await writeCompress4cDraft(runDir, round, candidateDraft)
-    await writeCompress4cAudit(runDir, featureId, round, { round: 'phase4c', removed: [] })
-    return
-  }
-
-  // Item 003 fix round 3 (finding 2): thread the round-feedback artifact into every
-  // compress-group prompt (see loadSpawnRoundFeedback) — a re-dispatched qa-compress agent
-  // must see the prior round's failure, not retry blind toward the attempts ceiling.
-  const compressRoundFeedback = await loadSpawnRoundFeedback(runDir, 'phase4c')
-  const agents = compressGroups.map((g) => ({
-    agentId: `phase4c-${g.gid}`,
-    agentName: 'qa-compress',
-    prompt: prependSpawnRoundFeedback(buildCompressGroupPrompt({ featureId, runDir, group: g, round, candidateDraft }), compressRoundFeedback),
-    outputFile: join(runDir, `compress_group_${g.gid}_r${round}.json`),
-  }))
-  const results = await runSourceFamilyAgents(agents)   // throws on first dispatch; precomputed on resume
-
-  const dispositions = results.map((r, i) => {
-    // Item 003 fix round 1 (finding 3): parse via parseCompressDispositionResult so an
-    // agent failure or a malformed-JSON output always surfaces r.agentId/r.error, never a
-    // bare JSON.parse SyntaxError with no way to tell which qa-compress agent produced it.
-    const parsed = parseCompressDispositionResult(r)
-    if (!parsed.ok) throw new Error(parsed.error)
-    const shape = validateCompressDispositionShape(parsed.json)
-    if (!shape.ok) throw new Error(`PHASE_4C_INVALID_DISPOSITION (${r.agentId}): ${shape.errors.join('; ')}`)
-    // Item 003 fix round 1 (finding 8): survivor_title/merged_titles must be actual members of
-    // THIS group — an agent naming a title from a different group must fail loud here, not
-    // silently target the wrong scenario block (or throw an unrelated ambiguous-title error
-    // deep inside applyCompressGroups).
-    const membership = validateCompressDispositionMembership(parsed.json, compressGroups[i])
-    if (!membership.ok) throw new Error(`PHASE_4C_INVALID_DISPOSITION (${r.agentId}): ${membership.errors.join('; ')}`)
-    return parsed.json
-  })
-
-  const { plan, auditSidecar } = applyCompressGroups(candidateDraft, dispositions)
-  await writeCompress4cDraft(runDir, round, plan)
-  await writeCompress4cAudit(runDir, featureId, round, auditSidecar)
-}
-
-async function writeCompress4cDraft(runDir, round, plan) {
-  await mkdir(join(runDir, 'drafts'), { recursive: true })
-  await writeFile(join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`), plan, 'utf8')
-}
-
-async function writeCompress4cAudit(runDir, featureId, round, auditSidecar) {
-  await mkdir(join(runDir, 'context'), { recursive: true })
-  await writeJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), auditSidecar)
-}
-
-// Pure-ish: the qa-compress task prompt for ONE group. Names a non-empty per-group output_file
-// and forbids sub-spawning (the two spawn-bridge invariants).
-function buildCompressGroupPrompt({ featureId, runDir, group, round, candidateDraft }) {
-  const blocks = group.members.map((title) => findAndRenderBlock(candidateDraft, title)).join('\n\n')
-  const outputFile = join(runDir, `compress_group_${group.gid}_r${round}.json`)
-  return `Compress ONE candidate group for ${featureId}. Group id: ${group.gid}.
-
-Candidate scenario blocks in this group (verbatim from ${runDir}/drafts/qa_plan_phase4a_r${round}.md):
-
-${blocks}
-
-Read ${runDir}/coverage_spine.json \`dimensions[]\` for the iterated dimension context.
-
-Decide per the steps-identical merge licence (steps + expected results identical modulo the iterated value → \`merge\`; divergent expected results → \`keep-separate\`). Write ONE JSON group disposition (the schema is in your role definition) to: ${outputFile}
-
-Do NOT spawn or dispatch any subagents.`
-}
-
-// Pure: render a scenario block (title + its indented body) by exact title, for the group prompt.
-function findAndRenderBlock(draft, title) {
-  const entries = parseDraftScenarioEntries(draft)
-  const hit = entries.find((e) => e.title === title.replace(/^<P\d+>\s*/i, '').trim() || e.block.includes(title))
-  return hit ? hit.block : `(block for "${title}" not found)`
-}
+// Moved to spawn/spawnPhase4c.mjs (batch-8, spawn/CLI domain seam):
+// spawnPhase4cAgents (split into formPhase4cCompressGroups +
+// dispatchAndApplyPhase4cGroups to clear the 50-line function limit),
+// writeCompress4cDraft, writeCompress4cAudit, buildCompressGroupPrompt,
+// findAndRenderBlock. None was exported; imported above only where still
+// called from this file (runSpawnPhase).
 
 // Moved to postValidate/runPostValidation.mjs (batch-8, postValidate domain
 // seam): runPostValidation. Never exported.
