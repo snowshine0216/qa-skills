@@ -2,7 +2,7 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeJsonAtomic, fileExists, writeJson } from '../../../../lib/json-io.mjs'
+import { writeJsonAtomic, writeJson } from '../../../../lib/json-io.mjs'
 import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath, seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
@@ -10,7 +10,6 @@ import { classifyReportState } from './workflowState/draftDiscovery.mjs'
 import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
 import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
-import { normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
 import { DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
@@ -18,9 +17,7 @@ import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmind/xmindExporter.mjs'
 import { validateRequestFulfillmentStatus } from './context/contextRequestFulfillmentContract.mjs'
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
-import { buildPhase1Agents } from './promptDrafting/phase1RequestBuilders.mjs'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
-import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from './promptDrafting/sourceFamilyPolicy.mjs'
 import { resolvePhaseSpawnOutputFiles } from './promptDrafting/phasePaths.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
@@ -75,9 +72,10 @@ import { groupDuplicateCandidates, applyCompressGroups, validateCompressDisposit
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawn/spawnRoundFeedback.mjs'
-import { applyEvalFixtureIssueFilter, rewritePhase1JiraRelatedIssuesArtifact } from './spawn/evalFixtureIssueFilter.mjs'
+import { applyEvalFixtureIssueFilter } from './spawn/evalFixtureIssueFilter.mjs'
 import { backfillAndRetrieveSiblings } from './spawn/siblingBackfill.mjs'
 import { emitGestureLintArtifact } from './spawn/gestureLintArtifact.mjs'
+import { spawnPhase1Agents } from './spawn/spawnPhase1.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -252,7 +250,8 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
 // isExcludedIssueTableRow, applyEvalFixtureIssueFilter, rewritePhase1JiraRelatedIssuesArtifact.
 // applyEvalFixtureIssueFilter was part of this module's public export surface —
 // re-exported below (facade). rewritePhase1JiraRelatedIssuesArtifact was never
-// exported; imported above only where still called from this file.
+// exported; its only caller (spawnPhase1Agents) moved to spawn/spawnPhase1.mjs,
+// which imports it directly from its physical home.
 export { applyEvalFixtureIssueFilter }
 
 // Moved to phase0/confluenceUrlSeed.mjs (batch-8). Was part of this module's public
@@ -459,67 +458,10 @@ export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}
 // this file (spawnPhase1Agents).
 export { backfillAndRetrieveSiblings }
 
-async function spawnPhase1Agents(featureId, runDir, state) {
-  const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
-  const results = await runSourceFamilyAgents(agents)
-
-  // Record spawn history for post-validation checks
-  const requestedSources = normalizeRequestedSourceFamilies(state.task.requested_source_families)
-  const existingHistory = Array.isArray(state.run.spawn_history) ? [...state.run.spawn_history] : []
-  const keepHistory = existingHistory.filter((entry) => {
-    const family = normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily])
-    return family.length === 0 || !requestedSources.includes(family[0])
-  })
-  const spawnHistory = [...keepHistory]
-
-  for (const sourceFamily of requestedSources) {
-    const result = results.find((r) => r.agentId === sourceFamily)
-    spawnHistory.push({
-      source_family: sourceFamily,
-      approved_skill: getApprovedSkillForFamily(sourceFamily),
-      artifact_paths: getSourceFamilyArtifactPaths(sourceFamily, featureId),
-      status: result?.status ?? 'completed',
-      disallowed_tools: getDisallowedToolsForFamily(sourceFamily),
-    })
-  }
-
-  // Reload state (agents may have written task/run via other processes in future)
-  const freshState = await loadState(featureId, runDir)
-  freshState.run.spawn_history = spawnHistory
-  await rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir)
-
-  // Sibling-plan lane (spec §3/§4) — metadata backfill + deterministic
-  // sibling-plan retrieval into context/sibling_plans_<KEY>/. Best-effort:
-  // any failure here must not fail phase 1 (runSiblingRetrieval itself never
-  // throws, but the task.json backfill write is still wrapped defensively).
-  // Skipped in eval.
-  if (!process.env.EVAL_FIXTURES_DIR) {
-    try {
-      const { updatedTask, manifest } = await backfillAndRetrieveSiblings(featureId, runDir, freshState, process.env)
-      freshState.task = updatedTask
-      console.log(`PHASE_1_SIBLING_PLANS: ${manifest.outcome} (count ${manifest.count})`)
-    } catch (err) {
-      console.warn(`[phase1] sibling-plan fetch skipped: ${err?.message || err}`)
-    }
-  }
-
-  // Warn (non-blocking) when expected artifacts were not written by phase1 agents
-  const missingArtifacts = []
-  for (const sourceFamily of requestedSources) {
-    const expectedPaths = getSourceFamilyArtifactPaths(sourceFamily, featureId).map((p) => join(runDir, p))
-    for (const p of expectedPaths) {
-      if (!(await fileExists(p))) missingArtifacts.push(p)
-    }
-  }
-  if (missingArtifacts.length > 0) {
-    console.log(
-      `PHASE_1_ARTIFACT_WARNING: expected artifacts not found:\n${missingArtifacts.map((p) => `  - ${p}`).join('\n')}\nQA plan coverage will be reduced. Fix source authentication or check agent logs.`
-    )
-    freshState.run.missing_phase1_artifacts = missingArtifacts
-  }
-
-  await saveState(freshState)
-}
+// Moved to spawn/spawnPhase1.mjs (batch-8, spawn/CLI domain seam):
+// spawnPhase1Agents (split into buildPhase1SpawnHistory + finalizePhase1State
+// to clear the 50-line function limit). Never exported; imported above only
+// where still called from this file (runSpawnPhase).
 
 // Item 003 (E-lane): exhaustive-4a sharded dispatch + mechanical assembly. Mirrors
 // spawnPhase1Agents' fan-out: one drafting agent per ledger section (phase4a_shards persisted
