@@ -96,7 +96,11 @@ describe('runRefine — capability discovery halt must propagate on the refine l
     const result = run(runDir, { KNOWLEDGE_DIR: knowledgeDir, FQPO_PARITY_MAP_DIR: parityMapDir })
     const output = `${result.stdout}${result.stderr}`
 
-    expect(result.status, `expected a non-zero exit; got ${result.status}\n${output}`).not.toBe(0)
+    // WS0-4a: tightened from `.not.toBe(0)` — CapabilityDiscoveryHalt carries no
+    // `.code`, so refine.mjs's main guard (`Number.isFinite(error.code) ? error.code : 1`)
+    // always yields exactly 1. Measured via direct subprocess replay of this exact
+    // fixture (WS0-4a).
+    expect(result.status, `expected exit 1; got ${result.status}\n${output}`).toBe(1)
     expect(output).toMatch(/HALT_CAPABILITY_DISCOVERY_PROPOSED/)
     // THE bug: today this never appears (the halt is caught and demoted), and
     // the run instead falls through to REFINE_SPINE_INVALID / exit 6 telling

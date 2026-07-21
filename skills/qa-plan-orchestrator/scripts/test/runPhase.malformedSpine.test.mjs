@@ -136,7 +136,11 @@ describe('phase 3 malformed coverage_spine.json (Task 4.6 review fix)', () => {
 
     const result = runPhase3(runDir, featureId)
 
-    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).not.toBe(0)
+    // WS0-4a: tightened from `.not.toBe(0)` — PHASE_3_MALFORMED_SPINE is a plain
+    // `Error` (no `.code` set), so runPhaseCli's generic translation
+    // (`Number.isFinite(error.code) ? error.code : 1`) always yields exactly 1.
+    // Measured via direct subprocess replay of this exact fixture (WS0-4a).
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(1)
     expect(result.stderr.toString()).toContain('PHASE_3_MALFORMED_SPINE')
     expect(result.stderr.toString()).toContain(join(runDir, 'coverage_spine.json'))
 
@@ -152,7 +156,9 @@ describe('phase 3 malformed coverage_spine.json (Task 4.6 review fix)', () => {
 
     const result = runPhase3(runDir, featureId)
 
-    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).not.toBe(0)
+    // WS0-4a: tightened from `.not.toBe(0)` — see the sibling test above for why
+    // this plain `Error` always maps to exactly 1.
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(1)
     expect(result.stderr.toString()).toContain('PHASE_3_MALFORMED_SPINE')
 
     // No half-seeded state: the ledger must not be written at all off a
