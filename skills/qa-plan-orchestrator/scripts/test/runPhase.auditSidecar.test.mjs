@@ -25,6 +25,14 @@ const RUN_PHASE_SOURCE = readFileSync(
   'utf8',
 )
 
+// buildSpineValidationChecks's definition moved to spine/coverageLedgerMapping.mjs
+// (batch-8, postValidate domain seam) — runPhase.mjs re-exports it (facade) and
+// keeps calling it from postValidatePhase6's still-resident call site.
+const SPINE_MAPPING_SOURCE = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'spine', 'coverageLedgerMapping.mjs'),
+  'utf8',
+)
+
 describe('loadAuditSidecar', () => {
   it('returns {} when the sidecar file is absent (backward compatible)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'audit-sidecar-'))
@@ -342,7 +350,9 @@ describe('phase6 spine validation checks are a zero-or-two guarded helper (Task 
   })
 
   it('source pin: postValidatePhase6 is wired through buildSpineValidationChecks, not an inline ternary spread', () => {
-    expect(RUN_PHASE_SOURCE).toMatch(/function buildSpineValidationChecks\(/)
+    // Definition physically lives in spine/coverageLedgerMapping.mjs (batch-8);
+    // the call site remains in postValidatePhase6, still resident in runPhase.mjs.
+    expect(SPINE_MAPPING_SOURCE).toMatch(/export function buildSpineValidationChecks\(/)
     expect(RUN_PHASE_SOURCE).toMatch(/\.\.\.buildSpineValidationChecks\(spine, parsedScenarios, spineMappingTable, advisoryCtx6\)/)
   })
 })
