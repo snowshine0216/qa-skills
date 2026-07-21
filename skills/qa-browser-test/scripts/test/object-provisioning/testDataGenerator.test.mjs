@@ -9,7 +9,7 @@ import {
   writeTestDataFile,
   generateStandaloneFiles,
   copyExistingFiles,
-} from '../lib/testDataGenerator.mjs'
+} from '../../lib/object-provisioning/testDataGenerator.mjs'
 
 describe('testDataGenerator', () => {
   let tempDir

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pickEnvUrl, resolveInventoryMatches } from '../lib/inventoryQuery.mjs'
-import { recordVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
+import { pickEnvUrl, resolveInventoryMatches } from '../../lib/object-provisioning/inventoryQuery.mjs'
+import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 
 const envWith = (role, url) => ({ envs: { [role]: { urls: { default: url } } } })
 

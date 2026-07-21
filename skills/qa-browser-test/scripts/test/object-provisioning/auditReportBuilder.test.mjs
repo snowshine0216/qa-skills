@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildAuditReport } from '../lib/auditReportBuilder.mjs'
+import { buildAuditReport } from '../../lib/object-provisioning/auditReportBuilder.mjs'
 
 const SEED = {
   strategy_objects: [

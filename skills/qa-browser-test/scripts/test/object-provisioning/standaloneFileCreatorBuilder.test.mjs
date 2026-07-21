@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildStandaloneFileCreatorPrompt, buildStandaloneFileCreatorRequest } from '../lib/standaloneFileCreatorBuilder.mjs'
+import { buildStandaloneFileCreatorPrompt, buildStandaloneFileCreatorRequest } from '../../lib/object-provisioning/standaloneFileCreatorBuilder.mjs'
 
 const CSV_FILE_ENTRY = {
   name: 'test_prompt_3col.csv',

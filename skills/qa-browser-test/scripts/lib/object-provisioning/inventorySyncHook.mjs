@@ -2,10 +2,10 @@
 // NON-FATAL — never throws; a missing/disabled inventory never blocks a run.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { envIdFromUrl } from '../../../../lib/env-id.mjs'
-import { recordVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
-import { resultToInventoryObject } from '../../../strategy-object-inventory/scripts/lib/resultToInventory.mjs'
-import { featureTagsFromFolder } from '../../../strategy-object-inventory/scripts/lib/scanParser.mjs'
+import { envIdFromUrl } from '../../../../../lib/env-id.mjs'
+import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
+import { resultToInventoryObject } from '../../../../strategy-object-inventory/scripts/lib/resultToInventory.mjs'
+import { featureTagsFromFolder } from '../../../../strategy-object-inventory/scripts/lib/scanParser.mjs'
 
 async function readManifestContext(runDir, objectName) {
   try {

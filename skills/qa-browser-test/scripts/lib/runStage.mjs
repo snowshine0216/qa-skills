@@ -29,12 +29,12 @@ import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
-import { buildDepClassifierPrompt, buildDepClassifierManifest } from './depClassifierBuilder.mjs'
+import { buildDepClassifierPrompt, buildDepClassifierManifest } from './object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
 // top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
-import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
-import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
+import { buildStandaloneFileCreatorRequest } from './object-provisioning/standaloneFileCreatorBuilder.mjs'
+import { buildObjectCreatorRequest } from './object-provisioning/objectCreatorBuilder.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from './scenarioRunner.mjs'
 import { assertRequiredEnv } from './manifestPreflight.mjs'
 import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './phase2Wiring.mjs'
@@ -54,9 +54,9 @@ import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAr
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
-import { normalizeSeed } from './seedNormalizer.mjs'
-import { buildAuditReport } from './auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff } from './objectsManifest.mjs'
+import { normalizeSeed } from './object-provisioning/seedNormalizer.mjs'
+import { buildAuditReport } from './object-provisioning/auditReportBuilder.mjs'
+import { incompleteObjectsAtHandoff } from './object-provisioning/objectsManifest.mjs'
 import { resolveScenarioStatus } from './scenarioStatus.mjs'
 import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
@@ -203,7 +203,7 @@ export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir,
   // classifier marks them created:true instead of re-creating them. Degrades to [] on any failure.
   // repoRoot is injectable for tests; production callers omit it -> resolved from git.
   // Lazy import: only the Stage-2 path needs the strategy-object-inventory + lib/ deps.
-  const { resolveInventoryMatches } = await import('./inventoryQuery.mjs')
+  const { resolveInventoryMatches } = await import('./object-provisioning/inventoryQuery.mjs')
   const inventoryMatches = await resolveInventoryMatches({ issueKey, planText: qaPlanText, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
   return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir, inventoryMatches }, envInfo, seed)
 }
@@ -1361,7 +1361,7 @@ export async function runObjectCreation(state, opts) {
         return { ...state, task: t, run: r }
       }
 
-      const { buildPageBuilderRequest } = await import('./objectCreatorBuilder.mjs')
+      const { buildPageBuilderRequest } = await import('./object-provisioning/objectCreatorBuilder.mjs')
       const requests = pendingUnits.map((u, i) => buildPageBuilderRequest(u, model, opts.runDir, i, { strategyTestRunDir, headless }))
       const manifest = {
         orchestrator_preamble: buildPreamble({ runDir: strategyTestRunDir }),

@@ -11,9 +11,9 @@
 //
 // Best-effort and NON-FATAL: a missing env URL, a missing/disabled inventory, or any query error
 // degrades to [] and never breaks Stage 2.
-import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
-import { envIdFromUrl } from '../../../../lib/env-id.mjs'
-import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
+import { queryVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
+import { envIdFromUrl } from '../../../../../lib/env-id.mjs'
+import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../../lib/inventoryMatchPlan.mjs'
 
 const URL_ROLE_ORDER = ['bi_web', 'library', 'webstation']
 

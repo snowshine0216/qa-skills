@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../lib/depClassifierBuilder.mjs'
+import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../../lib/object-provisioning/depClassifierBuilder.mjs'
 
 const QA_PLAN_TEXT = `# BCED-4945 Feature QA Plan
 - EndToEnd

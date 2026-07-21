@@ -1,10 +1,10 @@
 import { join } from 'node:path'
-import { buildPreamble } from './strategyTestPreamble.mjs'
-import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from './unitContainer.mjs'
-import { screenshotBlock } from './unitPromptBlocks.mjs'
-import { deriveSessionName } from './sessionName.mjs'
-import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
-import { ERROR_CODES } from './defect-detection/errorCodes.mjs'
+import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unitContainer.mjs'
+import { screenshotBlock } from '../unitPromptBlocks.mjs'
+import { deriveSessionName } from '../sessionName.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../sessionBootstrap.mjs'
+import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir, headless = true } = opts

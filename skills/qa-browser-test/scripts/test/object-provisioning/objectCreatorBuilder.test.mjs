@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildObjectCreatorPrompt, buildObjectCreatorRequest } from '../lib/objectCreatorBuilder.mjs'
+import { buildObjectCreatorPrompt, buildObjectCreatorRequest } from '../../lib/object-provisioning/objectCreatorBuilder.mjs'
 
 const obj = {
   name: 'QA-Foo-Dashboard',
@@ -102,11 +102,11 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join as pjoin } from 'node:path'
-import { buildPageBuilderRequest } from '../lib/objectCreatorBuilder.mjs'
-import { parseMatrix, pageBuildUnits } from '../lib/subObjectV1.mjs'
+import { buildPageBuilderRequest } from '../../lib/object-provisioning/objectCreatorBuilder.mjs'
+import { parseMatrix, pageBuildUnits } from '../../lib/subObjectV1.mjs'
 
 const HERE_OCB = dirname(fileURLToPath(import.meta.url))
-const matrixModel = () => parseMatrix(JSON.parse(readFileSync(pjoin(HERE_OCB, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))
+const matrixModel = () => parseMatrix(JSON.parse(readFileSync(pjoin(HERE_OCB, '..', 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))
 
 describe('buildPageBuilderRequest (matrix per-page build)', () => {
   it('targets qa-object-creator, page container dir, and lists objects in build order', () => {

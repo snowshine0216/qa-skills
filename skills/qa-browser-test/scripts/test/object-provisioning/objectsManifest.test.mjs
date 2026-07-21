@@ -6,8 +6,8 @@ import {
   readObjectsManifest, writeObjectsManifest,
   updateEntryStatus, summarizeStatus, isValidStatus,
   STATUSES, incompleteObjectsAtHandoff,
-} from '../lib/objectsManifest.mjs'
-import { isSubObjectV1 } from '../lib/subObjectV1.mjs'
+} from '../../lib/object-provisioning/objectsManifest.mjs'
+import { isSubObjectV1 } from '../../lib/subObjectV1.mjs'
 
 describe('objectsManifest', () => {
   let runDir

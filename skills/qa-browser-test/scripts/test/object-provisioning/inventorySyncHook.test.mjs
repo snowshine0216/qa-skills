@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { maybeRecordToInventory } from '../lib/inventorySyncHook.mjs'
-import { readInventory } from '../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
-import { emptyInventory } from '../../../strategy-object-inventory/scripts/lib/inventoryStore.mjs'
+import { maybeRecordToInventory } from '../../lib/object-provisioning/inventorySyncHook.mjs'
+import { readInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
+import { emptyInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryStore.mjs'
 
 let repoRoot, runDir
 beforeEach(() => {
