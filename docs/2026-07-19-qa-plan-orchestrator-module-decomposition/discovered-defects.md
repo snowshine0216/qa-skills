@@ -14,8 +14,8 @@ Each entry needs its own TDD change after the affected extraction is stable.
 finding 4) after confirming the directory-symlink shape and tracing the `run.sh` mechanism below.
 **Severity: MEDIUM-HIGH**, not low — see "Why this is more serious than first recorded" below.
 **Affects:** every entrypoint using this guard shape — confirmed on
-`skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs:371` and
-`skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs:2933`, via BOTH a file symlink and a
+`skills/qa-plan-orchestrator/scripts/lib/fixtureGeneration/generateFixture.mjs:371` and
+`skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs:2898`, via BOTH a file symlink and a
 directory symlink (see repros below)
 
 `path.resolve()` is pure string manipulation and never dereferences symlinks, while Node's ES module
@@ -26,7 +26,7 @@ below the guard runs, and the process exits **0 with zero stdout and zero stderr
 File-symlink repro:
 
 ```
-$ ln -sf /abs/path/to/skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs /tmp/link.mjs
+$ ln -sf /abs/path/to/skills/qa-plan-orchestrator/scripts/lib/fixtureGeneration/generateFixture.mjs /tmp/link.mjs
 $ node /tmp/link.mjs --help
 (no output)
 $ echo $?
@@ -82,7 +82,7 @@ styles during decomposition must preserve today's behavior exactly and must not 
 fixing this. **Left unfixed** — this entry is a record, not a change request; do not act on it as
 part of the structural decomposition.
 
-**Pinned by:** `scripts/test/cliMatrix.generateFixture.test.mjs` (both the file-symlink and the
+**Pinned by:** `scripts/test/fixtureGeneration/cliMatrix.generateFixture.test.mjs` (both the file-symlink and the
 directory-symlink silent-no-op behaviors are characterized, so a fix will correctly turn those tests
 red and force a deliberate update).
 
@@ -92,7 +92,7 @@ red and force a deliberate update).
 
 **Found:** WS0-4b, 2026-07-21
 **Severity:** informational — corrects a wrong assumption, not a malfunction
-**Affects:** `skills/qa-plan-orchestrator/scripts/lib/costTrackerHook.mjs` (`aggregate` subcommand)
+**Affects:** `skills/qa-plan-orchestrator/scripts/lib/cost/costTrackerHook.mjs` (`aggregate` subcommand)
 
 `aggregate` against a merely **nonexistent** run dir creates it and emits no warning at all. The
 `[cost-tracker] non-fatal warning: ...` line fires only for a path that genuinely cannot be
@@ -102,7 +102,7 @@ This matters for the refactor because "warns on a nonexistent run dir" is a plau
 behavior to try to preserve, and it does not exist. Preserve what the code does, not what the name
 suggests.
 
-**Pinned by:** `scripts/test/cliMatrix.costTrackerHook.test.mjs`, which characterizes both the
+**Pinned by:** `scripts/test/cost/cliMatrix.costTrackerHook.test.mjs`, which characterizes both the
 auto-create-silently path and the ENOTDIR-warns path.
 
 ---
@@ -111,7 +111,7 @@ auto-create-silently path and the ENOTDIR-warns path.
 
 **Found:** WS0-4a, 2026-07-21
 **Severity:** dead code
-**Affects:** `skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs:155`
+**Affects:** `skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs:156`
 
 The only error source that could produce `PHASE_4_5_TRANSFORM_FAILED` re-runs the exact same pure
 validation already performed one line above with identical inputs, so by the time control reaches the

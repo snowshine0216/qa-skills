@@ -1,8 +1,9 @@
 # Module decomposition — progress record
 
-**Branch:** `claude/orchestrator-decomposition-plan-3b36a5`
+**Merged:** batches 1–4 + Workstream 0 landed on `main` as `edc32a86`
+([PR #380](https://github.com/xuyin_mstr/qa-skills/pull/380), released **v0.15.42.0**).
+**Current branch:** `claude/qpo-decomposition-batches-5-9` — directory restructure stage 1.
 **Worktree:** `.claude/worktrees/orchestrator-decomposition-plan-3b36a5`
-**Nothing pushed, nothing merged.**
 
 This file is the authoritative, committed progress record. A scratch copy lives at
 `.superpowers/sdd/progress.md` but that path is gitignored — trust this file and `git log`.
