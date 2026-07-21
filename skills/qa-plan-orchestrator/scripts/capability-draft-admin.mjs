@@ -8,11 +8,11 @@
 // never partially apply.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { readParityShard, removeCapabilityAssociationIfUnreferenced, resolveParityMapDir } from './lib/capability/parityMapStore.mjs'
 import { getSkillRoot } from './lib/workflowState/runStateIO.mjs'
 import { isSafeCapabilitySlug } from './lib/featureRouting/referenceHashing.mjs'
 import { isCapabilityMatrixEntry } from '../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const fail = (code, detail) => ({ ok: false, code, detail })
 
@@ -175,6 +175,6 @@ export async function runCapabilityDraftAdminCli(argv, deps = {}) {
   return 0
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   runCapabilityDraftAdminCli(process.argv.slice(2)).then((code) => { process.exitCode = code })
 }

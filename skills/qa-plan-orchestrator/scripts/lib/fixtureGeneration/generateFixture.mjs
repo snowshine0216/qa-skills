@@ -8,11 +8,11 @@
 // deliberately-different main guard (see the D1 note below — do not harmonise with
 // runPhase.mjs/refine.mjs's guard style).
 import { rm } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
 import { getSkillRoot } from './fixtureSkillRoot.mjs'
 import { assertNonEmptyFile, assertCanonicalRunReady } from './fixtureRunValidation.mjs'
 import { buildRepoGoldenPath, buildFixtureRoot, buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
 import { createBaselineSnapshot, createPhaseSnapshots } from './fixtureSnapshotWriter.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export { buildRepoGoldenPath, assertCanonicalRunReady, buildPhaseSnapshotPlan }
 
@@ -94,7 +94,7 @@ export async function generateFixtureCli(argv = process.argv.slice(2), options =
 // invoked through a symlink (file or directory) — left unfixed on purpose. Also note this
 // guard's rejection branch is unconditionally process.exit(1) and does NOT consult
 // error.code, unlike runPhase.mjs/refine.mjs. Do not harmonise the two guard styles.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   generateFixtureCli().then(
     (code) => process.exit(code),
     (error) => {

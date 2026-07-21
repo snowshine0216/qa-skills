@@ -9,6 +9,7 @@ import { runCommand } from './lib/agentBrowser.mjs'
 import { buildFailureContext } from './lib/failure.mjs'
 import { KNOWN_HANDLERS } from './lib/handlers/index.mjs'
 import { HANDLERS } from './lib/handlers/registry.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUTPUT_ROOT = join(SKILL_DIR, '..', '..', 'output', 'ocu-sanity-test')
@@ -141,7 +142,7 @@ function renderReport(state, results) {
   return `# OCU Sanity Test — ${state.runId}\n\n| Part | Step | Status |\n|---|---|---|\n${rows}\n${detectionSection}${evidenceSection}`
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message)
     process.exit(1)

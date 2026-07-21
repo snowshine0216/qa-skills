@@ -46,6 +46,7 @@ import { resolveConfluenceReadConfig } from '../../../lib/confluence/read-config
 import { loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { defaultLookup } from './lib/capability/capabilityDnsPolicy.mjs'
 import { verifyManifestArtifactHashes, reportCanaryOutcome } from './lib/capability/capabilityCanaryVerification.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // Compatibility facade (Batch 2 decomposition): verifyManifestArtifactHashes
 // now lives in capabilityCanaryVerification.mjs. Re-exported here so every
@@ -138,7 +139,7 @@ export function loadCanaryEnv({ processEnv = process.env, load = loadDotenv } = 
   return mergeConfig(processEnv, load())
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   const env = loadCanaryEnv()
   runCanaryCapabilityFetch({ env, confluenceConfig: resolveCanaryConfluenceConfig(env) })
     .then((exitCode) => { process.exitCode = exitCode })

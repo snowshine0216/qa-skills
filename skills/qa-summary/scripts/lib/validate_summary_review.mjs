@@ -11,7 +11,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainModule } from '../../../../lib/isMainModule.mjs';
 
 export function parseVerdict(content, phase) {
   const verdictMatch = content.match(/##\s+Verdict\s*\n([\s\S]*?)(?:\n##|$)/i);
@@ -76,7 +76,7 @@ async function main() {
   process.stdout.write(`REVIEW_RETURN:${newRound}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => {
     process.stderr.write(`${err.message}\n`);
     process.exit(1);

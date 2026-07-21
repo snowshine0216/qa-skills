@@ -4,9 +4,10 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { mergeConfig, loadDotenv } from '../../../../lib/env.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const isMain = process.argv[1] === fileURLToPath(import.meta.url)
+const isMain = isMainModule(import.meta.url)
 
 // Pure: locate search-jira.sh relative to this file
 export const searchJiraScript = () =>

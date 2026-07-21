@@ -23,6 +23,7 @@ import { deriveFacadeFindings, compareFacadeToBaseline } from './facadeImportAna
 import { pruneBaseline } from './baselinePruning.mjs'
 import { formatComparison, formatAssignmentIssues, formatClosureViolations } from './reportFormat.mjs'
 import { formatFacadeFindings, formatUnresolvableChains } from './reportFormat.mjs'
+import { isMainModule } from '../../lib/isMainModule.mjs'
 
 const USAGE = `Usage: node test-support/qpo-ratchet/cli.mjs [--update | --report | --help | --close-batch <batch-id>]
 
@@ -192,7 +193,6 @@ async function main() {
   process.exit(code)
 }
 
-const isMainModule = fileURLToPath(import.meta.url) === process.argv[1]
-if (isMainModule) {
+if (isMainModule(import.meta.url)) {
   main()
 }

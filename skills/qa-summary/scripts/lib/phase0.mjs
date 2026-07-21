@@ -213,9 +213,14 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     defects_run_root: defectsRunRoot,
     defect_context_state: null,
     defect_reuse_mode: null,
-    publish_mode: input.publish_mode || null,
-    confluence_target: null,
-    parent_page_id: parentPageId,
+    // Publish target is operator-supplied configuration captured once, not
+    // derived state — carry it across re-runs. phase 0 reruns routinely
+    // (orchestrate.sh restarts from phase 0 on every invocation), and once the
+    // run leaves FRESH the validation block above is skipped, so nothing would
+    // prompt for these again: phase 5 would simply have no target to publish to.
+    publish_mode: input.publish_mode || existingTask?.publish_mode || null,
+    confluence_target: existingTask?.confluence_target ?? null,
+    parent_page_id: parentPageId || existingTask?.parent_page_id || null,
     notification_target: input.notification_target || null,
     skip_notification: skipNotification,
     overall_status: 'in_progress',

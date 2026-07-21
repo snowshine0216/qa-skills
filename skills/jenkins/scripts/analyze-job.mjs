@@ -5,6 +5,7 @@ import { resolve, join, dirname } from 'node:path'
 import { getJenkinsConfig, mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { buildAuthHeader } from './jenkins.mjs'
 import { DEFAULT_RUBRICS, mergeRubrics, extractPixelCount, evaluateImageComparison } from './rubrics.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // ── Pure functions ────────────────────────────────────────────────────────────
 
@@ -350,6 +351,6 @@ function parseArgs(argv) {
   return result
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

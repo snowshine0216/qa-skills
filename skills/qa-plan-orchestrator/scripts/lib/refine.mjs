@@ -6,8 +6,7 @@
 // Hand-edits are NEVER reformatted — a broken indent halts (HALT_REFINE_PARSE).
 import { createHash } from 'node:crypto'
 import { readFile, writeFile, rename, copyFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { readJson, writeJson, fileExists } from '../../../../lib/json-io.mjs'
 import { loadState, saveState, getSkillRoot } from './workflowState/runStateIO.mjs'
 import { nowCompactTimestamp } from './workflowState/workflowStateDefaults.mjs'
@@ -29,6 +28,7 @@ import { makeConfluenceSummarizer } from './capability/capabilityConfluenceSumma
 import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendingReviewNotice.mjs'
 import { runRefineUxGate } from './uxEvidence/refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './uxEvidence/captureArrivalRecognizer.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import {
   BULLET_RE,
   PRIORITY_TAG_RE,
@@ -1004,7 +1004,7 @@ export async function runRefine(featureId, runDir) {
   console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] || '')) {
+if (isMainModule(import.meta.url)) {
   const [featureId, runDir] = process.argv.slice(2)
   runRefine(featureId, runDir).catch((error) => {
     if (error instanceof OrchestratorSpawnSignal) {

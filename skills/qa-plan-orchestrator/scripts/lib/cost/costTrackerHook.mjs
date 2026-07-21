@@ -5,8 +5,7 @@
 // parent run.sh flow.
 
 import { appendFile, access, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import {
   buildStartEvent,
   buildEndEvent,
@@ -25,6 +24,7 @@ import { estimateTokensFromText } from '../../../../../lib/cost-tracker/tokenEst
 import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { runGithubIssuesStage } from '../../../../../lib/github-issue-creator/stageRunner.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import {
   readTask,
   readEvents,
@@ -157,7 +157,7 @@ async function main() {
   }
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (isMainModule(import.meta.url)) {
   main()
 }
 

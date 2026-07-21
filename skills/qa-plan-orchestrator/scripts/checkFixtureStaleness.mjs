@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { collectFixtureHashes } from './lib/fixtureGeneration/fixtureDirectoryHash.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // SKILL_ROOT_OVERRIDE lets tests redirect all paths to an isolated tmp dir so
@@ -111,7 +112,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   main()
 }
 

@@ -1,8 +1,10 @@
 import { readFile, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
-import { mkdirSync, dirname } from 'fs'
+import { mkdirSync } from 'fs'
+import { dirname } from 'path'
 import { callBridge } from '../../../../lib/spawn-bridge.mjs'
 import { buildRcaPrompt } from '../../../rca/scripts/lib/build-rca-prompt.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // Pure: check if reuse is applicable for this output file
 export function shouldReuse(outputFile, reuse) {
@@ -60,7 +62,7 @@ export async function generateRcas(manifestFile, outputFile, opts = {}) {
   await writeFile(outputFile, JSON.stringify(output, null, 2) + '\n', 'utf8')
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const [manifestFile, outputFile, ...flags] = process.argv.slice(2)
   const reuse = flags.includes('--reuse')
   if (!manifestFile || !outputFile) {

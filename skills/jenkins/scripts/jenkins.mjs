@@ -143,7 +143,7 @@ function usage() {
 }
 
 // Pure: simple glob matching (* = any chars)
-function matchPattern(str, pattern) {
+export function matchPattern(str, pattern) {
   if (!pattern) return true
   const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$')
   return regex.test(str)

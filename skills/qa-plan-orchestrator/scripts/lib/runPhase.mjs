@@ -86,6 +86,7 @@ import { groupDuplicateCandidates, applyCompressGroups, validateCompressDisposit
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseLintBaseline } from './refine.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -2895,6 +2896,6 @@ export async function writePhase4aBreakdown(_featureId, runDir, totalDurationMs)
   await writeFile(join(runDir, 'phase4a_subcategory_breakdown.json'), JSON.stringify(breakdown, null, 2), 'utf8')
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (isMainModule(import.meta.url)) {
   runPhaseCli()
 }

@@ -15,6 +15,7 @@ import { resolveEvalAuthority, readConfiguredEvalModel, buildOrchestratorReport 
 import { loadOrchestratorState, persistOrchestratorState, clearOrchestratorState } from './lib/eval/evalOrchestratorState.mjs'
 import { buildLegacyArgv, runLegacyEval } from './lib/eval/evalLegacyRunner.mjs'
 import { isMissingSpawnAuthority, runEvalOrchestratorPipeline } from './lib/eval/evalOrchestratorCliSteps.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 export {
   buildCaseRunnerAgents,
@@ -77,7 +78,7 @@ export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps 
   return runEvalOrchestratorPipeline({ args, argv, env, stdout, stderr, invocationCwd, nowFn, ctx })
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   runEvalOrchestratorCli().then(
     (code) => process.exit(code),
     (error) => {

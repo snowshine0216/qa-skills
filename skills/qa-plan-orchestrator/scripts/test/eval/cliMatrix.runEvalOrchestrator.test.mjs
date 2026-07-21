@@ -5,7 +5,8 @@
 // in-process with injected `deps` (hard guard, --help, legacy delegation,
 // resolveEvalAuthority, dispatchCases retry/timeout). None of that is
 // duplicated here — every test below is a real subprocess through
-// `if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(...))`
+// `if (isMainModule(import.meta.url))` (previously a resolve()-wrapped
+// argv[1] comparison, which never fired through a symlink)
 // and the `.then((code) => process.exit(code), (error) => {...})` translation.
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
