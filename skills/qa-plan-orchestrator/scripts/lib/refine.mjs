@@ -24,18 +24,8 @@ import { isRefineNoop } from './refine/refineNoopGate.mjs'
 import { prepareRefineCapabilityEvidence, withPendingReviewMirrored } from './refine/prepareRefineCapabilityEvidence.mjs'
 import { resolveRefineSpine, SPINE_RESOLUTION_FILENAME } from './refine/resolveRefineSpine.mjs'
 import { buildRefineSpineStaleMessage } from './refine/buildRefineSpineStaleMessage.mjs'
-import { KNOWN_DISPOSITIONS, validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refine/refineDispositions.mjs'
-import {
-  BULLET_RE,
-  PRIORITY_TAG_RE,
-  stripPriorityTag,
-  isScenarioLine,
-  matchingScenarioLines,
-  scenarioBlockBounds,
-  findScenarioBlock,
-  removeScenarioBlock,
-  computeBaseIndent,
-} from './scenarioOps/scenarioBlockEngine.mjs'
+import { validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refine/refineDispositions.mjs'
+import { applyRefine } from './refine/applyRefine.mjs'
 
 // Pure: drops `task.provisional` markers whose `kind` is in `kinds` (e.g. `figma-pending`
 // cleared once late Figma evidence has arrived — uxPreflight.stampProvisional owns the
@@ -44,122 +34,6 @@ export function clearMatchingProvisional(task, kinds) {
   const drop = new Set(kinds || [])
   const kept = (Array.isArray(task.provisional) ? task.provisional : []).filter((m) => !drop.has(m.kind))
   return { ...task, provisional: kept }
-}
-
-// Pure: apply refine dispositions to the baseline markdown. merge-into/supersede
-// record a coverage-preservation audit entry (disposition names normalized to the
-// §4 sidecar vocabulary) so the §4 validators + duplicate gate run on the result.
-const DISP_TO_AUDIT = { 'merge-into': 'merged-into', supersede: 'superseded-by' }
-
-// Pure: fatal guard (item 4) — a disposition value outside the known vocabulary would
-// otherwise fall through every filter in editScenarioBlocks (never removed, never added,
-// never audited) and silently disappear. Validate the whole batch before any row is
-// processed so a bad value never produces a partially-applied plan.
-function validateDispositions(rows) {
-  for (const d of rows) {
-    if (!KNOWN_DISPOSITIONS.has(d.disposition)) {
-      throw new Error(`REFINE_APPLY_UNKNOWN_DISPOSITION: disposition "${d.disposition}" (scenario_title "${d.scenario_title}") is not one of add|merge-into|supersede|no-change`)
-    }
-  }
-}
-
-export function applyRefine({ baseline, dispositions }) {
-  const rows = (dispositions && dispositions.dispositions) || []
-  validateDispositions(rows)
-  const removed = rows
-    .filter((d) => d.disposition === 'merge-into' || d.disposition === 'supersede')
-    .map((d) => ({ removed_title: d.scenario_title, disposition: DISP_TO_AUDIT[d.disposition], target_title: d.target_title, reason: d.reason }))
-  // The concrete markdown edit (strip merged/superseded scenario blocks, append `add`
-  // scenarios with their new_matrix Applies-to line) is applied by editScenarioBlocks
-  // below. plan is the merged markdown.
-  const plan = editScenarioBlocks(baseline, rows)
-  return { plan, auditSidecar: { round: 'refine', removed } }
-}
-
-// Task 5.4b: real qa_plan_final.md drafts put the <P#> tag LEADING the scenario text
-// (output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md: 76/76 leading, zero trailing);
-// older fixtures put it trailing. Position-agnostic, both ends. Item 003 (criterion 7):
-// BULLET_RE, PRIORITY_TAG_RE, stripPriorityTag, isScenarioLine, matchingScenarioLines,
-// scenarioBlockBounds, findScenarioBlock, removeScenarioBlock, computeBaseIndent were
-// MOVED (pure move, no behaviour change) to ./scenarioBlockEngine.mjs, shared with phase
-// 4c's applyCompressGroups; imported above.
-
-function indentStr(n) {
-  return ' '.repeat(n)
-}
-
-// Pure: renders just the scenario-title + optional Applies-to lines (no category/
-// subcategory headers), relative to `baseIndent` — shared by a brand-new block and by
-// insertion into an existing matching section (item 5). Renders `d.scenario_title`
-// verbatim, so it emits the LEADING <P#> convention native to production drafts (task
-// 5.4b) whenever the caller (the qa-refine-diff agent) supplies a leading-tag title — this
-// module never synthesizes or repositions the tag itself. isScenarioLine/stripPriorityTag
-// being position-agnostic is what lets a later disposition find the block this renders.
-function buildScenarioLines(d, baseIndent) {
-  const scenIndent = indentStr(baseIndent + 8)
-  const stepIndent = indentStr(baseIndent + 12)
-  const matrixLine = Array.isArray(d.new_matrix) && d.new_matrix.length
-    ? [`${stepIndent}- Applies to: ${d.new_matrix.join('; ')}`]
-    : []
-  return [`${scenIndent}- ${d.scenario_title}`, ...matrixLine]
-}
-
-// Pure: renders one `add` disposition as a brand-new category/subcategory/scenario/
-// Applies-to block, relative to `baseIndent` (item 1). Falls back to a synthetic
-// category when the disposition carries none — the qa-refine-diff schema mandates
-// category/subcategory today (item 5), but this stays defensive for older callers.
-function buildAddBlock(d, baseIndent) {
-  const category = d.category || 'Refine Additions'
-  const subcategory = d.subcategory || category
-  return [`${indentStr(baseIndent)}- ${category}`, `${indentStr(baseIndent + 4)}- ${subcategory}`, ...buildScenarioLines(d, baseIndent)]
-}
-
-// Pure (item 5 / reviewer Minor 1): the insertion point (line index) just past the last
-// line of an existing category+subcategory section, or null when no baseline section
-// matches both names exactly. Reusing an existing section avoids appending a duplicate
-// header every time an `add` targets a category/subcategory that already exists.
-function findSectionInsertionPoint(lines, category, subcategory, baseIndent) {
-  const catIndent = baseIndent
-  const subIndent = baseIndent + 4
-  let inCategory = false
-  for (let i = 0; i < lines.length; i += 1) {
-    const m = lines[i].match(BULLET_RE)
-    if (!m) continue
-    const indent = m[1].length
-    const text = lines[i].slice(m[0].length).trim()
-    if (indent === catIndent) {
-      inCategory = text === category
-      continue
-    }
-    if (indent === subIndent && inCategory && text === subcategory) {
-      return scenarioBlockBounds(lines, i).end
-    }
-  }
-  return null
-}
-
-// Pure: places one `add` disposition — under its existing category+subcategory section
-// when the baseline already has a section with matching names (item 5), otherwise as a
-// brand-new section appended at the document's actual category indent (item 1).
-function insertAddBlock(lines, d, baseIndent) {
-  const category = d.category || 'Refine Additions'
-  const subcategory = d.subcategory || category
-  const insertAt = findSectionInsertionPoint(lines, category, subcategory, baseIndent)
-  if (insertAt === null) return [...lines, ...buildAddBlock(d, baseIndent)]
-  return [...lines.slice(0, insertAt), ...buildScenarioLines(d, baseIndent), ...lines.slice(insertAt)]
-}
-
-// Pure: applies `rows` to the baseline markdown lines — removes merge-into/supersede
-// blocks, then places add blocks (reusing an existing matching section or appending a
-// new one, both relative to the baseline's own indent). no-change rows are inert.
-function editScenarioBlocks(baseline, rows) {
-  const baseLines = baseline.split('\n')
-  const baseIndent = computeBaseIndent(baseLines)
-  const toRemove = rows.filter((d) => d.disposition === 'merge-into' || d.disposition === 'supersede')
-  const afterRemoval = toRemove.reduce((acc, d) => removeScenarioBlock(acc, d), baseLines)
-  const toAdd = rows.filter((d) => d.disposition === 'add')
-  const finalLines = toAdd.reduce((acc, d) => insertAddBlock(acc, d, baseIndent), afterRemoval)
-  return finalLines.join('\n')
 }
 
 // ---------------------------------------------------------------------------

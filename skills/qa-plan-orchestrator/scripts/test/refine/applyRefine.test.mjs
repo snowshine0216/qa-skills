@@ -1,30 +1,14 @@
+// Moved (applyRefine half) out of ../refine.apply.test.mjs (batch-7, step 7:
+// scenario transformation / apply) — physical home is now
+// lib/refine/applyRefine.mjs (policy) + lib/refine/applyRefineBlocks.mjs
+// (markdown-editing mechanics, imported internally by applyRefine). The
+// clearMatchingProvisional half stays at ../refine.clearMatchingProvisional.test.mjs
+// — that function has not moved yet (batch-7 step 8).
 import { describe, it, expect } from 'vitest'
-import { clearMatchingProvisional, applyRefine } from '../lib/refine.mjs'
-import { parseDraftScenarioEntries } from '../lib/reviewContracts/qaPlanValidators.mjs'
+import { applyRefine } from '../../lib/refine/applyRefine.mjs'
+import { parseDraftScenarioEntries } from '../../lib/reviewContracts/qaPlanValidators.mjs'
 
-describe('clearMatchingProvisional', () => {
-  it('drops figma-pending immutably and keeps others', () => {
-    const t0 = { provisional: [{ kind: 'figma-pending' }, { kind: 'other' }] }
-    const t1 = clearMatchingProvisional(t0, ['figma-pending'])
-    expect(t1.provisional).toEqual([{ kind: 'other' }])
-    expect(t0.provisional).toHaveLength(2) // no mutation
-  })
-
-  // Additive: uxPreflight.stampProvisional only ever adds to task.provisional, but a
-  // caller composing a fresh task object may omit the field entirely — must not throw.
-  it('defaults to an empty provisional array when the task has none', () => {
-    const t1 = clearMatchingProvisional({}, ['figma-pending'])
-    expect(t1.provisional).toEqual([])
-  })
-
-  // Additive: an empty kinds list clears nothing.
-  it('keeps everything when kinds is empty', () => {
-    const t0 = { provisional: [{ kind: 'figma-pending' }] }
-    expect(clearMatchingProvisional(t0, []).provisional).toEqual([{ kind: 'figma-pending' }])
-  })
-})
-
-// Same fixture convention as refine.parseLint.test.mjs (4-space-per-level: Plan title,
+// Same fixture convention as parseLintBaseline.test.mjs (4-space-per-level: Plan title,
 // then Category/Subcategory/Scenario/Step at 4/8/12/16 spaces).
 const BASELINE = ['Plan', '    - Cat', '        - Sub', '            - A <P1>', '                - s', '            - B <P1>', '                - s'].join('\n')
 

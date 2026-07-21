@@ -4,10 +4,11 @@
 // REFINE_APPLY_NO_MATCH. This file pins the fix: isScenarioLine/stripPriorityTag (used by
 // matchingScenarioLines/findScenarioBlock inside applyRefine) must recognize a <P#> tag
 // (including <P0>, previously excluded by the old P[123]-only class) at EITHER end of the
-// scenario-line text, while trailing recognition (refine.apply.test.mjs, 18 tests) stays green
-// unmodified.
+// scenario-line text, while trailing recognition (applyRefine.test.mjs, 18 tests) stays green
+// unmodified. Moved out of ../../refine.priorityTagPosition.test.mjs (batch-7, step 7)
+// to mirror applyRefine's new physical home, lib/refine/applyRefine.mjs.
 import { describe, it, expect } from 'vitest'
-import { applyRefine } from '../lib/refine.mjs'
+import { applyRefine } from '../../lib/refine/applyRefine.mjs'
 
 // Verbatim from output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md lines 76-89 (real
 // production plan, 2026-07-12) — Category at 0-indent `-`, Subcategory at 4-indent `-`,
