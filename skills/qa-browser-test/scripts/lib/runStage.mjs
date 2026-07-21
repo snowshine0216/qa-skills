@@ -27,8 +27,8 @@ import { parseTestProgress, reconcileScenariosWithTask } from './progress-tracki
 import { partitionExecutableScenarios } from './executableScenarios.mjs'
 import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './test-plan/testPlanBuilder.mjs'
-import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
-import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
+import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './review/reviewRubrics.mjs'
+import { buildReviewPrompt } from './review/reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
@@ -62,7 +62,7 @@ import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs
 import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from './coverage-contract/coverageValidator.mjs'
-import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './reviewExhaustion.mjs'
+import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './review/reviewExhaustion.mjs'
 import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'

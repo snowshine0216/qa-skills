@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildReviewPrompt } from '../lib/reviewPromptBuilder.mjs'
+import { buildReviewPrompt } from '../../lib/review/reviewPromptBuilder.mjs'
 
 describe('buildReviewPrompt — strategy-test preamble', () => {
   it('embeds the preamble at the top of the prompt', () => {

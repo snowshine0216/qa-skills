@@ -20,10 +20,10 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun } from '../../lib/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../../lib/runStage.mjs')
 const NODE = process.execPath
 
 const MANIFEST = {
@@ -251,7 +251,7 @@ describe('review loop — deterministic gate violations are never waivable', () 
   })
 
   it('the pure decision helper also refuses proceed_at_risk directly when gateOk is false (belt and braces)', async () => {
-    const { decideReviewExhaustion } = await import('../lib/reviewExhaustion.mjs')
+    const { decideReviewExhaustion } = await import('../../lib/review/reviewExhaustion.mjs')
     const decision = decideReviewExhaustion({ skipConfirm: false, gateOk: false, choice: 'proceed_at_risk' })
     expect(decision.action).toBe('stop')
   })

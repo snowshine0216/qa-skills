@@ -1,5 +1,5 @@
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
-import { buildPreamble } from './strategyTestPreamble.mjs'
+import { buildPreamble } from '../strategyTestPreamble.mjs'
 
 // Pure: render the frozen coverage_execution_manifest as ground truth for the
 // reviewer (Task 5 / ADR 0024 decision 10). Structural presence is already proven by

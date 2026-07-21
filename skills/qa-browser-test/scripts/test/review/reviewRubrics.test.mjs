@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildRubrics, scoreReview, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from '../lib/reviewRubrics.mjs'
+import { buildRubrics, scoreReview, formatReviewPrompt, parseReviewResult, buildRewriteFeedback } from '../../lib/review/reviewRubrics.mjs'
 
 describe('reviewRubrics', () => {
   describe('buildRubrics', () => {
