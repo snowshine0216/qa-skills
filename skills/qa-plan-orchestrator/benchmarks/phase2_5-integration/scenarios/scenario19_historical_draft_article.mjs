@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runRefine } from '../../../scripts/lib/refine.mjs'
 import { buildCapabilityPendingReviewNoticeText } from '../../../scripts/lib/capability/capabilityPendingReviewNotice.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'historical-draft-article-one-lifecycle'

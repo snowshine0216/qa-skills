@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
 import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'unmapped-draft-adoption'

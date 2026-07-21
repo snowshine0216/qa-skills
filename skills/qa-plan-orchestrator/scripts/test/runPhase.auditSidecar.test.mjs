@@ -17,7 +17,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadAuditSidecar, resolveDraftPath, buildSpineValidationChecks } from '../lib/runPhase.mjs'
+import { loadAuditSidecar } from '../lib/postValidate/auditSidecarShapeCheck.mjs'
+import { resolveDraftPath } from '../lib/draftPaths/draftPathResolver.mjs'
+import { buildSpineValidationChecks } from '../lib/spine/coverageLedgerMapping.mjs'
 import { validateDraftCoveragePreservation, parseRoundFromDraftPath } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
 const LIB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib')
@@ -214,7 +216,7 @@ describe('phase5aMergesRound resolution is self-loop-safe (Task 3.4b fix-round-1
   })
 
   it('findLatestPhaseDraftPath is exported (the fix reuses it directly rather than adding a new directory scanner)', async () => {
-    const { findLatestPhaseDraftPath } = await import('../lib/runPhase.mjs')
+    const { findLatestPhaseDraftPath } = await import('../lib/draftPaths/draftPathResolver.mjs')
     expect(typeof findLatestPhaseDraftPath).toBe('function')
   })
 })

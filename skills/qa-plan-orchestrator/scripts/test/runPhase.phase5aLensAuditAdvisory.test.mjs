@@ -27,9 +27,9 @@ import { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runValidations } from '../lib/runPhase.mjs'
+import { runValidations } from '../lib/postValidate/validationRunner.mjs'
 import { validateCoverageCompletenessLensAudit } from '../lib/reviewContracts/qaPlanValidators.mjs'
-import { defaultRun } from '../lib/workflowState/workflowState.mjs'
+import { defaultRun } from '../lib/workflowState/workflowStateDefaults.mjs'
 
 const LIB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib')
 // postValidatePhase5a's physical home as of batch-8's postValidate domain

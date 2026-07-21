@@ -114,7 +114,7 @@ export function buildFeatureKeywordBag(ctx = {}) {
  * AC-INPUTS-2: Resolve the Phase 4b draft path the auditor reads.
  * Wrapper around the canonical resolvePreviousDraftPath helper from
  * draftPaths/draftPathResolver.mjs (its physical home — batch-6 seam 6.0
- * repointed this off runPhase.mjs, which only re-exports it now).
+ * repointed this off runPhase.mjs's former re-export, removed in batch 9).
  *
  * @param {string} featureId
  * @param {string} runDir

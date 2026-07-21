@@ -9,8 +9,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseXMindMarkToXMindFile } from '@markxmind/markxmind-core'
-import { backfillAndRetrieveSiblings } from '../lib/runPhase.mjs'
-import { convertXMindToMarkdown } from '../lib/sibling/xmindConvert.mjs'
+import { backfillAndRetrieveSiblings } from '../../lib/spawn/siblingBackfill.mjs'
+import { convertXMindToMarkdown } from '../../lib/sibling/xmindConvert.mjs'
 
 const tempDirs = []
 

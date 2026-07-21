@@ -1,9 +1,11 @@
 // Item 1 (plan 2026-07-16 v5, ADR 0025 §6): the parity map moved from a single
 // references/parity-map.json document to per-feature SHARDS at
 // references/parity-map/<KEY>.json, injectable via FQPO_PARITY_MAP_DIR. This
-// file exercises runPhase.mjs's phase-7 wrapper — isFeatureTypeResolutionPersistable
-// (the gate) and persistFeatureTypeResolution (the compatibility-backstop writer,
-// which now just delegates to parityMapStore's persistFeatureDecision). It does
+// file exercises capability/featureTypeResolutionPersist.mjs's phase-7 wrapper —
+// isFeatureTypeResolutionPersistable (the gate) and persistFeatureTypeResolution
+// (the compatibility-backstop writer, which now just delegates to parityMapStore's
+// persistFeatureDecision — runPhase.mjs's former re-export facade over both was
+// removed in batch 9). It does
 // NOT re-test what's already covered elsewhere:
 //   - upsertParityMap is GONE — mergeParityEntry (its pure replacement) is
 //     tested exhaustively in featureTypeRouting.test.mjs.
@@ -17,7 +19,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { shardPathFor } from '../../lib/capability/parityMapStore.mjs'
-import { isFeatureTypeResolutionPersistable, persistFeatureTypeResolution } from '../../lib/runPhase.mjs'
+import { isFeatureTypeResolutionPersistable, persistFeatureTypeResolution } from '../../lib/capability/featureTypeResolutionPersist.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..', '..')

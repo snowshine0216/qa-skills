@@ -48,8 +48,13 @@ export async function runRefine(featureId, runDir) {
 
   // Dynamic import deliberately (avoids recreating the {refine.mjs, runPhase.mjs}
   // cycle batch 6 collapsed) — resolved ONCE, here, threaded down as plain
-  // parameters; no extracted leaf performs this import itself.
-  const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = await import('./runPhase.mjs')
+  // parameters; no extracted leaf performs this import itself. Batch 9 repointed
+  // this off runPhase.mjs's former re-export facade at their physical homes
+  // directly, which also drops the last domain->entrypoint reverse dependency.
+  const [{ buildRefineEvidenceManifest }, { writeXmindmarkCompanion }] = await Promise.all([
+    import('./final/refineEvidenceManifest.mjs'),
+    import('./final/xmindmarkCompanion.mjs'),
+  ])
   const manifestPath = join(runDir, 'refine_evidence_manifest.json')
 
   // Step 0.5 (ADR-0016): the UX-evidence gate, strictly after parse-lint (exit 4),

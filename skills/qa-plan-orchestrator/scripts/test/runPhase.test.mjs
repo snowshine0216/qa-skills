@@ -2,23 +2,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  applyEvalFixtureIssueFilter,
-  countLedgerRows,
-  handleWikiInjectionResult,
-  isPhase3ResumeAfterDispatch,
-  logBypassEntries,
-  OrchestratorMaxAttemptsError,
-  resolveMaxAttemptsCeiling,
-  runSpawnPhase,
-  runValidations,
-  seedOutputDraftCopy,
-  selectPromotionSource,
-  writePhase4aBreakdown,
-  writeXmindmarkCompanion,
-} from '../lib/runPhase.mjs'
+import { applyEvalFixtureIssueFilter } from '../lib/spawn/evalFixtureIssueFilter.mjs'
+import { countLedgerRows } from '../lib/spine/coverageLedgerMapping.mjs'
+import { handleWikiInjectionResult } from '../lib/cli/phaseDispatch.mjs'
+import { isPhase3ResumeAfterDispatch } from '../lib/postValidate/postValidatePhase3.mjs'
+import { logBypassEntries } from '../lib/postValidate/postValidatePhase5a.mjs'
+import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, runSpawnPhase } from '../lib/spawn/runSpawnPhase.mjs'
+import { runValidations } from '../lib/postValidate/validationRunner.mjs'
+import { seedOutputDraftCopy } from '../lib/draftPaths/draftPathResolver.mjs'
+import { selectPromotionSource } from '../lib/final/phase7PlanPromotion.mjs'
+import { writePhase4aBreakdown } from '../lib/promptDrafting/phase4aBreakdown.mjs'
+import { writeXmindmarkCompanion } from '../lib/final/xmindmarkCompanion.mjs'
 import { readdirSync } from 'node:fs'
-import { defaultRun } from '../lib/workflowState/workflowState.mjs'
+import { defaultRun } from '../lib/workflowState/workflowStateDefaults.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 // Merged from the colocated lib/runPhase.test.mjs (directory-restructure stage

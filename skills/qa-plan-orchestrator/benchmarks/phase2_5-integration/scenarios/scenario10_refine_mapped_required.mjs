@@ -3,7 +3,7 @@
 import { runRefine } from '../../../scripts/lib/refine.mjs'
 import { buildRefineSpineResolvePrompt } from '../../../scripts/lib/refine/spineRefreshPrompt.mjs'
 import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'refine-mapped-required'

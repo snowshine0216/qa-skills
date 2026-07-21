@@ -6,12 +6,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  promoteCapabilityDraft,
-  demoteCapabilityDraft,
-  runCapabilityDraftAdminCli,
-} from '../../capability-draft-admin.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { runCapabilityDraftAdminCli } from '../../capability-draft-admin.mjs'
+import { promoteCapabilityDraft, demoteCapabilityDraft } from '../../lib/capability/capabilityDraftAdmin.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 let mapDir
 let knowledgeDir
