@@ -30,16 +30,13 @@
 //      independently resolve and contain-check an artifact path without
 //      trusting a caller-supplied absolute path, the encoding has to be
 //      self-sufficient from `fetchRoot` alone.
-import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
 import { runConfluenceAdapter } from './capabilityConfluenceFetchAdapter.mjs'
 import { runTavilyAdapter } from './capabilityTavilyFetchAdapter.mjs'
 import { runHttpAdapters } from './capabilityHttpFetchAdapter.mjs'
+import { prepareFetchPaths, makeAttemptIdSequence, writeCapabilityFetchManifest } from './capabilityFetchManifest.mjs'
 
-const MANIFEST_SCHEMA_VERSION = 1
 const DEFAULT_MAX_HTTP_FETCHES = 10
 const DEFAULT_MAX_HTTP_TOTAL_BYTES = 50 * 1024 * 1024 // 50 MiB, per plan Item 5.2
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -126,15 +123,8 @@ export async function runCapabilityFetch({
   }
 
   const confluenceBin = env.CONFLUENCE_BIN || 'confluence'
-  const fetchRoot = join(runDir, 'context', `capability_fetch_${featureId}`)
-  const manifestPath = join(runDir, 'context', `capability_fetch_manifest_${featureId}.json`)
-  await mkdir(fetchRoot, { recursive: true })
-
-  let attemptCounter = 0
-  const nextAttemptId = () => {
-    attemptCounter += 1
-    return `att-${attemptCounter}`
-  }
+  const { fetchRoot, manifestPath } = await prepareFetchPaths(runDir, featureId)
+  const nextAttemptId = makeAttemptIdSequence()
 
   const confluenceAttempts = await runConfluenceAdapter({
     reference, execFile, confluenceBin, confluenceConfig,
@@ -149,13 +139,9 @@ export async function runCapabilityFetch({
     maxHttpFetches, maxHttpTotalBytes,
   })
 
-  const manifest = {
-    schema_version: MANIFEST_SCHEMA_VERSION,
-    owner: 'orchestrator',
-    reference,
-    attempts: [...confluenceAttempts, tavilyResult.attempt, ...httpAttempts],
-  }
-  await writeJsonAtomic(manifestPath, manifest)
+  const manifest = await writeCapabilityFetchManifest({
+    manifestPath, reference, attempts: [...confluenceAttempts, tavilyResult.attempt, ...httpAttempts],
+  })
 
   return { manifestPath, fetchRoot, manifest }
 }
