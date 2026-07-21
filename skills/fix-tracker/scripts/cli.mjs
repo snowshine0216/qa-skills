@@ -10,6 +10,7 @@ import { resolveFix } from './lib/resolve.mjs'
 import { botPrEvents } from './lib/jira.mjs'
 import * as github from './lib/github.mjs'
 import * as jenkins from './lib/jenkins.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -136,7 +137,7 @@ async function main(argv) {
   return 2
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2))
     .then((code) => process.exit(code))
     .catch((err) => { process.stderr.write(`${err.message}\n`); process.exit(1) })

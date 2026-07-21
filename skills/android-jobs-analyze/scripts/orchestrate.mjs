@@ -8,6 +8,7 @@ import { downloadJobImages } from './download-job-images.mjs'
 import { buildSpawnManifest } from './build-spawn-manifest.mjs'
 import { loadVerdicts, loadConsoleVerdicts, buildReport } from './consolidate-report.mjs'
 import { createTask, updateJob } from './task-tracker.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const repoRoot = new URL('../../../', import.meta.url).pathname
 const scriptDir = new URL('.', import.meta.url).pathname
@@ -218,7 +219,7 @@ async function main() {
   await runPhases123(view, ciLabel, dryRun, config)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => {
     console.error('[android-jobs-analyze] Fatal error:', err.message)
     process.exit(1)

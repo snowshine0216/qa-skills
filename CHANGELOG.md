@@ -1,3 +1,19 @@
+## [0.15.45.0] - 2026-07-21
+
+### Fixed
+- **The symlink-fragile main-guard sweep is finished — 30 further CLI entry points now actually run when reached through a symlink.** Node resolves `import.meta.url` to a file's **real** path while `process.argv[1]` keeps the path as typed, so any guard comparing the two never fires through a symlink (`.claude/skills/<name>` is one) and the process exits **0** having printed nothing. Four more spellings were involved, none of which the original sweep's grep matched: the ``import.meta.url === `file://${process.argv[1]}` `` template (21 files), `process.argv[1] === new URL(import.meta.url).pathname` (4), `process.argv[1] === fileURLToPath(import.meta.url)` (2), and `resolve()`-wrapped comparisons (3) — `resolve()` normalizes a path but does not follow symlinks. The template form carries a **second** defect on top of the symlink one: it builds a file URL by string concatenation instead of `pathToFileURL`, so it also breaks on any path needing percent-encoding, a single space being enough.
+- **`skills/jenkins/scripts/analyze.mjs` could not run at all** — it imported `matchPattern` from `./jenkins.mjs`, which declared the function without `export`, so the module died at load with a `SyntaxError`. `analyze.mjs:170` genuinely uses it. Unrelated to the guard work and pre-existing on `main`; found by running every script before writing its test.
+- **`skills/rca-orchestrator/scripts/lib/generate-rcas.mjs` could not run at all** — it imported `dirname` from `'fs'` rather than `'path'`, while calling it at lines 27 and 59. Same story: pre-existing, unrelated, load-time fatal.
+
+### Changed
+- **The symlink regression test no longer accepts a load-time crash as proof that a guard fired.** It asserts output, because a guard that does not fire prints nothing — but a module that dies *before* the guard is reached also prints, and also exits non-zero, so output alone passes **vacuously**. That is not hypothetical: the two broken imports above would have been certified by it. The test now additionally asserts the output does not look like a module-load failure, and that assertion was verified to bite by re-breaking the `matchPattern` export.
+- The test's entry table carries **per-entry driving arguments**, because some scripts must not be run bare. `benchmarks/qa-plan-v2/run-eval.mjs` would start a real eval with LLM calls, so it is driven with `--validators-only`, which it refuses outright without `--run-dir`. Every other entry was verified by hand to be read-only and to answer no arguments with a usage message. All 30 were confirmed failing before the fix.
+- `capability-draft-admin.mjs` sheds a `fileURLToPath` import the change left dead; its `resolve` import stays, still in use.
+
+### Known gaps
+- `runtimeEnv.mjs` appeared on the reported list but was **never broken** — it already carries an `endsWith('/runtimeEnv.mjs')` fallback that fires regardless of symlinks. The real count was 30, not 31.
+- **Roughly 18 files still hand-roll the same `realpathSync` comparison inline** (`_realArgv1` / `_resolvedArgv1`). They are **correct**, merely duplicated, so replacing them with the helper is cleanup rather than a fix and is deliberately not bundled here.
+
 ## [0.15.44.0] - 2026-07-21
 
 ### Fixed

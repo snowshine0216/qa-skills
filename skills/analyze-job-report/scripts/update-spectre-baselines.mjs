@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractSpectreTestUid } from './fetch-spectre.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // Pure: build the POST URL from a spectreUrl.
 // Returns null if uid cannot be extracted.
@@ -75,7 +76,7 @@ export async function updateBaselineForFailures(failures, config = {}) {
 // CLI entry point: node update-spectre-baselines.mjs <run-dir>
 // Reads final-failures.json from run-dir, POSTs to Spectre for update_baseline verdicts.
 // Writes baselines-updated.json to run-dir.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const { mergeConfig, loadDotenv } = await import('../../../lib/env.mjs')
   const runDir = process.argv[2]
   if (!runDir) {

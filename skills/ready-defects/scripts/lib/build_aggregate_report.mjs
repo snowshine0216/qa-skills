@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
-const isMain = process.argv[1] === new URL(import.meta.url).pathname
+const isMain = isMainModule(import.meta.url)
 
 // Pure: risk level sort order (lower = higher priority)
 export const RISK_ORDER = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 }

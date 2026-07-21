@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // Pure: determine what action to take for a single defect
 export const computeAction = (key, repoRoot) => {
@@ -34,7 +35,7 @@ export const readExistingRisk = (key, repoRoot) => {
   }
 }
 
-const isMain = process.argv[1] === new URL(import.meta.url).pathname
+const isMain = isMainModule(import.meta.url)
 
 if (!isMain) {
   // imported as module — pure functions exported above

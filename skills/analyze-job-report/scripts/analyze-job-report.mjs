@@ -11,6 +11,7 @@ import { parseConsoleSummary } from './parse-console.mjs'
 import { isImageComparisonFailure } from '../../../lib/report-columns.mjs'
 import { fetchSpectreImages } from './fetch-spectre.mjs'
 import { generateReport } from './generate-report.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // ── I/O functions ─────────────────────────────────────────────────────────────
 
@@ -167,6 +168,6 @@ async function main() {
   console.log(`[analyze-job-report] Report written to ${join(runDir, 'report.md')}`)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }

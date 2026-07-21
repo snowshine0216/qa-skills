@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { generateReport } from './generate-report.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const rawArg = process.argv[2]
   if (!rawArg) {
     console.error('Usage: regenerate-report.mjs <run-dir>')

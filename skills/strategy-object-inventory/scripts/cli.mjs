@@ -9,6 +9,7 @@ import { parseScanRows } from './lib/scanParser.mjs'
 import { emptyInventory } from './lib/inventoryStore.mjs'
 import { readInventory, updateInventory } from './lib/inventoryRepository.mjs'
 import { mergeObjects } from './lib/inventoryMerge.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -113,7 +114,7 @@ async function main(argv) {
   return 2
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2))
     .then((code) => process.exit(code))
     .catch((err) => {

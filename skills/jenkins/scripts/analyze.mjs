@@ -10,6 +10,7 @@ import { runFromManifest } from '../../../lib/spawn-from-manifest.mjs'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { buildJenkinsAnalysisCard } from '../../../lib/feishu/templates/jenkins-analysis.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 // Pure: build run key from analysis scope
 export function buildRunKey(ci, view, timestamp, job = null) {
@@ -310,6 +311,6 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch(err => { console.error(err.message); process.exit(1) })
 }
