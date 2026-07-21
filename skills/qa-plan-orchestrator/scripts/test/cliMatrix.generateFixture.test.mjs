@@ -74,8 +74,13 @@ describe('generateFixture.mjs — main-guard asymmetry, absolute vs. "relative f
   }, PER_SPAWN_TIMEOUT * 2)
 })
 
-describe('generateFixture.mjs — the REAL latent defect: a symlinked invocation silently no-ops', () => {
-  it('invoking via a symlink to generateFixture.mjs: guard does NOT fire — exits 0 with ZERO output, not even usage', () => {
+// These were characterization tests: they PINNED the defect as expected
+// behavior rather than fixing it. The guards now route through
+// lib/isMainModule.mjs, which compares REAL paths, so each case below asserts
+// the repaired behavior — the script must actually run and say something.
+// Silence plus exit 0 was the bug.
+describe('a symlinked invocation runs instead of silently no-opping', () => {
+  it('invoking via a symlink to generateFixture.mjs: guard fires and prints usage', () => {
     const dir = tempDir('genfix-symlink-')
     const linkPath = join(dir, 'generateFixture-via-symlink.mjs')
     symlinkSync(SCRIPT_ABS, linkPath)
@@ -85,20 +90,22 @@ describe('generateFixture.mjs — the REAL latent defect: a symlinked invocation
 
     const res = runNode(linkPath, ['--help'])
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
-    expect(res.stdout).toBe('')
-    expect(res.stderr).toBe('')
+    expect(res.stdout).toContain('Usage: node scripts/lib/generateFixture.mjs')
   }, PER_SPAWN_TIMEOUT * 2)
 
-  it('cross-check: runPhase.mjs\'s "safer" resolve()-wrapped guard has the IDENTICAL symlink blind spot (not a generateFixture-specific asymmetry)', () => {
+  it('runPhase.mjs\'s resolve()-wrapped guard had the IDENTICAL blind spot, and is fixed the same way', () => {
     const dir = tempDir('runphase-symlink-')
     const runPhaseAbs = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
     const linkPath = join(dir, 'runPhase-via-symlink.mjs')
     symlinkSync(runPhaseAbs, linkPath)
 
-    const res = runNode(linkPath, ['phase1', 'TEST-SYMLINK', dir])
-    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
-    expect(res.stdout).toBe('')
-    expect(res.stderr).toBe('')
+    // Driven with NO arguments deliberately: `phase1` would enter the real
+    // phase and block, which is silent for a different reason and so cannot
+    // distinguish a fired guard from a skipped one. No args exits 1 with usage
+    // the moment main() is entered.
+    const res = runNode(linkPath, [])
+    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
+    expect(`${res.stdout}${res.stderr}`).toContain('Usage: runPhase.mjs')
   }, PER_SPAWN_TIMEOUT * 2)
 
   // WS0-4b finding 4: the DIRECTORY-symlink shape, not just a file symlink —
@@ -114,7 +121,7 @@ describe('generateFixture.mjs — the REAL latent defect: a symlinked invocation
   // exact same mismatch as the file-symlink case above, but reachable through
   // an install layout rather than requiring anyone to symlink the script file
   // itself directly.
-  it('directory-symlink invocation (the run.sh:4/:170 shape): symlinking the lib/ directory ALSO silently no-ops runPhase.mjs — exit 0, ZERO output', () => {
+  it('directory-symlink invocation (the run.sh:4/:170 shape) also runs — this is the realistic trigger', () => {
     const dir = tempDir('runphase-dirsymlink-')
     const realLibDir = join(SKILL_ROOT, 'scripts', 'lib')
     const linkedLibDir = join(dir, 'lib-link')
@@ -123,11 +130,9 @@ describe('generateFixture.mjs — the REAL latent defect: a symlinked invocation
     // path than its own spelling (otherwise this test would prove nothing).
     expect(linkedLibDir).not.toBe(realpathSync(linkedLibDir))
 
-    const runDirForFixture = tempDir('runphase-dirsymlink-rundir-')
-    const res = runNode(join(linkedLibDir, 'runPhase.mjs'), ['phase1', 'TEST-DIRSYMLINK', runDirForFixture])
-    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
-    expect(res.stdout).toBe('')
-    expect(res.stderr).toBe('')
+    const res = runNode(join(linkedLibDir, 'runPhase.mjs'), [])
+    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
+    expect(`${res.stdout}${res.stderr}`).toContain('Usage: runPhase.mjs')
   }, PER_SPAWN_TIMEOUT * 2)
 })
 
