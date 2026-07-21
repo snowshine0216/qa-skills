@@ -334,9 +334,11 @@ describe('saveState — atomic write path (P0-2)', () => {
   afterEach(() => { try { rmSync(runDir, { recursive: true, force: true }) } catch { /* ignore */ } })
 
   it('source-pins saveState to write taskPath/runPath via writeJsonAtomic, not the bare writeJson', () => {
-    const src = readFileSync(fileURLToPath(new URL('../lib/workflowState.mjs', import.meta.url)), 'utf8')
+    // saveState's implementation lives in runStateIO.mjs (Batch 4 extraction); workflowState.mjs
+    // re-exports it unchanged as a compatibility facade.
+    const src = readFileSync(fileURLToPath(new URL('../lib/runStateIO.mjs', import.meta.url)), 'utf8')
     const fnMatch = src.match(/export async function saveState\([^)]*\)\s*{\n([\s\S]*?)\n}/)
-    expect(fnMatch, 'saveState function body not found in workflowState.mjs').toBeTruthy()
+    expect(fnMatch, 'saveState function body not found in runStateIO.mjs').toBeTruthy()
     const body = fnMatch[1]
     expect(body).toMatch(/writeJsonAtomic\(taskPath, task\)/)
     expect(body).toMatch(/writeJsonAtomic\(runPath, run\)/)

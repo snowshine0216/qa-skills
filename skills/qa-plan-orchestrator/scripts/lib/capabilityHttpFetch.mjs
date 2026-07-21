@@ -1,27 +1,26 @@
 // SSRF guard for the remote capability-research lane (plan Item 4; ADR 0025
 // §4). Remote artifacts are UNTRUSTED data — there is deliberately NO
 // cryptographic signing anywhere in this design (ADR 0025 §4 rejects a
-// durable signed evidence store as over-engineering for a lane whose only
-// forger, the draft-building agent, is tool-less and cannot write files).
-// Trust here rests entirely on network-origin validation, not on verifying
-// who produced the bytes.
+// durable signed evidence store as over-engineering). Trust rests entirely
+// on network-origin validation, not on verifying who produced the bytes.
 //
 // The defect this module exists to prevent: validating only the FIRST URL of
 // a request and letting the HTTP runtime follow redirects on its own. A
 // server can pass validation on hop 0, then redirect to a metadata endpoint
 // or an internal host on hop 1+. `redirect: 'manual'` hands every hop back to
-// us, and the SAME validation (scheme, origin, credentials, port, IP-literal,
-// resolved-address) runs before EVERY request in the chain — the initial URL
-// and every redirect target alike. Nothing here ever trusts the runtime.
-//
-// Pure predicates first, thin I/O edge last.
+// us, and the SAME validation (syntax policy + DNS/private-address policy,
+// both extracted to their own modules — see capabilityUrlPolicy.mjs /
+// capabilityDnsPolicy.mjs) runs before EVERY request in the chain. Nothing
+// here ever trusts the runtime.
 import { open, unlink } from 'node:fs/promises'
-import { lookup as dnsLookup } from 'node:dns/promises'
 import { createHash } from 'node:crypto'
+import { validateUrlForFetch } from './capabilityUrlPolicy.mjs'
+import { defaultLookup, isDisallowedResolvedAddress, validateResolvedAddress } from './capabilityDnsPolicy.mjs'
+import { REDIRECT_STATUSES, checkResponseBudget, resolveRedirectLocation } from './capabilityFetchBudgetPolicy.mjs'
 
-const ALLOWED_CONTENT_TYPE_RE = /^text\/(plain|html|markdown)\s*(;.*)?$/i
-const IPV4_LITERAL_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+// Compatibility facade (Batch 2 decomposition): re-exported so every
+// existing import path keeps working — facade removal is Batch 9.
+export { validateUrlForFetch, isDisallowedResolvedAddress }
 
 const ERROR_MESSAGES = {
   CAPABILITY_FETCH_INVALID_URL: 'URL could not be parsed',
@@ -46,146 +45,6 @@ const requireArg = (value, name) => {
   if (value === undefined || value === null || value === '') {
     throw new Error(`fetchAllowlistedArtifact: "${name}" is required`)
   }
-}
-
-// Pure: default hostname resolver — dns.promises.lookup with {all:true}, so
-// every A/AAAA record is checked, not just the one Node happens to prefer.
-// Tests never take this path; they inject a deterministic `lookup`.
-const defaultLookup = (hostname) => dnsLookup(hostname, { all: true })
-
-// Pure: an IPv4-literal or bracketed IPv6-literal hostname. IP literals are
-// rejected outright — DNS-name allowlisting has nothing to bind to for a bare
-// address, and lookup() would be a no-op identity check that adds nothing.
-function isIpLiteralHostname(hostname) {
-  if (hostname.startsWith('[') && hostname.endsWith(']')) return true
-  return IPV4_LITERAL_RE.test(hostname)
-}
-
-// Pure: does a hostname match a bare-domain suffix (exact host or `*.suffix`).
-// Used only for the STRICT-mode redirect-scope allowance (#364): the runner
-// works in domain SUFFIXES (`strategy.com`), but the guard's own allowlist is
-// EXACT origins, so an allowlisted->allowlisted redirect across the
-// strategy.com/microstrategy.com rebrand needs this to be recognized per hop.
-function hostnameMatchesSuffix(hostname, suffixes) {
-  const host = String(hostname || '').toLowerCase()
-  return (suffixes || []).some((suffix) => {
-    const s = String(suffix || '').toLowerCase()
-    return Boolean(s) && (host === s || host.endsWith(`.${s}`))
-  })
-}
-
-// Pure: syntactic validation for one URL, run identically for the initial
-// request and every redirect hop. Does NOT touch the network — DNS
-// resolution is a separate async step so this stays synchronous and testable
-// in isolation.
-//
-// Step 2 (plan 2026-07-18): `allowAllOrigins` skips ONLY the origin-allowlist
-// check for the default-permissive operator lane; scheme/credentials/port/
-// IP-literal stay enforced regardless. `allowOriginSuffixes` widens the strict
-// origin check to accept `*.suffix` hosts (#364). Passing neither is the
-// pre-Step-2 behavior byte-for-byte.
-export function validateUrlForFetch(rawUrl, allowOrigins, { allowAllOrigins = false, allowOriginSuffixes = [] } = {}) {
-  let parsed
-  try {
-    parsed = new URL(rawUrl)
-  } catch {
-    return { ok: false, code: 'CAPABILITY_FETCH_INVALID_URL' }
-  }
-  if (parsed.protocol !== 'https:') {
-    return { ok: false, code: 'CAPABILITY_FETCH_SCHEME_DISALLOWED' }
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    return { ok: false, code: 'CAPABILITY_FETCH_CREDENTIALS_IN_URL' }
-  }
-  if (parsed.port !== '') {
-    return { ok: false, code: 'CAPABILITY_FETCH_NONSTANDARD_PORT' }
-  }
-  if (isIpLiteralHostname(parsed.hostname)) {
-    return { ok: false, code: 'CAPABILITY_FETCH_IP_LITERAL' }
-  }
-  if (!allowAllOrigins) {
-    const exactOk = Array.isArray(allowOrigins) && allowOrigins.includes(parsed.origin)
-    const suffixOk = hostnameMatchesSuffix(parsed.hostname, allowOriginSuffixes)
-    if (!exactOk && !suffixOk) {
-      return { ok: false, code: 'CAPABILITY_FETCH_ORIGIN_DISALLOWED' }
-    }
-  }
-  return { ok: true, parsedUrl: parsed }
-}
-
-// Pure: IPv4 dotted-decimal -> 4 octets, or null if not a valid literal.
-function ipv4Octets(address) {
-  const m = String(address).match(IPV4_LITERAL_RE)
-  if (!m) return null
-  const octets = m.slice(1, 5).map(Number)
-  return octets.every((o) => o >= 0 && o <= 255) ? octets : null
-}
-
-// Pure: RFC1918/RFC6598/loopback/link-local/"this network" IPv4 ranges.
-function isPrivateIpv4(octets) {
-  const [a, b] = octets
-  if (a === 127) return true // 127.0.0.0/8 loopback
-  if (a === 10) return true // 10.0.0.0/8
-  if (a === 172 && b >= 16 && b <= 31) return true // 172.16.0.0/12
-  if (a === 192 && b === 168) return true // 192.168.0.0/16
-  if (a === 169 && b === 254) return true // 169.254.0.0/16 link-local
-  if (a === 100 && b >= 64 && b <= 127) return true // 100.64.0.0/10 carrier-grade NAT
-  if (a === 0) return true // 0.0.0.0/8
-  return false
-}
-
-// Pure: unique-local (fc00::/7) and link-local (fe80::/10) IPv6 ranges, plus
-// ::1 loopback. Checked on the first hextet's numeric value so shorthand
-// (`fd12::1`) and expanded forms agree.
-function isPrivateIpv6(address) {
-  const normalized = String(address).toLowerCase()
-  if (normalized === '::1' || normalized === '0:0:0:0:0:0:0:1') return true
-  const firstGroup = normalized.split(':')[0]
-  const first = parseInt(firstGroup || '0', 16)
-  if (Number.isNaN(first)) return false
-  if (first >= 0xfc00 && first <= 0xfdff) return true // fc00::/7
-  if (first >= 0xfe80 && first <= 0xfebf) return true // fe80::/10
-  return false
-}
-
-// Pure: does one resolved address fall in a disallowed range.
-export function isDisallowedResolvedAddress(address) {
-  const octets = ipv4Octets(address)
-  if (octets) return isPrivateIpv4(octets)
-  return isPrivateIpv6(address)
-}
-
-// I/O edge (DNS only): reject if the hostname fails to resolve, or if ANY
-// resolved address is private/loopback/link-local — a multi-record answer
-// with one public and one internal address is still a rebind risk, so any
-// disallowed record fails the whole hostname.
-//
-// Step 2 (plan 2026-07-18): `allowPrivate` skips the private-address rejection
-// for the default-permissive operator lane (corporate split-horizon DNS
-// resolves the operator's own public docs host to an RFC1918 address — the
-// BCIN-8194 #363 failure). It still fails CLOSED on DNS-unresolved — a host
-// that does not resolve is refused whether or not private addresses are
-// tolerated. Passing `allowPrivate:false` is the pre-Step-2 behavior.
-async function validateResolvedAddress(hostname, lookup, { allowPrivate = false } = {}) {
-  let records
-  try {
-    records = await lookup(hostname)
-  } catch {
-    return { ok: false, code: 'CAPABILITY_FETCH_DNS_UNRESOLVED' }
-  }
-  const list = Array.isArray(records) ? records : [records]
-  if (list.length === 0) return { ok: false, code: 'CAPABILITY_FETCH_DNS_UNRESOLVED' }
-  if (allowPrivate) return { ok: true }
-  const disallowed = list.some((r) => isDisallowedResolvedAddress(typeof r === 'string' ? r : r.address))
-  if (disallowed) return { ok: false, code: 'CAPABILITY_FETCH_PRIVATE_ADDRESS' }
-  return { ok: true }
-}
-
-// Pure: text/plain | text/html | text/markdown, charset suffix allowed.
-// Missing/unknown content type fails closed — "accept ONLY" means an absent
-// header is not a pass.
-function isAllowedContentType(contentType) {
-  return typeof contentType === 'string' && ALLOWED_CONTENT_TYPE_RE.test(contentType.trim())
 }
 
 function isAbortError(err) {
@@ -220,16 +79,10 @@ class OverflowSignal extends Error {}
 // so no partial artifact survives a rejection.
 async function streamToArtifact({ response, hops, artifactTemp, maxBytes, effectiveUrl }) {
   const contentType = response.headers.get('content-type')
-  if (!isAllowedContentType(contentType)) {
-    return rejected('CAPABILITY_FETCH_CONTENT_TYPE_DISALLOWED', hops, { status: response.status, contentType })
-  }
-
-  // Fast-path reject on a declared oversize body — skips opening a temp file
-  // entirely. Not a substitute for the mid-stream cap: a server can omit or
-  // lie about Content-Length, so the loop below is the real enforcement.
   const declaredLength = Number(response.headers.get('content-length') || 0)
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    return rejected('CAPABILITY_FETCH_TOO_LARGE', hops, { status: response.status, contentType })
+  const precheck = checkResponseBudget({ contentType, declaredLength, maxBytes })
+  if (!precheck.ok) {
+    return rejected(precheck.code, hops, { status: response.status, contentType })
   }
 
   const fileHandle = await open(artifactTemp, 'wx')
@@ -296,16 +149,10 @@ async function runFetchChain({ url, artifactTemp, allowOrigins, allowAllOrigins,
 
     if (REDIRECT_STATUSES.has(response.status)) {
       if (hops.length >= maxRedirects) return rejected('CAPABILITY_FETCH_TOO_MANY_REDIRECTS', hops)
-      const location = response.headers.get('location')
-      if (!location) return rejected('CAPABILITY_FETCH_REDIRECT_LOCATION_MISSING', hops, { status: response.status })
-      let nextUrl
-      try {
-        nextUrl = new URL(location, currentUrl).toString()
-      } catch {
-        return rejected('CAPABILITY_FETCH_REDIRECT_LOCATION_INVALID', hops, { status: response.status })
-      }
-      hops.push({ from: currentUrl, to: nextUrl, status: response.status })
-      currentUrl = nextUrl
+      const redirect = resolveRedirectLocation(response.headers.get('location'), currentUrl)
+      if (!redirect.ok) return rejected(redirect.code, hops, { status: response.status })
+      hops.push({ from: currentUrl, to: redirect.url, status: response.status })
+      currentUrl = redirect.url
       continue
     }
 

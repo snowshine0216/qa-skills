@@ -146,3 +146,40 @@ describe('selectPromptExcerpts — shed evidence is announced, not silent', () =
     }
   })
 })
+
+// Characterization (Batch 2B): an eligible attempt whose artifact file is
+// missing/unreadable on disk (manifest/artifact drift — the artifact never
+// made it to disk, or was cleaned up out from under the manifest) must be
+// omitted with reason 'unreadable' and must NOT consume any of the byte/token
+// budget — a budget charge for bytes that were never read would under-admit
+// every artifact that follows it for no reason.
+describe('selectPromptExcerpts — an unreadable artifact is omitted without consuming budget', () => {
+  it('omits a missing artifact file as reason "unreadable" and still admits the next eligible one', async () => {
+    const { manifest, fetchRoot } = fixture(['# small\n\nprose'])
+    // A second eligible attempt whose artifact file was never written.
+    manifest.attempts.push({
+      attempt_id: 'att-99', tool: 'confluence-export', argv: ['confluence', 'export', '99'],
+      started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ok', query_or_url: '99',
+      result_urls: [], effective_url: null, artifact_id: 'att-99',
+      artifact: 'att-99-missing.page.md', artifact_sha256: sha256('never written'),
+    })
+
+    const { included, omitted } = await selectPromptExcerpts(manifest, fetchRoot)
+    expect(included).toHaveLength(1)
+    expect(omitted).toEqual([{ attempt: manifest.attempts[1], reason: 'unreadable' }])
+  })
+
+  it('promptExcerptsByReceipt excludes the unreadable artifact\'s receipt token entirely', async () => {
+    const { manifest, fetchRoot } = fixture(['# small\n\nprose'])
+    manifest.attempts.push({
+      attempt_id: 'att-99', tool: 'confluence-export', argv: ['confluence', 'export', '99'],
+      started_at: 't0', finished_at: 't1', exit_code: 0, status: 'ok', query_or_url: '99',
+      result_urls: [], effective_url: null, artifact_id: 'att-99',
+      artifact: 'att-99-missing.page.md', artifact_sha256: sha256('never written'),
+    })
+
+    const byReceipt = await promptExcerptsByReceipt(manifest, fetchRoot)
+    expect(byReceipt.has('receipt:att-99#att-99')).toBe(false)
+    expect(byReceipt.size).toBe(1)
+  })
+})

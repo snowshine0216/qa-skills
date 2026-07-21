@@ -4,7 +4,7 @@
 // MCP → else a headed manual-login browser), documented in
 // references/ux-evidence-preflight.md; this edge dispatches that probe, then
 // applies the pure decision from uxPreflight.mjs. Never silently degrades.
-import { loadState, saveState } from './workflowState.mjs'
+import { loadState, saveState } from './runStateIO.mjs'
 import { decidePreflight, stampProvisional } from './uxPreflight.mjs'
 import { probeUxAccess } from './uxAccessProbe.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'

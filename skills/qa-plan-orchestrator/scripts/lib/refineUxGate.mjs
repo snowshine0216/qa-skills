@@ -8,7 +8,7 @@
 import { readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../lib/json-io.mjs'
-import { nowCompactTimestamp } from './workflowState.mjs'
+import { nowCompactTimestamp } from './workflowStateDefaults.mjs'
 import { probeUxAccess } from './uxAccessProbe.mjs'
 import { decidePreflight } from './uxPreflight.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'

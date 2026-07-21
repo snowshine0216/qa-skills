@@ -19,7 +19,8 @@
 // the prompt showed" true by construction rather than by comment.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { GROUNDING_TOOLS, artifactExcerptText } from './capabilityDraftPersistHelpers.mjs'
+import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
+import { artifactExcerptText } from './artifactTextExtraction.mjs'
 
 export const PER_ARTIFACT_MAX_BYTES = 128 * 1024
 export const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024
@@ -62,65 +63,89 @@ export function estimateTokens(text) {
 // header and the validator's lookup key can never drift apart either.
 export const receiptTokenFor = (attempt) => `receipt:${attempt.attempt_id}#${attempt.artifact_id}`
 
-// Deterministic given (manifest, fetchRoot). Returns the excerpts the prompt
-// inlines, in prompt order, plus every eligible artifact it could NOT fit and
-// why.
-export async function selectPromptExcerpts(manifest, fetchRoot, { announce = true } = {}) {
-  const eligible = (manifest?.attempts || [])
+// Pure: every attempt eligible to ground a claim, in prompt order (curated
+// Confluence grounding first, per TOOL_PRIORITY; manifest order as the
+// tie-break). Split out so the selection loop below reads as budget
+// accounting only, not also as "what counts as eligible".
+function eligibleAttemptsInOrder(manifest) {
+  return (manifest?.attempts || [])
     .filter((a) => a.status === 'ok' && GROUNDING_TOOLS.has(a.tool) && a.artifact)
     .map((attempt, order) => ({ attempt, order }))
     .sort((a, b) => toolRank(a.attempt.tool) - toolRank(b.attempt.tool) || a.order - b.order)
     .map(({ attempt }) => attempt)
+}
+
+// I/O edge: read one eligible artifact and reduce it to the (bounded) excerpt
+// the prompt would inline. Extracts text BEFORE capping, so the per-artifact
+// budget buys 128 KiB of actual prose rather than 128 KiB of markup that
+// reduces to a few KiB. Returns `{ ok: false }` for an unreadable file —
+// manifest/disk drift, never a budget event — so the caller can skip it
+// without charging any bytes/tokens against the total.
+async function readCappedExcerpt(fetchRoot, attempt) {
+  let buf
+  try {
+    buf = await readFile(join(fetchRoot, attempt.artifact))
+  } catch {
+    return { ok: false }
+  }
+  const text = artifactExcerptText(buf.toString('utf8'))
+  const textBuf = Buffer.from(text, 'utf8')
+  const capped = utf8SafeSlice(textBuf, PER_ARTIFACT_MAX_BYTES)
+  const excerpt = capped.toString('utf8')
+  return { ok: true, excerpt, bytes: capped.length, tokens: estimateTokens(excerpt), truncated: capped.length < textBuf.length }
+}
+
+// Pure: two ceilings, same shed rule. The byte budget is the original
+// contract; the token budget is what actually keeps the prompt DELIVERABLE to
+// a zero-tool subagent that must receive every byte of evidence inline.
+// Returns the shed reason, or null when `read` still fits under both.
+function ceilingReason(totals, read) {
+  if (totals.tokens + read.tokens > TOTAL_MAX_TOKENS) return 'token-budget-exhausted'
+  if (totals.bytes + read.bytes > TOTAL_MAX_BYTES) return 'total-budget-exhausted'
+  return null
+}
+
+// Every other degrade path in this lane warns. Without this, a run grounded
+// on a third of its evidence is indistinguishable at the console from a
+// complete one — the omissions were recorded only inside the prompt text,
+// which no operator reads. `announce` is off for the validator, whose job is
+// to re-derive the same selection, not to re-report the renderer's decision.
+function announceOmissions(announce, omitted) {
+  if (!announce || omitted.length === 0) return
+  const names = omitted.map((o) => `receipt:${o.attempt.attempt_id}#${o.attempt.artifact_id} (${o.reason})`).join(', ')
+  console.warn(`[capability-evidence] CAPABILITY_EVIDENCE_OMITTED: ${omitted.length} grounding artifact(s) did not reach the prompt — ${names}`)
+}
+
+// Deterministic given (manifest, fetchRoot). Returns the excerpts the prompt
+// inlines, in prompt order, plus every eligible artifact it could NOT fit and
+// why.
+export async function selectPromptExcerpts(manifest, fetchRoot, { announce = true } = {}) {
+  const eligible = eligibleAttemptsInOrder(manifest)
   const included = []
   const omitted = []
-  let totalBytes = 0
-  let totalTokens = 0
+  const totals = { bytes: 0, tokens: 0 }
 
   for (let i = 0; i < eligible.length; i += 1) {
     const attempt = eligible[i]
-    let buf
-    try {
-      buf = await readFile(join(fetchRoot, attempt.artifact))
-    } catch {
-      omitted.push({ attempt, reason: 'unreadable' })
-      continue // an unreadable artifact does not consume budget; try the next one
+    const read = await readCappedExcerpt(fetchRoot, attempt)
+    if (!read.ok) {
+      omitted.push({ attempt, reason: 'unreadable' }) // does not consume budget; try the next one
+      continue
     }
-    // Extract text BEFORE capping, so the per-artifact budget buys 128 KiB of
-    // actual prose rather than 128 KiB of markup that reduces to a few KiB.
-    const raw = buf.toString('utf8')
-    const text = artifactExcerptText(raw)
-    const textBuf = Buffer.from(text, 'utf8')
-    const capped = utf8SafeSlice(textBuf, PER_ARTIFACT_MAX_BYTES)
-    const excerpt = capped.toString('utf8')
-    const tokens = estimateTokens(excerpt)
 
-    // Two ceilings, same shed rule. The byte budget is the original contract;
-    // the token budget is what actually keeps the prompt DELIVERABLE to a
-    // zero-tool subagent that must receive every byte of evidence inline.
-    const overBytes = totalBytes + capped.length > TOTAL_MAX_BYTES
-    const overTokens = totalTokens + tokens > TOTAL_MAX_TOKENS
-    if (overBytes || overTokens) {
+    const reason = ceilingReason(totals, read)
+    if (reason) {
       // STOP — note this one and every remaining eligible artifact as omitted
       // rather than opportunistically packing a smaller one in out of order.
-      const reason = overTokens ? 'token-budget-exhausted' : 'total-budget-exhausted'
       for (let j = i; j < eligible.length; j += 1) omitted.push({ attempt: eligible[j], reason })
       break
     }
-    totalBytes += capped.length
-    totalTokens += tokens
-    included.push({ attempt, text: excerpt, truncated: capped.length < textBuf.length })
+    totals.bytes += read.bytes
+    totals.tokens += read.tokens
+    included.push({ attempt, text: read.excerpt, truncated: read.truncated })
   }
 
-  // Every other degrade path in this lane warns. Without this, a run grounded
-  // on a third of its evidence is indistinguishable at the console from a
-  // complete one — the omissions were recorded only inside the prompt text,
-  // which no operator reads. `announce` is off for the validator, whose job is
-  // to re-derive the same selection, not to re-report the renderer's decision.
-  if (announce && omitted.length > 0) {
-    const names = omitted.map((o) => `receipt:${o.attempt.attempt_id}#${o.attempt.artifact_id} (${o.reason})`).join(', ')
-    console.warn(`[capability-evidence] CAPABILITY_EVIDENCE_OMITTED: ${omitted.length} grounding artifact(s) did not reach the prompt — ${names}`)
-  }
-
+  announceOmissions(announce, omitted)
   return { included, omitted }
 }
 

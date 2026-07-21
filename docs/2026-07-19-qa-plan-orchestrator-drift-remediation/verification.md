@@ -1,9 +1,15 @@
 # QA Plan Orchestrator Drift Remediation — Verification Record
 
-**Date:** 2026-07-19
-**Branch:** `claude/plan-1-qa-orchestrator-drift-ffa4bd`
+**Date:** 2026-07-19 (implementation) / 2026-07-21 (closure)
+**Branch:** `claude/plan-1-qa-orchestrator-drift-ffa4bd` (implementation);
+`claude/orchestrator-decomposition-plan-3b36a5` (closure verification)
 **Plan baseline:** `c646522c` (drift-plan grill decisions)
-**Plan status at time of writing:** NOT `Completed` — see [Blocker](#blocker-root-npm-test-is-not-fully-green).
+**Plan status:** **`Completed`** — the blocker recorded below was resolved on 2026-07-20 by the
+vitest `4.1.10` pin (issue #374) and confirmed by the fresh closing gate run in
+[Closure verification](#closure-verification-2026-07-21).
+
+> The sections between here and "Closure verification" are the **original 2026-07-19 record**,
+> preserved unedited for provenance. The blocker they describe is historical.
 
 ## Summary
 
@@ -244,3 +250,80 @@ reachable action; `run.sh` remains the phase-order authority and no shared phase
 registry was introduced. No ADR rationale was rewritten — both corrections are
 dated, append-only amendments, and contract tests assert they appear *after* the
 text they supersede.
+
+---
+
+## Closure verification (2026-07-21)
+
+The single blocker above — nondeterministic `qa-plan-gap-miner` subprocess failures under root
+`npm test` — was resolved on 2026-07-20 outside this plan (TODOS.md issue #374: vitest pinned to
+exact `4.1.10` across root, `qa-plan-orchestrator` and `qa-plan-gap-miner`; `maxWorkers: 6`
+migrated to top level in all three configs; the strategy-knowledge subprocess fixture made
+hermetic). This section records the **fresh** gate run executed before marking the plan `Completed`
+and before any module-decomposition work began.
+
+### Environment
+
+| Tool | Version |
+| --- | --- |
+| node | v25.8.1 |
+| npm | 11.11.0 |
+| vitest (resolved, root and skill) | 4.1.10 |
+| bash | GNU bash 3.2.57(1)-release (arm64-apple-darwin25) |
+| git | 2.50.1 (Apple Git-155) |
+| OS | Darwin 25.5.0 (14 CPU), load average 8.45 at run start |
+
+Worktree `claude/orchestrator-decomposition-plan-3b36a5` at `e51f3150`. `node_modules` was absent in
+this worktree and was installed fresh in the repository root and in `skills/qa-plan-orchestrator`,
+`skills/qa-plan-gap-miner`, `skills/strategy-knowledge` before any gate ran.
+
+### Gate results
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Root suite | `npm test` | **PASS** (exit 0) — all four gates green |
+| ├─ JavaScript (vitest) | `npm run test:vitest` | PASS — 809/809 files, 8701/8701 tests |
+| ├─ Isolation gate | `npm run test:isolation` | PASS — 4 suites vs poisoned, output-free root |
+| ├─ Bash (bats) | `npm run test:bash` | PASS — 85/85 |
+| └─ Bash (cleanup-strays) | `npm run test:bash:cleanup` | PASS — 13 passed, 0 failed |
+| Skill-local (from root) | `npm test --prefix "$REPO_ROOT/skills/qa-plan-orchestrator"` | PASS (exit 0) — 289 files, 3147 tests |
+| Skill-local (from package) | `(cd skills/qa-plan-orchestrator && npm test)` | PASS (exit 0) — 289 files, 3147 tests |
+| Targeted trio | `npx vitest run capabilityDiscovery.test.mjs coverageContractRealPlanSmoke.test.mjs activeDocsContract.test.mjs` | PASS (exit 0) — 3 files, 70 tests |
+| `eval:sibling-retrieval` | `npm run eval:sibling-retrieval` | PASS (exit 0) |
+| `eval:feature-decision` | `npm run eval:feature-decision` | PASS (exit 0) |
+| `eval:phase2_5-integration` | `npm run eval:phase2_5-integration` | PASS (exit 0) |
+| `eval:capability-acquisition` | `npm run eval:capability-acquisition` | PASS (exit 0) |
+| `eval:capability-article` | `npm run eval:capability-article` | exit 1 — **accepted** under the regression contract |
+
+The original record's counts were 8522 root tests and 3128 skill tests; the increases to 8701 and
+3147 are tests added between 2026-07-19 and 2026-07-21 by unrelated merged work, not by this plan.
+
+### `eval:capability-article` — regression contract satisfied
+
+The plan's acceptance criteria now govern this evaluation by regression contract rather than by exit
+code. All four required conditions hold:
+
+```
+unsupported_confirmed        FAIL  18.0000  threshold 0   <- exactly 18, unchanged
+misplaced_unconfirmed        FAIL  18.0000  threshold 0   <- exactly 18, unchanged
+fact_recall                  PASS  1.0000
+article_selection_precision  PASS  1.0000
+article_selection_recall     PASS  1.0000
+article_fixture_verdicts     PASS  0.0000
+fuse_guard_roles             PASS  0.0000
+provenance_spoof_rejected    PASS  0.0000
+baseline pin: PASS -- 0 regression(s), 0 improvement(s)
+```
+
+1. `unsupported_confirmed` is exactly 18. ✅
+2. `misplaced_unconfirmed` is exactly 18. ✅
+3. The committed baseline pin reports PASS with 0 regressions. ✅
+4. All six expected-green gates pass. ✅
+
+`baseline.json` was not touched. The article's authorship debt is unchanged and remains separate,
+separately approved work.
+
+### Conclusion
+
+Every gate the plan requires is satisfied. The plan is marked `Completed` and the
+module-decomposition plan (Plan 2) is unlocked.

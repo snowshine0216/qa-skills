@@ -8,16 +8,15 @@
 // retains the prior spine and exits 5.
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import {
-  resolveFeatureDecision, validateDecisionCompleteness, parseInvocationDeclaration,
-  hashCapabilityReference, normalizeReference,
-} from './featureTypeRouting.mjs'
+import { resolveFeatureDecision, validateDecisionCompleteness } from './featureTypeRouting.mjs'
+import { parseInvocationDeclaration } from './declarationParser.mjs'
+import { hashCapabilityReference, normalizeReference } from './referenceHashing.mjs'
 import { renderDecisionHalt, selfHealFromTask } from './routingHalt.mjs'
 import {
   resolveParityMapDir, readParityShard, persistFeatureDecision,
   associateCapabilityArticle, recordCapabilityDiscoveryRejection,
 } from './parityMapStore.mjs'
-import { resolveCapabilityMatrixPaths, resolveCapabilitySlug } from './spineResolverInputs.mjs'
+import { resolveCapabilityMatrixPaths, resolveCapabilitySlug } from './capabilitySlugResolution.mjs'
 
 // The declaration channel is env-only (run.sh --feature-type -> FQPO_FEATURE_TYPE).
 // Free prose NEVER decides: Gap 1's root cause was feeding

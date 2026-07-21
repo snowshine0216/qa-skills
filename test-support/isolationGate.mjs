@@ -49,11 +49,26 @@ const VITEST_BIN = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs')
 
 // The suites whose isolation this gate proves: the corpus test that used to read
 // the generated catalog, and the fixture tests that used to read mutable output.
+//
+// WS0-4b review finding 5: the eight cliMatrix.*.test.mjs suites (the CLI
+// compatibility oracle for the runPhase.mjs/refine.mjs decomposition) were
+// never in this list, so a prior "isolation gate PASSED" report proved nothing
+// about them — they could have been silently depending on developer-generated
+// state (a real knowledge/_catalog.json, a real output/qa-plan-orchestrator
+// tree) with no gate ever having exercised that possibility.
 const AFFECTED_SUITES = [
   'skills/qa-plan-orchestrator/scripts/test/capabilityDiscovery.test.mjs',
   'skills/qa-browser-test/scripts/test/coverageContractRealPlanSmoke.test.mjs',
   'skills/qa-browser-test/scripts/test/seedNormalizer.test.mjs',
   'skills/qa-browser-test/scripts/test/fixtureProvenance.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.refine.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase2_5.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase4_5.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runEvalOrchestrator.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.canaryCapabilityFetch.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.generateFixture.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.costTrackerHook.test.mjs',
 ]
 
 const KNOWLEDGE_SUBDIRS = ['domain', 'operational', 'cross_functional']
@@ -170,5 +185,14 @@ console.log('  temp root: knowledge/ articles present, _catalog.json invalid, no
 // (test-support/tests/testFixtureIsolation.test.mjs) is what stops them
 // reaching for the developer's output tree. Claiming the poison exercises all
 // four would overstate this gate.
+//
+// The eight cliMatrix.*.test.mjs suites (added WS0-4b review finding 5) are
+// hermetic a third way: every fixture builds its own mkdtempSync run dir (and,
+// where relevant, its own KNOWLEDGE_DIR / FQPO_PARITY_MAP_DIR temp dir) and
+// passes it explicitly via CLI arg or env var — none of them default to the
+// shared knowledgeRoot() resolver or `output/qa-plan-orchestrator`. Running
+// them here proves that claim rather than assuming it: a suite that secretly
+// fell back to real workspace state would fail against this poisoned root.
 console.log('  poison exercised by: capabilityDiscovery (resolver-routed corpus);')
-console.log('  the fixture suites are covered by committed-fixture reads + the static scanner')
+console.log('  the fixture suites are covered by committed-fixture reads + the static scanner;')
+console.log('  the cliMatrix suites are covered by per-test mkdtempSync run/knowledge dirs, never the shared resolver')

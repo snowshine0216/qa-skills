@@ -24,7 +24,9 @@
     "check:fixtures": "node skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs",
     "learnings:stats": "node skills/fix-script-failure/bin/learnings-stats --root skills/fix-script-failure/learnings",
     "learnings:reindex": "node skills/fix-script-failure/bin/learnings-reindex --root skills/fix-script-failure/learnings",
-    "learnings:replay": "node skills/fix-script-failure/bin/learnings-replay --root skills/fix-script-failure/learnings"
+    "learnings:replay": "node skills/fix-script-failure/bin/learnings-replay --root skills/fix-script-failure/learnings",
+    "ratchet:qpo": "node test-support/qpo-ratchet/cli.mjs",
+    "ratchet:qpo:close": "node test-support/qpo-ratchet/cli.mjs --close-batch"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",
@@ -33,6 +35,7 @@
     "jszip": "^3.10.1"
   },
   "devDependencies": {
+    "acorn": "^8.17.0",
     "bats": "^1.11.0",
     "jsdom": "^29.0.2",
     "vitest": "4.1.10"

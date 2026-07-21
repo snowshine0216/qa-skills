@@ -16,7 +16,10 @@ describe('runPhase.mjs CLI smoke test', () => {
         ['scripts/lib/runPhase.mjs', 'phaseXXX', 'TEST-1', runDir],
         { cwd: SKILL_ROOT, timeout: 10_000, env: { ...process.env } }
       )
-      expect(result.status).not.toBe(0)
+      // WS0-4a: tightened from `.not.toBe(0)` — "Unsupported phase: ..." is a plain
+      // `Error` (no `.code`), so the generic translation always yields exactly 1.
+      // Measured via direct subprocess replay of this exact fixture (WS0-4a).
+      expect(result.status).toBe(1)
       expect(existsSync(join(runDir, 'task.json'))).toBe(false)
     } finally {
       rmSync(runDir, { recursive: true, force: true })

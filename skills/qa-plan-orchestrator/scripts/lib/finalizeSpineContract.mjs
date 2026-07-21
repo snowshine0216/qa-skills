@@ -24,19 +24,13 @@
 // throw on business-rule failure, it returns ok:false with diagnostics,
 // letting each caller decide what 'failure' means for its own control flow."
 import { mergeOperatorOverrides } from './coverageSpine.mjs'
-import {
-  applySpineValueSanitizer,
-  sanitizePlatformMatrixTokens,
-  expandPerAxisDimensions,
-} from './spineResolverInputs.mjs'
+import { applySpineValueSanitizer, sanitizePlatformMatrixTokens, expandPerAxisDimensions } from './spineValueTransforms.mjs'
 import { validateCapabilityProvenance } from './capabilityProvenance.mjs'
 import { extractSiblingProvenance, validateSiblingProvenance } from './sibling/provenance.mjs'
-import {
-  SPINE_CONTRACT_VERSION,
-  deriveSourceAccounting,
-  validateRequiredCapabilityConsumption,
-  carryForwardOrchestratorOwnedFields,
-} from './spineCompletenessContract.mjs'
+import { SPINE_CONTRACT_VERSION, validateRequiredCapabilityConsumption } from './spineCompletenessContract.mjs'
+import { deriveSourceAccounting } from './spineSourceAccounting.mjs'
+import { carryForwardOrchestratorOwnedFields } from './spineCoveragePreservation.mjs'
+import { stampPendingReviewIfPresent } from './spinePendingReviewStamp.mjs'
 import { validateSpineShape } from './spineShapeValidator.mjs'
 
 // Pure: the decision fields that travel on the spine (mirrors runPhase2_5.mjs's
@@ -86,6 +80,19 @@ function validateProvenance({ spine, slug, stanzas, siblingManifest }) {
   return { capability, sibling }
 }
 
+// Step 7: derive source_accounting from the consumed capability/sibling
+// results, plus the capability_matrix entry (needed by step 9's
+// validationContext.capabilityEvidenceConsumed).
+function computeSourceAccounting({ capabilityArticle, capability, siblingManifest, sibling, taxonomy }) {
+  const sourceAccounting = deriveSourceAccounting({
+    capability: { ...capabilityArticle, consumed: capability.consumed },
+    sibling: { ...siblingManifest, consumedArtifactIds: sibling.consumedArtifactIds },
+    taxonomy,
+  })
+  const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
+  return { sourceAccounting, capabilityEntry }
+}
+
 // Step 8: attach spine_contract_version + source_accounting. Fresh mode
 // always stamps (RD-Q5/ADR 0020 — this mirrors ONLY the true first-authoring
 // case; a caller regenerating an already-finalized plan without new authoring
@@ -103,78 +110,9 @@ function attachAccounting({ spine, mode, sourceAccounting }) {
   return spine
 }
 
-// Item 5.5: when `decisionContext.pendingReview` (`{slug, path}`) is set,
-// stamp the spine top-level `capability_draft_pending_review` field AND
-// every capability-consumed dimension/platform row plus the capability
-// accounting entry with `evidence_status:'draft-pending-review'`. Both
-// fresh (runPhase2_5.mjs) and refine (refine.mjs) route their evidence-
-// preparation result through this ONE shared finalizer, so the spine-level
-// marker cannot drift between legs (revision 13's "one shared finalization
-// pipeline" applies here too). When `decisionContext.pendingReview` is
-// absent (not required, no draft, or the article has since been promoted),
-// any stale top-level marker a PRIOR round left on the candidate/prior spine
-// is cleared rather than carried forward silently — a promoted article must
-// stop being reported as pending on the very next resolution.
-function stampPendingReviewIfPresent({ spine, decisionContext, consumed }) {
-  const pendingReview = decisionContext?.pendingReview ?? null
-  if (!pendingReview) {
-    if (spine.capability_draft_pending_review === undefined) return spine
-    const { capability_draft_pending_review, ...rest } = spine
-    return rest
-  }
-  const consumedDimIds = new Set(consumed.map((c) => c.dimensionId))
-  return {
-    ...spine,
-    capability_draft_pending_review: { slug: pendingReview.slug, path: pendingReview.path },
-    ...(Array.isArray(spine.dimensions) ? {
-      dimensions: spine.dimensions.map((d) => (d && consumedDimIds.has(d.id) ? { ...d, evidence_status: 'draft-pending-review' } : d)),
-    } : {}),
-    ...(Array.isArray(spine.platform_matrix) ? {
-      platform_matrix: spine.platform_matrix.map((e) => (e && consumedDimIds.has(`platform:${e.token}`) ? { ...e, evidence_status: 'draft-pending-review' } : e)),
-    } : {}),
-    ...(Array.isArray(spine.source_accounting) ? {
-      source_accounting: spine.source_accounting.map((entry) => (entry?.source === 'capability_matrix' ? { ...entry, evidence_status: 'draft-pending-review' } : entry)),
-    } : {}),
-  }
-}
-
-const emptyResult = (errors) => ({
-  ok: false,
-  spine: undefined,
-  diagnostics: { warnings: [], errors, capabilityErrors: [], requiredConsumption: null, siblingErrors: [] },
-})
-
-export function finalizeSpineContract({
-  candidateSpine, priorSpine, operatorOverrides, decisionContext,
-  capabilityArticle = {}, siblingManifest = {}, taxonomy = {}, mode,
-}) {
-  // Guard first: a null/non-object candidate can't be merged/sanitized (every
-  // pipeline step below assumes an object) — mirror validateSpineShape's own
-  // "spine is not an object" diagnosis instead of throwing a raw TypeError.
-  if (!candidateSpine || typeof candidateSpine !== 'object') {
-    const result = emptyResult(['spine is not an object'])
-    return { ...result, spine: candidateSpine }
-  }
-
-  const decision = decisionContext?.decision ?? null
-  const slug = capabilityArticle.slug ?? null
-  const stanzas = capabilityArticle.stanzas || []
-
-  const carried = carryForwardStep(candidateSpine, priorSpine, mode)
-  const reconciled = mergeSanitizeExpand({ carried, operatorOverrides, decision, stanzas })
-
-  const { capability, sibling } = validateProvenance({ spine: reconciled, slug, stanzas, siblingManifest })
-
-  const sourceAccounting = deriveSourceAccounting({
-    capability: { ...capabilityArticle, consumed: capability.consumed },
-    sibling: { ...siblingManifest, consumedArtifactIds: sibling.consumedArtifactIds },
-    taxonomy,
-  })
-  const capabilityEntry = sourceAccounting.find((e) => e.source === 'capability_matrix')
-
-  const withAccounting = attachAccounting({ spine: reconciled, mode, sourceAccounting })
-  const finalSpine = stampPendingReviewIfPresent({ spine: withAccounting, decisionContext, consumed: capability.consumed })
-
+// Step 9: validateRequiredCapabilityConsumption + validateSpineShape, then
+// assemble the { ok, spine, diagnostics } result.
+function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, capability, decisionContext, sourceAccounting }) {
   const validationContext = {
     featureType: decision?.feature_type ?? null,
     capabilityApplicability: decision?.capability_applicability ?? null,
@@ -203,4 +141,37 @@ export function finalizeSpineContract({
       hardErrors: validation.hardErrors,
     },
   }
+}
+
+const emptyResult = (errors) => ({
+  ok: false,
+  spine: undefined,
+  diagnostics: { warnings: [], errors, capabilityErrors: [], requiredConsumption: null, siblingErrors: [] },
+})
+
+export function finalizeSpineContract({
+  candidateSpine, priorSpine, operatorOverrides, decisionContext,
+  capabilityArticle = {}, siblingManifest = {}, taxonomy = {}, mode,
+}) {
+  // Guard first: a null/non-object candidate can't be merged/sanitized (every
+  // pipeline step below assumes an object) — mirror validateSpineShape's own
+  // "spine is not an object" diagnosis instead of throwing a raw TypeError.
+  if (!candidateSpine || typeof candidateSpine !== 'object') {
+    const result = emptyResult(['spine is not an object'])
+    return { ...result, spine: candidateSpine }
+  }
+
+  const decision = decisionContext?.decision ?? null
+  const slug = capabilityArticle.slug ?? null
+  const stanzas = capabilityArticle.stanzas || []
+
+  const carried = carryForwardStep(candidateSpine, priorSpine, mode)
+  const reconciled = mergeSanitizeExpand({ carried, operatorOverrides, decision, stanzas })
+  const { capability, sibling } = validateProvenance({ spine: reconciled, slug, stanzas, siblingManifest })
+
+  const { sourceAccounting, capabilityEntry } = computeSourceAccounting({ capabilityArticle, capability, siblingManifest, sibling, taxonomy })
+  const withAccounting = attachAccounting({ spine: reconciled, mode, sourceAccounting })
+  const finalSpine = stampPendingReviewIfPresent({ spine: withAccounting, decisionContext, consumed: capability.consumed })
+
+  return buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, capability, decisionContext, sourceAccounting })
 }

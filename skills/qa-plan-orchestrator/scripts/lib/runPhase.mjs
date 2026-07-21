@@ -2,79 +2,44 @@
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
+import { writeJsonAtomic, fileExists, readJson, writeJson } from '../../../../lib/json-io.mjs'
 import { buildPhase4aBreakdown } from './phase4aBreakdown.mjs'
 import { stripDeadFixtures } from './stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
-import {
-  applyRequestModel,
-  appendAdvisory,
-  appendBypassAuditLog,
-  buildRequestFulfillmentModel,
-  classifyReportState,
-  DEFAULT_DEEP_RESEARCH_TOPICS,
-  fileExists,
-  getSkillRoot,
-  isActiveStatus,
-  isPhasePast,
-  getNextPhaseRound,
-  loadState,
-  normalizeIssueKeys,
-  parseExcludedIssueTypes,
-  normalizeRequestedSourceFamilies,
-  nowCompactTimestamp,
-  readJson,
-  resolveDefaultRunDir,
-  saveState,
-  updateLatestDraftMetadata,
-  writeJson,
-  applyFigmaUrlSeed,
-} from './workflowState.mjs'
+import { classifyReportState, updateLatestDraftMetadata } from './draftDiscovery.mjs'
+import { isActiveStatus, isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
+import { applyRequestModel, buildRequestFulfillmentModel } from './requestModel.mjs'
+import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './runStateIO.mjs'
+import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './runtimeInputNormalization.mjs'
+import { appendAdvisory, appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeEnv.mjs'
 import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './wikiHelpers.mjs'
 import { convertMarkdownToXmindmark } from './xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmindExporter.mjs'
-import {
-  evaluateEvidenceCompleteness,
-  evaluateSourceArtifactCompleteness,
-  evaluateSpawnPolicy,
-  validateRequestFulfillmentStatus,
-} from './contextRules.mjs'
+import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from './contextEvidenceCompletenessContract.mjs'
+import { validateRequestFulfillmentStatus } from './contextRequestFulfillmentContract.mjs'
+import { evaluateSpawnPolicy } from './contextSpawnPolicyContract.mjs'
 import { writeArtifactLookup } from './artifactLookup.mjs'
-import {
-  extractBypassEntries,
-  getAdvisorySection,
-  validateCoveragePreservationAudit,
-  validateCoverageLedger,
-  validatePriorKnowledgeApplied,
-  validateDraftCoveragePreservation,
-  validateCheckpointAudit,
-  validateCheckpointDelta,
-  validateContextCoverageAudit,
-  validateE2EMinimum,
-  validateExecutableSteps,
-  validateFinalLayering,
-  validatePhase5aAcceptanceGate,
-  validatePhase4aSubcategoryDraft,
-  validatePhase4bCategoryLayering,
-  validateCanonicalLayerCompleteness,
-  validateQualityDelta,
-  validateRoundProgression,
-  validateReviewDelta,
-  validateSectionReviewChecklist,
-  validateXMindMarkHierarchy,
-  validateJourneySynthesisTablePresent,
-  validateJourneySynthesisTablePreservation,
-  validateArtifactInventoryCoverage,
-  validateNoDraftUsageSection,
-  validatePreRequisitesPlan,
-  lintGestureShorthand,
-  validateAcceptanceCriteriaCoverageAudit,
-  validateCoverageCompletenessLensAudit,
-  validateInternalStateInvariants,
-  parseRoundFromDraftPath,
-} from './qaPlanValidators.mjs'
+import { validateAcceptanceCriteriaCoverageAudit } from './acceptanceCriteriaAuditContract.mjs'
+import { extractBypassEntries, getAdvisorySection } from './advisoryStatusGrammar.mjs'
+import { validateCheckpointAudit } from './checkpointAuditContract.mjs'
+import { validateCheckpointDelta } from './checkpointDeltaContract.mjs'
+import { validateContextCoverageAudit, validateArtifactInventoryCoverage } from './contextCoverageAuditContract.mjs'
+import { validateCoverageCompletenessLensAudit } from './coverageCompletenessLensAuditContract.mjs'
+import { validateCoveragePreservationAudit, validateDraftCoveragePreservation } from './coveragePreservationContract.mjs'
+import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from './executableStepsContract.mjs'
+import { validateFinalLayering } from './finalLayeringContract.mjs'
+import { lintGestureShorthand } from './gestureShorthandLint.mjs'
+import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './journeySynthesisContract.mjs'
+import { validatePhase4aSubcategoryDraft } from './phase4aLayeringContract.mjs'
+import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './phase4bLayeringContract.mjs'
+import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from './phase5aAcceptanceGateContract.mjs'
+import { validatePriorKnowledgeApplied } from './priorKnowledgeConsumptionContract.mjs'
+import { validateQualityDelta } from './qualityDeltaContract.mjs'
+import { validateReviewDelta } from './reviewDeltaContract.mjs'
+import { validateSectionReviewChecklist } from './sectionReviewChecklistContract.mjs'
+import { validateCoverageLedger, validatePreRequisitesPlan } from './sourceAccountingContract.mjs'
 import { loadDesignVocabulary } from './designVocabulary.mjs'
 import {
   buildPhase1Agents,
@@ -120,7 +85,7 @@ import {
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './compressEngine.mjs'
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { parseLintBaseline } from './refine.mjs'
-import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
+import { parseDraftScenarioEntries } from './draftScenarioEntries.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {

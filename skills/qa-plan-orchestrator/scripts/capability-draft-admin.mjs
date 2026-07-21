@@ -10,8 +10,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readParityShard, removeCapabilityAssociationIfUnreferenced, resolveParityMapDir } from './lib/parityMapStore.mjs'
-import { getSkillRoot } from './lib/workflowState.mjs'
-import { isSafeCapabilitySlug } from './lib/featureTypeRouting.mjs'
+import { getSkillRoot } from './lib/runStateIO.mjs'
+import { isSafeCapabilitySlug } from './lib/referenceHashing.mjs'
 import { isCapabilityMatrixEntry } from '../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
 
 const fail = (code, detail) => ({ ok: false, code, detail })

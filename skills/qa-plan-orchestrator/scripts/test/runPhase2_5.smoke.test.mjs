@@ -58,7 +58,11 @@ describe('phase2_5 (subprocess smoke)', () => {
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
     })
     expect(res.status).toBe(0)
-    expect(res.stdout).toMatch(/PHASE_2_5_COMPLETE/)
+    // Anchored: measured stdout is exactly "PHASE_2_5_COMPLETE\n" on this path
+    // (verified via a direct subprocess run) — an unanchored /PHASE_2_5_COMPLETE/
+    // would still pass if the marker were buried mid-line or duplicated.
+    expect(res.stdout.trim()).toBe('PHASE_2_5_COMPLETE')
+    expect(res.stderr).toBe('')
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.feature_type).toBe('parity-port')
     const spine = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))

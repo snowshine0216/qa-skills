@@ -4,13 +4,14 @@
 // LLM dispatch via the existing runSingleAgent + OrchestratorSpawnSignal protocol.
 
 import { readFile, mkdir } from 'node:fs/promises'
-import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
+import { writeJsonAtomic, writeFileAtomic, fileExists } from '../../../../lib/json-io.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectXfReservoirArticles } from '../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
 import { partitionReservoirProjection } from './reservoirPartition.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
-import { loadState, saveState, fileExists, isPhasePast, getNextPhaseRound } from './workflowState.mjs'
+import { isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
+import { loadState, saveState } from './runStateIO.mjs'
 import { resolvePreviousDraftPath } from './runPhase.mjs'
 import { isXfAuditEnabled, isXfAuditDisabledByCli, isReservoirOptional } from './xfAuditEnv.mjs'
 import { categorizeReservoirFailure } from './xfReservoirCategorize.mjs'

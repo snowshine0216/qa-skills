@@ -1,7 +1,7 @@
 // Pure: mechanical pre-pass that lists candidate duplicate scenario pairs by
 // token overlap (spec §4 duplicate gate). Hints only — the qa-reviewer rubric
 // resolves each flagged pair via merge dispositions; accumulation now costs.
-import { overlapRatio } from './qaPlanValidators.mjs'
+import { overlapRatio } from './scenarioEquivalence.mjs'
 
 const tokenize = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 

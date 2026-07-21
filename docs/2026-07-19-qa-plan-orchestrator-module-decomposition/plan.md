@@ -120,7 +120,9 @@ Add a repository test and checker that:
 - fails if a compliant module regresses;
 - performs function-size measurement using a real JavaScript AST, not brace-count heuristics.
 
-If an AST dependency is required, add it as an explicit development dependency after checking its current documentation through Context7. Do not rely on a transitive parser dependency.
+If an AST dependency is required, add it as an explicit development dependency after resolving its
+official library ID and fetching its current documentation through the required `ctx7` CLI flow. Do
+not rely on a transitive parser dependency that happens to be present in `node_modules`.
 
 The final state has an empty oversized-module/function baseline and enforces the hard limits directly.
 
@@ -132,7 +134,54 @@ Define the AST metric in the checker contract before implementation:
 - comments inside a function count toward its span because they contribute to local comprehension cost;
 - generated files and test fixtures are excluded by the production-scope rules above.
 
-### 0.3 Capture compatibility baselines
+#### Size-checker contract (binding)
+
+The checker is itself built test-first. Before it measures any production file, RED tests must pin
+each of the following:
+
+- **Line counting.** A file with no final newline and the same file with a final newline report the
+  identical module line count. CRLF line endings count the same as LF. A leading `#!` shebang counts
+  as a physical line and does not break parsing.
+- **Function spans.** Multiline signatures (span starts at the first signature line, not the line
+  with the opening brace); callbacks passed as arguments; arrow functions, including
+  expression-bodied and nested arrows; object-literal methods; class methods; getters and setters;
+  `async` functions; generator functions and `async` generators; and functions nested inside other
+  functions — each measured independently, with the nested function's span counted for itself and
+  also included in its enclosing function's span.
+- **Comments.** Leading and interior comments inside a function body count toward its span. A
+  comment block between two functions belongs to neither.
+- **Scope.** Excluded paths (`scripts/test/**`, `*.test.mjs`, fixtures, generated files,
+  `node_modules`) are not measured, and a deliberately oversized file placed in an excluded path
+  produces no violation.
+- **Fail closed.** A parse failure on an in-scope production file is a **hard error**, never a
+  silent skip and never a zero-violation result. The checker exits non-zero and names the file and
+  the parser diagnostic.
+
+### 0.3 Add the dependency-graph ratchet (RED, then ratchet)
+
+Dependency protection belongs here, not in the final cleanup batch. Waiting until Batch 9 to look
+for cycles means discovering them after nine batches of extractions have already built on them.
+
+Add an AST-based import-graph checker, built test-first, that:
+
+- resolves the import graph across every production `.mjs` file in scope;
+- detects **static** `import`/`export … from` specifiers, bare and side-effect-only imports,
+  **re-exports** (`export * from`, `export { x } from`), and **relative dynamic** `import('./…')`
+  calls with a literal specifier;
+- reports every import cycle;
+- reports every reverse dependency from a domain module to a composition entrypoint
+  (`runPhase.mjs`, `refine.mjs`, `runPhase2_5.mjs`, `runPhase4_5.mjs`, and the top-level CLI roots);
+- fails closed on a parse error, exactly as the size checker does.
+
+Capture the current graph as a committed baseline. After **every** extraction, the checker must fail
+on any **new** cycle and any **new** domain-to-entrypoint reverse dependency relative to that
+baseline. Pre-existing entries in the baseline are allowed only until the batch that owns them
+removes them; the baseline shrinks and never grows.
+
+A dynamic `import()` with a non-literal specifier cannot be resolved statically. The checker records
+it as an unresolvable edge and reports it, so it cannot be used to smuggle a cycle past the ratchet.
+
+### 0.4 Capture compatibility baselines
 
 Before extracting code, run and record:
 
@@ -163,6 +212,28 @@ Each batch follows the same cycle:
 
 Do not extract two unrelated domains in one commit.
 
+### Batch acceptance (binding)
+
+A batch may be declared complete only when **every violation assigned to it is compliant** — at most
+200 module lines and no function over 50 lines, proven by the size checker against the regenerated
+inventory.
+
+There is no "documented reason" escape hatch. A remaining responsibility cannot be waved into a
+later batch with prose.
+
+Moving a violation to a different batch is permitted, but only as an explicit, machine-readable
+reassignment:
+
+- the violation's entry in the committed assignment file is edited to name its **new receiving
+  batch** explicitly;
+- that edit lands **in the same commit** as the work that motivated it;
+- the assignment file remains total — every violation-set item still maps to exactly one batch, and
+  the checker fails if any item is unassigned, assigned twice, or assigned to a batch that has
+  already been closed.
+
+A batch whose assigned set still contains a noncompliant item is open, regardless of what any
+document says about it.
+
 ## Batch 1 — Low-Risk Leaf Modules
 
 Start with modules near the threshold and with narrow responsibility:
@@ -187,7 +258,7 @@ Typical extraction boundaries:
 - atomic-write adapters;
 - CLI argument parsing separated from execution.
 
-Acceptance: each listed module is compliant or has a documented, test-backed reason to move a remaining responsibility into the next batch.
+Acceptance: governed by the batch-acceptance rule below.
 
 ## Batch 2 — Capability-Evidence Domain
 
@@ -289,6 +360,33 @@ Required proof:
 
 ## Batch 6 — Phase Drivers
 
+### 6.0 Prerequisite — extract draft-path resolution to a leaf module
+
+`runPhase4_5.mjs` currently statically imports `resolvePreviousDraftPath` from `runPhase.mjs`, the
+central dispatcher. That is exactly the domain-to-entrypoint reverse dependency the Workstream 0.3
+ratchet forbids, and decomposing `runPhase4_5.mjs` on top of it would bake the cycle risk in deeper.
+
+So **before** any `runPhase4_5.mjs` extraction:
+
+1. Extract the draft-path resolution responsibility out of `runPhase.mjs` into a new leaf module
+   (for example `scripts/lib/draftPathResolver.mjs`).
+2. Include `resolvePreviousDraftPath` **and the path-resolution helpers it is tightly coupled to**
+   — `findLatestPhaseDraftPath` and any round-parsing/path-construction helper that cannot be
+   separated without splitting one cohesive responsibility across two modules. Cohesion decides the
+   boundary; do not drag unrelated helpers along for convenience.
+3. Keep compatibility re-exports from `runPhase.mjs` so every existing import — production, test,
+   and the dynamic `import('./runPhase.mjs')` in `featureKeywordBag.mjs` — keeps working unchanged.
+4. Repoint `runPhase4_5.mjs` to import from the leaf module, never from the dispatcher.
+
+Follow the established `spineShapeValidator.mjs` pattern: `runPhase2_5.mjs` re-exports
+`validateSpineShape` from the leaf while `finalizeSpineContract.mjs` imports the leaf directly.
+
+Acceptance for 6.0: the dependency ratchet shows one fewer domain-to-entrypoint reverse dependency,
+`runPhase4_5.mjs` no longer imports `runPhase.mjs`, and every existing `resolvePreviousDraftPath`
+and `findLatestPhaseDraftPath` import site still resolves.
+
+### 6.1 Driver decomposition
+
 Decompose:
 
 - `runPhase4_5.mjs`
@@ -367,7 +465,9 @@ fixtures, but every path affected by an extraction must have a baseline.
 - Prove zero production functions exceed 50 lines with the AST checker.
 - Remove empty grandfathering baselines.
 - Remove compatibility facades only when all imports are migrated and tests pin the public replacement.
-- Detect import cycles and reverse dependencies from domain modules to entrypoints.
+- Prove the Workstream 0.3 dependency ratchet reports zero cycles and zero domain-to-entrypoint
+  reverse dependencies, and that its baseline has shrunk to empty. (Detection itself runs after every
+  extraction from Workstream 0 onward; this step only proves the end state.)
 - Update architecture/developer documentation with the final module map.
 - Run the complete verification matrix.
 
@@ -403,6 +503,28 @@ npm run eval:capability-acquisition
 npm test
 ```
 
+All of these must exit 0 **except `eval:capability-article`**, which is governed by the regression
+contract below.
+
+### `eval:capability-article` regression contract
+
+`npm run eval:capability-article` is RED by design: the committed capability-matrix article carries
+pre-existing authorship debt that this structural refactor is not authorized to re-ground. A non-zero
+exit is therefore **not** by itself a failure. The evaluation is accepted only when **every** one of
+the following holds:
+
+1. `unsupported_confirmed` remains **exactly 18**;
+2. `misplaced_unconfirmed` remains **exactly 18**;
+3. the committed baseline pin reports **PASS** with **zero regressions**;
+4. every other (expected-green) gate in the evaluation passes.
+
+Any other result — a different count on either debt gate, a baseline-pin regression, or any
+expected-green gate failing — is a **blocker**, not an accepted red. Stop and diagnose; a structural
+extraction has changed classification behavior.
+
+`benchmarks/capability-article/baseline.json` must never be loosened, regenerated, or re-pinned to
+absorb a regression.
+
 ## Error Handling During Refactor
 
 - A characterization mismatch stops the current extraction; do not update the expectation until the behavior difference is explained.
@@ -420,7 +542,8 @@ npm test
 - Every production function is at most 50 lines.
 - Original public imports remain compatible or have a separately approved migration.
 - Root and package-local test suites pass.
-- All relevant offline evaluations pass.
+- All relevant offline evaluations pass, except `eval:capability-article`, which must satisfy the
+  four-condition regression contract in the Testing Matrix.
 - Prompt, plan, XMind, and state snapshots show no unapproved byte/schema drift.
 - No production domain module imports a central entrypoint.
 - No new shared mutable state, mutable-state class, duplicated infrastructure client, or hidden I/O is introduced.
