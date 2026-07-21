@@ -1,0 +1,43 @@
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
+
+let toCleanup = []
+function makeRunDir(featureId) {
+  const dir = mkdtempSync(join(tmpdir(), 'phase-agent-builders-test-'))
+  mkdirSync(join(dir, 'context'), { recursive: true })
+  mkdirSync(join(dir, 'drafts'), { recursive: true })
+  writeFileSync(join(dir, 'context', `artifact_lookup_${featureId}.md`), '# lookup\n')
+  writeFileSync(join(dir, 'context', `review_notes_${featureId}.md`), '# rn\n')
+  writeFileSync(join(dir, 'context', `review_delta_${featureId}.md`), '# rd\n')
+  writeFileSync(join(dir, 'drafts', 'qa_plan_phase4a_r1.md'), '- <P1> Scenario one\n    - step\n')
+  writeFileSync(join(dir, 'task.json'), JSON.stringify({ feature_id: featureId }))
+  toCleanup.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  while (toCleanup.length) rmSync(toCleanup.pop(), { recursive: true, force: true })
+})
+
+// Batch-5 fix (Finding 2): moved out of the promptBuildersSplit.test.mjs aggregate so this
+// leaf has its own mirrored test file (lib/promptDrafting/phaseAgentBuilders.mjs ->
+// test/promptDrafting/phaseAgentBuilders.test.mjs). This is the buildSinglePhaseAgent /
+// buildSinglePhaseReviewAgent half of the original combined
+// "phaseTaskPrompt.mjs / phaseAgentBuilders.mjs" test -- see phaseTaskPrompt.test.mjs for
+// the buildSingleRequest half. Sequencing and every write/assert step are unchanged.
+describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
+  it('builds a full phase3 agent descriptor, then a phase5b review agent descriptor', async () => {
+    const dir = makeRunDir('FEAT1')
+    const agent = await buildSinglePhaseAgent('phase3', 'FEAT1', dir, { feature_id: 'FEAT1' })
+    expect(agent.agentId).toBe('phase3')
+    writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '- <P1> Scenario one\n    - step\n')
+    writeFileSync(join(dir, 'drafts', 'qa_plan_phase5a_r1.md'), '- <P1> Scenario one\n    - step\n')
+    writeFileSync(join(dir, 'context', `checkpoint_audit_FEAT1.md`), '# ca\n')
+    writeFileSync(join(dir, 'context', `checkpoint_delta_FEAT1.md`), '# cd\n')
+    const review = await buildSinglePhaseReviewAgent('phase5b', 'FEAT1', dir, { feature_id: 'FEAT1' })
+    expect(review.agentName).toBe('qa-reviewer')
+  })
+})
