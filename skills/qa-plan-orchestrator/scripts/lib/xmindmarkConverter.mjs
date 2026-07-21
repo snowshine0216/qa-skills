@@ -15,38 +15,7 @@
  * topic for already-converted input.
  */
 
-const BOLD_META_RE = /^\*\*([^*]+):\*\*\s*(.*)$/
-const URL_RE = /(https?:\/\/\S+)/g
-const LEADING_STAR_RE = /^(\s*)\* /
-const LEADING_DASH_RE = /^(\s*)- /
-const NUMBERED_LIST_RE = /^(\s*)\d+\. (.*)$/
-const LEADING_WS_RE = /^(\s*)/
-const TABLE_SEPARATOR_RE = /^:?-{3,}:?$/
-const PRESERVED_TABLE_SECTIONS = new Set(['test dashboards', 'test saved views'])
-
-const indentOf = (line) => {
-  const m = line.match(LEADING_WS_RE)
-  return m ? m[1].length : 0
-}
-
-const tableCellsOf = (line) => line
-  .trim()
-  .replace(/^\|/, '')
-  .replace(/\|$/, '')
-  .split('|')
-  .map((cell) => cell.trim())
-
-const isTableSeparator = (cells) => cells.length > 0 && cells.every((cell) => TABLE_SEPARATOR_RE.test(cell))
-
-const formatTableCell = (cell) => cell.trim().replace(URL_RE, '[L:$1]')
-
-const formatPreservedTableRow = (cells) => cells
-  .map((cell, index) => {
-    const value = formatTableCell(cell)
-    if (!value && index > 0) return ''
-    return `${' '.repeat(8 + (index * 4))}- ${value || 'Row'}`
-  })
-  .filter(Boolean)
+import { tryHeadingRule, tryTableRowRule, tryBulletRule, tryNumberedListRule } from './xmindmarkLineRules.mjs'
 
 /**
  * @param {string} markdown
@@ -61,137 +30,49 @@ export function convertMarkdownToXmindmark(markdown) {
   const raw = markdown.split(/\r\n|\r|\n/)
   const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
   const out = []
-  let centralEmitted = false
-  let preservedTableSection = false
-  let preservedTableHeaders = null
   // Indent of the most recently emitted topic. Sentinel -4 means "central
   // topic level" so a numbered-list child computed as lastTopicIndent + 4
   // lands at indent 0 (root) when no other parent is present.
-  let lastTopicIndent = -4
+  let state = { centralEmitted: false, preservedTableSection: false, preservedTableHeaders: null, lastTopicIndent: -4 }
 
   for (const line of lines) {
     const stripped = line.trim()
 
-    // Rule 1: H1 → central topic (strip leading "# ")
-    if (line.startsWith('# ')) {
-      out.push(line.slice(2))
-      centralEmitted = true
-      preservedTableSection = false
-      preservedTableHeaders = null
-      lastTopicIndent = -4
-      continue
-    }
-
-    // Rule 2: H2 → blank line + root-level topic
-    if (line.startsWith('## ')) {
-      out.push('')
-      out.push('- ' + line.slice(3).trim())
-      centralEmitted = true
-      preservedTableSection = false
-      preservedTableHeaders = null
-      lastTopicIndent = 0
-      continue
-    }
-
-    // Rule 3: H3 → 4-space-indented subtopic
-    if (line.startsWith('### ')) {
-      const heading = line.slice(4).trim()
-      out.push('    - ' + heading)
-      centralEmitted = true
-      preservedTableSection = PRESERVED_TABLE_SECTIONS.has(heading.toLowerCase())
-      preservedTableHeaders = null
-      lastTopicIndent = 4
-      continue
-    }
+    // Rules 1-3: headings
+    const heading = tryHeadingRule(line, state)
+    if (heading) { out.push(...heading.emit); state = heading.state; continue }
 
     // Rule 4: bare "---" separator → drop
     if (stripped === '---') {
       continue
     }
 
-    // Rule 5: Markdown table rows → drop, except fixture inventory tables that
-    // need to remain readable in the generated mind map.
-    if (stripped.startsWith('|')) {
-      if (preservedTableSection) {
-        const cells = tableCellsOf(line)
-        if (isTableSeparator(cells)) {
-          continue
-        }
-        if (!preservedTableHeaders) {
-          preservedTableHeaders = cells
-          continue
-        }
-        const tableTopics = formatPreservedTableRow(cells)
-        out.push(...tableTopics)
-        centralEmitted = true
-        lastTopicIndent = 8 + ((tableTopics.length - 1) * 4)
-        continue
-      }
-      continue
-    }
+    // Rule 5: Markdown table rows
+    const tableRow = tryTableRowRule(line, stripped, state)
+    if (tableRow) { out.push(...tableRow.emit); state = tableRow.state; continue }
 
-    // Rule 6: top-level **Key:** value → "- Key: value" with URL wrapping.
-    // The trailing-strip mirrors Python's `.rstrip(": ")` — repeatedly remove
-    // any combination of ":" and " " characters from the end, so empty values
-    // collapse "- Foo: " to "- Foo" without leaving stray punctuation.
-    const boldMeta = stripped.match(BOLD_META_RE)
-    if (boldMeta && !line.startsWith(' ') && !line.startsWith('\t')) {
-      const key = boldMeta[1].trim()
-      const val = boldMeta[2].trim().replace(URL_RE, '[L:$1]')
-      const node = `- ${key}: ${val}`.replace(/[: ]+$/, '')
-      out.push(node)
-      centralEmitted = true
-      lastTopicIndent = 0
-      continue
-    }
+    // Rules 6-8: bold-meta / star bullet / dash bullet
+    const bullet = tryBulletRule(line, stripped, state)
+    if (bullet) { out.push(...bullet.emit); state = bullet.state; continue }
 
-    // Rule 7: leading "* " bullet at any indent → rewrite to "- "
-    if (LEADING_STAR_RE.test(line)) {
-      const converted = line.replace(LEADING_STAR_RE, '$1- ')
-      out.push(converted)
-      centralEmitted = true
-      lastTopicIndent = indentOf(converted)
-      continue
-    }
-
-    // Rule 8: existing "- " bullet at any indent → keep as-is
-    if (LEADING_DASH_RE.test(line)) {
-      out.push(line)
-      centralEmitted = true
-      lastTopicIndent = indentOf(line)
-      continue
-    }
-
-    // Rule 9: numbered list item ("1. text") → "- text" auto-promoted to a
-    // child of the most recent topic. The target indent is the maximum of
-    // the source indent (preserve user's explicit nesting) and one level
-    // deeper than the last topic (so flat numbered lists under an H2 become
-    // visual children, not siblings). Numbered-list emissions do not update
-    // lastTopicIndent — successive items remain siblings of one another.
-    const numMatch = line.match(NUMBERED_LIST_RE)
-    if (numMatch) {
-      const sourceIndent = numMatch[1].length
-      const targetIndent = Math.max(sourceIndent, lastTopicIndent + 4)
-      out.push(' '.repeat(targetIndent) + '- ' + numMatch[2])
-      centralEmitted = true
-      continue
-    }
+    // Rule 9: numbered list item
+    const numbered = tryNumberedListRule(line, state)
+    if (numbered) { out.push(...numbered.emit); state = numbered.state; continue }
 
     // Rule 10: blank line → preserve. Blank lines are ignored by the parser
     // between same-level topics but help readability of the source.
     if (stripped === '') {
       out.push(line)
-      preservedTableHeaders = null
+      state = { ...state, preservedTableHeaders: null }
       continue
     }
 
     // Rule 11: first non-blank line that did not match any rule above is the
     // implicit central topic (supports idempotent round-tripping of an
     // already-converted file where "# " has been stripped).
-    if (!centralEmitted) {
+    if (!state.centralEmitted) {
       out.push(line)
-      centralEmitted = true
-      lastTopicIndent = -4
+      state = { ...state, centralEmitted: true, lastTopicIndent: -4 }
       continue
     }
 
