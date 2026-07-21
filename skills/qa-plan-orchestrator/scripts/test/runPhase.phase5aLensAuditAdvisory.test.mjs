@@ -41,12 +41,18 @@ const PHASE5A_HOME = existsSync(join(LIB_DIR, 'postValidate', 'postValidatePhase
   : join(LIB_DIR, 'runPhase.mjs')
 
 function extractPostValidatePhase5aBody(source) {
+  // Once postValidatePhase5a lives in its own leaf file (postValidate/postValidatePhase5a.mjs),
+  // the whole file IS the phase5a domain — batch-8 step 16 split postValidatePhase5a
+  // into itself (draft resolution + no-diff gate + finalize) plus a
+  // runPhase5aValidations helper (the runValidations call, including the
+  // lens-audit check line this test pins) to clear the 50-line function
+  // limit, so the line is no longer inside postValidatePhase5a's own body —
+  // search the full file instead of slicing between function markers.
+  if (PHASE5A_HOME.endsWith('postValidatePhase5a.mjs')) return source
+
   const startMarker = 'async function postValidatePhase5a('
   const startIdx = source.indexOf(startMarker)
   if (startIdx === -1) throw new Error(`could not locate postValidatePhase5a in ${PHASE5A_HOME}`)
-  // In its own leaf file there is no "postValidatePhase5b" text to bound
-  // against — fall back to end-of-file in that case (still resident in
-  // runPhase.mjs, the sibling function follows immediately and IS the bound).
   const endMarker = '\nasync function postValidatePhase5b'
   const endIdx = source.indexOf(endMarker, startIdx)
   return endIdx === -1 ? source.slice(startIdx) : source.slice(startIdx, endIdx)
