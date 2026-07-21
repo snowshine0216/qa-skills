@@ -5,16 +5,8 @@
       "lines": 202
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/contextRules.mjs",
-      "lines": 483
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
       "lines": 274
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/finalizeSpineContract.mjs",
-      "lines": 206
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs",
@@ -27,10 +19,6 @@
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs",
       "lines": 971
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "lines": 2704
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
@@ -53,18 +41,6 @@
       "lines": 270
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/sibling/ranker.mjs",
-      "lines": 324
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/spineCompletenessContract.mjs",
-      "lines": 335
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/spineResolverInputs.mjs",
-      "lines": 323
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/uxAccessProbe.mjs",
       "lines": 252
     },
@@ -84,29 +60,9 @@
       "lines": 113
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/contextRules.mjs",
-      "name": "evaluateRuntimeSetup",
-      "lines": 78
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/contextRules.mjs",
-      "name": "evaluateSpawnPolicy",
-      "lines": 63
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/coverageLedger.mjs",
-      "name": "extractAnalogGateCandidates",
-      "lines": 69
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
       "name": "runEvalPhaseCase",
       "lines": 66
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/finalizeSpineContract.mjs",
-      "name": "finalizeSpineContract",
-      "lines": 60
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase3.mjs",
@@ -117,11 +73,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase4b.mjs",
       "name": "buildPhase4bDescription",
       "lines": 56
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/preRequisitesValidator.mjs",
-      "name": "validatePreRequisites",
-      "lines": 51
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs",
@@ -137,76 +88,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/promptBuilders.mjs",
       "name": "buildSinglePhaseReviewAgent",
       "lines": 61
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateAcceptanceCriteriaCoverageAudit",
-      "lines": 54
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateCheckpointDelta",
-      "lines": 66
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateCoverageCompletenessLensAudit",
-      "lines": 93
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateCoveragePreservationAudit",
-      "lines": 69
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateE2EMinimum",
-      "lines": 60
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateExecutableSteps",
-      "lines": 54
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateFinalLayering",
-      "lines": 54
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validatePhase4aSubcategoryDraft",
-      "lines": 56
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validatePhase5aAcceptanceGate",
-      "lines": 56
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateQualityDelta",
-      "lines": 74
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateReviewDelta",
-      "lines": 67
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateScenarioGranularity",
-      "lines": 129
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateSectionReviewChecklist",
-      "lines": 63
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/qaPlanValidators.mjs",
-      "name": "validateStandardQaChecklist",
-      "lines": 55
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
@@ -307,16 +188,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/runtimeEnv.mjs",
       "name": "buildRuntimeSetup",
       "lines": 52
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/sibling/hydrate.mjs",
-      "name": "hydrateAttachment",
-      "lines": 74
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/spineCoverageValidator.mjs",
-      "name": "validateSpineCoverage",
-      "lines": 53
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs",
