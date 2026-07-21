@@ -23,6 +23,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
+import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 
 // Resolves an operator-facing draftPath (possibly relative, possibly already
 // absolute under runDir) to an absolute path, or '' when absent/blank.
@@ -82,4 +83,22 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
 
   const round = Number(task?.[`${previousPhase}_round`] || 1)
   return join(runDir, 'drafts', `qa_plan_${previousPhase}_r${round}.md`)
+}
+
+// resolveDraftPath moved here from runPhase.mjs (batch-8, postValidate domain
+// seam) — the "resolve THIS phase's own current draft path" counterpart to
+// resolvePreviousDraftPath's "resolve the PRIOR phase's draft path" above;
+// both are the same draft-path-resolution responsibility this module owns.
+// Used by every postValidatePhaseN function (4a/4b/4c/5a/5b/6).
+export async function resolveDraftPath(task, runDir, phaseId) {
+  const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, phaseId)
+  if (latestPhaseDraft) return latestPhaseDraft
+
+  const taskDraftPath = task?.latest_draft_phase === phaseId
+    ? normalizeDraftPath(runDir, task.latest_draft_path)
+    : ''
+  if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
+
+  const round = getNextPhaseRound(task, phaseId) > 1 ? getNextPhaseRound(task, phaseId) - 1 : 1
+  return join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`)
 }

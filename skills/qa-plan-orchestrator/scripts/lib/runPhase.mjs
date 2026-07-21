@@ -3,8 +3,8 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile }
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic, fileExists, readJson, writeJson } from '../../../../lib/json-io.mjs'
-import { resolvePreviousDraftPath, findLatestPhaseDraftPath, normalizeDraftPath } from './draftPaths/draftPathResolver.mjs'
-import { buildPhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
+import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath } from './draftPaths/draftPathResolver.mjs'
+import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { stripDeadFixtures } from './qaPlanGrammar/stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { classifyReportState, updateLatestDraftMetadata } from './workflowState/draftDiscovery.mjs'
@@ -64,6 +64,7 @@ import {
 import { readRequiredText } from './postValidate/requiredTextReader.mjs'
 import { postValidatePhase1 } from './postValidate/postValidatePhase1.mjs'
 import { postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
+import { buildDesignValidationContext, resolveFeatureClassification, buildCanonicalCompletenessContext } from './postValidate/featureClassificationContext.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -1412,30 +1413,14 @@ export async function loadAuditSidecar(runDir, phaseId, round) {
 
 // readRequiredText moved to postValidate/requiredTextReader.mjs (batch-8); imported above.
 // selectPromotionSource moved to final/phase7PlanPromotion.mjs (batch-8); re-exported above.
-
-export async function resolveDraftPath(task, runDir, phaseId) {
-  const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, phaseId)
-  if (latestPhaseDraft) return latestPhaseDraft
-
-  const taskDraftPath = task?.latest_draft_phase === phaseId
-    ? normalizeDraftPath(runDir, task.latest_draft_path)
-    : ''
-  if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
-
-  const round = getNextPhaseRound(task, phaseId) > 1 ? getNextPhaseRound(task, phaseId) - 1 : 1
-  return join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`)
-}
-
-// resolvePreviousDraftPath, findLatestPhaseDraftPath, and normalizeDraftPath
-// moved to draftPaths/draftPathResolver.mjs (batch-6, seam 6.0) — runPhase4_5.mjs
-// used to statically import resolvePreviousDraftPath FROM HERE, a domain->
-// entrypoint reverse dependency that held part of the runPhase2_5/runPhase4_5/
-// xfAudit import cycle closed. Re-exported below so every existing import —
-// production, test, and the (now-repointed) dynamic import in
-// xfAudit/featureKeywordBag.mjs — keeps working unchanged; imported (not just
-// re-exported) so resolveDraftPath/selectPromotionSource below can keep
-// calling them directly.
-export { resolvePreviousDraftPath, findLatestPhaseDraftPath } from './draftPaths/draftPathResolver.mjs'
+// resolveDraftPath moved to draftPaths/draftPathResolver.mjs (batch-8, postValidate
+// domain seam) -- the same physical home resolvePreviousDraftPath/findLatestPhaseDraftPath/
+// normalizeDraftPath already live in (batch-6, seam 6.0). Re-exported below (facade) so
+// every existing import -- production, test, and the dynamic import in
+// xfAudit/featureKeywordBag.mjs -- keeps working unchanged; imported (not just re-exported)
+// so selectPromotionSource (final/phase7PlanPromotion.mjs) and this file's remaining
+// call sites keep working.
+export { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath } from './draftPaths/draftPathResolver.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',
@@ -1505,30 +1490,10 @@ function extractSection(content, heading) {
 // Was part of this module's public export surface — re-exported below (facade).
 export { validateDeepResearchArtifacts }
 
-function buildDesignValidationContext(task) {
-  return {
-    requireSupportTrace: normalizeIssueKeys(task.supporting_issue_keys).length > 0,
-    requireResearchTrace: Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0,
-    requireTraceability: normalizeIssueKeys(task.supporting_issue_keys).length > 0
-      || Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0,
-    requiredTopics: Array.isArray(task.deep_research_topics) ? task.deep_research_topics : [],
-  }
-}
-
-function resolveFeatureClassification(task) {
-  const classification = String(task.feature_classification || '').trim().toLowerCase()
-  return classification === 'non_user_facing' ? 'non_user_facing' : 'user_facing'
-}
-
-function buildCanonicalCompletenessContext(task) {
-  // Must match validateE2EMinimum's non_user_facing policy: EndToEnd can be omitted
-  // if justified in "Out of Scope / Assumptions". Also skip i18n/Accessibility for
-  // backend-only features that have no UI surface.
-  const skipLayers = resolveFeatureClassification(task) === 'non_user_facing'
-    ? ['EndToEnd', 'i18n', 'Accessibility']
-    : []
-  return { skipLayers }
-}
+// Moved to postValidate/featureClassificationContext.mjs (batch-8, postValidate
+// domain seam): buildDesignValidationContext, resolveFeatureClassification,
+// buildCanonicalCompletenessContext. None were exported; imported above only
+// where still called from this file.
 
 // Moved to workflowState/requestFulfillmentTracking.mjs (batch-8): loadRequestFulfillment,
 // collectUnsatisfiedBlockingRequirements, updateRequestFulfillmentForPhase, mergeExecutionLog,
@@ -1537,17 +1502,11 @@ function buildCanonicalCompletenessContext(task) {
 // where still called from this file.
 
 
-// Exported so tests and post-phase hooks can write the Phase 4a subcategory breakdown.
-// Reads the latest phase4a draft from runDir, computes per-subcategory metrics, and
-// writes phase4a_subcategory_breakdown.json. No-ops silently when the draft is missing.
-export async function writePhase4aBreakdown(_featureId, runDir, totalDurationMs) {
-  const draftPath = await findLatestPhaseDraftPath(runDir, 'phase4a')
-  if (!draftPath) return
-  const draft = await readFile(draftPath, 'utf8').catch(() => '')
-  if (!draft) return
-  const breakdown = buildPhase4aBreakdown(draft, totalDurationMs)
-  await writeFile(join(runDir, 'phase4a_subcategory_breakdown.json'), JSON.stringify(breakdown, null, 2), 'utf8')
-}
+// writePhase4aBreakdown moved to promptDrafting/phase4aBreakdown.mjs (batch-8,
+// postValidate domain seam) — natural fit alongside buildPhase4aBreakdown,
+// which it wraps. Was part of this module's public export surface —
+// re-exported below (facade).
+export { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 
 if (isMainModule(import.meta.url)) {
   runPhaseCli()
