@@ -4,7 +4,6 @@
 // -> dispatch/resume the qa-refine-diff agent -> apply under the §4 validators
 // + duplicate gate -> archive + write + re-export xmind + rewrite the manifest.
 // Hand-edits are NEVER reformatted — a broken indent halts (HALT_REFINE_PARSE).
-import { createHash } from 'node:crypto'
 import { readFile, writeFile, rename, copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJson, fileExists } from '../../../../lib/json-io.mjs'
@@ -42,29 +41,6 @@ import {
   removeScenarioBlock,
   computeBaseIndent,
 } from './scenarioOps/scenarioBlockEngine.mjs'
-
-// Pure: sha256 hex digest of one evidence file's content. Hashes RAW BYTES
-// when given a Buffer/Uint8Array (figma capture outputs and other binary
-// artifacts must never round-trip through a lossy utf8 string decode —
-// Task 4.6's reviewer flagged exactly this gap in buildRefineEvidenceManifest,
-// deferred to this task). A plain string (the common context/*.md case, and
-// what the literal brief test passes) hashes exactly as before.
-function hashEvidenceContent(content) {
-  const data = Buffer.isBuffer(content) || content instanceof Uint8Array ? content : String(content)
-  return createHash('sha256').update(data).digest('hex')
-}
-
-// Pure: builds the evidence-hash manifest (spec §5 step 6) from an ordered
-// list of { path, content } pairs — content hashes of every context/ file,
-// figma capture output, and spine input. No I/O here; the caller (phase 7 /
-// --refine) is responsible for reading files and assembling the pairs.
-export function buildEvidenceManifest(fileHashPairs) {
-  const hashes = {}
-  for (const { path, content } of fileHashPairs || []) {
-    hashes[path] = hashEvidenceContent(content)
-  }
-  return { hashes }
-}
 
 // Pure: drops `task.provisional` markers whose `kind` is in `kinds` (e.g. `figma-pending`
 // cleared once late Figma evidence has arrived — uxPreflight.stampProvisional owns the
@@ -712,11 +688,13 @@ export async function runRefine(featureId, runDir) {
     return
   }
 
-  // Dynamic import (not a static top-level import) deliberately: runPhase.mjs
-  // statically imports `buildEvidenceManifest` FROM this module already — a static
-  // top-level import in the other direction would be circular. Mirrors this
-  // codebase's own established idiom for lazy cross-module reuse (runPhase.mjs
-  // itself dynamic-imports finalPlanHeader.mjs/objectsManifestEmitter.mjs/etc.).
+  // Dynamic import deliberately: this file is the other surviving member of the
+  // two-module cycle {refine.mjs, runPhase.mjs} (batch 6 collapsed every other
+  // member; see docs/2026-07-19-qa-plan-orchestrator-module-decomposition/). A
+  // static top-level import of runPhase.mjs's buildRefineEvidenceManifest here
+  // would recreate that cycle. Mirrors this codebase's own established idiom
+  // for lazy cross-module reuse (runPhase.mjs itself dynamic-imports
+  // finalPlanHeader.mjs/objectsManifestEmitter.mjs/etc.).
   const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = await import('./runPhase.mjs')
 
   const manifestPath = join(runDir, 'refine_evidence_manifest.json')

@@ -64,7 +64,7 @@ import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
 import { seedLedgerFromSpine, countSpineDimensionValues } from './spine/coverageSpine.mjs'
 import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
-import { buildEvidenceManifest } from './refine.mjs'
+import { buildEvidenceManifest } from './refine/evidenceManifest.mjs'
 import {
   isExhaustiveMode,
   nextDraftingModeStamp,
