@@ -78,36 +78,30 @@ export function collectRequiredAnalogRowIds(candidates = []) {
  * @param {string} content - UTF-8 decoded file content
  * @returns {ReturnType<typeof normalizeCandidate>[]} normalized analog_gate candidates
  */
-export function extractAnalogGateCandidates(content) {
-  if (typeof content !== 'string') {
-    throw new Error(
-      `extractAnalogGateCandidates: expected a UTF-8 string but received ${Object.prototype.toString.call(content)}.`
-      + ' Ensure the file was read with a UTF-8 encoding and is not a raw Buffer.'
-    );
-  }
+// Accepts em-dash (U+2014), en-dash (U+2013), hyphen (-), or double-hyphen (--)
+// Issue key prefix allows letters followed by optional digits (e.g. BCIN, QA2, CI12)
+// to match the repo's canonical Jira-key regex used in workflowState.mjs.
+const HEADING_RE = /^###\s+([A-Z][A-Z0-9]+-\d+)\s*(?:—|–|--|-)(?:—|–|--|-)?\s*(.+?)\s*\(([^,)]+),\s*([^)]+)\)\s*$/;
+const SECTION_HEADING_RE = /^##\s+(.+)$/;
+const OPEN_STATUS_RE = /^(to do|open|in progress|reopened)$/i;
+// Word-boundary anchors prevent "Debug" from matching via the "bug" substring.
+const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i;
+const DEFECT_TITLE_RE = /\bdefect\b|\bbug\b/i;
 
-  // Accepts em-dash (U+2014), en-dash (U+2013), hyphen (-), or double-hyphen (--)
-  // Issue key prefix allows letters followed by optional digits (e.g. BCIN, QA2, CI12)
-  // to match the repo's canonical Jira-key regex used in workflowState.mjs.
-  const HEADING_RE = /^###\s+([A-Z][A-Z0-9]+-\d+)\s*(?:—|–|--|-)(?:—|–|--|-)?\s*(.+?)\s*\(([^,)]+),\s*([^)]+)\)\s*$/;
-  const OPEN_STATUS_RE = /^(to do|open|in progress|reopened)$/i;
-  // Word-boundary anchors prevent "Debug" from matching via the "bug" substring.
-  const DEFECT_SECTION_RE = /\bopen defects?\b|\bdefects?\b|\bbugs?\b/i;
-  const DEFECT_TITLE_RE = /\bdefect\b|\bbug\b/i;
-
-  const lines = content.split('\n');
+// Track section headings (## …) and, within each, issue headings
+// (### PROJ-123 — Title (Status, Assignee)) that are both a defect
+// (by section or by title) and open.
+function parseCandidatesFromLines(lines) {
   let currentSection = '';
   const candidates = [];
 
   for (const line of lines) {
-    // Track section headings (## …)
-    const sectionMatch = line.match(/^##\s+(.+)$/);
+    const sectionMatch = line.match(SECTION_HEADING_RE);
     if (sectionMatch) {
       currentSection = sectionMatch[1].trim();
       continue;
     }
 
-    // Try to match an issue heading (### PROJ-123 — Title (Status, Assignee))
     const headingMatch = line.match(HEADING_RE);
     if (!headingMatch) continue;
 
@@ -131,13 +125,28 @@ export function extractAnalogGateCandidates(content) {
     }
   }
 
-  // Deduplicate by issueKey — an issue can appear in multiple sections; keep first occurrence
+  return candidates;
+}
+
+// Deduplicate by issueKey — an issue can appear in multiple sections; keep first occurrence.
+function dedupeByIssueKey(candidates) {
   const seen = new Set();
-  const dedupedCandidates = candidates.filter((c) => {
+  return candidates.filter((c) => {
     if (seen.has(c.knowledge_pack_row_id)) return false;
     seen.add(c.knowledge_pack_row_id);
     return true;
   });
+}
+
+export function extractAnalogGateCandidates(content) {
+  if (typeof content !== 'string') {
+    throw new Error(
+      `extractAnalogGateCandidates: expected a UTF-8 string but received ${Object.prototype.toString.call(content)}.`
+      + ' Ensure the file was read with a UTF-8 encoding and is not a raw Buffer.'
+    );
+  }
+
+  const dedupedCandidates = dedupeByIssueKey(parseCandidatesFromLines(content.split('\n')));
 
   if (dedupedCandidates.length === 0) {
     console.log(
