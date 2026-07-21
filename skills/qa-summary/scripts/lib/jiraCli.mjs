@@ -34,10 +34,15 @@ export function interpretJiraResult(result) {
   }
   if (result.status !== 0) {
     const stderr = (result.stderr || '').trim();
+    // A killed process reports status null; without the signal that renders as
+    // the useless "exited null".
+    const how = result.status === null && result.signal
+      ? `was killed by ${result.signal}`
+      : `exited ${result.status}`;
     return {
       ok: false,
       stdout: '',
-      reason: `jira CLI exited ${result.status}${stderr ? `: ${stderr}` : ''}`,
+      reason: `jira CLI ${how}${stderr ? `: ${stderr}` : ''}`,
     };
   }
   if (!result.stdout) {

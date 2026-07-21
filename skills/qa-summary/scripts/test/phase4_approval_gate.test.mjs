@@ -165,6 +165,40 @@ describe('phase 4 approval handshake', () => {
     }
   });
 
+  it('blocks a stray APPROVE during the changes_requested re-entry', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase4-strayapprove-'));
+    const runDir = join(root, 'run');
+    await mkdir(join(runDir, 'context'), { recursive: true });
+    await writeFile(
+      join(runDir, 'task.json'),
+      JSON.stringify(
+        {
+          overall_status: 'review_in_progress',
+          current_phase: 'phase4',
+          review_status: 'changes_requested',
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+    // Approving while the draft is being regenerated is contradictory. Only
+    // lingering FEEDBACK is exempt here -- a stray APPROVE must not be
+    // silently discarded by falling through to the review re-spawn.
+    process.env.QA_SUMMARY_APPROVAL_DECISION = 'APPROVE';
+    const cap = captureConsole();
+    try {
+      const code = await runPhase4('FEAT-1', runDir, '--post');
+      expect(code).toBe(2);
+      expect(cap.errors.join('\n')).toContain('QA_SUMMARY_APPROVAL_DECISION');
+      expect(cap.logs.join('\n')).not.toContain('SPAWN_MANIFEST');
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('still reports awaiting approval when no decision is supplied', async () => {
     const { root, runDir } = await makeAwaitingApprovalRun();
     const cap = captureConsole();

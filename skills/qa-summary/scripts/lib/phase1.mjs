@@ -106,7 +106,21 @@ async function fetchJiraFeatureMeta(featureKey, deps = {}) {
       console.error(`WARNING: could not read Jira metadata for ${featureKey} — ${outcome.reason}`);
       return null;
     }
-    const issue = JSON.parse(outcome.stdout);
+    // Parsed in its own try: an unparseable payload (an SSO/HTML error page
+    // returned with exit 0, a banner line prepended to the JSON, a truncated
+    // response) would otherwise fall to the outer catch and return null, which
+    // is indistinguishable from "issue has no fields" -- the exact silent
+    // degradation this function was fixed to eliminate.
+    let issue;
+    try {
+      issue = JSON.parse(outcome.stdout);
+    } catch (err) {
+      console.error(
+        `WARNING: could not parse Jira metadata for ${featureKey} — ${err.message}. ` +
+          `First 200 chars of response: ${outcome.stdout.slice(0, 200)}`
+      );
+      return null;
+    }
     const fields = issue.fields || issue;
     const fixVersions = fields.fixVersions || [];
     const release = fixVersions[0]?.name || null;

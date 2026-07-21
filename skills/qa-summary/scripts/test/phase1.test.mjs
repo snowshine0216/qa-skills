@@ -307,6 +307,47 @@ describe('phase1', () => {
     }
   });
 
+  it('warns when the Jira CLI exits 0 but returns an unparseable payload', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-badjson-'));
+    const featureKey = 'FEAT-111';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifacts(root, featureKey);
+
+    // An SSO/error page returned with a zero exit -- the shape `outcome.ok`
+    // cannot catch, because the CLI reported success.
+    const jiraPath = join(binDir, 'jira');
+    await writeFile(
+      jiraPath,
+      ['#!/usr/bin/env bash', "echo '<html><body>Login required</body></html>'", 'exit 0'].join('\n'),
+      'utf8'
+    );
+    await chmod(jiraPath, 0o755);
+
+    const restoreEnv = useJiraStubEnv(binDir);
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }, null, 2),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0); // advisory -- must not abort the phase
+
+      const warning = cap.errors.join('\n');
+      expect(warning).toMatch(/could not parse Jira metadata/i);
+      expect(warning).toContain('Login required');
+    } finally {
+      restoreEnv();
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('falls back to Feature Summary table row when H1 lacks a colon summary and Jira returns null', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-table-'));
     const featureKey = 'FEAT-77';

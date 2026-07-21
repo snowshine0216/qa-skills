@@ -234,10 +234,16 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
   // operator error. Say so — silently ignoring it is what made the original
   // handshake bug cost an afternoon.
   //
-  // `changes_requested` is exempt: that is the documented re-entry right after
-  // supplying feedback, so the same variable is legitimately still in scope.
+  // Only lingering FEEDBACK is exempt, and only during the `changes_requested`
+  // re-entry: that is the documented step right after supplying feedback, so
+  // the variable is legitimately still in scope. A stray APPROVE is never
+  // exempt -- approving while the draft is being regenerated is contradictory,
+  // and letting it fall through to the re-spawn would discard it silently,
+  // which is the very failure mode this guard exists to prevent.
   const strayApproval = approvalInput();
-  if (task.review_status !== 'changes_requested' && (strayApproval.decision || strayApproval.feedback)) {
+  const isFeedbackReentry =
+    task.review_status === 'changes_requested' && strayApproval.decision !== 'APPROVE';
+  if (!isFeedbackReentry && (strayApproval.decision || strayApproval.feedback)) {
     console.error(
       `BLOCKED: QA_SUMMARY_APPROVAL_DECISION/FEEDBACK was set, but the run is in ` +
         `overall_status "${task.overall_status ?? 'unset'}", not "awaiting_approval". ` +

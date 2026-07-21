@@ -33,6 +33,13 @@ describe('interpretJiraResult', () => {
     expect(out.reason).toBe('jira CLI returned empty output');
   });
 
+  it('names the signal when the process was killed', () => {
+    const out = interpretJiraResult({ status: null, signal: 'SIGKILL', stdout: '', stderr: '' });
+    expect(out.ok).toBe(false);
+    expect(out.reason).toContain('SIGKILL');
+    expect(out.reason).not.toContain('exited null');
+  });
+
   it('reports a spawn error', () => {
     const out = interpretJiraResult({ error: new Error('ENOENT'), status: null, stdout: '' });
     expect(out.ok).toBe(false);
