@@ -2,8 +2,11 @@
 // Pure: merges XF scenarios into canonical plan sections. No fs, no LLM.
 
 import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs'
+import { escapeRegex } from './regexEscape.mjs'
 
-export function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') }
+// Re-exported for backward compatibility — this used to be escapeRegex's
+// physical home. New code should import it from regexEscape.mjs directly.
+export { escapeRegex }
 
 function renderScenarioBlock(s) {
   const priority = s.priority || 'P2'

@@ -11,7 +11,7 @@ import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { normalizeContent, stripHtmlComments } from './qaPlanSectionGrammar.mjs';
 import { bulletLines, bulletIndent, nestedBlocks } from './qaPlanBulletGrammar.mjs';
 import { CANONICAL_TOP_LAYERS, STANDARD_QA_CHECKLIST_SECTIONS } from './canonicalLayeringConstants.mjs';
-import { escapeRegex } from './mergeXfInjections.mjs';
+import { escapeRegex } from './regexEscape.mjs';
 
 function collectFinalLayeringBlockFailures(content, blocks, minScenariosPerCanonical) {
   const failures = [];

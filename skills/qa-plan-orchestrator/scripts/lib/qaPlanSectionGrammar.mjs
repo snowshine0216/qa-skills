@@ -2,7 +2,7 @@
 // qa-plan-orchestrator validators. Pure text transforms only — no I/O, no
 // project-specific vocabulary. Extracted from qaPlanValidators.mjs (Batch 3B).
 
-import { escapeRegex } from './mergeXfInjections.mjs';
+import { escapeRegex } from './regexEscape.mjs';
 
 export function normalizeContent(content) {
   return String(content || '').replace(/\r\n/g, '\n');

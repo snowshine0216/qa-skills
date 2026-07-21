@@ -7,7 +7,8 @@
 // renderAuditTable extracted to renderXfAuditTable.mjs (file-size gate: 200 LOC)
 
 import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs'
-import { mergeInjections, escapeRegex } from './mergeXfInjections.mjs'
+import { mergeInjections } from './mergeXfInjections.mjs'
+import { escapeRegex } from './regexEscape.mjs'
 import { renderAuditTable } from './renderXfAuditTable.mjs'
 
 // Re-export for backwards compat (tests import from this module).
