@@ -1,32 +1,25 @@
 // SSRF guard for the remote capability-research lane (plan Item 4; ADR 0025
 // §4). Remote artifacts are UNTRUSTED data — there is deliberately NO
 // cryptographic signing anywhere in this design (ADR 0025 §4 rejects a
-// durable signed evidence store as over-engineering for a lane whose only
-// forger, the draft-building agent, is tool-less and cannot write files).
-// Trust here rests entirely on network-origin validation, not on verifying
-// who produced the bytes.
+// durable signed evidence store as over-engineering). Trust rests entirely
+// on network-origin validation, not on verifying who produced the bytes.
 //
 // The defect this module exists to prevent: validating only the FIRST URL of
 // a request and letting the HTTP runtime follow redirects on its own. A
 // server can pass validation on hop 0, then redirect to a metadata endpoint
 // or an internal host on hop 1+. `redirect: 'manual'` hands every hop back to
-// us, and the SAME validation (scheme, origin, credentials, port, IP-literal,
-// resolved-address) runs before EVERY request in the chain — the initial URL
-// and every redirect target alike. Nothing here ever trusts the runtime.
-//
-// Pure predicates first, thin I/O edge last.
+// us, and the SAME validation (syntax policy + DNS/private-address policy,
+// both extracted to their own modules — see capabilityUrlPolicy.mjs /
+// capabilityDnsPolicy.mjs) runs before EVERY request in the chain. Nothing
+// here ever trusts the runtime.
 import { open, unlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { validateUrlForFetch } from './capabilityUrlPolicy.mjs'
 import { defaultLookup, isDisallowedResolvedAddress, validateResolvedAddress } from './capabilityDnsPolicy.mjs'
+import { REDIRECT_STATUSES, checkResponseBudget, resolveRedirectLocation } from './capabilityFetchBudgetPolicy.mjs'
 
-const ALLOWED_CONTENT_TYPE_RE = /^text\/(plain|html|markdown)\s*(;.*)?$/i
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
-
-// Compatibility facade: validateUrlForFetch / isDisallowedResolvedAddress now
-// live in capabilityUrlPolicy.mjs / capabilityDnsPolicy.mjs (Batch 2
-// decomposition). Re-exported here so every existing import path keeps
-// working — facade removal is Batch 9.
+// Compatibility facade (Batch 2 decomposition): re-exported so every
+// existing import path keeps working — facade removal is Batch 9.
 export { validateUrlForFetch, isDisallowedResolvedAddress }
 
 const ERROR_MESSAGES = {
@@ -52,13 +45,6 @@ const requireArg = (value, name) => {
   if (value === undefined || value === null || value === '') {
     throw new Error(`fetchAllowlistedArtifact: "${name}" is required`)
   }
-}
-
-// Pure: text/plain | text/html | text/markdown, charset suffix allowed.
-// Missing/unknown content type fails closed — "accept ONLY" means an absent
-// header is not a pass.
-function isAllowedContentType(contentType) {
-  return typeof contentType === 'string' && ALLOWED_CONTENT_TYPE_RE.test(contentType.trim())
 }
 
 function isAbortError(err) {
@@ -93,16 +79,10 @@ class OverflowSignal extends Error {}
 // so no partial artifact survives a rejection.
 async function streamToArtifact({ response, hops, artifactTemp, maxBytes, effectiveUrl }) {
   const contentType = response.headers.get('content-type')
-  if (!isAllowedContentType(contentType)) {
-    return rejected('CAPABILITY_FETCH_CONTENT_TYPE_DISALLOWED', hops, { status: response.status, contentType })
-  }
-
-  // Fast-path reject on a declared oversize body — skips opening a temp file
-  // entirely. Not a substitute for the mid-stream cap: a server can omit or
-  // lie about Content-Length, so the loop below is the real enforcement.
   const declaredLength = Number(response.headers.get('content-length') || 0)
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    return rejected('CAPABILITY_FETCH_TOO_LARGE', hops, { status: response.status, contentType })
+  const precheck = checkResponseBudget({ contentType, declaredLength, maxBytes })
+  if (!precheck.ok) {
+    return rejected(precheck.code, hops, { status: response.status, contentType })
   }
 
   const fileHandle = await open(artifactTemp, 'wx')
@@ -169,16 +149,10 @@ async function runFetchChain({ url, artifactTemp, allowOrigins, allowAllOrigins,
 
     if (REDIRECT_STATUSES.has(response.status)) {
       if (hops.length >= maxRedirects) return rejected('CAPABILITY_FETCH_TOO_MANY_REDIRECTS', hops)
-      const location = response.headers.get('location')
-      if (!location) return rejected('CAPABILITY_FETCH_REDIRECT_LOCATION_MISSING', hops, { status: response.status })
-      let nextUrl
-      try {
-        nextUrl = new URL(location, currentUrl).toString()
-      } catch {
-        return rejected('CAPABILITY_FETCH_REDIRECT_LOCATION_INVALID', hops, { status: response.status })
-      }
-      hops.push({ from: currentUrl, to: nextUrl, status: response.status })
-      currentUrl = nextUrl
+      const redirect = resolveRedirectLocation(response.headers.get('location'), currentUrl)
+      if (!redirect.ok) return rejected(redirect.code, hops, { status: response.status })
+      hops.push({ from: currentUrl, to: redirect.url, status: response.status })
+      currentUrl = redirect.url
       continue
     }
 
