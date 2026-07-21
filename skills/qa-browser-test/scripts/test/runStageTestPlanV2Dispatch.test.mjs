@@ -34,7 +34,7 @@ import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = join(SCRIPT_DIR, 'fixtures', 'coverage-contract-v2')
-const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
 
 // Reuse the SAME v2 fixture coverageContractE2E.test.mjs (Task 10) already

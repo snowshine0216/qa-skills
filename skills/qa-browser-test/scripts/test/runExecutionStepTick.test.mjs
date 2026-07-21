@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 describe('runExecution — step tick + status summary', () => {
   it('after consuming a scenario_result with status=pass, marks all that scenario\'s [ ] as [x] and updates Status Summary', () => {

@@ -8,7 +8,7 @@ import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 
 describe('runStage — RECONCILE_PROGRESS lifts skipped → pending', () => {

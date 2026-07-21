@@ -21,52 +21,52 @@ import {
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
-} from './run-context/workflowState.mjs'
-import { parseQaPlan } from './test-plan/parseQaPlan.mjs'
-import { parseTestProgress, reconcileScenariosWithTask } from './progress-tracking/parseTestProgress.mjs'
-import { partitionExecutableScenarios } from './scenario-execution/executableScenarios.mjs'
-import { countFindings, formatFindingsSection } from './unit-commit/findingsTracker.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './test-plan/testPlanBuilder.mjs'
-import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './review/reviewRubrics.mjs'
-import { buildReviewPrompt } from './review/reviewPromptBuilder.mjs'
-import { buildDepClassifierPrompt, buildDepClassifierManifest } from './object-provisioning/depClassifierBuilder.mjs'
+} from '../run-context/workflowState.mjs'
+import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
+import { parseTestProgress, reconcileScenariosWithTask } from '../progress-tracking/parseTestProgress.mjs'
+import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
+import { countFindings, formatFindingsSection } from '../unit-commit/findingsTracker.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from '../test-plan/testPlanBuilder.mjs'
+import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
+import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
+import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
 // top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
-import { buildStandaloneFileCreatorRequest } from './object-provisioning/standaloneFileCreatorBuilder.mjs'
-import { buildObjectCreatorRequest } from './object-provisioning/objectCreatorBuilder.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from './scenario-execution/scenarioRunner.mjs'
-import { assertRequiredEnv } from './browser-session/manifestPreflight.mjs'
-import { derivePhase2PromptOpts, planEndOfRunScratchGc } from './scenario-execution/phase2Wiring.mjs'
-import { deriveSessionName, laneSessionNames } from './browser-session/sessionName.mjs'
-import { assignLanes } from './browser-session/laneScheduler.mjs'
-import { resolveLaneCount } from './environment/envParser.mjs'
-import { initProgressFile, updateProgressFile } from './progress-tracking/progressTracker.mjs'
-import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs'
-import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './run-context/debugLog.mjs'
-import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './environment/profileRegistry.mjs'
-import { buildProfilesManifest } from './environment/profilesStageBuilder.mjs'
-import { buildPreamble } from './browser-session/strategyTestPreamble.mjs'
-import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
+import { buildStandaloneFileCreatorRequest } from '../object-provisioning/standaloneFileCreatorBuilder.mjs'
+import { buildObjectCreatorRequest } from '../object-provisioning/objectCreatorBuilder.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from '../scenario-execution/scenarioRunner.mjs'
+import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
+import { derivePhase2PromptOpts, planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
+import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'
+import { assignLanes } from '../browser-session/laneScheduler.mjs'
+import { resolveLaneCount } from '../environment/envParser.mjs'
+import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
+import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
+import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
+import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from '../environment/profileRegistry.mjs'
+import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
+import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './unit-commit/eventsLogger.mjs'
-import { aggregateRunUsage } from './run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unit-commit/unitContainer.mjs'
-import { resolveRepoRoot } from './run-context/repoRoot.mjs'
-import { normalizeSeed } from './object-provisioning/seedNormalizer.mjs'
-import { buildAuditReport } from './object-provisioning/auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff } from './object-provisioning/objectsManifest.mjs'
-import { resolveScenarioStatus } from './scenario-execution/scenarioStatus.mjs'
-import { validateFixtureCoverage } from './coverage-contract/fixtureCoverage.mjs'
-import { buildManifest } from './coverage-contract/manifestBuilder.mjs'
-import { freezeManifest, carryForwardResults } from './coverage-contract/manifestFreeze.mjs'
-import { validateProjection } from './coverage-contract/coverageValidator.mjs'
-import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from './review/reviewExhaustion.mjs'
-import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
-import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
-import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'
-import { buildCoverageSummary, buildSetupStepsCounts } from './run-context/showStatus.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
+import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
+import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
+import { incompleteObjectsAtHandoff } from '../object-provisioning/objectsManifest.mjs'
+import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
+import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
+import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
+import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
+import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
+import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
+import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
+import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
+import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
+import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -203,7 +203,7 @@ export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir,
   // classifier marks them created:true instead of re-creating them. Degrades to [] on any failure.
   // repoRoot is injectable for tests; production callers omit it -> resolved from git.
   // Lazy import: only the Stage-2 path needs the strategy-object-inventory + lib/ deps.
-  const { resolveInventoryMatches } = await import('./object-provisioning/inventoryQuery.mjs')
+  const { resolveInventoryMatches } = await import('../object-provisioning/inventoryQuery.mjs')
   const inventoryMatches = await resolveInventoryMatches({ issueKey, planText: qaPlanText, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
   return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir, inventoryMatches }, envInfo, seed)
 }
@@ -384,7 +384,7 @@ async function runInit(state, opts) {
       // surfaced with a clear "Stage 1 validation" message rather than a raw internal throw
       // from parseMatrix deep inside runObjectCreation.
       if (isMatrix) {
-        const { parseMatrix: validateMatrixSeed } = await import('./test-plan/subObjectV1.mjs')
+        const { parseMatrix: validateMatrixSeed } = await import('../test-plan/subObjectV1.mjs')
         try {
           validateMatrixSeed(raw)
         } catch (err) {
@@ -1336,7 +1336,7 @@ export async function runObjectCreation(state, opts) {
 
   // --- Matrix (sub-object-v1) per-page build path ---
   {
-    const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('./test-plan/subObjectV1.mjs')
+    const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('../test-plan/subObjectV1.mjs')
     if (isSubObjectV1(objectsToCreate)) {
       const strategyTestRunDir = run.strategy_test_run_dir
       if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -1361,7 +1361,7 @@ export async function runObjectCreation(state, opts) {
         return { ...state, task: t, run: r }
       }
 
-      const { buildPageBuilderRequest } = await import('./object-provisioning/objectCreatorBuilder.mjs')
+      const { buildPageBuilderRequest } = await import('../object-provisioning/objectCreatorBuilder.mjs')
       const requests = pendingUnits.map((u, i) => buildPageBuilderRequest(u, model, opts.runDir, i, { strategyTestRunDir, headless }))
       const manifest = {
         orchestrator_preamble: buildPreamble({ runDir: strategyTestRunDir }),
@@ -1746,7 +1746,7 @@ async function runExecution(state, opts) {
 
     // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
     if (await fileExists(progressPath)) {
-      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('./progress-tracking/progressMdWriter.mjs')
+      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('../progress-tracking/progressMdWriter.mjs')
       await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
         status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
@@ -1849,7 +1849,7 @@ async function runExecution(state, opts) {
   let isScenarioUnblockedFn = null
   let matrixScenarios = null
   if (objectsManifestForGate) {
-    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('./test-plan/subObjectV1.mjs')
+    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('../test-plan/subObjectV1.mjs')
     if (isSubObjectV1(objectsManifestForGate)) {
       matrixModel = parseMatrix(objectsManifestForGate)
       matrixScenarios = scenariosFromMatrix(matrixModel)
@@ -2102,7 +2102,7 @@ async function runFinalReport(state, opts) {
   }
 
   // Build prompt + manifest
-  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('./run-reporting/finalReportBuilder.mjs')
+  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('../run-reporting/finalReportBuilder.mjs')
   const scenarioResults = []
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
@@ -2193,21 +2193,21 @@ async function runSuggestionGeneration(state, opts) {
   const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const { manifestPath } = await (await import('./run-reporting/suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  const { manifestPath } = await (await import('../run-reporting/suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }
 
 async function runReproReport(state, opts) {
   const runId = state.run.run_id
-  const { manifestPath } = await (await import('./run-reporting/reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
+  const { manifestPath } = await (await import('../run-reporting/reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
   if (manifestPath) console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }
 
 async function runGithubIssues(state, opts) {
   const runId = state.run.run_id
-  await (await import('./defect-detection/githubIssuesStage.mjs')).runGithubIssuesStage({
+  await (await import('../defect-detection/githubIssuesStage.mjs')).runGithubIssuesStage({
     runId,
     runDir: opts.runDir,
   })
@@ -2287,7 +2287,7 @@ async function main() {
     process.exit(1)
   }
 
-  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit, handleWriteStandaloneUsage } = await import('./unit-commit/runStageSubCommands.mjs')
+  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit, handleWriteStandaloneUsage } = await import('../unit-commit/runStageSubCommands.mjs')
 
   if (opts.stage === 'update-meta') { await handleUpdateMeta(opts); return }
   if (opts.stage === 'reconcile') { await handleReconcile(opts); return }
@@ -2329,7 +2329,7 @@ async function main() {
   // Skip for init (run dir does not yet exist) and reconcile (already runs it).
   if (opts.stage !== 'init' && opts.stage !== 'reconcile') {
     try {
-      const { reconcileFromDisk } = await import('./unit-commit/reconciler.mjs')
+      const { reconcileFromDisk } = await import('../unit-commit/reconciler.mjs')
       await reconcileFromDisk(opts.runDir)
       state = await loadState(opts.runDir, {
         runId: process.env.RUN_ID || 'unknown',

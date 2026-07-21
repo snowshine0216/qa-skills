@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
-const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/runStage.mjs')
+const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
 
 describe('runStage resume guard — breaking change', () => {
   it('non-init stage on a run with strategy_test_run_dir=null exits non-zero with clear error', () => {

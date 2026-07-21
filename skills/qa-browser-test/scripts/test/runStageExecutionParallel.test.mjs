@@ -8,7 +8,7 @@ import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 // Two independent (no depends_on) pending scenarios so a parallel batch can pick both.
 const TEST_PROGRESS = `# Test Progress — PAR-1

@@ -13,12 +13,12 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
-import { isUnitEligibleInRun } from '../lib/runStage.mjs'
+import { isUnitEligibleInRun } from '../lib/pipeline/runStage.mjs'
 import { appendArtifactReadyEvent, readEvents } from '../lib/unit-commit/eventsLogger.mjs'
 import { computeScratchFingerprint } from '../lib/coverage-contract/scratchLifecycle.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
 
 const PRODUCER = 'scenario-04--Library-Report--authoring'

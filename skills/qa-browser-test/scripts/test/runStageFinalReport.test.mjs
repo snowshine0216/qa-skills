@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 function setupReadyForFinalReport(runDir, runId = 'FR-1') {
   const t = defaultTask(runId, '/plan.md', null, {})

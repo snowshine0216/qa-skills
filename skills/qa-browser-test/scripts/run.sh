@@ -122,7 +122,7 @@ if [[ "${1:-}" == "--repro-report" ]]; then
   rm -f "${REPRO_DIR}/reverification_report.md"
   log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
   export RUN_ID="${REPRO_RUN_ID}"
-  node "${SCRIPT_DIR}/lib/runStage.mjs" repro_report "${REPRO_DIR}"
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" repro_report "${REPRO_DIR}"
   exit $?
 fi
 
@@ -364,7 +364,7 @@ fi
 run_stage() {
   local stage_name="$1"; shift
   local out
-  out=$(node "${SCRIPT_DIR}/lib/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
+  out=$(node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
   local rc=$?
   printf '%s\n' "${out}"
   if [[ ${rc} -ne 0 ]]; then exit ${rc}; fi
@@ -373,12 +373,12 @@ run_stage() {
 
 # Early-exit modes: profile registry list/delete (no run state needed)
 if [[ -n "${PROFILES_LIST}" ]]; then
-  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-list \
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" profile_collection . --profiles-list \
     ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
   exit 0
 fi
 if [[ -n "${PROFILES_DELETE}" ]]; then
-  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
     ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
   exit 0
 fi

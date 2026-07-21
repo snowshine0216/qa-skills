@@ -177,7 +177,7 @@ function writeRunDir(runId) {
 
 describe('review result cleanup — unlink catch branch coverage (P1 #374 4.3)', () => {
   it('a non-ENOENT result-cleanup failure (EBUSY) propagates and rejects runReview', async () => {
-    const { runReview } = await import('../lib/runStage.mjs')
+    const { runReview } = await import('../lib/pipeline/runStage.mjs')
     const { loadState } = await import('../lib/run-context/workflowState.mjs')
 
     mockState.unlinkError = Object.assign(
@@ -201,7 +201,7 @@ describe('review result cleanup — unlink catch branch coverage (P1 #374 4.3)',
   })
 
   it('ENOENT is tolerated — runReview resolves and review_waiver.json is written', async () => {
-    const { runReview } = await import('../lib/runStage.mjs')
+    const { runReview } = await import('../lib/pipeline/runStage.mjs')
     const { loadState } = await import('../lib/run-context/workflowState.mjs')
 
     mockState.unlinkError = Object.assign(

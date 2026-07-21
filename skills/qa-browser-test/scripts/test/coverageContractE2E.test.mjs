@@ -36,12 +36,12 @@ import { latestEventForCheck } from '../lib/coverage-contract/checkJournal.mjs'
 import { planCheckResume, firstIncompleteCheck } from '../lib/scenario-execution/scenarioRunner.mjs'
 import { commitCheck } from '../lib/unit-commit/atomicUnitCommit.mjs'
 import { scenarioContainerDir, unitCheckJournalPath } from '../lib/unit-commit/unitContainer.mjs'
-import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/runStage.mjs'
+import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/pipeline/runStage.mjs'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = join(SCRIPT_DIR, 'fixtures', 'coverage-contract-v2')
-const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
 
 const PLAN_MD = readFileSync(join(FIXTURE_DIR, 'inline_qa_plan.md'), 'utf8')
