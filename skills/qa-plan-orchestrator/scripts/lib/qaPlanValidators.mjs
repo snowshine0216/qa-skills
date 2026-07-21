@@ -3,6 +3,39 @@ import { groupStaleChainTitlesByRow, detectScenarioTableColumnMismatch } from '.
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
 import { isDesignVocabularyMatch } from './designVocabulary.mjs';
 import { auditedRemovals } from './coveragePreservationAudit.mjs';
+import {
+  normalizeContent,
+  stripHtmlComments,
+  getSection,
+  getTopLevelBulletSection,
+  hasNonEmptyBullet,
+  listMissingHeadings,
+  stripSection,
+  stripSelfCheckSection,
+} from './qaPlanSectionGrammar.mjs';
+import {
+  extractScenarioRows,
+  extractTableRows,
+  parseScenarioIdCell,
+  extractRowsForSection,
+} from './qaPlanTableGrammar.mjs';
+import {
+  bulletLines,
+  bulletIndent,
+  scenarioBlocks,
+  topLevelBullets,
+  topLevelBulletEntries,
+  hasAdjacentTopLayerExceptionComment,
+  nestedBlocks,
+} from './qaPlanBulletGrammar.mjs';
+import {
+  includesAny,
+  parseDisposition,
+  tokenizeReference,
+  normalizeStatusKeyword,
+} from './qaPlanTextMatching.mjs';
+
+export { stripSelfCheckSection };
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -98,20 +131,6 @@ const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to):\s/;
 // from stripping them out of ## Pre-Requisites.
 const FIXTURE_NAME_PATTERN = /^[A-Z]{2,}(_[A-Za-z0-9]+)+$/;
 
-const STOPWORDS = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'after',
-  'before',
-  'still',
-  'next',
-  'action',
-  'comment',
-  'trigger',
-  'unclear',
-]);
 
 const CONTRADICTORY_TOKEN_GROUPS = [
   ['enable', 'disable'],
@@ -175,50 +194,6 @@ const REQUIRED_CHECKPOINTS = [
   'Checkpoint 17',
 ];
 
-function normalizeContent(content) {
-  return String(content || '').replace(/\r\n/g, '\n');
-}
-
-function stripHtmlComments(content) {
-  return normalizeContent(content).replace(/<!--[\s\S]*?-->/g, '');
-}
-
-function getSection(content, heading) {
-  const text = normalizeContent(content);
-  const start = text.indexOf(`${heading}\n`);
-  if (start === -1) return '';
-  const bodyStart = start + heading.length + 1;
-  const rest = text.slice(bodyStart);
-  const nextHeadingOffset = rest.search(/\n##\s+/);
-  if (nextHeadingOffset === -1) return rest.trim();
-  return rest.slice(0, nextHeadingOffset).trim();
-}
-
-function getTopLevelBulletSection(content, heading) {
-  const text = normalizeContent(content);
-  const lines = text.split('\n');
-  const startIndex = lines.findIndex((line) => line.trim() === heading);
-  if (startIndex === -1) return '';
-
-  const sectionLines = [];
-  for (let index = startIndex + 1; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (/^- [^\s]/.test(line)) break;
-    sectionLines.push(line);
-  }
-  return sectionLines.join('\n').trim();
-}
-
-function hasNonEmptyBullet(section) {
-  return section
-    .split('\n')
-    .map((line) => line.trim())
-    .some((line) => line.startsWith('- ') || line.startsWith('* '));
-}
-
-function listMissingHeadings(content, headings) {
-  return headings.filter((heading) => !normalizeContent(content).includes(`${heading}\n`));
-}
 
 function findClassification(section) {
   const match = section.match(/\b(user_facing|non_user_facing)\b/);
@@ -236,122 +211,6 @@ function extractCandidateIds(section) {
     .filter((line) => line.startsWith('- '))
     .map((line) => line.slice(2).split('|')[0]?.trim())
     .filter(Boolean);
-}
-
-function extractScenarioRows(section) {
-  return extractTableRows(section, 5);
-}
-
-function extractTableRows(section, minCells = 1) {
-  const lines = section.split('\n').map((line) => line.trim());
-  // Build a skip-set: separator rows and their immediately preceding header rows
-  const skipIndices = new Set();
-  for (let i = 0; i < lines.length; i++) {
-    if (/^\|[\s\-:|]+\|$/.test(lines[i])) {
-      skipIndices.add(i); // separator row
-      if (i > 0) skipIndices.add(i - 1); // header row above separator
-    }
-  }
-  return lines
-    .filter((line, i) => {
-      if (skipIndices.has(i)) return false;
-      return line.startsWith('- ') || line.startsWith('|');
-    })
-    .map((line) => {
-      if (line.startsWith('- ')) {
-        return splitTableCells(line.slice(2));
-      }
-      // Standard markdown: strip leading/trailing pipes then split. The
-      // trailing strip must not eat an ESCAPED pipe that ends the line.
-      return splitTableCells(line.replace(/^\|/, '').replace(/(?<!\\)\|$/, ''));
-    })
-    .filter((cells) => cells.length >= minCells);
-}
-
-// Split a table row on unescaped `|` only, then unescape `\|` back to a literal
-// pipe. Without this, no cell could ever contain a pipe — which made phase 5a
-// UNPASSABLE for BCIN-8194: listContextAuditRequirements captures `##` headings
-// verbatim, and one Jira child-issue summary legitimately contains a pipe
-// ("## Child Issue: BCDS-3814 — Server | Add the flag to disable email
-// notifications"), so the required audit row could not be expressed at all.
-// `\|` is the standard Markdown escape; honouring it costs nothing for the rows
-// that don't use it (a row with no backslash-pipe splits exactly as before).
-function splitTableCells(row) {
-  return row.split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
-}
-
-function includesAny(text, phrases) {
-  const lower = normalizeContent(text).toLowerCase();
-  return phrases.filter((phrase) => lower.includes(phrase));
-}
-
-function parseDisposition(section, allowedValues) {
-  const bulletValues = section
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2).trim().toLowerCase());
-  const allowed = new Set(allowedValues.map((value) => value.toLowerCase()));
-  return {
-    values: bulletValues,
-    invalid: bulletValues.filter((value) => !allowed.has(value)),
-  };
-}
-
-function tokenizeReference(text) {
-  return normalizeContent(text)
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length >= 4 && !STOPWORDS.has(token));
-}
-
-function actionLines(content) {
-  return normalizeContent(content)
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => /action:/i.test(line));
-}
-
-function bulletLines(content) {
-  return normalizeContent(content)
-    .split('\n')
-    .filter((line) => /^\s*[-*] /.test(line));
-}
-
-function bulletIndent(line) {
-  return (line.match(/^\s*/) || [''])[0].length;
-}
-
-function parseScenarioIdCell(cell) {
-  return String(cell || '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-}
-
-function scenarioBlocks(content) {
-  const lines = normalizeContent(content).split('\n');
-  const blocks = [];
-  let current = null;
-
-  for (const line of lines) {
-    if (/^\s*\* /.test(line)) {
-      if (current) blocks.push(current);
-      current = [line];
-      continue;
-    }
-    if (current) {
-      if (/^- [^\s]/.test(line)) {
-        blocks.push(current);
-        current = null;
-      } else {
-        current.push(line);
-      }
-    }
-  }
-
-  if (current) blocks.push(current);
-  return blocks.map((block) => block.join('\n'));
 }
 
 function hasCamelCaseImplementationToken(line, { designVocab = null } = {}) {
@@ -420,90 +279,11 @@ function hasAllCapsAcronymToken(line, { designVocab = null } = {}) {
   return false
 }
 
-function topLevelBullets(content) {
-  return bulletLines(content)
-    .filter((line) => bulletIndent(line) === 0)
-    .map((line) => line.replace(/^\s*[-*]\s+/, '').trim());
-}
 
-function topLevelBulletEntries(content) {
-  const lines = normalizeContent(content).split('\n');
-  const entries = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (!/^- [^\s]/.test(line)) continue;
-    entries.push({
-      label: line.replace(/^\s*[-*]\s+/, '').trim(),
-      index,
-    });
-  }
-  return { lines, entries };
-}
 
-function hasAdjacentTopLayerExceptionComment(lines, bulletIndex) {
-  let index = bulletIndex - 1;
-  while (index >= 0 && String(lines[index] || '').trim() === '') {
-    index -= 1;
-  }
-  if (index < 0) return false;
-  return /^<!--\s*top_layer_exception(?::|\s|>).*/i.test(String(lines[index] || '').trim());
-}
 
-function nestedBlocks(content) {
-  const lines = normalizeContent(content).split('\n');
-  const blocks = [];
-  let currentTop = null;
 
-  for (const line of lines) {
-    if (!/^\s*[-*] /.test(line)) continue;
-    const indent = bulletIndent(line);
-    if (indent === 0) {
-      currentTop = { title: line.replace(/^\s*[-*]\s+/, '').trim(), lines: [] };
-      blocks.push(currentTop);
-      continue;
-    }
-    if (currentTop) currentTop.lines.push(line);
-  }
 
-  return blocks;
-}
-
-/**
- * Remove a markdown heading section (from `## Heading` to the next same-or-higher
- * level heading or end-of-string) from `content`. Returns the stripped string.
- */
-function stripSection(content, heading) {
-  const normalized = normalizeContent(content)
-  const level = (heading.match(/^#+/) || [''])[0].length
-  const headingPattern = new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm')
-  const start = normalized.search(headingPattern)
-  if (start === -1) return normalized
-  const afterStart = normalized.slice(start + heading.length)
-  const nextHeadingPattern = new RegExp(`^#{1,${level}}\\s+`, 'm')
-  const nextMatch = afterStart.search(nextHeadingPattern)
-  if (nextMatch === -1) return normalized.slice(0, start).trimEnd()
-  return normalized.slice(0, start).trimEnd() + '\n' + normalized.slice(start + heading.length + nextMatch)
-}
-
-/**
- * Defensively strip any `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check`
- * sections from a phase-4a draft. The agent's own pre-flight checklist sometimes leaks
- * into the output draft; downstream validators then parse each bullet inside the leaked
- * section as an orphan subcategory and fail with "block is missing a scenario layer".
- *
- * Pure — returns a new string. Idempotent.
- *
- * @param {string} content - Draft markdown content.
- * @returns {string} - Content with any self-check sections removed.
- */
-export function stripSelfCheckSection(content) {
-  const headings = ['## Final Self-Check', '## Self-Check', '## Pre-Flight Check']
-  return headings.reduce((acc, heading) => stripSection(acc, heading), String(content || ''))
-}
-
-function extractRowsForSection(content, heading, minCells) {
-  return extractTableRows(getSection(content, heading), minCells);
-}
 
 // P1b pre-landing fix: was trailing-only (`/\s*<P\d+>\s*$/i`), but production plans
 // (task 5.4b) put the <P#> tag LEADING the scenario text — a title's tag survived
@@ -1205,16 +985,6 @@ function parseAdvisoryFindings(content) {
 
 const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk', 'bypass-review']);
 
-// LLM commonly appends a free-text reason after the status keyword in the same cell,
-// e.g. `accepted-risk — reason: regression watch ...` or `accepted-risk: deferred`.
-// Match the leading status keyword and discard any trailing free-text. Status keywords
-// only contain a-z, digits, hyphens, and underscores (e.g. `accepted-risk`, `bypass-review`,
-// `partially_resolved`); the first character that is not in that alphabet terminates the keyword.
-function normalizeStatusKeyword(rawStatus) {
-  const trimmed = String(rawStatus || '').toLowerCase().trim();
-  const match = trimmed.match(/^([a-z][a-z0-9_-]*)/);
-  return match ? match[1] : trimmed;
-}
 
 // Parses finding-ids that have a terminal status in the advisory section of review_delta.
 // Returns a Set<string> of resolved finding IDs.
