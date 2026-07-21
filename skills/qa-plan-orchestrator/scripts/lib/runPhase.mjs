@@ -24,9 +24,6 @@ import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDraf
 import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from './promptDrafting/sourceFamilyPolicy.mjs'
 import { resolvePhaseSpawnOutputFiles } from './promptDrafting/phasePaths.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
-import { normalizeSiblingMetadata } from './sibling/metadataNormalize.mjs'
-import { runSiblingRetrieval } from './sibling/retrieve.mjs'
-import { resolveDefaultConfluenceDeps } from './sibling/confluenceDeps.mjs'
 import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
 import { isKnowledgePromoteEnabled } from './knowledge/knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './eval/evalFixtures.mjs'
@@ -80,6 +77,7 @@ import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawn/spawnRoundFeedback.mjs'
 import { applyEvalFixtureIssueFilter, rewritePhase1JiraRelatedIssuesArtifact } from './spawn/evalFixtureIssueFilter.mjs'
+import { backfillAndRetrieveSiblings } from './spawn/siblingBackfill.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -456,50 +454,12 @@ export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}
   return true
 }
 
-// I/O: reads a Phase-1 Jira context artifact, degrading a missing/unreadable
-// file to '' rather than throwing (spec §4 — normalizeSiblingMetadata treats
-// an absent artifact as "source unavailable", not a hard failure).
-async function readArtifactTextOrEmpty(path) {
-  try {
-    return await readFile(path, 'utf8')
-  } catch {
-    return ''
-  }
-}
-
-// Backfills task.json's feature_summary/jira_labels/jira_components +
-// sibling_retrieval_metadata from the on-disk Jira artifacts (spec §4) and
-// persists the merge via the atomic writer BEFORE retrieval runs, so the
-// backfill survives even if retrieval itself fails. Read-modify-write:
-// `freshState.task` is never mutated, only spread into a new object.
-async function backfillSiblingTaskPatch(featureId, runDir, freshState) {
-  const jiraIssueText = await readArtifactTextOrEmpty(join(runDir, 'context', `jira_issue_${featureId}.md`))
-  const relatedIssuesText = await readArtifactTextOrEmpty(join(runDir, 'context', `jira_related_issues_${featureId}.md`))
-  const normalized = normalizeSiblingMetadata({ task: freshState.task, jiraIssueText, relatedIssuesText })
-  const updatedTask = { ...freshState.task, ...normalized.taskPatch }
-  await writeJsonAtomic(freshState.taskPath, updatedTask)
-  return { updatedTask, jiraIssueText, relatedIssuesText }
-}
-
-// Phase-1 sibling lane (spec §3/§4, plan Task 15): metadata backfill +
-// deterministic sibling-plan retrieval, replacing the legacy
-// deriveSiblingMatchTerms + fetchSiblingPlans block. `deps` is an internal
-// test seam beyond the production `(featureId, runDir, freshState, env)`
-// signature — production call sites always resolve it from `env`.
-export async function backfillAndRetrieveSiblings(featureId, runDir, freshState, env, deps = resolveDefaultConfluenceDeps(env)) {
-  const { updatedTask, jiraIssueText, relatedIssuesText } = await backfillSiblingTaskPatch(featureId, runDir, freshState)
-  const { manifest } = await runSiblingRetrieval({
-    featureId,
-    runDir,
-    task: updatedTask,
-    jiraIssueText,
-    relatedIssuesText,
-    indexPageId: '4895441192',
-    env,
-    deps,
-  })
-  return { updatedTask, manifest }
-}
+// Moved to spawn/siblingBackfill.mjs (batch-8, spawn/CLI domain seam):
+// readArtifactTextOrEmpty, backfillSiblingTaskPatch, backfillAndRetrieveSiblings.
+// backfillAndRetrieveSiblings was part of this module's public export surface —
+// re-exported below (facade). Imported above only where still called from
+// this file (spawnPhase1Agents).
+export { backfillAndRetrieveSiblings }
 
 async function spawnPhase1Agents(featureId, runDir, state) {
   const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
