@@ -15,6 +15,8 @@ import { measureModule } from './measure.mjs'
 import { classifySideEffects } from './sideEffects.mjs'
 import { listProductionModules } from './scope.mjs'
 import { buildImportGraph } from './importGraph.mjs'
+import { namesForDeclaration, identifierName } from './astDeclarationNames.mjs'
+import { extractModuleFacts } from './facadeImportExtraction.mjs'
 
 const OVERSIZED_FUNCTION_LINES = 50
 
@@ -27,12 +29,20 @@ const OVERSIZED_FUNCTION_LINES = 50
 export function buildModuleRecord(source, filePath, graph) {
   const { lines, functions } = measureModule(source, filePath)
   const ast = parseModuleSource(source, filePath)
+  const facts = extractModuleFacts(source, filePath)
   return {
     path: filePath,
     lines,
     sideEffects: classifySideEffects(source, filePath),
     exports: extractExportNames(ast),
     internalImports: internalImportsFor(filePath, graph),
+    importedBindings: facts.importedBindings,
+    exportBindings: {
+      physicalNames: facts.physicalNames,
+      namedReexports: facts.namedReexports,
+      starReexports: facts.starReexports,
+      namespaceReexports: facts.namespaceReexports,
+    },
     oversizedFunctions: functions
       .filter((fn) => fn.lines > OVERSIZED_FUNCTION_LINES)
       .map(({ name, kind, startLine, endLine, lines: fnLines }) => ({ name, kind, startLine, endLine, lines: fnLines })),
@@ -82,33 +92,5 @@ function exportNamesForStatement(statement) {
 
 function exportNamesForNamed(statement) {
   if (statement.declaration) return namesForDeclaration(statement.declaration)
-  return statement.specifiers.map((spec) => exportedIdentifierName(spec.exported))
+  return statement.specifiers.map((spec) => identifierName(spec.exported))
 }
-
-function namesForDeclaration(declaration) {
-  if (declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') {
-    return declaration.id ? [declaration.id.name] : []
-  }
-  if (declaration.type === 'VariableDeclaration') {
-    return declaration.declarations.flatMap((decl) => bindingNames(decl.id))
-  }
-  return []
-}
-
-// Handles plain identifiers plus basic destructuring patterns, so
-// `export const { a, b } = obj` and `export const [a, b] = arr` are covered
-// alongside the plain `export const x = 1` case.
-function bindingNames(pattern) {
-  if (pattern.type === 'Identifier') return [pattern.name]
-  if (pattern.type === 'ObjectPattern') {
-    return pattern.properties.flatMap((prop) => bindingNames(prop.type === 'RestElement' ? prop.argument : prop.value))
-  }
-  if (pattern.type === 'ArrayPattern') {
-    return pattern.elements.filter(Boolean).flatMap(bindingNames)
-  }
-  if (pattern.type === 'AssignmentPattern') return bindingNames(pattern.left)
-  if (pattern.type === 'RestElement') return bindingNames(pattern.argument)
-  return []
-}
-
-const exportedIdentifierName = (node) => (node.type === 'Identifier' ? node.name : String(node.value))

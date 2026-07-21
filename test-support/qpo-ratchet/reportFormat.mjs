@@ -38,3 +38,23 @@ export function formatClosureViolations(closure) {
       : `OVERSIZED FUNCTION (assigned to ${closure.batchId}): ${v.path} :: ${v.name} (${v.lines} lines, limit ${v.limit})`
   )
 }
+
+/** Pure. One line per NEW facade-routed import compareFacadeToBaseline
+ * reported — naming the importing file/line, the name, the facade it came
+ * through, and the physical home it should point to instead. */
+export function formatFacadeFindings(facadeComparison) {
+  return facadeComparison.added.map(
+    (f) =>
+      `NEW facade-routed import: ${f.file}:${f.line} imports "${f.name}" from ${f.importedFrom} — physical home is ${f.physicalHome}`
+  )
+}
+
+/** Pure. One line per unresolvable facade-import chain — always reported,
+ * never baselined: the checker could not verify this import is clean, which
+ * must never read as a silent pass. */
+export function formatUnresolvableChains(unresolvableChains) {
+  return unresolvableChains.map(
+    (u) =>
+      `UNRESOLVABLE facade chain: ${u.file}:${u.line} imports "${u.name}" from ${u.importedFrom} (${u.reason}) — cannot verify physical home`
+  )
+}

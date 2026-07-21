@@ -19,7 +19,10 @@ import { listProductionModules } from './scope.mjs'
 import { buildImportGraph } from './importGraph.mjs'
 import { compareToBaseline, deriveFindings, computeViolationPaths, validateAssignments } from './ratchet.mjs'
 import { checkBatchClosure } from './batchClosure.mjs'
+import { deriveFacadeFindings, compareFacadeToBaseline } from './facadeImportAnalysis.mjs'
+import { pruneBaseline } from './baselinePruning.mjs'
 import { formatComparison, formatAssignmentIssues, formatClosureViolations } from './reportFormat.mjs'
+import { formatFacadeFindings, formatUnresolvableChains } from './reportFormat.mjs'
 
 const USAGE = `Usage: node test-support/qpo-ratchet/cli.mjs [--update | --report | --help | --close-batch <batch-id>]
 
@@ -93,19 +96,31 @@ async function loadCurrentFindings(repoRoot) {
   const inventory = await buildInventory(repoRoot)
   const files = await listProductionModules(repoRoot)
   const graph = await buildImportGraph(repoRoot, files)
-  return { inventory, findings: deriveFindings(inventory.modules, graph) }
+  return { inventory, findings: deriveFindings(inventory.modules, graph), facade: deriveFacadeFindings(inventory.modules) }
+}
+
+// Facade-routed imports are gated exactly like the other findings (own
+// baseline list, new ones fail the run) EXCEPT unresolvableChains, which are
+// never baselined — an import the analysis could not verify must always
+// surface, never silently pass just because nobody added it to a baseline.
+function facadeProblems(baseline, facade) {
+  const facadeComparison = compareFacadeToBaseline(baseline.facadeRoutedImports, facade.facadeRoutedImports)
+  const ok = facadeComparison.ok && facade.unresolvableChains.length === 0
+  const lines = [...formatFacadeFindings(facadeComparison), ...formatUnresolvableChains(facade.unresolvableChains)]
+  return { ok, lines, facadeComparison }
 }
 
 async function runCheck(repoRoot, log, logError) {
   const baseline = JSON.parse(await readFile(join(repoRoot, BASELINE_RELATIVE_PATH), 'utf8'))
   const assignments = JSON.parse(await readFile(join(repoRoot, ASSIGNMENTS_RELATIVE_PATH), 'utf8'))
-  const { findings } = await loadCurrentFindings(repoRoot)
+  const { findings, facade } = await loadCurrentFindings(repoRoot)
 
   const comparison = compareToBaseline(baseline, findings)
   const assignmentCheck = validateAssignments(assignments, computeViolationPaths(findings))
-  const problems = [...formatComparison(comparison), ...formatAssignmentIssues(assignmentCheck)]
+  const facadeCheck = facadeProblems(baseline, facade)
+  const problems = [...formatComparison(comparison), ...formatAssignmentIssues(assignmentCheck), ...facadeCheck.lines]
 
-  if (comparison.ok && assignmentCheck.ok) {
+  if (comparison.ok && assignmentCheck.ok && facadeCheck.ok) {
     log('OK — no ratchet regressions, all violations assigned.')
     return 0
   }
@@ -116,47 +131,26 @@ async function runCheck(repoRoot, log, logError) {
 async function runUpdate(repoRoot, log, logError) {
   const baselinePath = join(repoRoot, BASELINE_RELATIVE_PATH)
   const baseline = JSON.parse(await readFile(baselinePath, 'utf8'))
-  const { findings } = await loadCurrentFindings(repoRoot)
+  const { findings, facade } = await loadCurrentFindings(repoRoot)
   const comparison = compareToBaseline(baseline, findings)
+  const facadeCheck = facadeProblems(baseline, facade)
 
-  if (!comparison.ok) {
+  if (!comparison.ok || !facadeCheck.ok) {
     logError(
-      ['--update refused: the current tree has a regression, not just resolutions.', ...formatComparison(comparison)].join(
-        '\n'
-      )
+      [
+        '--update refused: the current tree has a regression, not just resolutions.',
+        ...formatComparison(comparison),
+        ...facadeCheck.lines,
+      ].join('\n')
     )
     return 1
   }
 
-  const pruned = pruneBaseline(baseline, comparison.resolved)
+  const pruned = pruneBaseline(baseline, comparison.resolved, facadeCheck.facadeComparison.removed)
   await writeFile(baselinePath, `${JSON.stringify(pruned, null, 2)}\n`)
-  log(`Pruned ${comparison.staleBaselineEntries.length} stale baseline entr${comparison.staleBaselineEntries.length === 1 ? 'y' : 'ies'}.`)
+  const staleCount = comparison.staleBaselineEntries.length + facadeCheck.facadeComparison.removed.length
+  log(`Pruned ${staleCount} stale baseline entr${staleCount === 1 ? 'y' : 'ies'}.`)
   return 0
-}
-
-// Only entries named in `resolved` are removed; every remaining entry keeps
-// its original value byte-for-byte, so the committed diff shows exactly the
-// prune and nothing else. Spreads `baseline` first so any top-level key this
-// function doesn't know about (future baseline metadata) survives an
-// --update untouched, rather than being silently dropped by a hand-written
-// exactly-these-keys object literal.
-function pruneBaseline(baseline, resolved) {
-  const resolvedModulePaths = new Set(resolved.modules.map((m) => m.path))
-  const resolvedFunctionKeys = new Set(resolved.functions.map((f) => `${f.path}::${f.name}`))
-  const resolvedCycleKeys = new Set(resolved.cycles.map((c) => JSON.stringify(c)))
-  const resolvedReverseDepKeys = new Set(resolved.reverseDeps.map((r) => JSON.stringify(r)))
-  const resolvedUnresolvableDynamicKeys = new Set(resolved.unresolvableDynamic.map((u) => `${u.file}:${u.line}`))
-
-  return {
-    ...baseline,
-    oversizedModules: baseline.oversizedModules.filter((m) => !resolvedModulePaths.has(m.path)),
-    oversizedFunctions: baseline.oversizedFunctions.filter((f) => !resolvedFunctionKeys.has(`${f.path}::${f.name}`)),
-    cycles: baseline.cycles.filter((c) => !resolvedCycleKeys.has(JSON.stringify(c))),
-    reverseDeps: baseline.reverseDeps.filter((r) => !resolvedReverseDepKeys.has(JSON.stringify(r))),
-    unresolvableDynamic: (baseline.unresolvableDynamic ?? []).filter(
-      (u) => !resolvedUnresolvableDynamicKeys.has(`${u.file}:${u.line}`)
-    ),
-  }
 }
 
 // Closes a batch: unknown batch id is a usage error (exit 2, resolved
@@ -167,7 +161,7 @@ function pruneBaseline(baseline, resolved) {
 async function runCloseBatch(repoRoot, batchId, log, logError) {
   const assignments = JSON.parse(await readFile(join(repoRoot, ASSIGNMENTS_RELATIVE_PATH), 'utf8'))
   const baseline = JSON.parse(await readFile(join(repoRoot, BASELINE_RELATIVE_PATH), 'utf8'))
-  const { inventory, findings } = await loadCurrentFindings(repoRoot)
+  const { inventory, findings, facade } = await loadCurrentFindings(repoRoot)
 
   const closure = checkBatchClosure(assignments, inventory.modules, batchId)
   if (closure.unknownBatch) {
@@ -177,9 +171,15 @@ async function runCloseBatch(repoRoot, batchId, log, logError) {
 
   const comparison = compareToBaseline(baseline, findings)
   const assignmentCheck = validateAssignments(assignments, computeViolationPaths(findings))
-  const problems = [...formatComparison(comparison), ...formatAssignmentIssues(assignmentCheck), ...formatClosureViolations(closure)]
+  const facadeCheck = facadeProblems(baseline, facade)
+  const problems = [
+    ...formatComparison(comparison),
+    ...formatAssignmentIssues(assignmentCheck),
+    ...formatClosureViolations(closure),
+    ...facadeCheck.lines,
+  ]
 
-  if (comparison.ok && assignmentCheck.ok && closure.ok) {
+  if (comparison.ok && assignmentCheck.ok && closure.ok && facadeCheck.ok) {
     log(`OK — batch ${batchId} is fully compliant (absolute limits) and no ratchet regressions elsewhere.`)
     return 0
   }

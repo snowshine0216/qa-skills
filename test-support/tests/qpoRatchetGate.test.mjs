@@ -171,6 +171,7 @@ describe('cli.mjs --update — refuses to add a new violation', () => {
         cycles: [],
         reverseDeps: [],
         unresolvableDynamic: [],
+        facadeRoutedImports: [],
       }
       const baselinePath = join(ratchetDir, 'baseline.json')
       writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`)
@@ -185,6 +186,7 @@ describe('cli.mjs --update — refuses to add a new violation', () => {
         cycles: [],
         reverseDeps: [],
         unresolvableDynamic: [],
+        facadeRoutedImports: [],
       }
       const rewritten = readFileSync(baselinePath, 'utf8')
       expect(rewritten).toBe(`${JSON.stringify(expected, null, 2)}\n`)

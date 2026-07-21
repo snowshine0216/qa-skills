@@ -51,17 +51,28 @@ export function extractSpecifiers(source, filePath) {
 
 /**
  * Pure. Resolves `specifier` (as written in `fromRelPath`) to a repo-relative
+ * POSIX path regardless of production scope, or null if it is external (bare
+ * package, node: builtin). Node ESM allows a trailing `?query` or `#hash` on a
+ * relative specifier (e.g. `./a.mjs?v=1`); that suffix is stripped here so a
+ * caller checking the result against a literal `.mjs`-suffixed scope rule
+ * never sees an otherwise-real path spoiled by it. Exported separately from
+ * resolveSpecifier for callers (facadeImportAnalysis.mjs) that need to name a
+ * real out-of-scope path — e.g. a shared repo-root `lib/` leaf — rather than
+ * treating "outside this ratchet's production root" as unresolvable.
+ */
+export function resolveRelativeSpecifierPath(fromRelPath, specifier) {
+  if (!RELATIVE_SPECIFIER.test(specifier)) return null
+  return posix.join(posix.dirname(fromRelPath), specifier).replace(QUERY_OR_HASH_SUFFIX, '')
+}
+
+/**
+ * Pure. Resolves `specifier` (as written in `fromRelPath`) to a repo-relative
  * POSIX path, or null if it is external (bare package, node: builtin) or
- * resolves outside production scope. Node ESM allows a trailing `?query` or
- * `#hash` on a relative specifier (e.g. `./a.mjs?v=1`); that suffix is
- * stripped before the production-scope check, since `isProductionModule`
- * matches on a literal `.mjs` file extension and an un-stripped suffix would
- * make an otherwise-real edge silently resolve to null.
+ * resolves outside production scope.
  */
 export function resolveSpecifier(fromRelPath, specifier) {
-  if (!RELATIVE_SPECIFIER.test(specifier)) return null
-  const resolved = posix.join(posix.dirname(fromRelPath), specifier).replace(QUERY_OR_HASH_SUFFIX, '')
-  return isProductionModule(resolved) ? resolved : null
+  const resolved = resolveRelativeSpecifierPath(fromRelPath, specifier)
+  return resolved !== null && isProductionModule(resolved) ? resolved : null
 }
 
 /**
