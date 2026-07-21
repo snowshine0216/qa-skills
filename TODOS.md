@@ -1,5 +1,9 @@
 # TODOS
 
+## Sharded object inventory — deferred residual (v0.15.41.0)
+
+- [ ] **A non-directory hand-planted at `.inventory-rollback` breaks the normal write path with a codeless `ENOTDIR`.** `rebuild` was hardened against this (it classifies the path with `lstat` and refuses with `INVENTORY_REBUILD_BLOCKED`), but `promoteStaging` itself was not: with a valid store and a plain file at `environments/<env-id>/.inventory-rollback`, `readInventory` succeeds while `recordVerb` fails out of `inventoryRecovery.mjs`'s `rename(active, rollback)` with a bare filesystem error carrying no code from the stable set. It **fails safe** — the active store is untouched and the abandoned staging directory matches `STAGING_PATTERN` so the next locked access reaps it — and it is unreachable except by hand-planting the file, which is why it was deferred rather than fixed. Closing it means giving recovery the same `lstat` classification `rebuild` now has. Found by the final whole-branch review and reproduced.
+
 ## BCIN-8324 Tier A — deferred residuals (v0.15.36.0)
 
 Tier A shipped items 1–10's confirmed fixes. These are known, evidenced, and deliberately

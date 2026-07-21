@@ -137,7 +137,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring qa-browser-test to the eval harness)
 
 ### By UI mechanic (read when a step hits it)
-- strategy-object-inventory `query` — resolve "an existing <type>" to a concrete object: run `bash skills/strategy-object-inventory/scripts/run.sh query --env-id <env> --type <type> [--keywords <k>] [--feature <issue-key>]` and pick a match by name/folder_path before creating a fresh object.
+- strategy-object-inventory `query` — resolve "an existing <type>" to a concrete object: run `bash skills/strategy-object-inventory/scripts/run.sh query --env-id <env> --type <type> [--keywords <k>] [--feature <issue-key>]` and pick a match by name/folder_path before creating a fresh object. The store is the v2 shard directory `environments/<env-id>/inventory/`; the `query` verb is the only supported way to read it — never open the shard files yourself.
 - [interaction-skills/named-session.md](interaction-skills/named-session.md) — shared playwright-cli session: bootstrap, re-open after crash, cleanup
 - [interaction-skills/cost-recording.md](interaction-skills/cost-recording.md) — optional run-artifact helper for timing and run-level cost reports
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage

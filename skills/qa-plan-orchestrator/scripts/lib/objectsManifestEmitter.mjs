@@ -93,9 +93,10 @@ export function resolveEnvId(env = process.env) {
   return envIdFromUrl(url)
 }
 
-// Best-effort inventory search for Phase 7. WHEN AN ENVIRONMENT IS GIVEN, search
-// environments/<env-id>/inventory.json for any existing object that could satisfy a planned
-// fixture so the classifier reuses it instead of re-creating it. Two candidate groups, merged
+// Best-effort inventory search for Phase 7. WHEN AN ENVIRONMENT IS GIVEN, search the
+// environments/<env-id>/inventory/ shard store — via `queryVerb`, which owns the locked read —
+// for any existing object that could satisfy a planned fixture so the classifier reuses it
+// instead of re-creating it. Two candidate groups, merged
 // feature-first: (1) objects already tagged with this feature, (2) objects across the whole env
 // inventory whose name/folder overlaps the plan's Pre-Requisites keywords. A missing env, a
 // missing/disabled inventory, or any query error degrades to [] (fresh emit as before) — the

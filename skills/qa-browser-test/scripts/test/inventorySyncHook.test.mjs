@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { maybeRecordToInventory } from '../lib/inventorySyncHook.mjs'
+import { readInventory } from '../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
+import { emptyInventory } from '../../../strategy-object-inventory/scripts/lib/inventoryStore.mjs'
 
 let repoRoot, runDir
 beforeEach(() => {
@@ -25,7 +27,12 @@ describe('maybeRecordToInventory', () => {
       repoRoot, env: env(),
     })
     expect(res.recorded).toBe(true)
-    expect(existsSync(join(repoRoot, 'environments', 'tec-l-1183620', 'inventory.json'))).toBe(true)
+    // Routing-specific: the manifest declares QA-Foo as a dashboard, so it must physically
+    // land in the dashboard shard (not report/document/user/others).
+    const dashboardShard = JSON.parse(
+      readFileSync(join(repoRoot, 'environments', 'tec-l-1183620', 'inventory', 'dashboard.json'), 'utf8'),
+    )
+    expect(dashboardShard.entries.some((e) => e.object.name === 'QA-Foo')).toBe(true)
   })
 
   it('is a no-op when QA_OBJECT_INVENTORY_SYNC=0', async () => {
@@ -59,8 +66,7 @@ describe('maybeRecordToInventory', () => {
       repoRoot, env: env(),
     })
     expect(res.recorded).toBe(true)
-    const { readFileSync } = await import('node:fs')
-    const inv = JSON.parse(readFileSync(join(repoRoot, 'environments', 'tec-l-1183620', 'inventory.json'), 'utf8'))
+    const inv = await readInventory(repoRoot, 'tec-l-1183620', emptyInventory({ id: 'tec-l-1183620' }))
     const obj = inv.objects.find((o) => o.name === 'QA-Foo')
     expect(obj).toBeDefined()
     expect(obj.feature_tags).toContain('BCED-4819')

@@ -1,7 +1,21 @@
 // Pure: fold incoming objects into an inventory. No I/O, no mutation.
+import { inventoryError } from './inventoryErrors.mjs'
 
 export function mergeKey(obj) {
   return `${String(obj.folder_path ?? '').toLowerCase()}\u0000${String(obj.name ?? '').toLowerCase()}`
+}
+
+// The write-boundary invariant every entry path (record / sync-run / scan) must agree with the
+// repair path on: a usable object has a non-empty string `name`. `rebuild`
+// (inventoryRebuildInputs.mjs) already refuses to promote a shard entry whose object lacks one,
+// and queryCore ranks purely by `.name`, so a nameless row reaching the store is already
+// unqueryable garbage — it would only surface later, as a hard rebuild failure. Reject it here
+// instead, at the one choke point every write path shares, so the write and repair paths can
+// never disagree about what belongs in the store.
+function assertUsableObject(obj) {
+  const name = obj?.name
+  if (typeof name === 'string' && name.trim().length > 0) return
+  throw inventoryError('INVENTORY_OBJECT_INVALID', 'object must have a non-empty string name', { name })
 }
 
 // True when `incoming` carries deep detail the existing row lacks.
@@ -30,8 +44,12 @@ function foldOne(existing, incoming, scannedAt) {
 
 export function mergeObjects(inventory, incoming, opts) {
   const { scannedAt } = opts
+  const rows = incoming ?? []
+  // Validate the whole batch up front, before folding any of it, so a single unusable object
+  // fails the entire call atomically rather than leaving a partial merge for the caller to stage.
+  rows.forEach(assertUsableObject)
   const byKey = new Map((inventory.objects ?? []).map((o) => [mergeKey(o), o]))
-  for (const row of incoming ?? []) {
+  for (const row of rows) {
     const key = mergeKey(row)
     const existing = byKey.get(key)
     byKey.set(key, existing ? foldOne(existing, row, scannedAt) : { ...row, last_seen_at: scannedAt })

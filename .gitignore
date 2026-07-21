@@ -106,3 +106,10 @@ skills/ocu-sanity-test/.env.*.bak
 # fix-tracker runtime state (snapshot.json, registry.json, per-issue state)
 output/fix-tracker/
 .superpowers/
+
+# strategy-object-inventory recovery/promotion artifacts (siblings of environments/<env-id>/inventory/)
+**/.inventory.lock
+**/.inventory-rollback/
+**/.inventory-staging-*/
+**/.inventory-invalid-*/
+**/.inventory-stray-*/

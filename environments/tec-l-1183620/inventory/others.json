@@ -1,0 +1,675 @@
+{
+  "schema_version": 2,
+  "category": "others",
+  "entries": [
+    {
+      "position": 22,
+      "object": {
+        "name": "QA-AttrQual-Category-Import-Prompt",
+        "object_type": "prompt",
+        "object_id": "199674818148E99E281885906D3C8AA8",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 24,
+      "object": {
+        "name": "QA-AttrQual-Prompt",
+        "object_type": "prompt",
+        "object_id": "BF6551CB9A49AFF9E72821A6AABACAFD",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 29,
+      "object": {
+        "name": "QA-AttrQual-Subcategory-Import-Prompt",
+        "object_type": "prompt",
+        "object_id": "67F8A2727F4F002D53C2D9BB9E99F850",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 31,
+      "object": {
+        "name": "QA-ElemList-Prompt",
+        "object_type": "prompt",
+        "object_id": "2B598F968B474099F0E556A8EDC672EB",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "element-list-prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 35,
+      "object": {
+        "name": "QA-ExprConst-Prompt",
+        "object_type": "prompt",
+        "object_id": "DC4E040A99430857C06198B52BA59DE5",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "expression-constant-prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 41,
+      "object": {
+        "name": "QA-HierQual-Import-Prompt",
+        "object_type": "prompt",
+        "object_id": "C0A0708BB34CEFEEF89E4B9EBF22DBCA",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "hierarchy-qualification-prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 45,
+      "object": {
+        "name": "QA-MultiSection-Import-Prompt",
+        "object_type": "prompt",
+        "object_id": "B0A1C4634C4AC613B6999BB2BD912853",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "multi-attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 72,
+      "object": {
+        "name": "default_theme",
+        "object_type": "theme",
+        "object_id": "A49B1F2C024F02F47F29A4A0C958C70A",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:31:34.579Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 73,
+      "object": {
+        "name": "Elements of Subcategory",
+        "object_type": "prompt",
+        "object_id": "5F62685EF040C65FA97872831A794571",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 74,
+      "object": {
+        "name": "Elements of 商品大类",
+        "object_type": "prompt",
+        "object_id": "1B5E62AF154DA438BEE98A8031CD29E2",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 75,
+      "object": {
+        "name": "legend _theme",
+        "object_type": "theme",
+        "object_id": "C5DC13B04F48E56DB7A5A4BBCBDE5CCE",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:31:34.579Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 99,
+      "object": {
+        "name": "Elements of Category",
+        "object_type": "prompt",
+        "object_id": "33F5F50F4C471DDD08FF11AEF0F1FC18",
+        "folder_path": "Shared Reports/02_Users/bxu/Prompt",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 153,
+      "object": {
+        "name": "theme-test",
+        "object_type": "theme",
+        "object_id": "B300691D094FEBFAD5879F898B97454E",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:31:34.579Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 166,
+      "object": {
+        "name": "Elements of Customer",
+        "object_type": "prompt",
+        "object_id": "FC28E5F9514A41D071D8789A2C205053",
+        "folder_path": "Shared Reports/02_Users/xuyin/prompt",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 167,
+      "object": {
+        "name": "Elements of Day",
+        "object_type": "prompt",
+        "object_id": "835043FBE54CD4249E63B4B5289CA99F",
+        "folder_path": "Shared Reports/02_Users/xuyin/prompt",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 218,
+      "object": {
+        "name": "FLT_BCIN8324_CatBooks",
+        "object_type": "filter",
+        "object_id": "393B455FDB49AF5A449B32920A8AAA08",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.712Z"
+      }
+    },
+    {
+      "position": 219,
+      "object": {
+        "name": "FLT_BCIN8324_CatElectronics",
+        "object_type": "filter",
+        "object_id": "AF0D20F1884961E63C7B2CBCED9C6CC5",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.766Z"
+      }
+    },
+    {
+      "position": 220,
+      "object": {
+        "name": "FLT_NestedPrompt_Region",
+        "object_type": "filter",
+        "object_id": "2F6D155E1945F43A8698E8821CE15A4F",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.821Z"
+      }
+    },
+    {
+      "position": 221,
+      "object": {
+        "name": "PMT_AttributeElementPrompt",
+        "object_type": "prompt",
+        "object_id": "F5A049CAAD456119493208BF9FD34372",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.875Z"
+      }
+    },
+    {
+      "position": 222,
+      "object": {
+        "name": "PMT_DefaultAnswerPrompt",
+        "object_type": "prompt",
+        "object_id": "80BF552EDE47051749DAA6B755AF8F60",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.928Z"
+      }
+    },
+    {
+      "position": 223,
+      "object": {
+        "name": "PMT_FilterSelection",
+        "object_type": "prompt",
+        "object_id": "0F92AA02744638B2224BC69AEFEAB6CE",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:16.980Z"
+      }
+    },
+    {
+      "position": 224,
+      "object": {
+        "name": "PMT_LevelPrompt",
+        "object_type": "prompt",
+        "object_id": "CCEDB147FA4C96A834139D8F95887E3E",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.031Z"
+      }
+    },
+    {
+      "position": 225,
+      "object": {
+        "name": "PMT_MetricQual_Revenue",
+        "object_type": "prompt",
+        "object_id": "44A9985C594C17810787D49C80A59E89",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.085Z"
+      }
+    },
+    {
+      "position": 226,
+      "object": {
+        "name": "PMT_NestedInner_CallCenter",
+        "object_type": "prompt",
+        "object_id": "79461233FD4D5E43BB862DB5F27646BA",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.140Z"
+      }
+    },
+    {
+      "position": 227,
+      "object": {
+        "name": "PMT_NestedOuter_Region",
+        "object_type": "prompt",
+        "object_id": "0AF9C7F659497883FA3CDDA6E420A427",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.194Z"
+      }
+    },
+    {
+      "position": 228,
+      "object": {
+        "name": "PMT_Optional_Category",
+        "object_type": "prompt",
+        "object_id": "25026F66624803712DD2738F96D3D84A",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.247Z"
+      }
+    },
+    {
+      "position": 229,
+      "object": {
+        "name": "PMT_PA_ProbeCanonical",
+        "object_type": "prompt",
+        "object_id": "EF6329824E46E40743AAF08EB4625329",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.302Z"
+      }
+    },
+    {
+      "position": 230,
+      "object": {
+        "name": "PMT_PersonalAnswerPrompt",
+        "object_type": "prompt",
+        "object_id": "321BA2155D44B7849E15D1A9FDD3450C",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.356Z"
+      }
+    },
+    {
+      "position": 231,
+      "object": {
+        "name": "PMT_Required_Region",
+        "object_type": "prompt",
+        "object_id": "7506553659461F29A3C351BA92D57221",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.412Z"
+      }
+    },
+    {
+      "position": 232,
+      "object": {
+        "name": "PMT_ValuePromptBigDecimal",
+        "object_type": "prompt",
+        "object_id": "726CD031EB442B633F162DAC447E35E0",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.466Z"
+      }
+    },
+    {
+      "position": 233,
+      "object": {
+        "name": "PMT_ValuePromptDate",
+        "object_type": "prompt",
+        "object_id": "3E3C4A966941BA08C51D749776CD932C",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.522Z"
+      }
+    },
+    {
+      "position": 234,
+      "object": {
+        "name": "PMT_ValuePromptNumber",
+        "object_type": "prompt",
+        "object_id": "7A0F134C804002F446BF75A7C829BBD5",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.580Z"
+      }
+    },
+    {
+      "position": 235,
+      "object": {
+        "name": "PMT_ValuePromptText",
+        "object_type": "prompt",
+        "object_id": "917E36B9D44F96B6D376FDA661A9A312",
+        "folder_path": "Shared Reports/BCIN-8324",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8324",
+        "feature_tags": [
+          "BCIN-8324"
+        ],
+        "last_seen_at": "2026-07-17T05:09:17.634Z"
+      }
+    }
+  ]
+}
