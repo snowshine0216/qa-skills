@@ -202,8 +202,13 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     return 2;
   }
 
-  // Awaiting approval: handle APPROVE or revision feedback
-  if (mode !== '--post' && task.overall_status === 'awaiting_approval') {
+  // Awaiting approval: handle APPROVE or revision feedback.
+  // Accepts both `--post` (documented in SKILL.md, and the convention every
+  // other phase uses) and bare invocation. Gating this on `mode !== '--post'`
+  // made the documented APPROVE command a silent no-op: it fell through to the
+  // verdict re-read below, which found the still-accepted verdict and looped
+  // back to "awaiting", reading as though approval had been rejected.
+  if (task.overall_status === 'awaiting_approval') {
     const approval = approvalInput();
     if (approval.decision === 'APPROVE') {
       await markApproved(taskPath, runPath, task);
@@ -222,6 +227,28 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     }
     await renderDraft(featureKey, runDir);
     console.error('Awaiting APPROVE or revision feedback');
+    return 2;
+  }
+
+  // An approval decision supplied in a state that cannot consume it is an
+  // operator error. Say so — silently ignoring it is what made the original
+  // handshake bug cost an afternoon.
+  //
+  // Only lingering FEEDBACK is exempt, and only during the `changes_requested`
+  // re-entry: that is the documented step right after supplying feedback, so
+  // the variable is legitimately still in scope. A stray APPROVE is never
+  // exempt -- approving while the draft is being regenerated is contradictory,
+  // and letting it fall through to the re-spawn would discard it silently,
+  // which is the very failure mode this guard exists to prevent.
+  const strayApproval = approvalInput();
+  const isFeedbackReentry =
+    task.review_status === 'changes_requested' && strayApproval.decision !== 'APPROVE';
+  if (!isFeedbackReentry && (strayApproval.decision || strayApproval.feedback)) {
+    console.error(
+      `BLOCKED: QA_SUMMARY_APPROVAL_DECISION/FEEDBACK was set, but the run is in ` +
+        `overall_status "${task.overall_status ?? 'unset'}", not "awaiting_approval". ` +
+        `The approval handshake is only available once phase 4 review has accepted the draft.`
+    );
     return 2;
   }
 

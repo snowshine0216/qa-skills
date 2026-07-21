@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-8194",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "MicroStrategy Web History List subscription",
+    "capability_applicability": "required",
+    "capability_matrix": "capability-matrix-microstrategy-web-history-list-subscript-44e7bd64",
+    "capability_reference_hash": "44e7bd6498a5d516cb15425b21c5d8c4cf1bba79a2f5a0169cb177704fc7330e"
+  }
+}

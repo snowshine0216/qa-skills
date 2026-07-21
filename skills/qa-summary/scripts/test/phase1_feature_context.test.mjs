@@ -1,9 +1,26 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const { runPhase1 } = await import('../lib/phase1.mjs');
+
+// Pre-export credentials so the jira-cli wrapper short-circuits its .env lookup
+// and the stub on PATH is reached on a machine with no .env of its own.
+const originalJiraEnv = {};
+beforeAll(() => {
+  for (const key of ['JIRA_API_TOKEN', 'JIRA_BASE_URL']) {
+    originalJiraEnv[key] = process.env[key];
+  }
+  process.env.JIRA_API_TOKEN = 'test-token';
+  process.env.JIRA_BASE_URL = 'https://jira.test';
+});
+afterAll(() => {
+  for (const [key, value] of Object.entries(originalJiraEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 async function makeRunDir(root, featureKey) {
   const runDir = join(root, 'output', 'qa-summary', featureKey);
@@ -32,7 +49,7 @@ async function makeJiraStub(binDir, { returnSubtasks = false } = {}) {
   const jiraScript = [
     '#!/usr/bin/env bash',
     'set -euo pipefail',
-    'if [[ "${1:-}" == "issue" && "${2:-}" == "view" && "${4:-}" == "--output" && "${5:-}" == "json" ]]; then',
+    'if [[ "${1:-}" == "issue" && "${2:-}" == "view" && "$*" == *--raw* ]]; then',
     `  echo '${jsonOutput}'`,
     '  exit 0',
     'fi',
@@ -108,7 +125,7 @@ describe('phase1 — feature context spawn (pre-spawn)', () => {
     const jiraPath = join(binDir, 'jira');
     await writeFile(jiraPath, [
       '#!/usr/bin/env bash',
-      'if [[ "${4:-}" == "--output" ]]; then',
+      'if [[ "$*" == *--raw* ]]; then',
       "  echo '{\"fields\":{\"summary\":\"Minimal summary\",\"fixVersions\":[],\"subtasks\":[]}}'",
       '  exit 0',
       'fi',
