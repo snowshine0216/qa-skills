@@ -1,8 +1,18 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
 import { groupStaleChainTitlesByRow, detectScenarioTableColumnMismatch } from './journeySync.mjs';
 import { validatePreRequisites } from './preRequisitesValidator.mjs';
-import { isDesignVocabularyMatch } from './designVocabulary.mjs';
 import { auditedRemovals } from './coveragePreservationAudit.mjs';
+import {
+  BANNED_VAGUE_PHRASES,
+  GENERIC_EXPECTED_RESULT_PHRASES,
+  IMPLEMENTATION_TOKENS,
+  PINNED_METADATA_GRAMMAR_RE,
+} from './executableStepsWordingLists.mjs';
+import {
+  hasCamelCaseImplementationToken,
+  isImplementationTokenSheltered,
+  hasAllCapsAcronymToken,
+} from './executableStepsWordingLint.mjs';
 import {
   normalizeContent,
   stripHtmlComments,
@@ -53,84 +63,6 @@ const REQUIRED_CONTEXT_HEADINGS = [
   '## Mandatory Coverage Candidates',
   '## Traceability Map',
 ];
-
-const BANNED_VAGUE_PHRASES = [
-  'verify correct behavior',
-  'verify expected behavior',
-  'ensure it works',
-  'test parity',
-  'perform another valid action',
-  'confirm functionality',
-  'validate integration',
-  'check the feature',
-];
-
-// Well-known camelCase product names that are NOT implementation tokens.
-// Extend when new false-positives are reported.
-const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
-  'iPhone',
-  'iPad',
-  ['i', 'O', 'S'].join(''), // mobile platform name — written as join to satisfy feature-coupling guard
-  'macOS',
-  'iCloud',
-  'iMessage',
-  'iWatch',
-  'MicroStrategy',
-  'eBay',
-  'LinkedIn',
-  'GitHub',
-  'YouTube',
-  'PowerPoint',
-  'JavaScript',
-  'TypeScript',
-  'PostgreSQL',
-  'MySQL',
-  'MongoDB',
-  'OpenAI',
-  'ChatGPT',
-])
-
-const GENERIC_EXPECTED_RESULT_PHRASES = [
-  'remains usable',
-  'works correctly',
-  'correct behavior',
-  'safe understandable way',
-];
-
-const IMPLEMENTATION_TOKENS = [
-  'service',
-  'bridge api',
-  'bridge function',
-  'internal api',
-  'hook',
-  'sdk',
-  'renderproxy',
-  'updatefuncreactcomponent',
-];
-
-const ALL_CAPS_ACRONYM_TOKENS = ['DOM', 'API', 'CSS', 'SDK', 'XSS'];
-const ALL_CAPS_ACRONYM_REGEX = new RegExp(`\\b(${ALL_CAPS_ACRONYM_TOKENS.join('|')})\\b`);
-
-// Item 005 (composition defect between items 001 and 003, live BCIN-8337 run):
-// `Iterates:` / `Applies to:` bullets are byte-pinned declaration grammar (ADR-0018,
-// phaseDescriptions/iteratesGrammar.mjs), NOT prose action steps. Their values must
-// appear byte-verbatim — spineCoverageValidator.mjs proves every spine dimension value
-// with an exact Set.has() membership test against coverage_spine.json — and spine /
-// capability-matrix values are legitimately camelCase or acronym-shaped (DateTime,
-// BigDecimal, HTML, CSS...). The implementation-heavy-wording lint therefore skips
-// any line matching this shape; values inside are exempt BY CONSTRUCTION (the line
-// can only carry the pinned grammar, never free prose). Anchored to the bullet
-// marker: a prose step merely mentioning "Iterates:" mid-sentence is NOT exempt.
-const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to):\s/;
-
-// Fixture-name convention: PREFIX_PartA[_PartB...] where PREFIX is at least two
-// uppercase letters. Examples: FX_MultiPageDashboard, USR_DashboardDesigner,
-// PV_RemoveControl_Single, ENV_LibraryWeb2607, DSH_BasicGrid. Tokens matching
-// this pattern are permitted at leaf depth so scenarios can reference fixture
-// rows verbatim, which keeps the dead-fixture sweep (stripDeadFixtures.mjs)
-// from stripping them out of ## Pre-Requisites.
-const FIXTURE_NAME_PATTERN = /^[A-Z]{2,}(_[A-Za-z0-9]+)+$/;
-
 
 const CONTRADICTORY_TOKEN_GROUPS = [
   ['enable', 'disable'],
@@ -194,7 +126,6 @@ const REQUIRED_CHECKPOINTS = [
   'Checkpoint 17',
 ];
 
-
 function findClassification(section) {
   const match = section.match(/\b(user_facing|non_user_facing)\b/);
   return match ? match[1] : null;
@@ -212,78 +143,6 @@ function extractCandidateIds(section) {
     .map((line) => line.slice(2).split('|')[0]?.trim())
     .filter(Boolean);
 }
-
-function hasCamelCaseImplementationToken(line, { designVocab = null } = {}) {
-  const camelPattern = /[a-z]+[A-Z][A-Za-z0-9]+/
-  // Split into whitespace-separated tokens; strip leading/trailing edge
-  // punctuation so "iPhone," / "iPad." resolve to "iPhone" / "iPad" before the
-  // allow-list check. Keep the ORIGINAL pre-strip word too — design-vocabulary
-  // identifiers can start with an underscore (e.g. `_DocSelectorActions`,
-  // `_preservedLayout`) and the edge-strip would drop that underscore, so
-  // matching the post-strip token alone would miss the vocab entry. We pass
-  // the original to isDesignVocabularyMatch which extracts identifier-shape
-  // sub-tokens including the leading underscore.
-  const rawWords = line.match(/\S+/g) || []
-  return rawWords.some((rawWord) => {
-    const word = rawWord.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
-    if (!camelPattern.test(word)) return false
-    if (CAMEL_CASE_PRODUCT_NAME_ALLOWLIST.has(word)) return false
-    if (FIXTURE_NAME_PATTERN.test(word)) return false
-    // Kebab-segment exception: tokens that contain at least one ASCII hyphen
-    // are product-facing labels (Pendo tag names, analytics event names, CSS
-    // classes) rather than internal implementation identifiers. An embedded
-    // camelCase run inside such a token (e.g. `copy-selectors-toPage`) is
-    // tag-naming convention, not an implementation leak. Internal identifiers
-    // in JS/TS source never contain hyphens.
-    if (word.includes('-')) return false
-    if (isDesignVocabularyMatch(word, designVocab)) return false
-    if (isDesignVocabularyMatch(rawWord, designVocab)) return false
-    return true
-  })
-}
-
-// Implementation-token bans (e.g. "service") match by case-insensitive substring,
-// which sweeps in vocabulary identifiers that happen to contain the banned token —
-// `DocDataService.getCopyControlAction` includes "service". This shelter narrows
-// the ban: when EVERY whitespace-bounded token in the line that contains the
-// banned substring is also a design-vocabulary match, the line is exempt.
-function isImplementationTokenSheltered(line, matchedToken, designVocab) {
-  if (!designVocab || designVocab.size === 0) return false;
-  const lowered = String(matchedToken || '').toLowerCase();
-  if (!lowered) return false;
-  const rawWords = line.match(/\S+/g) || [];
-  let sawMatch = false;
-  for (const rawWord of rawWords) {
-    if (!rawWord.toLowerCase().includes(lowered)) continue;
-    sawMatch = true;
-    const word = rawWord.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
-    if (!isDesignVocabularyMatch(word, designVocab)
-      && !isDesignVocabularyMatch(rawWord, designVocab)) {
-      return false;
-    }
-  }
-  return sawMatch;
-}
-
-function hasAllCapsAcronymToken(line, { designVocab = null } = {}) {
-  // Apply the acronym ban only to tokens that are NOT in the design vocabulary.
-  // A design that names `API` or `DOM` as a testable contract still merits a
-  // verbatim assertion in the draft; the spelled-out ban is a stylistic default
-  // for prose, not a hard rule.
-  if (!ALL_CAPS_ACRONYM_REGEX.test(line)) return false
-  if (!designVocab || designVocab.size === 0) return true
-  for (const token of ALL_CAPS_ACRONYM_TOKENS) {
-    if (!new RegExp(`\\b${token}\\b`).test(line)) continue
-    if (!isDesignVocabularyMatch(token, designVocab)) return true
-  }
-  return false
-}
-
-
-
-
-
-
 
 // P1b pre-landing fix: was trailing-only (`/\s*<P\d+>\s*$/i`), but production plans
 // (task 5.4b) put the <P#> tag LEADING the scenario text — a title's tag survived
