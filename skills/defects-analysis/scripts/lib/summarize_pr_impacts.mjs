@@ -55,12 +55,59 @@ export function parseRepository(content) {
   return null;
 }
 
+const RISK_LABEL = String.raw`(?:Regression\s+Risk|Risk\s+Rating|Risk\s+Level|Rating|Risk)`;
+
+/** `Rating: High`, `**Risk Level:** Low`, and the value on a following line. */
+const INLINE_RATING = new RegExp(`${RISK_LABEL}\\s*:[\\s*_]*(Critical|High|Medium|Low)\\b`, 'i');
+
+/** A line naming risk but stating no value on it — `## 3. QA Regression Risk Level`. */
+const RISK_LABEL_LINE = new RegExp(RISK_LABEL, 'i');
+
+/** A line that is nothing but the level, optionally emphasised — `**LOW**`. */
+const BARE_LEVEL_LINE = /^[*_#>\s]*(Critical|High|Medium|Low)[*_.\s]*$/i;
+
+/**
+ * The heading shape subagents actually emit most often:
+ *
+ *     ## 3. QA Regression Risk Level
+ *
+ *     **LOW**
+ *
+ * There is no colon, so the inline pattern cannot see it. Requiring the value to
+ * be ALONE on its line is what keeps this from matching prose — a "Risk" heading
+ * followed by "Low latency improvements" is not a rating.
+ *
+ * @returns {{level: string, index: number}|null}
+ */
+function findHeadingRating(text) {
+  const lines = text.split('\n');
+  let offset = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineStart = offset;
+    offset += lines[i].length + 1;
+    if (!RISK_LABEL_LINE.test(lines[i])) continue;
+
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const next = lines[j].trim();
+      if (!next) continue;
+      const bare = next.match(BARE_LEVEL_LINE);
+      if (bare) return { level: bare[1].toUpperCase(), index: lineStart };
+      break; // first non-blank line is not a bare level — not this shape
+    }
+  }
+  return null;
+}
+
 /**
  * Risk level as one of CRITICAL | HIGH | MEDIUM | LOW.
  *
- * Accepts `Rating:`, `Risk:`, `Risk Level:`, `Regression Risk:`, and `Risk Rating:`,
- * with the value either inline or on a following line, and with or without emphasis.
- * The first stated rating wins, so a later incidental mention cannot override it.
+ * Recognises both shapes subagents emit — an inline `Rating: High` and a
+ * `## ... Risk Level` heading followed by a bare `**LOW**`. Whichever appears
+ * FIRST in the document wins, so a later incidental mention cannot override it.
+ *
+ * phase4.sh:122 gives the subagent no output template, so format variance is
+ * expected and this must tolerate it. Recognising only the colon form read 27 of
+ * 171 real impact files as MEDIUM while they declared HIGH or LOW.
  *
  * @param {string} content
  * @returns {'CRITICAL'|'HIGH'|'MEDIUM'|'LOW'} MEDIUM only when nothing is stated
@@ -68,11 +115,14 @@ export function parseRepository(content) {
 export function parseRiskLevel(content) {
   const text = String(content ?? '');
 
-  // `[\s*_]*` spans the blank lines and emphasis between label and value, which is
-  // exactly what the single-line pattern could not cross.
-  const pattern = /(?:Regression\s+Risk|Risk\s+Rating|Risk\s+Level|Rating|Risk)\s*:[\s*_]*(Critical|High|Medium|Low)\b/i;
-  const match = text.match(pattern);
-  if (match) return match[1].toUpperCase();
+  const inline = text.match(INLINE_RATING);
+  const heading = findHeadingRating(text);
+
+  if (inline && heading) {
+    return (inline.index <= heading.index ? inline[1] : heading.level).toUpperCase();
+  }
+  if (inline) return inline[1].toUpperCase();
+  if (heading) return heading.level;
 
   return 'MEDIUM';
 }
