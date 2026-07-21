@@ -1,6 +1,7 @@
 // Phase-spawn dispatcher — moved out of runPhase.mjs (batch-8, spawn/CLI
-// domain seam). Sole caller is runPhaseCli's dispatch table (runPhase.mjs
-// itself, via its facade re-export, so the CLI keeps working unchanged).
+// domain seam). Sole caller is cli/phaseDispatch.mjs's dispatch table,
+// which imports it directly from its physical home (runPhase.mjs's former
+// re-export facade over this file was removed in batch 9).
 //
 // *** HIGH-RISK MOVE — signal-propagation invariant *** repairPoisonedCacheOnError's
 // catch holds one of this codebase's two `instanceof OrchestratorSpawnSignal` checks

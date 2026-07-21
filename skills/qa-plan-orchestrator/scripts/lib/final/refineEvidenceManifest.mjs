@@ -1,9 +1,9 @@
 // Batch-8 extraction from runPhase.mjs (runPhase7 finalization service): the
 // refine-evidence-manifest builder + its capability-lifecycle hash entry.
-// Moved verbatim, no behavior change. runPhase.mjs keeps buildRefineEvidenceManifest
-// as a facade re-export — refine.mjs dynamically imports it FROM runPhase.mjs
-// (`await import('./runPhase.mjs')`), a pre-existing consumer this extraction
-// must not break.
+// Moved verbatim, no behavior change. refine.mjs dynamically imports
+// buildRefineEvidenceManifest from here directly (batch 9 repointed this off
+// runPhase.mjs's former re-export facade, which also eliminated the
+// refine.mjs -> runPhase.mjs reverse dependency).
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'

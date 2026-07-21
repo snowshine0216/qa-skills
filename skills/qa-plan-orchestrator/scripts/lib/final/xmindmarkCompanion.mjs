@@ -1,8 +1,8 @@
 // Batch-8 extraction from runPhase.mjs (runPhase7 finalization service): the
 // XMindMark companion artifact writer. Moved verbatim, no behavior change.
-// runPhase.mjs keeps this as a facade re-export — refine.mjs dynamically
-// imports it FROM runPhase.mjs (`await import('./runPhase.mjs')`), a
-// pre-existing consumer this extraction must not break.
+// refine.mjs dynamically imports it from here directly (batch 9 repointed
+// this off runPhase.mjs's former re-export facade, which also eliminated
+// the refine.mjs -> runPhase.mjs reverse dependency).
 import { appendFile, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
