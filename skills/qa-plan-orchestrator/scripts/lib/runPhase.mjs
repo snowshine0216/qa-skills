@@ -9,12 +9,12 @@ import { stripDeadFixtures } from './qaPlanGrammar/stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { classifyReportState, updateLatestDraftMetadata } from './workflowState/draftDiscovery.mjs'
 import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/phaseOrder.mjs'
-import { applyRequestModel, buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
+import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
 import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
 import { appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
-import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coveragePreservation/coverageLedger.mjs'
+import { collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows } from './coveragePreservation/coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
 import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmind/xmindExporter.mjs'
@@ -34,11 +34,10 @@ import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourn
 import { validatePhase4aSubcategoryDraft } from './layeringContracts/phase4aLayeringContract.mjs'
 import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './layeringContracts/phase4bLayeringContract.mjs'
 import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from './reviewContracts/phase5aAcceptanceGateContract.mjs'
-import { validatePriorKnowledgeApplied } from './reviewContracts/priorKnowledgeConsumptionContract.mjs'
 import { validateQualityDelta } from './reviewContracts/qualityDeltaContract.mjs'
 import { validateReviewDelta } from './reviewContracts/reviewDeltaContract.mjs'
 import { validateSectionReviewChecklist } from './reviewContracts/sectionReviewChecklistContract.mjs'
-import { validateCoverageLedger, validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
+import { validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
 import { loadDesignVocabulary } from './promptDrafting/designVocabulary.mjs'
 import { buildPhase1Agents } from './promptDrafting/phase1RequestBuilders.mjs'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
@@ -64,6 +63,7 @@ import {
 } from './postValidate/validationRunner.mjs'
 import { readRequiredText } from './postValidate/requiredTextReader.mjs'
 import { postValidatePhase1 } from './postValidate/postValidatePhase1.mjs'
+import { postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -89,12 +89,11 @@ import {
   buildSpineValidationChecks,
 } from './spine/coverageLedgerMapping.mjs'
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
-import { seedLedgerFromSpine, countSpineDimensionValues } from './spine/coverageSpine.mjs'
+import { countSpineDimensionValues } from './spine/coverageSpine.mjs'
 import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine/evidenceManifest.mjs'
 import {
   isExhaustiveMode,
-  nextDraftingModeStamp,
   draftingModeContradictsEnv,
 } from './promptDrafting/exhaustiveDraftEnv.mjs'
 import { planPhase4aShards } from './promptDrafting/phase4aShardPlanning.mjs'
@@ -874,54 +873,11 @@ async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0
 // were part of this module's public export surface — re-exported below (facade).
 export { countLedgerRows, loadCoverageSpine, loadCoverageSpineOrThrow, buildLedgerMappingTable, resolveSpineMappingTable, buildSpineValidationChecks }
 
-async function postValidatePhase3(featureId, runDir, state) {
-  const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
-  const content = await readRequiredText(ledgerPath)
-  assertValidation(validateCoverageLedger(content), 'coverage ledger')
-  // Fix 2 gate: every wiki article retrieved in Phase 0 must be dispositioned
-  // in the ledger's `## Prior Knowledge Applied` section. Inert when none were
-  // retrieved (empty slug list).
-  const wikiSlugs = Array.isArray(state.run?.wiki_knowledge_slugs) ? state.run.wiki_knowledge_slugs : []
-  assertValidation(validatePriorKnowledgeApplied(content, wikiSlugs), 'prior knowledge applied')
-  const researchValidation = await validateDeepResearchArtifacts(featureId, runDir, state.task)
-  if (!researchValidation.ok) {
-    throw new Error(researchValidation.failures.join('; '))
-  }
-  await writeArtifactLookup(featureId, runDir)
-
-  // Priority budget (spec §3): computed deterministically once the ledger is
-  // finished, written to task.json, and injected into the 4a/4b prompts.
-  // Enforcement is tolerance-banded at phase 6 (Task 2.3).
-  const ledgerRows = countLedgerRows(content)
-  const spineDimensionValues = countSpineDimensionValues(await loadCoverageSpineOrThrow(runDir, featureId))
-  const priorityBudget = computePriorityBudget({ ledgerRows, spineDimensionValues })
-  state.task.priority_budget = { ...priorityBudget, count_at_phase3: ledgerRows }
-
-  // Item 003 fix round 1 (finding 1): stamp task.drafting_mode ONCE — this is "phase-4a start"
-  // (phase 3 is the last thing to complete before phase 4a dispatches). An existing stamp wins
-  // unconditionally; env is consulted only to seed the very first stamp. Every other
-  // mode-sensitive site downstream reads this stamp, never process.env again.
-  if (draftingModeContradictsEnv(state.task, process.env)) {
-    console.warn(`[phase3] drafting_mode stamp ("${state.task.drafting_mode}") contradicts the current FQPO_EXHAUSTIVE_DRAFT env value — honoring the stamp for this run.`)
-  }
-  state.task.drafting_mode = nextDraftingModeStamp(state.task, process.env)
-
-  // Item 003 (RD-Q3): persist the exhaustive-4a shard slugs into task so
-  // resolvePhaseSpawnOutputFiles (a pure fn of task) can enumerate the per-shard
-  // output files — mirroring requested_source_families. Flag-gated: flag-off leaves
-  // task.json byte-identical (no phase4a_shards key).
-  if (isExhaustiveMode(state.task)) {
-    state.task.phase4a_shards = planPhase4aShards(content).map((s) => s.slug)
-  }
-
-  state.task.current_phase = 'phase_3_coverage_mapping'
-  state.run.coverage_ledger_generated_at = new Date().toISOString()
-  state.run.deep_research_generated_at = new Date().toISOString()
-  state.run.deep_research_fallback_used = researchValidation.fallbackUsed
-  await updateRequestFulfillmentForPhase(state, 'phase3', researchValidation.executionLog)
-  await saveState(state)
-  console.log('PHASE_3_COMPLETE')
-}
+// Moved to postValidate/postValidatePhase3.mjs (batch-8, postValidate domain
+// seam): postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch.
+// isPhase3ResumeAfterDispatch was part of this module's public export surface —
+// re-exported below (facade). The other two were never exported.
+export { isPhase3ResumeAfterDispatch }
 
 async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
@@ -1425,48 +1381,6 @@ async function postValidatePhase6(runDir, state) {
 // here (facade) so every existing consumer keeps working unchanged. The rest were
 // never exported; imported above only where still called from this file.
 export { formatStructuredHalt, runValidations }
-
-// preparePhase3Artifacts seeds the ledger with analog-gate candidates as a
-// starting scaffold. In orchestrator mode (SPAWN_BRIDGE=orchestrator) runPhase
-// is invoked twice per phase: once before agent dispatch (throws SPAWN_MANIFEST
-// and exits) and once after the subagent wrote its output (to trigger
-// post-validation). On the second invocation the subagent has already
-// rewritten the ledger with the full 13-heading format — re-seeding would
-// overwrite that work. The subagent's phase3_output.md harness signal is the
-// reliable marker that the dispatch already happened in this run-dir.
-export async function isPhase3ResumeAfterDispatch(runDir) {
-  return fileExists(join(runDir, 'phase3_output.md'))
-}
-
-async function preparePhase3Artifacts(featureId, runDir, state) {
-  const contextDir = join(runDir, 'context')
-  const coverageLedgerPath = join(contextDir, `coverage_ledger_${featureId}.md`)
-  const coverageLedgerJsonPath = join(contextDir, `coverage_ledger_${featureId}.json`)
-  applyRequestModel(state.task, featureId)
-
-  // Gap #1: populate analog_gate candidates from jira_related_issues_*.md if present
-  let candidates = []
-  const jiraRelatedPath = join(contextDir, `jira_related_issues_${featureId}.md`)
-  if (await fileExists(jiraRelatedPath)) {
-    const jiraRelatedContent = await readFile(jiraRelatedPath, 'utf8')
-    candidates = extractAnalogGateCandidates(jiraRelatedContent)
-  }
-
-  // Task 4.6 (spec §2): coverage_spine.json rows (phase 2.5) become ledger
-  // candidate rows here, so missing dimensions are visible, auditable rows
-  // rather than silently absent. Absent spine (pre-Milestone-④ runs, or a
-  // run with no routing evidence) -> loadCoverageSpineOrThrow returns {} ->
-  // seedLedgerFromSpine adds zero rows (inert, not a failure). MALFORMED
-  // spine -> throws PHASE_3_MALFORMED_SPINE (review fix) rather than
-  // silently seeding zero rows, agreeing with postValidatePhase3's budget
-  // read on the same failure mode — no half-seeded state.
-  const spine = await loadCoverageSpineOrThrow(runDir, featureId)
-  candidates = seedLedgerFromSpine(spine, candidates).map(toLedgerCandidate)
-
-  const ledger = buildCoverageLedgerArtifacts({ featureId, candidates })
-  await writeFile(coverageLedgerPath, ledger.markdown, 'utf8')
-  await writeJson(coverageLedgerJsonPath, ledger.json)
-}
 
 // Coverage-preservation audit sidecar (spec §4, CONTEXT.md term): the
 // per-round JSON qa-refactor (phase5a/5b) or the phase6 draft agent emits
