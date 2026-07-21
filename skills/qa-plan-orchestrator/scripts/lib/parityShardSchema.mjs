@@ -4,7 +4,7 @@
 // boundary (parityMapStore.mjs) calls it on every read and pre-write. A
 // corrupt persisted answer must never degrade to "unmapped": every failure
 // here throws rather than normalizing into a fresh document.
-import { VALID_FEATURE_TYPES, VALID_APPLICABILITY, isReferenceHash, isSafeCapabilitySlug } from './featureTypeRouting.mjs'
+import { VALID_FEATURE_TYPES, VALID_APPLICABILITY, isReferenceHash, isSafeCapabilitySlug } from './referenceHashing.mjs'
 
 export const PARITY_SHARD_SCHEMA_VERSION = 1
 

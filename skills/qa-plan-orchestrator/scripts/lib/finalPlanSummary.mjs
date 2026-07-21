@@ -33,10 +33,10 @@ export async function generateFinalPlanSummary({
   pendingReview = null,
 }) {
   const report = buildFinalPlanSummaryReport({ featureId, planContent, finalPath, generatedAt, pendingReview });
+  const developerSmokeRows = developerSmokePath ? extractDeveloperSmokeRows(planContent) : null;
   await writeFile(summaryPath, report, 'utf8');
 
   if (developerSmokePath) {
-    const developerSmokeRows = extractDeveloperSmokeRows(planContent);
     const developerSmoke = buildDeveloperSmokeMarkdown({
       featureId,
       rows: developerSmokeRows,

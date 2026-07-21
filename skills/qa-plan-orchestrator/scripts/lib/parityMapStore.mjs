@@ -18,12 +18,14 @@ import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { getSkillRoot } from './workflowState.mjs'
 import {
   mergeParityEntry,
+  capabilityAssociationMatchesDecision,
+} from './featureTypeRouting.mjs'
+import {
   hashCapabilityReference,
   normalizeReference,
-  capabilityAssociationMatchesDecision,
   isReferenceHash,
   isSafeCapabilitySlug,
-} from './featureTypeRouting.mjs'
+} from './referenceHashing.mjs'
 import { PARITY_SHARD_SCHEMA_VERSION, fail, validateShardDocument, validateEntry } from './parityShardSchema.mjs'
 
 export { PARITY_SHARD_SCHEMA_VERSION }
