@@ -6,13 +6,13 @@
 // Hand-edits are NEVER reformatted — a broken indent halts (HALT_REFINE_PARSE).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
 import { loadRefineRoundState } from './refine/loadRefineRoundState.mjs'
 import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.mjs'
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
+import { classifyRefineCliError } from './refine/classifyRefineCliError.mjs'
 
 // ---------------------------------------------------------------------------
 // Task 5.5: `run.sh --refine` verb — runRefine edge fn + its pure helpers.
@@ -83,12 +83,13 @@ export async function runRefine(featureId, runDir) {
 if (isMainModule(import.meta.url)) {
   const [featureId, runDir] = process.argv.slice(2)
   runRefine(featureId, runDir).catch((error) => {
-    if (error instanceof OrchestratorSpawnSignal) {
-      process.stdout.write(`SPAWN_MANIFEST: ${error.manifestPath}\n`)
+    const outcome = classifyRefineCliError(error)
+    if (outcome.kind === 'spawn') {
+      process.stdout.write(`SPAWN_MANIFEST: ${outcome.manifestPath}\n`)
       process.exit(0)
       return
     }
-    console.error(error.message)
-    process.exit(Number.isFinite(error.code) ? error.code : 1)
+    console.error(outcome.message)
+    process.exit(outcome.exitCode)
   })
 }
