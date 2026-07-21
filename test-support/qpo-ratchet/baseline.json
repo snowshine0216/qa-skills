@@ -2,18 +2,7 @@
   "oversizedModules": [],
   "oversizedFunctions": [],
   "cycles": [],
-  "reverseDeps": [
-    {
-      "from": "skills/qa-plan-orchestrator/scripts/lib/capability/capabilityDraftReview.mjs",
-      "to": "skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs",
-      "kind": "static"
-    },
-    {
-      "from": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "to": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "kind": "dynamic"
-    }
-  ],
+  "reverseDeps": [],
   "unresolvableDynamic": [],
   "facadeRoutedImports": []
 }
