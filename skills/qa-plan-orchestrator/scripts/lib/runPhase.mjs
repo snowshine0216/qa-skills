@@ -18,9 +18,7 @@ import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnres
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
 import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmind/xmindExporter.mjs'
-import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from './context/contextEvidenceCompletenessContract.mjs'
 import { validateRequestFulfillmentStatus } from './context/contextRequestFulfillmentContract.mjs'
-import { evaluateSpawnPolicy } from './context/contextSpawnPolicyContract.mjs'
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
 import { validateAcceptanceCriteriaCoverageAudit } from './reviewContracts/acceptanceCriteriaAuditContract.mjs'
 import { extractBypassEntries, getAdvisorySection } from './qaPlanGrammar/advisoryStatusGrammar.mjs'
@@ -65,6 +63,7 @@ import {
   writeRoundFeedbackArtifact,
 } from './postValidate/validationRunner.mjs'
 import { readRequiredText } from './postValidate/requiredTextReader.mjs'
+import { postValidatePhase1 } from './postValidate/postValidatePhase1.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -864,53 +863,9 @@ async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0
   }
 }
 
-async function postValidatePhase1(state) {
-  const requestedSourceFamilies = normalizeRequestedSourceFamilies(state.task.requested_source_families)
-  const spawnHistory = Array.isArray(state.run.spawn_history) ? state.run.spawn_history : []
-  const runDir = dirname(state.taskPath)
-  const contextArtifactPaths = (await readdir(join(runDir, 'context')).catch(() => []))
-    .map((name) => `context/${name}`)
-  const spawnPolicy = evaluateSpawnPolicy({ requestedSourceFamilies, spawnHistory })
-  const completeness = evaluateEvidenceCompleteness({
-    requestedSourceFamilies,
-    spawnHistory,
-    hasSupportingArtifacts: Boolean(state.run.has_supporting_artifacts),
-    contextArtifactPaths,
-  })
-  const supportingContext = await validateSupportingContextArtifacts(state.task, runDir)
-
-  const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures]
-  if (failures.length > 0) {
-    const families = new Set()
-    requestedSourceFamilies.forEach((sourceFamily) => {
-      const entries = spawnHistory.filter((entry) => normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily]).includes(sourceFamily))
-      if (entries.length !== 1) {
-        families.add(sourceFamily)
-        return
-      }
-      const artifactCheck = evaluateSourceArtifactCompleteness({
-        sourceFamily,
-        artifactPaths: entries[0].artifact_paths || entries[0].artifactPaths || [],
-      })
-      if (!artifactCheck.ok) {
-        families.add(sourceFamily)
-      }
-    })
-
-    families.forEach((family) => console.error(`REMEDIATION_REQUIRED: ${family}`))
-    const error = new Error(failures.join('; '))
-    error.code = 2
-    throw error
-  }
-
-  state.task.current_phase = 'phase_1_evidence_gathering'
-  state.task.overall_status = 'in_progress'
-  state.run.data_fetched_at = new Date().toISOString()
-  state.run.supporting_context_generated_at = supportingContext.generated ? new Date().toISOString() : state.run.supporting_context_generated_at
-  await updateRequestFulfillmentForPhase(state, 'phase1', supportingContext.executionLog)
-  await saveState(state)
-  console.log('PHASE_1_COMPLETE')
-}
+// Moved to postValidate/postValidatePhase1.mjs (batch-8, postValidate domain
+// seam step 8): postValidatePhase1, validateSupportingContextArtifacts.
+// Neither was exported; imported above only where still called (runPostValidation).
 
 // Moved to spine/coverageLedgerMapping.mjs (batch-8, postValidate domain seam):
 // countLedgerRows, loadCoverageSpine, loadCoverageSpineOrThrow, toLedgerCandidate,
@@ -1630,39 +1585,6 @@ function extractSection(content, heading) {
 // here (this file's only remaining phase0-related call site, runPhase0, also moved).
 
 // Moved to workflowState/requestFulfillmentTracking.mjs (batch-8). Imported above.
-
-async function validateSupportingContextArtifacts(task, runDir) {
-  const failures = []
-  const executionLog = []
-  const featureId = task.feature_id
-  const supportKeys = normalizeIssueKeys(task.supporting_issue_keys)
-  if (supportKeys.length === 0) return { failures, executionLog, generated: false }
-
-  const requiredArtifacts = [
-    join(runDir, 'context', `supporting_issue_relation_map_${featureId}.md`),
-    join(runDir, 'context', `supporting_issue_summary_${featureId}.md`),
-    ...supportKeys.map((issueKey) => join(runDir, 'context', `supporting_issue_summary_${issueKey}_${featureId}.md`)),
-  ]
-  for (const artifactPath of requiredArtifacts) {
-    if (!(await fileExists(artifactPath))) {
-      failures.push(`Missing required supporting context artifact: ${artifactPath}`)
-    }
-  }
-  const contextFiles = await readdir(join(runDir, 'context')).catch(() => [])
-  const defectArtifacts = contextFiles.filter((name) => name.toLowerCase().includes('defect_analysis'))
-  if (defectArtifacts.length > 0) {
-    failures.push(`Supporting issues must not produce defect-analysis artifacts: ${defectArtifacts.join(', ')}`)
-  }
-  if (failures.length === 0) {
-    executionLog.push({
-      phase: 'phase1',
-      requirement_family: 'supporting_context',
-      status: 'satisfied',
-      artifacts: requiredArtifacts.map((artifactPath) => artifactPath.replace(`${runDir}/`, '')),
-    })
-  }
-  return { failures, executionLog, generated: failures.length === 0 }
-}
 
 // Moved to postValidate/deepResearchArtifacts.mjs (batch-8, postValidate service
 // step 2): validateDeepResearchArtifacts, recoverResearchStep, researchArtifactFilename.
