@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { mkdir } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeReport } from '../../../lib/eval-harness/reporter.mjs'
-import { DEFAULT_RESULTS_ROOT, REPO_ROOT, STATE_FILE, nowRunId } from './lib/evalOrchestratorPaths.mjs'
 import { HELP_TEXT, parseArgs, usesLegacyOnlyOptions } from './lib/evalOrchestratorArgs.mjs'
 import {
   loadCaseDefs,
@@ -11,20 +10,11 @@ import {
   loadLegacyCaseIds,
   shouldUseLegacyEvalFallback,
 } from './lib/evalCaseLoader.mjs'
-import {
-  buildCaseRunnerAgents,
-  buildDispatchPlan,
-  dispatchCases,
-} from './lib/evalCaseRunnerDispatch.mjs'
+import { buildCaseRunnerAgents, buildDispatchPlan, dispatchCases } from './lib/evalCaseRunnerDispatch.mjs'
 import { resolveEvalAuthority, readConfiguredEvalModel, buildOrchestratorReport } from './lib/evalOrchestratorReport.mjs'
-import {
-  buildStateSignature,
-  loadOrchestratorState,
-  persistOrchestratorState,
-  clearOrchestratorState,
-} from './lib/evalOrchestratorState.mjs'
+import { loadOrchestratorState, persistOrchestratorState, clearOrchestratorState } from './lib/evalOrchestratorState.mjs'
 import { buildLegacyArgv, runLegacyEval } from './lib/evalLegacyRunner.mjs'
-import { resolveEvalCaseDefs, runDispatchAndReport } from './lib/evalOrchestratorCliSteps.mjs'
+import { isMissingSpawnAuthority, runEvalOrchestratorPipeline } from './lib/evalOrchestratorCliSteps.mjs'
 
 export {
   buildCaseRunnerAgents,
@@ -67,13 +57,8 @@ export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps 
   const ctx = resolveCliDeps(deps)
   const { env, stdout, stderr, invocationCwd, nowFn } = ctx
 
-  // Hard guard — standalone invocation detection (spec §3.1).
-  // Both SPAWN_BRIDGE=orchestrator (Claude Code path) and SUBAGENT_RUNTIME=copilot
-  // (Copilot runner path) are valid. Anything else means direct `node` invocation
-  // which produces serial execution and must be rejected before any subagent dispatch.
-  const spawnBridge = String(env.SPAWN_BRIDGE || '').trim()
-  const subagentRuntime = String(env.SUBAGENT_RUNTIME || '').trim()
-  if (spawnBridge !== 'orchestrator' && subagentRuntime !== 'copilot') {
+  // Hard guard — standalone invocation detection (spec §3.1). Must run before --help.
+  if (isMissingSpawnAuthority(env)) {
     stderr.write(HARD_GUARD_MESSAGE)
     return 1
   }
@@ -89,59 +74,7 @@ export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps 
     return 0
   }
 
-  const resultsRoot = args.out ? resolve(args.out) : DEFAULT_RESULTS_ROOT
-  const runsRoot = join(resultsRoot, '_isolated-runs')
-  const signature = buildStateSignature({
-    caseFilter: args.case ?? null,
-    casesPath: args.cases ? resolve(REPO_ROOT, args.cases) : null,
-    resultsRoot,
-  })
-  const statePath = join(resultsRoot, STATE_FILE)
-  const existingState = await ctx.loadStateFn(statePath, signature)
-  const legacyCaseIds = await ctx.loadLegacyCaseIdsFn().catch(() => [])
-
-  const resolved = await resolveEvalCaseDefs({
-    existingState, args, invocationCwd, legacyCaseIds, argv, env, stderr,
-    loadCaseDefsFn: ctx.loadCaseDefsFn,
-    validateCasePathsFn: ctx.validateCasePathsFn,
-    runLegacyEvalFn: ctx.runLegacyEvalFn,
-  })
-  if ('fallback' in resolved) return resolved.fallback
-  const { caseDefs } = resolved
-
-  const runId = existingState?.runId ?? args.runId ?? nowRunId()
-  const startedAt = existingState?.startedAt ?? new Date().toISOString()
-  const configuredEvalModel = await ctx.readConfiguredEvalModelFn()
-  const dispatchPlan = buildDispatchPlan(caseDefs, {
-    runId,
-    resultsRoot,
-    runsRoot,
-    dispatchTimes: existingState?.dispatchTimes ?? {},
-    nowFn,
-  })
-
-  if (!existingState) {
-    await ctx.persistStateFn(statePath, {
-      signature,
-      runId,
-      startedAt,
-      dispatchTimes: dispatchPlan.dispatchTimes,
-      caseDefs,
-    })
-  }
-
-  const report = await runDispatchAndReport({
-    caseDefs, runId, resultsRoot, runsRoot,
-    dispatchTimes: dispatchPlan.dispatchTimes,
-    startedAt, env, configuredEvalModel, stdout, stderr,
-    dispatchCasesFn: ctx.dispatchCasesFn,
-    writeReportFn: ctx.writeReportFn,
-    mkdirFn: ctx.mkdirFn,
-    nowFn,
-  })
-
-  await ctx.clearStateFn(statePath)
-  return report.aggregate.unexpected_count > 0 ? 1 : 0
+  return runEvalOrchestratorPipeline({ args, argv, env, stdout, stderr, invocationCwd, nowFn, ctx })
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

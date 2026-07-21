@@ -5,14 +5,6 @@
       "lines": 202
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
-      "lines": 274
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs",
-      "lines": 379
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/phase4aShards.mjs",
       "lines": 501
     },
@@ -37,20 +29,8 @@
       "lines": 337
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runtimeEnv.mjs",
-      "lines": 270
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/uxAccessProbe.mjs",
       "lines": 252
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs",
-      "lines": 893
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
-      "lines": 723
     }
   ],
   "oversizedFunctions": [
@@ -58,11 +38,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorPrompt.mjs",
       "name": "buildXfAuditorPrompt",
       "lines": 113
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/evalPhaseRunner.mjs",
-      "name": "runEvalPhaseCase",
-      "lines": 66
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase3.mjs",
@@ -183,26 +158,6 @@
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase5bReconciliation.mjs",
       "name": "runPhase5bReconciliation",
       "lines": 95
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runtimeEnv.mjs",
-      "name": "buildRuntimeSetup",
-      "lines": 52
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs",
-      "name": "buildRequestRequirements",
-      "lines": 133
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/workflowState.mjs",
-      "name": "defaultTask",
-      "lines": 57
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
-      "name": "runEvalOrchestratorCli",
-      "lines": 136
     }
   ],
   "cycles": [
