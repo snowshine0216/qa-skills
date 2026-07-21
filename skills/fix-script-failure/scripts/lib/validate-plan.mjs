@@ -82,7 +82,7 @@ export function validateContract(plan) {
 
 // CLI entry point — only runs when executed directly (not when imported as a module).
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 function main(argv) {
   const path = argv[2]
@@ -118,6 +118,6 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   main(process.argv)
 }

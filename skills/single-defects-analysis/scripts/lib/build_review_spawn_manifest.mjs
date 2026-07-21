@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 /**
  * Build the QA review prompt for the testing plan draft.
@@ -77,7 +77,7 @@ async function main() {
   process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   main().catch((err) => {
     process.stderr.write(`${err.message}\n`)
     process.exit(1)

@@ -7,12 +7,12 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 
 import { writeJsonAtomicSync } from '../../../../../lib/json-io.mjs'
 import { sanitizeToTelemetry, validateTelemetry } from '../lib/coverageTelemetry.mjs'
 import { buildRepairContext } from '../lib/coverageRepairContext.mjs'
 import { appendRound, closeRound } from '../lib/coverageRoundLedger.mjs'
+import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
@@ -149,7 +149,7 @@ function main(argv) {
   run(parseFlags(rest))
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainModule(import.meta.url)) {
   try {
     main(process.argv.slice(2))
   } catch (err) {
