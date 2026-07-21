@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { estimateTokensFromText, estimateUsdCost, MODEL_RATES } from '../lib/usageEstimator.mjs'
+import { estimateTokensFromText, estimateUsdCost, MODEL_RATES } from '../../lib/run-reporting/usageEstimator.mjs'
 
 describe('estimateTokensFromText', () => {
   it('returns 0 for empty / null / undefined input', () => {
@@ -72,7 +72,7 @@ describe('estimateUsdCost', () => {
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { estimateUnitUsage } from '../lib/usageEstimator.mjs'
+import { estimateUnitUsage } from '../../lib/run-reporting/usageEstimator.mjs'
 
 describe('estimateUnitUsage', () => {
   let runDir

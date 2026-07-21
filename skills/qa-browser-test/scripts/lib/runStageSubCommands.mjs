@@ -151,8 +151,8 @@ export async function handleWriteStandaloneUsage(opts) {
     console.error('Usage: runStage.mjs write-standalone-usage <runDir> <fileId>')
     process.exit(1)
   }
-  const { estimateUnitUsage } = await import('./usageEstimator.mjs')
-  const { aggregateRunUsage } = await import('./runUsageAggregator.mjs')
+  const { estimateUnitUsage } = await import('./run-reporting/usageEstimator.mjs')
+  const { aggregateRunUsage } = await import('./run-reporting/runUsageAggregator.mjs')
   const { writeJsonAtomic } = await import('../../../../lib/json-io.mjs')
   const { join } = await import('node:path')
 

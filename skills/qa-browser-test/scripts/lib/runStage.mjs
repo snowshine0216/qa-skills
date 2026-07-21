@@ -51,7 +51,7 @@ import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
-import { aggregateRunUsage } from './runUsageAggregator.mjs'
+import { aggregateRunUsage } from './run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './object-provisioning/seedNormalizer.mjs'
@@ -2102,7 +2102,7 @@ async function runFinalReport(state, opts) {
   }
 
   // Build prompt + manifest
-  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('./finalReportBuilder.mjs')
+  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('./run-reporting/finalReportBuilder.mjs')
   const scenarioResults = []
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
@@ -2193,14 +2193,14 @@ async function runSuggestionGeneration(state, opts) {
   const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const { manifestPath } = await (await import('./suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
+  const { manifestPath } = await (await import('./run-reporting/suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }
 
 async function runReproReport(state, opts) {
   const runId = state.run.run_id
-  const { manifestPath } = await (await import('./reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
+  const { manifestPath } = await (await import('./run-reporting/reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
   if (manifestPath) console.log(`SPAWN_MANIFEST: ${manifestPath}`)
   return state
 }

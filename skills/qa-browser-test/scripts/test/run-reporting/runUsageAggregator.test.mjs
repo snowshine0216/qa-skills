@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync, existsSync, readFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { aggregateRunUsage, planUsageBackfill, backfillMissingUsageSidecars, runLevelTokensSource } from '../lib/runUsageAggregator.mjs'
+import { aggregateRunUsage, planUsageBackfill, backfillMissingUsageSidecars, runLevelTokensSource } from '../../lib/run-reporting/runUsageAggregator.mjs'
 
 const usageBlock = (total, tools, dur) =>
   `Output...\n\n## Usage\n<usage>\ntotal_tokens: ${total}\ntool_uses: ${tools}\nduration_ms: ${dur}\n</usage>\n`

@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import {
   isBlockCode, selectFailedBlocked, stepMarkers, selectEvidence,
   resolveUses, buildJoinRecord, buildSidecar, parseStepNumber,
-} from '../lib/reproReportBuilder.mjs'
-import { buildReproManifest, runReproReport } from '../lib/reproReportBuilder.mjs'
+} from '../../lib/run-reporting/reproReportBuilder.mjs'
+import { buildReproManifest, runReproReport } from '../../lib/run-reporting/reproReportBuilder.mjs'
 
 describe('selectFailedBlocked', () => {
   it('keeps fail and blocked, drops pass/skipped/pending, preserves order', () => {
@@ -314,8 +314,8 @@ describe('buildReproManifest', () => {
   })
 })
 
-import { makeRunDirFixture } from './helpers/reproFixture.mjs'
-import { listAttemptsDirsForTest } from '../lib/reproReportBuilder.mjs'
+import { makeRunDirFixture } from '../helpers/reproFixture.mjs'
+import { listAttemptsDirsForTest } from '../../lib/run-reporting/reproReportBuilder.mjs'
 
 describe('listAttemptsDirsForTest (ENOTDIR guard)', () => {
   let dir

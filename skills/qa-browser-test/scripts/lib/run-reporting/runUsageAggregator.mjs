@@ -1,6 +1,6 @@
 import { readFile, readdir, writeFile, mkdir, access } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseAgentUsageBlock } from '../../../../lib/cost-tracker/usageParser.mjs'
+import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/

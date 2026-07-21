@@ -6,8 +6,8 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { parseTestProgress } from './progress-tracking/parseTestProgress.mjs'
-import { redactEvidenceObject } from './defect-detection/defectFingerprint.mjs'
+import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
+import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -138,7 +138,7 @@ export function buildReproManifest({ runDir, sidecarPath }) {
   // Derive the template path from this module's own location so it is always absolute
   // and independent of the agent's CWD. Module is at skills/qa-browser-test/scripts/lib/;
   // template is at skills/qa-browser-test/templates/reverification_report.md.
-  const templatePath = resolve(MODULE_DIR, '..', '..', 'templates', 'reverification_report.md')
+  const templatePath = resolve(MODULE_DIR, '..', '..', '..', 'templates', 'reverification_report.md')
   const task = [
     'You are the qa-repro-reporter for a qa-browser-test run.',
     '',

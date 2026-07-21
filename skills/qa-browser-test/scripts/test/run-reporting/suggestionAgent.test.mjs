@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildSuggestionSpawnRequest, buildSuggesterPrompt, buildSuggestionPrompt, runSuggestionGeneration } from '../lib/suggestionAgent.mjs'
+import { buildSuggestionSpawnRequest, buildSuggesterPrompt, buildSuggestionPrompt, runSuggestionGeneration } from '../../lib/run-reporting/suggestionAgent.mjs'
 
 describe('buildSuggestionSpawnRequest', () => {
   it('builds a SPAWN_MANIFEST: request with the correct output file', () => {

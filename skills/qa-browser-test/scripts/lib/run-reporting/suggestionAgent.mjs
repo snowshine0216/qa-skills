@@ -4,8 +4,8 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { writeFile, mkdir } from 'node:fs/promises'
-import { buildSuggestionManifest } from '../../../../lib/cost-tracker/suggestionManifest.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggestionManifest.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 // Pure: build a concise improvement-suggestion prompt that references the per-unit layout.
 // Used when a full spawn manifest is not needed (e.g. inline agent calls or tests).

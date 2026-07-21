@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildFinalReportPrompt, buildFinalReportManifest } from '../lib/finalReportBuilder.mjs'
+import { buildFinalReportPrompt, buildFinalReportManifest } from '../../lib/run-reporting/finalReportBuilder.mjs'
 
 const sampleResults = [
   { scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3, observations: ['o1'], lessons: [{ summary: 'lesson1' }] },

@@ -304,7 +304,7 @@ async function main() {
     console.log(formatObjectsTable(manifest, objectMetas))
   }
   try {
-    const { aggregateRunUsage } = await import('./runUsageAggregator.mjs')
+    const { aggregateRunUsage } = await import('./run-reporting/runUsageAggregator.mjs')
     const fresh = await aggregateRunUsage({ runDir })
     if (fresh.canonical.coverage_status !== 'not_reported') {
       await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh.canonical)
