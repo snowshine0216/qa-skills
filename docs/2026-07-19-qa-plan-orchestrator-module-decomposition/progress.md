@@ -14,8 +14,9 @@ This file is the authoritative, committed progress record. A scratch copy lives 
 | Start (2026-07-21) | 125 | 36 | 63 |
 | After Batch 2 | 154 | 19 | 51 |
 | After Batch 3 | 204 | **13** | **30** |
+| After Batch 4 | 229 | **8** | **25** |
 
-Batches closed: **1, 2, 3**. Outstanding: **4, 5, 6, 7, 8, 9**.
+Batches closed: **1, 2, 3, 4**. Outstanding: **5, 6, 7, 8, 9**.
 
 Regenerate at any time:
 
@@ -159,13 +160,83 @@ QPO suite after Batch 3: **364 files / 3688 tests** passing. All three evals exi
 
 **Batch 3 has NOT been code-reviewed yet**, and neither has Batch 2. Both reviews are outstanding.
 
+## Batch 4 — workflow state and runtime configuration (CLOSED, review outstanding)
+
+`--close-batch batch-4` exits 0. Nine commits (`14ed6969`..`89c6b1de`).
+
+Round-trip fixtures first (`14ed6969`): `workflowState.stateRoundTrip.test.mjs` captures
+loadState+saveState byte output (fixed system clock) for a legacy-shaped and a current-shaped
+task.json/run.json, pinning the exact bytes before any migration logic moved.
+
+`workflowState.mjs` **893 → 57 lines** (`f2864670`), 8 leaves: `workflowStateDefaults.mjs`
+(defaultTask/defaultRun + advisory/bypass-log growth; `defaultTask` split via a
+`buildRoundAndAttemptDefaults()` helper) · `runtimeInputNormalization.mjs` (env/CLI parsing +
+eval-fixture provenance) · `requestRequirementBuilders.mjs` + `requestRequirements.mjs`
+(`buildRequestRequirements` 133→~14 lines, split into per-category builders, same order/content)
+· `requestModel.mjs` (applyRequestModel/buildRequestFulfillmentModel) · `phaseOrder.mjs`
+(PHASE_ORDER/isPhasePast/getNextPhaseRound) · `draftDiscovery.mjs` (syncTaskDraftState/
+classifyReportState) · `runStateIO.mjs` (loadState/saveState). All 34 original named exports
+verified via `Object.keys` diff. `artifactLookup.mjs` repointed to `lib/json-io.mjs`'s physical
+home instead of workflowState.mjs's facade (`71e2f3ae`), per the known-Batch-9 item this closed
+early.
+
+`run-eval-orchestrator.mjs` **723 → 88 lines** (`f7ec22ab`, then `89c6b1de`), 9 leaves split
+along eval-policy-vs-subprocess-execution: `evalOrchestratorPaths.mjs`, `evalOrchestratorArgs.mjs`,
+`evalCaseLoader.mjs`, `evalCaseRunnerDispatch.mjs` (the actual subagent fan-out + spawn-manifest
+retry), `evalOrchestratorReport.mjs`, `evalOrchestratorState.mjs`, `evalLegacyRunner.mjs` (the
+legacy subprocess spawn), `evalOrchestratorCliSteps.mjs`. `runEvalOrchestratorCli` (136 lines)
+needed two passes — `--close-batch` caught that the first split (52-80 physical lines, comments
+counted) still exceeded 50; the second pass extracted a `runEvalOrchestratorPipeline` covering
+the entire post-arg-parsing flow, leaving the CLI function at ~22 lines (dep-resolution, hard
+guard, argv/--help only). All 9 original exports verified via `Object.keys` diff; the CLI-matrix
+subprocess suite (pins hard-guard-before-`--help`, exit codes, marker order/stream) passed
+unchanged both times.
+
+`evalPhaseRunner.mjs` **274 → 106 lines** (`a53b1448`): `evalPhaseSubprocess.mjs` (spawnPhaseOnce
++ spawn-manifest wait/retry) · `evalPhaseResult.mjs` (result/payload shaping + usage sidecar).
+`runEvalPhaseCase` 66→~35 lines via `writeCaseResult`/`buildErrorCasePayload` helpers.
+`defaultExecutePhase`'s `buildExecutionResult` wrap was kept verbatim even though it looked
+redundant against `runEvalPhase`'s own wrap — not simplified away mid-extraction.
+
+`runtimeEnv.mjs` **270 → 112 lines** (`f7a078d8`, preceded by a characterization-test commit
+`8d37478e` — this module had zero direct unit coverage before Batch 4): `sourceCommandRegistry.mjs`
+(SOURCE_COMMANDS + checkSourceFamily/blockedEntry/runCommand) · `runtimeSetupReport.mjs`
+(markdown rendering) · `repoRootDiscovery.mjs`. `buildRuntimeSetup` 52→~14 lines via
+`buildSetupEntries`/`writeRuntimeSetupArtifacts` helpers.
+
+`generateFixture.mjs` **379 → 105 lines** (`0a6a46f3`), split along fixture-manifest-planning-
+vs-filesystem-copying: `fixtureSkillRoot.mjs` (shared, avoids a plan↔skillRoot import cycle) ·
+`fixtureRunValidation.mjs` (assertCanonicalRunReady + Defect-noise detection) ·
+`fixtureManifestPlan.mjs` (buildRepoGoldenPath/buildPhaseSnapshotPlan) ·
+`fixtureSnapshotWriter.mjs` (createBaselineSnapshot/createPhaseSnapshots). The deliberately
+different main guard (unconditional `process.exit(1)`, no `error.code` check, D1 symlink
+silent-no-op) was left untouched, not harmonised with runPhase.mjs/refine.mjs. A `fileExists`
+drift (one draft used `readFile` instead of `stat`, which would have changed directory/
+permission-error behavior) was caught and fixed before committing.
+
+Two dead/unused helpers (`zeroTokens` in the eval-orchestrator family, `PHASE_IDS` in the
+fixture family) were carried forward verbatim rather than quietly dropped — same principle as
+D3: dead-code removal is a separate, separately-justified change, not something that rides
+along inside a structural commit.
+
+QPO suite after Batch 4: **229 files / no regressions** in the ratchet; qa-plan-orchestrator's
+own suite is **366 files / 3696 tests** passing (up from 364/3688 — one new test file
+(`workflowState.stateRoundTrip.test.mjs`) plus `runtimeEnv.test.mjs`'s characterization
+coverage). All three required evals (`feature-decision`, `sibling-retrieval`,
+`phase2_5-integration`) exit 0, ALL GATES PASSED. `node test-support/qpo-ratchet/cli.mjs
+--close-batch batch-4` exits 0.
+
+**Batch 4 has NOT been code-reviewed yet.**
+
 ## Known work for Batch 9
 
 These still import through the `featureTypeRouting.mjs` facade and must be repointed to
 `referenceHashing.mjs` before it can be dropped: `capabilityDiscovery.mjs`,
-`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`. Separately,
-`artifactLookup.mjs` reaches `lib/json-io.mjs` through `workflowState.mjs`'s `fileExists`/`readJson`
-facade — that one predates this plan, and `workflowState.mjs` belongs to Batch 4.
+`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`.
+
+~~Separately, `artifactLookup.mjs` reaches `lib/json-io.mjs` through `workflowState.mjs`'s
+`fileExists`/`readJson` facade~~ — **resolved in Batch 4** (`71e2f3ae`): repointed to
+`lib/json-io.mjs`'s physical home directly.
 
 Also revisit: `cli.mjs`'s `pruneBaseline` does not handle duplicate `path::name` function entries as
 robustly as `diffSized` does (harmless today, fails loud rather than silent).
