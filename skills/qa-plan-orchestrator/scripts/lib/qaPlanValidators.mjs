@@ -1,6 +1,4 @@
 import { collectRequiredAnalogRowIds } from './coverageLedger.mjs';
-import { detectScenarioTableColumnMismatch } from './journeySync.mjs';
-import { validatePreRequisites } from './preRequisitesValidator.mjs';
 import {
   normalizeContent,
   stripHtmlComments,
@@ -10,9 +8,7 @@ import {
   stripSelfCheckSection,
 } from './qaPlanSectionGrammar.mjs';
 import {
-  extractScenarioRows,
   extractTableRows,
-  parseScenarioIdCell,
   extractRowsForSection,
 } from './qaPlanTableGrammar.mjs';
 import {
@@ -57,6 +53,7 @@ import {
   validateArtifactInventoryCoverage,
 } from './contextCoverageAuditContract.mjs';
 import { validatePriorKnowledgeApplied } from './priorKnowledgeConsumptionContract.mjs';
+import { validateCoverageLedger, validatePreRequisitesPlan } from './sourceAccountingContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -77,6 +74,7 @@ export { overlapRatio };
 export { validateCoveragePreservationAudit, validateDraftCoveragePreservation };
 export { validateContextIndex, validateContextCoverageAudit, validateArtifactInventoryCoverage };
 export { validatePriorKnowledgeApplied };
+export { validateCoverageLedger, validatePreRequisitesPlan };
 
 export const CANONICAL_TOP_LAYERS = [
   'EndToEnd',
@@ -130,36 +128,6 @@ const REQUIRED_CHECKPOINTS = [
 export function parseRoundFromDraftPath(path) {
   const match = String(path || '').match(/_r(\d+)\.md$/);
   return match ? Number(match[1]) : 0;
-}
-
-export function validateCoverageLedger(content, requiredCandidateIds = []) {
-  const mappingSection = getSection(content, '## Scenario Mapping Table');
-  const rows = extractScenarioRows(mappingSection);
-  const foundIds = new Set(rows.flatMap((cells) => parseScenarioIdCell(cells[0])));
-  const missingCandidates = requiredCandidateIds.filter((id) => !foundIds.has(id));
-  const failures = [];
-  const explicitNone = /\bnone\b/i.test(mappingSection);
-
-  // Detect column-count mismatch — pipe rows exist but none parsed as valid 5-column rows.
-  if (detectScenarioTableColumnMismatch(mappingSection, rows)) {
-    failures.push(
-      '## Scenario Mapping Table rows found but no row has the required 5 cells. ' +
-      'Ensure the table uses the 5-column header: ' +
-      '`scenario id | mapped candidate | mapped capability | recommended section | priority`'
-    );
-  }
-
-  if (rows.length === 0 && requiredCandidateIds.length > 0) {
-    failures.push('## Scenario Mapping Table must contain at least one scenario row.');
-  }
-  if (rows.length === 0 && requiredCandidateIds.length === 0 && !explicitNone) {
-    failures.push('## Scenario Mapping Table must contain scenario rows or an explicit none marker when no candidate ids are required.');
-  }
-  if (missingCandidates.length > 0) {
-    failures.push(`Missing scenario mappings for candidate ids: ${missingCandidates.join(', ')}`);
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [], missingCandidates };
 }
 
 // getAdvisorySection supports both the current heading and the old heading used in
@@ -1011,15 +979,6 @@ export function validateStandardQaChecklist(content, options = {}) {
   }
 
   return { ok: failures.length === 0, failures, warnings: [], missingSections };
-}
-
-/**
- * Warn-only pipeline adapter for validatePreRequisites.
- * Always returns ok:true so it never blocks plan promotion.
- */
-export function validatePreRequisitesPlan(markdown) {
-  const { warnings } = validatePreRequisites(markdown)
-  return { ok: true, failures: [], warnings }
 }
 
 /**
