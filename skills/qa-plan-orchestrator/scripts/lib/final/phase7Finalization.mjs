@@ -1,0 +1,137 @@
+// Batch-8 extraction from runPhase.mjs: phase 7 (finalization). Moved, then
+// split into helpers (and a sibling module, phase7PlanPromotion.mjs) purely
+// to satisfy the 200-line module / 50-line function limits — no behavior
+// change, no reordering. See scripts/test/final/phase7Finalization.test.mjs
+// and scripts/test/runPhaseCli.smoke.test.mjs / cliMatrix.runPhase.test.mjs
+// for the subprocess-level coverage this still needs to go through
+// runPhase.mjs's CLI dispatcher.
+import { join } from 'node:path'
+import { writeJson } from '../../../../../lib/json-io.mjs'
+import { loadState, saveState, getSkillRoot } from '../workflowState/runStateIO.mjs'
+import { assertRequestFulfillmentReady } from '../workflowState/requestFulfillmentTracking.mjs'
+import { buildRefineEvidenceManifest, capabilityLifecycleHashes } from './refineEvidenceManifest.mjs'
+import { isFeatureTypeResolutionPersistable, persistFeatureTypeResolution } from '../capability/featureTypeResolutionPersist.mjs'
+import { resolveParityMapDir } from '../capability/parityMapStore.mjs'
+import { notifyFeishu, notifyTeams } from '../notify/notify.mjs'
+import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
+import { fileExists } from '../../../../../lib/json-io.mjs'
+import { selectPromotionSource, promoteAndWriteFinalPlan, writeFinalizationCompanions } from './phase7PlanPromotion.mjs'
+
+export { selectPromotionSource }
+
+export async function runPhase7(featureId, runDir, dryRun = false) {
+  const state = await loadState(featureId, runDir)
+  // Item 5.5: read ONCE, pass explicitly through every finalization surface
+  // below (the committed plan text, the final summary, and both notification
+  // cards) — never re-derived per surface.
+  const pendingReview = state.task.capability_draft_pending_review ?? null
+  await assertRequestFulfillmentReady(featureId, runDir, state.run)
+
+  const promoted = await promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview })
+  const companions = await writeFinalizationCompanions({ featureId, runDir, pendingReview, ...promoted })
+
+  state.task.current_phase = 'phase_7_finalization'
+  state.task.overall_status = 'completed'
+
+  await applyPostFinalizationHooks({ featureId, runDir, state, pendingReview })
+
+  await sendPhase7Notifications({ featureId, runDir, state, dryRun, pendingReview })
+
+  await saveState(state)
+  await recordNonLlmUsage('phase7', 1, runDir)
+  await logPhase7Completion({ featureId, finalPath: promoted.finalPath, ...companions })
+}
+
+// Parity-map persist + capability-draft-review promote gate + refine-evidence
+// baseline write. Split out of runPhase7 (batch-8) purely to bring it under
+// the 50-line function limit.
+async function applyPostFinalizationHooks({ featureId, runDir, state, pendingReview }) {
+  // Compatibility backstop (ADR 0025): phase 2.5 persists every decided answer
+  // before dispatch, so by here the shard normally already carries it and this
+  // is an idempotent no-op write. It stays for plans whose phase 2.5 predates
+  // that change. The path is injectable so benchmarks never touch the committed
+  // shards.
+  if (isFeatureTypeResolutionPersistable(state.task)) {
+    const parityMapDir = resolveParityMapDir(process.env)
+    await persistFeatureTypeResolution(parityMapDir, featureId, {
+      feature_type: state.task.feature_type,
+      legacy_reference: state.task.legacy_reference ?? null,
+      capability_applicability: state.task.capability_applicability,
+    })
+    console.log(`PHASE_7_PARITY_MAP_PERSISTED: ${join(parityMapDir, `${featureId}.json`)}`)
+  }
+
+  // Step 6 (plan 2026-07-18): the final-stage promote gate. If this run
+  // CONSUMED a draft capability article (pendingReview), surface it + the
+  // receipts it was grounded on for operator review, and promote draft->reviewed
+  // ONLY on explicit confirmation (FQPO_PROMOTE_CONSUMED_DRAFTS). Never
+  // auto-promotes; a no-op when no draft was consumed. Guarded so a promote
+  // failure can never fail finalization.
+  if (pendingReview) {
+    try {
+      const { finalizeConsumedDraftReview } = await import('../capability/capabilityDraftReview.mjs')
+      const knowledgeDir = process.env.KNOWLEDGE_DIR || join(getSkillRoot(), '..', '..', 'knowledge')
+      await finalizeConsumedDraftReview({
+        pendingReview, featureId, runDir, knowledgeDir,
+        mapDir: resolveParityMapDir(process.env), env: process.env,
+      })
+    } catch (error) {
+      console.log(`CAPABILITY_DRAFT_REVIEW_HOOK_FAILED: ${error.message}`)
+    }
+  }
+
+  // refine-evidence-manifest (spec §5 step 6) — hashes of context/ +
+  // coverage_spine.json; --refine's own no-op comparison (isRefineNoop) is
+  // wired at the --refine call site, not here (phase 7 only records this
+  // run's manifest as the baseline for the next refine). The capability
+  // lifecycle fingerprint must be stamped HERE too: the next --refine compares
+  // its hash SET against this baseline, and a missing key would make every
+  // first refine after finalization look like an evidence change.
+  await writeJson(
+    join(runDir, 'refine_evidence_manifest.json'),
+    await buildRefineEvidenceManifest(runDir, await capabilityLifecycleHashes(featureId, state.task)),
+  )
+}
+
+// Feishu + (conditionally) Teams notification. Split out of runPhase7
+// (batch-8) purely to bring it under the 50-line function limit.
+async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendingReview }) {
+  try {
+    await notifyFeishu(featureId, runDir, dryRun, pendingReview)
+    state.run.notification_pending = false
+  } catch (error) {
+    const notifyWarning = `FEISHU_NOTIFY_FAILED: ${error.message}`
+    state.run.notification_pending = {
+      feature_id: featureId,
+      channel: 'feishu',
+      error: error.message,
+      queued_at: new Date().toISOString(),
+    }
+    console.log(notifyWarning)
+  }
+
+  if (process.env.NOTIFY_TEAMS === 'true') {
+    const summaryFile = join(runDir, 'context', `final_plan_summary_${featureId}.md`)
+    try {
+      await notifyTeams(featureId, summaryFile, '', dryRun, pendingReview)
+    } catch (error) {
+      console.log(`TEAMS_NOTIFY_FAILED: ${error.message}`)
+    }
+  }
+}
+
+// Final completion log lines. Split out of runPhase7 (batch-8) purely to
+// bring it under the 50-line function limit.
+async function logPhase7Completion({ featureId, finalPath, xmindmarkWritten, xmindmarkPath }) {
+  console.log(`PHASE_7_COMPLETE: ${finalPath}`)
+  if (xmindmarkWritten) {
+    console.log(`PHASE_7_COMPLETE_XMINDMARK: ${xmindmarkPath}`)
+    const xmindPath = xmindmarkPath.replace(/\.xmindmark$/, '.xmind')
+    if (await fileExists(xmindPath)) {
+      console.log(`PHASE_7_COMPLETE_XMIND: ${xmindPath}`)
+    }
+  }
+  console.log('[wiki] Ingest advisory: run the following to feed lessons back into the wiki:')
+  console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run ${featureId}`)
+  console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run ${featureId}`)
+}
