@@ -267,16 +267,7 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
   }
 }
 
-// Returns scheme://host, or a truncated raw value when structural parsing fails.
-// Prevents credential/token leakage from URLs like https://host?token=secret.
-function safeUrlDisplay(raw) {
-  try {
-    const u = new URL(raw)
-    return `${u.protocol}//${u.host}`
-  } catch {
-    return raw.length > 50 ? `${raw.slice(0, 50)}…` : raw
-  }
-}
+// safeUrlDisplay moved to phase0/confluenceUrlSeed.mjs (batch-8) alongside applySeedConfluenceUrl.
 
 function buildExcludedIssueTypeSet(env = process.env) {
   const configured = parseExcludedIssueTypes(env.EVAL_EXCLUDE_ISSUE_TYPES)
@@ -333,218 +324,16 @@ async function rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir, env = p
   await writeFile(jiraRelatedPath, filteredContent, 'utf8')
 }
 
-// Exported so tests can exercise the real validation logic directly.
-export function applySeedConfluenceUrl(task, rawEnvValue) {
-  const envConfluenceUrl = String(rawEnvValue || '').trim()
-  if (!envConfluenceUrl) return
-  if (!/^https?:\/\//.test(envConfluenceUrl)) {
-    throw new Error(`FQPO_SEED_CONFLUENCE_URL must be an http/https URL, got: "${safeUrlDisplay(envConfluenceUrl)}"`)
-  }
-  try { new URL(envConfluenceUrl) } catch {
-    throw new Error(`FQPO_SEED_CONFLUENCE_URL is not a valid URL: "${safeUrlDisplay(envConfluenceUrl)}"`)
-  }
-  if (!task.seed_confluence_url) task.seed_confluence_url = envConfluenceUrl
-}
+// Moved to phase0/confluenceUrlSeed.mjs (batch-8). Was part of this module's public
+// export surface — re-exported below (facade).
+export { applySeedConfluenceUrl } from './phase0/confluenceUrlSeed.mjs'
 
-// In-process catalog rebuild (no subprocess). Returns the indexed article count.
-export async function reindexKnowledgeCatalog(knowledgeDir) {
-  const { buildCatalog } = await import('../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs')
-  const { writeCatalogAndIndex } = await import('../../../strategy-knowledge/scripts/lib/catalogWriter.mjs')
-  const { catalog } = await buildCatalog(knowledgeDir)
-  writeCatalogAndIndex(knowledgeDir, catalog)
-  return catalog.entries.length
-}
-
-// Phase 0 (Fix 1): reindex the knowledge catalog and promote pending domain/
-// operational drafts into the reviewed base BEFORE wiki retrieval, so this run
-// reads a freshly curated KB. Replaces the former Phase 4.5 reindex preflight.
-//
-// Reindex is always best-effort and non-fatal. Promotion dispatches the
-// qa-wiki-compiler subagent, so it runs only under SPAWN_BRIDGE=orchestrator
-// (skipped in tests / inline bridges) and can be disabled via
-// STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false. A mergeable draft makes runSingleAgent
-// throw OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST; applied on --resume).
-export async function refreshAndPromoteKnowledge(featureId, runDir) {
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
-  const knowledgeDir = process.env.KNOWLEDGE_DIR || join(repoRoot, 'knowledge')
-  if (!(await fileExists(knowledgeDir))) return
-
-  try {
-    const count = await reindexKnowledgeCatalog(knowledgeDir)
-    console.log(`[wiki] Reindexed knowledge catalog (${count} articles)`)
-  } catch (err) {
-    console.log(`[wiki] Reindex skipped: ${err.message}`)
-    return
-  }
-
-  if (!isKnowledgePromoteEnabled(process.env) || resolveBridge() !== 'orchestrator') return
-
-  const { runPromotePass, buildPromoteManifest, applyPromotion } =
-    await import('../../../strategy-knowledge/scripts/lib/promote.mjs')
-
-  // One spawn/resume per mergeable draft; novel drafts are flipped in place each pass.
-  for (;;) {
-    const nowIso = new Date().toISOString()
-    const pass = await runPromotePass({ knowledgeDir, nowIso })
-    for (const slug of pass.flipped) console.log(`[wiki] Promoted novel draft to reviewed: ${slug}`)
-    // Item 3.6: this is the exact auto-run trigger that fused the capability
-    // article and flipped it to `reviewed`. The guard now excludes it — surface
-    // the skip here too, or the exclusion is invisible at the very call site
-    // where the incident happened.
-    for (const line of pass.skippedCapabilityMatrix || []) console.log(`[wiki] ${line}`)
-    for (const warn of pass.errors) console.log(`[wiki] Promote warning: ${warn}`)
-    if (!pass.pending) break
-
-    const { draft, target } = pass.pending
-    const { prompt, outputFile } = buildPromoteManifest({ knowledgeDir, draft, target, nowIso })
-    // Throws OrchestratorSpawnSignal under the orchestrator bridge when the merge
-    // output is not yet present; returns the completed output once --resume re-enters.
-    await runSingleAgent(`promote-${draft.slug}`, prompt, outputFile, {
-      phaseId: 'phase0', agentName: 'qa-wiki-compiler', timeout: 90_000,
-    })
-    const llmOutput = await readFile(outputFile, 'utf8')
-    const applied = await applyPromotion({ knowledgeDir, target, draft, llmOutput })
-    if (applied.error) {
-      console.log(`[wiki] Promote apply failed (${draft.slug}): ${applied.error}`)
-      break
-    }
-    console.log(`[wiki] Promoted draft '${draft.slug}' into reviewed '${target.slug}'`)
-    try { await reindexKnowledgeCatalog(knowledgeDir) } catch { break }
-  }
-}
-
-async function runPhase0(featureId, runDir) {
-  const fixtureDir = process.env.EVAL_FIXTURES_DIR
-  if (fixtureDir) {
-    const { ok, failures } = await validateManifest(fixtureDir)
-    if (!ok) throw new Error(`EVAL_FIXTURES_INCOMPLETE: ${failures.join('; ')}`)
-    const manifest = await loadManifest(fixtureDir)
-    await copyFixtures(fixtureDir, runDir, manifest.files.map((f) => f.path))
-    const state = await loadState(featureId, runDir)
-    state.run.eval_mode = true
-    state.run.eval_fixtures_dir = fixtureDir
-    await saveState(state)
-    await recordNonLlmUsage('phase0', 1, runDir)
-    console.log('PHASE_0_COMPLETE')
-    return
-  }
-
-  const state = await loadState(featureId, runDir)
-  const { task, run } = state
-  applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
-  const seededTask = applyFigmaUrlSeed(task, process.env.FQPO_SEED_FIGMA_URL)
-  if (seededTask !== task) task.seed_figma_url = seededTask.seed_figma_url
-  applyRequestModel(task, featureId)
-  assertSupportOnlyMode(task)
-  const nextRunKey = String(process.env.FQPO_RUN_KEY || task.run_key || '').trim()
-  if (nextRunKey && task.run_key && nextRunKey !== task.run_key && isActiveStatus(task.overall_status)) {
-    throw new Error(`CONCURRENT_RUN_BLOCKED: active run ${task.run_key} detected; resolve it before starting a new run`)
-  }
-
-  const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families).length > 0
-    ? normalizeRequestedSourceFamilies(task.requested_source_families)
-    : ['jira']
-
-  // Catalog refresh + draft promotion BEFORE wiki retrieval, so this run reads a
-  // freshly reindexed and promoted knowledge base. Replaces the former Phase 4.5
-  // reindex preflight. May throw OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST)
-  // when a draft needs an LLM merge — that propagates by design.
-  await refreshAndPromoteKnowledge(featureId, runDir)
-
-  // Wiki knowledge retrieval (non-fatal)
-  try {
-    // Enrich query texts with human-readable topic strings (non-fatal)
-    if (!task.feature_summary) {
-      try {
-        const { fetchIssueSummary } = await import('../../../../lib/jira/issueSummaryFetcher.mjs')
-        const jiraEnv = {
-          baseUrl: process.env.JIRA_BASE_URL,
-          email: process.env.JIRA_EMAIL || process.env.JIRA_API_EMAIL,
-          apiToken: process.env.JIRA_API_TOKEN,
-        }
-        const summary = await fetchIssueSummary(featureId, jiraEnv)
-        if (summary) {
-          task.feature_summary = summary
-          console.log(`[wiki] Enriched query: jira summary loaded (${summary.length} chars)`)
-        }
-      } catch { /* non-fatal */ }
-    }
-    if (!task.confluence_page_title && task.seed_confluence_url) {
-      try {
-        const { fetchConfluencePageTitle } = await import('./artifact/confluenceTitleFetcher.mjs')
-        const confEnv = {
-          baseUrl: process.env.CONFLUENCE_BASE_URL,
-          email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
-          apiToken: process.env.CONFLUENCE_API_TOKEN,
-        }
-        const title = await fetchConfluencePageTitle(task.seed_confluence_url, confEnv)
-        if (title) {
-          task.confluence_page_title = title
-          console.log(`[wiki] Enriched query: confluence title loaded ("${title}")`)
-        }
-      } catch { /* non-fatal */ }
-    }
-    const { loadRelevantKnowledge } = await import('../../../../lib/wiki-retrieval.mjs')
-    const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
-    run.wiki_query_texts = wikiQueryTexts
-    const wikiKnowledge = await loadRelevantKnowledge({
-      queryTexts: wikiQueryTexts,
-      limit: 5,
-      excludeType: 'cross_functional',
-    })
-    if (wikiKnowledge.articles.length > 0) {
-      const contextDir = join(runDir, 'context')
-      await mkdir(contextDir, { recursive: true })
-      await writeFile(
-        join(contextDir, `wiki_knowledge_${featureId}.md`),
-        formatWikiKnowledgeArtifact(featureId, wikiKnowledge),
-        'utf8',
-      )
-      run.wiki_knowledge_loaded_at = new Date().toISOString()
-      run.wiki_knowledge_article_count = wikiKnowledge.articles.length
-      run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
-      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
-    } else {
-      console.log(`[wiki] No relevant knowledge found for ${featureId}`)
-    }
-  } catch (err) {
-    console.log(`[wiki] Retrieval skipped: ${err.message}`)
-  }
-
-  const contextDir = join(runDir, 'context')
-  const runtimeSetup = await buildRuntimeSetup(featureId, requestedSources, contextDir, {
-    supportingIssuePolicy: task.supporting_issue_policy,
-    deepResearchPolicy: task.deep_research_policy,
-    supportingIssueKeys: task.supporting_issue_keys,
-  })
-  task.has_supporting_artifacts = Boolean(runtimeSetup.has_supporting_artifacts)
-  run.has_supporting_artifacts = Boolean(runtimeSetup.has_supporting_artifacts)
-
-  const hasSupportingIssues = normalizeIssueKeys(task.supporting_issue_keys).length > 0
-  const hasDeepResearch = Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0
-  if (!hasSupportingIssues && !hasDeepResearch) {
-    console.log(
-      'COVERAGE_WARNING: task.json has no supporting_issue_keys and no deep_research_topics. ' +
-      'QA plan coverage will be based solely on primary source artifacts. ' +
-      'Consider adding a supporting issue (prior release of same feature) and deep research topics to improve coverage depth.'
-    )
-  }
-
-  task.report_state = await classifyReportState(runDir)
-  task.current_phase = 'phase_0_runtime_setup'
-  task.requested_source_families = requestedSources
-  task.overall_status = runtimeSetup.ok ? 'in_progress' : 'blocked'
-  run.runtime_setup_generated_at = new Date().toISOString()
-  await writePhase0RequestArtifacts(featureId, runDir, task, run)
-  await updateRequestFulfillmentForPhase(state, 'phase0', [])
-
-  await saveState(state)
-  if (!runtimeSetup.ok) {
-    throw new Error(`PHASE_0_BLOCKED: ${runtimeSetup.failures.join('; ')}`)
-  }
-  await recordNonLlmUsage('phase0', 1, runDir)
-  console.log('PHASE_0_COMPLETE')
-}
+// Moved to phase0/{runPhase0.mjs,wikiKnowledgeRetrieval.mjs} (batch-8): reindexKnowledgeCatalog,
+// refreshAndPromoteKnowledge, runPhase0. reindexKnowledgeCatalog and refreshAndPromoteKnowledge
+// were part of this module's public export surface — re-exported below (facade). runPhase0 was
+// never exported; runPhaseCli imports it directly from its physical home.
+export { reindexKnowledgeCatalog, refreshAndPromoteKnowledge } from './phase0/runPhase0.mjs'
+import { runPhase0 } from './phase0/runPhase0.mjs'
 
 async function runPhase2(featureId, runDir) {
   if (process.env.EVAL_FIXTURES_DIR) {
@@ -1991,48 +1780,8 @@ function extractSection(content, heading) {
   return rest.slice(0, nextHeadingOffset).trim()
 }
 
-async function writePhase0RequestArtifacts(featureId, runDir, task, run) {
-  const contextDir = join(runDir, 'context')
-  const requestPath = join(contextDir, `supporting_issue_request_${featureId}.md`)
-  const fulfillmentJsonPath = join(contextDir, `request_fulfillment_${featureId}.json`)
-  const fulfillmentMdPath = join(contextDir, `request_fulfillment_${featureId}.md`)
-  const existingFulfillment = (await fileExists(fulfillmentJsonPath))
-    ? JSON.parse(await readFile(fulfillmentJsonPath, 'utf8'))
-    : null
-  const fulfillment = mergeRequestFulfillment(
-    buildRequestFulfillmentModel(task, featureId),
-    existingFulfillment,
-  )
-  run.request_fulfillment_generated_at = new Date().toISOString()
-  run.unsatisfied_request_requirements = fulfillment.requirements
-    .filter((requirement) => requirement.blocking_on_missing)
-    .filter((requirement) => !isResolvedRequestStatus(requirement.status))
-    .map((requirement) => requirement.requirement_id)
-  await writeFile(requestPath, renderSupportingIssueRequest(task, featureId), 'utf8')
-  await writeJson(fulfillmentJsonPath, fulfillment)
-  await writeFile(fulfillmentMdPath, renderRequestFulfillmentMarkdown(fulfillment), 'utf8')
-}
-
-function assertSupportOnlyMode(task) {
-  const hasSupportIssues = normalizeIssueKeys(task.supporting_issue_keys).length > 0
-  if (!hasSupportIssues) return
-  if (String(task.supporting_issue_policy || '').trim() !== 'context_only_no_defect_analysis' || task.defect_analysis_mode === true) {
-    throw new Error('support-only issue context cannot be combined with defect-analysis mode')
-  }
-}
-
-function renderSupportingIssueRequest(task, featureId) {
-  const supportKeys = normalizeIssueKeys(task.supporting_issue_keys)
-  return `# Supporting Issue Request — ${featureId}
-
-- primary_feature_id: ${task.primary_feature_id || featureId}
-- seed_confluence_url: ${task.seed_confluence_url || 'none'}
-- supporting_issue_keys: ${supportKeys.join(', ') || 'none'}
-- support issue policy: ${task.supporting_issue_policy}
-- deep research policy: ${task.deep_research_policy}
-- deep research topics: ${(task.deep_research_topics || []).join(', ') || 'none'}
-`
-}
+// Moved to phase0/phase0RequestArtifacts.mjs (batch-8). None were exported; not re-imported
+// here (this file's only remaining phase0-related call site, runPhase0, also moved).
 
 // Moved to workflowState/requestFulfillmentTracking.mjs (batch-8). Imported above.
 
