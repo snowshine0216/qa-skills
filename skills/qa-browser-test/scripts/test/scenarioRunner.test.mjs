@@ -13,7 +13,7 @@ import {
   filterByIds,
 } from '../lib/scenarioRunner.mjs'
 import { parseTestProgress } from '../lib/progress-tracking/parseTestProgress.mjs'
-import { attemptResultPath, attemptScreenshotsDir } from '../lib/unitContainer.mjs'
+import { attemptResultPath, attemptScreenshotsDir } from '../lib/unit-commit/unitContainer.mjs'
 import { deriveLaneSessionName } from '../lib/sessionName.mjs'
 import { batchSecondaryCanaries } from '../lib/coverage-contract/scheduler.mjs'
 

@@ -5,7 +5,7 @@ import {
   assertSafeUnitName,
   attemptDir, attemptResultPath, attemptScreenshotsDir, assertGeneration,
   selectPromotableAttempt,
-} from '../lib/unitContainer.mjs'
+} from '../../lib/unit-commit/unitContainer.mjs'
 
 describe('attempts/<gen>/ helpers', () => {
   it('builds the scenario attempt staging dir', () => {

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { staleLockDecision, withCommitLock, DEFAULT_MAX_AGE_MS, DEFAULT_TIMEOUT_MS } from '../lib/commitLock.mjs'
+import { staleLockDecision, withCommitLock, DEFAULT_MAX_AGE_MS, DEFAULT_TIMEOUT_MS } from '../../lib/unit-commit/commitLock.mjs'
 
 describe('staleLockDecision (pure)', () => {
   const NOW = 1_000_000

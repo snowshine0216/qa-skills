@@ -9,7 +9,7 @@ import {
   writeFindingsBeforeCache, readFindingsBeforeCache,
   readSharedFindingsForUnit,
   formatFindingsSection,
-} from '../lib/findingsTracker.mjs'
+} from '../../lib/unit-commit/findingsTracker.mjs'
 
 describe('countFindings', () => {
   let runDir

@@ -25,7 +25,7 @@ import {
 import { parseQaPlan } from './test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from './executableScenarios.mjs'
-import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
+import { countFindings, formatFindingsSection } from './unit-commit/findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './test-plan/testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './review/reviewRubrics.mjs'
 import { buildReviewPrompt } from './review/reviewPromptBuilder.mjs'
@@ -50,9 +50,9 @@ import { buildPreamble } from './strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from './run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from './repoRoot.mjs'
 import { normalizeSeed } from './object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from './object-provisioning/auditReportBuilder.mjs'
@@ -2287,7 +2287,7 @@ async function main() {
     process.exit(1)
   }
 
-  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit, handleWriteStandaloneUsage } = await import('./runStageSubCommands.mjs')
+  const { handleUpdateMeta, handleReconcile, handleMarkDispatched, handleCommitUnit, handleWriteStandaloneUsage } = await import('./unit-commit/runStageSubCommands.mjs')
 
   if (opts.stage === 'update-meta') { await handleUpdateMeta(opts); return }
   if (opts.stage === 'reconcile') { await handleReconcile(opts); return }
@@ -2329,7 +2329,7 @@ async function main() {
   // Skip for init (run dir does not yet exist) and reconcile (already runs it).
   if (opts.stage !== 'init' && opts.stage !== 'reconcile') {
     try {
-      const { reconcileFromDisk } = await import('./reconciler.mjs')
+      const { reconcileFromDisk } = await import('./unit-commit/reconciler.mjs')
       await reconcileFromDisk(opts.runDir)
       state = await loadState(opts.runDir, {
         runId: process.env.RUN_ID || 'unknown',

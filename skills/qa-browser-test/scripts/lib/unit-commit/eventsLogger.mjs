@@ -2,7 +2,7 @@
 // Reads/writes <runDir>/events.jsonl — one JSON object per line.
 import { readFile, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { buildStartEvent, buildEndEvent } from '../../../../lib/cost-tracker/index.mjs'
+import { buildStartEvent, buildEndEvent } from '../../../../../lib/cost-tracker/index.mjs'
 import { withCommitLock } from './commitLock.mjs'
 
 const EVENTS_FILE = 'events.jsonl'

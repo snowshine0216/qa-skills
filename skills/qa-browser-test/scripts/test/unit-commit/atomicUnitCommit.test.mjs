@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { commitUnit } from '../lib/atomicUnitCommit.mjs'
-import { readEvents } from '../lib/eventsLogger.mjs'
+import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
+import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 
 function makeRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'auc-'))

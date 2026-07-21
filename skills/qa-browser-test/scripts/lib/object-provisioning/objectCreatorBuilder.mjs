@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { buildPreamble } from '../strategyTestPreamble.mjs'
-import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unitContainer.mjs'
+import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../unitPromptBlocks.mjs'
 import { deriveSessionName } from '../sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../sessionBootstrap.mjs'

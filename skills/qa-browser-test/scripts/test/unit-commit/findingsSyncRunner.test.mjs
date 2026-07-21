@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runFindingsSync } from '../lib/findingsSyncRunner.mjs'
+import { runFindingsSync } from '../../lib/unit-commit/findingsSyncRunner.mjs'
 
 function makeFakeCli(dir, payload, exitCode = 0) {
   const cli = join(dir, 'fake-strategy-test-run')

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
 import { isUnitEligibleInRun } from '../lib/runStage.mjs'
-import { appendArtifactReadyEvent, readEvents } from '../lib/eventsLogger.mjs'
+import { appendArtifactReadyEvent, readEvents } from '../lib/unit-commit/eventsLogger.mjs'
 import { computeScratchFingerprint } from '../lib/coverage-contract/scratchLifecycle.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))

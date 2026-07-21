@@ -15,7 +15,7 @@
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../lib/json-io.mjs'
-import { appendStartEvent, appendEndEvent } from './eventsLogger.mjs'
+import { appendStartEvent, appendEndEvent } from './unit-commit/eventsLogger.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 
 export const STAGE_ORDER = [

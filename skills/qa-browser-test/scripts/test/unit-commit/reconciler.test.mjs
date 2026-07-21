@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeJson, readJson } from '../../../../lib/json-io.mjs'
-import { readEvents, appendObjectStartEvent } from '../lib/eventsLogger.mjs'
-import { reconcileFromDisk } from '../lib/reconciler.mjs'
+import { writeJson, readJson } from '../../../../../lib/json-io.mjs'
+import { readEvents, appendObjectStartEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+import { reconcileFromDisk } from '../../lib/unit-commit/reconciler.mjs'
 
 async function seedRun(runDir) {
   await writeJson(join(runDir, 'task.json'), {
@@ -252,7 +252,7 @@ describe('reconcileFromDisk', () => {
 })
 
 import { readFileSync } from 'node:fs'
-const MATRIX_FX = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+const MATRIX_FX = new URL('../fixtures/subObjectV1/matrix.json', import.meta.url).pathname
 
 describe('reconcileFromDisk — matrix per-page results', () => {
   it('marks page objects created from objects/<pageId>/result.json by id', async () => {

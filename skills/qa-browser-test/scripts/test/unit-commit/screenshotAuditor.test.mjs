@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeJson, readJson } from '../../../../lib/json-io.mjs'
-import { auditScreenshots } from '../lib/screenshotAuditor.mjs'
+import { writeJson, readJson } from '../../../../../lib/json-io.mjs'
+import { auditScreenshots } from '../../lib/unit-commit/screenshotAuditor.mjs'
 
 function makePng(path) {
   writeFileSync(path, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendStartEvent, appendEndEvent, appendEvent, readEvents } from '../lib/eventsLogger.mjs'
+import { appendStartEvent, appendEndEvent, appendEvent, readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 
 describe('eventsLogger', () => {
   let runDir
@@ -103,7 +103,7 @@ describe('eventsLogger — D3-pre id-keyed idempotency', () => {
 
 import {
   appendObjectStartEvent, appendObjectEndEvent, appendSpawnEvent,
-} from '../lib/eventsLogger.mjs'
+} from '../../lib/unit-commit/eventsLogger.mjs'
 
 describe('appendEvent locking', () => {
   let runDir
@@ -205,7 +205,7 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
 })
 
 // ── Task 7 — artifact_ready / checks_activated (coverage-contract v2 scheduler) ─────
-import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../lib/eventsLogger.mjs'
+import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 
 describe('appendArtifactReadyEvent — typed-dependency artifact readiness with a scratch fingerprint', () => {
   let runDir

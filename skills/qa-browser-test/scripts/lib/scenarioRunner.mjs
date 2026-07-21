@@ -12,7 +12,7 @@
 import { join } from 'node:path'
 import { buildPreamble } from './strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from './environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from './unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from './unit-commit/unitContainer.mjs'
 import {
   screenshotBlock, transientErrorsBlock, executionInstructionsBlock,
   findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock,

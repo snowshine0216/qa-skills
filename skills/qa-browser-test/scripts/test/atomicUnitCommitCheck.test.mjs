@@ -5,7 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { commitCheck, commitUnit } from '../lib/atomicUnitCommit.mjs'
+import { commitCheck, commitUnit } from '../lib/unit-commit/atomicUnitCommit.mjs'
 
 const EVIDENCE = { screenshots: ['scenarios/scenario-01--Library-Report--authoring/screenshots/001.png'], console: [], network: [] }
 const UNIT_ID = 'scenario-01--Library-Report--authoring'

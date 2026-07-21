@@ -252,7 +252,7 @@ async function main() {
   }
 
   try {
-    const { reconcileFromDisk } = await import('./reconciler.mjs')
+    const { reconcileFromDisk } = await import('./unit-commit/reconciler.mjs')
     await reconcileFromDisk(runDir)
   } catch (err) {
     if (/^LEGACY_LAYOUT/.test(err.message)) {

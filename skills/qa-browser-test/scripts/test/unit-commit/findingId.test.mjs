@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mintFindingId } from '../lib/findingId.mjs'
+import { mintFindingId } from '../../lib/unit-commit/findingId.mjs'
 
 describe('mintFindingId (pure)', () => {
   it('formats <unit_id>:<gen>:<seq>', () => {

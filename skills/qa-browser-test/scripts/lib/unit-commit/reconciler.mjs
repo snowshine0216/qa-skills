@@ -1,11 +1,11 @@
 import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
-import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from './object-provisioning/objectsManifest.mjs'
+import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
-import { isSubObjectV1 } from './test-plan/subObjectV1.mjs'
-import { resolveScenarioStatus } from './scenarioStatus.mjs'
+import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
+import { resolveScenarioStatus } from '../scenarioStatus.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, nowIso } from '../../../../lib/json-io.mjs'
+import { readJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendObjectStartEvent, appendScenarioStartEvent, appendSpawnEvent } from './eventsLogger.mjs'
 import { countFindings, writeFindingsBeforeCache } from './findingsTracker.mjs'
 import { objectContainerDir, scenarioContainerDir, unitScreenshotsDir } from './unitContainer.mjs'

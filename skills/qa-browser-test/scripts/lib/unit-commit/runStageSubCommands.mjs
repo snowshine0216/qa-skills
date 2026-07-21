@@ -2,7 +2,7 @@
 // Each handler receives the parsed opts object and calls process.exit() on error.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { readJson, writeJson } from '../../../../lib/json-io.mjs'
+import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
 import { assertSafeUnitName, unitMetaPath, scenarioContainerDir, objectContainerDir } from './unitContainer.mjs'
 
 // Pure: a dispatch generation is a positive integer. Returns { ok:true, value } or
@@ -151,9 +151,9 @@ export async function handleWriteStandaloneUsage(opts) {
     console.error('Usage: runStage.mjs write-standalone-usage <runDir> <fileId>')
     process.exit(1)
   }
-  const { estimateUnitUsage } = await import('./run-reporting/usageEstimator.mjs')
-  const { aggregateRunUsage } = await import('./run-reporting/runUsageAggregator.mjs')
-  const { writeJsonAtomic } = await import('../../../../lib/json-io.mjs')
+  const { estimateUnitUsage } = await import('../run-reporting/usageEstimator.mjs')
+  const { aggregateRunUsage } = await import('../run-reporting/runUsageAggregator.mjs')
+  const { writeJsonAtomic } = await import('../../../../../lib/json-io.mjs')
   const { join } = await import('node:path')
 
   const model = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7'

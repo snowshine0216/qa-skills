@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeTiming } from '../lib/normalizeTiming.mjs'
+import { normalizeTiming } from '../../lib/unit-commit/normalizeTiming.mjs'
 
 describe('normalizeTiming — pass-through cases', () => {
   it('returns values unchanged when both null', () => {
