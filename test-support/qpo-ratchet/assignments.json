@@ -56,6 +56,7 @@
     "skills/qa-plan-orchestrator/scripts/lib/spine/spineCoverageValidator.mjs": "batch-3",
     "skills/qa-plan-orchestrator/scripts/lib/spine/spineResolverInputs.mjs": "batch-3",
     "skills/qa-plan-orchestrator/scripts/lib/uxEvidence/refineUxGate.mjs": "batch-7",
+    "skills/qa-plan-orchestrator/scripts/lib/xfAudit/phase5bReconciliationWriter.mjs": "batch-8",
     "skills/qa-plan-orchestrator/scripts/lib/uxEvidence/uxAccessProbe.mjs": "batch-6",
     "skills/qa-plan-orchestrator/scripts/lib/workflowState/workflowState.mjs": "batch-4",
     "skills/qa-plan-orchestrator/scripts/lib/xfAudit/buildXfAuditorPrompt.mjs": "batch-5",
