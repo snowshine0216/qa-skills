@@ -1,0 +1,1746 @@
+{
+  "schema_version": 2,
+  "category": "dashboard",
+  "entries": [
+    {
+      "position": 0,
+      "object": {
+        "name": "QA-BCED4819-TestBench",
+        "object_type": "dashboard",
+        "object_id": "F94830E09849EAAD6C12D0B81F5FF118",
+        "folder_path": "Shared Reports/BCED-4819",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "freeform",
+          "group"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F94830E09849EAAD6C12D0B81F5FF118",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4819"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 3,
+      "object": {
+        "name": "QA-BCDA8653-MultiFormAttr-Dossier",
+        "object_type": "dashboard",
+        "object_id": "6B176BBF0547AB051A6C7AA0EDD1445D",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "multi-form"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B176BBF0547AB051A6C7AA0EDD1445D",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 4,
+      "object": {
+        "name": "QA-BCDA8653-ParameterSelector-Dossier",
+        "object_type": "dashboard",
+        "object_id": "CDFBDC046E47CA7E3B9C098AA2AD1159",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "parameter-selector"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CDFBDC046E47CA7E3B9C098AA2AD1159",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 6,
+      "object": {
+        "name": "QA-BCDA8653-SearchBox-LongList-Dossier",
+        "object_type": "dashboard",
+        "object_id": "6099933BFD4B5097952D6E84DCC392E3",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "search-box-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6099933BFD4B5097952D6E84DCC392E3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 7,
+      "object": {
+        "name": "QA-BCDA8653-SearchBox-NarrowContainer-Dossier",
+        "object_type": "dashboard",
+        "object_id": "F2D70FEFE7431BBCCF4C6E859B7B6A8B",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "search-box"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F2D70FEFE7431BBCCF4C6E859B7B6A8B",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 8,
+      "object": {
+        "name": "QA-BCDA8653-SearchBox-ShortList-Dossier",
+        "object_type": "dashboard",
+        "object_id": "72879DEE2640B089618321B059D3ECCB",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "search-box-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/72879DEE2640B089618321B059D3ECCB",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 9,
+      "object": {
+        "name": "airline dataset with filter",
+        "object_type": "dashboard",
+        "object_id": "68209DA7124BD7B94951FBB6D138BC51",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "cube"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/68209DA7124BD7B94951FBB6D138BC51",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 12,
+      "object": {
+        "name": "DSH_BasicFilter",
+        "object_type": "dashboard",
+        "object_id": "6B9FF4A8E84B611405E3409ACDA745AF",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "element-filter-selector"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B9FF4A8E84B611405E3409ACDA745AF",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 13,
+      "object": {
+        "name": "DSH_BasicGrid",
+        "object_type": "dashboard",
+        "object_id": "EF90205DE5424136187EF3826C241CB3",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/EF90205DE5424136187EF3826C241CB3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 14,
+      "object": {
+        "name": "DSH_FreeformOverlay",
+        "object_type": "dashboard",
+        "object_id": "B6D9ABB9E14D3D55463D78B7E5A534DC",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "freeform"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B6D9ABB9E14D3D55463D78B7E5A534DC",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 15,
+      "object": {
+        "name": "DSH_MultiDataset",
+        "object_type": "dashboard",
+        "object_id": "FC3A93520545E2037D2391BD907C997B",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt",
+          "multi-dataset"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FC3A93520545E2037D2391BD907C997B",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 16,
+      "object": {
+        "name": "DSH_MultiPage",
+        "object_type": "dashboard",
+        "object_id": "70B689CD0C49E9E231C7879C04A0B229",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/70B689CD0C49E9E231C7879C04A0B229",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 17,
+      "object": {
+        "name": "DSH_Prompted",
+        "object_type": "dashboard",
+        "object_id": "2FA910D53D4916C7512E939F2EE4FBB1",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/2FA910D53D4916C7512E939F2EE4FBB1",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 18,
+      "object": {
+        "name": "DSH_WithDerivedElement",
+        "object_type": "dashboard",
+        "object_id": "45B190B2E64CA44C83F2F890E0AA4EE3",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "derived-element"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/45B190B2E64CA44C83F2F890E0AA4EE3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 20,
+      "object": {
+        "name": "QA-AttrQual-Category-Import-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "57F01EE2084981EF25F0A8B9424FF2C8",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/57F01EE2084981EF25F0A8B9424FF2C8",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 27,
+      "object": {
+        "name": "QA-AttrQual-Subcategory-Import-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "B126BC8DC0431D09217539B7D0EDEB94",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B126BC8DC0431D09217539B7D0EDEB94",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 32,
+      "object": {
+        "name": "QA-ElemList-Prompt-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "26E1B3E4CD40158E3DAA69BC6D1A05D4",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "element-list-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/26E1B3E4CD40158E3DAA69BC6D1A05D4",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 36,
+      "object": {
+        "name": "QA-ExprConst-Prompt-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "963577256A49C0715F1924A8DFE9C3A7",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "expression-constant-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/963577256A49C0715F1924A8DFE9C3A7",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 39,
+      "object": {
+        "name": "QA-HierQual-Import-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "89C4B963414615343275039715CCB124",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "hierarchy-qualification-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/89C4B963414615343275039715CCB124",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 43,
+      "object": {
+        "name": "QA-MultiSection-Import-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "0FB63C1D104192C32E068B9F2E84609F",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "multi-attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0FB63C1D104192C32E068B9F2E84609F",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 57,
+      "object": {
+        "name": "Bxu-test-PDF mode",
+        "object_type": "dashboard",
+        "object_id": "D7FF6D9FA14DF55E960463B00664A4D0",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "pdf-mode"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D7FF6D9FA14DF55E960463B00664A4D0",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 59,
+      "object": {
+        "name": "CS0771848_Color_Tests2",
+        "object_type": "dashboard",
+        "object_id": "42B0D69D46F3ED6C650F73B4152EBBE9",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "derived-metrics",
+          "pie"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/42B0D69D46F3ED6C650F73B4152EBBE9",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 60,
+      "object": {
+        "name": "CT.Auto",
+        "object_type": "dashboard",
+        "object_id": "2F354E831A4D6B220D4BBC8B0F40E366",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "long-loading"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/2F354E831A4D6B220D4BBC8B0F40E366",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 61,
+      "object": {
+        "name": "CT.Auto Prompt",
+        "object_type": "dashboard",
+        "object_id": "FAF78677C4434ADD47862B8D08C54753",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "mulit-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FAF78677C4434ADD47862B8D08C54753",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 63,
+      "object": {
+        "name": "customfont - vizasfilter - verdana",
+        "object_type": "dashboard",
+        "object_id": "62F65A04754012DF1F9799BE3DBF6BC7",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "custom-font",
+          "view-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/62F65A04754012DF1F9799BE3DBF6BC7",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 64,
+      "object": {
+        "name": "CustomFont-Dashboard",
+        "object_type": "dashboard",
+        "object_id": "E948A938E84958B14797AB8F70705C70",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "custom-font"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E948A938E84958B14797AB8F70705C70",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 65,
+      "object": {
+        "name": "CustomFont-Dashboard-General",
+        "object_type": "dashboard",
+        "object_id": "179993E8194A75510539C0B375AC742D",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "custom-font"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/179993E8194A75510539C0B375AC742D",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 66,
+      "object": {
+        "name": "CustomFont-General",
+        "object_type": "dashboard",
+        "object_id": "CEBF7954274637FD93883DBE39D5E0BC",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "custom-font"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CEBF7954274637FD93883DBE39D5E0BC",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 67,
+      "object": {
+        "name": "custom-font-weilin",
+        "object_type": "dashboard",
+        "object_id": "BF8115B8F5420CE421006586CF74FD9B",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BF8115B8F5420CE421006586CF74FD9B",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 68,
+      "object": {
+        "name": "CustomFont-weilin-Grid-header-GM-header",
+        "object_type": "dashboard",
+        "object_id": "ECD1A3657548841FEDE42EB85CDCC71A",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "custom-font"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/ECD1A3657548841FEDE42EB85CDCC71A",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 69,
+      "object": {
+        "name": "dashboard, date",
+        "object_type": "dashboard",
+        "object_id": "B75F07AED94C1380D35CB9956A631549",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B75F07AED94C1380D35CB9956A631549",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "calendar"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 70,
+      "object": {
+        "name": "Dashboard, Global filter",
+        "object_type": "dashboard",
+        "object_id": "07632B4B7A4C4C57C2E3F8B741CDB6D3",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/07632B4B7A4C4C57C2E3F8B741CDB6D3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 76,
+      "object": {
+        "name": "New Dashboard",
+        "object_type": "dashboard",
+        "object_id": "9D02179CB1482274849A1AAA08328C89",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "empty-dashboard"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/9D02179CB1482274849A1AAA08328C89",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 77,
+      "object": {
+        "name": "New Dashboard with metric no use acl",
+        "object_type": "dashboard",
+        "object_id": "4550B72BB3434CAC05D055A1C0F9770B",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "acl"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4550B72BB3434CAC05D055A1C0F9770B",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 80,
+      "object": {
+        "name": "Retail Fashion Info Graphics",
+        "object_type": "dashboard",
+        "object_id": "316AAC7211EA8303102E0080EFA5E1BA",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "demo",
+          "multi-view-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/316AAC7211EA8303102E0080EFA5E1BA",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 82,
+      "object": {
+        "name": "Test-Bxu-ACL-Browse+Read+Execute",
+        "object_type": "dashboard",
+        "object_id": "261D8C30C24F7F3D4F14B9B01061B018",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "cube",
+          "acl"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/261D8C30C24F7F3D4F14B9B01061B018",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 83,
+      "object": {
+        "name": "Test-Bxu-ACL-Dasbhoard-No Browse",
+        "object_type": "dashboard",
+        "object_id": "F5A798E1144ED520F46DABBD5A5319F8",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "cube"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F5A798E1144ED520F46DABBD5A5319F8",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 84,
+      "object": {
+        "name": "Test-Bxu-ACL-Dasbhoard-No Ctl",
+        "object_type": "dashboard",
+        "object_id": "E9BFA6BED0447AF4300A43AC6329097E",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "acl"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E9BFA6BED0447AF4300A43AC6329097E",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 85,
+      "object": {
+        "name": "Test-Bxu-ACL-Dasbhoard-No Read",
+        "object_type": "dashboard",
+        "object_id": "A8A363F3504B453A0F1638B59E4AD4A0",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "acl"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/A8A363F3504B453A0F1638B59E4AD4A0",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 86,
+      "object": {
+        "name": "Test-Bxu-ACL-Dasbhoard-Read + use",
+        "object_type": "dashboard",
+        "object_id": "3613E230C04F72B9DA4ADD8BA202F68E",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "acl"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3613E230C04F72B9DA4ADD8BA202F68E",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 87,
+      "object": {
+        "name": "Test-Bxu-ACL-Full Control",
+        "object_type": "dashboard",
+        "object_id": "A06ADBBB8B40C2AA8B5380AE3C24C7A4",
+        "folder_path": "Shared Reports/02_Users/bxu/ACL",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/A06ADBBB8B40C2AA8B5380AE3C24C7A4",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 88,
+      "object": {
+        "name": "Dashboard Not in Library",
+        "object_type": "dashboard",
+        "object_id": "1B51B4703C443B623B917ABE244C0C8E",
+        "folder_path": "Shared Reports/02_Users/bxu/Dashboards",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1B51B4703C443B623B917ABE244C0C8E",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 89,
+      "object": {
+        "name": "Sales data Dashboard",
+        "object_type": "dashboard",
+        "object_id": "495EB82CC14DCB03FE2A619C06A78CBF",
+        "folder_path": "Shared Reports/02_Users/bxu/Dashboards",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "multi-page"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/495EB82CC14DCB03FE2A619C06A78CBF",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 90,
+      "object": {
+        "name": "TEC.PD",
+        "object_type": "dashboard",
+        "object_id": "4DF448B911E7212100000080AF91D5A0",
+        "folder_path": "Shared Reports/02_Users/bxu/Demo dashboards",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4DF448B911E7212100000080AF91D5A0",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          ""
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 92,
+      "object": {
+        "name": "Dashboard i18n - bxu",
+        "object_type": "dashboard",
+        "object_id": "EBB9EFE5D44DC761A2E5F89E25658732",
+        "folder_path": "Shared Reports/02_Users/bxu/history",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/EBB9EFE5D44DC761A2E5F89E25658732",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 95,
+      "object": {
+        "name": "Source dashboard with cube",
+        "object_type": "dashboard",
+        "object_id": "102CE03DF345572E0454B58A0C7D66C8",
+        "folder_path": "Shared Reports/02_Users/bxu/history",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/102CE03DF345572E0454B58A0C7D66C8",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 96,
+      "object": {
+        "name": "Source dashboard with report",
+        "object_type": "dashboard",
+        "object_id": "059ED1B04D44224B14EB07A9BD7996C3",
+        "folder_path": "Shared Reports/02_Users/bxu/history",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/059ED1B04D44224B14EB07A9BD7996C3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 97,
+      "object": {
+        "name": "Target",
+        "object_type": "dashboard",
+        "object_id": "7CED01B9F9452DEF7A0B6F9E40AA7CD6",
+        "folder_path": "Shared Reports/02_Users/bxu/history",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7CED01B9F9452DEF7A0B6F9E40AA7CD6",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 101,
+      "object": {
+        "name": "AllVizTest",
+        "object_type": "dashboard",
+        "object_id": "26A1DCAB854EF6EB1DF573BC5667AD82",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/26A1DCAB854EF6EB1DF573BC5667AD82",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 102,
+      "object": {
+        "name": "AllVizTest - weilin",
+        "object_type": "dashboard",
+        "object_id": "FCCB974F0F4BE6A0FE57F48CF8929249",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FCCB974F0F4BE6A0FE57F48CF8929249",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 103,
+      "object": {
+        "name": "AllVizTest_Tyin_ApplyImpact_AutoNarrative",
+        "object_type": "dashboard",
+        "object_id": "06EFAF8E5240C28755D17F9F0DECC205",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "xuyin",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/06EFAF8E5240C28755D17F9F0DECC205",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 106,
+      "object": {
+        "name": "byd_all_dossier",
+        "object_type": "dashboard",
+        "object_id": "4BD50BC83248BBFE0A356E884F430DA9",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4BD50BC83248BBFE0A356E884F430DA9",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 107,
+      "object": {
+        "name": "byd_all_dossier mguan",
+        "object_type": "dashboard",
+        "object_id": "0E8D3490D04EB6907F3013BE936883AD",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0E8D3490D04EB6907F3013BE936883AD",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 108,
+      "object": {
+        "name": "byd_all_no_viz_dossier",
+        "object_type": "dashboard",
+        "object_id": "D536FA3DE64BFA8EC0ADDBBF9E8F41C0",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D536FA3DE64BFA8EC0ADDBBF9E8F41C0",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 109,
+      "object": {
+        "name": "byd_ana",
+        "object_type": "dashboard",
+        "object_id": "0A7DD73C60474BFF077B9F8EEE9B1306",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0A7DD73C60474BFF077B9F8EEE9B1306",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 112,
+      "object": {
+        "name": "byd_balance_en_dossier",
+        "object_type": "dashboard",
+        "object_id": "BADE84404C452398348DF28146C85D3A",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BADE84404C452398348DF28146C85D3A",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 124,
+      "object": {
+        "name": "CustomVizFontTest",
+        "object_type": "dashboard",
+        "object_id": "236ACD2BEE48F9802A4276B10D4D8DCD",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/236ACD2BEE48F9802A4276B10D4D8DCD",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 125,
+      "object": {
+        "name": "CustomVizFontTest - DE324569",
+        "object_type": "dashboard",
+        "object_id": "B3E0C76F8148E93F010BB2BBC8D86EF9",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B3E0C76F8148E93F010BB2BBC8D86EF9",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 126,
+      "object": {
+        "name": "CustomVizFontTest - weilin",
+        "object_type": "dashboard",
+        "object_id": "0934ABFB074F03C5797CAD983D78279C",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0934ABFB074F03C5797CAD983D78279C",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 127,
+      "object": {
+        "name": "CustomVizFontTestArial",
+        "object_type": "dashboard",
+        "object_id": "3FEEE75B5D4C508A887E5FB80CED5699",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3FEEE75B5D4C508A887E5FB80CED5699",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 129,
+      "object": {
+        "name": "financial_dossier",
+        "object_type": "dashboard",
+        "object_id": "7046317763476195357F8D89E2FA9F27",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7046317763476195357F8D89E2FA9F27",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 130,
+      "object": {
+        "name": "fontesy",
+        "object_type": "dashboard",
+        "object_id": "FC687B7A084099BD0BF94086C693520B",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FC687B7A084099BD0BF94086C693520B",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 132,
+      "object": {
+        "name": "KPI-Test",
+        "object_type": "dashboard",
+        "object_id": "9004D4A6DB4C600930ABC09518FF9978",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/9004D4A6DB4C600930ABC09518FF9978",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 133,
+      "object": {
+        "name": "Long Long Long Long Long Long Long Name Name Name Name Name Test Test Test Test Test Test Test",
+        "object_type": "dashboard",
+        "object_id": "26FCA3B80E4148A440B847AD9643EB02",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/26FCA3B80E4148A440B847AD9643EB02",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 134,
+      "object": {
+        "name": "medi_ana",
+        "object_type": "dashboard",
+        "object_id": "3BC47D6E7149189B51810196723E0AF3",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3BC47D6E7149189B51810196723E0AF3",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 136,
+      "object": {
+        "name": "medi_dossier",
+        "object_type": "dashboard",
+        "object_id": "2A7D06B0B14E0EA9637FF6A387CFDD05",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/2A7D06B0B14E0EA9637FF6A387CFDD05",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 139,
+      "object": {
+        "name": "New Dashboard",
+        "object_type": "dashboard",
+        "object_id": "0AD2470F944A8D7B82A8B4A8C6981F04",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0AD2470F944A8D7B82A8B4A8C6981F04",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 140,
+      "object": {
+        "name": "newFont",
+        "object_type": "dashboard",
+        "object_id": "6CB3E781444401911FCA32B217AF65F8",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "xuyin",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6CB3E781444401911FCA32B217AF65F8",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 141,
+      "object": {
+        "name": "NewKPI",
+        "object_type": "dashboard",
+        "object_id": "BB314273694846E35D9BAE982DA33B82",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BB314273694846E35D9BAE982DA33B82",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 142,
+      "object": {
+        "name": "Prompted Dashboard With Mutliple Viz",
+        "object_type": "dashboard",
+        "object_id": "4763B3BA55404E264A79C386D461426E",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4763B3BA55404E264A79C386D461426E",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 145,
+      "object": {
+        "name": "runAsPDFTest",
+        "object_type": "dashboard",
+        "object_id": "7EEC767ACB46E0B8C4FA81B600ED37FE",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7EEC767ACB46E0B8C4FA81B600ED37FE",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 146,
+      "object": {
+        "name": "sales_data_dossier",
+        "object_type": "dashboard",
+        "object_id": "6A30CB87624713E2E3E8D7A21AB80291",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "Yin, Xue",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6A30CB87624713E2E3E8D7A21AB80291",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 147,
+      "object": {
+        "name": "sharedResourceTest",
+        "object_type": "dashboard",
+        "object_id": "623D7CB62841A7AF4F79CD975E82217D",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/623D7CB62841A7AF4F79CD975E82217D",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 154,
+      "object": {
+        "name": "ThemeTest_pchen",
+        "object_type": "dashboard",
+        "object_id": "998E98E56B465B58D04176956468E565",
+        "folder_path": "Shared Reports/02_Users/xuyin",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/998E98E56B465B58D04176956468E565",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 156,
+      "object": {
+        "name": "ABAInsight",
+        "object_type": "dashboard",
+        "object_id": "04BF4F439B47560F4CDE0DB74D8999CC",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "xuyin",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/04BF4F439B47560F4CDE0DB74D8999CC",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 157,
+      "object": {
+        "name": "Copy of Morris DDC Bin Map Dossier Case Support",
+        "object_type": "dashboard",
+        "object_id": "E2E9B712E9403EAC9022C9B48749D3CA",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E2E9B712E9403EAC9022C9B48749D3CA",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 158,
+      "object": {
+        "name": "customerDashboard",
+        "object_type": "dashboard",
+        "object_id": "9CF4C2572F472C52259E75B8069A174D",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/9CF4C2572F472C52259E75B8069A174D",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 159,
+      "object": {
+        "name": "hierachy-dashboard",
+        "object_type": "dashboard",
+        "object_id": "B1F2617D254F4859DA8D4BAA57EF4877",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B1F2617D254F4859DA8D4BAA57EF4877",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 160,
+      "object": {
+        "name": "hierachyOutlineDashboard",
+        "object_type": "dashboard",
+        "object_id": "F498EAFEED454060CD0F8091CA563D1A",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "outline"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F498EAFEED454060CD0F8091CA563D1A",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 161,
+      "object": {
+        "name": "mdxTestDashboard",
+        "object_type": "dashboard",
+        "object_id": "7C4E766CD4435EF1AEE7DF954FEACFCA",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "mdx"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7C4E766CD4435EF1AEE7DF954FEACFCA",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 162,
+      "object": {
+        "name": "mordenGridColumnSets",
+        "object_type": "dashboard",
+        "object_id": "5883ABC46940C1DDA52C40B04DA9B229",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "mordern-grid",
+          "column-sets"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/5883ABC46940C1DDA52C40B04DA9B229",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 163,
+      "object": {
+        "name": "Morris DDC Bin Map Dossier Case Support",
+        "object_type": "dashboard",
+        "object_id": "D1C25330644D7391C505E2874E7BB0F0",
+        "folder_path": "Shared Reports/02_Users/xuyin/dashboard",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D1C25330644D7391C505E2874E7BB0F0",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 165,
+      "object": {
+        "name": "createdFromSubsetReportWithFilterPrompt",
+        "object_type": "dashboard",
+        "object_id": "E2D00302C14A4E827E78B2AB25A65465",
+        "folder_path": "Shared Reports/02_Users/xuyin/prompt",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt",
+          "cube"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E2D00302C14A4E827E78B2AB25A65465",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 214,
+      "object": {
+        "name": "Dashboard-Dossier modern-grid viz",
+        "object_type": "dashboard",
+        "object_id": "MicroStrategy Tutorial/Public Objects/Reports/BCIN-8337 (folder oid 9D5155BC0149979B0016EBA980EDF859)",
+        "folder_path": "/Shared Reports/BCIN-8337/",
+        "owner": null,
+        "project": null,
+        "capabilities": [],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8337"
+        ],
+        "captured_at": "2026-07-16T15:56:22.122Z",
+        "last_seen_at": "2026-07-16T17:21:29.205Z",
+        "deep": true
+      }
+    }
+  ]
+}

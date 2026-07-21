@@ -1,0 +1,237 @@
+{
+  "schema_version": 2,
+  "category": "document",
+  "entries": [
+    {
+      "position": 5,
+      "object": {
+        "name": "QA-BCDA8653-RWD-SearchBox-Doc",
+        "object_type": "document",
+        "object_id": "202269C8C54958AD6B829B973C5B9DA1",
+        "folder_path": "Shared Reports/BCDA-8653",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "prompt",
+          "search-box-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/202269C8C54958AD6B829B973C5B9DA1",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-8653"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 11,
+      "object": {
+        "name": "DOC_BaseReport",
+        "object_type": "document",
+        "object_id": "FF5DF31F1B4A2AFA398563B296C22937",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "document"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FF5DF31F1B4A2AFA398563B296C22937",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCDA-9155"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 21,
+      "object": {
+        "name": "QA-AttrQual-Category-Import-Document",
+        "object_type": "document",
+        "object_id": "053072B877405DD6243B3894160C6C24",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/053072B877405DD6243B3894160C6C24",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 25,
+      "object": {
+        "name": "QA-AttrQual-Prompt-Document",
+        "object_type": "document",
+        "object_id": "2B06CCF1CD4559E87C51EAA4058A99CF",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/2B06CCF1CD4559E87C51EAA4058A99CF",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 28,
+      "object": {
+        "name": "QA-AttrQual-Subcategory-Import-Document",
+        "object_type": "document",
+        "object_id": "FC0AF112D34569260E8B7194DFC3CC16",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FC0AF112D34569260E8B7194DFC3CC16",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 33,
+      "object": {
+        "name": "QA-ElemList-Prompt-Document",
+        "object_type": "document",
+        "object_id": "864561C8C941EAEC0CABFB94F074A0DE",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "element-list-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/864561C8C941EAEC0CABFB94F074A0DE",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 37,
+      "object": {
+        "name": "QA-ExprConst-Prompt-Document",
+        "object_type": "document",
+        "object_id": "4B95237E9544558AA869698319906007",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "expression-constant-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4B95237E9544558AA869698319906007",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 40,
+      "object": {
+        "name": "QA-HierQual-Import-Document",
+        "object_type": "document",
+        "object_id": "819313C6B1458B648226CA870D14C712",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "hierarchy-qualification-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/819313C6B1458B648226CA870D14C712",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 44,
+      "object": {
+        "name": "QA-MultiSection-Import-Document",
+        "object_type": "document",
+        "object_id": "BB946C7C864BFC26EA6111BE698B1D96",
+        "folder_path": "Shared Reports/BCED-4945",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "multi-attribute-qualification-prompt",
+          "prompt-import"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BB946C7C864BFC26EA6111BE698B1D96",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCED-4945"
+        ],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 62,
+      "object": {
+        "name": "CT.Auto_Document",
+        "object_type": "document",
+        "object_id": "C4621E2E0F481DAF237A0CB60CF59F6E",
+        "folder_path": "Shared Reports/02_Users/bxu",
+        "owner": "_Wei Jiang",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C4621E2E0F481DAF237A0CB60CF59F6E",
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-06-22T11:02:39.566Z",
+        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "deep": true
+      }
+    }
+  ]
+}

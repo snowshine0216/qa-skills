@@ -1,16 +1,15 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveEnvId, resolveInventoryMatches } from '../lib/objectsManifestEmitter.mjs'
+import { initializeInventory } from '../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
 
-// A repo-root fixture with a committed environments/<env-id>/inventory.json, mirroring the
-// real store layout. resolveInventoryMatches must read it directly (no browser, no network).
-function makeRepoWithInventory(envId, objects) {
+// A repo-root fixture with a committed v2 shard store at environments/<env-id>/inventory/,
+// mirroring the real store layout. resolveInventoryMatches must read it directly (no browser, no network).
+async function makeRepoWithInventory(envId, objects) {
   const root = mkdtempSync(join(tmpdir(), 'objmanifest-env-'))
-  const dir = join(root, 'environments', envId)
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'inventory.json'), JSON.stringify({ env: { id: envId }, objects }, null, 2))
+  await initializeInventory(root, envId, { env: { id: envId }, scan_roots: [], last_scanned_at: null, objects })
   return root
 }
 
@@ -41,13 +40,13 @@ describe('resolveEnvId', () => {
 
 describe('resolveInventoryMatches — searches environments/<env-id> when an environment is given', () => {
   it('returns [] when no environment is given (degrades to fresh emit)', async () => {
-    root = makeRepoWithInventory('test-env', [obj({ name: 'Anything' })])
+    root = await makeRepoWithInventory('test-env', [obj({ name: 'Anything' })])
     const out = await resolveInventoryMatches({ featureId: 'BCED-9999', planText: '', env: {}, repoRoot: root })
     expect(out).toEqual([])
   })
 
   it('surfaces feature-tagged objects for the feature under test', async () => {
-    root = makeRepoWithInventory('test-env', [
+    root = await makeRepoWithInventory('test-env', [
       obj({ name: 'QA-BCED9999-Report', folder_path: 'Shared Reports/BCED-9999', feature_tags: ['BCED-9999'] }),
       obj({ name: 'Unrelated', folder_path: 'Shared Reports/Other', feature_tags: ['X-1'] }),
     ])
@@ -58,7 +57,7 @@ describe('resolveInventoryMatches — searches environments/<env-id> when an env
   })
 
   it('surfaces ANY reusable existing object matching the plan keywords, not only feature-tagged ones', async () => {
-    root = makeRepoWithInventory('test-env', [
+    root = await makeRepoWithInventory('test-env', [
       obj({ name: 'BXU-Blank Report', folder_path: 'Shared Reports/02_Users/bxu', feature_tags: [] }),
       obj({ name: 'Totally Unrelated Widget', folder_path: 'Shared Reports/Misc', feature_tags: [] }),
     ])

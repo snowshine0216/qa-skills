@@ -1,12 +1,13 @@
-// I/O orchestration for record / query / sync-run. Wires store + pure cores.
+// I/O orchestration for record / query / sync-run. Wires the locked repository + pure cores.
+// Locking, recovery and shard routing belong to the repository; nothing here locks directly.
 import { readFile, readdir } from 'node:fs/promises'
-import { join, dirname } from 'node:path'
-import { loadInventory, saveInventory, emptyInventory, inventoryPath } from './inventoryStore.mjs'
+import { join } from 'node:path'
+import { emptyInventory } from './inventoryStore.mjs'
+import { readInventory, updateInventory, rebuildInventory } from './inventoryRepository.mjs'
 import { mergeObjects } from './inventoryMerge.mjs'
 import { queryCore } from './queryCore.mjs'
 import { resultToInventoryObject } from './resultToInventory.mjs'
 import { featureTagsFromFolder } from './scanParser.mjs'
-import { withInventoryLock } from './inventoryLock.mjs'
 
 async function readJsonOr(path, fallback) {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch (e) {
@@ -28,18 +29,18 @@ export function withDerivedFeatureTags(object) {
 
 export async function recordVerb({ repoRoot, envId, object, scannedAt }) {
   const normalized = withDerivedFeatureTags(object)
-  const lockDir = dirname(inventoryPath(repoRoot, envId))
-  return withInventoryLock(lockDir, async () => {
-    const inv = await loadInventory(repoRoot, envId, emptyInventory({ id: envId }))
-    const merged = mergeObjects(inv, [normalized], { scannedAt })
-    await saveInventory(repoRoot, envId, merged)
-    return { written: true }
-  })
+  await updateInventory(repoRoot, envId, emptyInventory({ id: envId }), (inventory) => mergeObjects(inventory, [normalized], { scannedAt }))
+  return { written: true }
+}
+
+// Repair verb: regenerates metadata.json from the shards after a hand edit or a resolved
+// git conflict. See inventoryRebuild.mjs for why this cannot go through the normal path.
+export async function rebuildVerb({ repoRoot, envId }) {
+  return rebuildInventory(repoRoot, envId)
 }
 
 export async function queryVerb({ repoRoot, envId, filter }) {
-  const inv = await loadInventory(repoRoot, envId, emptyInventory({ id: envId }))
-  return queryCore(inv, filter)
+  return queryCore(await readInventory(repoRoot, envId, emptyInventory({ id: envId })), filter)
 }
 
 function contextIndex(manifest) {
@@ -54,25 +55,24 @@ function contextIndex(manifest) {
   }))
 }
 
-export async function syncRunVerb({ repoRoot, envId, runDir, scannedAt }) {
+// Read the whole run directory BEFORE taking the lock: this is slow, unbounded I/O and
+// must not run inside the repository transaction.
+async function readRunObjects({ runDir, scannedAt }) {
   const manifest = await readJsonOr(join(runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
   const ctxByName = contextIndex(manifest)
   const objectsDir = join(runDir, 'objects')
   const names = await readdir(objectsDir).catch((e) => { if (e.code === 'ENOENT') return []; throw e })
-  const built = []
-  for (const name of names) {
-    const result = await readJsonOr(join(objectsDir, name, 'result.json'), null)
-    if (!result) continue
+  const results = await Promise.all(names.map((name) => readJsonOr(join(objectsDir, name, 'result.json'), null)))
+  return results.filter(Boolean).map((result) => {
     const ctx = ctxByName.get(result.object_name) ?? { objectType: 'other', folderPath: null }
-    const obj = resultToInventoryObject(result, {
+    return resultToInventoryObject(result, {
       ...ctx, runId: result.run_id ?? null, objectId: result.location ?? null, capturedAt: scannedAt,
     })
-    if (obj) built.push(obj)
-  }
-  const lockDir = dirname(inventoryPath(repoRoot, envId))
-  await withInventoryLock(lockDir, async () => {
-    const inv = await loadInventory(repoRoot, envId, emptyInventory({ id: envId }))
-    await saveInventory(repoRoot, envId, mergeObjects(inv, built, { scannedAt }))
-  })
+  }).filter(Boolean)
+}
+
+export async function syncRunVerb({ repoRoot, envId, runDir, scannedAt }) {
+  const built = await readRunObjects({ runDir, scannedAt })
+  await updateInventory(repoRoot, envId, emptyInventory({ id: envId }), (inventory) => mergeObjects(inventory, built, { scannedAt }))
   return { added: built.length }
 }

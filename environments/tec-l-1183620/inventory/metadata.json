@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "env": {
+    "id": "tec-l-1183620",
+    "project": "MicroStrategy Tutorial"
+  },
+  "scan_roots": [
+    {
+      "path": "Shared Reports",
+      "folder_id": "D3C7D461F69C4610AA6BAA5EF51F4125",
+      "recursive": false
+    },
+    {
+      "path": "Shared Reports/BCDA-8653",
+      "folder_id": "C5CEB0340C449A82874A928F6D87751B",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCDA-9155",
+      "folder_id": "BAF832965C447F5F2E5924B37EF067FF",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCED-4819",
+      "folder_id": "25F9E0ABF8449695617D37A6ED13AFC2",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCED-4945",
+      "folder_id": "1145080755414299270C769E909601DE",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/BCIN-7624",
+      "folder_id": "9FCB7F44D54D7F2881302BB607E7E083",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/02_Users/bxu",
+      "folder_id": "BDD8B54E6C4EB92E09FDF9B53143C8A9",
+      "recursive": true
+    },
+    {
+      "path": "Shared Reports/02_Users/xuyin",
+      "folder_id": "0805717A4A4C224D9269C6B77C9D3436",
+      "recursive": true
+    }
+  ],
+  "last_scanned_at": "2026-07-17T05:09:18.696Z",
+  "shards": {
+    "report": {
+      "file": "report.json",
+      "count": 126,
+      "sha256": "2606f090e6bdad2dbde34c0e90bcd2af0a8a29f36663e00f3a28b31dd2b7b3c7"
+    },
+    "dashboard": {
+      "file": "dashboard.json",
+      "count": 84,
+      "sha256": "2316b2b67f6ab7ce6d83c5f4786dcab6661138d68f5fa1986fddc122089aa563"
+    },
+    "document": {
+      "file": "document.json",
+      "count": 10,
+      "sha256": "e2854dc88fde570256501f8082a5df499caec6c7656222c43dbe0dfa6126f8d7"
+    },
+    "user": {
+      "file": "user.json",
+      "count": 0,
+      "sha256": "a08818b7adcee7de2626b8212c9a40c0bbe3ad85d7dded44a88a8825492d5d5b"
+    },
+    "others": {
+      "file": "others.json",
+      "count": 33,
+      "sha256": "cf0393d43aa201bc4e13af2428882719c9f55347a4a12063c92c94117bad8dad"
+    }
+  },
+  "total_objects": 253
+}

@@ -76,3 +76,41 @@ describe('mergeObjects', () => {
     expect(JSON.stringify(incoming)).toBe(snapIn)
   })
 })
+
+// The write-boundary invariant: every entry path (record / sync-run / scan) funnels through
+// this one function before anything is staged, so it is the single choke point where the write
+// side can be made to agree with what rebuild already requires of a shard object
+// (inventoryRebuildInputs.mjs: a plain object with a string `name`). Without this, a nameless
+// object can be written by a sanctioned verb and only surface later as a hard rebuild failure.
+describe('mergeObjects — rejects an unusable object at the write boundary', () => {
+  const opts = { scannedAt: '2026-06-22T00:00:00Z' }
+
+  it('rejects an object with no name at all', () => {
+    const { name, ...noName } = scanned()
+    expect(() => mergeObjects(base(), [noName], opts))
+      .toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+  })
+
+  it('rejects an object whose name is not a string', () => {
+    expect(() => mergeObjects(base(), [scanned({ name: 42 })], opts))
+      .toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+  })
+
+  it('rejects an object with an empty-string name', () => {
+    expect(() => mergeObjects(base(), [scanned({ name: '' })], opts))
+      .toThrow(expect.objectContaining({ code: 'INVENTORY_OBJECT_INVALID' }))
+  })
+
+  it('still accepts a normal object with a usable name', () => {
+    const out = mergeObjects(base(), [scanned({ name: 'Fine' })], opts)
+    expect(out.objects).toHaveLength(1)
+    expect(out.objects[0].name).toBe('Fine')
+  })
+
+  it('rejects the whole batch atomically when one entry is unusable, leaving the input untouched', () => {
+    const inv = base([scanned({ name: 'Existing' })])
+    const snap = JSON.stringify(inv)
+    expect(() => mergeObjects(inv, [scanned({ name: 'Good' }), scanned({ name: '' })], opts)).toThrow()
+    expect(JSON.stringify(inv)).toBe(snap)
+  })
+})

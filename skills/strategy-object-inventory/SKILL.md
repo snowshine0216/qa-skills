@@ -1,13 +1,13 @@
 ---
 name: strategy-object-inventory
-description: Owns a committed, env-keyed inventory of reusable test objects at environments/<env-id>/inventory.json. CLI verbs scan (browser walk via strategy-test) / query (pure read API with deterministic token-overlap ranking) / record (idempotent upsert) / sync-run (backfill created objects from a qa-browser-test run). Consumers query it so QA reuses existing objects instead of re-creating them.
+description: Owns a committed, env-keyed inventory of reusable test objects at environments/<env-id>/inventory/. CLI verbs scan (browser walk via strategy-test) / query (pure read API with deterministic token-overlap ranking) / record (idempotent upsert) / sync-run (backfill created objects from a qa-browser-test run) / rebuild (regenerate metadata.json from the shards after a hand edit or merge conflict). Consumers query it so QA reuses existing objects instead of re-creating them.
 version: 0.1.0
 command: bash skills/strategy-object-inventory/scripts/run.sh
 ---
 
 # strategy-object-inventory
 
-Single owner/writer of `environments/<env-id>/inventory.json`. `env-id` = first host
+Single owner/writer of `environments/<env-id>/inventory/`. `env-id` = first host
 label of the env URL (e.g. `tec-l-1183620`), overridable with `--env-id`.
 
 ## Verbs
@@ -18,13 +18,47 @@ label of the env URL (e.g. `tec-l-1183620`), overridable with `--env-id`.
 | `query --env-id X [--keywords k] [--type t] [--feature f] [--limit n]` | Pure, fast read API (no browser). Prints a JSON array. Deterministic token-overlap ranking over `name + folder_path + capabilities + feature_tags` (camelCase names like `mdxReport` are split, so they match `mdx` too). Zero-overlap rows are dropped when `--keywords` tokenizes to at least one term; a keywords string with no tokens at all (e.g. pure punctuation) ranks nothing and leaves rows as-is. `--keywords` only ever ranks — it never narrows, even when a token names an object type, and `object_type` is not itself ranked (it is low-cardinality, so matching it would admit every object of that type). Pass `--type` to narrow: `--type report --keywords mdx`. |
 | `record --env-id X --json '<object>'` | Idempotent single-object upsert on merge key `(folder_path, name)`. |
 | `sync-run <runDir> [--env-id X]` | Backfill `created` objects from a finished qa-browser-test run's `objects/*/result.json`. Idempotent. |
+| `rebuild --env-id X` | Repair path: regenerate `metadata.json` (counts, digests, `total_objects`) from the five shard files. Use after a hand-edited shard, or after resolving the `metadata.json` git conflict that any two branches which both ran `record` will produce. Quarantines stray non-dot files out of `inventory/` rather than deleting them; dot-prefixed files placed inside `inventory/` are never quarantined and do **not** survive a rebuild, since promotion swaps the whole directory and only the six canonical files are regenerated. Fails loudly if the shards themselves are unparseable, violate the layout invariants, or carry an entry whose `object` is not a plain object with a string `name` (a rebuild-only check, since `others.json` accepts any type and rebuild is the only path that could stamp a valid digest over garbage) — it repairs metadata, it never invents data. If `metadata.json` is too corrupt to parse, `env` / `scan_roots` / `last_scanned_at` reset to the seed and the CLI says so; re-run `scan` to repopulate them. A leftover `.inventory-rollback` from an interrupted write is resolved first: a **valid** one blocks the rebuild (`INVENTORY_REBUILD_BLOCKED`) because it is the intact copy recovery restores — run any other verb to recover, then rebuild if still needed (if the active directory holds hand edits you meant `rebuild` to adopt, recovery will shelve them as `.inventory-invalid-active-*` and restore the rollback snapshot instead — nothing is lost, but re-apply the edits and rebuild again rather than assuming they were adopted); an **invalid** one is quarantined as `.inventory-invalid-rollback-*` and the rebuild proceeds. |
 
 ## Store
 
-Repo-root `environments/<env-id>/inventory.json` (committed, diffable). Merge key
-`(folder_path, name)` case-insensitive. v1 adds/updates only — never auto-deletes;
+Repo-root `environments/<env-id>/inventory/` (committed, diffable) — a v2 shard directory of
+exactly six files: `metadata.json` plus one shard per category (`report.json`, `dashboard.json`,
+`document.json`, `user.json`, `others.json`). Each shard holds `{ position, object }` entries;
+`position` is the object's index in the single aggregate order, so reassembly is exact and
+order-preserving regardless of how objects distribute across categories. `metadata.json` carries
+`schema_version`, `env`, `scan_roots`, `last_scanned_at`, `total_objects`, and a per-shard
+`{ file, count, sha256 }` digest that every read verifies.
+
+All production reads and writes go through the repository boundary
+(`scripts/lib/inventoryRepository.mjs`: `readInventory` / `updateInventory` /
+`initializeInventory` / `rebuildInventory`), which holds the per-environment lock and runs crash
+recovery before it reads — `rebuildInventory` excepted, since recovery throws on exactly the
+invalid state it repairs. Writes stage a full snapshot in a sibling directory and promote it by directory swap, so an
+interrupted write is recovered from `.inventory-rollback` on the next locked access. Never read or
+write the shard files directly. Browser capture runs **outside** the lock; only the final merge is
+locked.
+
+Every directory-existence check (the read fast path's environment-directory check, and every
+`classifyDirectory` call the nine-state recovery matrix depends on) treats only `ENOENT` and
+`ENOTDIR` as genuine absence — both mean "no directory could ever be here" and are read as
+`false`/`missing`. Any other `stat()` failure (`EACCES`, `EIO`, ...) is a real fault, not absence,
+and throws `INVENTORY_ACCESS_FAILED` naming the offending `path`; it is never silently downgraded
+to an empty seed or a `missing` classification.
+
+Merge key `(folder_path, name)` case-insensitive. Adds/updates only — never auto-deletes;
 `source:"created"` rows are never clobbered by a scan. `last_seen_at` is recorded so an
 opt-in `--prune` can come later.
+
+Every write path (`record`, `sync-run`, `scan`) requires a non-empty string `name` on each
+recorded object — enforced once, in `mergeObjects` (`inventoryMerge.mjs`), the common choke point
+all three funnel through. An object without one fails with `INVENTORY_OBJECT_INVALID` and the
+store is left unchanged, so a sanctioned verb can never write the one kind of entry `rebuild`
+already refuses to promote.
+
+The superseded v1 monolithic file is retained for audit only at
+`environments/tec-l-1183620/archive/inventory-v1-monolithic-2026-07-20.json`. No runtime code path
+reads it; there is no fallback to v1.
 
 ## Consumers
 
