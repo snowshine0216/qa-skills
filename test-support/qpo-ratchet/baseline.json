@@ -1,42 +1,11 @@
 {
   "oversizedModules": [
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "lines": 1018
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "lines": 2935
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase2_5.mjs",
-      "lines": 451
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs",
-      "lines": 338
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/uxEvidence/uxAccessProbe.mjs",
-      "lines": 252
     }
   ],
   "oversizedFunctions": [
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "name": "resolveRefineSpine",
-      "lines": 90
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "name": "runRefine",
-      "lines": 260
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/uxEvidence/refineUxGate.mjs",
-      "name": "runRefineUxGate",
-      "lines": 57
-    },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "name": "postValidatePhase4c",
@@ -103,27 +72,12 @@
       "lines": 87
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase2_5.mjs",
-      "name": "runPhase2_5",
-      "lines": 205
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs",
-      "name": "runPhase4_5",
-      "lines": 155
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase5bReconciliation.mjs",
       "name": "runPhase5bReconciliation",
       "lines": 95
     }
   ],
-  "cycles": [
-    [
-      "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs"
-    ]
-  ],
+  "cycles": [],
   "reverseDeps": [
     {
       "from": "skills/qa-plan-orchestrator/scripts/lib/capability/capabilityDraftReview.mjs",
@@ -134,11 +88,6 @@
       "from": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
       "to": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "kind": "dynamic"
-    },
-    {
-      "from": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "to": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "kind": "static"
     }
   ],
   "unresolvableDynamic": [],
