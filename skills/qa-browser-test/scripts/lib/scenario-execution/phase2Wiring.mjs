@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/phase2Wiring.mjs
+// skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs
 // Plan-D live-dispatch wiring helpers (pure; no I/O). They compose the Phase-2 signal
 // sources (lane preflight, capture capability, invariants.json) into the opts/commands
 // the live runExecution I/O layer applies at the scenario dispatch + end-of-run.

@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/executorProbes.mjs
+// skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs
 // Pure renderers for the Phase-1 C3 error-channel read loop and the simple C2 adversarial
 // probes injected into the Stage-6 executor prompt under a flag. No I/O. (§6.4 / §6.5.)
 

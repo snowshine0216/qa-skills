@@ -1,5 +1,5 @@
 // CLI entry point: dispatches to individual stage functions.
-// Usage: node scripts/lib/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--objects-to-create <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
+// Usage: node scripts/lib/pipeline/runStage.mjs <stage> <runDir> [--qa-plan <path>] [--objects-to-create <path>] [--scenario-timeout <min>] [--scenario-filter <ids>]
 //
 // Envs flow via `QA_BROWSER_ENVS_JSON` (written by envParserCli.mjs); this script does
 // not accept `--env-url` or `--user` directly (removed in the multi-env refactor).

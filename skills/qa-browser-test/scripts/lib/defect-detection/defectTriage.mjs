@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/defectTriage.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/defectTriage.mjs
 // Pure triage functions for product defects: dedup, filter, redact, adapt, gate.
 // No I/O. Called by githubIssuesStage.mjs (the I/O edge).
 

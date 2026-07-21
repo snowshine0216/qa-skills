@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/lanePreflight.mjs
+// skills/qa-browser-test/scripts/lib/browser-session/lanePreflight.mjs
 // Pure Stage-5.5 lane-preflight command builders + fallback decision. The orchestrator
 // (live-golden run) executes the commands; this module only builds them and decides the
 // outcome from observed confirmations. No I/O. (§6.1 / §8.)

@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/laneScheduler.mjs
+// skills/qa-browser-test/scripts/lib/browser-session/laneScheduler.mjs
 // Pure round-robin lane assignment + dispatch-task builder. The actual fan-out cap is
 // applied by skills/ci-batch-report/scripts/sliding-semaphore.mjs (runWithSlidingWindow)
 // at the I/O edge (runStage.mjs) — this module only builds the thunks. No I/O here.

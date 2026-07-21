@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/productDefectStore.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/productDefectStore.mjs
 // The single I/O edge for product defects: append-validated / read-all JSONL.
 import { appendFile, readFile, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'

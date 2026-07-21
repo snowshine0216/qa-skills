@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/invariantOracle.mjs
+// skills/qa-browser-test/scripts/lib/scenario-execution/invariantOracle.mjs
 // Pure: invariant oracle — operation-class derivation, binding, runtime gate.
 // No I/O. All functions are deterministic. (design §6.7 / §10 / §13)
 

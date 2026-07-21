@@ -18,8 +18,8 @@ describe('resolveRepoRoot', () => {
   it('returns the repo root relative to this file when env var is unset', () => {
     delete process.env.QA_STRATEGY_TEST_REPO_ROOT
     const result = resolveRepoRoot()
-    // scripts/test/ is 4 levels deep: test/ → scripts/ → qa-browser-test/ → skills/ → repo-root
-    // repoRoot.mjs is also 4 levels deep: lib/ → scripts/ → qa-browser-test/ → skills/ → repo-root
+    // this test is 5 levels deep: run-context/ → test/ → scripts/ → qa-browser-test/ → skills/ → repo-root
+    // repoRoot.mjs is also 5 levels deep: run-context/ → lib/ → scripts/ → qa-browser-test/ → skills/ → repo-root
     expect(result).toBe(resolve(MODULE_DIR, '../../../../..'))
   })
 

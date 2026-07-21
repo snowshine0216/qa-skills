@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/defectFingerprint.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs
 // Deterministic defect fingerprint + evidence redaction. Pure; no I/O.
 import { createHash } from 'node:crypto'
 import { signalKey } from './errorSignal.mjs'

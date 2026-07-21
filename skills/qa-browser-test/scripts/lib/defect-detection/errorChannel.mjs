@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/errorChannel.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/errorChannel.mjs
 // C3 detection logic: cross-channel dedup + expected-failure allowlist + intermittency.
 // Pure; no I/O.
 import { signalKey } from './errorSignal.mjs'

@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/errorSignal.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/errorSignal.mjs
 // The normalized error-signal shape consumed by the C3 detection logic.
 // A live capability adapter (Plan C) maps playwright-cli console/network output into this shape.
 //

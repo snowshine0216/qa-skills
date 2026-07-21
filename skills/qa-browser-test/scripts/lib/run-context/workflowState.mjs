@@ -10,7 +10,7 @@
 //       Per-scenario telemetry (wiki_articles, lessons_in, lessons_out, agent_name,
 //       fallback_used, etc.) lives in scenarios/<id>/meta.json (per-unit container).
 //       showStatus.mjs loads those files at display time to enrich the status table.
-//       See: skills/qa-browser-test/scripts/lib/showStatus.mjs
+//       See: skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs
 
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'

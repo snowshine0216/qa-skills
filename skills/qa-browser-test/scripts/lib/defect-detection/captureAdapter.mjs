@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/captureAdapter.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/captureAdapter.mjs
 // Pure live-capability adapter. Maps the structured playwright-cli page.on capture
 // ({ consoleEvents[], networkEvents[] }) into the ErrorSignal shape consumed by the
 // C3 detection logic (see errorSignal.mjs). No I/O.

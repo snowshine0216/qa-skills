@@ -1,4 +1,4 @@
-// skills/qa-browser-test/scripts/lib/productDefect.mjs
+// skills/qa-browser-test/scripts/lib/defect-detection/productDefect.mjs
 // Product-defect record schema + validator (spec §6.6). Pure; no I/O.
 
 export const SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low'])
