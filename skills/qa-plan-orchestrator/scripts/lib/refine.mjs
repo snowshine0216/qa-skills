@@ -4,70 +4,37 @@
 // -> dispatch/resume the qa-refine-diff agent -> apply under the §4 validators
 // + duplicate gate -> archive + write + re-export xmind + rewrite the manifest.
 // Hand-edits are NEVER reformatted — a broken indent halts (HALT_REFINE_PARSE).
-import { readFile, writeFile, rename, copyFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJson, fileExists } from '../../../../lib/json-io.mjs'
-import { loadState, saveState } from './workflowState/runStateIO.mjs'
-import { nowCompactTimestamp } from './workflowState/workflowStateDefaults.mjs'
-import { runSingleAgent, OrchestratorSpawnSignal } from './spawnAgents.mjs'
-import { validateDraftCoveragePreservation } from './coveragePreservation/coveragePreservationContract.mjs'
-import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
-import { validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
-import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
-import { resolveDecisionContext, buildCapabilityLifecycleFingerprint, capabilityStaleNotices } from './featureRouting/decisionContext.mjs'
-import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendingReviewNotice.mjs'
-import { runRefineUxGate } from './uxEvidence/refineUxGate.mjs'
-import { shouldClearFigmaPending, hasFigmaPendingMarker } from './uxEvidence/captureArrivalRecognizer.mjs'
+import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
-import { isRefineNoop } from './refine/refineNoopGate.mjs'
-import { prepareRefineCapabilityEvidence, withPendingReviewMirrored } from './refine/prepareRefineCapabilityEvidence.mjs'
-import { resolveRefineSpine, SPINE_RESOLUTION_FILENAME } from './refine/resolveRefineSpine.mjs'
-import { buildRefineSpineStaleMessage } from './refine/buildRefineSpineStaleMessage.mjs'
-import { validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refine/refineDispositions.mjs'
-import { applyRefine } from './refine/applyRefine.mjs'
-
-// Pure: drops `task.provisional` markers whose `kind` is in `kinds` (e.g. `figma-pending`
-// cleared once late Figma evidence has arrived — uxPreflight.stampProvisional owns the
-// marker shape `{ kind, created_at }`, this module only clears it).
-export function clearMatchingProvisional(task, kinds) {
-  const drop = new Set(kinds || [])
-  const kept = (Array.isArray(task.provisional) ? task.provisional : []).filter((m) => !drop.has(m.kind))
-  return { ...task, provisional: kept }
-}
+import { loadRefineRoundState } from './refine/loadRefineRoundState.mjs'
+import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.mjs'
+import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
+import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
 
 // ---------------------------------------------------------------------------
 // Task 5.5: `run.sh --refine` verb — runRefine edge fn + its pure helpers.
 // ---------------------------------------------------------------------------
 
-// Edge (I/O, injectable): the commit-phase op sequence for the refined plan (P0-1
-// adversarial-review fix). The PREVIOUS sequence was rename(finalPath -> archive) then
-// writeFile(finalPath, plan) — a kill between those two steps left qa_plan_final.md
-// ABSENT (renamed away, never rewritten), and the next invocation's readFile(finalPath)
-// at the top of runRefine threw an uncaught ENOENT with no self-heal. This sequence
-// instead makes finalPath NEVER absent at any prefix:
-//   1. write the new plan to a temp file in the SAME directory (finalPath untouched)
-//   2. COPY (never rename/delete) the current finalPath to the archive path — finalPath
-//      is still untouched; a copy leaves the original bytes in place at finalPath
-//   3. rename(tempPath -> finalPath) — the ONE step where finalPath's content actually
-//      transitions old -> new, and POSIX rename(2) is atomic within one filesystem
-//      (same durability argument as lib/json-io.mjs's writeFileAtomic)
-// A kill after step 1 or step 2 leaves finalPath holding the OLD (still-valid) plan.
-// A kill after step 3 leaves finalPath holding the NEW (still-valid) plan. There is no
-// window where finalPath is missing. fsOps is injectable (defaults unused here — the
-// caller always passes real fs/promises fns) purely so tests can record call order and
-// simulate a kill after any step without needing to send a real SIGKILL mid-write.
-export async function commitRefinedPlan({ finalPath, archivePath, tempPath, plan, fsOps }) {
-  const { writeFile: writeFileOp, copyFile: copyFileOp, rename: renameOp } = fsOps
-  await writeFileOp(tempPath, plan, 'utf8')
-  await copyFileOp(finalPath, archivePath)
-  await renameOp(tempPath, finalPath)
+// Pure-ish: prints a phase halt descriptor's text (stdout, matching both the UX-gate
+// exit-3 and the decisionContext exit-5 halts' original behavior) and exits. Keeping
+// this the ONE call site for both means every process.exit in --refine stays
+// physically in this file — extracted leaves return `{ halt, haltText, exitCode }`
+// descriptors, never exit themselves.
+function haltRound({ haltText, exitCode }) {
+  console.log(haltText)
+  process.exit(exitCode)
 }
 
-// Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over the pure
-// helpers above; process.exit(4) on the parse-lint halt is literal per the task brief
-// (this is the one intentional exit-in-the-middle — the halt is a terminal, unresumable-
-// without-a-hand-edit state, not a thrown error the caller composes further).
+// Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over four
+// extracted phases (batch-7 step 8) — loadRefineRoundState (step 0.5 UX gate),
+// resolveRefineRoundDecision (decision + capability evidence + no-op check),
+// assembleRefinedPlan (spine refresh + dispositions + apply + validate), and
+// commitRefinedRound (the write/archive transaction). process.exit(4) below is
+// the one intentional exit-in-the-middle for the parse-lint halt (a terminal,
+// unresumable-without-a-hand-edit state); haltRound above covers exits 3 and 5.
 export async function runRefine(featureId, runDir) {
   const finalPath = join(runDir, 'qa_plan_final.md')
   const baseline = await readFile(finalPath, 'utf8')
@@ -79,260 +46,38 @@ export async function runRefine(featureId, runDir) {
     return
   }
 
-  // Dynamic import deliberately: this file is the other surviving member of the
-  // two-module cycle {refine.mjs, runPhase.mjs} (batch 6 collapsed every other
-  // member; see docs/2026-07-19-qa-plan-orchestrator-module-decomposition/). A
-  // static top-level import of runPhase.mjs's buildRefineEvidenceManifest here
-  // would recreate that cycle. Mirrors this codebase's own established idiom
-  // for lazy cross-module reuse (runPhase.mjs itself dynamic-imports
-  // finalPlanHeader.mjs/objectsManifestEmitter.mjs/etc.).
+  // Dynamic import deliberately (avoids recreating the {refine.mjs, runPhase.mjs}
+  // cycle batch 6 collapsed) — resolved ONCE, here, threaded down as plain
+  // parameters; no extracted leaf performs this import itself.
   const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = await import('./runPhase.mjs')
-
   const manifestPath = join(runDir, 'refine_evidence_manifest.json')
-  const prevManifest = (await readJson(manifestPath, null)) || { hashes: {} }
-  const currManifest = await buildRefineEvidenceManifest(runDir)
 
-  // Loaded once, reused by the UX-evidence gate below, the spine-resolve prompt, and the
-  // provisional-marker clear in the commit phase (task.json does not change in between).
-  // Moved ABOVE the no-op gate (ADR-0016 / AC-1): the step-0.5 UX gate needs task.provisional
-  // + seed_figma_url and MUST run before the no-op gate so a marker+unreachable case halts
-  // even on a no-op evidence set. loadState is a pure snapshot read (defaults a missing
-  // run.json) — the move is side-effect-free.
-  const state = await loadState(featureId, runDir)
+  // Step 0.5 (ADR-0016): the UX-evidence gate, strictly after parse-lint (exit 4),
+  // strictly before the evidence-hash no-op gate.
+  const roundState = await loadRefineRoundState({ featureId, runDir, manifestPath, buildRefineEvidenceManifest })
+  if (roundState.halt) { haltRound(roundState); return }
+  const { state, prevManifest, captureArrived } = roundState
 
-  // Step 0.5 (ADR-0016): UX-evidence gate — strictly after parse-lint (exit 4), strictly
-  // before the evidence-hash no-op gate. A pure capture-arrival recognizer satisfies the
-  // gate when real Figma evidence has landed; otherwise it reuses the phase-0.5 practice
-  // (probeUxAccess + decidePreflight + FQPO_ALLOW_PROVISIONAL_UX). 'halt' exits 3 with
-  // nothing modified and the marker retained; 'proceed' carries captureArrived to the clear.
-  // A pass-path re-dispatch throws OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST).
-  const gate = await runRefineUxGate({
-    featureId, runDir, task: state.task, run: state.run, prevManifest, currManifest,
+  // Decision + capability evidence + no-op check (revision 25: BOTH resolve before the
+  // no-op return, so an undecided plan is always asked and a promotion/demotion/article
+  // edit is never swallowed as "no evidence changed").
+  const decision = await resolveRefineRoundDecision({ featureId, runDir, state, prevManifest, buildRefineEvidenceManifest })
+  if (decision.halt) { haltRound(decision); return }
+  if (decision.noop) return
+  const { decisionContext, pendingReview, lifecycleHashes } = decision
+
+  // Spine refresh + dispositions dispatch/validate + apply + §4 preservation checks +
+  // duplicate-candidate hints (spec §5 steps 2-4). Throws propagate unmodified.
+  const { plan, auditSidecar, dispositionsPath } = await assembleRefinedPlan({
+    featureId, runDir, finalPath, baseline, decisionContext,
   })
-  if (gate.action === 'halt') {
-    console.log(gate.haltText)
-    process.exit(3)
-    return
-  }
-  const captureArrived = gate.captureArrived
 
-  // Re-read the manifest from disk (review Finding 1 / AC-5): the gate's pass branch may
-  // have performed a SYNCHRONOUS in-process capture (reachable under any non-orchestrator
-  // SPAWN_BRIDGE — e.g. `claude`/`codex`/`stub` — where the recapture dispatch resolves
-  // and writes a fresh, sentinel-free context/figma_metadata_<KEY>.md before returning,
-  // rather than throwing OrchestratorSpawnSignal). The `currManifest` snapshot taken above
-  // was built BEFORE the gate ran and cannot see that write. Reusing it here would make
-  // the no-op check below see the OLD hash set, wrongly report REFINE_NOOP, and return
-  // before the marker-clear code — leaving figma-pending in place on the exact round
-  // Figma evidence arrived. Recomputing fresh means the write is always counted.
-  // Revision 25 — the decision + capability lifecycle resolve BEFORE the no-op
-  // return. Two failure shapes hid behind the old ordering: (1) an undecided
-  // legacy plan could no-op forever without ever being asked, and (2) a draft
-  // promotion/demotion or an article edit changes nothing in the context/ hash
-  // set, so REFINE_NOOP would silently swallow a real trust-state change.
-  // Direct refine accepts the same declaration channel as the phase pipeline
-  // (--refine <KEY> --feature-type "…" / FQPO_FEATURE_TYPE), and may self-heal
-  // from a complete task answer for plans finalized before phase 2.5 persisted.
-  let decisionContext = await resolveDecisionContext({
-    featureId, task: state.task, env: process.env, allowTaskSelfHeal: true,
+  // Commit phase (spec §5 steps 5-6): from here on we write.
+  await commitRefinedRound({
+    runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
+    captureArrived, pendingReview, lifecycleHashes, manifestPath,
+    buildRefineEvidenceManifest, writeXmindmarkCompanion,
   })
-  if (!decisionContext.ok) {
-    console.log(decisionContext.haltText)
-    process.exit(5)
-    return
-  }
-  for (const notice of capabilityStaleNotices({ featureId, decision: decisionContext.decision, mapEntry: decisionContext.mapEntry })) {
-    console.warn(`[refine] ${notice}`)
-  }
-  // Item 5.3/5.4: prepare (and, on first entry, dispatch) remote capability
-  // evidence BEFORE the lifecycle fingerprint is computed, so a fresh
-  // draft-adoption/association is visible to the no-op compare exactly like a
-  // promotion/demotion/article edit already is (revision 14/25 — never a
-  // stale pre-fetch decisionContext feeding the rest of this round). The
-  // capability-fetch lane itself is ON by default here too (same policy as
-  // the fresh phase-2.5 leg) — see lib/refine/prepareRefineCapabilityEvidence.mjs,
-  // the extraction's new physical home for the default-on lane-gate comment
-  // (batch-7).
-  // Item 5.5: `currentPendingReview` is this round's PRE-existing task.json
-  // marker — the "stay stale" degrade path returns it unchanged rather than
-  // fabricating or wrongly clearing it.
-  decisionContext = await prepareRefineCapabilityEvidence({
-    decisionContext, runDir, featureId, env: process.env,
-    currentPendingReview: state.task.capability_draft_pending_review ?? null,
-  })
-  const pendingReview = decisionContext.pendingReview ?? null
-  // The lifecycle fingerprint rides in the SAME hash set the no-op compares, so
-  // a promotion/demotion/article edit is an evidence change like any other.
-  const lifecycleHashes = { 'capability:lifecycle': await buildCapabilityLifecycleFingerprint({ decisionContext }) }
-  const postGateManifest = await buildRefineEvidenceManifest(runDir, lifecycleHashes)
-
-  if (isRefineNoop(prevManifest, postGateManifest)) {
-    console.log(`REFINE_NOOP: evidence hash set unchanged since the last refine/finalization for ${featureId}; baseline untouched`)
-    return
-  }
-
-  // Task 5.5b (spec §5 step 2): rerun the spine resolver on new evidence only, before
-  // the diff-agent leg — resolveRefineSpine dispatches under runPhase2_5.mjs's own
-  // machinery and, on success, overwrites coverage_spine.json in place so the
-  // qa-refine-diff prompt below (spinePath) reads the refreshed content. A spine
-  // failure (no prior spine to refresh, or a degraded/invalid resolver output on
-  // resume) never blocks --refine — it only keeps this stale-spine warning visible.
-  const spineResolution = await resolveRefineSpine(featureId, runDir, decisionContext)
-  if (!spineResolution.refreshed) {
-    console.log(buildRefineSpineStaleMessage(spineResolution.status, spineResolution.spineMalformed))
-  }
-
-  const dispositionsPath = join(runDir, 'refine_dispositions.json')
-  let dispositions = await loadExistingDispositionsOrThrow(dispositionsPath)
-  if (!dispositions) {
-    const prompt = buildRefineDiffPrompt({
-      featureId,
-      finalPath,
-      contextDir: join(runDir, 'context'),
-      spinePath: join(runDir, 'coverage_spine.json'),
-      dispositionsPath,
-      spineStatus: spineResolution.status,
-    })
-    await runSingleAgent(`refine-${featureId}`, prompt, dispositionsPath, { phaseId: 'refine', agentName: 'qa-refine-diff' })
-    // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (caught by
-    // the main guard below, relayed as SPAWN_MANIFEST); control returns here only
-    // after --resume, once the agent has written dispositionsPath.
-    dispositions = await loadExistingDispositionsOrThrow(dispositionsPath)
-  }
-
-  const shapeCheck = validateRefineDispositionsShape(dispositions)
-  if (!shapeCheck.ok) {
-    throw new Error(`REFINE_DISPOSITIONS_INVALID: ${shapeCheck.errors.join('; ')}\nExpected at ${dispositionsPath}; feature ${featureId}; re-run with --resume after the diff agent produces a corrected file.`)
-  }
-
-  // applyRefine throws REFINE_APPLY_{NO_MATCH,AMBIGUOUS_TITLE,UNKNOWN_DISPOSITION}
-  // (binding handoff item 2) — propagates to the main guard below, visible + non-zero,
-  // baseline untouched (nothing has been written to disk yet at this point).
-  const { plan, auditSidecar } = applyRefine({ baseline, dispositions })
-
-  const preservation = validateDraftCoveragePreservation(baseline, plan, { auditSidecar })
-  if (!preservation.ok) {
-    throw new Error(`REFINE_VALIDATION_FAILED: ${preservation.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
-  }
-  // Spec §4 pairs validateDraftCoveragePreservation with validateJourneySynthesisTablePreservation
-  // (both accept the auditSidecar since Task 3.2 — same pairing postValidatePhase5a/5b/6 run).
-  // editScenarioBlocks never touches the "## Journey Synthesis Table" section text itself, so a
-  // merge-into/supersede on a scenario a journey chain references verbatim would otherwise leave
-  // a stale chain reference on disk with nothing to catch it.
-  const journeyPreservation = validateJourneySynthesisTablePreservation(baseline, plan, { auditSidecar })
-  if (!journeyPreservation.ok) {
-    throw new Error(`REFINE_VALIDATION_FAILED: ${journeyPreservation.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
-  }
-  // Duplicate gate (spec §5 step 4): hints only, per duplicateGate.mjs's own
-  // documented contract (a mechanical pre-pass the qa-reviewer rubric resolves
-  // elsewhere) — reported, never blocking, since --refine has no reviewer round.
-  const dupCandidates = findDuplicateCandidates(parseDraftScenarioEntries(plan))
-  if (dupCandidates.length > 0) {
-    console.log(`REFINE_DUPLICATE_CANDIDATES: ${dupCandidates.map((p) => `"${p.a}" ~ "${p.b}" (${p.ratio.toFixed(2)})`).join('; ')} — hints only, review before the next refine`)
-  }
-
-  // Commit phase: from here on we write. `ts` is computed once at this I/O edge and
-  // reused for every archive this round (plan, dispositions, xmindmark/xmind).
-  const ts = nowCompactTimestamp()
-
-  // Clear-on-arrival contract (ADR-0016 / G4): the figma-pending marker is cleared ONLY
-  // when it is present AND capture arrival was observed by the step-0.5 gate (recognizer
-  // or a successful pass-path re-dispatch). An operator supplement alone passes the no-op
-  // gate while Figma is still unreachable, so an unconditional clear would drop the
-  // PROVISIONAL banner with no evidence behind it. Every clear routes through
-  // shouldClearFigmaPending, making G4 structural rather than a comment.
-  const willClearFigmaPending = shouldClearFigmaPending({ markerPresent: hasFigmaPendingMarker(state.task), captureArrived })
-  const taskWithMarker = state.task
-  const taskAfterClear = willClearFigmaPending ? clearMatchingProvisional(state.task, ['figma-pending']) : state.task
-
-  // Follow-up (project_oracle_recall_refine_gate_autodev §8): the PROVISIONAL banner and
-  // the suppressed UX / Figma row are both pure functions of the figma-pending marker in
-  // buildFinalPlanHeader (finalPlanHeader.mjs) — clearing the marker above without
-  // re-rendering the already-committed header would leave qa_plan_final.md contradicting
-  // the marker state (stale banner, missing row). Re-render BEFORE commitRefinedPlan
-  // writes `plan` to disk, using the SAME jiraBaseUrl/jiraIssueArtifactBody inputs
-  // runPhase7 used to build the original header, so the reconstructed old header matches
-  // it as an exact prefix. reRenderClearedFigmaHeader no-ops (replaced:false) when it
-  // doesn't match (e.g. an operator hand-edited the header) rather than corrupting it.
-  // Dynamic import mirrors this module's established idiom for lazy cross-module reuse
-  // (see the buildRefineEvidenceManifest import above).
-  let plannedCommit = plan
-  if (willClearFigmaPending) {
-    const { reRenderClearedFigmaHeader } = await import('./final/finalPlanHeader.mjs')
-    const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
-    const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
-      ? await readFile(jiraIssueArtifactPath, 'utf8')
-      : ''
-    const rerendered = reRenderClearedFigmaHeader({
-      plan: plannedCommit,
-      featureId,
-      taskWithMarker,
-      taskCleared: taskAfterClear,
-      run: state.run,
-      jiraBaseUrl: process.env.JIRA_BASE_URL,
-      jiraIssueArtifactBody,
-    })
-    plannedCommit = rerendered.plan
-  }
-
-  // Item 5.5: re-derive the pending-review notice deterministically on the
-  // commit-bound text — this is a persisted-plan write boundary like every
-  // phase post-validator, so a hand-edit or the diff-agent's own output
-  // dropping the row must never silently ship a plan missing it.
-  plannedCommit = applyCapabilityPendingReviewNotice(plannedCommit, pendingReview, featureId)
-
-  // P0-1: commitRefinedPlan (write-temp -> copy-archive -> atomic-rename) replaces the
-  // old rename-then-writeFile sequence — finalPath is never absent at any prefix (see
-  // the helper's doc comment above). dispositionsPath is archived AFTER the plan commit
-  // (not before, as it was originally): archiving it first and then dying before the
-  // plan write used to compound the ENOENT window with an already-consumed dispositions
-  // file on retry; now a kill in that same gap just leaves dispositionsPath still present
-  // for the next invocation to re-consume (loudly fails REFINE_APPLY_NO_MATCH against the
-  // already-updated baseline rather than silently losing qa_plan_final.md).
-  await commitRefinedPlan({
-    finalPath,
-    archivePath: join(runDir, `qa_plan_final_pre-refine_${ts}.md`),
-    tempPath: join(runDir, `qa_plan_final_${ts}.tmp`),
-    plan: plannedCommit,
-    fsOps: { writeFile, copyFile, rename },
-  })
-  // Archive (never delete) the resolved dispositions alongside the pre-refine plan —
-  // otherwise the NEXT refine's loadExistingDispositionsOrThrow would find this
-  // already-applied file and skip dispatching on genuinely new evidence.
-  await rename(dispositionsPath, join(runDir, `refine_dispositions_pre-refine_${ts}.json`))
-
-  // Archive (never delete) a completed spine-resolution output too, for the same
-  // reason as dispositions above — otherwise the NEXT round's resolveRefineSpine
-  // would find it still present and skip re-dispatching against ITS new evidence.
-  // Deferred to the commit phase (not resolveRefineSpine itself) so a downstream
-  // failure earlier in this round (e.g. REFINE_DISPOSITIONS_INVALID) leaves it in
-  // place for a retry to re-consume rather than re-dispatching the agent.
-  const spineResolutionPath = join(runDir, SPINE_RESOLUTION_FILENAME)
-  if (await fileExists(spineResolutionPath)) {
-    await rename(spineResolutionPath, join(runDir, `refine_spine_resolution_pre-refine_${ts}.json`))
-  }
-
-  // Item 5.5: mirror the SAME pendingReview onto task.json that just rode
-  // through resolveRefineSpine -> finalizeSpineContract onto the spine, and
-  // into the committed plan text above — one value, three surfaces.
-  state.task = withPendingReviewMirrored(taskAfterClear, pendingReview)
-  await saveState(state)
-
-  const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
-  const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
-  await writeXmindmarkCompanion(xmindmarkPath, finalPath, finalizationRecordPath, ts, runDir)
-
-  // Recomputed fresh (not the `currManifest` snapshot taken before the spine-resolve
-  // leg above) — resolveRefineSpine may have overwritten coverage_spine.json in
-  // place, and buildRefineEvidenceManifest hashes that file too. Persisting the
-  // stale pre-resolve snapshot would record a hash mismatching what is actually on
-  // disk, making the NEXT refine round see a false "new evidence" on the spine alone.
-  // The lifecycle key is re-stamped here (same hash set as the no-op compare
-  // above), so the NEXT refine can recognize an unchanged lifecycle instead of
-  // treating the missing key as a change.
-  await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir, lifecycleHashes))
-
-  console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
 }
 
 if (isMainModule(import.meta.url)) {

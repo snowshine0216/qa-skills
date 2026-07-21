@@ -31,18 +31,25 @@ const LIB = join(repoRoot(), 'skills', 'qa-plan-orchestrator', 'scripts', 'lib')
 const SOURCES = {
   'ensureCapabilityEvidence.mjs': readFileSync(join(LIB, 'capability', 'ensureCapabilityEvidence.mjs'), 'utf8'),
   'runPhase2_5.mjs': readFileSync(join(LIB, 'runPhase2_5.mjs'), 'utf8'),
-  'refine.mjs': readFileSync(join(LIB, 'refine.mjs'), 'utf8'),
   // batch-6 moved the capability-fetch default-on policy comment out of
   // runPhase2_5.mjs and into this leaf (prepareCapabilityEvidence.mjs:78-83) —
   // it must stay named here or this guard stops watching the site it exists
   // to police (mutation-proved: see fragile-guards.md).
   'prepareCapabilityEvidence.mjs': readFileSync(join(LIB, 'capability', 'prepareCapabilityEvidence.mjs'), 'utf8'),
-  // batch-7 moved the SAME class of comment out of refine.mjs's
+  // batch-7 step 4 moved the SAME class of comment out of refine.mjs's
   // prepareRefineCapabilityEvidence and into this leaf (the refine-leg twin
-  // of prepareCapabilityEvidence.mjs above) — it must stay named here for the
-  // same reason (mutation-proved: see fragile-guards.md, "Recommendation for
-  // batch 7").
+  // of prepareCapabilityEvidence.mjs above). batch-7 step 8 then moved the
+  // CALL SITE itself one level deeper, out of refine.mjs entirely and into
+  // resolveRefineRoundDecision.mjs (below) — refine.mjs no longer names or
+  // calls anything capability-fetch-related at all, so it is intentionally
+  // NOT in this map any more (a decoy entry with no real site behind it would
+  // be exactly the vacuous-guard failure mode this file exists to prevent).
+  // Mutation-proved: see fragile-guards.md.
   'refine/prepareRefineCapabilityEvidence.mjs': readFileSync(join(LIB, 'refine', 'prepareRefineCapabilityEvidence.mjs'), 'utf8'),
+  // batch-7 step 8: the runRefine call site that used to live directly in
+  // refine.mjs now lives here, one level of delegation deeper
+  // (runRefine -> resolveRefineRoundDecision -> prepareRefineCapabilityEvidence).
+  'refine/resolveRefineRoundDecision.mjs': readFileSync(join(LIB, 'refine', 'resolveRefineRoundDecision.mjs'), 'utf8'),
 }
 
 // A comment line that describes the lane in the PRESENT TENSE. A line that

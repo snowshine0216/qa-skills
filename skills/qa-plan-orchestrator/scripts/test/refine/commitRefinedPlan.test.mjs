@@ -14,7 +14,7 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'no
 import { writeFile, copyFile, rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { commitRefinedPlan } from '../lib/refine.mjs'
+import { commitRefinedPlan } from '../../lib/refine/commitRefinedPlan.mjs'
 
 function makeRunDir() {
   return mkdtempSync(join(tmpdir(), 'qpo-refine-commit-'))
