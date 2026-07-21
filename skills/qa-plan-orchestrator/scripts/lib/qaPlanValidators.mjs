@@ -22,7 +22,6 @@ import {
 } from './qaPlanBulletGrammar.mjs';
 import {
   parseDisposition,
-  normalizeStatusKeyword,
 } from './qaPlanTextMatching.mjs';
 import {
   parseDraftScenarioEntries,
@@ -55,13 +54,13 @@ import { validatePriorKnowledgeApplied } from './priorKnowledgeConsumptionContra
 import { validateCoverageLedger, validatePreRequisitesPlan } from './sourceAccountingContract.mjs';
 import {
   getAdvisorySection,
-  getAdvisoryCheckpointSection,
   parseAdvisoryFindings,
   extractResolvedAdvisoryIds,
   extractBypassEntries,
-  ADVISORY_TERMINAL,
 } from './advisoryStatusGrammar.mjs';
 import { validateReviewDelta, validateUnresolvedStepHandling } from './reviewDeltaContract.mjs';
+import { validateCheckpointAudit } from './checkpointAuditContract.mjs';
+import { validateCheckpointDelta } from './checkpointDeltaContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -85,6 +84,8 @@ export { validatePriorKnowledgeApplied };
 export { validateCoverageLedger, validatePreRequisitesPlan };
 export { getAdvisorySection, extractBypassEntries };
 export { validateReviewDelta, validateUnresolvedStepHandling };
+export { validateCheckpointAudit };
+export { validateCheckpointDelta };
 
 export const CANONICAL_TOP_LAYERS = [
   'EndToEnd',
@@ -114,26 +115,6 @@ const STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS = {
 const CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS = {
   'UI Responsive': ['Mobile View', 'Tablet View'],
 };
-
-const REQUIRED_CHECKPOINTS = [
-  'Checkpoint 1',
-  'Checkpoint 2',
-  'Checkpoint 3',
-  'Checkpoint 4',
-  'Checkpoint 5',
-  'Checkpoint 6',
-  'Checkpoint 7',
-  'Checkpoint 8',
-  'Checkpoint 9',
-  'Checkpoint 10',
-  'Checkpoint 11',
-  'Checkpoint 12',
-  'Checkpoint 13',
-  'Checkpoint 14',
-  'Checkpoint 15',
-  'Checkpoint 16',
-  'Checkpoint 17',
-];
 
 export function parseRoundFromDraftPath(path) {
   const match = String(path || '').match(/_r(\d+)\.md$/);
@@ -419,118 +400,6 @@ export function validateSectionReviewChecklist(content) {
       continue;
     }
     failures.push(`Blocking finding ${finding.findingId} must have a matching rewrite request (either same BF-id as row's first cell, or the required-action text inside a rewrite-request row).`);
-  }
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
-
-export function validateCheckpointAudit(content) {
-  const options = arguments[1] || {};
-  const failures = [];
-  const rows = extractRowsForSection(content, '## Checkpoint Summary', 5).map((cells) => ({
-    checkpointGroup: cells[0],
-    checkpoint: cells[1],
-    status: String(cells[2] || '').toLowerCase(),
-    evidence: cells[3],
-    requiredAction: cells[4],
-  }));
-  const found = new Set(rows.map((row) => row.checkpoint));
-  for (const checkpoint of REQUIRED_CHECKPOINTS) {
-    if (!found.has(checkpoint)) {
-      failures.push(`Checkpoint audit is missing ${checkpoint}`);
-    }
-  }
-  if (!found.has('supporting_context_and_gap_readiness')) {
-    failures.push('Checkpoint audit is missing supporting_context_and_gap_readiness');
-  }
-  for (const row of rows) {
-    if (!row.evidence || row.evidence === 'none') {
-      failures.push(`${row.checkpoint} must cite evidence.`);
-    }
-    if (row.status === 'fail' && (!row.requiredAction || row.requiredAction === 'none')) {
-      failures.push(`${row.checkpoint} must include a required action when it fails.`);
-    }
-  }
-  const releaseRecommendation = getSection(content, '## Release Recommendation');
-  if (!hasNonEmptyBullet(releaseRecommendation)) {
-    failures.push('Release Recommendation is required.');
-  }
-  const text = normalizeContent(content);
-  for (const analogRowId of options.requiredAnalogRowIds || []) {
-    if (!text.includes(analogRowId)) {
-      failures.push(`Checkpoint audit must trace required analog gate row id: ${analogRowId}`);
-    }
-  }
-  for (const analogRowId of options.unresolvedBlockingAnalogRowIds || []) {
-    if (!releaseRecommendation.includes(analogRowId)) {
-      failures.push(`Release Recommendation must enumerate unresolved blocking analog row ids before ship: ${analogRowId}`);
-    }
-  }
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
-
-export function validateCheckpointDelta(content) {
-  const failures = [];
-  const blockingSection = getSection(content, '## Blocking Checkpoint Resolution');
-  const explicitNone = /\bnone\b/i.test(blockingSection);
-  const rawRows = extractTableRows(blockingSection, 4);
-  const blockingRows = rawRows.map((cells) => {
-    const status = normalizeStatusKeyword(cells[cells.length - 1]);
-    const changeSummary = cells.length >= 5 ? cells[3] : cells[2];
-    return {
-      checkpointId: cells[0],
-      changeSummary: String(changeSummary || '').trim(),
-      status,
-    };
-  });
-  if (blockingRows.length === 0 && !explicitNone) {
-    failures.push('Blocking Checkpoint Resolution must contain at least one row or explicit none marker.');
-  }
-  for (const row of blockingRows) {
-    if (row.status === 'resolved' && (!row.changeSummary || /^(none|no change|unchanged)$/i.test(row.changeSummary))) {
-      failures.push(`${row.checkpointId} is marked resolved without a recorded change.`);
-    }
-  }
-
-  const advisoryCheckSection = getAdvisoryCheckpointSection(content);
-  const advisoryCheckRows = extractTableRows(advisoryCheckSection, 2);
-  const advisoryCheckNone = /\bnone\b/i.test(advisoryCheckSection);
-  if (advisoryCheckRows.length === 0 && !advisoryCheckNone) {
-    failures.push('## Advisory Checkpoint Resolution must contain at least one row or explicit none marker.');
-  }
-  for (const cells of advisoryCheckRows) {
-    const bypassIdx = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
-    if (bypassIdx !== -1) {
-      const reviewerId = String(cells[bypassIdx + 1] || '').trim();
-      const reason = String(cells[bypassIdx + 2] || '').trim();
-      if (!reviewerId || !reason) {
-        failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason.`);
-      }
-    } else {
-      const status = normalizeStatusKeyword(cells[cells.length - 1]);
-      if (status === 'bypass-review') {
-        // Inline-reason form `bypass-review — reason: …` collapses reviewer + reason
-        // into the status cell. Reject so the suffix-stripping normalizer cannot
-        // smuggle malformed bypass-review rows past the reviewer/reason gate.
-        failures.push(`Advisory checkpoint bypass-review entry must include reviewer ID and reason in separate cells.`);
-      } else if (!ADVISORY_TERMINAL.has(status)) {
-        failures.push(`Advisory checkpoint has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
-      }
-    }
-  }
-
-  const finalDisposition = getSection(content, '## Final Disposition');
-  if (!hasNonEmptyBullet(finalDisposition)) {
-    failures.push('Final Disposition is required.');
-  } else {
-    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
-    const firstBulletLine = finalDisposition.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
-    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a', 'return phase5b']);
-    if (values.length === 0) {
-      failures.push('Final Disposition must contain one disposition bullet.');
-    }
-    if (invalid.length > 0) {
-      failures.push(`Final Disposition has invalid disposition: ${invalid.join(', ')}`);
-    }
   }
   return { ok: failures.length === 0, failures, warnings: [] };
 }
