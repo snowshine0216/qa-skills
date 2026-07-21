@@ -1,125 +1,98 @@
-# Next session — qa-plan-orchestrator decomposition batches 5–9 + restructure stages 2–5
+# Next session — QPO decomposition batches 5–9 + restructure stages 2–5
 
-> **This is the TRACKED copy.** A working copy also exists at the repo root as `HANDOFF.md`, but
-> that path is gitignored (`.gitignore:41`) and lives only inside one worktree — it does not survive
-> `git clean -fdx` or worktree removal. **Trust this file, `git log`, and `progress.md`.**
->
-> **Before starting: check whether restructure stage 1 is on `main` yet.**
-> `git show origin/main:skills/qa-plan-orchestrator/scripts/lib/ | head` — if you do not see domain
-> directories (`capability/`, `spine/`, …), then [PR #385](https://github.com/xuyin_mstr/qa-skills/pull/385)
-> is still open and `main` still has the **flat** layout. Starting batch 5 from `main` in that state
-> will conflict hard with #385 across ~470 files. Either merge #385 first, or branch from it.
+> **This is the TRACKED, authoritative handoff.** A working copy may also sit at the repo root as
+> `HANDOFF.md`, but that path is gitignored (`.gitignore:41`) and lives inside one worktree only —
+> it does not survive `git clean -fdx` or worktree removal. Trust **this file**, `git log`, and
+> `progress.md`. Above all trust the ratchet: it is executable, the prose is not.
 
-## Goal
+**Last updated:** 2026-07-21, after PR #385 merged.
 
-Finish the `qa-plan-orchestrator` production-module decomposition: **every production module ≤ 200
-physical lines, every production function ≤ 50 lines**, preserving behavior exactly. Batches 1–4 are
-merged; 5–9 remain. Separately, flatten-out the `scripts/lib/` and `scripts/test/` directories, which
-now hold 190 and 295 files respectively at a single level.
+## Start here
 
-## Branch + PR
-
-- Branch: `claude/qpo-decomposition-batches-5-9` (off `main` at `edc32a86`)
-- Merged already: [PR #380](https://github.com/xuyin_mstr/qa-skills/pull/380) — batches 1–4 +
-  Workstream 0, v0.15.42.0
-- **This branch: restructure stage 1 only.** Batches 5–9 have NOT been started on it. When picking
-  the work back up, decide whether to continue on this branch or cut a fresh one off the merged
-  restructure.
-
-## Environment
-
-Node 22+ via nvm, vitest 4.1.10 (pinned exact in three manifests — do not float it, see #374).
-No services, no credentials, no network needed. If `node_modules` is missing in a fresh worktree,
-`npm install` at the repo root **and** in `skills/qa-plan-orchestrator`,
-`skills/qa-plan-gap-miner`, `skills/strategy-knowledge` — a missing install reads as mass test
-failure, not a regression.
-
-## Done (with evidence)
-
-- [x] Prerequisite drift-remediation Plan 1 closed — `d549a7d5`; fresh full gate run green
-- [x] Six reviewed-plan blockers corrected — `d549a7d5`
-- [x] Workstream 0: AST size + dependency ratchet, committed baselines, CLI compatibility oracle
-      for all 8 entrypoints — `npm run ratchet:qpo` exits 0; oracle proven to bite by mutation
-- [x] Batches 1–4 — `--close-batch batch-1..4` each exit 0
-- [x] **36 → 8 modules over 200 lines, 63 → 25 functions over 50**, 125 → 229 files
-- [x] Merged to `main` as `edc32a86`; post-merge `npm test` **909 files / 9745 tests, 4/4 gates, exit 0**
-
-## Remaining (ordered)
-
-### 0. Decide the directory restructure sequencing (BLOCKING — see "Open decisions")
-
-`scripts/lib/` has **190** `.mjs` files at one level; `scripts/test/` has **295**. The decomposition
-caused most of that growth and batches 5–9 will add roughly 80 more. Doing the restructure **before**
-5–9 means new leaves land in the right subdirectory instead of being moved twice.
-
-### 0b. Paths in this document are PRE-restructure for batches 5–8
-
-The violation lists below were captured before stage 1 moved files into domain subdirectories. Most
-of the named modules have moved. **Regenerate the live list rather than trusting these paths:**
+Everything below is on `main`. Branch from `main`; there is no outstanding PR to wait on.
 
 ```bash
-for b in 5 6 7 8; do echo "--- batch-$b ---"; node test-support/qpo-ratchet/cli.mjs --close-batch batch-$b; done
+git fetch origin && git checkout -b <your-branch> origin/main
+npm install                                   # root
+for d in qa-plan-orchestrator qa-plan-gap-miner strategy-knowledge; do (cd skills/$d && npm install); done
+node test-support/qpo-ratchet/cli.mjs --close-batch batch-5    # your first real task
 ```
 
-The five phase-driver entrypoints (`runPhase.mjs`, `refine.mjs`, `runPhase0_5/2_5/4_5.mjs`,
-`runPhase5bReconciliation.mjs`, `spawnAgents.mjs`, `normalizeSpawnInput.mjs`,
-`objectsManifestEmitter.mjs`) are still at `lib/` root — so batches 6, 7 and 8 are unaffected by the
-move. Batch 5's targets did move: `promptBuilders.mjs` and `buildXfAuditorPrompt.mjs` are now under
-`lib/promptDrafting/`, `phase4aShards.mjs` and `compressEngine.mjs` under their own domains.
+**A missing `npm install` reads as mass test failure, not a regression.** If hundreds of tests fail
+in a fresh worktree, check `node_modules` before believing anything is broken.
 
-### 1. Batch 5 — prompt construction and phase-4 drafting (9 violations)
+Node 22+ via nvm; vitest pinned **exact** `4.1.10` in three manifests — do not float it (issue #374).
 
+## Where things stand
+
+| | Files | Modules >200 | Functions >50 |
+|---|---:|---:|---:|
+| Start (2026-07-21) | 125 | 36 | 63 |
+| Now | 229 | **8** | **25** |
+
+- **Batches 1–4: closed** (`--close-batch batch-1..4` all exit 0). PR #380, v0.15.42.0.
+- **Batches 5–9: outstanding.**
+- **Restructure stage 1 (`qa-plan-orchestrator`): done.** PR #385. `scripts/lib/` is 24 domain
+  directories + 9 entrypoints; `scripts/test/` mirrors it.
+- **Restructure stages 2–5: outstanding** — `qa-browser-test` (76 lib / 146 test),
+  `strategy-knowledge` (34/49), `defects-analysis` (32 test), `qa-summary` (29 lib). One skill per
+  stage, its own branch and PR, never combined.
+
+## Never trust a path in this document — regenerate
+
+```bash
+for b in 5 6 7 8 9; do echo "--- batch-$b ---"; node test-support/qpo-ratchet/cli.mjs --close-batch batch-$b; done
+node test-support/qpo-ratchet/cli.mjs --report     # full inventory as JSON
 ```
-M lib/promptBuilders.mjs (968)   F buildPhase1ArtifactRequirements (125), buildPhaseTaskText (73),
-                                   buildSinglePhaseReviewAgent (61)
-M lib/phase4aShards.mjs (501)
-M lib/compressEngine.mjs (202)
-F lib/buildXfAuditorPrompt.mjs :: buildXfAuditorPrompt (113)
+
+Live list as of 2026-07-21 (post-restructure paths):
+
+### Batch 5 — prompt construction and phase-4 drafting (9)
+```
+M lib/promptDrafting/promptBuilders.mjs (968)  F buildPhase1ArtifactRequirements (125),
+                                                 buildPhaseTaskText (73), buildSinglePhaseReviewAgent (61)
+M lib/promptDrafting/phase4aShards.mjs (501)
+M lib/promptDrafting/compressEngine.mjs (202)
+F lib/xfAudit/buildXfAuditorPrompt.mjs :: buildXfAuditorPrompt (113)
 F lib/phaseDescriptions/phase3.mjs :: buildPhase3Description (91)
 F lib/phaseDescriptions/phase4b.mjs :: buildPhase4bDescription (56)
 ```
-
 Organize by agent/phase contract. Each renderer takes explicit data and returns text; file discovery
 and state reads stay outside renderers. **Required proof:** prompt snapshots byte-identical, shard
 planning deterministic, no builder reads `process.env` directly, duplicate/collision behavior
 unchanged.
 
-### 2. Batch 6 — phase drivers (5 violations)
-
+### Batch 6 — phase drivers (5)
+```
+M lib/runPhase2_5.mjs (451)          F runPhase2_5 (205)
+M lib/runPhase4_5.mjs (338)          F runPhase4_5 (155)
+M lib/uxEvidence/uxAccessProbe.mjs (252)
+```
 **Batch 6.0 runs first and is non-negotiable.** Extract draft-path resolution out of `runPhase.mjs`
-into a leaf (e.g. `draftPathResolver.mjs`) *before* touching `runPhase4_5.mjs`, which today
-statically imports `resolvePreviousDraftPath` from the central dispatcher. Include
-`findLatestPhaseDraftPath` and tightly-coupled path helpers where cohesion requires. Keep re-exports
-from `runPhase.mjs`. Repoint `runPhase4_5.mjs` *and* `featureKeywordBag.mjs`'s dynamic import at the
-leaf. Follow the `spineShapeValidator.mjs` + compatibility re-export pattern.
-
-```
-M lib/runPhase2_5.mjs (451)   F runPhase2_5 (205)
-M lib/runPhase4_5.mjs (338)   F runPhase4_5 (155)
-M lib/uxAccessProbe.mjs (252)
-```
+into a leaf *before* touching `runPhase4_5.mjs`, which statically imports `resolvePreviousDraftPath`
+from the central dispatcher. Include `findLatestPhaseDraftPath` and tightly-coupled path helpers
+where cohesion requires. Keep re-exports from `runPhase.mjs`. Repoint `runPhase4_5.mjs` **and**
+`featureKeywordBag.mjs`'s dynamic import at the leaf. Follow the `spineShapeValidator.mjs` +
+compatibility re-export pattern. This is also what starts breaking the cycle in gotcha 3.
 
 Preserve the `OrchestratorSpawnSignal` throw/resume protocol exactly. Add characterization tests for
 signal propagation **before** moving any catch block.
 
-### 3. Batch 7 — `refine.mjs` (4 violations)
-
+### Batch 7 — `refine.mjs` (4)
 ```
 M lib/refine.mjs (1018)   F runRefine (260), resolveRefineSpine (90)
-F lib/refineUxGate.mjs :: runRefineUxGate (57)
+F lib/uxEvidence/refineUxGate.mjs :: runRefineUxGate (57)
 ```
-
 Extract in order: baseline parse-lint and no-op decisions → evidence manifest → UX gate orchestration
 → capability-evidence preparation → spine refresh → disposition validation → scenario
 transformation/apply → commit/archive transaction → CLI translation.
 
 **Invariants:** parse halt precedes UX and no-op gates; `figma-pending` clears only on capture
 arrival; discovery and spawn control-flow signals are never swallowed; failed validation leaves the
-baseline untouched; archive and final-rewrite ordering unchanged. Note exit 4 prints to **stderr**
-while exits 3 and 5 print to **stdout** — `cliMatrix.refine.test.mjs` pins the stream.
+baseline untouched; archive and final-rewrite ordering unchanged. Exit 4 prints to **stderr** while
+exits 3 and 5 print to **stdout** — `cliMatrix.refine.test.mjs` pins the stream, not just the text.
 
-### 4. Batch 8 — `runPhase.mjs` (15 violations, the largest module at 2,900 lines)
-
+### Batch 8 — `runPhase.mjs` (15, largest module at 2,901 lines)
 ```
 F runPhase0 (132), runPhase7 (160), runSpawnPhase (93), runPhaseCli (79),
   postValidatePhase5b (97), validateDeepResearchArtifacts (87), postValidatePhase5a (80),
@@ -127,23 +100,20 @@ F runPhase0 (132), runPhase7 (160), runSpawnPhase (93), runPhaseCli (79),
   postValidatePhase4c (57), runValidations (54), spawnPhase4cAgents (53)
 F lib/runPhase5bReconciliation.mjs :: runPhase5bReconciliation (95)
 ```
-
 Move **one phase service at a time**. `runPhase.mjs` stays the CLI dispatcher and re-export facade
 until Batch 9. Phase boundaries must not import the dispatcher back. Each phase extraction needs its
 subprocess smoke tests plus the full QPO suite.
 
-### 5. Batch 9 — cleanup
-
+### Batch 9 — cleanup
 - Remove compatibility facades once all imports are migrated (`rg` proves no consumer, plus a test
   pinning the public replacement).
-- Repoint the four modules still importing through the `featureTypeRouting.mjs` facade:
-  `decisionContext.mjs`, `routingHalt.mjs`, and any that reappear — `npm run ratchet:qpo` names them.
 - Empty the grandfathering baseline; prove zero modules >200 and zero functions >50.
-- Prove zero cycles and zero domain→entrypoint reverse imports; the baseline must shrink to empty.
+- Prove zero cycles and zero domain→entrypoint reverse imports.
 - **Update architecture/developer docs with the final module map** (still outstanding).
-- Fix the `cli.mjs` `pruneBaseline` duplicate-`path::name` handling noted in the progress record.
+- Fix `cli.mjs`'s `pruneBaseline` duplicate-`path::name` handling (see `progress.md`).
+- Revisit the `phaseDrivers/` grouping deferred in stage 1 (see "Restructure stages 2–5").
 
-### 6. Final gate
+## Final gate
 
 ```bash
 npm test
@@ -151,7 +121,8 @@ npm run ratchet:qpo
 for b in 1 2 3 4 5 6 7 8 9; do node test-support/qpo-ratchet/cli.mjs --close-batch batch-$b; done
 npm run eval:sibling-retrieval && npm run eval:feature-decision
 npm run eval:phase2_5-integration && npm run eval:capability-acquisition
-npm run eval:capability-article   # exits 1 BY DESIGN — see contract below
+npm run eval:capability-article    # exits 1 BY DESIGN — see gotcha 1
+npm run test:isolation
 git status --porcelain
 ```
 
@@ -160,39 +131,45 @@ git status --porcelain
 1. **`eval:capability-article` exits 1 by design.** Accept it *only* when all four hold:
    `unsupported_confirmed` **exactly 18**, `misplaced_unconfirmed` **exactly 18**, baseline pin
    **PASS with 0 regressions**, all six other gates PASS. Anything else is a blocker — an extraction
-   changed classification behavior. **Never** loosen `benchmarks/capability-article/baseline.json`.
+   changed classification behavior. **Never** loosen `skills/qa-plan-orchestrator/benchmarks/capability-article/baseline.json`.
 
 2. **`check` is not the completion gate — `--close-batch <id>` is.** Plain `check` gates only
    *regressions*: a function that shrinks 150 → 62 against a 50-line limit passes it. That trap bit
-   Batch 1. After resolving violations, run `--update` (prunes the baseline) then
-   `--close-batch <id>`.
+   Batch 1. After resolving violations run `--update` (prunes the baseline) then `--close-batch <id>`.
 
 3. **A pre-existing `runPhase.mjs` ↔ `refine.mjs` cycle** (closed via `featureKeywordBag.mjs`'s
    dynamic import) spans 8 modules. Extracting code *out of* a cycle member into a new leaf adds that
-   leaf to the cycle and the ratchet rejects it. Batch 2 hit this and kept two seams inline. Check
-   `--report` before designing a seam. Batches 6.0/7/8 are what finally break the cycle.
+   leaf to the cycle and the ratchet rejects it. Batch 2 hit this and had to keep two seams inline.
+   Check `--report` before designing a seam. Batches 6.0/7/8 are what finally break it.
 
-4. **Import from a name's physical home, never through a facade.** This defect recurred in three
+4. **Import from a name's physical home, never through a facade.** This recurred in three
    consecutive batches; it is now caught automatically, and the automated check found **127**
    instances where manual review had found 7. If the ratchet flags one, repoint the consumer — never
-   weaken the facade.
+   weaken the facade. Facades stay until Batch 9.
 
 5. **Never update a snapshot to silence drift you cannot explain.** Zero snapshots moved across
    batches 1–4. If one moves, stop and diagnose.
 
-6. **Behavioral defects are recorded, not fixed.** Add to `discovered-defects.md` (D1–D4 format) in
-   its own commit. **D1 has since been FIXED on `main`** (PRs #382/#384) via a shared
-   `lib/isMainModule.mjs`, with `test-support/tests/mainGuardSymlink.test.mjs` as the recurrence
-   gate. D2–D4 remain open.
+6. **Behavioral defects are recorded, not fixed.** Add to `discovered-defects.md` in its own commit.
+   **D1 is FIXED** on `main` (PRs #382/#384, shared repo-root `lib/isMainModule.mjs`). **D2–D4 remain open.**
 
-10. **`test-support/tests/mainGuardSymlink.test.mjs` has a HARDCODED `ENTRY_POINTS` list.** Any
-    future file move must update it, or the symlink gate silently stops covering the moved entry
-    point. It is not path-discovered. This bit the stage-1 restructure merge.
+7. **`test-support/qpo-ratchet/ratchet.mjs` is at 199 lines** against the 200 it enforces on itself.
+   Split rather than exceed.
+
+8. **Don't run the full root `npm test` inside a subagent loop** — ~4 minutes, and this host
+   saturates. Use the QPO suite as the working gate. Route subprocess spawns through
+   `test-support/spawnResilient.mjs`; size vitest timeouts as `spawns × 2 × perSpawnTimeout`.
+
+9. **Do not use `git stash`** — there are 26 pre-existing user stashes on this machine.
+
+10. **`test-support/tests/mainGuardSymlink.test.mjs` has a HARDCODED `ENTRY_POINTS` list.** Any file
+    move must update it, or the symlink gate silently stops covering the moved entry point. It is not
+    path-discovered. This bit the stage-1 merge.
 
 11. **A merge with `main` can break a moved file's relative import depth.** `main` kept adding
-    `isMainModule` imports written for the flat layout (`../../../../lib/…`); a file this branch had
-    moved one level deeper needs one more `../`. Conflict resolution that keeps "our" side verbatim
-    will not catch it — only running the suite does. After any merge, re-run:
+    `isMainModule` imports written for the flat layout; a file moved one level deeper needs one more
+    `../`. Conflict resolution that keeps "our" side verbatim will not catch it — only the suite
+    does. After **any** merge:
     ```bash
     grep -rln "isMainModule" skills --include='*.mjs' | grep -v node_modules | while read f; do
       spec=$(grep -oE "from '[^']*isMainModule\.mjs'" "$f" | head -1 | sed "s/from '//;s/'//")
@@ -202,115 +179,72 @@ git status --porcelain
     done
     ```
 
-7. **`test-support/qpo-ratchet/ratchet.mjs` is at 199 lines** against the 200 it enforces on itself.
-   Split rather than exceed.
+12. **`VERSION` is the release authority — `package.json`'s `version` is NOT.** It sits at
+    `0.15.7.0` deliberately and release commits never touch it. A release commit touches exactly
+    `CHANGELOG.md`, `TODOS.md`, `VERSION`. The third component is the release counter
+    (0.15.44 → 0.15.45). The CHANGELOG house style is long-form prose explaining *why*, not bullets.
 
-8. **Do not run the full root `npm test` inside a subagent loop** — ~4 minutes, and this host
-   saturates. Use the QPO suite as the working gate; route subprocess spawns through
-   `test-support/spawnResilient.mjs`.
+13. **A broken `${SCRIPT_DIR}/…/*.mjs` path in `run.sh` or `generate-fixture.sh` is a SILENT
+    no-op**, not an error (this was defect D1's mechanism). After any move, verify every shell and
+    `package.json` entrypoint still resolves.
 
-9. **Do not use `git stash`** — there are 26 pre-existing user stashes on this machine.
+## How to verify — the techniques that actually caught bugs
 
-## Directory restructure — DECIDED, runs BEFORE batches 5–9
+Every real defect on this project was found by **executing**, never by reading. Reuse these:
 
-**Decisions (2026-07-21):** restructure first; grouping **by domain**; scope **staged, one skill at a
-time**, in this order. Each stage is its own branch, PR, and merge — never combine stages.
+- **Differential fuzz against the pre-batch tree.** Import old and new side by side; compare
+  serialized return values *and* thrown error class + message over thousands of generated inputs.
+  This proved byte-identity across 431,724 cases on the validator surface and 8,842 on the XMind
+  converter. Highest-value check for any pure-function extraction.
+- **Run the PRE-batch test suite, unmodified, against POST-batch code.** Catches what fuzz cannot
+  reach (async, I/O, subprocess). Used at every review round.
+- **Mutation testing to prove a test can fail.** Patch the behavior the test claims to pin, confirm
+  RED, revert, confirm GREEN. This is how the compatibility oracle was shown to actually bite (a
+  `SPAWN_MANIFEST` moved stdout→stderr) and how a vacuous source-pin test was exposed.
+- **Corruption sweep after any bulk edit:** `node --check` over every `.mjs`, a grep for
+  `from '…\.mjs[0-9]'`, and a NUL-byte scan (`tr -cd '\000' | wc -c`). An import-fixer bug appended
+  digits to ~600 specifiers during stage 1, and an earlier session shipped NUL bytes that made git
+  treat source as binary.
 
-| Stage | Skill | lib | test | Status |
-| --- | --- | ---: | ---: | --- |
-| 1 | `qa-plan-orchestrator` | 190 | 295 | **DONE** — `5b2d418e`, `2bae11d6`, `b9c00dcf` |
-| 2 | `qa-browser-test` | 76 | 146 | not started |
-| 3 | `strategy-knowledge` | 34 | 49 | not started |
-| 4 | `defects-analysis` | — | 32 | not started |
-| 5 | `qa-summary` | 29 | — | not started |
+## Review discipline — do not skip it
 
-### Stage 1 result
+Reviews here were not ceremonial. They found **2 Critical** in the ratchet itself (duplicate function
+keys hiding a 55→199-line growth; `findCycles` OOM-crashing), **4 Important** in the compatibility
+oracle, and — at pre-landing, after everything else was green — a **real regression the refactor had
+introduced**: fixture-staleness detection had silently lost most of its coverage because three of the
+six files it hashes had been hollowed into facades.
 
-`lib/` is now **24 domain subdirectories + 9 top-level entrypoints** (was 190 flat). `test/` is 27
-subdirectories + 65 top-level. Root `npm test` 906 files / 9745 tests green, ratchet exit 0,
-`--close-batch batch-1..4` all exit 0, all five evals held, one snapshot moved as a pure git rename
-with zero content diff and zero orphans.
+Request a review after each batch, and specifically after the `refine.mjs` and `runPhase.mjs`
+extractions. Fix every Critical and Important finding before continuing.
 
-Domains: `artifact capability context cost coveragePreservation eval featureRouting final
-fixtureGeneration knowledge layeringContracts notify phaseDescriptions promptDrafting qaPlanGrammar
-reviewContracts runtimeSetup scenarioOps sibling spine uxEvidence workflowState xfAudit xmind`.
+## Restructure stages 2–5
 
-The full mapping is `docs/2026-07-19-qa-plan-orchestrator-module-decomposition/directory-map.md`.
+Grouping is **by domain, not by technical layer** (CLAUDE.md is explicit — no `utils/`, `helpers/`,
+`common/`, `misc/`). One skill per stage, its own branch and PR.
 
-### Deviation from the approved map (deliberate)
+**Hard constraints on every stage:**
 
-The map proposed a `phaseDrivers/` domain (9 lib / 65 test files). **It was not created.** Those
-files stay at `lib/` and `test/` root because:
+1. Test paths mirror source paths exactly: `lib/<domain>/foo.mjs` → `test/<domain>/foo.test.mjs`.
+2. `baseline.json` and `assignments.json` are **path-keyed**. Sequence: `git mv` → update imports →
+   regenerate both baselines **in the same commit** → prove `--close-batch` still exits 0.
+3. **Pure moves only.** No content changes except import specifiers. A behavior change hidden in a
+   470-file mechanical diff is unreviewable.
+4. Include the skill's `benchmarks/` tree in the grep scope — stage 1 missed ~30 files there.
+5. Run the corruption sweep above before committing.
+6. Update `mainGuardSymlink.test.mjs`'s `ENTRY_POINTS` for anything moved.
+7. Watch for test files colocated in `lib/` — stage 1 found three, each with a same-named but
+   *different-content* counterpart in `test/`, and **both were running**.
 
-- `scripts/run.sh:170` invokes `${SCRIPT_DIR}/lib/runPhase.mjs` — that path is the operator contract,
-  and defect D1 shows a broken dispatch path fails **silently**, not loudly.
-- `test-support/qpo-ratchet/graphAnalysis.mjs`'s `CENTRAL_ENTRYPOINTS` hardcodes these paths.
-- Batch 8 decomposes `runPhase.mjs` into ~15 modules that need real domain homes anyway, so
-  `phaseDrivers/` would be a parking spot dismantled immediately. Those 65 test files should follow
-  the modules Batch 8 creates rather than move twice.
-
-**Revisit this after Batch 8** — that is when the 65 top-level test files get their real homes.
-
-### Stage 1 lesson for stages 2–5
-
-The import-fixer used in stage 1 had a callback-arity bug that appended stray digits to ~600 import
-specifiers. It was caught by `node --check` before anything was committed, but only because the check
-was run. **For every later stage: after the mechanical move, run `node --check` over every `.mjs` in
-the skill and grep for `from '…\.mjs[0-9]'` before committing.** Also scan for NUL bytes
-(`tr -cd '\000' | wc -c`) — a previous session shipped tool-authored NUL bytes that made git treat a
-source file as binary.
-
-`benchmarks/**` was outside the map's scope but had ~30 files importing moved paths. Include the
-skill's `benchmarks/` tree in the grep scope from the start in later stages.
-
-Grouping is **by domain, not by technical layer** — CLAUDE.md is explicit ("group by feature/domain,
-not by technical layer"), and the domains are already encoded in the filename prefixes: capability
-(30), eval (12), spine (11), run/phase (17), context (8), coverage (7), qaPlan (6), xf (5), final
-(5), xmind (3), request (3), cost (3), artifact (3).
-
-### Hard constraints on every stage
-
-1. **CLAUDE.md requires test paths to mirror source paths.** Every `lib/` subdivision is applied
-   identically to `test/`, filenames unchanged: `lib/capability/foo.mjs` → `test/capability/foo.test.mjs`.
-2. **`test-support/qpo-ratchet/baseline.json` and `assignments.json` are path-keyed.** A move
-   invalidates both. Sequence: `git mv` (preserves history) → update imports → regenerate both
-   baselines **in the same commit** → prove `--close-batch batch-1..4` still exit 0. The ratchet's
-   scope rules are recursive, so no scope change is needed for subdirectories.
-3. **Pure moves only.** No file contents change except import specifiers. No renames, no merges, no
-   "while I'm here" edits. A behavior change hidden inside a 485-file mechanical diff is unreviewable.
-4. Verify with the compatibility oracle: full QPO suite, `ratchet:qpo`, all five evals, and the
-   `cliMatrix.*` suites. Zero snapshots may move.
-
-### Finding to resolve during stage 1 — three test files live in `lib/`
-
-`lib/promptBuilders.test.mjs`, `lib/runPhase.test.mjs`, and `lib/spawnAgents.test.mjs` are colocated
-with source, which CLAUDE.md forbids. Each has a **same-named but different-content** counterpart in
-`test/`:
-
-| File | in `lib/` | in `test/` |
-| --- | --- | --- |
-| `promptBuilders.test.mjs` | 219 lines, 16 tests | 808 lines, 61 tests |
-| `runPhase.test.mjs` | 66 lines, 2 tests | 761 lines, 36 tests |
-| `spawnAgents.test.mjs` | 201 lines, 9 tests | 104 lines, 7 tests |
-
-Both copies currently **run** — the vitest config excludes only `node_modules`, so all 27 `lib/`
-tests execute and are counted in the suite totals. They are real tests, not dead duplicates.
-
-They cannot simply be moved: the names collide. Resolve by merging each `lib/` file's cases into its
-`test/` counterpart, or by moving it under a distinct name in the same domain directory. **Do this as
-its own commit, separate from the mechanical move**, and confirm the suite's test count changes by
-exactly the expected amount so nothing is silently dropped.
+**Stage 1 deviation to revisit:** no `phaseDrivers/` domain was created. The nine phase-driver
+entrypoints and their 65 tests stay at root, because `run.sh:170` invokes `lib/runPhase.mjs` as the
+operator contract, the ratchet's `CENTRAL_ENTRYPOINTS` hardcodes those paths, and Batch 8 will
+decompose `runPhase.mjs` into modules needing real domain homes. **Revisit after Batch 8** — that is
+when those 65 test files get their real homes.
 
 ## Reference
 
-- Committed progress record: `docs/2026-07-19-qa-plan-orchestrator-module-decomposition/progress.md`
-- Plan: `docs/2026-07-19-qa-plan-orchestrator-module-decomposition/plan.md`
-- Defects: `docs/2026-07-19-qa-plan-orchestrator-module-decomposition/discovered-defects.md`
-- Backlog entry: `TODOS.md` → "qa-plan-orchestrator module decomposition — batches 5-9 outstanding"
-
-## Next command to run
-
-```bash
-cd /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/orchestrator-decomposition-plan-3b36a5
-node test-support/qpo-ratchet/cli.mjs --close-batch batch-5
-```
+- `progress.md` — measured state, per-batch evidence, review findings, constraints
+- `directory-map.md` — the full 485-file domain mapping
+- `discovered-defects.md` — D1 (fixed) through D4
+- `plan.md` — the approved decomposition plan
+- `TODOS.md` — "qa-plan-orchestrator module decomposition — batches 5-9 outstanding"
