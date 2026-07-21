@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
-import { markerSequence } from './cliMatrix.markerTrace.mjs'
+import { markerSequence, streamTrace } from './cliMatrix.markerTrace.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
@@ -96,7 +96,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     const res = runPhase45('TEST-P45-DIS', runDir, { FQPO_XF_AUDIT_ENABLED: 'false' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('[phase4.5] disabled (FQPO_XF_AUDIT_ENABLED=false); skipping')
-    expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_4_5_COMPLETE'])
+    expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }]) // stream-pinned
   }, PER_SPAWN_TIMEOUT * 2)
 
   // *** DIVERGENCE FROM THE BRIEF, MEASURED — see ws0-4a-report.md ***
@@ -124,7 +124,8 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     const res = runPhase45('TEST-P45-EMPTY2', runDir, { KNOWLEDGE_DIR: kdir })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain("reservoir empty (0 articles)")
-    expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_4_5_COMPLETE'])
+    // Stream-pinned (same vulnerability class as finding 1's five named sites).
+    expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }])
   }, PER_SPAWN_TIMEOUT * 2)
 
   it('spawn-handoff path: a non-empty reservoir with no prior xf_audit.json dispatches qa-xf-auditor via SPAWN_MANIFEST, exit 0', () => {
@@ -132,7 +133,8 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     const kdir = seedUniversalKnowledgeDir()
     const res = runPhase45('TEST-P45-SPAWN', runDir, { KNOWLEDGE_DIR: kdir })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
-    expect(markerSequence(res.stdout, res.stderr)).toEqual(['SPAWN_MANIFEST'])
+    // Stream-pinned: the real orchestrator greps stdout for SPAWN_MANIFEST.
+    expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'SPAWN_MANIFEST' }])
   }, PER_SPAWN_TIMEOUT * 2)
 
   it('success/resume path: a pre-seeded matching xf_audit.json resumes without dispatch and prints PHASE_4_5_COMPLETE, exit 0', () => {
@@ -149,7 +151,8 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     }, null, 2))
     const res = runPhase45('TEST-P45-SUCCESS', runDir, { KNOWLEDGE_DIR: kdir })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
-    expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_4_5_COMPLETE'])
+    // Stream-pinned: PHASE_4_5_COMPLETE must land on stdout, never stderr.
+    expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }])
   }, PER_SPAWN_TIMEOUT * 2)
 
   it('PHASE_4_5_INVALID_AUDIT: a resumed xf_audit.json whose shape mismatches the reservoir exits exactly 1, marker on stderr', () => {

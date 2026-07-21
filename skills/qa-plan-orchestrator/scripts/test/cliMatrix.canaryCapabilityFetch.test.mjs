@@ -37,6 +37,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { loadCanaryEnv } from '../canary-capability-fetch.mjs'
+import { loadDotenv } from '../../../../lib/env.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SCRIPT = join(SKILL_ROOT, 'scripts', 'canary-capability-fetch.mjs')
@@ -49,28 +51,55 @@ function gitFreeTempDir() {
   return mkdtempSync(join(tmpdir(), 'canary-guard-cwd-'))
 }
 
-function safeEnv() {
+// WS0-4b review finding 3: a FRESH, EMPTY directory — never `~/.qa-skills` —
+// so lib/env.mjs's global-fallback branch (`join(process.env.QA_SKILLS_HOME ??
+// homedir(), '.qa-skills'), '.env')`) is proven empty BY CONSTRUCTION (an
+// mkdtempSync directory contains nothing) rather than by whatever happens to
+// be named `.env` on this particular host. The previous version of this test
+// `delete`d QA_SKILLS_HOME instead, which forced that same fallback branch to
+// fall through to the REAL `~/.qa-skills/.env` — safe here only because that
+// file is misnamed (`.env ` with a trailing space) on this host, not because
+// the test constructed safety.
+function freshQaSkillsHome() {
+  return mkdtempSync(join(tmpdir(), 'canary-qa-skills-home-'))
+}
+
+function safeEnv(qaSkillsHome) {
   const env = { ...process.env }
   delete env.TAVILY_API_KEY
-  delete env.QA_SKILLS_HOME
+  env.QA_SKILLS_HOME = qaSkillsHome
   return env
 }
 
 describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (highest-value test: no creds, no network)', () => {
   it('TAVILY_API_KEY absent everywhere: real subprocess prints CANARY_SKIPPED and exits 2 via process.exitCode', () => {
     const cwd = gitFreeTempDir()
+    const qaSkillsHome = freshQaSkillsHome()
     try {
+      // Provably offline BY CONSTRUCTION, before the subprocess is even
+      // spawned: call the exact same resolution the main guard will use (env
+      // layered over loadDotenv, rooted at the same git-free cwd the
+      // subprocess below gets) and assert no TAVILY_API_KEY survives the
+      // merge from any source — not "no live key on this host today", but
+      // "this construction cannot produce one".
+      const resolvedConfig = loadCanaryEnv({
+        processEnv: safeEnv(qaSkillsHome),
+        load: () => loadDotenv('.env', { root: cwd }),
+      })
+      expect(resolvedConfig.TAVILY_API_KEY).toBeUndefined()
+
       const res = spawnResilient(process.execPath, [SCRIPT], {
         cwd,
         encoding: 'utf8',
         timeout: PER_SPAWN_TIMEOUT,
-        env: safeEnv(),
+        env: safeEnv(qaSkillsHome),
       })
       expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(2)
       expect(res.stdout.trim()).toBe('CANARY_SKIPPED: TAVILY_API_KEY not set')
       expect(res.stderr).toBe('')
     } finally {
       rmSync(cwd, { recursive: true, force: true })
+      rmSync(qaSkillsHome, { recursive: true, force: true })
     }
   }, PER_SPAWN_TIMEOUT * 2)
 
@@ -95,12 +124,13 @@ describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (high
 describe('canary-capability-fetch.mjs — process.exitCode vs process.exit (deferred-drain idiom)', () => {
   it('the process exits with the deferred code even though nothing calls process.exit() (no crash, no hang)', () => {
     const cwd = gitFreeTempDir()
+    const qaSkillsHome = freshQaSkillsHome()
     try {
       const res = spawnResilient(process.execPath, [SCRIPT], {
         cwd,
         encoding: 'utf8',
         timeout: PER_SPAWN_TIMEOUT,
-        env: safeEnv(),
+        env: safeEnv(qaSkillsHome),
       })
       // spawnSync reports a real numeric status (not null/undefined), proving
       // the process terminated on its own via the drained event loop rather
@@ -110,6 +140,7 @@ describe('canary-capability-fetch.mjs — process.exitCode vs process.exit (defe
       expect(res.status).toBe(2)
     } finally {
       rmSync(cwd, { recursive: true, force: true })
+      rmSync(qaSkillsHome, { recursive: true, force: true })
     }
   }, PER_SPAWN_TIMEOUT * 2)
 })

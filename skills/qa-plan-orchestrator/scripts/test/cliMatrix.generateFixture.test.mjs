@@ -27,7 +27,7 @@
 // report for the full repro transcript.
 import { describe, it, expect, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -100,17 +100,61 @@ describe('generateFixture.mjs — the REAL latent defect: a symlinked invocation
     expect(res.stdout).toBe('')
     expect(res.stderr).toBe('')
   }, PER_SPAWN_TIMEOUT * 2)
+
+  // WS0-4b finding 4: the DIRECTORY-symlink shape, not just a file symlink —
+  // and the realistic one. run.sh:4 computes
+  // `SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"` (logical
+  // `pwd`, no `-P`), which PRESERVES a symlinked directory's spelling rather
+  // than resolving it; run.sh:170 then sets
+  // `PHASE_BIN="${FQPO_RUN_PHASE_BIN:-${SCRIPT_DIR}/lib/runPhase.mjs}"`. So a
+  // qa-plan-orchestrator install reached through a symlinked ancestor
+  // directory (a symlinked skill checkout, a symlinked `skills/` tree, etc.)
+  // feeds `node` an argv[1] that is symlink-spelled while
+  // `fileURLToPath(import.meta.url)` still resolves to the realpath — the
+  // exact same mismatch as the file-symlink case above, but reachable through
+  // an install layout rather than requiring anyone to symlink the script file
+  // itself directly.
+  it('directory-symlink invocation (the run.sh:4/:170 shape): symlinking the lib/ directory ALSO silently no-ops runPhase.mjs — exit 0, ZERO output', () => {
+    const dir = tempDir('runphase-dirsymlink-')
+    const realLibDir = join(SKILL_ROOT, 'scripts', 'lib')
+    const linkedLibDir = join(dir, 'lib-link')
+    symlinkSync(realLibDir, linkedLibDir)
+    // Sanity: the symlinked directory itself resolves to a different literal
+    // path than its own spelling (otherwise this test would prove nothing).
+    expect(linkedLibDir).not.toBe(realpathSync(linkedLibDir))
+
+    const runDirForFixture = tempDir('runphase-dirsymlink-rundir-')
+    const res = runNode(join(linkedLibDir, 'runPhase.mjs'), ['phase1', 'TEST-DIRSYMLINK', runDirForFixture])
+    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
+    expect(res.stdout).toBe('')
+    expect(res.stderr).toBe('')
+  }, PER_SPAWN_TIMEOUT * 2)
 })
 
 describe('generateFixture.mjs — rejection branch ignores error.code (unconditional process.exit(1))', () => {
-  it('source pin: the rejection handler never references error.code or Number.isFinite (unlike runPhase.mjs/refine.mjs)', () => {
-    const source = readFileSync(SCRIPT_ABS, 'utf8')
-    const guardBlock = source.slice(source.indexOf('if (process.argv[1] && fileURLToPath'))
-    expect(guardBlock).not.toContain('error.code')
-    expect(guardBlock).not.toContain('Number.isFinite')
-    expect(guardBlock).toContain('process.exit(1)')
-  })
-
+  // WS0-4b review finding 2: a source-regex "pin" used to live here — it read
+  // SCRIPT_ABS, sliced from the guard header, and asserted
+  // `not.toContain('error.code')` / `not.toContain('Number.isFinite')`. It was
+  // deleted: it goes VACUOUS under the exact mutation it targets. Rename the
+  // guard header (e.g. `fileURLToPath` -> `realpathSync`) and
+  // `source.indexOf('if (process.argv[1] && fileURLToPath')` returns -1, so
+  // `source.slice(-1)` yields only the file's last character, and both
+  // `not.toContain` assertions — the ones actually carrying the claim — pass
+  // trivially on that single character while the test still reports green. It
+  // would also break under any behavior-preserving move of the guard into a
+  // shared helper. A test that goes quiet on the exact change it exists to
+  // catch is worse than no test.
+  //
+  // The underlying observation is real and is recorded here in prose instead:
+  // generateFixture.mjs's rejection branch is an unconditional
+  // `process.exit(1)` that never inspects `error.code` (unlike runPhase.mjs's
+  // `Number.isFinite(error.code) ? error.code : 1` and refine.mjs's analogous
+  // translation). The two tests below are the two cases constructible today
+  // — a string-coded ENOENT and a plain Error with no `.code` at all — and
+  // both already exit 1 through the real CLI. A numeric-`.code` case is not
+  // constructible today without fabricating an error inside generateFixture.mjs
+  // itself, so that branch is unpinnable behaviorally and is deliberately not
+  // covered by a test here.
   it('a real deeper throw (ENOENT, a STRING-coded fs error) still exits exactly 1 — never coerced, never anything else', () => {
     const cwd = tempDir('genfix-enoent-')
     const missingSourceRun = join(cwd, 'does-not-exist')
