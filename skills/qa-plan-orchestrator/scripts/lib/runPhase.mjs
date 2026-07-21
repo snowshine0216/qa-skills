@@ -12,7 +12,7 @@ import { isActiveStatus, isPhasePast, getNextPhaseRound } from './workflowState/
 import { applyRequestModel, buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
 import { normalizeIssueKeys, parseExcludedIssueTypes, normalizeRequestedSourceFamilies } from './workflowState/runtimeInputNormalization.mjs'
-import { appendAdvisory, appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
+import { appendBypassAuditLog, DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
 import { buildCoverageLedgerArtifacts, collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds, collectUnresolvedPackRows, extractAnalogGateCandidates } from './coveragePreservation/coverageLedger.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
@@ -56,8 +56,14 @@ import { copyFixtures, loadManifest, validateManifest } from './eval/evalFixture
 import { generateFinalPlanSummaryFromRunDir } from './final/finalPlanSummary.mjs'
 import { notifyFeishu, notifyTeams } from './notify/notify.mjs'
 import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendingReviewNotice.mjs'
-import { toSnakeCase } from './reviewContracts/validatorLabels.mjs'
 import { runPhase5bReconciliation } from './runPhase5bReconciliation.mjs'
+import {
+  formatStructuredHalt,
+  runValidations,
+  assertValidation,
+  archiveFailedRoundOutputs,
+  writeRoundFeedbackArtifact,
+} from './postValidate/validationRunner.mjs'
 import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './promptDrafting/priorityBudget.mjs'
 import { validateAuditSidecar } from './coveragePreservation/coveragePreservationAudit.mjs'
 import { validateVocabulary, validateSpineCoverage, augmentSpineMappingFromDraft } from './spine/spineCoverageValidator.mjs'
@@ -2106,195 +2112,14 @@ async function postValidatePhase6(runDir, state) {
   console.log('PHASE_6_COMPLETE')
 }
 
-async function writePostValidationRecord(runDir, phaseId, validators) {
-  const evalDir = join(runDir, 'eval')
-  await mkdir(evalDir, { recursive: true })
-  await writeFile(
-    join(evalDir, `${phaseId}_post_validation.json`),
-    JSON.stringify({ ok: validators.every((v) => v.ok), validators }, null, 2) + '\n',
-    'utf8',
-  )
-}
-
-/**
- * Pure: build a standardized halt block (QPO-14). The block format is
- *
- *   HALT_REASON: <reason>
- *   PHASE: <phaseId>
- *   EXPECTED_INPUT: <path>           (optional)
- *   EXPECTED_OUTPUT: <path + note>   (optional)
- *   NEXT_ACTION: <verb-led sentence>  (optional)
- *
- *   VALIDATOR_FAILURES:               (when failures.length > 0)
- *     - first failure
- *     - second failure
- *
- * Use this to throw structured halt errors and to write the on-disk halt
- * artifact (`halt_<phase>.md`). The format is stable for tooling to parse.
- */
-export function formatStructuredHalt({ phaseId, reason, expectedInput, expectedOutput, nextAction, failures = [] } = {}) {
-  const lines = [`HALT_REASON: ${reason || 'unknown'}`, `PHASE: ${phaseId || 'unknown'}`]
-  if (expectedInput) lines.push(`EXPECTED_INPUT: ${expectedInput}`)
-  if (expectedOutput) lines.push(`EXPECTED_OUTPUT: ${expectedOutput}`)
-  if (nextAction) lines.push(`NEXT_ACTION: ${nextAction}`)
-  const failureList = Array.isArray(failures) ? failures.filter((line) => String(line || '').trim().length > 0) : []
-  if (failureList.length > 0) {
-    lines.push('', 'VALIDATOR_FAILURES:')
-    for (const failure of failureList) lines.push(`  - ${failure}`)
-  }
-  return lines.join('\n')
-}
-
-async function safeReadTask(runDir) {
-  try {
-    return JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-async function safeReadFeatureId(runDir) {
-  const task = await safeReadTask(runDir)
-  return String(task?.feature_id || '').trim()
-}
-
-// I/O: archive each failed round output file to a `.rejected-<timestamp>` sibling.
-// Removing the round-numbered agent output is what forces the next --resume to
-// re-spawn (readExistingOutputIfReady no longer finds cached content) instead of
-// re-validating the identical rejected content (Defect B). Best-effort per file.
-async function archiveFailedRoundOutputs(outputFiles, timestamp) {
-  const archived = []
-  for (const outputFile of outputFiles) {
-    if (!outputFile || !(await fileExists(outputFile))) continue
-    const target = `${outputFile}.rejected-${timestamp}`
-    try {
-      await rename(outputFile, target)
-      archived.push(target)
-    } catch { /* archiving is best-effort — never mask the underlying halt */ }
-  }
-  return archived
-}
-
-// I/O: write the round-feedback artifact that prependRoundFeedback consumes on
-// the re-spawn (context/<phaseId>_round_feedback.md). Pairs with the output
-// archival above so the re-spawned agent sees the prior failures instead of
-// silently reproducing them (Defect B). This activates the previously-dead
-// in-prompt "read validator feedback on the next attempt" path.
-async function writeRoundFeedbackArtifact({ runDir, phaseId, failures }) {
-  const contextDir = join(runDir, 'context')
-  await mkdir(contextDir, { recursive: true })
-  const path = join(contextDir, `${phaseId}_round_feedback.md`)
-  const body = [
-    `# Round feedback — ${phaseId}`,
-    '',
-    `The previous ${phaseId} round failed post-validation at \`${new Date().toISOString()}\`. Its output was archived (\`.rejected-*\`). Fix every item below on this round before writing your output.`,
-    '',
-    '## Failures',
-    '',
-    ...failures.map((failure) => `- ${failure}`),
-    '',
-  ].join('\n')
-  await writeFile(path, body, 'utf8')
-  return path
-}
-
-async function writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures }) {
-  // The agent reads this on the next --resume attempt; the path is referenced
-  // from phase 4a / phase 4b prompts.
-  const safeFeatureId = featureId || 'unknown'
-  const contextDir = join(runDir, 'context')
-  await mkdir(contextDir, { recursive: true })
-  const path = join(contextDir, `validator_feedback_${phaseId}_${safeFeatureId}.md`)
-  const body = [
-    `# Validator feedback — ${phaseId} (${safeFeatureId})`,
-    '',
-    `Last attempt failed the post-validation pass at \`${new Date().toISOString()}\`. Read each failure below and fix it before the next attempt.`,
-    '',
-    '## Failures',
-    '',
-    ...failures.map((failure) => `- ${failure}`),
-    '',
-  ].join('\n')
-  await writeFile(path, body, 'utf8')
-  return path
-}
-
-async function writeHaltArtifact({ runDir, phaseId, structuredHalt }) {
-  const path = join(runDir, `halt_${phaseId}.md`)
-  await writeFile(path, `# Halt — ${phaseId}\n\n\`\`\`\n${structuredHalt}\n\`\`\`\n`, 'utf8')
-  return path
-}
-
-// Accumulating validator runner. Mirrors assertValidation semantics (prints
-// warnings, throws first failure) but also writes a structured post-validation
-// record under <runDir>/eval/<phaseId>_post_validation.json so the eval harness
-// can seed round feedback.
-export async function runValidations(phaseId, runDir, checks, options = {}) {
-  const validators = checks.map(({ label, result }) => ({
-    name: toSnakeCase(label),
-    ok: Boolean(result.ok),
-    failures: Array.isArray(result.failures) ? result.failures : [],
-  }))
-  // Surface any warnings identically to assertValidation
-  for (const { label, result, advisoryContext } of checks) {
-    for (const warning of result.warnings || []) {
-      console.log(`${label} advisory: ${warning}`)
-      if (advisoryContext) {
-        appendAdvisory(advisoryContext.run, advisoryContext.phaseId, label, warning)
-      }
-    }
-  }
-  await writePostValidationRecord(runDir, phaseId, validators)
-  const failedChecks = checks.filter(({ result }) => !result.ok)
-  if (failedChecks.length === 0) return
-
-  // QPO-13 / QPO-14: write structured feedback artifacts the agent can read on
-  // the next --resume attempt, and throw a halt error formatted for operator
-  // readability (HALT_REASON / PHASE / NEXT_ACTION + the full failure list).
-  const labelledFailures = failedChecks.flatMap(({ label, result }) =>
-    (result.failures || []).map((failure) => `${label}: ${failure}`),
-  )
-  const task = await safeReadTask(runDir)
-  const featureId = String(task?.feature_id || '').trim()
-
-  // Defect B — validation-failure repair protocol. The just-failed round's agent
-  // output is cached and would short-circuit the next --resume, re-validating the
-  // identical rejected content and burning attempts to the cap. Archive it (so the
-  // resume re-spawns) and write <phaseId>_round_feedback.md (so the re-spawn prompt
-  // carries the failures). Explicit failedOutputFile(s) override the resolved set
-  // (used by tests / callers that already know the path).
-  const explicitOutputs = [options.failedOutputFile, ...(options.failedOutputFiles || [])].filter(Boolean)
-  const outputFiles = explicitOutputs.length > 0
-    ? explicitOutputs
-    : (featureId ? resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task || {}) : [])
-  const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
-  const roundFeedbackPath = await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
-
-  const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
-  const nextAction = archived.length > 0
-    ? `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list. The failed round output was archived (${archived.join(', ')}), so --resume will re-spawn — address every item on the next round.`
-    : `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list, address every item, then re-run with --resume.`
-  const structuredHalt = formatStructuredHalt({
-    phaseId,
-    reason: 'validation-failed',
-    nextAction,
-    failures: labelledFailures,
-  })
-  await writeHaltArtifact({ runDir, phaseId, structuredHalt })
-  throw new Error(structuredHalt)
-}
-
-function assertValidation(result, label, advisoryContext = null) {
-  for (const warning of result.warnings || []) {
-    console.log(`${label} advisory: ${warning}`)
-    if (advisoryContext) {
-      appendAdvisory(advisoryContext.run, advisoryContext.phaseId, label, warning)
-    }
-  }
-  if (!result.ok) {
-    throw new Error(`${label} validation failed: ${result.failures.join('; ')}`)
-  }
-}
+// Moved to postValidate/validationRunner.mjs (batch-8, postValidate service step 1):
+// writePostValidationRecord, formatStructuredHalt, safeReadTask, safeReadFeatureId,
+// archiveFailedRoundOutputs, writeRoundFeedbackArtifact, writeValidatorFeedbackArtifact,
+// writeHaltArtifact, runValidations, assertValidation. formatStructuredHalt and
+// runValidations were part of this module's public export surface — re-exported
+// here (facade) so every existing consumer keeps working unchanged. The rest were
+// never exported; imported above only where still called from this file.
+export { formatStructuredHalt, runValidations }
 
 // preparePhase3Artifacts seeds the ledger with analog-gate candidates as a
 // starting scaffold. In orchestrator mode (SPAWN_BRIDGE=orchestrator) runPhase

@@ -2,7 +2,20 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { formatStructuredHalt, runValidations } from '../lib/runPhase.mjs'
+import {
+  formatStructuredHalt,
+  runValidations,
+  assertValidation,
+  safeReadTask,
+  safeReadFeatureId,
+  archiveFailedRoundOutputs,
+  writeRoundFeedbackArtifact,
+} from '../../lib/postValidate/validationRunner.mjs'
+import {
+  writeValidatorFeedbackArtifact,
+  writeHaltArtifact,
+  writePostValidationRecord,
+} from '../../lib/postValidate/validationArtifacts.mjs'
 
 describe('formatStructuredHalt (QPO-14)', () => {
   it('emits HALT_REASON + PHASE first, plus optional EXPECTED_* + NEXT_ACTION lines', () => {
@@ -92,6 +105,111 @@ describe('runValidations on failure (QPO-13)', () => {
       ])
       expect(existsSync(join(runDir, 'context', 'validator_feedback_phase4b_BCED-4819.md'))).toBe(false)
       expect(existsSync(join(runDir, 'halt_phase4b.md'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// Batch-8: focused coverage for the internal helpers that were previously only
+// exercised indirectly through runValidations — none had a direct unit test
+// before this extraction (moved to postValidate/validationRunner.mjs).
+describe('assertValidation', () => {
+  it('throws with the label and joined failures on a failing result', () => {
+    expect(() => assertValidation({ ok: false, failures: ['a', 'b'] }, 'my check'))
+      .toThrow('my check validation failed: a; b')
+  })
+
+  it('does not throw and logs advisory warnings when appended to an advisoryContext', () => {
+    const run = { advisories: [] }
+    expect(() => assertValidation(
+      { ok: true, warnings: ['heads up'] },
+      'my check',
+      { run, phaseId: 'phase3' },
+    )).not.toThrow()
+  })
+})
+
+describe('safeReadTask / safeReadFeatureId', () => {
+  it('returns the parsed task.json', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qpo-safereadtask-'))
+    try {
+      writeFileSync(join(dir, 'task.json'), JSON.stringify({ feature_id: 'BCED-1234' }))
+      await expect(safeReadTask(dir)).resolves.toEqual({ feature_id: 'BCED-1234' })
+      await expect(safeReadFeatureId(dir)).resolves.toBe('BCED-1234')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('degrades to null / empty string when task.json is missing or malformed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qpo-safereadtask-missing-'))
+    try {
+      await expect(safeReadTask(dir)).resolves.toBeNull()
+      await expect(safeReadFeatureId(dir)).resolves.toBe('')
+      writeFileSync(join(dir, 'task.json'), '{not json')
+      await expect(safeReadTask(dir)).resolves.toBeNull()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('archiveFailedRoundOutputs', () => {
+  it('renames each existing output file to a .rejected-<timestamp> sibling', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qpo-archive-'))
+    try {
+      const outputFile = join(dir, 'phase4a_output_r1.md')
+      writeFileSync(outputFile, 'agent output')
+      const archived = await archiveFailedRoundOutputs([outputFile, join(dir, 'missing.md')], '20260101_000000Z')
+      expect(archived).toEqual([`${outputFile}.rejected-20260101_000000Z`])
+      expect(existsSync(outputFile)).toBe(false)
+      expect(existsSync(`${outputFile}.rejected-20260101_000000Z`)).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('is a no-op over an empty file list', async () => {
+    await expect(archiveFailedRoundOutputs([], 'ts')).resolves.toEqual([])
+  })
+})
+
+describe('writeRoundFeedbackArtifact / writeValidatorFeedbackArtifact / writeHaltArtifact', () => {
+  it('each write their artifact under the expected path with the failures listed', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qpo-artifacts-'))
+    try {
+      const roundPath = await writeRoundFeedbackArtifact({ runDir, phaseId: 'phase4a', failures: ['f1'] })
+      expect(roundPath).toBe(join(runDir, 'context', 'phase4a_round_feedback.md'))
+      expect(readFileSync(roundPath, 'utf8')).toContain('- f1')
+
+      const validatorPath = await writeValidatorFeedbackArtifact({ runDir, phaseId: 'phase4a', featureId: 'BCED-1', failures: ['f2'] })
+      expect(validatorPath).toBe(join(runDir, 'context', 'validator_feedback_phase4a_BCED-1.md'))
+      expect(readFileSync(validatorPath, 'utf8')).toContain('- f2')
+
+      const validatorPathNoFeature = await writeValidatorFeedbackArtifact({ runDir, phaseId: 'phase4a', featureId: '', failures: [] })
+      expect(validatorPathNoFeature).toBe(join(runDir, 'context', 'validator_feedback_phase4a_unknown.md'))
+
+      const haltPath = await writeHaltArtifact({ runDir, phaseId: 'phase4a', structuredHalt: 'HALT_REASON: x' })
+      expect(haltPath).toBe(join(runDir, 'halt_phase4a.md'))
+      expect(readFileSync(haltPath, 'utf8')).toContain('HALT_REASON: x')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('writePostValidationRecord', () => {
+  it('writes ok=true when every validator passed, ok=false otherwise', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qpo-record-'))
+    try {
+      await writePostValidationRecord(runDir, 'phase4a', [{ name: 'a', ok: true, failures: [] }])
+      const recorded = JSON.parse(readFileSync(join(runDir, 'eval', 'phase4a_post_validation.json'), 'utf8'))
+      expect(recorded.ok).toBe(true)
+
+      await writePostValidationRecord(runDir, 'phase4a', [{ name: 'a', ok: false, failures: ['x'] }])
+      const recordedFail = JSON.parse(readFileSync(join(runDir, 'eval', 'phase4a_post_validation.json'), 'utf8'))
+      expect(recordedFail.ok).toBe(false)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
