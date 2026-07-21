@@ -26,22 +26,25 @@ else
 fi
 
 load_jira_server() {
-  if [[ -n "${JIRA_SERVER:-}" ]]; then
-    printf '%s\n' "${JIRA_SERVER%/}"
-    return
-  fi
-  # Workspace-relative env files first
-  for env_candidate in "$SCRIPT_DIR/../../../skills/jira-cli/.env" "$SCRIPT_DIR/../../../.env"; do
-    if [[ -f "$env_candidate" ]]; then
-      local val
-      val="$(grep -E '^JIRA_SERVER=' "$env_candidate" | sed 's/^[^=]*=//' | tr -d '"' | tr -d "'" | head -n1)"
-      if [[ -n "$val" ]]; then
-        printf '%s\n' "${val%/}"
-        return
-      fi
-    fi
-  done
-  printf '%s\n' "https://jira.example.com"
+  # Accepts JIRA_SERVER and JIRA_BASE_URL, from the environment or either env file.
+  # Shared with build_report_spawn_manifest.mjs so the two cannot drift apart —
+  # accepting only JIRA_SERVER here silently pointed every report link at the
+  # https://jira.example.com placeholder.
+  SCRIPT_DIR="$SCRIPT_DIR" node --input-type=module <<'NODE_EOF'
+import { join } from 'node:path';
+const scriptDir = process.env.SCRIPT_DIR;
+const { resolveJiraBaseUrl } = await import(join(scriptDir, 'lib', 'resolve_jira_base_url.mjs'));
+const repoRoot = join(scriptDir, '..', '..', '..');
+process.stdout.write(
+  `${resolveJiraBaseUrl({
+    envFilePaths: [
+      join(repoRoot, 'skills', 'jira-cli', '.env'),
+      join(repoRoot, '.env'),
+      join(repoRoot, 'workspace-reporter', '.env'),
+    ],
+  })}\n`,
+);
+NODE_EOF
 }
 
 write_evolution_support_artifacts() {

@@ -40,86 +40,26 @@ if [[ -f "$RUN_DIR/task.json" ]]; then
 fi
 
 write_pr_summary() {
-  RUN_DIR="$RUN_DIR" node --input-type=module <<'EOF'
+  RUN_DIR="$RUN_DIR" SCRIPT_DIR="$SCRIPT_DIR" node --input-type=module <<'EOF'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// Parsing lives in lib/ so each shape a subagent may emit is unit-tested; the inline
+// version here silently defaulted unparsed risk ratings to MEDIUM.
+const { summarizePrImpacts } = await import(
+  join(process.env.SCRIPT_DIR, 'lib', 'summarize_pr_impacts.mjs')
+);
+
 const runDir = process.env.RUN_DIR;
 const prsDir = join(runDir, 'context', 'prs');
-const files = readdirSync(prsDir).filter((file) => file.endsWith('_impact.md'));
-const domains = new Set();
-const repos = new Set();
-const topRiskyPrs = [];
-let mergedCount = 0;
-let openCount = 0;
+const files = readdirSync(prsDir)
+  .filter((file) => file.endsWith('_impact.md'))
+  .sort()
+  .map((name) => ({ name, content: readFileSync(join(prsDir, name), 'utf8') }));
 
-function parseRiskLevel(content) {
-  const match = content.match(/(?:Regression\s+)?Risk(?:\s+Level)?\s*:\s*(Critical|High|Medium|Low)/i);
-  return (match?.[1] ?? 'Medium').toUpperCase();
-}
-
-function parseRepository(content) {
-  return (
-    content.match(/Repository:\s*([^\n]+)/i)?.[1]?.trim() ??
-    content.match(/github\.com\/[^/\s]+\/([^/\s]+)\/pull\/\d+/i)?.[1]?.trim() ??
-    null
-  );
-}
-
-function parsePrNumber(content) {
-  const fromUrl = content.match(/\/pull\/(\d+)/i)?.[1];
-  if (fromUrl) return Number(fromUrl);
-  // heading: "# PR Impact Analysis: PR #22621" or "# PR Impact Analysis: #22621"
-  const fromHeading = content.match(/^#\s*PR Impact Analysis:.*?#(\d+)\s*$/im)?.[1];
-  if (fromHeading) return Number(fromHeading);
-  const fromLabel = content.match(/\bPR\s*#?(\d+)\b/i)?.[1];
-  if (fromLabel) return Number(fromLabel);
-  return null;
-}
-
-function parsePrTitle(content) {
-  // Format 1 (new): | **Title** | <title text> |
-  const tableMatch = content.match(/^\|\s*\*{0,2}Title\*{0,2}\s*\|\s*(.*?)\s*\|$/im);
-  if (tableMatch?.[1]?.trim()) return tableMatch[1].trim();
-  // Format 2 (old): ## PR Title\n**<title>**  or  ## PR Title\n<title>
-  const sectionMatch = content.match(/^##\s+PR Title\s*\n\*{0,2}([^\n*]+)\*{0,2}/im);
-  if (sectionMatch?.[1]?.trim()) return sectionMatch[1].trim();
-  return null;
-}
-
-for (const file of files) {
-  const content = readFileSync(join(prsDir, file), 'utf8');
-  const lowered = content.toLowerCase();
-  for (const domain of ['auth', 'api', 'ui', 'db', 'prompt', 'save-flow', 'i18n', 'other']) {
-    if (lowered.includes(domain)) domains.add(domain);
-  }
-  const repository = parseRepository(content);
-  if (repository) repos.add(repository);
-  const riskLevel = parseRiskLevel(content);
-  topRiskyPrs.push({
-    repository,
-    number: parsePrNumber(content),
-    title: parsePrTitle(content),
-    risk_level: riskLevel,
-    summary: content.split('\n').find((line) => line.trim() && !line.startsWith('#'))?.trim() ?? 'Risk summary not captured.',
-  });
-  if (lowered.includes('merged')) {
-    mergedCount += 1;
-  } else {
-    openCount += 1;
-  }
-}
 writeFileSync(
   join(runDir, 'context', 'pr_impact_summary.json'),
-  `${JSON.stringify({
-    pr_count: files.length,
-    repos_changed: [...repos],
-    merged_count: mergedCount,
-    open_count: openCount,
-    top_risky_prs: topRiskyPrs,
-    top_changed_domains: [...domains],
-    domains: [...domains]
-  }, null, 2)}\n`,
+  `${JSON.stringify(summarizePrImpacts(files), null, 2)}\n`,
   'utf8',
 );
 EOF
