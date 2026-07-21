@@ -3,6 +3,7 @@ import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile }
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic, fileExists, readJson, writeJson } from '../../../../lib/json-io.mjs'
+import { resolvePreviousDraftPath, findLatestPhaseDraftPath, normalizeDraftPath } from './draftPaths/draftPathResolver.mjs'
 import { buildPhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { stripDeadFixtures } from './qaPlanGrammar/stripDeadFixtures.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
@@ -2410,60 +2411,16 @@ export async function resolveDraftPath(task, runDir, phaseId) {
   return join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`)
 }
 
-export async function resolvePreviousDraftPath(task, runDir, phaseId) {
-  if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
-    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
-    if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
-  }
-
-  const previousMap = {
-    phase4c: 'phase4a',
-    phase4b: 'phase4a',
-    phase4_5: 'phase4b',
-    phase5a: 'phase4b',
-    phase5b: 'phase5a',
-    phase6: 'phase5b',
-  }
-  // Item 003 fix round 1 (finding 1): when phase4c ran, phase4b's coverage-preservation
-  // "before" is the COMPRESSED draft, not the pre-compress 4a candidate draft — resolved via
-  // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
-  // never via task.compress_groups field presence. A sticky/stale field (e.g. left over from a
-  // transient flag-ON round, or a corrupted resume) must never override reality.
-  const phase4cDraftOnDisk = phaseId === 'phase4b' ? await findLatestPhaseDraftPath(runDir, 'phase4c') : ''
-  const previousPhase = phase4cDraftOnDisk ? 'phase4c' : previousMap[phaseId]
-  if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
-
-  const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)
-  if (latestPhaseDraft) return latestPhaseDraft
-
-  if (task?.latest_draft_phase === previousPhase) {
-    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
-    if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
-  }
-
-  const round = Number(task?.[`${previousPhase}_round`] || 1)
-  return join(runDir, 'drafts', `qa_plan_${previousPhase}_r${round}.md`)
-}
-
-function normalizeDraftPath(runDir, draftPath) {
-  const normalized = String(draftPath || '').trim()
-  if (!normalized) return ''
-  return normalized.startsWith(runDir) ? normalized : join(runDir, normalized)
-}
-
-export async function findLatestPhaseDraftPath(runDir, phaseId) {
-  const draftsDir = join(runDir, 'drafts')
-  const entries = await readdir(draftsDir).catch(() => [])
-  const prefix = `qa_plan_${phaseId}_r`
-  const rounds = entries
-    .map((name) => {
-      const match = name.match(new RegExp(`^${prefix}(\\d+)\\.md$`))
-      return match ? { round: Number(match[1]), path: join(draftsDir, name) } : null
-    })
-    .filter(Boolean)
-    .sort((left, right) => right.round - left.round)
-  return rounds[0]?.path || ''
-}
+// resolvePreviousDraftPath, findLatestPhaseDraftPath, and normalizeDraftPath
+// moved to draftPaths/draftPathResolver.mjs (batch-6, seam 6.0) — runPhase4_5.mjs
+// used to statically import resolvePreviousDraftPath FROM HERE, a domain->
+// entrypoint reverse dependency that held part of the runPhase2_5/runPhase4_5/
+// xfAudit import cycle closed. Re-exported below so every existing import —
+// production, test, and the (now-repointed) dynamic import in
+// xfAudit/featureKeywordBag.mjs — keeps working unchanged; imported (not just
+// re-exported) so resolveDraftPath/selectPromotionSource below can keep
+// calling them directly.
+export { resolvePreviousDraftPath, findLatestPhaseDraftPath } from './draftPaths/draftPathResolver.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',

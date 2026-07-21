@@ -1,0 +1,85 @@
+// Draft-path resolution (batch-6 seam 6.0). Extracted out of runPhase.mjs,
+// which statelessly re-exports these names so every existing import —
+// production, test, and the dynamic import('./runPhase.mjs') that
+// xfAudit/featureKeywordBag.mjs used to perform — keeps working unchanged
+// (see runPhase.mjs's own re-export comment for why).
+//
+// This was moved specifically because runPhase4_5.mjs (a phase driver
+// runPhase.mjs itself dispatches to) statically imported
+// resolvePreviousDraftPath FROM runPhase.mjs — a domain->entrypoint reverse
+// dependency the qpo-ratchet forbids, and one of the edges that held the
+// runPhase2_5/runPhase4_5/xfAudit 8-module import cycle closed. Phase
+// drivers and xfAudit/featureKeywordBag.mjs now import this leaf directly
+// (its physical home) instead of reaching back into the dispatcher.
+//
+// findLatestPhaseDraftPath and normalizeDraftPath moved WITH
+// resolvePreviousDraftPath because they are the path-construction/round-
+// parsing primitives it is built from — the same cohesive "resolve a draft
+// path for a phase" responsibility, not a convenience bundle. runPhase.mjs's
+// own resolveDraftPath/selectPromotionSource (which stay behind — they are
+// not part of the runPhase4_5.mjs reverse-dependency this seam exists to
+// fix) import both back from here rather than each keeping a private copy.
+
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileExists } from '../../../../../lib/json-io.mjs'
+
+// Resolves an operator-facing draftPath (possibly relative, possibly already
+// absolute under runDir) to an absolute path, or '' when absent/blank.
+export function normalizeDraftPath(runDir, draftPath) {
+  const normalized = String(draftPath || '').trim()
+  if (!normalized) return ''
+  return normalized.startsWith(runDir) ? normalized : join(runDir, normalized)
+}
+
+// Scans runDir/drafts for qa_plan_<phaseId>_r<N>.md and returns the path with
+// the highest N, or '' when none exist (including when drafts/ itself is
+// absent — readdir's ENOENT is swallowed to an empty listing).
+export async function findLatestPhaseDraftPath(runDir, phaseId) {
+  const draftsDir = join(runDir, 'drafts')
+  const entries = await readdir(draftsDir).catch(() => [])
+  const prefix = `qa_plan_${phaseId}_r`
+  const rounds = entries
+    .map((name) => {
+      const match = name.match(new RegExp(`^${prefix}(\\d+)\\.md$`))
+      return match ? { round: Number(match[1]), path: join(draftsDir, name) } : null
+    })
+    .filter(Boolean)
+    .sort((left, right) => right.round - left.round)
+  return rounds[0]?.path || ''
+}
+
+export async function resolvePreviousDraftPath(task, runDir, phaseId) {
+  if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
+    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
+    if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
+  }
+
+  const previousMap = {
+    phase4c: 'phase4a',
+    phase4b: 'phase4a',
+    phase4_5: 'phase4b',
+    phase5a: 'phase4b',
+    phase5b: 'phase5a',
+    phase6: 'phase5b',
+  }
+  // Item 003 fix round 1 (finding 1): when phase4c ran, phase4b's coverage-preservation
+  // "before" is the COMPRESSED draft, not the pre-compress 4a candidate draft — resolved via
+  // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
+  // never via task.compress_groups field presence. A sticky/stale field (e.g. left over from a
+  // transient flag-ON round, or a corrupted resume) must never override reality.
+  const phase4cDraftOnDisk = phaseId === 'phase4b' ? await findLatestPhaseDraftPath(runDir, 'phase4c') : ''
+  const previousPhase = phase4cDraftOnDisk ? 'phase4c' : previousMap[phaseId]
+  if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
+
+  const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)
+  if (latestPhaseDraft) return latestPhaseDraft
+
+  if (task?.latest_draft_phase === previousPhase) {
+    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
+    if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
+  }
+
+  const round = Number(task?.[`${previousPhase}_round`] || 1)
+  return join(runDir, 'drafts', `qa_plan_${previousPhase}_r${round}.md`)
+}
