@@ -105,32 +105,22 @@ export function augmentSpineMappingFromDraft(spine, scenarios, ledgerMappingTabl
   return { ...mapping, ...derived }
 }
 
-export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
-  const mapping = ledgerMappingTable || {}
-  const spineObj = spine || {}
-  const scens = scenarios || []
-  const disposed = disposedIds(spineObj)
-  const appliesToBlob = scens.flatMap((s) => (s.matrix || []).map((m) => `${m.surface}/${m.mode}`)).join(' ')
-  // Item 005 (seventh live defect, BCIN-8337): the primary platform surface is proven by every
-  // scenario's `Applies to:` line (parsed into scenario.matrix), never by an explicit `Iterates:`
-  // and never named in a title/step — so a platform-leg dimension VALUE equal to a surface a
-  // scenario Applies-to IS covered. The prior Applies-to fast-path matched the full `<dim>:<value>`
-  // id against the `surface/mode` blob, which never matches, so the primary surface was falsely
-  // flagged uncovered once the draft was clean enough not to mis-parse a bare Applies-to line as a
-  // title. Exact token match (not substring) so a value that is only a substring of a surface token
-  // is not covered by it. Scoped to the platform-leg dimension only (ship-review finding) — without
-  // scoping, an unrelated dimension whose value coincidentally equals a surface token string would
-  // be falsely treated as covered with no actual proof.
-  const PLATFORM_DIMENSION_ID = 'platform-leg'
-  const surfaceTokens = new Set(scens.flatMap((s) => (s.matrix || []).map((m) => m.surface)))
-  // Group by title (not a single winner) — two scenarios can share an exact title
-  // (no hard block elsewhere), and per-value proof must not depend on which one a
-  // last-write-wins Map happened to keep.
-  const byTitle = scens.reduce((map, s) => map.set(s.title, [...(map.get(s.title) || []), s]), new Map())
-  const failures = [...unjustifiedDispositionFailures(spineObj)]
+// Item 005 (seventh live defect, BCIN-8337): the primary platform surface is proven by every
+// scenario's `Applies to:` line (parsed into scenario.matrix), never by an explicit `Iterates:`
+// and never named in a title/step — so a platform-leg dimension VALUE equal to a surface a
+// scenario Applies-to IS covered. The prior Applies-to fast-path matched the full `<dim>:<value>`
+// id against the `surface/mode` blob, which never matches, so the primary surface was falsely
+// flagged uncovered once the draft was clean enough not to mis-parse a bare Applies-to line as a
+// title. Exact token match (not substring) so a value that is only a substring of a surface token
+// is not covered by it. Scoped to the platform-leg dimension only (ship-review finding) — without
+// scoping, an unrelated dimension whose value coincidentally equals a surface token string would
+// be falsely treated as covered with no actual proof.
+const PLATFORM_DIMENSION_ID = 'platform-leg'
 
-  // Dimension-value rows require PER-VALUE proof (ADR 0018): a bare mapping entry no
-  // longer counts — the mapped scenario must enumerate or iterate the value.
+// Dimension-value rows require PER-VALUE proof (ADR 0018): a bare mapping entry no
+// longer counts — the mapped scenario must enumerate or iterate the value.
+function dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }) {
+  const failures = []
   for (const d of spineObj.dimensions || []) {
     for (const v of d.values || []) {
       const id = `${d.id}:${v}`
@@ -146,8 +136,12 @@ export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
       }
     }
   }
+  return failures
+}
 
-  // Interaction rows have no per-value semantics — mapping presence ⇒ covered (unchanged).
+// Interaction rows have no per-value semantics — mapping presence ⇒ covered (unchanged).
+function interactionFailures({ spineObj, mapping, disposed, appliesToBlob }) {
+  const failures = []
   for (const it of spineObj.interactions || []) {
     const id = it.id
     if (mapping[id]) continue
@@ -155,6 +149,26 @@ export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
     if (appliesToBlob.includes(id)) continue
     failures.push(`spine row not covered: ${id} (no scenario mapping, no Applies-to token, no justified disposition)`)
   }
+  return failures
+}
+
+export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
+  const mapping = ledgerMappingTable || {}
+  const spineObj = spine || {}
+  const scens = scenarios || []
+  const disposed = disposedIds(spineObj)
+  const appliesToBlob = scens.flatMap((s) => (s.matrix || []).map((m) => `${m.surface}/${m.mode}`)).join(' ')
+  const surfaceTokens = new Set(scens.flatMap((s) => (s.matrix || []).map((m) => m.surface)))
+  // Group by title (not a single winner) — two scenarios can share an exact title
+  // (no hard block elsewhere), and per-value proof must not depend on which one a
+  // last-write-wins Map happened to keep.
+  const byTitle = scens.reduce((map, s) => map.set(s.title, [...(map.get(s.title) || []), s]), new Map())
+
+  const failures = [
+    ...unjustifiedDispositionFailures(spineObj),
+    ...dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }),
+    ...interactionFailures({ spineObj, mapping, disposed, appliesToBlob }),
+  ]
 
   return { ok: failures.length === 0, failures }
 }
