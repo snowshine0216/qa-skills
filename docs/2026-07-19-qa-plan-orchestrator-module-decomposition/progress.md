@@ -12,9 +12,10 @@ This file is the authoritative, committed progress record. A scratch copy lives 
 | | Files | Modules > 200 lines | Functions > 50 lines |
 | --- | ---: | ---: | ---: |
 | Start (2026-07-21) | 125 | 36 | 63 |
-| After Batch 2 | 154 | **19** | **51** |
+| After Batch 2 | 154 | 19 | 51 |
+| After Batch 3 | 204 | **13** | **30** |
 
-Batches closed: **1, 2**. Outstanding: **3, 4, 5, 6, 7, 8, 9**.
+Batches closed: **1, 2, 3**. Outstanding: **4, 5, 6, 7, 8, 9**.
 
 Regenerate at any time:
 
@@ -138,6 +139,25 @@ kept the scorer and the discovery-halt-or-fetch decision inline and trimmed comm
 **Those seams become available only after Batch 6.0 / 7 / 8 break the cycle.** Anything touching
 `featureKeywordBag.mjs`, `capabilityDiscovery.mjs`, `runPhase*.mjs`, `refine.mjs`, or
 `buildXfAuditorInputs.mjs` must check this cycle first.
+
+## Batch 3 — spine and validation contracts (CLOSED, review outstanding)
+
+`--close-batch batch-3` exits 0. Split by the contract each validator enforces, never by helper type.
+
+**3A** (`525546fd`..`f8ba6c2f`, 9 commits): `contextRules` 483→43 facade + 7 leaves ·
+`spineCompletenessContract` 335→115 + 3 leaves · `sibling/ranker` 324→149 + 2 leaves ·
+`spineResolverInputs` 323→173 + 3 leaves · `finalizeSpineContract` 206→177 + 1 leaf ·
+`sibling/hydrate` 81 + 1 leaf · `coverageLedger` 167 · `spineCoverageValidator` 174 ·
+`preRequisitesValidator` 76. No snapshot moved, no defects, no seam blocked by the cycle.
+
+**3B** (`cd1665d0`..`505ecf9f`, 25 commits): **`qaPlanValidators.mjs` 2,704 → 94 lines**, now a pure
+re-export facade with all 42 original public exports verified intact via an `Object.keys` diff.
+Two near-misses were caught by RED tests during extraction (a wrongly-assumed-contiguous range and a
+missed interstitial constant) and fixed before committing — no drift landed in any commit.
+
+QPO suite after Batch 3: **364 files / 3688 tests** passing. All three evals exit 0.
+
+**Batch 3 has NOT been code-reviewed yet**, and neither has Batch 2. Both reviews are outstanding.
 
 ## Known work for Batch 9
 
