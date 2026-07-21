@@ -22,7 +22,6 @@ import {
 } from './qaPlanBulletGrammar.mjs';
 import {
   parseDisposition,
-  tokenizeReference,
   normalizeStatusKeyword,
 } from './qaPlanTextMatching.mjs';
 import {
@@ -54,6 +53,15 @@ import {
 } from './contextCoverageAuditContract.mjs';
 import { validatePriorKnowledgeApplied } from './priorKnowledgeConsumptionContract.mjs';
 import { validateCoverageLedger, validatePreRequisitesPlan } from './sourceAccountingContract.mjs';
+import {
+  getAdvisorySection,
+  getAdvisoryCheckpointSection,
+  parseAdvisoryFindings,
+  extractResolvedAdvisoryIds,
+  extractBypassEntries,
+  ADVISORY_TERMINAL,
+} from './advisoryStatusGrammar.mjs';
+import { validateReviewDelta, validateUnresolvedStepHandling } from './reviewDeltaContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -75,6 +83,8 @@ export { validateCoveragePreservationAudit, validateDraftCoveragePreservation };
 export { validateContextIndex, validateContextCoverageAudit, validateArtifactInventoryCoverage };
 export { validatePriorKnowledgeApplied };
 export { validateCoverageLedger, validatePreRequisitesPlan };
+export { getAdvisorySection, extractBypassEntries };
+export { validateReviewDelta, validateUnresolvedStepHandling };
 
 export const CANONICAL_TOP_LAYERS = [
   'EndToEnd',
@@ -128,184 +138,6 @@ const REQUIRED_CHECKPOINTS = [
 export function parseRoundFromDraftPath(path) {
   const match = String(path || '').match(/_r(\d+)\.md$/);
   return match ? Number(match[1]) : 0;
-}
-
-// getAdvisorySection supports both the current heading and the old heading used in
-// artifacts produced before this schema was introduced (backward compatibility).
-export function getAdvisorySection(content) {
-  return getSection(content, '## Advisory Findings Resolution') ||
-         getSection(content, '## Non-Blocking Findings Resolution');
-}
-
-function getAdvisoryCheckpointSection(content) {
-  return getSection(content, '## Advisory Checkpoint Resolution');
-}
-
-// Parses AF-* finding IDs from the ## Advisory Findings section of review_notes.
-// Returns an array of { findingId } objects. Used by validatePhase5aAcceptanceGate.
-function parseAdvisoryFindings(content) {
-  const section = getSection(content, '## Advisory Findings');
-  const ids = [];
-  for (const line of section.split('\n')) {
-    const match = line.match(/###?\s+(AF-\d+)/);
-    if (match) ids.push({ findingId: match[1] });
-  }
-  return ids;
-}
-
-const ADVISORY_TERMINAL = new Set(['resolved', 'acknowledged', 'accepted-risk', 'bypass-review']);
-
-
-// Parses finding-ids that have a terminal status in the advisory section of review_delta.
-// Returns a Set<string> of resolved finding IDs.
-// For bypass-review, validates that reviewer ID and reason are present.
-function extractResolvedAdvisoryIds(advisorySection) {
-  const resolved = new Set();
-  const failures = [];
-
-  for (const cells of extractTableRows(advisorySection, 3)) {
-    const id = String(cells[0] || '').trim();
-
-    // Look for bypass-review in any position
-    const bypassIndex = cells.findIndex(cell => String(cell || '').toLowerCase().trim() === 'bypass-review');
-
-    if (bypassIndex !== -1) {
-      // Found bypass-review, check if we have reviewer and reason after it
-      const remainingCells = cells.length - bypassIndex - 1;
-      if (remainingCells >= 2) {
-        const reviewerId = String(cells[bypassIndex + 1] || '').trim();
-        const reason = String(cells[bypassIndex + 2] || '').trim();
-        if (reviewerId && reason) {
-          resolved.add(id);
-        } else {
-          failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
-        }
-      } else {
-        failures.push(`bypass-review entries must include reviewer ID and reason: ${id}`);
-      }
-    } else {
-      // Standard format - status is the last cell (strip any " — reason: ..." suffix).
-      const status = normalizeStatusKeyword(cells[cells.length - 1]);
-      // bypass-review with inline reason suffix is malformed — the canonical format
-      // requires reviewer ID and reason in separate cells, caught above. Reject here
-      // so the normalizer can't smuggle a collapsed `bypass-review — reason: ...`
-      // row past the reviewer/reason gate.
-      if (status === 'bypass-review') {
-        failures.push(`bypass-review entries must include reviewer ID and reason in separate cells: ${id}`);
-        continue;
-      }
-      if (id && ADVISORY_TERMINAL.has(status)) {
-        resolved.add(id);
-      }
-    }
-  }
-
-  return { resolved, failures };
-}
-
-const BLOCKING_TERMINAL = new Set(['resolved', 'blocked']);
-
-export function validateReviewDelta(content) {
-  const failures = [];
-  const blockingSection = getSection(content, '## Blocking Findings Resolution');
-  const rows = extractTableRows(blockingSection, 5);
-  const explicitNone = /\bnone\b/i.test(blockingSection);
-  if (rows.length === 0 && !explicitNone) {
-    failures.push('## Blocking Findings Resolution must contain at least one finding row or explicit none marker.');
-  }
-
-  for (const cells of rows) {
-    const status = normalizeStatusKeyword(cells[cells.length - 1]);
-    if (!BLOCKING_TERMINAL.has(status)) {
-      failures.push(`Blocking finding has non-terminal status: ${status}. Expected: resolved or blocked.`);
-    }
-  }
-
-  // Advisory findings must all have terminal-status entries.
-  // Enforcement is here (structural) and in validatePhase5aAcceptanceGate (semantic cross-file).
-  // validateSectionReviewChecklist is NOT an enforcement point for advisory findings.
-  const advisorySection = getAdvisorySection(content);
-  const advisoryRows = extractTableRows(advisorySection, 3);
-  const advisoryNone = /\bnone\b/i.test(advisorySection);
-  if (advisoryRows.length === 0 && !advisoryNone) {
-    failures.push('## Advisory Findings Resolution must contain at least one row or explicit none marker.');
-  }
-  for (const cells of advisoryRows) {
-    const resolutionSummary = String(cells[1] || '').trim();
-    if (!resolutionSummary) {
-      failures.push('Advisory finding must include a non-empty resolution-summary.');
-    }
-    const bypassIndex = cells.findIndex(c => String(c || '').toLowerCase().trim() === 'bypass-review');
-    if (bypassIndex !== -1) {
-      const reviewerId = String(cells[bypassIndex + 1] || '').trim();
-      const reason = String(cells[bypassIndex + 2] || '').trim();
-      if (!reviewerId || !reason) {
-        failures.push(`Advisory bypass-review finding must include reviewer ID and reason.`);
-      }
-    } else {
-      const status = normalizeStatusKeyword(cells[cells.length - 1]);
-      if (status === 'bypass-review') {
-        // Inline-reason form `bypass-review — reason: …` collapses reviewer + reason
-        // into the status cell. Reject so the suffix-stripping normalizer cannot
-        // smuggle malformed bypass-review rows past the reviewer/reason gate.
-        failures.push(`Advisory bypass-review finding must include reviewer ID and reason in separate cells.`);
-      } else if (!ADVISORY_TERMINAL.has(status)) {
-        failures.push(`Advisory finding has non-terminal status: ${status}. Expected: resolved, acknowledged, accepted-risk, or bypass-review.`);
-      }
-    }
-  }
-
-  const verdictSection = getSection(content, '## Verdict After Refactor');
-  if (!hasNonEmptyBullet(verdictSection)) {
-    failures.push('## Verdict After Refactor must contain an explicit terminal disposition.');
-  } else {
-    // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
-    const firstBulletLine = verdictSection.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
-    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a']);
-    if (values.length === 0) {
-      failures.push('## Verdict After Refactor must contain one disposition bullet.');
-    }
-    if (invalid.length > 0) {
-      failures.push(`## Verdict After Refactor has invalid disposition: ${invalid.join(', ')}`);
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
-
-export function validateUnresolvedStepHandling(reviewContent, draftContent, researchArtifacts = []) {
-  const failures = [];
-  const reviewSection = getSection(reviewContent, '## Unresolved Executability Items');
-  if (!hasNonEmptyBullet(reviewSection)) {
-    return { ok: true, failures, warnings: [] };
-  }
-
-  const lowerDraft = normalizeContent(draftContent).toLowerCase();
-  if (!lowerDraft.includes('comment:')) {
-    failures.push('Unresolved executability items require an explicit comment in the draft.');
-  }
-  if (!/next action/i.test(draftContent)) {
-    failures.push('Unresolved executability items require a recorded next action.');
-  }
-  if (!/research_executability_/i.test(draftContent) && researchArtifacts.length === 0) {
-    failures.push('Unresolved executability items require linked research artifacts when research was needed.');
-  }
-
-  const unresolvedItems = reviewSection
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2));
-
-  for (const item of unresolvedItems) {
-    const tokens = tokenizeReference(item).slice(0, 3);
-    const matchedTokens = tokens.filter((token) => lowerDraft.includes(token));
-    if (tokens.length > 0 && matchedTokens.length < Math.min(2, tokens.length)) {
-      failures.push(`Draft does not preserve unresolved item context: ${item}`);
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function validatePhase4aSubcategoryDraft(content) {
@@ -979,32 +811,6 @@ export function validateStandardQaChecklist(content, options = {}) {
   }
 
   return { ok: failures.length === 0, failures, warnings: [], missingSections };
-}
-
-/**
- * Extract bypass-review entries from advisory section for audit logging.
- * Returns array of { findingId, reviewerId, reason } objects.
- */
-export function extractBypassEntries(advisorySection) {
-  const entries = [];
-
-  for (const cells of extractTableRows(advisorySection, 3)) {
-    const id = String(cells[0] || '').trim();
-    const fullEntry = cells.slice(2).join(' | ');
-
-    if (fullEntry.toLowerCase().startsWith('bypass-review |')) {
-      const parts = fullEntry.split(' | ');
-      if (parts.length >= 3) {
-        const reviewerId = parts[1]?.trim();
-        const reason = parts.slice(2).join(' | ').trim();
-        if (reviewerId && reason) {
-          entries.push({ findingId: id, reviewerId, reason });
-        }
-      }
-    }
-  }
-
-  return entries;
 }
 
 /**
