@@ -78,6 +78,7 @@ import { assemblePhase4aCandidateDraft, validateShardResults } from './promptDra
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
+import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawn/spawnRoundFeedback.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -679,26 +680,9 @@ async function spawnPhase4aShards(featureId, runDir, state) {
   await writeFile(assembledPath, assembled, 'utf8')
 }
 
-// I/O: read the round-feedback artifact runValidations / repairPoisonedCacheOnError write
-// (context/<phaseId>_round_feedback.md); '' when absent. Item 003 fix round 3 (finding 2):
-// the exhaustive-4a shard and 4c compress-group dispatches consume this the same way legacy
-// phases consume round feedback (prependRoundFeedback in promptBuilders.mjs) — gated on file
-// PRESENCE rather than the legacy round counter, because these re-dispatches happen within
-// the SAME round after the poisoned/rejected output was archived.
-async function loadSpawnRoundFeedback(runDir, phaseId) {
-  try {
-    return await readFile(join(runDir, 'context', `${phaseId}_round_feedback.md`), 'utf8')
-  } catch {
-    return ''
-  }
-}
-
-// Pure: mirrors prependRoundFeedback's preamble format exactly (promptBuilders.mjs) so the
-// re-dispatched agent sees the prior failures first. No-op when there is no feedback.
-function prependSpawnRoundFeedback(prompt, feedback) {
-  if (!feedback || !feedback.trim()) return prompt
-  return `PRIOR ROUND FEEDBACK — FIX THESE FIRST\n\n${feedback}\n\n---\n\n${prompt}`
-}
+// Moved to spawn/spawnRoundFeedback.mjs (batch-8, spawn/CLI domain seam):
+// loadSpawnRoundFeedback, prependSpawnRoundFeedback. Neither was exported;
+// imported above only where still called from this file.
 
 // I/O: the phase4a assembly log — records cross-shard title renames (finding 4) and fixture
 // header-consistency warnings (finding 11) that the mechanical assembler performed/detected.
