@@ -32,6 +32,11 @@ const SOURCES = {
   'ensureCapabilityEvidence.mjs': readFileSync(join(LIB, 'capability', 'ensureCapabilityEvidence.mjs'), 'utf8'),
   'runPhase2_5.mjs': readFileSync(join(LIB, 'runPhase2_5.mjs'), 'utf8'),
   'refine.mjs': readFileSync(join(LIB, 'refine.mjs'), 'utf8'),
+  // batch-6 moved the capability-fetch default-on policy comment out of
+  // runPhase2_5.mjs and into this leaf (prepareCapabilityEvidence.mjs:78-83) —
+  // it must stay named here or this guard stops watching the site it exists
+  // to police (mutation-proved: see fragile-guards.md).
+  'prepareCapabilityEvidence.mjs': readFileSync(join(LIB, 'capability', 'prepareCapabilityEvidence.mjs'), 'utf8'),
 }
 
 // A comment line that describes the lane in the PRESENT TENSE. A line that
