@@ -4,7 +4,6 @@ import {
   stripHtmlComments,
   getSection,
   hasNonEmptyBullet,
-  stripSection,
   stripSelfCheckSection,
 } from './qaPlanSectionGrammar.mjs';
 import {
@@ -14,10 +13,7 @@ import {
 import {
   bulletLines,
   bulletIndent,
-  scenarioBlocks,
   topLevelBullets,
-  topLevelBulletEntries,
-  hasAdjacentTopLayerExceptionComment,
   nestedBlocks,
 } from './qaPlanBulletGrammar.mjs';
 import {
@@ -61,11 +57,15 @@ import {
   CANONICAL_TOP_LAYERS,
   STANDARD_QA_CHECKLIST_SECTIONS,
   CONDITIONAL_QA_CHECKLIST_SECTIONS,
-  ALLOWED_TOP_LAYERS,
   STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS,
   CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS,
 } from './canonicalLayeringConstants.mjs';
 import { validateSectionReviewChecklist } from './sectionReviewChecklistContract.mjs';
+import { validatePhase4aSubcategoryDraft } from './phase4aLayeringContract.mjs';
+import {
+  validateCanonicalLayerCompleteness,
+  validatePhase4bCategoryLayering,
+} from './phase4bLayeringContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -94,125 +94,8 @@ export { validateCheckpointDelta };
 export { parseRoundFromDraftPath, validateRoundProgression, validatePhase5aAcceptanceGate };
 export { CANONICAL_TOP_LAYERS };
 export { validateSectionReviewChecklist };
-
-export function validatePhase4aSubcategoryDraft(content) {
-  const options = arguments[1] || {};
-  const failures = [];
-  const warnings = [];
-  // Defensively strip any leaked self-check section before scanning structure —
-  // the agent's pre-flight checklist sometimes ends up in the output draft and its
-  // bullets would otherwise be mis-classified as orphan subcategories.
-  const sanitizedContent = stripSelfCheckSection(content)
-  if (sanitizedContent !== normalizeContent(content)) {
-    // Surface the strip so a leaked checklist doesn't silently propagate into later
-    // phases (the final plan should never contain the agent's pre-flight checklist).
-    warnings.push(
-      'Phase 4a draft contained a leaked self-check section that was stripped before validation. Remove the `## Final Self-Check` / `## Self-Check` / `## Pre-Flight Check` section from the draft on disk so it does not propagate to later phases.',
-    );
-  }
-  const topLayers = topLevelBullets(sanitizedContent);
-  const leaked = topLayers.filter((label) => CANONICAL_TOP_LAYERS.includes(label));
-  if (leaked.length > 0) {
-    failures.push(`Phase 4a must stay below canonical top-layer grouping. Found: ${leaked.join(', ')}`);
-  }
-  if (stripHtmlComments(sanitizedContent).includes('->')) {
-    failures.push('Phase 4a draft still contains compressed arrow-chain steps.');
-  }
-
-  // Strip the Explicit Exclusions section before checking for scenario layers —
-  // exclusion bullets are prose items with no nested scenario content by design.
-  const contentWithoutExclusions = stripSection(sanitizedContent, '## Explicit Exclusions')
-  const blocks = nestedBlocks(contentWithoutExclusions);
-  if (blocks.length === 0) {
-    failures.push('Phase 4a draft must contain at least one subcategory block.');
-  }
-  for (const block of blocks) {
-    const hasScenarioLayer = block.lines.some((line) => bulletIndent(line) === 4);
-    if (!hasScenarioLayer) {
-      failures.push(`Phase 4a block "${block.title}" is missing a scenario layer.`);
-    }
-  }
-
-  const sanitizedNormalized = normalizeContent(sanitizedContent);
-  if (options.requireSupportTrace && !/supporting_issue_summary_/i.test(sanitizedNormalized)) {
-    failures.push('Phase 4a draft is missing support trace evidence for supporting_issue_summary_<feature-id>.md.');
-  }
-  if (options.requireResearchTrace && !/deep_research_(synthesis|tavily|confluence)_/i.test(sanitizedNormalized)) {
-    failures.push('Phase 4a draft is missing research trace evidence for deep research artifacts.');
-  }
-  for (const topic of options.requiredTopics || []) {
-    if (topic === 'report_editor_workstation_functionality' && !/workstation/i.test(sanitizedNormalized)) {
-      failures.push('Phase 4a draft is missing explicit coverage or exclusion for report_editor_workstation_functionality.');
-    }
-    if (topic === 'report_editor_library_vs_workstation_gap' && !/library\s+vs\s+workstation|library-vs-workstation/i.test(sanitizedNormalized)) {
-      failures.push('Phase 4a draft is missing explicit coverage or exclusion for report_editor_library_vs_workstation_gap.');
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings };
-}
-
-export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } = {}) {
-  const required = CANONICAL_TOP_LAYERS.filter((layer) => !skipLayers.includes(layer));
-  const present = new Set(topLevelBullets(content));
-  const missing = required.filter((layer) => !present.has(layer));
-  return {
-    ok: missing.length === 0,
-    failures: missing.map((layer) => `Canonical top-layer "${layer}" is missing from Phase 4b draft.`),
-    warnings: [],
-  };
-}
-
-export function validatePhase4bCategoryLayering(content) {
-  const options = arguments[1] || {};
-  const failures = [];
-  const text = normalizeContent(content);
-  const { lines, entries } = topLevelBulletEntries(content);
-  const topLayers = entries.map((entry) => entry.label);
-  const canonicalTopLayers = topLayers.filter((label) => CANONICAL_TOP_LAYERS.includes(label));
-  if (canonicalTopLayers.length === 0) {
-    failures.push('Phase 4b must include canonical top-layer categories; output cannot stay entirely in original non-canonical grouping.');
-  }
-
-  const nonCanonicalEntries = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label));
-  const nonCanonicalWithoutException = nonCanonicalEntries
-    .filter((entry) => !hasAdjacentTopLayerExceptionComment(lines, entry.index))
-    .map((entry) => entry.label);
-  if (nonCanonicalWithoutException.length > 0) {
-    failures.push(`Phase 4b uses non-canonical top-layer labels without adjacent exception comment: ${nonCanonicalWithoutException.join(', ')}`);
-  }
-
-  const blocks = nestedBlocks(content);
-  for (const block of blocks) {
-    if (STANDARD_QA_CHECKLIST_SECTIONS.includes(block.title) || block.title === 'UI Responsive') {
-      continue;
-    }
-    const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
-    const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
-    const hasSubcategoryLayer = subcategoryLines.some((line) => !/<P\d+>/i.test(line));
-    const hasScenarioLayer = scenarioLines.some((line) => /<P\d+>/i.test(line));
-    if (!hasSubcategoryLayer || !hasScenarioLayer) {
-      failures.push(`Top layer "${block.title}" must contain both a subcategory layer and a scenario layer.`);
-    }
-  }
-
-  if (options.requireTraceability && !/supporting_issue_summary_|deep_research_/i.test(text)) {
-    failures.push('Phase 4b draft is missing support/deep-research traceability evidence.');
-  }
-  const requiredTopics = options.requiredTopics || [];
-  if (requiredTopics.includes('report_editor_workstation_functionality')
-    && requiredTopics.includes('report_editor_library_vs_workstation_gap')) {
-    const scenarioText = scenarioBlocks(content).map((block) => block.toLowerCase());
-    const workstationBlocks = scenarioText.filter((block) => block.includes('workstation'));
-    const gapBlocks = scenarioText.filter((block) => block.includes('library vs workstation') || block.includes('library-vs-workstation'));
-    const sharedBlocks = scenarioText.filter((block) => block.includes('workstation') && (block.includes('library vs workstation') || block.includes('library-vs-workstation')));
-    if (workstationBlocks.length === 0 || gapBlocks.length === 0 || sharedBlocks.length === scenarioText.length) {
-      failures.push('Phase 4b must preserve separate scenario coverage for Workstation functionality and the Library-vs-Workstation gap.');
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
-}
+export { validatePhase4aSubcategoryDraft };
+export { validateCanonicalLayerCompleteness, validatePhase4bCategoryLayering };
 
 export function validateFinalLayering(content, options = {}) {
   const failures = [];
