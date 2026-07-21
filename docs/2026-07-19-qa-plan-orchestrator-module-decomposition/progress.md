@@ -26,6 +26,30 @@ node test-support/qpo-ratchet/cli.mjs --close-batch batch-N   # absolute gate fo
 node test-support/qpo-ratchet/cli.mjs --report        # full inventory as JSON
 ```
 
+## Directory restructure — stage 1 DONE (2026-07-21)
+
+`scripts/lib/` held **190** `.mjs` files at a single level and `scripts/test/` held **295** — the
+decomposition caused most of that growth. Stage 1 grouped them **by domain** (CLAUDE.md: "group by
+feature/domain, not by technical layer") into 24 subdirectories, with test paths mirroring source
+paths exactly. Commits `5b2d418e` (move), `2bae11d6` (ratchet baseline/assignment remap — both files
+are path-keyed), `b9c00dcf` (merged three test files that were colocated in `lib/`).
+
+Map: `directory-map.md`. Verified: root `npm test` 906 files / 9745 tests, ratchet exit 0,
+`--close-batch batch-1..4` exit 0, all five evals held, one snapshot moved as a pure rename with zero
+content diff and zero orphans.
+
+**Deliberate deviation:** no `phaseDrivers/` domain. The five phase-driver entrypoints and their 65
+tests stay at root — `run.sh:170` invokes `lib/runPhase.mjs` as the operator contract, the ratchet's
+`CENTRAL_ENTRYPOINTS` hardcodes those paths, and Batch 8 will decompose `runPhase.mjs` into modules
+that need real domain homes anyway. Revisit after Batch 8.
+
+**Three test files were living in `lib/`**, each with a same-named but different-content counterpart
+in `test/`, and both copies were running (the vitest config excludes only `node_modules`). Merged and
+de-duplicated: 368 → 365 files, test count unchanged at 3748, so nothing was silently dropped.
+
+Remaining stages, one skill at a time: `qa-browser-test` (76 lib / 146 test), `strategy-knowledge`
+(34/49), `defects-analysis` (32 test), `qa-summary` (29 lib).
+
 ## Prerequisite — drift-remediation Plan 1 is CLOSED
 
 Marked `Completed` in `d549a7d5` after a fresh full gate run. Its blocker (nondeterministic
