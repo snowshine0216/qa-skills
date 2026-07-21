@@ -46,15 +46,13 @@ import {
 } from './qaPlanTextMatching.mjs';
 import {
   parseDraftScenarioEntries,
-  parseScenarioUnits,
   findScenarioBlockByTitle,
-  parseRewriteRequests,
-  parseReviewDeltaRows,
-  isNoOpChangeSummary,
 } from './draftScenarioEntries.mjs';
+import { validateScenarioGranularity } from './scenarioGranularityContract.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
+export { validateScenarioGranularity };
 
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
@@ -372,137 +370,6 @@ export function validatePriorKnowledgeApplied(ledgerContent, wikiSlugs = []) {
   }
 
   return { ok: true, failures: [], warnings: [] };
-}
-
-
-export function validateScenarioGranularity(
-  scenarioUnitsContent,
-  coverageLedgerContent,
-  draftContent,
-  reviewRewriteRequestsContent = '',
-  reviewDeltaContent = ''
-) {
-  const failures = [];
-  const scenarioUnits = parseScenarioUnits(scenarioUnitsContent);
-  if (scenarioUnits.length === 0) {
-    failures.push('## Scenario Units must contain at least one scenario row.');
-  }
-  const mappingSection = getSection(coverageLedgerContent, '## Scenario Mapping Table');
-  const mappingRows = extractScenarioRows(mappingSection).map((cells) => ({
-    scenarioIds: parseScenarioIdCell(cells[0]),
-    draftSection: cells[1],
-    draftScenarioTitle: cells[2],
-    resolutionType: cells[3],
-    status: cells[4],
-  }));
-
-  const mustStandAloneUnits = scenarioUnits.filter((unit) => unit.mergePolicy === 'must_stand_alone');
-  const mappingByScenarioId = new Map();
-  for (const row of mappingRows) {
-    for (const scenarioId of row.scenarioIds) {
-      if (!mappingByScenarioId.has(scenarioId)) mappingByScenarioId.set(scenarioId, []);
-      mappingByScenarioId.get(scenarioId).push(row);
-    }
-  }
-
-  for (const unit of mustStandAloneUnits) {
-    const rows = mappingByScenarioId.get(unit.scenarioId) || [];
-    if (rows.length === 0) {
-      failures.push(`Missing standalone mapping for must_stand_alone scenario unit: ${unit.scenarioId}`);
-      continue;
-    }
-
-    for (const row of rows) {
-      if (!['standalone', 'explicit_exclusion'].includes(row.resolutionType)) {
-        failures.push(
-          `must_stand_alone scenario unit ${unit.scenarioId} must use standalone or explicit_exclusion resolution, got ${row.resolutionType || 'none'}`
-        );
-      }
-      if (row.scenarioIds.length !== 1) {
-        failures.push(
-          `must_stand_alone scenario unit ${unit.scenarioId} is merged with other scenario ids in mapping row: ${row.scenarioIds.join(', ')}`
-        );
-      }
-      if (row.resolutionType === 'explicit_exclusion') {
-        continue;
-      }
-
-      const block = findScenarioBlockByTitle(draftContent, row.draftScenarioTitle);
-      if (!block) {
-        failures.push(`Draft scenario block not found for mapped title: ${row.draftScenarioTitle}`);
-        continue;
-      }
-      const lowerBlock = block.toLowerCase();
-      const genericPhrase = GENERIC_EXPECTED_RESULT_PHRASES.find((phrase) => lowerBlock.includes(phrase));
-      if (genericPhrase) {
-        failures.push(
-          `Mapped draft scenario for ${unit.scenarioId} uses generic expected-result wording: ${genericPhrase}`
-        );
-      }
-    }
-  }
-
-  const rewriteRequests = parseRewriteRequests(reviewRewriteRequestsContent);
-  const reviewDeltaRows = parseReviewDeltaRows(reviewDeltaContent);
-  const reviewDeltaByRequestId = new Map(reviewDeltaRows.map((row) => [row.requestId, row]));
-
-  for (const request of rewriteRequests.filter((item) => String(item.status || '').trim().match(/^(required|resolved|open)$/i))) {
-    const delta = reviewDeltaByRequestId.get(request.requestId);
-    const mappedRows = mappingRows.filter((row) => row.scenarioIds.some((id) => request.scenarioIds.includes(id)));
-    if (!delta) {
-      failures.push(`Missing review-delta row for required rewrite request: ${request.requestId}`);
-      continue;
-    }
-    if (delta.status !== 'resolved') {
-      failures.push(`Required rewrite request ${request.requestId} is not resolved in review delta.`);
-    }
-    const titleChanged = String(delta.oldScenarioTitle || '').trim() !== String(delta.newScenarioTitles || '').trim();
-    if (!titleChanged && isNoOpChangeSummary(delta.changeSummary)) {
-      failures.push(`Required rewrite request ${request.requestId} is marked resolved but review delta records no material change.`);
-    }
-
-    if (request.problemType === 'split_required') {
-      if (!titleChanged) {
-        failures.push(`split_required request ${request.requestId} did not rename or split the affected scenario titles.`);
-      }
-      const mergedRows = mappedRows.filter((row) => row.scenarioIds.length > 1);
-      if (mergedRows.length > 0) {
-        failures.push(`split_required request ${request.requestId} still maps multiple scenario ids into one testcase.`);
-      }
-      continue;
-    }
-
-    if (request.problemType === 'expected_result_too_vague') {
-      for (const row of mappedRows.filter((row) => row.resolutionType !== 'explicit_exclusion')) {
-        const block = findScenarioBlockByTitle(draftContent, row.draftScenarioTitle);
-        if (!block) {
-          failures.push(`Required rewrite request ${request.requestId} references a draft scenario that was not found: ${row.draftScenarioTitle}`);
-          continue;
-        }
-        const genericPhrase = GENERIC_EXPECTED_RESULT_PHRASES.find((phrase) => block.toLowerCase().includes(phrase));
-        if (genericPhrase) {
-          failures.push(`expected_result_too_vague request ${request.requestId} still contains generic wording: ${genericPhrase}`);
-        }
-      }
-      continue;
-    }
-
-    if (request.problemType === 'missing_visible_outcome') {
-      for (const row of mappedRows.filter((row) => row.resolutionType !== 'explicit_exclusion')) {
-        const block = findScenarioBlockByTitle(draftContent, row.draftScenarioTitle);
-        if (!block || !/(Expected:|expected:)/.test(block)) {
-          failures.push(`missing_visible_outcome request ${request.requestId} still lacks an observable expected result.`);
-        }
-      }
-      continue;
-    }
-
-    if (request.problemType === 'missing_source_traceability' && mappedRows.length === 0) {
-      failures.push(`missing_source_traceability request ${request.requestId} has no scenario mappings in the coverage ledger.`);
-    }
-  }
-
-  return { ok: failures.length === 0, failures, warnings: [] };
 }
 
 export function parseJourneySynthesisTableRows(sectionContent) {
