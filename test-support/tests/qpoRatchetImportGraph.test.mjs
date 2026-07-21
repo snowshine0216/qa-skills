@@ -152,6 +152,22 @@ describe('resolveSpecifier', () => {
   it('returns null for a relative specifier that resolves into scripts/test/**', () => {
     expect(resolveSpecifier('skills/qa-plan-orchestrator/scripts/lib/a.mjs', '../test/fixtures/bar.mjs')).toBeNull()
   })
+
+  // I4: Node ESM allows a `?query` or `#hash` suffix on a relative specifier
+  // (e.g. for cache-busting); `isProductionModule` requires `.endsWith('.mjs')`,
+  // so an un-stripped suffix makes a real edge silently disappear — an
+  // evasion vector, not just a missed feature.
+  it('resolves a sibling specifier carrying a ?query suffix, stripping it before scope-checking', () => {
+    expect(resolveSpecifier('skills/qa-plan-orchestrator/scripts/lib/a.mjs', './b.mjs?v=1')).toBe(
+      'skills/qa-plan-orchestrator/scripts/lib/b.mjs'
+    )
+  })
+
+  it('resolves a sibling specifier carrying a #hash suffix, stripping it before scope-checking', () => {
+    expect(resolveSpecifier('skills/qa-plan-orchestrator/scripts/lib/a.mjs', './b.mjs#fragment')).toBe(
+      'skills/qa-plan-orchestrator/scripts/lib/b.mjs'
+    )
+  })
 })
 
 describe('buildImportGraph — real temp tree', () => {

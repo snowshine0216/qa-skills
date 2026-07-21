@@ -2,7 +2,16 @@
 // qa-plan-orchestrator size + dependency ratchet (WS0-3). No I/O, no
 // process.env, no clock — only value comparisons over the Findings shape:
 //   { oversizedModules: {path, lines}[], oversizedFunctions: {path, name, lines}[],
-//     cycles: string[][], reverseDeps: {from, to, kind}[] }
+//     cycles: string[][], reverseDeps: {from, to, kind}[],
+//     unresolvableDynamic: {file, line}[] }
+//
+// unresolvableDynamic is gated the same way as cycles/reverseDeps: a NEW
+// entry (a dynamic import whose specifier is no longer a literal string,
+// e.g. `const p = './runPhase.mjs'; await import(p)`) is a regression, not
+// just a snapshot fact. Without this, rewriting a literal dynamic import
+// this way makes its static edge — and any cycle/reverse-dependency it
+// carried — silently vanish from the graph, and `--update` would prune the
+// stale baseline entries as if the dependency had genuinely been removed.
 //
 // This is what makes the ratchet a ratchet rather than a snapshot: a
 // baseline entry can only ever leave the baseline (via `resolved apply`,
@@ -30,12 +39,14 @@ export function compareToBaseline(baseline, current) {
   const functionsDiff = diffSized(baseline.oversizedFunctions, current.oversizedFunctions, functionKey)
   const cyclesDiff = diffFindings(baseline.cycles, current.cycles)
   const reverseDepsDiff = diffFindings(baseline.reverseDeps, current.reverseDeps)
+  const unresolvableDynamicDiff = diffFindings(baseline.unresolvableDynamic ?? [], current.unresolvableDynamic ?? [])
 
   const resolved = {
     modules: modulesDiff.resolved,
     functions: functionsDiff.resolved,
     cycles: cyclesDiff.removed,
     reverseDeps: reverseDepsDiff.removed,
+    unresolvableDynamic: unresolvableDynamicDiff.removed,
   }
 
   return {
@@ -45,37 +56,78 @@ export function compareToBaseline(baseline, current) {
       functionsDiff.added.length === 0 &&
       functionsDiff.grown.length === 0 &&
       cyclesDiff.added.length === 0 &&
-      reverseDepsDiff.added.length === 0,
+      reverseDepsDiff.added.length === 0 &&
+      unresolvableDynamicDiff.added.length === 0,
     newOversizedModules: modulesDiff.added,
     grownModules: modulesDiff.grown,
     newOversizedFunctions: functionsDiff.added,
     grownFunctions: functionsDiff.grown,
     newCycles: cyclesDiff.added,
     newReverseDeps: reverseDepsDiff.added,
+    newUnresolvableDynamic: unresolvableDynamicDiff.added,
     resolved,
     staleBaselineEntries: flattenStaleEntries(resolved),
   }
 }
 
-// added: current entries whose key is absent from baseline. grown: entries
-// present in both whose current.lines exceeds the baseline value (enriched
-// with `baselineLines` so a caller can report "baseline N -> current M"
-// without a second lookup). resolved: baseline entries whose key is absent
-// from current — i.e. no longer oversized.
+// added: current entries whose key has no more baseline entries left to pair
+// against. grown: entries present in both, paired positionally within their
+// key group after sorting each group's `lines` ascending (enriched with
+// `baselineLines` so a caller can report "baseline N -> current M" without a
+// second lookup). resolved: baseline entries with no more current entries
+// left to pair against.
+//
+// Two functions can share the same `path::name` key (e.g. two oversized
+// inline callbacks both measured as `<anonymous>`, or two same-named
+// functions in one file). A plain `key -> item` Map collapses duplicates to
+// the last-seen entry, which can hide a real growth (both keyed entries
+// resolve to one baseline value) or invent a spurious one (a current entry
+// gets compared against the wrong baseline sibling). Grouping by key and
+// pairing each group's members by sorted line count — rather than keying a
+// Map 1:1 — makes every entry in a duplicate group get its own comparison,
+// and is stable under an unrelated line-count-preserving edit elsewhere in
+// the group (unlike keying on startLine, which shifts whenever code above a
+// function moves).
 function diffSized(baselineList = [], currentList = [], keyOf) {
-  const baselineByKey = new Map(baselineList.map((item) => [keyOf(item), item]))
-  const currentByKey = new Map(currentList.map((item) => [keyOf(item), item]))
+  const baselineGroups = groupSortedByLines(baselineList, keyOf)
+  const currentGroups = groupSortedByLines(currentList, keyOf)
+  const keys = [...new Set([...baselineGroups.keys(), ...currentGroups.keys()])].sort()
 
-  const added = currentList.filter((item) => !baselineByKey.has(keyOf(item)))
-  const grown = currentList
-    .filter((item) => {
-      const base = baselineByKey.get(keyOf(item))
-      return base !== undefined && item.lines > base.lines
-    })
-    .map((item) => ({ ...item, baselineLines: baselineByKey.get(keyOf(item)).lines }))
-  const resolved = baselineList.filter((item) => !currentByKey.has(keyOf(item)))
+  return keys.reduce(
+    (acc, key) => mergePairing(acc, pairGroup(baselineGroups.get(key) ?? [], currentGroups.get(key) ?? [])),
+    { added: [], grown: [], resolved: [] }
+  )
+}
 
-  return { added, grown, resolved }
+function groupSortedByLines(list, keyOf) {
+  const groups = new Map()
+  list.forEach((item) => {
+    const key = keyOf(item)
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  })
+  return new Map([...groups].map(([key, items]) => [key, [...items].sort((a, b) => a.lines - b.lines)]))
+}
+
+// Pairs one key group's baseline/current members positionally (both already
+// sorted ascending by `lines`). Extra current members beyond the baseline
+// count are `added`; extra baseline members beyond the current count are
+// `resolved`; every paired position where current exceeds baseline is
+// `grown`.
+function pairGroup(baseItems, currItems) {
+  const pairCount = Math.min(baseItems.length, currItems.length)
+  const grown = Array.from({ length: pairCount }, (_, i) => [baseItems[i], currItems[i]])
+    .filter(([base, curr]) => curr.lines > base.lines)
+    .map(([base, curr]) => ({ ...curr, baselineLines: base.lines }))
+
+  return { added: currItems.slice(pairCount), grown, resolved: baseItems.slice(pairCount) }
+}
+
+function mergePairing(acc, next) {
+  return {
+    added: [...acc.added, ...next.added],
+    grown: [...acc.grown, ...next.grown],
+    resolved: [...acc.resolved, ...next.resolved],
+  }
 }
 
 function flattenStaleEntries(resolved) {
@@ -84,6 +136,7 @@ function flattenStaleEntries(resolved) {
     ...resolved.functions.map((entry) => ({ type: 'function', ...entry })),
     ...resolved.cycles.map((cycle) => ({ type: 'cycle', cycle })),
     ...resolved.reverseDeps.map((entry) => ({ type: 'reverseDep', ...entry })),
+    ...resolved.unresolvableDynamic.map((entry) => ({ type: 'unresolvableDynamic', ...entry })),
   ]
 }
 
@@ -107,7 +160,13 @@ export function deriveFindings(modules, graph, entrypoints = CENTRAL_ENTRYPOINTS
     oversizedFunctions,
     cycles: findCycles(graph),
     reverseDeps: findReverseDependencies(graph, entrypoints),
+    unresolvableDynamic: [...(graph.unresolvableDynamic ?? [])].sort(compareUnresolvableDynamic),
   }
+}
+
+function compareUnresolvableDynamic(a, b) {
+  if (a.file !== b.file) return a.file < b.file ? -1 : 1
+  return a.line - b.line
 }
 
 /** Pure. The sorted union of violation file paths (oversized module or

@@ -93,6 +93,21 @@ describe('cli.mjs — --help and unknown flags', () => {
     expect(code).toBe(2)
     expect(errors.join('\n')).toContain('--bogus')
   })
+
+  // Minor: renaming an oversized module or function is an unconditional hard
+  // block (a rename produces a new baseline key -> ok:false -> --update
+  // refuses), which WILL be hit repeatedly during the nine-batch
+  // decomposition. The usage text should say so, and say what to do (hand-
+  // edit baseline.json), rather than leaving the first person to hit it to
+  // rediscover this from the source.
+  it('--help explains that renaming a violation is a hard block requiring a hand-edit of baseline.json', async () => {
+    const logs = []
+    const code = await runCli(['--help'], { log: (s) => logs.push(s), logError: () => {} })
+    expect(code).toBe(0)
+    const usage = logs.join('\n')
+    expect(usage).toMatch(/renam/i)
+    expect(usage).toContain('baseline.json')
+  })
 })
 
 // Fixtures below build a throwaway repoRoot with its own production tree and
@@ -155,6 +170,7 @@ describe('cli.mjs --update — refuses to add a new violation', () => {
         oversizedFunctions: [],
         cycles: [],
         reverseDeps: [],
+        unresolvableDynamic: [],
       }
       const baselinePath = join(ratchetDir, 'baseline.json')
       writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`)
@@ -168,11 +184,86 @@ describe('cli.mjs --update — refuses to add a new violation', () => {
         oversizedFunctions: [],
         cycles: [],
         reverseDeps: [],
+        unresolvableDynamic: [],
       }
       const rewritten = readFileSync(baselinePath, 'utf8')
       expect(rewritten).toBe(`${JSON.stringify(expected, null, 2)}\n`)
       expect(rewritten.endsWith('\n') && !rewritten.endsWith('\n\n')).toBe(true)
       expect(logs.join('\n')).toMatch(/pruned 1 stale/i)
+    } finally {
+      rmSync(fakeRoot, { recursive: true, force: true })
+    }
+  })
+
+  // Minor: pruneBaseline used to rebuild the baseline object with exactly
+  // the four keys it knows about, so any future top-level baseline metadata
+  // (e.g. a `generatedAt` stamp, or a schema version) would be silently
+  // dropped by --update even though it was never part of what --update is
+  // supposed to touch.
+  it('preserves an unknown top-level baseline key across a prune', async () => {
+    const { fakeRoot, scriptsDir, ratchetDir } = makeFakeRepo()
+    try {
+      writeFileSync(join(scriptsDir, 'baz.mjs'), linesOf(50, 'export const baz = 1'))
+      const baseline = {
+        schemaVersion: 3,
+        oversizedModules: [{ path: 'skills/qa-plan-orchestrator/scripts/lib/baz.mjs', lines: 210 }],
+        oversizedFunctions: [],
+        cycles: [],
+        reverseDeps: [],
+        unresolvableDynamic: [],
+      }
+      const baselinePath = join(ratchetDir, 'baseline.json')
+      writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`)
+
+      const code = await runCli(['--update'], { repoRoot: fakeRoot, log: () => {}, logError: () => {} })
+      expect(code).toBe(0)
+
+      const rewritten = JSON.parse(readFileSync(baselinePath, 'utf8'))
+      expect(rewritten.schemaVersion).toBe(3)
+      expect(rewritten.oversizedModules).toEqual([])
+    } finally {
+      rmSync(fakeRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+// I5: the default (no-flag) check path's failure report was never asserted
+// on its literal content — only /regression/i, which comes from --update's
+// own refusal header, not from formatComparison/formatAssignmentIssues. A
+// formatter emitting `GROWN module: undefined — baseline undefined ->
+// current undefined` would have passed every other test in this file.
+// Driving runCli([]) (the real default check path, not --update) against a
+// fake repo with BOTH a genuine growth regression and a stale
+// assignments.json pins the actual numbers and paths in the printed report.
+describe('cli.mjs — default check path reports concrete regression + assignment text (I5)', () => {
+  it('exits 1 and prints the exact growth numbers and the unassigned violation path', async () => {
+    const { fakeRoot, scriptsDir, ratchetDir } = makeFakeRepo()
+    try {
+      // foo.mjs: baseline said 210 lines; on disk it is now 250 — growth.
+      writeFileSync(join(scriptsDir, 'foo.mjs'), linesOf(250, 'export const x = 1'))
+      const baseline = {
+        oversizedModules: [{ path: 'skills/qa-plan-orchestrator/scripts/lib/foo.mjs', lines: 210 }],
+        oversizedFunctions: [],
+        cycles: [],
+        reverseDeps: [],
+        unresolvableDynamic: [],
+      }
+      writeFileSync(join(ratchetDir, 'baseline.json'), `${JSON.stringify(baseline, null, 2)}\n`)
+      // assignments.json does not assign foo.mjs at all -> UNASSIGNED violation.
+      const assignments = { batches: ['batch-1'], assignments: {} }
+      writeFileSync(join(ratchetDir, 'assignments.json'), `${JSON.stringify(assignments, null, 2)}\n`)
+
+      const errors = []
+      const code = await runCli([], { repoRoot: fakeRoot, log: () => {}, logError: (s) => errors.push(s) })
+
+      expect(code).toBe(1)
+      const output = errors.join('\n')
+      expect(output).toContain(
+        'GROWN module: skills/qa-plan-orchestrator/scripts/lib/foo.mjs — baseline 210 -> current 250 lines'
+      )
+      expect(output).toContain(
+        'UNASSIGNED violation (edit assignments.json): skills/qa-plan-orchestrator/scripts/lib/foo.mjs'
+      )
     } finally {
       rmSync(fakeRoot, { recursive: true, force: true })
     }

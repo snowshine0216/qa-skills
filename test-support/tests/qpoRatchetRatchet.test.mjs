@@ -3,17 +3,29 @@
 // Findings), deriveFindings (inventory + graph -> the reduced Findings shape
 // compareToBaseline consumes), computeViolationPaths, and validateAssignments
 // (the assignments.json binding rule). Every case here is constructed as
-// plain inline data — no filesystem — so these tests stay fast and instant.
+// plain inline data — no filesystem — so these tests stay fast and instant,
+// except the I3 evasion-guard integration test below, which needs a real
+// temp tree to drive the actual extraction + gating pipeline end-to-end.
 
 import { describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   compareToBaseline,
   deriveFindings,
   computeViolationPaths,
   validateAssignments,
 } from '../qpo-ratchet/ratchet.mjs'
+import { buildImportGraph } from '../qpo-ratchet/importGraph.mjs'
 
-const emptyFindings = () => ({ oversizedModules: [], oversizedFunctions: [], cycles: [], reverseDeps: [] })
+const emptyFindings = () => ({
+  oversizedModules: [],
+  oversizedFunctions: [],
+  cycles: [],
+  reverseDeps: [],
+  unresolvableDynamic: [],
+})
 
 describe('compareToBaseline — identical baseline and current', () => {
   it('reports ok: true and every list empty', () => {
@@ -22,6 +34,7 @@ describe('compareToBaseline — identical baseline and current', () => {
       oversizedFunctions: [{ path: 'a.mjs', name: 'f', lines: 55 }],
       cycles: [['a.mjs', 'b.mjs']],
       reverseDeps: [{ from: 'a.mjs', to: 'entry.mjs', kind: 'static' }],
+      unresolvableDynamic: [{ file: 'a.mjs', line: 5 }],
     }
     const result = compareToBaseline(findings, findings)
     expect(result.ok).toBe(true)
@@ -31,7 +44,8 @@ describe('compareToBaseline — identical baseline and current', () => {
     expect(result.grownFunctions).toEqual([])
     expect(result.newCycles).toEqual([])
     expect(result.newReverseDeps).toEqual([])
-    expect(result.resolved).toEqual({ modules: [], functions: [], cycles: [], reverseDeps: [] })
+    expect(result.newUnresolvableDynamic).toEqual([])
+    expect(result.resolved).toEqual({ modules: [], functions: [], cycles: [], reverseDeps: [], unresolvableDynamic: [] })
     expect(result.staleBaselineEntries).toEqual([])
   })
 })
@@ -91,6 +105,61 @@ describe('compareToBaseline — function size', () => {
   })
 })
 
+// C1: two functions sharing the same `path::name` key must never collapse
+// into a single Map entry — that would let one of them grow silently, or
+// spuriously flag the other as grown. Regression coverage for a bare
+// `path::name` key collapsing duplicates via `new Map(list.map(...))`.
+describe('compareToBaseline — duplicate function names in one file (C1)', () => {
+  it('detects growth of the SMALLER-named-duplicate even though an identically-named, larger function exists in the same file', () => {
+    // baseline: two functions named `handler` in p.mjs, 55 and 200 lines.
+    // current: the 55-line one grew to 199; the 200-line one is unchanged.
+    // A key collapse (last-entry-wins) would see baseline={handler:200},
+    // current={handler:200} and report no growth at all.
+    const baseline = {
+      ...emptyFindings(),
+      oversizedFunctions: [
+        { path: 'p.mjs', name: 'handler', lines: 55 },
+        { path: 'p.mjs', name: 'handler', lines: 200 },
+      ],
+    }
+    const current = {
+      ...emptyFindings(),
+      oversizedFunctions: [
+        { path: 'p.mjs', name: 'handler', lines: 199 },
+        { path: 'p.mjs', name: 'handler', lines: 200 },
+      ],
+    }
+    const result = compareToBaseline(baseline, current)
+    expect(result.ok).toBe(false)
+    expect(result.grownFunctions).toEqual([{ path: 'p.mjs', name: 'handler', lines: 199, baselineLines: 55 }])
+  })
+
+  it('does NOT report a spurious GROWN when an identical duplicate-named pair is unchanged', () => {
+    // baseline and current both have `handler` at [100, 55] (same multiset,
+    // listed in the same order). A key collapse would see baselineByKey
+    // built from the list end up holding just one of the two lines value
+    // and mis-pair it against the other current entry, reporting a fake
+    // "baseline 55 -> current 100" growth.
+    const baseline = {
+      ...emptyFindings(),
+      oversizedFunctions: [
+        { path: 'p.mjs', name: 'handler', lines: 100 },
+        { path: 'p.mjs', name: 'handler', lines: 55 },
+      ],
+    }
+    const current = {
+      ...emptyFindings(),
+      oversizedFunctions: [
+        { path: 'p.mjs', name: 'handler', lines: 100 },
+        { path: 'p.mjs', name: 'handler', lines: 55 },
+      ],
+    }
+    const result = compareToBaseline(baseline, current)
+    expect(result.ok).toBe(true)
+    expect(result.grownFunctions).toEqual([])
+  })
+})
+
 describe('compareToBaseline — cycles', () => {
   it('reports a new cycle absent from baseline as newCycles, ok: false', () => {
     const baseline = emptyFindings()
@@ -125,6 +194,58 @@ describe('compareToBaseline — reverse dependencies', () => {
     const result = compareToBaseline(baseline, current)
     expect(result.ok).toBe(true)
     expect(result.resolved.reverseDeps).toEqual([{ from: 'a.mjs', to: 'entry.mjs', kind: 'static' }])
+  })
+})
+
+// I3: a non-literal dynamic import (e.g. `const p = './runPhase.mjs'; await
+// import(p)`) is invisible to the static import graph — extractSpecifiers
+// already surfaces it as unresolvableDynamic (importGraph.mjs), but nothing
+// gated it, so rewriting a literal `await import('./runPhase.mjs')` this way
+// makes the real edge (and any cycle/reverse-dependency it carried) vanish
+// from `current`, and `--update` would then prune it from baseline.json
+// permanently — while the runtime dependency still exists. Gating new
+// unresolvableDynamic entries as a regression closes that hole.
+describe('compareToBaseline — unresolvableDynamic (I3)', () => {
+  it('reports a new unresolvableDynamic entry as a regression, ok: false', () => {
+    const baseline = emptyFindings()
+    const current = { ...emptyFindings(), unresolvableDynamic: [{ file: 'featureKeywordBag.mjs', line: 5 }] }
+    const result = compareToBaseline(baseline, current)
+    expect(result.ok).toBe(false)
+    expect(result.newUnresolvableDynamic).toEqual([{ file: 'featureKeywordBag.mjs', line: 5 }])
+  })
+
+  it('resolves an unresolvableDynamic entry no longer present in current', () => {
+    const baseline = { ...emptyFindings(), unresolvableDynamic: [{ file: 'a.mjs', line: 5 }] }
+    const current = emptyFindings()
+    const result = compareToBaseline(baseline, current)
+    expect(result.ok).toBe(true)
+    expect(result.resolved.unresolvableDynamic).toEqual([{ file: 'a.mjs', line: 5 }])
+    expect(result.staleBaselineEntries).toEqual([{ type: 'unresolvableDynamic', file: 'a.mjs', line: 5 }])
+  })
+})
+
+describe('deriveFindings — carries unresolvableDynamic from the graph (I3)', () => {
+  it('surfaces graph.unresolvableDynamic in the derived Findings shape, sorted by file then line', () => {
+    const modules = [{ path: 'a.mjs', lines: 10, oversizedFunctions: [] }]
+    const graph = {
+      nodes: ['a.mjs'],
+      edges: [],
+      unresolvableDynamic: [
+        { file: 'b.mjs', line: 9 },
+        { file: 'a.mjs', line: 3 },
+      ],
+    }
+    const findings = deriveFindings(modules, graph)
+    expect(findings.unresolvableDynamic).toEqual([
+      { file: 'a.mjs', line: 3 },
+      { file: 'b.mjs', line: 9 },
+    ])
+  })
+
+  it('is an empty list when the graph has no unresolvable dynamic imports', () => {
+    const modules = [{ path: 'a.mjs', lines: 10, oversizedFunctions: [] }]
+    const graph = { nodes: ['a.mjs'], edges: [], unresolvableDynamic: [] }
+    expect(deriveFindings(modules, graph).unresolvableDynamic).toEqual([])
   })
 })
 
@@ -208,5 +329,74 @@ describe('validateAssignments', () => {
     const result = validateAssignments(assignments, ['a.mjs'])
     expect(result.ok).toBe(true)
     expect(result.assignedButNotAViolation).toEqual(['stale.mjs'])
+  })
+})
+
+// I3 evasion guard, end-to-end: rewriting a literal dynamic import as a
+// non-literal specifier makes its edge (and any reverse-dependency it
+// carried) vanish from the graph — this is the actual mechanism the finding
+// describes, verified here with a real import graph rather than hand-built
+// Findings objects. Before the fix this passed silently (ok: true); after
+// the fix, the newly-unresolvable dynamic import is itself flagged as a
+// regression, so the evasion can no longer sneak a real dependency edge past
+// the gate merely by making it un-graphable.
+describe('unresolvableDynamic evasion guard, end-to-end (I3)', () => {
+  const makeRepo = () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qpo-ratchet-i3-'))
+    const scriptsDir = join(repoRoot, 'skills/qa-plan-orchestrator/scripts/lib')
+    mkdirSync(scriptsDir, { recursive: true })
+    return { repoRoot, scriptsDir }
+  }
+  const files = [
+    'skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs',
+    'skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs',
+  ]
+  const modules = files.map((path) => ({ path, lines: 5, oversizedFunctions: [] }))
+  const entrypoints = ['skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs']
+
+  it('flags the rewrite as a regression instead of letting the reverse dependency silently resolve away', async () => {
+    const { repoRoot, scriptsDir } = makeRepo()
+    try {
+      writeFileSync(join(scriptsDir, 'runPhase.mjs'), 'export const runPhase = 1\n')
+
+      // Before: a literal dynamic import -> a real, graphed reverse dependency.
+      writeFileSync(
+        join(scriptsDir, 'featureKeywordBag.mjs'),
+        "export async function f() {\n  await import('./runPhase.mjs')\n}\n"
+      )
+      const beforeGraph = await buildImportGraph(repoRoot, files)
+      const beforeFindings = deriveFindings(modules, beforeGraph, entrypoints)
+      expect(beforeFindings.reverseDeps).toEqual([
+        {
+          from: 'skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs',
+          to: 'skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs',
+          kind: 'dynamic',
+        },
+      ])
+      expect(beforeFindings.unresolvableDynamic).toEqual([])
+
+      // After: the exact evasion from the finding — same target, non-literal specifier.
+      writeFileSync(
+        join(scriptsDir, 'featureKeywordBag.mjs'),
+        "export async function f() {\n  const p = './runPhase.mjs'\n  await import(p)\n}\n"
+      )
+      const afterGraph = await buildImportGraph(repoRoot, files)
+      const afterFindings = deriveFindings(modules, afterGraph, entrypoints)
+
+      // The edge really does vanish -- this is the mechanism, not the bug.
+      expect(afterFindings.reverseDeps).toEqual([])
+      // But it is no longer invisible: it shows up as a new unresolvableDynamic.
+      expect(afterFindings.unresolvableDynamic).toEqual([
+        { file: 'skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs', line: 3 },
+      ])
+
+      const comparison = compareToBaseline(beforeFindings, afterFindings)
+      expect(comparison.ok).toBe(false)
+      expect(comparison.newUnresolvableDynamic).toEqual([
+        { file: 'skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs', line: 3 },
+      ])
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+    }
   })
 })

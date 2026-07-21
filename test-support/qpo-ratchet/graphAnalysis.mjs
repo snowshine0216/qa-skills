@@ -22,23 +22,44 @@ export const CENTRAL_ENTRYPOINTS = [
 ]
 
 /**
- * Pure. Returns every simple cycle in `graph.edges`, each exactly once, in a
- * canonical, deterministic form: rotated so its lexicographically-smallest
- * node is first, then the whole list sorted. A self-loop is a one-node cycle.
+ * Pure. Returns one canonical representative cycle per non-trivial strongly-
+ * connected component (SCC) of `graph.edges` — the SCC's full member list,
+ * sorted ascending (so it is already rotated to its lexicographically-
+ * smallest node), with the overall list of cycles then sorted too.
+ * A self-loop is its own one-node SCC and is reported as a one-node cycle.
+ *
+ * This deliberately does NOT enumerate every elementary cycle: that count is
+ * combinatorial in a densely-connected component (a 20-node ring where each
+ * node imports its two nearest siblings already yields 15,127 elementary
+ * cycles; a slightly denser or larger component OOM-crashes the process).
+ * Tarjan's algorithm is O(V+E) regardless of density, so the gate can never
+ * be taken down by the shape of a mid-decomposition import graph.
+ *
+ * The representative is the SCC's whole membership, not one arbitrarily
+ * shorter witnessed simple cycle: strong connectivity guarantees a cycle
+ * exists among the component's nodes, but does NOT guarantee a Hamiltonian
+ * cycle through all of them (finding one is NP-hard in general), so a
+ * "shortest witnessed loop" could silently omit some of the component's
+ * members from the reported cycle — exactly the module-coverage loss this
+ * fix must not introduce.
  */
 export function findCycles(graph) {
-  const adjacency = buildAdjacency(graph.edges ?? [])
-  const remaining = new Set([...adjacency.keys(), ...(graph.nodes ?? [])])
-  const roots = [...remaining].sort()
-
-  const cycles = roots.flatMap((root) => {
-    if (!remaining.has(root)) return []
-    const foundFromRoot = cyclesRootedAt(root, adjacency, remaining)
-    remaining.delete(root)
-    return foundFromRoot
-  })
-
+  const edges = graph.edges ?? []
+  const adjacency = buildAdjacency(edges)
+  const nodes = new Set([...adjacency.keys(), ...(graph.nodes ?? [])])
+  const sccs = tarjanStronglyConnectedComponents(nodes, adjacency)
+  const cycles = sccs.map((scc) => representativeCycleFor(scc, adjacency)).filter((cycle) => cycle !== null)
   return canonicalizeCycles(cycles)
+}
+
+// A component of size > 1 is, by definition of a strongly-connected
+// component, already mutually reachable — every member participates in at
+// least one cycle with every other member — so its full sorted membership is
+// reported directly. A size-1 component is only a cycle if it self-loops.
+function representativeCycleFor(component, adjacency) {
+  if (component.length > 1) return [...component].sort()
+  const [node] = component
+  return adjacency.get(node)?.has(node) ? [node] : null
 }
 
 /**
@@ -66,7 +87,22 @@ export function diffFindings(baseline, current) {
   return { added, removed }
 }
 
-const canonicalKey = (finding) => JSON.stringify(finding)
+// JSON.stringify preserves object-literal key insertion order, so two
+// structurally-identical findings written with different key order (e.g. a
+// hand-edited baseline.json entry) would otherwise stringify to different
+// keys and be reported as simultaneously added and removed. Sorting object
+// keys before stringifying makes the key deterministic regardless of
+// property order; array element order (cycle node sequences) is preserved,
+// since that order is meaningful.
+const canonicalKey = (finding) => JSON.stringify(sortKeysDeep(finding))
+
+function sortKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(sortKeysDeep)
+  if (value === null || typeof value !== 'object') return value
+  return Object.keys(value)
+    .sort()
+    .reduce((acc, key) => ({ ...acc, [key]: sortKeysDeep(value[key]) }), {})
+}
 
 function buildAdjacency(edges) {
   const adjacency = new Map()
@@ -78,34 +114,48 @@ function buildAdjacency(edges) {
   return adjacency
 }
 
-// DFS restricted to nodes still in `remaining` (root plus every not-yet-
-// processed node). Roots are consumed by findCycles in ascending order and
-// removed from `remaining` once fully searched, so a cycle can only ever be
-// discovered rooted at its own lexicographically-smallest node — no dedup by
-// content is required for correctness, only for defense-in-depth.
-function cyclesRootedAt(root, adjacency, remaining) {
-  const found = []
-  const path = [root]
-  const onPath = new Set([root])
+// Tarjan's SCC algorithm, O(V+E). Neighbors are visited in sorted order and
+// roots are walked in sorted order, so the set of SCCs found (and each SCC's
+// member order) is fully deterministic regardless of edge insertion order.
+function tarjanStronglyConnectedComponents(nodes, adjacency) {
+  const state = { index: 0, indices: new Map(), lowlink: new Map(), onStack: new Set(), stack: [], sccs: [] }
+  ;[...nodes].sort().forEach((node) => {
+    if (!state.indices.has(node)) strongConnect(node, adjacency, state)
+  })
+  return state.sccs
+}
 
-  const visit = (node) => {
-    const neighbors = [...(adjacency.get(node) ?? [])].sort()
-    neighbors.forEach((next) => {
-      if (next === root) {
-        found.push([...path])
-        return
-      }
-      if (!remaining.has(next) || onPath.has(next)) return
-      path.push(next)
-      onPath.add(next)
-      visit(next)
-      path.pop()
-      onPath.delete(next)
-    })
+function strongConnect(v, adjacency, state) {
+  state.indices.set(v, state.index)
+  state.lowlink.set(v, state.index)
+  state.index += 1
+  state.stack.push(v)
+  state.onStack.add(v)
+
+  const neighbors = [...(adjacency.get(v) ?? [])].sort()
+  neighbors.forEach((w) => visitNeighbor(v, w, adjacency, state))
+
+  if (state.lowlink.get(v) === state.indices.get(v)) state.sccs.push(popComponent(v, state))
+}
+
+function visitNeighbor(v, w, adjacency, state) {
+  if (!state.indices.has(w)) {
+    strongConnect(w, adjacency, state)
+    state.lowlink.set(v, Math.min(state.lowlink.get(v), state.lowlink.get(w)))
+  } else if (state.onStack.has(w)) {
+    state.lowlink.set(v, Math.min(state.lowlink.get(v), state.indices.get(w)))
   }
+}
 
-  visit(root)
-  return found
+function popComponent(v, state) {
+  const component = []
+  let w
+  do {
+    w = state.stack.pop()
+    state.onStack.delete(w)
+    component.push(w)
+  } while (w !== v)
+  return component
 }
 
 function canonicalizeCycles(cycles) {

@@ -27,6 +27,13 @@ const USAGE = `Usage: node test-support/qpo-ratchet/cli.mjs [--update | --report
               Refuses (exits 1, writes nothing) if the current tree has a regression.
   --report    Print the full current inventory as JSON. Exits 0.
   --help      Print this message. Exits 0.
+
+Note: renaming an oversized module or function is an unconditional hard
+block — the rename produces a brand-new baseline key, so the check reports
+it as a NEW violation (ok: false) even though nothing grew. --update refuses
+to write in that state. If the rename is intentional, hand-edit baseline.json
+to rename the existing entry's path/name (keeping its recorded line count)
+instead of waiting for --update to clear it.
 `
 
 const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -115,18 +122,26 @@ async function runUpdate(repoRoot, log, logError) {
 
 // Only entries named in `resolved` are removed; every remaining entry keeps
 // its original value byte-for-byte, so the committed diff shows exactly the
-// prune and nothing else.
+// prune and nothing else. Spreads `baseline` first so any top-level key this
+// function doesn't know about (future baseline metadata) survives an
+// --update untouched, rather than being silently dropped by a hand-written
+// exactly-these-keys object literal.
 function pruneBaseline(baseline, resolved) {
   const resolvedModulePaths = new Set(resolved.modules.map((m) => m.path))
   const resolvedFunctionKeys = new Set(resolved.functions.map((f) => `${f.path}::${f.name}`))
   const resolvedCycleKeys = new Set(resolved.cycles.map((c) => JSON.stringify(c)))
   const resolvedReverseDepKeys = new Set(resolved.reverseDeps.map((r) => JSON.stringify(r)))
+  const resolvedUnresolvableDynamicKeys = new Set(resolved.unresolvableDynamic.map((u) => `${u.file}:${u.line}`))
 
   return {
+    ...baseline,
     oversizedModules: baseline.oversizedModules.filter((m) => !resolvedModulePaths.has(m.path)),
     oversizedFunctions: baseline.oversizedFunctions.filter((f) => !resolvedFunctionKeys.has(`${f.path}::${f.name}`)),
     cycles: baseline.cycles.filter((c) => !resolvedCycleKeys.has(JSON.stringify(c))),
     reverseDeps: baseline.reverseDeps.filter((r) => !resolvedReverseDepKeys.has(JSON.stringify(r))),
+    unresolvableDynamic: (baseline.unresolvableDynamic ?? []).filter(
+      (u) => !resolvedUnresolvableDynamicKeys.has(`${u.file}:${u.line}`)
+    ),
   }
 }
 
@@ -140,6 +155,9 @@ function formatComparison(comparison) {
     ),
     ...comparison.newCycles.map((c) => `NEW import cycle: ${c.join(' -> ')}`),
     ...comparison.newReverseDeps.map((r) => `NEW reverse dependency: ${r.from} -> ${r.to} (${r.kind})`),
+    ...comparison.newUnresolvableDynamic.map(
+      (u) => `NEW unresolvable dynamic import: ${u.file}:${u.line} (non-literal specifier — cannot be graphed)`
+    ),
   ]
 }
 

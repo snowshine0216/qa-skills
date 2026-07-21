@@ -53,6 +53,51 @@ describe('findCycles', () => {
     const second = JSON.stringify(findCycles(graph))
     expect(first).toBe(second)
   })
+
+  // C2: enumerating every elementary cycle is combinatorial. A ring of 20
+  // nodes each importing its two nearest siblings — a plausible
+  // mid-decomposition shape — produces 15,127 elementary cycles under the
+  // old exhaustive-enumeration algorithm (confirmed: ~20ms, no crash at this
+  // size, but ring n=24 or a K12 complete graph OOM-crashes the process).
+  // An SCC-based algorithm reports one canonical representative cycle per
+  // strongly-connected component instead, so this stays small and O(V+E)
+  // regardless of how densely connected the component is.
+  it('does not enumerate every elementary cycle for a densely-connected ring (OOM regression guard)', () => {
+    const n = 20
+    const outdeg = 2
+    const edges = []
+    for (let i = 0; i < n; i += 1) {
+      for (let k = 1; k <= outdeg; k += 1) {
+        edges.push(edge(`n${String(i).padStart(2, '0')}`, `n${String((i + k) % n).padStart(2, '0')}`))
+      }
+    }
+    const graph = { edges }
+    const cycles = findCycles(graph)
+    // The whole ring is one strongly-connected component -> one canonical
+    // representative cycle, not 15,127 elementary ones.
+    expect(cycles.length).toBe(1)
+    // Every node in the ring is reachable from every other, so the
+    // representative cycle's node set covers the whole component.
+    expect(new Set(cycles[0]).size).toBe(n)
+  })
+
+  it('reports one representative cycle per strongly-connected component in a dense (complete) graph, not the full enumeration', () => {
+    const n = 8
+    const nodes = Array.from({ length: n }, (_, i) => `k${i}`)
+    const edges = nodes.flatMap((from) => nodes.filter((to) => to !== from).map((to) => edge(from, to)))
+    const cycles = findCycles({ edges })
+    expect(cycles.length).toBe(1)
+    expect(new Set(cycles[0]).size).toBe(n)
+  })
+
+  it('reports one representative cycle per SCC when the graph has two disconnected dense clusters', () => {
+    const clusterA = ['a0', 'a1', 'a2', 'a3', 'a4']
+    const clusterB = ['b0', 'b1', 'b2', 'b3', 'b4']
+    const denseEdges = (nodes) => nodes.flatMap((from) => nodes.filter((to) => to !== from).map((to) => edge(from, to)))
+    const cycles = findCycles({ edges: [...denseEdges(clusterA), ...denseEdges(clusterB)] })
+    expect(cycles).toHaveLength(2)
+    expect(new Set(cycles[0]).size + new Set(cycles[1]).size).toBe(10)
+  })
 })
 
 describe('findReverseDependencies', () => {
@@ -109,6 +154,20 @@ describe('diffFindings', () => {
     const current = [['a', 'b'], ['x', 'y']]
     const result = diffFindings(baseline, current)
     expect(result.added).toEqual([['x', 'y']])
+    expect(result.removed).toEqual([])
+  })
+
+  // Minor: canonicalKey = JSON.stringify(finding) is key-order sensitive.
+  // JSON.stringify preserves object-literal key insertion order, so a
+  // hand-edited baseline.json with `{ to, from, kind }` instead of the
+  // usual `{ from, to, kind }` is structurally identical but stringifies
+  // differently — a false "added" (current's key order) AND a false
+  // "removed" (baseline's key order) for the very same finding.
+  it('treats reverse-dependency findings with different key order as identical, not simultaneously added+removed', () => {
+    const baseline = [{ to: 'entry.mjs', from: 'a.mjs', kind: 'static' }]
+    const current = [{ from: 'a.mjs', to: 'entry.mjs', kind: 'static' }]
+    const result = diffFindings(baseline, current)
+    expect(result.added).toEqual([])
     expect(result.removed).toEqual([])
   })
 })

@@ -465,36 +465,12 @@
   "cycles": [
     [
       "skills/qa-plan-orchestrator/scripts/lib/buildXfAuditorInputs.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs"
-    ],
-    [
       "skills/qa-plan-orchestrator/scripts/lib/capabilityDiscovery.mjs",
+      "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs",
       "skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/refine.mjs"
-    ],
-    [
-      "skills/qa-plan-orchestrator/scripts/lib/capabilityDiscovery.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs"
-    ],
-    [
-      "skills/qa-plan-orchestrator/scripts/lib/capabilityDiscovery.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/featureKeywordBag.mjs",
       "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "skills/qa-plan-orchestrator/scripts/lib/runPhase2_5.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/ensureCapabilityEvidence.mjs"
-    ],
-    [
-      "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs"
-    ],
-    [
-      "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "skills/qa-plan-orchestrator/scripts/lib/runPhase4_5.mjs"
     ]
   ],
@@ -524,5 +500,6 @@
       "to": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
       "kind": "static"
     }
-  ]
+  ],
+  "unresolvableDynamic": []
 }
