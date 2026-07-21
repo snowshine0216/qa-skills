@@ -70,7 +70,7 @@ async function classifyLeftoverRollback(repoRoot, envId) {
   const path = rollbackDirectory(repoRoot, envId)
   const { state } = await classifyDirectory(path)
   if (state === 'valid') {
-    throw blocked(envId, path, 'a valid rollback snapshot exists — recovery restores it, so rebuilding would discard intact data; run any other verb to recover first')
+    throw blocked(envId, path, 'a valid rollback snapshot exists — recovery restores it, so rebuilding would discard intact data; run any other verb to recover first — but note that if the active directory is itself invalid (e.g. it holds hand edits you meant `rebuild` to adopt), recovery will shelve it as .inventory-invalid-active-* and restore this rollback snapshot in its place; nothing is lost, but those edits will not be adopted until you re-apply them and rebuild again')
   }
   if (state === 'missing' && await pathExists(path)) {
     throw blocked(envId, path, '.inventory-rollback exists but is not a directory — move it aside before rebuilding')

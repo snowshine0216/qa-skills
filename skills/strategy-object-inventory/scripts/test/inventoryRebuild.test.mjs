@@ -253,6 +253,22 @@ describe('rebuildInventory with a leftover .inventory-rollback', () => {
       .rejects.toThrow(expect.objectContaining({ code: 'INVENTORY_REBUILD_BLOCKED' }))
   })
 
+  // The `invalid:valid` state is exactly the one where "run any other verb to recover first"
+  // shelves the operator's own hand-edited active directory (as `.inventory-invalid-active-*`)
+  // and restores the older rollback snapshot in its place instead of adopting the edits. Nothing
+  // is destroyed, but an operator who ran `rebuild` precisely to adopt those edits needs to be
+  // told that recovering first will shelve them, not keep them.
+  it('warns that recovering the blocked state will shelve hand-edited active data', async () => {
+    await makeStore()
+    await crashLeavingValidRollback()
+    write('report.json', read('report.json').replace('"R1"', '"R1-edited"'))
+
+    const error = await rebuildInventory(repoRoot, ENV).catch((e) => e)
+
+    expect(error.code).toBe('INVENTORY_REBUILD_BLOCKED')
+    expect(error.message).toContain('.inventory-invalid-active-')
+  })
+
   it('quarantines an invalid rollback and rebuilds', async () => {
     await makeStore()
     makeInvalidRollback()

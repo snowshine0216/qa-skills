@@ -164,8 +164,10 @@ refuses with `INVENTORY_REBUILD_BLOCKED` rather than deleting the environment's 
 running any other verb recovers the state deterministically, and the operator can then rebuild if
 they still want to. An **invalid** leftover rollback carries no data worth preserving in place, so
 it is quarantined under the same `.inventory-invalid-rollback-*` name recovery uses — never deleted
-— and the rebuild proceeds. This is what lets rebuild repair the `invalid:invalid` and
-`missing:invalid` pairs that recovery declares terminal, which is the whole point of the verb.
+— and the rebuild proceeds. This is what lets rebuild repair the `invalid:invalid` state that
+recovery declares terminal. (`missing:invalid` is not repaired this way: with no active directory
+there are no shards to read, so rebuild fails with `INVENTORY_SHARD_MISSING` regardless of the
+leftover rollback's classification.)
 Classification is read-only and runs before the shards are read, so a rebuild that fails on bad
 shard data is still a no-op on disk.
 
