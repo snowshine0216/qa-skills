@@ -116,16 +116,20 @@ fi
 
 [[ -f "$CONTEXT_DIR/jira_raw.json" ]] || { echo "Missing jira_raw.json" >&2; exit 1; }
 
-RAW_INPUT="$RAW_INPUT" RUN_DIR="$RUN_DIR" node --input-type=module <<'EOF'
+RAW_INPUT="$RAW_INPUT" RUN_DIR="$RUN_DIR" SCRIPT_DIR="$SCRIPT_DIR" node --input-type=module <<'EOF'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+// PR-link extraction lives in lib/ so it can be unit-tested; scanning ADF-serialized
+// bodies with a permissive regex here previously captured the surrounding JSON.
+const { collectIssuePrLinks, collectAllPrLinks } = await import(
+  join(process.env.SCRIPT_DIR, 'lib', 'extract_pr_links.mjs')
+);
 
 const runDir = process.env.RUN_DIR;
 const rawInput = process.env.RAW_INPUT;
 const contextDir = join(runDir, 'context');
 const raw = JSON.parse(readFileSync(join(contextDir, 'jira_raw.json'), 'utf8'));
-const prPattern = /https:\/\/github\.com\/[^\s)]+\/pull\/\d+/g;
-const seen = new Set();
 const defects = [];
 // The feature/parent ticket (run key) is fetched alongside its linked defects so we
 // can read its title and harvest the implementation PR links from it, but it is NOT a
@@ -149,21 +153,13 @@ function detectArea(fields) {
   );
 }
 
+// Deduplicated across every issue, description, and comment — one entry per PR.
+const seen = collectAllPrLinks(raw.issues ?? []);
+
 for (const issue of raw.issues ?? []) {
   const fields = issue.fields ?? {};
-  const links = new Set();
+  const links = collectIssuePrLinks(issue);
   const description = typeof fields.description === 'string' ? fields.description : JSON.stringify(fields.description ?? '');
-  for (const match of description.match(prPattern) ?? []) {
-    links.add(match);
-    seen.add(match);
-  }
-  for (const comment of fields.comment?.comments ?? []) {
-    const body = typeof comment.body === 'string' ? comment.body : JSON.stringify(comment.body ?? '');
-    for (const match of body.match(prPattern) ?? []) {
-      links.add(match);
-      seen.add(match);
-    }
-  }
 
   // PR links already harvested above; the parent feature ticket is not a defect.
   if (issue.key === featureKey) continue;
@@ -177,7 +173,7 @@ for (const issue of raw.issues ?? []) {
     resolutiondate: fields.resolutiondate ?? null,
     area: detectArea(fields),
     description,
-    pr_links: [...links],
+    pr_links: links,
   };
   defects.push(normalized);
   mkdirSync(join(contextDir, 'jira_issues'), { recursive: true });
@@ -185,7 +181,7 @@ for (const issue of raw.issues ?? []) {
 }
 
 writeFileSync(join(contextDir, 'defect_index.json'), `${JSON.stringify({ defects }, null, 2)}\n`, 'utf8');
-writeFileSync(join(contextDir, 'pr_links.json'), `${JSON.stringify([...seen], null, 2)}\n`, 'utf8');
+writeFileSync(join(contextDir, 'pr_links.json'), `${JSON.stringify(seen, null, 2)}\n`, 'utf8');
 EOF
 
 node "$SCRIPT_DIR/lib/extract_feature_metadata.mjs" "$RUN_DIR" "$(basename "$RUN_DIR")" >/dev/null
