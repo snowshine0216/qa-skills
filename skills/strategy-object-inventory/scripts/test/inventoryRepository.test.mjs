@@ -1,11 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, statSync, mkdirSync, appendFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync, statSync, mkdirSync, appendFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { environmentDirectory, inventoryDirectory, writeStagingSnapshot } from '../lib/inventoryStore.mjs'
-import { selectRecoveryAction, recoverInventoryState, promoteStaging } from '../lib/inventoryRecovery.mjs'
+import { selectRecoveryAction, recoverInventoryState, promoteStaging, classifyDirectory } from '../lib/inventoryRecovery.mjs'
 import { readInventory, updateInventory, initializeInventory, activeSnapshotEquals } from '../lib/inventoryRepository.mjs'
+
+// Running as a non-root user is required for the chmod-000 fault-injection tests below to
+// actually produce EACCES (root ignores permission bits entirely, so the fault would never
+// materialize and the test would pass for the wrong reason).
+const IS_ROOT = process.getuid?.() === 0
 
 const ENV = 'e1'
 const SIX = ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']
@@ -298,5 +303,88 @@ describe('activeSnapshotEquals', () => {
     await updateInventory(repoRoot, ENV, seed(), append('A'))
     appendFileSync(join(activeDir(), 'others.json'), '\n')
     expect(await activeSnapshotEquals(repoRoot, ENV, inv(['A']))).toBe(false)
+  })
+
+  // P1: a real read fault (EACCES) must never be indistinguishable from "file absent". The
+  // pre-fix code's `.catch(() => null)` reads both as `null`, so a real fault during
+  // initializeInventory surfaced as the misleading INVENTORY_ALREADY_EXISTS instead of the
+  // true error.
+  it.runIf(!IS_ROOT)('propagates a real read fault instead of treating the file as absent', async () => {
+    await updateInventory(repoRoot, ENV, seed(), append('A'))
+    const othersPath = join(activeDir(), 'others.json')
+    chmodSync(othersPath, 0o000)
+    try {
+      await expect(activeSnapshotEquals(repoRoot, ENV, inv(['A']))).rejects.toMatchObject({ code: 'EACCES' })
+    } finally {
+      chmodSync(othersPath, 0o644)
+    }
+  })
+})
+
+// P0: directoryExists/classifyDirectory must distinguish genuine absence (ENOENT, and ENOTDIR
+// when a path component is not a directory) from every other stat() failure. Only genuine
+// absence may collapse to `{ state: 'missing' }` / `false`; anything else (EACCES, EIO, ...) is
+// a real fault that must propagate as an InventoryStoreError carrying the offending path.
+describe('classifyDirectory — genuine absence vs real faults', () => {
+  it('treats a missing directory as `missing`', async () => {
+    expect(await classifyDirectory(join(envDir(), 'inventory'))).toEqual({ state: 'missing' })
+  })
+
+  // A path whose PARENT component is a plain file (not a directory) can never resolve — stat()
+  // throws ENOTDIR, and that is just as genuine an absence as ENOENT.
+  it('treats an ENOTDIR path component as `missing`, not a real fault', async () => {
+    mkdirSync(envDir(), { recursive: true })
+    const fileAsParent = join(envDir(), 'not-a-directory')
+    writeFileSync(fileAsParent, 'x')
+    expect(await classifyDirectory(join(fileAsParent, 'child'))).toEqual({ state: 'missing' })
+  })
+
+  it.runIf(!IS_ROOT)('propagates a real permission fault instead of reporting `missing`', async () => {
+    mkdirSync(envDir(), { recursive: true })
+    const target = inventoryDirectory(repoRoot, ENV)
+    mkdirSync(target)
+    chmodSync(envDir(), 0o000) // deny traversal into envDir entirely -> EACCES, not ENOENT
+    try {
+      await expect(classifyDirectory(target)).rejects.toMatchObject({ code: 'INVENTORY_ACCESS_FAILED', path: target })
+    } finally {
+      chmodSync(envDir(), 0o755) // restore so afterEach cleanup can remove the tree
+    }
+  })
+})
+
+// P0 motivating scenario #1: readInventory used environmentDirectoryExists to decide whether to
+// skip the lock and return the seed. An EACCES/EIO on a REAL, populated environment must not be
+// silently read as "no inventory yet".
+describe('readInventory — real faults must not be reported as absence', () => {
+  it.runIf(!IS_ROOT)('propagates a real permission fault instead of silently returning the seed', async () => {
+    await updateInventory(repoRoot, ENV, seed(), append('A')) // a real, populated environment
+    const environmentsRoot = join(repoRoot, 'environments')
+    chmodSync(environmentsRoot, 0o000)
+    try {
+      await expect(readInventory(repoRoot, ENV, seed())).rejects.toMatchObject({ code: 'INVENTORY_ACCESS_FAILED' })
+    } finally {
+      chmodSync(environmentsRoot, 0o755)
+    }
+  })
+
+  it('still returns the seed when a path component is not a directory (ENOTDIR) — unchanged behavior', async () => {
+    writeFileSync(join(repoRoot, 'environments'), 'not a directory')
+    expect(await readInventory(repoRoot, ENV, seed())).toEqual(seed())
+  })
+})
+
+// Notes-level item: removeStagingSiblings' `readdir(...).catch(() => [])` silently skips
+// cleanup on ANY readdir error. chmod 0o111 (execute-only, no read) lets stat() on named
+// children still resolve (so classifyDirectory never trips) while readdir() on the directory
+// itself fails with EACCES — isolating this fault from the classifyDirectory fix above.
+describe('recoverInventoryState — readdir faults during staging cleanup', () => {
+  it.runIf(!IS_ROOT)('propagates a real readdir fault instead of silently skipping cleanup', async () => {
+    mkdirSync(envDir(), { recursive: true })
+    chmodSync(envDir(), 0o111)
+    try {
+      await expect(recoverInventoryState(repoRoot, ENV)).rejects.toMatchObject({ code: 'EACCES' })
+    } finally {
+      chmodSync(envDir(), 0o755)
+    }
   })
 })

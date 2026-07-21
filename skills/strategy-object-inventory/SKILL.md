@@ -39,6 +39,13 @@ interrupted write is recovered from `.inventory-rollback` on the next locked acc
 write the shard files directly. Browser capture runs **outside** the lock; only the final merge is
 locked.
 
+Every directory-existence check (the read fast path's environment-directory check, and every
+`classifyDirectory` call the nine-state recovery matrix depends on) treats only `ENOENT` and
+`ENOTDIR` as genuine absence — both mean "no directory could ever be here" and are read as
+`false`/`missing`. Any other `stat()` failure (`EACCES`, `EIO`, ...) is a real fault, not absence,
+and throws `INVENTORY_ACCESS_FAILED` naming the offending `path`; it is never silently downgraded
+to an empty seed or a `missing` classification.
+
 Merge key `(folder_path, name)` case-insensitive. Adds/updates only — never auto-deletes;
 `source:"created"` rows are never clobbered by a scan. `last_seen_at` is recorded so an
 opt-in `--prune` can come later.

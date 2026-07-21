@@ -22,21 +22,33 @@ const loadCurrent = async (repoRoot, envId, state, seed) => (
 // A writer's first act is creating the environment directory via the lock's own mkdir,
 // so an absent directory means no writer has ever run for this env — the seed is the
 // correct read with no lock (and thus no mkdir/lock-file side effect) required.
+//
+// Genuine absence is ENOENT or ENOTDIR (an ancestor path component isn't a directory) — both
+// collapse to `false`. Any other stat() failure (EACCES, EIO, ...) is a real fault on a
+// possibly-populated environment and must propagate rather than be read as "no inventory yet",
+// which would otherwise degrade a caller to an empty seed and mask existing data as absent.
 async function environmentDirectoryExists(dir) {
   try {
     return (await stat(dir)).isDirectory()
-  } catch {
-    return false
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false
+    throw inventoryError('INVENTORY_ACCESS_FAILED', `could not check directory ${dir}`, { path: dir }, { cause: err })
   }
 }
 
 // Byte-for-byte comparison of the six active files against the canonical rendering of
-// `desired`. Any read failure means the active snapshot cannot be identical.
+// `desired`. A genuinely absent file (ENOENT) means the active snapshot cannot be identical;
+// any other read failure (EACCES, EIO, ...) is a real fault and must propagate, never be
+// conflated with "differs" — the caller would otherwise report the misleading
+// INVENTORY_ALREADY_EXISTS instead of the true error.
 export async function activeSnapshotEquals(repoRoot, envId, desired) {
   const directory = inventoryDirectory(repoRoot, envId)
   const { bytes } = buildSnapshot(desired)
   const comparisons = await Promise.all(SNAPSHOT_FILES.map(async ([key, file]) => {
-    const actual = await readFile(join(directory, file), 'utf8').catch(() => null)
+    const actual = await readFile(join(directory, file), 'utf8').catch((err) => {
+      if (err.code === 'ENOENT') return null
+      throw err
+    })
     return actual === bytes[key]
   }))
   return comparisons.every(Boolean)

@@ -107,6 +107,15 @@ returned without taking the lock — which avoids creating a lock file (and the 
 side effect of a pure read. **Browser capture stays outside the lock**; only the final merge of
 captured results is locked, so a slow or hung browser walk cannot block every other consumer.
 
+**"Absent" means ENOENT or ENOTDIR, nothing else.** The directory-existence checks behind that read
+fast path and behind every `classifyDirectory` call recovery makes both stat() the path and swallow
+failures — but only `ENOENT` and `ENOTDIR` (an ancestor path component isn't a directory, so the
+path can never resolve to one) are genuine absence. A real fault on the same check — `EACCES`,
+`EIO`, a corrupted mount — used to collapse to the same `false`/`missing` result as absence, which
+on a real, populated environment silently returned the empty seed instead of the actual data,
+masking it as gone. It now throws `INVENTORY_ACCESS_FAILED` naming the offending path, so a genuine
+I/O fault is never indistinguishable from "no inventory yet".
+
 **Locking every read is a real cost, accepted deliberately.** In v1 reads were lock-free; a read now
 takes the same *exclusive* lock as a write, because recovery has to run before a read and recovery
 mutates the directory. The consequences are not free. Concurrent readers serialize on a lock none of
@@ -128,7 +137,10 @@ sections, which can put two writers into `promoteStaging`'s multi-step directory
 should be described as making a blocked holder safe. Reaching it requires the event loop to be
 blocked for the full window — every critical section in this design is `fs/promises` I/O, which
 yields, so the timer keeps the hold alive — and we accept that residual risk rather than add
-out-of-process fencing for a same-host advisory lock.
+out-of-process fencing for a same-host advisory lock. A refresh failure is not silent either: if
+the periodic rewrite itself starts failing (disk full, a closed fd), the timer's catch warns via
+`console.warn`, naming the lock path, rather than letting the lock go stale with zero diagnostic —
+without ever throwing from the timer callback, since an unhandled rejection there would be worse.
 
 **Metadata is derived, so it is also repairable.** Because every write rewrites all five digests and
 `total_objects`, `metadata.json` conflicts in git between any two branches that both recorded — and

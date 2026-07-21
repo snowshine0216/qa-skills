@@ -482,6 +482,16 @@ Store failures use `InventoryStoreError`, carrying stable `code`, `envId`, `path
   runs recovery and resolves the state; rebuild refuses instead of choosing for the operator. An
   *invalid* leftover rollback is not blocking: it is quarantined as `.inventory-invalid-rollback-*`
   and the rebuild proceeds.
+- `INVENTORY_ACCESS_FAILED` when a directory-existence check (the read fast path's environment
+  check, or a `classifyDirectory` call feeding the recovery matrix) hits a `stat()` failure that is
+  not genuine absence. Genuine absence is `ENOENT` or `ENOTDIR` (an ancestor path component isn't a
+  directory, so the path can never resolve to one) — both collapse to `false`/`missing`. Anything
+  else — `EACCES`, `EIO`, ... — is a real fault and must not be read as "no inventory yet"; it
+  throws this code naming the offending `path`, with the underlying error as `cause`. It does not
+  reuse `INVENTORY_RECOVERY_FAILED` because that code is scoped to a failed rollback *restore* (and
+  to the `invalid:invalid` terminal state) and is asserted on via `cause`/`rollbackCause` shapes
+  that a bare classification fault — which precedes any active/rollback determination — cannot
+  populate.
 
 Error precedence is explicit:
 

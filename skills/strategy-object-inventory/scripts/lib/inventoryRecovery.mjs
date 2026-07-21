@@ -32,11 +32,18 @@ export function selectRecoveryAction(activeState, rollbackState) {
   }[`${activeState}:${rollbackState}`]
 }
 
+// Genuine absence is ENOENT (nothing there) or ENOTDIR (an ancestor path component isn't a
+// directory, so this exact path can never resolve to one) — both mean "no directory here" and
+// collapse to `false`. Every other stat() failure (EACCES, EIO, ...) is a real fault: it must
+// propagate as an InventoryStoreError naming the path, never be silently read as absence, since
+// this same check gates readInventory's no-lock seed fast path and every classifyDirectory call
+// the nine-state recovery matrix depends on.
 async function directoryExists(path) {
   try {
     return (await stat(path)).isDirectory()
-  } catch {
-    return false
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false
+    throw inventoryError('INVENTORY_ACCESS_FAILED', `could not check directory ${path}`, { path }, { cause: err })
   }
 }
 
@@ -115,7 +122,10 @@ async function applyRecoveryAction(action, { repoRoot, envId, active, rollback }
 // live writer can own one, and only after the active/rollback pair has resolved.
 async function removeStagingSiblings(repoRoot, envId) {
   const directory = environmentDirectory(repoRoot, envId)
-  const entries = await readdir(directory, { withFileTypes: true }).catch(() => [])
+  const entries = await readdir(directory, { withFileTypes: true }).catch((err) => {
+    if (err.code === 'ENOENT') return []
+    throw err
+  })
   const stale = entries.filter((entry) => entry.isDirectory() && STAGING_PATTERN.test(entry.name))
   await Promise.all(stale.map((entry) => rm(join(directory, entry.name), { recursive: true, force: true })))
 }
