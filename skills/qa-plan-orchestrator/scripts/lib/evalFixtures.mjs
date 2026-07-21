@@ -6,8 +6,11 @@
  * the eval harness (run-eval.mjs).
  */
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readFile, readdir } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { listRelativeFiles, computeDirectoryHash, collectFixtureHashes } from './fixtureDirectoryHash.mjs'
+
+export { listRelativeFiles, computeDirectoryHash, collectFixtureHashes }
 
 const MANIFEST_FILENAME = 'evidence_manifest.json'
 const REQUIRED_MANIFEST_FIELDS = ['files', 'generator_code_hash', 'source_files_hashed']
@@ -184,55 +187,4 @@ export async function checkGeneratorCodeHash(fixtureDir, skillRoot) {
 
   const current = await computeCodeHash(skillRoot, sourceFiles)
   return { stale: current !== stored, stored, current }
-}
-
-export async function listRelativeFiles(rootDir, currentDir = rootDir) {
-  const entries = await readdir(currentDir, { withFileTypes: true }).catch(() => [])
-  const nested = await Promise.all(entries.map(async (entry) => {
-    const fullPath = join(currentDir, entry.name)
-    if (entry.isDirectory()) {
-      return listRelativeFiles(rootDir, fullPath)
-    }
-    return [relative(rootDir, fullPath).replace(/\\/g, '/')]
-  }))
-  return nested.flat().sort((a, b) => a.localeCompare(b))
-}
-
-export async function computeDirectoryHash(dirPath, options = {}) {
-  const excludedFileNames = new Set(options.excludedFileNames || ['fixture_manifest.json'])
-  const hash = createHash('sha256')
-  const relPaths = (await listRelativeFiles(dirPath))
-    .filter((relPath) => !excludedFileNames.has(basename(relPath)))
-
-  for (const relPath of relPaths) {
-    hash.update(relPath, 'utf8')
-    hash.update(await readFile(join(dirPath, relPath)))
-  }
-
-  return hash.digest('hex')
-}
-
-export async function collectFixtureHashes(skillRoot) {
-  const fixturesRoot = join(skillRoot, 'benchmarks', 'qa-plan-v2', 'fixtures')
-  const featureDirs = await readdir(fixturesRoot, { withFileTypes: true }).catch(() => [])
-  const hashes = {}
-
-  for (const entry of featureDirs.filter((candidate) => candidate.isDirectory())) {
-    const featureId = entry.name
-    const featureRoot = join(fixturesRoot, featureId)
-    const baselineDir = join(featureRoot, 'baseline')
-    const phaseRoot = join(featureRoot, 'phases')
-
-    const baselineEntries = await readdir(baselineDir).catch(() => null)
-    if (baselineEntries !== null) {
-      hashes[`${featureId}/baseline`] = await computeDirectoryHash(baselineDir, { excludedFileNames: [] })
-    }
-
-    const phaseDirs = await readdir(phaseRoot, { withFileTypes: true }).catch(() => [])
-    for (const phaseEntry of phaseDirs.filter((candidate) => candidate.isDirectory())) {
-      hashes[`${featureId}/phases/${phaseEntry.name}`] = await computeDirectoryHash(join(phaseRoot, phaseEntry.name))
-    }
-  }
-
-  return Object.fromEntries(Object.entries(hashes).sort(([left], [right]) => left.localeCompare(right)))
 }
