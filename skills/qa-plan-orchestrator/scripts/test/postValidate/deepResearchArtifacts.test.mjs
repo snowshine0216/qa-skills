@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { validateDeepResearchArtifacts } from '../lib/runPhase.mjs'
+import { validateDeepResearchArtifacts } from '../../lib/postValidate/deepResearchArtifacts.mjs'
 
 const FEATURE = 'BCVE-8234'
 const TOPIC = 'microstrategy_report_export_formats_and_options'

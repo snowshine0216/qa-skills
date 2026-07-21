@@ -40,6 +40,8 @@
     "skills/qa-plan-orchestrator/scripts/lib/qaPlanGrammar/preRequisitesValidator.mjs": "batch-3",
     "skills/qa-plan-orchestrator/scripts/lib/refine.mjs": "batch-7",
     "skills/qa-plan-orchestrator/scripts/lib/reviewContracts/qaPlanValidators.mjs": "batch-3",
+    "skills/qa-plan-orchestrator/scripts/lib/postValidate/deepResearchArtifacts.mjs": "batch-8",
+    "skills/qa-plan-orchestrator/scripts/lib/postValidate/requiredTextReader.mjs": "batch-8",
     "skills/qa-plan-orchestrator/scripts/lib/postValidate/validationRunner.mjs": "batch-8",
     "skills/qa-plan-orchestrator/scripts/lib/postValidate/validationArtifacts.mjs": "batch-8",
     "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs": "batch-8",
