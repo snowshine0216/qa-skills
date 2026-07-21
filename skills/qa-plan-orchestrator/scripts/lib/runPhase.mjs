@@ -2,7 +2,7 @@
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeJsonAtomic, fileExists, readJson, writeJson } from '../../../../lib/json-io.mjs'
+import { writeJsonAtomic, fileExists, writeJson } from '../../../../lib/json-io.mjs'
 import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
@@ -64,6 +64,7 @@ import { postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch
 import { buildDesignValidationContext, resolveFeatureClassification, buildCanonicalCompletenessContext } from './postValidate/featureClassificationContext.mjs'
 import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
 import { toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
+import { postValidatePhase4c } from './postValidate/postValidatePhase4c.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -77,7 +78,6 @@ import {
 } from './workflowState/requestFulfillmentTracking.mjs'
 import { computePriorityBudget, validateBudgetBandForPhase6, isDraftOverPriorityBudget } from './promptDrafting/priorityBudget.mjs'
 import { validateAuditSidecar } from './coveragePreservation/coveragePreservationAudit.mjs'
-import { validateSpineCoverage } from './spine/spineCoverageValidator.mjs'
 import {
   countLedgerRows,
   loadCoverageSpine,
@@ -89,7 +89,6 @@ import {
   buildSpineValidationChecks,
 } from './spine/coverageLedgerMapping.mjs'
 import { parseQaPlan } from '../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
-import { countSpineDimensionValues } from './spine/coverageSpine.mjs'
 import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine/evidenceManifest.mjs'
 import {
@@ -99,9 +98,8 @@ import {
 import { planPhase4aShards } from './promptDrafting/phase4aShardPlanning.mjs'
 import { estimateShardCandidateCount, countShardCandidateRows, SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD } from './promptDrafting/phase4aShardEstimate.mjs'
 import { assemblePhase4aCandidateDraft, validateShardResults } from './promptDrafting/phase4aAssembly.mjs'
-import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
+import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
-import { parseLintBaseline } from './refine/parseLintBaseline.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
@@ -882,66 +880,8 @@ export { isPhase3ResumeAfterDispatch }
 // Moved to postValidate/postValidatePhase4a.mjs (batch-8, postValidate domain
 // seam): postValidatePhase4a. Never exported.
 
-// Item 003 (criteria 11, 12, 13, 14): 4c post-conditions. Re-prove coverage over the 4a→4c
-// boundary with the EXISTING validators (additive-only), then record the post-compress budget
-// diagnostic. Nothing may disappear from 4a→4c without a sidecar row.
-async function postValidatePhase4c(featureId, runDir, state) {
-  const round = getNextPhaseRound(state.task, 'phase4c')
-  // Item 003 fix round 1 (finding 2): the phase4a "before" is resolved via resolveDraftPath —
-  // the SAME resolver spawnPhase4cAgents used to build the candidate this round — never by
-  // reconstructing `qa_plan_phase4a_r<phase4c's own round>.md`. Phase4a's round counter and
-  // phase4c's round counter are independent (a multi-round 4a paired with a single-round 4c is
-  // the ordinary case, not an edge case); using phase4c's round to guess phase4a's path
-  // silently picks a stale/nonexistent candidate draft as soon as the two diverge.
-  const candidatePath = await resolveDraftPath(state.task, runDir, 'phase4a')
-  const compressedPath = join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)
-  const candidateDraft = await readRequiredText(candidatePath)
-  const compressedDraft = await applyPendingReviewNoticeAtBoundary(compressedPath, await readRequiredText(compressedPath), state.task, featureId)
-  const auditSidecar = (await readJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), {})) || {}
-
-  const spine = await loadCoverageSpine(runDir, featureId)
-  const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  const compressedScenarios = spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
-  // Item 005: BOTH modes augment the ledger mapping from the compressed draft's own
-  // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
-  // live run proved legacy+spine structurally unpassable without it.
-  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, compressedScenarios, spine)
-  const dupOnCompressed = findDuplicateCandidates(parseDraftScenarioEntries(compressedDraft), COMPRESS_GROUP_THRESHOLD)
-
-  const spineChecks = spine?.platform_matrix
-    ? [{ label: 'phase4c spine coverage per-value', result: validateSpineCoverage(spine, compressedScenarios, spineMappingTable) }]
-    : []
-
-  await runValidations('phase4c', runDir, [
-    { label: 'phase4c coverage preservation', result: validateDraftCoveragePreservation(candidateDraft, compressedDraft, { auditSidecar, allowTopLayerChange: false }) },
-    { label: 'phase4c audit sidecar shape', result: validateAuditSidecar(auditSidecar) },
-    { label: 'phase4c journey synthesis preservation', result: validateJourneySynthesisTablePreservation(candidateDraft, compressedDraft, { auditSidecar }) },
-    { label: 'phase4c parse-lint baseline', result: toParseLintValidation(parseLintBaseline(compressedDraft)) },
-    ...spineChecks,
-  ])
-
-  if (dupOnCompressed.length > 0) {
-    console.log(`PHASE_4C_DUPLICATE_CANDIDATES: ${dupOnCompressed.length} pair(s) still above threshold ${COMPRESS_GROUP_THRESHOLD} — reported (hints only)`)
-  }
-
-  // Budget-as-diagnostic (criterion 13): recompute AFTER 4c; feed NO prompt.
-  const ledgerContent = await readRequiredText(join(runDir, 'context', `coverage_ledger_${featureId}.md`))
-  const ledgerRows = countLedgerRows(ledgerContent)
-  const spineDimensionValues = countSpineDimensionValues(spine)
-  const { budget, formula } = computePriorityBudget({ ledgerRows, spineDimensionValues })
-  const diagnostic = buildPriorityBudgetDiagnostic({ candidateDraft, compressedDraft, budget, formula, now: new Date() })
-  state.task.priority_budget_diagnostic = diagnostic
-  state.run.priority_budget_diagnostic = diagnostic   // run telemetry
-
-  state.task.current_phase = 'phase_4c_compress'
-  updateLatestDraftMetadata(state.task, compressedPath, 'phase4c')
-  state.task.latest_draft_path = compressedPath
-  state.task.latest_draft_phase = 'phase4c'
-  state.task.phase4c_round = round
-  state.run.draft_generated_at = new Date().toISOString()
-  await saveState(state)
-  console.log('PHASE_4C_COMPLETE')
-}
+// Moved to postValidate/postValidatePhase4c.mjs (batch-8, postValidate domain
+// seam): postValidatePhase4c. Never exported.
 
 // Moved to postValidate/draftBoundaryHelpers.mjs (batch-8, postValidate domain
 // seam): toParseLintValidation, autoStripDeadFixtures, applyPendingReviewNoticeAtBoundary.
