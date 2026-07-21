@@ -40,7 +40,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENTRY_POINTS = [
   // --- fixed in the first sweep -------------------------------------------
   { path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scripts/coverageRepair.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/generateFixture.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/fixtureGeneration/generateFixture.mjs' },
   { path: 'skills/defects-analysis/scripts/check_runtime_env.mjs' },
   { path: 'skills/single-defects-analysis/scripts/lib/build_plan_spawn_manifest.mjs' },
   { path: 'skills/single-defects-analysis/scripts/lib/build_review_spawn_manifest.mjs' },
@@ -68,8 +68,8 @@ const ENTRY_POINTS = [
   { path: 'skills/jenkins/scripts/generate-manifest.mjs' },
   { path: 'skills/jenkins/scripts/generate-report.mjs' },
   { path: 'skills/qa-plan-gap-miner/scripts/runPhase.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/notify.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/phaseLifecycle.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/notify/notify.mjs' },
+  { path: 'skills/qa-plan-orchestrator/scripts/lib/workflowState/phaseLifecycle.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/publish-jira.mjs' },

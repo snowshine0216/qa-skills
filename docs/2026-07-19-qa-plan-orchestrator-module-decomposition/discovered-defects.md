@@ -10,6 +10,15 @@ Each entry needs its own TDD change after the affected extraction is stable.
 
 ## D1 — Every `import.meta.url` main guard silently no-ops when invoked through a symlink
 
+> **STATUS: FIXED on `main` (2026-07-21), outside this refactor.** PRs
+> [#382](https://github.com/xuyin_mstr/qa-skills/pull/382) ("make CLI main guards fire when reached
+> through a symlink") and [#384](https://github.com/xuyin_mstr/qa-skills/pull/384) ("finish the
+> symlink-fragile main guard sweep — 30 more entry points") introduced a shared
+> `lib/isMainModule.mjs` helper and repointed every affected guard at it, with
+> `test-support/tests/mainGuardSymlink.test.mjs` as the recurrence gate. The record below is retained
+> as the original diagnosis and reproduction. Line numbers and file paths in it predate both that fix
+> and the directory restructure.
+
 **Found:** WS0-4b (CLI compatibility oracle), 2026-07-21. Severity raised 2026-07-21 (WS0-4b review
 finding 4) after confirming the directory-symlink shape and tracing the `run.sh` mechanism below.
 **Severity: MEDIUM-HIGH**, not low — see "Why this is more serious than first recorded" below.

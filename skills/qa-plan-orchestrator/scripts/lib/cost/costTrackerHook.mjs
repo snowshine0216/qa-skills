@@ -24,7 +24,7 @@ import { estimateTokensFromText } from '../../../../../lib/cost-tracker/tokenEst
 import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { runGithubIssuesStage } from '../../../../../lib/github-issue-creator/stageRunner.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
-import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 import {
   readTask,
   readEvents,

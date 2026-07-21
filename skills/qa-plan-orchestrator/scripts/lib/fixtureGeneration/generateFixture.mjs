@@ -12,7 +12,7 @@ import { getSkillRoot } from './fixtureSkillRoot.mjs'
 import { assertNonEmptyFile, assertCanonicalRunReady } from './fixtureRunValidation.mjs'
 import { buildRepoGoldenPath, buildFixtureRoot, buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
 import { createBaselineSnapshot, createPhaseSnapshots } from './fixtureSnapshotWriter.mjs'
-import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 
 export { buildRepoGoldenPath, assertCanonicalRunReady, buildPhaseSnapshotPlan }
 
