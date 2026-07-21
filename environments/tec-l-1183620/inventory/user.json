@@ -1,5 +1,258 @@
 {
   "schema_version": 2,
   "category": "user",
-  "entries": []
+  "entries": [
+    {
+      "position": 253,
+      "object": {
+        "name": "ai-admin-1",
+        "object_type": "user",
+        "object_id": "22E4CFBBCD4EBFAB6562C89FEF296CE6",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "system-administrator",
+          "subscription-full-privilege",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:18:49.362889Z",
+        "last_seen_at": "2026-07-21T08:18:50.542Z",
+        "deep": true,
+        "username": "ai-admin-1",
+        "password": "123456",
+        "email": "ai-admin-1@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_FullPrivilege"
+      }
+    },
+    {
+      "position": 254,
+      "object": {
+        "name": "ai-admin-2",
+        "object_type": "user",
+        "object_id": "B2E3F0384D48F527F44CD690BE09A87D",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "system-administrator",
+          "subscription-full-privilege",
+          "email-webmail",
+          "login",
+          "mailbox-recipient"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:11.414Z",
+        "deep": true,
+        "username": "ai-admin-2",
+        "password": "123456",
+        "email": "ai-admin-2@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_FullPrivilege / MBX_TwoRecipients-A"
+      }
+    },
+    {
+      "position": 255,
+      "object": {
+        "name": "ai-admin-3",
+        "object_type": "user",
+        "object_id": "6921A374F441D216F4BE0EAF3860C554",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "system-administrator",
+          "subscription-full-privilege",
+          "email-webmail",
+          "login",
+          "mailbox-recipient"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:11.992Z",
+        "deep": true,
+        "username": "ai-admin-3",
+        "password": "123456",
+        "email": "ai-admin-3@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_FullPrivilege / MBX_TwoRecipients-B"
+      }
+    },
+    {
+      "position": 256,
+      "object": {
+        "name": "ai-admin-4",
+        "object_type": "user",
+        "object_id": "F9C7F204CF499185F36B2C82265DBB0A",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "system-administrator",
+          "subscription-full-privilege",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:12.513Z",
+        "deep": true,
+        "username": "ai-admin-4",
+        "password": "123456",
+        "email": "ai-admin-4@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_FullPrivilege spare"
+      }
+    },
+    {
+      "position": 257,
+      "object": {
+        "name": "ai-admin-5",
+        "object_type": "user",
+        "object_id": "81A773719A4A406F91235E9C5CB3ED3B",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "system-administrator",
+          "subscription-full-privilege",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "scanned",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:13.039Z",
+        "deep": true,
+        "username": "ai-admin-5",
+        "password": "123456",
+        "email": "ai-admin-5@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_FullPrivilege spare"
+      }
+    },
+    {
+      "position": 258,
+      "object": {
+        "name": "qa8194-noemail",
+        "object_type": "user",
+        "object_id": "2BF6C9548E422B030BB7B083D0077874",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "subscription-no-email-privilege",
+          "history-list-subscribe",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8194-setup",
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:13.571Z",
+        "deep": true,
+        "username": "qa8194-noemail",
+        "password": "123456",
+        "email": "qa8194-noemail@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_NoEmailPrivilege",
+        "security_role": "QA-BCIN8194-NoEmailPrivilege"
+      }
+    },
+    {
+      "position": 259,
+      "object": {
+        "name": "qa8194-scheduleonly",
+        "object_type": "user",
+        "object_id": "EE8864C47E47E10B9274F1B47E7FA787",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "subscription-schedule-only",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8194-setup",
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:14.083Z",
+        "deep": true,
+        "username": "qa8194-scheduleonly",
+        "password": "123456",
+        "email": "qa8194-scheduleonly@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_ScheduleOnly",
+        "security_role": "QA-BCIN8194-ScheduleOnly"
+      }
+    },
+    {
+      "position": 260,
+      "object": {
+        "name": "qa8194-subothers",
+        "object_type": "user",
+        "object_id": "F1CF8F4EAC4A903F90CE7683EC689B2A",
+        "folder_path": "User Manager",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "subscribe-others",
+          "subscription-email-privilege",
+          "email-webmail",
+          "login"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-8194-setup",
+        "feature_tags": [
+          "BCIN-8194"
+        ],
+        "captured_at": "2026-07-21T08:19:10.682377Z",
+        "last_seen_at": "2026-07-21T08:19:14.583Z",
+        "deep": true,
+        "username": "qa8194-subothers",
+        "password": "123456",
+        "email": "qa8194-subothers@microstrategy.com",
+        "email_device": "Webmail",
+        "plan_fixture": "USR_SubscribeOthers",
+        "security_role": "QA-BCIN8194-SubscribeOthers"
+      }
+    }
+  ]
 }
