@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, closeSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { withInventoryLock, DEFAULT_MAX_AGE_MS, DEFAULT_TIMEOUT_MS } from '../lib/inventoryLock.mjs'
+import { withInventoryLock, startRefreshTimer, DEFAULT_MAX_AGE_MS, DEFAULT_TIMEOUT_MS } from '../lib/inventoryLock.mjs'
 
 let tmpDir
 beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), 'inv-lock-')) })
@@ -103,5 +104,26 @@ describe('withInventoryLock', () => {
     // Acquire with maxAgeMs=1 (anything older than 1ms is stale)
     const result = await withInventoryLock(tmpDir, async () => 'after-stale', { maxAgeMs: 1 })
     expect(result).toBe('after-stale')
+  })
+
+  // P1: if the refresh keeps failing (disk full, closed fd) the lock silently goes stale
+  // mid-hold with zero diagnostic. Force a REAL write failure — close the handle's own fd out
+  // from under it (EBADF on the next write) — rather than mocking fs, and confirm the operator
+  // is warned, naming the lock path.
+  describe('startRefreshTimer', () => {
+    it('warns naming the lock path when a refresh keeps failing, without throwing', async () => {
+      const lockPath = join(tmpDir, '.inventory.lock')
+      const fh = await open(lockPath, 'w')
+      closeSync(fh.fd) // every subsequent write through fh now fails with a real EBADF
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const timer = startRefreshTimer(fh, 'nonce-x', 15, lockPath) // intervalMs = 5ms
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      clearInterval(timer)
+
+      expect(warnSpy).toHaveBeenCalled()
+      expect(warnSpy.mock.calls.some(([msg]) => msg.includes(lockPath))).toBe(true)
+      warnSpy.mockRestore()
+    })
   })
 })

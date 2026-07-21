@@ -78,9 +78,16 @@ async function refreshThroughHandle(fh, nonce) {
   await fh.truncate(buffer.length)
 }
 
-function startRefreshTimer(fh, nonce, maxAgeMs) {
+// Best-effort, but never silent: a refresh failure means the lock is going stale mid-hold with
+// the anti-double-writer mechanism defeated, so the operator is warned by lock path. Never throw
+// from the timer callback — an unhandled rejection here would be worse than a missed warning.
+export function startRefreshTimer(fh, nonce, maxAgeMs, lockPath) {
   const intervalMs = Math.max(MIN_REFRESH_MS, Math.floor(maxAgeMs / REFRESH_DIVISOR))
-  const timer = setInterval(() => { refreshThroughHandle(fh, nonce).catch(() => { /* best effort */ }) }, intervalMs)
+  const timer = setInterval(() => {
+    refreshThroughHandle(fh, nonce).catch((err) => {
+      console.warn(`[inventory-lock] refresh failed for ${lockPath}: ${err.message}`)
+    })
+  }, intervalMs)
   timer.unref?.()  // a lock refresh must never hold the process open
   return timer
 }
@@ -149,7 +156,7 @@ export async function withInventoryLock(dir, fn, {
     }
   }
 
-  const refreshTimer = startRefreshTimer(fh, nonce, maxAgeMs)
+  const refreshTimer = startRefreshTimer(fh, nonce, maxAgeMs, lockPath)
   try {
     return await fn()
   } finally {
