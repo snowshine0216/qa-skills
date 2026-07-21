@@ -1,25 +1,22 @@
 #!/usr/bin/env node
-import { appendFile, readFile, rename, rm } from 'node:fs/promises'
+import { appendFile, rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolvePreviousDraftPath, seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
+import { seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { classifyReportState } from './workflowState/draftDiscovery.mjs'
-import { isActiveStatus, isPhasePast } from './workflowState/phaseOrder.mjs'
+import { isActiveStatus } from './workflowState/phaseOrder.mjs'
 import { buildRequestFulfillmentModel } from './workflowState/requestModel.mjs'
 import { getSkillRoot, loadState, resolveDefaultRunDir, saveState } from './workflowState/runStateIO.mjs'
-import { DEFAULT_DEEP_RESEARCH_TOPICS, nowCompactTimestamp, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
+import { DEFAULT_DEEP_RESEARCH_TOPICS, applyFigmaUrlSeed } from './workflowState/workflowStateDefaults.mjs'
 import { buildRuntimeSetup } from './runtimeSetup/runtimeEnv.mjs'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from './knowledge/wikiHelpers.mjs'
 import { convertMarkdownToXmindmark } from './xmind/xmindmarkConverter.mjs'
 import { exportXMindFile } from './xmind/xmindExporter.mjs'
 import { validateRequestFulfillmentStatus } from './context/contextRequestFulfillmentContract.mjs'
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
-import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
-import { resolvePhaseSpawnOutputFiles } from './promptDrafting/phasePaths.mjs'
-import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
-import { resolveBridge } from '../../../../lib/spawn-bridge.mjs'
+import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import { isKnowledgePromoteEnabled } from './knowledge/knowledgePromoteEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from './eval/evalFixtures.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './final/finalPlanSummary.mjs'
@@ -27,12 +24,8 @@ import { notifyFeishu, notifyTeams } from './notify/notify.mjs'
 import {
   formatStructuredHalt,
   runValidations,
-  assertValidation,
-  archiveFailedRoundOutputs,
-  writeRoundFeedbackArtifact,
 } from './postValidate/validationRunner.mjs'
-import { runPostValidation } from './postValidate/runPostValidation.mjs'
-import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
+import { isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './postValidate/draftBoundaryHelpers.mjs'
 import { loadAuditSidecar } from './postValidate/auditSidecarShapeCheck.mjs'
 import { logBypassEntries } from './postValidate/postValidatePhase5a.mjs'
@@ -59,32 +52,15 @@ import {
 } from './spine/coverageLedgerMapping.mjs'
 import { persistFeatureDecision, resolveParityMapDir } from './capability/parityMapStore.mjs'
 import { buildEvidenceManifest } from './refine/evidenceManifest.mjs'
-import {
-  isExhaustiveMode,
-  draftingModeContradictsEnv,
-} from './promptDrafting/exhaustiveDraftEnv.mjs'
 import { applyEvalFixtureIssueFilter } from './spawn/evalFixtureIssueFilter.mjs'
 import { backfillAndRetrieveSiblings } from './spawn/siblingBackfill.mjs'
 import { emitGestureLintArtifact } from './spawn/gestureLintArtifact.mjs'
-import { spawnPhase1Agents } from './spawn/spawnPhase1.mjs'
-import { spawnPhase4aShards } from './spawn/spawnPhase4a.mjs'
-import { spawnPhase4cAgents } from './spawn/spawnPhase4c.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
-export class OrchestratorMaxAttemptsError extends Error {
-  constructor(phaseId, ceiling, featureId) {
-    super(
-      `Phase ${phaseId} exceeded max attempts (${ceiling}). ` +
-      'This usually means the resume loop has diverged. ' +
-      `See output/qa-plan-orchestrator/${featureId ?? '<featureId>'}/problems_log.md and ` +
-      'task.json round counters before retrying.'
-    )
-    this.name = 'OrchestratorMaxAttemptsError'
-    this.phaseId = phaseId
-    this.ceiling = ceiling
-    this.featureId = featureId
-  }
-}
+// Moved to spawn/runSpawnPhase.mjs (batch-8, spawn/CLI domain seam):
+// OrchestratorMaxAttemptsError. Was part of this module's public export
+// surface — re-exported below (facade).
+export { OrchestratorMaxAttemptsError } from './spawn/runSpawnPhase.mjs'
 
 // Moved to final/xmindmarkCompanion.mjs (batch-8). Was part of this module's public
 // export surface (refine.mjs dynamically imports it FROM runPhase.mjs) — re-exported below (facade).
@@ -96,17 +72,8 @@ export { writeXmindmarkCompanion } from './final/xmindmarkCompanion.mjs'
 // this file (runSpawnPhase).
 export { seedOutputDraftCopy }
 
-const PHASE_TO_GATE = {
-  phase1: 'phase_1_evidence_gathering',
-  phase3: 'phase_3_coverage_mapping',
-  phase4a: 'phase_4a_subcategory_draft',
-  phase4c: 'phase_4c_compress',
-  phase4b: 'phase_4b_top_category_draft',
-  phase4_5: 'phase_4_5_xf_audit',
-  phase5a: 'phase_5a_review_refactor',
-  phase5b: 'phase_5b_checkpoint_refactor',
-  phase6: 'phase_6_quality_refactor',
-}
+// Moved to spawn/runSpawnPhase.mjs (batch-8, spawn/CLI domain seam):
+// PHASE_TO_GATE. Never exported.
 
 /**
  * Handle the result of injectKnowledge. Encapsulates all four branches:
@@ -288,161 +255,20 @@ export { buildRefineEvidenceManifest } from './final/refineEvidenceManifest.mjs'
 export { selectPromotionSource } from './final/phase7PlanPromotion.mjs'
 import { runPhase7 } from './final/phase7Finalization.mjs'
 
-// Replaces the spawn manifest protocol: builds prompts, calls agents inline, then validates
-export async function runSpawnPhase(featureId, runDir, phaseId) {
-  const state = await loadState(featureId, runDir)
-  const gate = PHASE_TO_GATE[phaseId]
-  const rerunRequested = String(state.task.return_to_phase || '').trim().toLowerCase() === phaseId
-  const attemptsKey = `${phaseId}_attempts`
-
-  // Item 003 fix round 1 (finding 1): task.drafting_mode is stamped ONCE (postValidatePhase3)
-  // and read everywhere mode matters — never live env. A resume whose live env contradicts an
-  // already-stamped mode is a loud, non-fatal warning; the stamp always wins.
-  if (draftingModeContradictsEnv(state.task, process.env)) {
-    console.warn(`[${phaseId}] drafting_mode stamp ("${state.task.drafting_mode}") contradicts the current FQPO_EXHAUSTIVE_DRAFT env value — honoring the stamp for the remainder of this run.`)
-  }
-
-  if (isPhasePast(state.task.current_phase, gate) && !rerunRequested) {
-    if (Number(state.task[attemptsKey] || 0) > 0) {
-      state.task[attemptsKey] = 0
-      await saveState(state)
-    }
-    console.log(`PHASE_ALREADY_COMPLETE: ${phaseId}`)
-    return
-  }
-
-  if (phaseId === 'phase3' && !(await isPhase3ResumeAfterDispatch(runDir))) {
-    await preparePhase3Artifacts(featureId, runDir, state)
-    await saveState(state)
-  }
-
-  if (phaseId === 'phase1') {
-    if (process.env.EVAL_FIXTURES_DIR) {
-      // Fixtures already copied by phase0 bypass; skip agent spawning entirely
-      // (before OrchestratorSpawnSignal can fire). Does not count as an attempt
-      // so the guardrail is not triggered by intentional no-ops.
-      console.log('PHASE_ALREADY_COMPLETE: phase1 (eval mode)')
-      return
-    }
-  }
-
-  // Per-phase max-attempts guardrail. Counts a *fresh attempt* to run the phase
-  // across --resume cycles. A cached-output resume — the post-validation re-entry
-  // that runs only to re-validate an already-produced agent output, or a
-  // validation-only re-run of identical content — does NOT consume an attempt.
-  // Otherwise every completed review round would cost 2 attempts (spawn entry +
-  // validation entry) and a 3-round loop would be unreachable under the default
-  // ceiling of 5 (Defect A). A diverging loop that keeps producing fresh output
-  // still increments without bound and is stopped after `ceiling` attempts.
-  // Reset to 0 on phase advance (above). Default ceiling 5; override via
-  // FQPO_PHASE_MAX_ATTEMPTS=N (0 to disable, empty/invalid → default).
-  const ceiling = resolveMaxAttemptsCeiling(process.env)
-  const cachedResume = await isCachedOutputResume(phaseId, featureId, runDir, state.task)
-  if (!cachedResume) {
-    state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
-    await saveState(state)
-    if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-      throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
-    }
-  }
-
-  let phaseDurationMs = 0
-  if (phaseId === 'phase1') {
-    await spawnPhase1Agents(featureId, runDir, state)
-  } else if (phaseId === 'phase4a' && isExhaustiveMode(state.task)) {
-    await repairPoisonedCacheOnError(() => spawnPhase4aShards(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
-  } else if (phaseId === 'phase4c') {
-    await repairPoisonedCacheOnError(() => spawnPhase4cAgents(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
-  } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
-    requireOrchestratorBridge(phaseId)
-    if (phaseId === 'phase5a') {
-      const phase5aDraftPath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
-      if (phase5aDraftPath) {
-        try { await emitGestureLintArtifact(featureId, runDir, phase5aDraftPath) }
-        catch (err) { console.warn(`[phase5a] gesture lint skipped: ${err.message}`) }
-      }
-    }
-    const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
-    await seedOutputDraftCopy({
-      inputDraftPath: agent.inputDraftPath,
-      outputDraftPath: agent.outputDraftPath,
-    })
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
-  } else {
-    const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task, { exhaustiveDraft: isExhaustiveMode(state.task) })
-    await seedOutputDraftCopy({
-      inputDraftPath: agent.inputDraftPath,
-      outputDraftPath: agent.outputDraftPath,
-    })
-    const _spawnStart = Date.now()
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
-    phaseDurationMs = Date.now() - _spawnStart
-  }
-
-  // Post-validation (replaces --post callback in source)
-  await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
-}
-
-// Item 003 fix round 2 (finding 1 — poison-cache wedge): every hard error thrown from
-// spawnPhase4aShards/spawnPhase4cAgents over CACHED spawn results (PHASE_4C_AGENT_FAILED,
-// PHASE_4C_INVALID_DISPOSITION, membership errors, HALT_PHASE4A_SHARD_COLLISION,
-// HALT_PHASE4C_SURVIVOR_NOT_FOUND, PHASE_4A_SHARD_FAILED, ...) previously bypassed the repair
-// protocol: isCachedOutputResume was true so no attempt was consumed, and the throw happened
-// BEFORE runValidations so archiveFailedRoundOutputs never ran and no round feedback was
-// written — every --resume re-read the same poison file and threw identically, forever. This
-// wrapper applies the same repair runValidations does: archive the offending cached output
-// file(s) (so the next resume re-dispatches), consume an attempt (bounded by
-// FQPO_PHASE_MAX_ATTEMPTS), and write round feedback for the re-dispatched agent. Scoped to
-// cachedResume entries only — a fresh dispatch has nothing cached to poison, and its
-// OrchestratorSpawnSignal must pass through untouched.
-async function repairPoisonedCacheOnError(spawnFn, { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume }) {
-  try {
-    return await spawnFn()
-  } catch (err) {
-    if (err instanceof OrchestratorSpawnSignal || err instanceof OrchestratorMaxAttemptsError || !cachedResume) throw err
-    const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, state.task)
-    const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
-    state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
-    await saveState(state)
-    await writeRoundFeedbackArtifact({ runDir, phaseId, failures: [err.message] })
-    console.warn(`[${phaseId}] poisoned cached spawn output: ${err.message} — archived ${archived.length} file(s); --resume will re-dispatch.`)
-    if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-      throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
-    }
-    throw err
-  }
-}
-
-// Pure: parse the max-attempts ceiling from env. Default 5; 0 disables the guard;
-// empty/invalid falls back to the default.
-export function resolveMaxAttemptsCeiling(env = process.env) {
-  const raw = env.FQPO_PHASE_MAX_ATTEMPTS
-  const parsed = raw !== undefined && String(raw).trim() !== ''
-    ? parseInt(String(raw).trim(), 10)
-    : NaN
-  return Number.isFinite(parsed) ? parsed : 5
-}
-
-// I/O: true when this entry is a resume that will short-circuit on already-cached
-// agent output (runSingleAgent/runSourceFamilyAgents return the cached content
-// without re-spawning). Such entries re-run only for post-validation and must not
-// consume a guardrail attempt. Only meaningful under the orchestrator bridge —
-// other bridges run agents inline every time, so every entry is a fresh attempt.
-export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}) {
-  if (resolveBridge() !== 'orchestrator') return false
-  const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
-  if (outputFiles.length === 0) return false
-  for (const outputFile of outputFiles) {
-    let content
-    try {
-      content = await readFile(outputFile, 'utf8')
-    } catch {
-      return false
-    }
-    if (content.trim().length === 0) return false
-  }
-  return true
-}
+// Moved to spawn/runSpawnPhase.mjs (batch-8, spawn/CLI domain seam):
+// runSpawnPhase (split into prepareSpawnPhaseEntry + dispatchSpawnPhase to
+// clear the 50-line function limit), repairPoisonedCacheOnError,
+// resolveMaxAttemptsCeiling, isCachedOutputResume. This is the highest-risk
+// move in this batch: repairPoisonedCacheOnError's catch block contains one
+// of the two `instanceof OrchestratorSpawnSignal` checks in this codebase
+// (the other is runPhaseCli's own outer catch, below, unmoved). Protected by
+// batch-8 step 22's characterization tests, landed BEFORE this move, per the
+// project's mandatory ordering; the try/catch itself relocated byte-for-byte,
+// never re-nested. runSpawnPhase, resolveMaxAttemptsCeiling, and
+// isCachedOutputResume were part of this module's public export surface —
+// re-exported below (facade). repairPoisonedCacheOnError was never exported.
+export { runSpawnPhase, resolveMaxAttemptsCeiling, isCachedOutputResume } from './spawn/runSpawnPhase.mjs'
+import { runSpawnPhase } from './spawn/runSpawnPhase.mjs'
 
 // Moved to spawn/siblingBackfill.mjs (batch-8, spawn/CLI domain seam):
 // readArtifactTextOrEmpty, backfillSiblingTaskPatch, backfillAndRetrieveSiblings.
