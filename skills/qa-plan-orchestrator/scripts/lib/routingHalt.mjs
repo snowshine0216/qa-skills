@@ -8,11 +8,8 @@
 // of un-mapped features' first runs, because ask-once amortizes it to one
 // declaration per feature, ever. hasParitySignal / matchedParitySignals /
 // shouldHaltRouting / PARITY_SIGNAL_RE / preserveConfirmedRouting are deleted.
-import {
-  VALID_FEATURE_TYPES,
-  resolveFeatureDecision,
-  validateDecisionCompleteness,
-} from './featureTypeRouting.mjs'
+import { resolveFeatureDecision, validateDecisionCompleteness } from './featureTypeRouting.mjs'
+import { VALID_FEATURE_TYPES } from './referenceHashing.mjs'
 
 const DECLARATION_FORMS = `feature_type=<${VALID_FEATURE_TYPES.join('|')}> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`
 

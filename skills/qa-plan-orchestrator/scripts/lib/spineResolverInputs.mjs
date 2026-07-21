@@ -18,8 +18,8 @@
 
 import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { getSkillRoot } from './workflowState.mjs'
-import { parseTaxonomyAxisValues } from './spineCompletenessContract.mjs'
+import { getSkillRoot } from './runStateIO.mjs'
+import { parseTaxonomyAxisValues } from './spineTaxonomyCoverage.mjs'
 import { manifestDigest } from './sibling/manifest.mjs'
 import { sanitizeSpineValue } from './spineValueNormalizers.mjs'
 import {

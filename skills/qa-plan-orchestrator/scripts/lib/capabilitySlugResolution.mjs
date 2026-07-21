@@ -6,7 +6,7 @@
 // spineResolverInputs.mjs facade).
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getSkillRoot } from './workflowState.mjs'
+import { getSkillRoot } from './runStateIO.mjs'
 import { capabilityAssociationMatchesDecision } from './featureTypeRouting.mjs'
 
 // Pure: knowledge-dir resolution — env override, else repo-root knowledge/ (OQ-G).

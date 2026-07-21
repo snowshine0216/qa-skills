@@ -19,7 +19,8 @@
 // the prompt showed" true by construction rather than by comment.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { GROUNDING_TOOLS, artifactExcerptText } from './capabilityDraftPersistHelpers.mjs'
+import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
+import { artifactExcerptText } from './artifactTextExtraction.mjs'
 
 export const PER_ARTIFACT_MAX_BYTES = 128 * 1024
 export const TOTAL_MAX_BYTES = 1.5 * 1024 * 1024

@@ -4,7 +4,7 @@
 // reservoir entries are expected to come from skills/strategy-knowledge/scripts/lib/
 // xfReservoirProjection.mjs (auditor-ready shape: pattern_id, target_category,
 // scenario_template, normalized applies_to_keywords, etc.).
-import { CANONICAL_TOP_LAYERS } from './qaPlanValidators.mjs'
+import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs'
 
 // The `target_category` enum, rendered from the SAME constant the validator
 // rejects against. This used to be the opaque literal

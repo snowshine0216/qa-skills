@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { runSingleAgent } from './spawnAgents.mjs'
 import { buildUxAccessProbePrompt } from './promptBuilders.mjs'
-import { nowCompactTimestamp } from './workflowState.mjs'
+import { nowCompactTimestamp } from './workflowStateDefaults.mjs'
 
 // The probe artifact lives at the run-dir ROOT, never under context/. context/ is the
 // evidence scope: buildRefineEvidenceManifest hashes every file in it, so a probe landing

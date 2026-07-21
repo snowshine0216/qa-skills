@@ -1,7 +1,7 @@
 // Extracted from xfAuditTransformer.mjs when it exceeded 200 LOC.
 // Pure: merges XF scenarios into canonical plan sections. No fs, no LLM.
 
-import { CANONICAL_TOP_LAYERS } from './qaPlanValidators.mjs'
+import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs'
 
 export function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') }
 

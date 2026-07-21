@@ -3,20 +3,17 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeSpawnInput } from './normalizeSpawnInput.mjs'
-import { buildPhase3Description, PHASE_DESCRIPTION_BUILDERS } from './phaseDescriptions/index.mjs'
-import {
-  DEFAULT_DEEP_RESEARCH_POLICY,
-  fileExists,
-  getNextPhaseRound,
-  getSkillRoot,
-  normalizeIssueKeys,
-  normalizeRequestedSourceFamilies,
-  readJson,
-  syncTaskDraftState,
-} from './workflowState.mjs'
+import { PHASE_DESCRIPTION_BUILDERS } from './phaseDescriptions/index.mjs'
+import { buildPhase3Description } from './phaseDescriptions/phase3.mjs'
+import { fileExists, readJson } from '../../../../lib/json-io.mjs'
+import { syncTaskDraftState } from './draftDiscovery.mjs'
+import { getNextPhaseRound } from './phaseOrder.mjs'
+import { getSkillRoot } from './runStateIO.mjs'
+import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from './runtimeInputNormalization.mjs'
+import { DEFAULT_DEEP_RESEARCH_POLICY } from './workflowStateDefaults.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { extractDesignVocabulary } from './designVocabulary.mjs'
-import { parseDraftScenarioEntries } from './qaPlanValidators.mjs'
+import { parseDraftScenarioEntries } from './draftScenarioEntries.mjs'
 import { findDuplicateCandidates } from './duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, DUPLICATE_PAIR_INLINE_CAP, formatOverflowSidecar } from './phaseDescriptions/phase5a.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'

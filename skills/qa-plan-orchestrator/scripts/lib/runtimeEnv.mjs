@@ -8,11 +8,9 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  normalizeRequestedSourceFamilies,
-  resolveDefaultRunDir,
-} from './workflowState.mjs'
-import { evaluateRuntimeSetup } from './contextRules.mjs'
+import { resolveDefaultRunDir } from './runStateIO.mjs'
+import { normalizeRequestedSourceFamilies } from './runtimeInputNormalization.mjs'
+import { evaluateRuntimeSetup } from './contextRuntimeSetupContract.mjs'
 import { checkSourceFamily } from './sourceCommandRegistry.mjs'
 import { buildRuntimeSetupMarkdown } from './runtimeSetupReport.mjs'
 import { findRepoRoot } from './repoRootDiscovery.mjs'

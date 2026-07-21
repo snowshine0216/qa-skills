@@ -15,7 +15,7 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
-import { getSkillRoot } from './workflowState.mjs'
+import { getSkillRoot } from './runStateIO.mjs'
 import {
   mergeParityEntry,
   capabilityAssociationMatchesDecision,

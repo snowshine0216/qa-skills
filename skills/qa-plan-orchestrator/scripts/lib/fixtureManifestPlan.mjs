@@ -4,7 +4,7 @@
 // fixtureSnapshotWriter.mjs.
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { listRelativeFiles } from './evalFixtures.mjs'
+import { listRelativeFiles } from './fixtureDirectoryHash.mjs'
 import { getSkillRoot } from './fixtureSkillRoot.mjs'
 
 // Carried forward verbatim from generateFixture.mjs: unreferenced there too (grep finds only

@@ -8,8 +8,9 @@ import { readFile, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { validateCapabilityDraft, persistCapabilityDraft } from './capabilityDraftPersist.mjs'
-import { resolveKnowledgeDir } from './spineResolverInputs.mjs'
+import { persistCapabilityDraft } from './capabilityDraftPersist.mjs'
+import { validateCapabilityDraft } from './capabilityDraftGrounding.mjs'
+import { resolveKnowledgeDir } from './capabilitySlugResolution.mjs'
 import { hashCapabilityReference, normalizeReference } from './referenceHashing.mjs'
 
 export const fetchRootFor = (runDir, featureId) => join(runDir, 'context', `capability_fetch_${featureId}`)

@@ -18,11 +18,8 @@ import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { parseCapabilityMatrixStanzas, parseUnconfirmedIds, subtractUnconfirmedValues } from './capabilityArticle.mjs'
 import { promptExcerptsByReceipt } from './capabilityPromptExcerpts.mjs'
-import {
-  GROUNDING_TOOLS, normalizeValue, normalizeForSpanMatch, splitFrontmatter, forceDraftStatus,
-  frontmatterHasCapabilityMatrixTag, frontmatterSourceSlug, extractCapabilityMatrixFence,
-  parseEvidenceBindingsTable, parseReceiptToken, stanzaTokens, isPathInside,
-} from './capabilityDraftPersistHelpers.mjs'
+import { GROUNDING_TOOLS, splitFrontmatter, forceDraftStatus, frontmatterHasCapabilityMatrixTag, frontmatterSourceSlug, extractCapabilityMatrixFence, parseEvidenceBindingsTable, parseReceiptToken, stanzaTokens, isPathInside } from './capabilityDraftPersistHelpers.mjs'
+import { normalizeValue, normalizeForSpanMatch } from './artifactTextExtraction.mjs'
 import { isSafeCapabilitySlug } from './referenceHashing.mjs'
 
 const MAX_ASSERTION_SPAN_LENGTH = 500

@@ -5,7 +5,8 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { computeCodeHash, listRelativeFiles } from './evalFixtures.mjs'
+import { computeCodeHash } from './evalFixtures.mjs'
+import { listRelativeFiles } from './fixtureDirectoryHash.mjs'
 import { buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
 
 const EVIDENCE_SOURCE_FILES = [

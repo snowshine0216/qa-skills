@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectFixtureHashes } from './lib/evalFixtures.mjs'
+import { collectFixtureHashes } from './lib/fixtureDirectoryHash.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // SKILL_ROOT_OVERRIDE lets tests redirect all paths to an isolated tmp dir so

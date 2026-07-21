@@ -6,7 +6,7 @@
 // mergeInjections extracted to mergeXfInjections.mjs (file-size gate: 200 LOC)
 // renderAuditTable extracted to renderXfAuditTable.mjs (file-size gate: 200 LOC)
 
-import { CANONICAL_TOP_LAYERS } from './qaPlanValidators.mjs'
+import { CANONICAL_TOP_LAYERS } from './canonicalLayeringConstants.mjs'
 import { mergeInjections, escapeRegex } from './mergeXfInjections.mjs'
 import { renderAuditTable } from './renderXfAuditTable.mjs'
 

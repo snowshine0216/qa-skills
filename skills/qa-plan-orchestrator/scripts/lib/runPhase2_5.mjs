@@ -8,7 +8,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
-import { loadState, saveState, isPhasePast, getSkillRoot } from './workflowState.mjs'
+import { isPhasePast } from './phaseOrder.mjs'
+import { loadState, saveState, getSkillRoot } from './runStateIO.mjs'
 import { runSingleAgent } from './spawnAgents.mjs'
 import { readSpineContractInputs, buildSpineResolverPrompt } from './spineResolverInputs.mjs'
 import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
@@ -16,7 +17,9 @@ import { resolveDecisionContext, capabilityStaleNotices } from './decisionContex
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
 import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './ensureCapabilityEvidence.mjs'
+import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './ensureCapabilityEvidence.mjs'
+import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capabilityDraftPromptRenderer.mjs'
+import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capabilityFetchEnvPolicy.mjs'
 import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
