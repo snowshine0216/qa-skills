@@ -75,7 +75,7 @@ import { estimateShardCandidateCount, countShardCandidateRows, SHARD_CANDIDATE_C
 import { assemblePhase4aCandidateDraft, validateShardResults } from './promptDrafting/phase4aAssembly.mjs'
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
-import { parseLintBaseline } from './refine.mjs'
+import { parseLintBaseline } from './refine/parseLintBaseline.mjs'
 import { parseDraftScenarioEntries } from './promptDrafting/draftScenarioEntries.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 

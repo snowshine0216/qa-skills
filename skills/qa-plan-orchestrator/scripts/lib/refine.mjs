@@ -29,6 +29,8 @@ import { applyCapabilityPendingReviewNotice } from './capability/capabilityPendi
 import { runRefineUxGate } from './uxEvidence/refineUxGate.mjs'
 import { shouldClearFigmaPending, hasFigmaPendingMarker } from './uxEvidence/captureArrivalRecognizer.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
+import { isRefineNoop } from './refine/refineNoopGate.mjs'
 import {
   BULLET_RE,
   PRIORITY_TAG_RE,
@@ -40,25 +42,6 @@ import {
   removeScenarioBlock,
   computeBaseIndent,
 } from './scenarioOps/scenarioBlockEngine.mjs'
-
-// Strict-grammar lint gate for the refine baseline (spec §5 step 0): enforces
-// the 4-space-multiple indent grammar required by the downstream qa-browser-test
-// parser (parseQaPlan.mjs indentLevel() rounds spaces/4 — off-grid indents
-// silently mis-level; ADR 0012). DELIBERATELY stricter than qaPlanValidators'
-// permissive parseDraftScenarioEntries: content can be validator-parseable yet
-// still corrupt downstream execution. Reports only; never reformats.
-export function parseLintBaseline(markdown) {
-  const lines = String(markdown || '').split('\n')
-  const regions = []
-  lines.forEach((line, idx) => {
-    const m = line.match(BULLET_RE)
-    if (!m) return
-    if (m[1].length % 4 !== 0) {
-      regions.push({ line: idx + 1, expectedIndent: 'a multiple of 4 spaces', got: `${m[1].length} spaces` })
-    }
-  })
-  return { ok: regions.length === 0, regions }
-}
 
 // Pure: sha256 hex digest of one evidence file's content. Hashes RAW BYTES
 // when given a Buffer/Uint8Array (figma capture outputs and other binary
@@ -81,21 +64,6 @@ export function buildEvidenceManifest(fileHashPairs) {
     hashes[path] = hashEvidenceContent(content)
   }
   return { hashes }
-}
-
-// Pure: true when two evidence manifests have identical hash SETS — same
-// paths, same hashes, in any order. Covers adds, edits, AND deletions
-// uniformly: a path present in one manifest but absent from the other (add
-// or delete) changes the key-set length/membership and fails the check just
-// like a changed hash (edit) does. Hand-edits to qa_plan_final.md are NOT
-// evidence — callers must never include the baseline in either manifest.
-export function isRefineNoop(prevManifest, currManifest) {
-  const a = (prevManifest && prevManifest.hashes) || {}
-  const b = (currManifest && currManifest.hashes) || {}
-  const ak = Object.keys(a).sort()
-  const bk = Object.keys(b).sort()
-  if (ak.length !== bk.length || ak.some((k, i) => k !== bk[i])) return false
-  return ak.every((k) => a[k] === b[k])
 }
 
 // Pure: drops `task.provisional` markers whose `kind` is in `kinds` (e.g. `figma-pending`
@@ -258,16 +226,6 @@ function validateDispositionRowShape(d, i) {
     if (!String(d.subcategory || '').trim()) errors.push(`${where}.subcategory is required for disposition "add"`)
   }
   return errors
-}
-
-// Pure: renders the HALT_REFINE_PARSE block (spec §5 step 0) — per-region line
-// numbers + the expected indent shape. Report-only; the baseline is never rewritten.
-function formatHaltRefineParse(regions, finalPath) {
-  return [
-    `HALT_REFINE_PARSE: ${regions.length} unparseable region(s) in ${finalPath}`,
-    ...regions.map((r) => `  line ${r.line}: expected ${r.expectedIndent}, got ${r.got}`),
-    'Hand-edits are never auto-reformatted — fix the indentation by hand, then re-run --refine.',
-  ].join('\n')
 }
 
 // Pure: the spine-input annotation, keyed off the ACTUAL refresh outcome for this round
