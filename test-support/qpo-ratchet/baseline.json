@@ -1,18 +1,6 @@
 {
   "oversizedModules": [
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/compressEngine.mjs",
-      "lines": 202
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/phase4aShards.mjs",
-      "lines": 501
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/promptBuilders.mjs",
-      "lines": 971
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
       "lines": 1018
     },
@@ -34,36 +22,6 @@
     }
   ],
   "oversizedFunctions": [
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/xfAudit/buildXfAuditorPrompt.mjs",
-      "name": "buildXfAuditorPrompt",
-      "lines": 113
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase3.mjs",
-      "name": "buildPhase3Description",
-      "lines": 91
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/phaseDescriptions/phase4b.mjs",
-      "name": "buildPhase4bDescription",
-      "lines": 56
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/promptBuilders.mjs",
-      "name": "buildPhase1ArtifactRequirements",
-      "lines": 125
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/promptBuilders.mjs",
-      "name": "buildPhaseTaskText",
-      "lines": 73
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/promptDrafting/promptBuilders.mjs",
-      "name": "buildSinglePhaseReviewAgent",
-      "lines": 61
-    },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/refine.mjs",
       "name": "resolveRefineSpine",
