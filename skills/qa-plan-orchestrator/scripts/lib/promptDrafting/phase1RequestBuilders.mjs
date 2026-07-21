@@ -7,6 +7,7 @@ import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mj
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { normalizeRequestedSourceFamilies, normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { buildSupportingIssueSpawnRequest } from './supplementalSpawnRequests.mjs'
+import { buildKnowledgePackSource, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
 
 // Batch-5: split out of promptBuilders.mjs -- phase-1 evidence-agent request building
 // (source-family + supporting-issue + Figma recapture), grouped as its own domain leaf.
@@ -17,21 +18,6 @@ const SKILL_ROOT = join(__dirname, '..', '..', '..')
 const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
-
-function getNormalizedTaskText(request) {
-  return request?.request?.task || ''
-}
-
-function buildKnowledgePackSource(task = {}, featureId) {
-  const active = Boolean(task.knowledge_pack_key)
-  return {
-    knowledge_pack_key: task.knowledge_pack_key || null,
-    knowledge_pack_version: task.knowledge_pack_version || null,
-    knowledge_pack_summary_path: active ? `context/knowledge_pack_summary_${featureId}.md` : null,
-    knowledge_pack_retrieval_path: active ? `context/knowledge_pack_retrieval_${featureId}.md` : null,
-    knowledge_pack_active: active,
-  }
-}
 
 export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
   const request = normalizeSpawnInput({

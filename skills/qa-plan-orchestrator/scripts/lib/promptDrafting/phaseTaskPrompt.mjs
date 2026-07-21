@@ -29,11 +29,14 @@ const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
 
-// Duplicated from phase1RequestBuilders.mjs (same original source) rather than imported --
-// keeps this leaf self-contained for its own domain (generic phase task text), matching the
-// getNormalizedTaskText duplication pattern used between phase1RequestBuilders.mjs and
-// phaseAgentBuilders.mjs.
-function buildKnowledgePackSource(task = {}, featureId) {
+// Batch-5 fix (Finding 3): this leaf is the single physical home for two request-shape
+// helpers that were byte-identically duplicated across promptDrafting/ leaves.
+// buildKnowledgePackSource was duplicated in phase1RequestBuilders.mjs; getNormalizedTaskText
+// was duplicated in phase1RequestBuilders.mjs AND phaseAgentBuilders.mjs. Both leaves already
+// import from this module (phaseAgentBuilders.mjs imports buildSingleRequest directly; the
+// project rule is "import from a name's physical home, never through a facade"), so exporting
+// them here adds at most one new import edge instead of a third copy.
+export function buildKnowledgePackSource(task = {}, featureId) {
   const active = Boolean(task.knowledge_pack_key)
   return {
     knowledge_pack_key: task.knowledge_pack_key || null,
@@ -42,6 +45,10 @@ function buildKnowledgePackSource(task = {}, featureId) {
     knowledge_pack_retrieval_path: active ? `context/knowledge_pack_retrieval_${featureId}.md` : null,
     knowledge_pack_active: active,
   }
+}
+
+export function getNormalizedTaskText(request) {
+  return request?.request?.task || ''
 }
 
 async function loadRoundFeedback(runDir, phaseId) {

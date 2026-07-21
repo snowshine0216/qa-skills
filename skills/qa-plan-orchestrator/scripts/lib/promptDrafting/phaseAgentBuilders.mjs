@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
 import { assertPhasePrerequisites, resolvePhasePaths, resolvePhaseOutputFile } from './phasePaths.mjs'
-import { buildSingleRequest, prependRoundFeedback } from './phaseTaskPrompt.mjs'
+import { buildSingleRequest, prependRoundFeedback, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
 import { collectDraftScenariosForDuplicateGate } from './authoringPromptBlocks.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, formatOverflowSidecar } from '../phaseDescriptions/phase5a.mjs'
@@ -16,12 +16,6 @@ import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usa
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(__dirname, '..', '..', '..')
-
-// Duplicated from phase1RequestBuilders.mjs (same original source) -- trivial 3-line
-// accessor, kept local so this leaf does not need a cross-domain import for it.
-function getNormalizedTaskText(request) {
-  return request?.request?.task || ''
-}
 
 // Build an agent descriptor for a single-agent phase (3, 4a, 4b, 5a, 5b, 6)
 export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, options = {}) {
