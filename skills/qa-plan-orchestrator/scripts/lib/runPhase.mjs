@@ -31,7 +31,6 @@ import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsa
 import { validateFinalLayering } from './layeringContracts/finalLayeringContract.mjs'
 import { lintGestureShorthand } from './reviewContracts/gestureShorthandLint.mjs'
 import { validateE2EMinimum, validateJourneySynthesisTablePresent, validateJourneySynthesisTablePreservation } from './reviewContracts/journeySynthesisContract.mjs'
-import { validatePhase4aSubcategoryDraft } from './layeringContracts/phase4aLayeringContract.mjs'
 import { validatePhase4bCategoryLayering, validateCanonicalLayerCompleteness } from './layeringContracts/phase4bLayeringContract.mjs'
 import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from './reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { validateQualityDelta } from './reviewContracts/qualityDeltaContract.mjs'
@@ -65,6 +64,7 @@ import { readRequiredText } from './postValidate/requiredTextReader.mjs'
 import { postValidatePhase1 } from './postValidate/postValidatePhase1.mjs'
 import { postValidatePhase3, preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from './postValidate/postValidatePhase3.mjs'
 import { buildDesignValidationContext, resolveFeatureClassification, buildCanonicalCompletenessContext } from './postValidate/featureClassificationContext.mjs'
+import { postValidatePhase4a } from './postValidate/postValidatePhase4a.mjs'
 import { validateDeepResearchArtifacts } from './postValidate/deepResearchArtifacts.mjs'
 import {
   renderRequestFulfillmentMarkdown,
@@ -880,34 +880,8 @@ export { countLedgerRows, loadCoverageSpine, loadCoverageSpineOrThrow, buildLedg
 // re-exported below (facade). The other two were never exported.
 export { isPhase3ResumeAfterDispatch }
 
-async function postValidatePhase4a(featureId, runDir, state, phaseDurationMs = 0) {
-  const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
-  const content = await readRequiredText(draftPath)
-  const designVocab = await loadDesignVocabulary(runDir, featureId)
-  // Item 003 (criterion 6, RD-Q1): exhaustive-mode pre-compress titles are transient, so
-  // the JST-present check is deferred to phase4b (authored from the now-final compressed
-  // draft), not dropped. Legacy path is unchanged.
-  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
-  const exhaustive = isExhaustiveMode(state.task)
-  const jstCheck = exhaustive
-    ? []
-    : [{ label: 'phase4a journey synthesis table', result: validateJourneySynthesisTablePresent(content, { featureClassification: resolveFeatureClassification(state.task) }) }]
-  await runValidations('phase4a', runDir, [
-    { label: 'phase4a round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }) },
-    { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
-    { label: 'phase4a draft', result: validateExecutableSteps(content, { designVocab }) },
-    { label: 'phase4a internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
-    ...jstCheck,
-    { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },
-  ])
-  state.task.current_phase = 'phase_4a_subcategory_draft'
-  updateLatestDraftMetadata(state.task, draftPath, 'phase4a')
-  state.run.draft_generated_at = new Date().toISOString()
-  await writeArtifactLookup(featureId, runDir)
-  await saveState(state)
-  await writePhase4aBreakdown(featureId, runDir, phaseDurationMs)
-  console.log('PHASE_4A_COMPLETE')
-}
+// Moved to postValidate/postValidatePhase4a.mjs (batch-8, postValidate domain
+// seam): postValidatePhase4a. Never exported.
 
 // Item 003 (criteria 11, 12, 13, 14): 4c post-conditions. Re-prove coverage over the 4a→4c
 // boundary with the EXISTING validators (additive-only), then record the post-compress budget
