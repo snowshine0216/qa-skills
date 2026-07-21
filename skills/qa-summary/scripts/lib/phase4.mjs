@@ -202,8 +202,13 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     return 2;
   }
 
-  // Awaiting approval: handle APPROVE or revision feedback
-  if (mode !== '--post' && task.overall_status === 'awaiting_approval') {
+  // Awaiting approval: handle APPROVE or revision feedback.
+  // Accepts both `--post` (documented in SKILL.md, and the convention every
+  // other phase uses) and bare invocation. Gating this on `mode !== '--post'`
+  // made the documented APPROVE command a silent no-op: it fell through to the
+  // verdict re-read below, which found the still-accepted verdict and looped
+  // back to "awaiting", reading as though approval had been rejected.
+  if (task.overall_status === 'awaiting_approval') {
     const approval = approvalInput();
     if (approval.decision === 'APPROVE') {
       await markApproved(taskPath, runPath, task);
@@ -222,6 +227,22 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     }
     await renderDraft(featureKey, runDir);
     console.error('Awaiting APPROVE or revision feedback');
+    return 2;
+  }
+
+  // An approval decision supplied in a state that cannot consume it is an
+  // operator error. Say so — silently ignoring it is what made the original
+  // handshake bug cost an afternoon.
+  //
+  // `changes_requested` is exempt: that is the documented re-entry right after
+  // supplying feedback, so the same variable is legitimately still in scope.
+  const strayApproval = approvalInput();
+  if (task.review_status !== 'changes_requested' && (strayApproval.decision || strayApproval.feedback)) {
+    console.error(
+      `BLOCKED: QA_SUMMARY_APPROVAL_DECISION/FEEDBACK was set, but the run is in ` +
+        `overall_status "${task.overall_status ?? 'unset'}", not "awaiting_approval". ` +
+        `The approval handshake is only available once phase 4 review has accepted the draft.`
+    );
     return 2;
   }
 
