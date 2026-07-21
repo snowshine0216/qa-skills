@@ -33,7 +33,18 @@
 // all re-exported below so every existing import path keeps working (facade
 // removal is Batch 9):
 //   capabilityFetchEnvPolicy.mjs      — resolveCapabilityFetchExecFile /
-//                                       resolveCapabilityFetchConfluenceConfig.
+//                                       resolveCapabilityFetchConfluenceConfig,
+//                                       i.e. the FQPO_ENABLE_CAPABILITY_FETCH
+//                                       predicate: the capability-fetch lane
+//                                       is ON by default (Item 4,
+//                                       2026-07-17-capability-evidence-
+//                                       acquisition/plan.md) and every
+//                                       plausible "off" token opt-outs it
+//                                       fail-safe; an unrecognized value
+//                                       throws rather than silently going
+//                                       live. `fetchOrDiagnose` below is the
+//                                       decision site that actually consumes
+//                                       the resolved execFile/confluenceConfig.
 //   capabilityEvidenceStages.mjs      — the four stage builders (local /
 //                                       manifest-read / unreachable /
 //                                       draft-adopted) + their path helpers.
@@ -85,11 +96,12 @@ async function haltOnDiscoveredCandidate({ decisionContext, env, featureId, mode
 // I/O edge: degrade-not-crash for the fetch lane (no execFile injected, or
 // the subprocess lane genuinely failed) — a missing/failed fetch generation
 // is exactly as "no evidence available yet" as a failed draft validation,
-// never an uncaught crash of the whole phase. `runCapabilityFetch` itself
-// throws synchronously (before any subprocess runs) when execFile is not a
-// function, so a caller that injects nothing never spawns a process at all —
-// this keeps the capability-fetch lane inert by default until a caller
-// deliberately wires a real execFile. Returns the typed diagnostics for
+// never an uncaught crash of the whole phase. The lane is ON by default
+// (capabilityFetchEnvPolicy.mjs's resolveCapabilityFetchExecFile), and
+// `runCapabilityFetch` itself throws synchronously (before any subprocess
+// runs) whenever a caller's env resolves execFile to undefined — an
+// explicit opt-out, never an implicit one — so no live subprocess is ever
+// spawned by accident. Returns the typed diagnostics for
 // `unreachable`, or null on success; re-throws OrchestratorSpawnSignal
 // (control flow, not a failure — the live Confluence summarizer hands off to
 // the orchestrator via this signal, which must propagate to spawn
