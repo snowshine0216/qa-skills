@@ -74,14 +74,9 @@ import {
   nextDraftingModeStamp,
   draftingModeContradictsEnv,
 } from './promptDrafting/exhaustiveDraftEnv.mjs'
-import {
-  planPhase4aShards,
-  assemblePhase4aCandidateDraft,
-  validateShardResults,
-  estimateShardCandidateCount,
-  countShardCandidateRows,
-  SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
-} from './promptDrafting/phase4aShards.mjs'
+import { planPhase4aShards } from './promptDrafting/phase4aShardPlanning.mjs'
+import { estimateShardCandidateCount, countShardCandidateRows, SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD } from './promptDrafting/phase4aShardEstimate.mjs'
+import { assemblePhase4aCandidateDraft, validateShardResults } from './promptDrafting/phase4aAssembly.mjs'
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from './promptDrafting/compressEngine.mjs'
 import { findDuplicateCandidates } from './scenarioOps/duplicateGate.mjs'
 import { parseLintBaseline } from './refine.mjs'
