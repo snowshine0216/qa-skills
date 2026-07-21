@@ -57,6 +57,14 @@ import {
   validateRoundProgression,
   validatePhase5aAcceptanceGate,
 } from './phase5aAcceptanceGateContract.mjs';
+import {
+  CANONICAL_TOP_LAYERS,
+  STANDARD_QA_CHECKLIST_SECTIONS,
+  CONDITIONAL_QA_CHECKLIST_SECTIONS,
+  ALLOWED_TOP_LAYERS,
+  STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS,
+  CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS,
+} from './canonicalLayeringConstants.mjs';
 
 export { stripSelfCheckSection };
 export { parseDraftScenarioEntries };
@@ -83,35 +91,7 @@ export { validateReviewDelta, validateUnresolvedStepHandling };
 export { validateCheckpointAudit };
 export { validateCheckpointDelta };
 export { parseRoundFromDraftPath, validateRoundProgression, validatePhase5aAcceptanceGate };
-
-export const CANONICAL_TOP_LAYERS = [
-  'EndToEnd',
-  'Core Functional Flows',
-  'Error Handling / Recovery',
-  'Regression / Known Risks',
-  'Compatibility',
-  'Security',
-  'i18n',
-  'Accessibility',
-  'Performance / Resilience',
-  'Out of Scope / Assumptions',
-];
-
-const STANDARD_QA_CHECKLIST_SECTIONS = ['Platform', 'Upgrade', 'Pendo'];
-const CONDITIONAL_QA_CHECKLIST_SECTIONS = [{ label: 'UI Responsive', condition: 'has_ui' }];
-const ALLOWED_TOP_LAYERS = [...CANONICAL_TOP_LAYERS, ...STANDARD_QA_CHECKLIST_SECTIONS, 'UI Responsive'];
-
-// Required sub-items for always-present checklist sections.
-// null means "any sub-item is acceptable" (version-range stub).
-const STANDARD_QA_CHECKLIST_REQUIRED_SUBITEMS = {
-  Platform: ['Workstation'],
-  Upgrade: null,
-  Pendo: ['Analytics Tracking Verification'],
-};
-// Required sub-items for conditional checklist sections.
-const CONDITIONAL_QA_CHECKLIST_REQUIRED_SUBITEMS = {
-  'UI Responsive': ['Mobile View', 'Tablet View'],
-};
+export { CANONICAL_TOP_LAYERS };
 
 export function validatePhase4aSubcategoryDraft(content) {
   const options = arguments[1] || {};
