@@ -1,7 +1,7 @@
 import { mkdir, readdir, copyFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic, writeFileAtomic, nowIso } from '../../../../../lib/json-io.mjs'
-import { resolveRepoRoot } from '../repoRoot.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, unitCheckJournalPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
 import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'

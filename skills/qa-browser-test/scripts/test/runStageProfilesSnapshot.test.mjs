@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runObjectCreation } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun, saveState } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun, saveState } from '../lib/run-context/workflowState.mjs'
 
 let tmpDir
 beforeEach(() => {

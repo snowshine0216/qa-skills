@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redactPasswords } from '../lib/debugLog.mjs'
+import { redactPasswords } from '../../lib/run-context/debugLog.mjs'
 
 describe('debugLog.redactPasswords', () => {
   it('redacts each password occurrence with ***', () => {

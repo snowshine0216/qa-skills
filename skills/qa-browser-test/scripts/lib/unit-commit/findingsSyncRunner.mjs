@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { resolveRepoRoot } from '../repoRoot.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 
 const SYNC_FINDINGS_TIMEOUT_MS = 30 * 60 * 1000
 

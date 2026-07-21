@@ -37,7 +37,7 @@ import { planCheckResume, firstIncompleteCheck } from '../lib/scenario-execution
 import { commitCheck } from '../lib/unit-commit/atomicUnitCommit.mjs'
 import { scenarioContainerDir, unitCheckJournalPath } from '../lib/unit-commit/unitContainer.mjs'
 import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = join(SCRIPT_DIR, 'fixtures', 'coverage-contract-v2')

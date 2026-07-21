@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveRepoRoot } from '../lib/repoRoot.mjs'
+import { resolveRepoRoot } from '../../lib/run-context/repoRoot.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -20,7 +20,7 @@ describe('resolveRepoRoot', () => {
     const result = resolveRepoRoot()
     // scripts/test/ is 4 levels deep: test/ → scripts/ → qa-browser-test/ → skills/ → repo-root
     // repoRoot.mjs is also 4 levels deep: lib/ → scripts/ → qa-browser-test/ → skills/ → repo-root
-    expect(result).toBe(resolve(MODULE_DIR, '../../../..'))
+    expect(result).toBe(resolve(MODULE_DIR, '../../../../..'))
   })
 
   it('resolves relative env var paths to absolute', () => {

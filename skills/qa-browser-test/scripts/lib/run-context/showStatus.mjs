@@ -9,10 +9,10 @@
 
 import { join } from 'node:path'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
-import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
-import { aggregateStatus } from './coverage-contract/statusAggregate.mjs'
-import { parseTestProgress } from './progress-tracking/parseTestProgress.mjs'
+import { aggregateStatus } from '../coverage-contract/statusAggregate.mjs'
+import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -252,7 +252,7 @@ async function main() {
   }
 
   try {
-    const { reconcileFromDisk } = await import('./unit-commit/reconciler.mjs')
+    const { reconcileFromDisk } = await import('../unit-commit/reconciler.mjs')
     await reconcileFromDisk(runDir)
   } catch (err) {
     if (/^LEGACY_LAYOUT/.test(err.message)) {
@@ -304,7 +304,7 @@ async function main() {
     console.log(formatObjectsTable(manifest, objectMetas))
   }
   try {
-    const { aggregateRunUsage } = await import('./run-reporting/runUsageAggregator.mjs')
+    const { aggregateRunUsage } = await import('../run-reporting/runUsageAggregator.mjs')
     const fresh = await aggregateRunUsage({ runDir })
     if (fresh.canonical.coverage_status !== 'not_reported') {
       await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh.canonical)

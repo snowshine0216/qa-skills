@@ -17,7 +17,7 @@ import {
   beginStageWithEvent,
   finishStageWithEvent,
   resetStage,
-} from '../lib/workflowState.mjs'
+} from '../../lib/run-context/workflowState.mjs'
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
@@ -656,11 +656,11 @@ describe('beginStage / finishStage no longer touch run', () => {
 
 describe('appendSpawnHistory and recordItemCompletion are removed', () => {
   it('does not export appendSpawnHistory', async () => {
-    const mod = await import('../lib/workflowState.mjs')
+    const mod = await import('../../lib/run-context/workflowState.mjs')
     expect(mod.appendSpawnHistory).toBeUndefined()
   })
   it('does not export recordItemCompletion', async () => {
-    const mod = await import('../lib/workflowState.mjs')
+    const mod = await import('../../lib/run-context/workflowState.mjs')
     expect(mod.recordItemCompletion).toBeUndefined()
   })
 })

@@ -14,10 +14,10 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const SHOW_STATUS_PATH = resolve(SCRIPT_DIR, '../lib/showStatus.mjs')
+const SHOW_STATUS_PATH = resolve(SCRIPT_DIR, '../../lib/run-context/showStatus.mjs')
 const NODE = process.execPath
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ function makeMetas() {
   }
 }
 
-import { formatStageTable, formatScenarioTable, buildStatusJson, buildCoverageSummary, buildSetupStepsCounts } from '../lib/showStatus.mjs'
+import { formatStageTable, formatScenarioTable, buildStatusJson, buildCoverageSummary, buildSetupStepsCounts } from '../../lib/run-context/showStatus.mjs'
 
 // ---------------------------------------------------------------------------
 // formatStageTable

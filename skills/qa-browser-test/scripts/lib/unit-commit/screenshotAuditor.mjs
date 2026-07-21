@@ -2,7 +2,7 @@ import { readdir, rename, mkdir, readFile, rmdir } from 'node:fs/promises'
 import { join, basename, relative } from 'node:path'
 import { objectContainerDir, scenarioContainerDir, unitScreenshotsDir } from './unitContainer.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { resolveRepoRoot } from '../repoRoot.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 
 function nowSlug() {
   return new Date().toISOString().replace(/[:.]/g, '-')

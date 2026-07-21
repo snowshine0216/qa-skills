@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadState, saveState } from '../lib/workflowState.mjs'
+import { loadState, saveState } from '../lib/run-context/workflowState.mjs'
 import { closeSharedSession, closeOnceIfNeeded } from '../lib/runStage.mjs'
 
 describe('workflowState.loadState — pw_session_name persistence', () => {

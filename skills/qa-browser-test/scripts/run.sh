@@ -100,7 +100,7 @@ if [[ "${1:-}" == "--status" ]]; then
     log_error "No run found at ${STATUS_DIR}"
     exit 1
   fi
-  node "${SCRIPT_DIR}/lib/showStatus.mjs" "${STATUS_DIR}"
+  node "${SCRIPT_DIR}/lib/run-context/showStatus.mjs" "${STATUS_DIR}"
   exit 0
 fi
 

@@ -21,7 +21,7 @@ import {
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
-} from './workflowState.mjs'
+} from './run-context/workflowState.mjs'
 import { parseQaPlan } from './test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from './scenario-execution/executableScenarios.mjs'
@@ -43,7 +43,7 @@ import { assignLanes } from './browser-session/laneScheduler.mjs'
 import { resolveLaneCount } from './environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from './progress-tracking/progressTracker.mjs'
 import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../lib/json-io.mjs'
-import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './debugLog.mjs'
+import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from './run-context/debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from './environment/profileRegistry.mjs'
 import { buildProfilesManifest } from './environment/profilesStageBuilder.mjs'
 import { buildPreamble } from './browser-session/strategyTestPreamble.mjs'
@@ -53,7 +53,7 @@ import { seedRunUsageFile } from '../../../../lib/strategy-test/usageCapture.mjs
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from './unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from './run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from './unit-commit/unitContainer.mjs'
-import { resolveRepoRoot } from './repoRoot.mjs'
+import { resolveRepoRoot } from './run-context/repoRoot.mjs'
 import { normalizeSeed } from './object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from './object-provisioning/auditReportBuilder.mjs'
 import { incompleteObjectsAtHandoff } from './object-provisioning/objectsManifest.mjs'
@@ -66,7 +66,7 @@ import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hash
 import { isUnitBlockedBySetup } from './coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from './coverage-contract/scratchLifecycle.mjs'
-import { buildCoverageSummary, buildSetupStepsCounts } from './showStatus.mjs'
+import { buildCoverageSummary, buildSetupStepsCounts } from './run-context/showStatus.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
