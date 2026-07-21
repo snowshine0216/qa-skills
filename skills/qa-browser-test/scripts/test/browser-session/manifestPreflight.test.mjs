@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { collectRequiredEnv, assertRequiredEnv } from '../lib/manifestPreflight.mjs'
+import { collectRequiredEnv, assertRequiredEnv } from '../../lib/browser-session/manifestPreflight.mjs'
 
 const req = (requiresEnv) => ({
   openclaw: {

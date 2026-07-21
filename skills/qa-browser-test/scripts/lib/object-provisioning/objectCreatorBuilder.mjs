@@ -1,9 +1,9 @@
 import { join } from 'node:path'
-import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../scenario-execution/unitPromptBlocks.mjs'
-import { deriveSessionName } from '../sessionName.mjs'
-import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../sessionBootstrap.mjs'
+import { deriveSessionName } from '../browser-session/sessionName.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {

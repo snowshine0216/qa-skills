@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPreamble } from '../lib/strategyTestPreamble.mjs'
+import { buildPreamble } from '../../lib/browser-session/strategyTestPreamble.mjs'
 
 describe('strategyTestPreamble.buildPreamble', () => {
   const RUN_DIR = '/tmp/output/strategy-test/runs/abc-123'

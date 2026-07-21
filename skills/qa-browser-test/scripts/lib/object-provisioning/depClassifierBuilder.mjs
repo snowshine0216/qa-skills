@@ -4,7 +4,7 @@
 // It does NOT halt — pipeline continues to Stage 2.5 immediately after.
 
 import { join } from 'node:path'
-import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { buildInventorySeedBlock } from '../../../../../lib/inventorySeedBlock.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']

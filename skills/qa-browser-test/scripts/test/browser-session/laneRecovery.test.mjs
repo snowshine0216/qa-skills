@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classifyVerifyGone, closeAndVerifyGone } from '../lib/laneRecovery.mjs'
+import { classifyVerifyGone, closeAndVerifyGone } from '../../lib/browser-session/laneRecovery.mjs'
 
 describe('classifyVerifyGone (pure)', () => {
   it('reports gone when the session name is absent from list output', () => {

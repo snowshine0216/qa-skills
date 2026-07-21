@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSessionBootstrapBlock, buildSessionPreflightBlock, BROWSER_UNIT_REQUIRED_ENV } from '../lib/sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, buildSessionPreflightBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
 
 describe('buildSessionBootstrapBlock', () => {
   it('includes the ensure-session bash snippet', () => {

@@ -5,7 +5,7 @@ import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
-import { deriveSessionName, deriveLaneSessionName } from '../lib/sessionName.mjs'
+import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/runStage.mjs')

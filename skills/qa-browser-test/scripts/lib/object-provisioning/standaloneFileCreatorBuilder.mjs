@@ -4,7 +4,7 @@
 // objects_to_create.json. Each call is independent; the orchestrator spawns them in parallel.
 
 import { join } from 'node:path'
-import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 
 export function buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts = {}) {
   const { strategyTestRunDir } = opts

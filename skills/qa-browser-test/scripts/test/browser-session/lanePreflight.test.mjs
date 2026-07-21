@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildEditorOpenCommands, buildSaveAsProbeCommands, decidePreflightOutcome, buildScratchGcCommands,
   laneCredEnvVars, buildLaneAuthBlock, buildEnsureLanesAuthedBlock, isLoginPageBlock,
-} from '../lib/lanePreflight.mjs'
+} from '../../lib/browser-session/lanePreflight.mjs'
 
 describe('buildEditorOpenCommands', () => {
   it('builds one open-on-/edit command per lane session', () => {

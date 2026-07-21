@@ -8,7 +8,7 @@
 // `{role.slot.user}` placeholders, and to emit an `## Environment Pool` table at the top.
 
 import { join } from 'node:path'
-import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 import { expandMatrix } from './matrixExpansion.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'

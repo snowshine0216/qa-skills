@@ -14,7 +14,7 @@ import {
 } from '../../lib/scenario-execution/scenarioRunner.mjs'
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
 import { attemptResultPath, attemptScreenshotsDir } from '../../lib/unit-commit/unitContainer.mjs'
-import { deriveLaneSessionName } from '../../lib/sessionName.mjs'
+import { deriveLaneSessionName } from '../../lib/browser-session/sessionName.mjs'
 import { batchSecondaryCanaries } from '../../lib/coverage-contract/scheduler.mjs'
 
 const __scenarioDir = _dirname(_ftu(import.meta.url))

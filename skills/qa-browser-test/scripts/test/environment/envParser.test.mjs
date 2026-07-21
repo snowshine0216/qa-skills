@@ -10,7 +10,7 @@ import {
   resolveLaneCount,
   EnvParseError,
 } from '../../lib/environment/envParser.mjs'
-import { MAX_LANES } from '../../lib/sessionName.mjs'
+import { MAX_LANES } from '../../lib/browser-session/sessionName.mjs'
 
 describe('envParser.parseSlotToken', () => {
   it('returns shorthand for a bare value', () => {

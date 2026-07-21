@@ -10,7 +10,7 @@
 // references inline so the scenario can be reported as blocked.
 
 import { join } from 'node:path'
-import { buildPreamble } from '../strategyTestPreamble.mjs'
+import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from '../unit-commit/unitContainer.mjs'
 import {
@@ -19,8 +19,8 @@ import {
 } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
-import { deriveSessionName } from '../sessionName.mjs'
-import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../sessionBootstrap.mjs'
+import { deriveSessionName } from '../browser-session/sessionName.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'

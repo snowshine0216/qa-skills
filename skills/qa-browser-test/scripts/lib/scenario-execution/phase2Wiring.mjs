@@ -8,7 +8,7 @@
 // `buildScenarioPrompt(..., { strategyTestRunDir })` call — the additive-safety contract.
 
 import { bindInvariants } from './invariantOracle.mjs'
-import { buildScratchGcCommands } from '../lanePreflight.mjs'
+import { buildScratchGcCommands } from '../browser-session/lanePreflight.mjs'
 
 // Pure: derive the Phase-2 buildScenarioPrompt opts.
 //   - c3Enabled               ← capture.c3Enabled (decideCaptureCapability output)

@@ -1,7 +1,7 @@
 // skills/qa-browser-test/scripts/test/laneScheduler.test.mjs
 import { describe, it, expect } from 'vitest'
-import { assignLanes, buildDispatchTasks } from '../lib/laneScheduler.mjs'
-import { runWithSlidingWindow } from '../../../ci-batch-report/scripts/sliding-semaphore.mjs'
+import { assignLanes, buildDispatchTasks } from '../../lib/browser-session/laneScheduler.mjs'
+import { runWithSlidingWindow } from '../../../../ci-batch-report/scripts/sliding-semaphore.mjs'
 
 describe('assignLanes', () => {
   it('round-robins scenario ids across N lanes', () => {

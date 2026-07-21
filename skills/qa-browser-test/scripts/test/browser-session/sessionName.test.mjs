@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { deriveSessionName } from '../lib/sessionName.mjs'
-import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES } from '../lib/sessionName.mjs'
+import { deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
+import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES } from '../../lib/browser-session/sessionName.mjs'
 
 describe('deriveSessionName', () => {
   it('returns qa-<basename> for a typical absolute runDir', () => {
@@ -63,7 +63,7 @@ describe('laneSessionNames', () => {
   })
 })
 
-import { scratchPrefix, deriveScratchObjectName } from '../lib/sessionName.mjs'
+import { scratchPrefix, deriveScratchObjectName } from '../../lib/browser-session/sessionName.mjs'
 
 describe('scratchPrefix', () => {
   it('is qa-<run>-scratch- built on the run session token', () => {
