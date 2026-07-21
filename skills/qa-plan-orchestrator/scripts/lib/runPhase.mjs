@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { appendFile, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic, fileExists, writeJson } from '../../../../lib/json-io.mjs'
-import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath } from './draftPaths/draftPathResolver.mjs'
+import { resolvePreviousDraftPath, findLatestPhaseDraftPath, resolveDraftPath, seedOutputDraftCopy } from './draftPaths/draftPathResolver.mjs'
 import { writePhase4aBreakdown } from './promptDrafting/phase4aBreakdown.mjs'
 import { recordNonLlmUsage } from '../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { classifyReportState } from './workflowState/draftDiscovery.mjs'
@@ -99,13 +99,11 @@ export class OrchestratorMaxAttemptsError extends Error {
 // export surface (refine.mjs dynamically imports it FROM runPhase.mjs) — re-exported below (facade).
 export { writeXmindmarkCompanion } from './final/xmindmarkCompanion.mjs'
 
-export async function seedOutputDraftCopy({ inputDraftPath, outputDraftPath }) {
-  if (!inputDraftPath || !outputDraftPath) return
-  if (await fileExists(outputDraftPath)) return
-  if (!(await fileExists(inputDraftPath))) return
-  await mkdir(dirname(outputDraftPath), { recursive: true })
-  await copyFile(inputDraftPath, outputDraftPath)
-}
+// Moved to draftPaths/draftPathResolver.mjs (batch-8, spawn/CLI domain seam):
+// seedOutputDraftCopy. Was part of this module's public export surface —
+// re-exported below (facade). Imported above only where still called from
+// this file (runSpawnPhase).
+export { seedOutputDraftCopy }
 
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',

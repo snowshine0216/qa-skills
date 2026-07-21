@@ -20,8 +20,8 @@
 // not part of the runPhase4_5.mjs reverse-dependency this seam exists to
 // fix) import both back from here rather than each keeping a private copy.
 
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, mkdir, copyFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 
@@ -101,4 +101,18 @@ export async function resolveDraftPath(task, runDir, phaseId) {
 
   const round = getNextPhaseRound(task, phaseId) > 1 ? getNextPhaseRound(task, phaseId) - 1 : 1
   return join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`)
+}
+
+// seedOutputDraftCopy moved here from runPhase.mjs (batch-8, spawn/CLI domain
+// seam) — its sole caller (runSpawnPhase's per-phase agent dispatch) copies
+// the phase's input draft to its output-draft path before spawning, the same
+// "prepare a draft path for this phase" responsibility this module owns. Was
+// part of this module's public export surface — re-exported from
+// runPhase.mjs (facade).
+export async function seedOutputDraftCopy({ inputDraftPath, outputDraftPath }) {
+  if (!inputDraftPath || !outputDraftPath) return
+  if (await fileExists(outputDraftPath)) return
+  if (!(await fileExists(inputDraftPath))) return
+  await mkdir(dirname(outputDraftPath), { recursive: true })
+  await copyFile(inputDraftPath, outputDraftPath)
 }
