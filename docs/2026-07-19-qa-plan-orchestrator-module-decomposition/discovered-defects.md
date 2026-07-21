@@ -144,3 +144,50 @@ subprocess measurement shows it **always** prints `PHASE_4_5_COMPLETE`, for both
 
 Recorded because the earlier reading was wrong in a way that would have produced a wrong
 compatibility oracle had it not been checked by execution.
+
+---
+
+## D5 — `check:fixtures` has been permanently red since the stage-1 restructure, and cannot detect real staleness
+
+**Found:** Batch 5 review, 2026-07-21
+**Severity:** broken quality gate — false-negative capable
+**Affects:** `skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/.fixture-baseline.json`
+(committed baseline), read by `scripts/checkFixtureStaleness.mjs`
+
+`npm run check:fixtures` exits **1** on a completely clean tree. Reproduced at `24a67cfa` (before
+any batch-5 commit) in a detached worktree — it is **not** caused by batch 5.
+
+Mechanism. `checkStaleness` compares stored vs current source hashes via `diffHashes`, which unions
+*both* key sets and reports any key whose values differ. Restructure stage 1 (PR #385) moved three
+tracked sources into domain directories and correctly updated `TRACKED_SOURCE_FILES`, but the
+committed `.fixture-baseline.json` was never regenerated. So `source_hashes` still holds the
+pre-restructure flat paths:
+
+```
+stored : scripts/generate-fixture.sh, scripts/lib/generateFixture.mjs,
+         scripts/lib/evalFixtures.mjs, scripts/lib/qaPlanValidators.mjs
+current: scripts/generate-fixture.sh, scripts/lib/fixtureGeneration/generateFixture.mjs,
+         scripts/lib/eval/evalFixtures.mjs, scripts/lib/reviewContracts/qaPlanValidators.mjs
+```
+
+The three old paths no longer exist, so `collectSourceHashes`'s `existsSync` filter drops them and
+they read as `undefined` against a stored hash; the three new paths read as a hash against a stored
+`undefined`. Six keys therefore differ unconditionally, on every run, forever.
+
+Second, independent fault: `fixture_hashes` in the committed baseline is an **empty object** (0
+entries). The `changedFixtures.length > 0` escape hatch — the branch that lets a legitimate
+"sources and fixtures changed together" edit pass — can consequently never be taken.
+
+Why this matters more than a red gate. The check is now **stuck failing identically regardless of
+input**, so a genuine fixture-staleness regression is indistinguishable from the standing noise. It
+is a gate that can no longer fail *informatively*. This is the same failure class already seen once
+on this project, where fixture-staleness detection silently lost most of its coverage after files it
+hashes were hollowed into facades.
+
+Not fixed here, per the standing rule that behavioral defects are recorded rather than fixed inside a
+structural batch. Fixing it means regenerating the baseline (`--seed`), which rewrites the very
+artifact the gate exists to protect — that deserves its own commit and its own reviewer, not a
+drive-by inside a decomposition batch.
+
+Note `check:fixtures` is absent from the project's documented final gate, which is why this went
+unnoticed. Batch 9 should either wire it in or record why it stays out.
