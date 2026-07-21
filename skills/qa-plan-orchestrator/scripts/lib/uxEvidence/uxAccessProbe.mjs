@@ -18,7 +18,7 @@ import { readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { runSingleAgent } from '../spawnAgents.mjs'
-import { buildUxAccessProbePrompt } from '../promptDrafting/promptBuilders.mjs'
+import { buildUxAccessProbePrompt } from '../promptDrafting/uxAccessProbePrompt.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 
 // The probe artifact lives at the run-dir ROOT, never under context/. context/ is the

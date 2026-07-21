@@ -1,0 +1,123 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { normalizeSpawnInput } from '../normalizeSpawnInput.mjs'
+import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
+import { buildPhase1ArtifactRequirements } from './phase1ArtifactRequirements.mjs'
+import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { normalizeRequestedSourceFamilies, normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
+import { buildSupportingIssueSpawnRequest } from './supplementalSpawnRequests.mjs'
+
+// Batch-5: split out of promptBuilders.mjs -- phase-1 evidence-agent request building
+// (source-family + supporting-issue + Figma recapture), grouped as its own domain leaf.
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = join(__dirname, '..', '..', '..')
+
+const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
+const DEFAULT_RUNTIME = 'subagent'
+const DEFAULT_MODE = 'run'
+
+function getNormalizedTaskText(request) {
+  return request?.request?.task || ''
+}
+
+function buildKnowledgePackSource(task = {}, featureId) {
+  const active = Boolean(task.knowledge_pack_key)
+  return {
+    knowledge_pack_key: task.knowledge_pack_key || null,
+    knowledge_pack_version: task.knowledge_pack_version || null,
+    knowledge_pack_summary_path: active ? `context/knowledge_pack_summary_${featureId}.md` : null,
+    knowledge_pack_retrieval_path: active ? `context/knowledge_pack_retrieval_${featureId}.md` : null,
+    knowledge_pack_active: active,
+  }
+}
+
+export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
+  const request = normalizeSpawnInput({
+    agent_id: DEFAULT_AGENT_ID,
+    mode: DEFAULT_MODE,
+    runtime: DEFAULT_RUNTIME,
+    label: `${sourceFamily}-${featureId}`,
+    task: buildPhase1Task(sourceFamily, featureId, runDir, Boolean(run.has_supporting_artifacts), task),
+    attachments: [],
+    source_kind: 'feature-qa-planning',
+    source: {
+      kind: 'feature-qa-planning',
+      source_family: sourceFamily,
+      feature_id: featureId,
+      ...buildKnowledgePackSource(task, featureId),
+    },
+  })
+  return request.requests[0]
+}
+
+function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
+  const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
+  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, hasFigmaPendingMarker(task))
+  const normalized = String(sourceFamily || '').trim().toLowerCase()
+  const rawFigmaUrl = task.seed_figma_url
+  const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null
+  const figmaUrlLine = normalized === 'figma' && validFigmaUrl
+    ? `\nFigma URL: ${validFigmaUrl}`
+    : ''
+  const figmaPreflightRef = normalized === 'figma'
+    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — the two access tiers (reuse the operator's logged-in Chrome via the claude-in-chrome MCP, else the headed \`-s=qa-ux\` manual-login browser) and the capture flow`
+    : ''
+  return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
+
+Feature ID: ${featureId}
+Run directory: ${runDir}
+Requested source family: ${sourceFamily}
+Supporting artifacts declared: ${hasSupportingArtifacts ? 'yes' : 'no'}${figmaUrlLine}
+
+${refBlock}${figmaPreflightRef}
+
+Requirements:
+- Read and use only the approved source route for ${sourceFamily}.
+- Save required artifacts under ${runDir}/context before returning.
+- Return the saved artifact paths in the session result.
+
+Required artifacts (must write all):
+${artifactReqs}
+
+${USAGE_REPORTING_INSTRUCTION}`
+}
+
+// Non-provisional phase-1 Figma capture prompt for the --refine probe-pass re-dispatch
+// (ADR-0016 / open-question b). Reuses buildPhase1Task's figma branch with the
+// figma-pending marker filtered out so hasFigmaPendingMarker() is false → the real-capture
+// prompt ("capture the frames"), NOT the provisional deferral. Pure (no I/O of its own).
+export function buildFigmaRecapturePrompt(featureId, runDir, task = {}, run = {}) {
+  const provisional = Array.isArray(task.provisional) ? task.provisional : []
+  const nonProvisional = { ...task, provisional: provisional.filter((m) => m && m.kind !== 'figma-pending') }
+  return buildPhase1Task('figma', featureId, runDir, Boolean(run.has_supporting_artifacts), nonProvisional)
+}
+
+// Build a list of agent descriptors for phase1 (source-family + supporting agents)
+export async function buildPhase1Agents(featureId, runDir, run, task) {
+  const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families)
+  if (requestedSources.length === 0) {
+    throw new Error('requested_source_families must contain at least one source.')
+  }
+
+  const agents = requestedSources.map((sourceFamily) => {
+    const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task)
+    return {
+      agentId: sourceFamily,
+      prompt: getNormalizedTaskText(request),
+      outputFile: join(runDir, `phase1_${sourceFamily}_output.md`),
+    }
+  })
+
+  const supportingAgents = normalizeIssueKeys(task.supporting_issue_keys).map((supportingIssueKey) => {
+    const request = buildSupportingIssueSpawnRequest({ featureId, supportingIssueKey, runDir })
+    return {
+      agentId: `supporting-${supportingIssueKey}`,
+      prompt: getNormalizedTaskText(request),
+      outputFile: join(runDir, `phase1_supporting_${supportingIssueKey}_output.md`),
+    }
+  })
+
+  return [...agents, ...supportingAgents]
+}

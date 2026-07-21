@@ -41,15 +41,10 @@ import { validateReviewDelta } from './reviewContracts/reviewDeltaContract.mjs'
 import { validateSectionReviewChecklist } from './reviewContracts/sectionReviewChecklistContract.mjs'
 import { validateCoverageLedger, validatePreRequisitesPlan } from './reviewContracts/sourceAccountingContract.mjs'
 import { loadDesignVocabulary } from './promptDrafting/designVocabulary.mjs'
-import {
-  buildPhase1Agents,
-  buildSinglePhaseAgent,
-  buildSinglePhaseReviewAgent,
-  getSourceFamilyArtifactPaths,
-  getApprovedSkillForFamily,
-  getDisallowedToolsForFamily,
-  resolvePhaseSpawnOutputFiles,
-} from './promptDrafting/promptBuilders.mjs'
+import { buildPhase1Agents } from './promptDrafting/phase1RequestBuilders.mjs'
+import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from './promptDrafting/phaseAgentBuilders.mjs'
+import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from './promptDrafting/sourceFamilyPolicy.mjs'
+import { resolvePhaseSpawnOutputFiles } from './promptDrafting/phasePaths.mjs'
 import { runSourceFamilyAgents, runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from './spawnAgents.mjs'
 import { normalizeSiblingMetadata } from './sibling/metadataNormalize.mjs'
 import { runSiblingRetrieval } from './sibling/retrieve.mjs'

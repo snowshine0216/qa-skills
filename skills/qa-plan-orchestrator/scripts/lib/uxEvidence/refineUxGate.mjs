@@ -14,7 +14,7 @@ import { decidePreflight } from './uxPreflight.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'
 import { recognizeCaptureArrival, hasFigmaPendingMarker, contentHasDeferredSentinel } from './captureArrivalRecognizer.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
-import { buildFigmaRecapturePrompt } from '../promptDrafting/promptBuilders.mjs'
+import { buildFigmaRecapturePrompt } from '../promptDrafting/phase1RequestBuilders.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'
 
 // Names the expected context/ capture pattern so a misnamed capture is self-diagnosable

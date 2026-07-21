@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PHASE_ORDER, isPhasePast } from '../../lib/workflowState/workflowState.mjs'
-import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/promptBuilders.mjs'
+import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/phasePaths.mjs'
 import { isCachedOutputResume } from '../../lib/runPhase.mjs'
 
 describe('phase4c wiring', () => {

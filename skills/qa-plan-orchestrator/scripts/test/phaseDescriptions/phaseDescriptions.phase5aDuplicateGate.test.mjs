@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPhase5aDescription } from '../../lib/phaseDescriptions/phase5a.mjs'
-import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../../lib/promptDrafting/promptBuilders.mjs'
+import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const RUBRIC_PATH = join(TEST_DIR, '..', '../../references/review-rubric-phase5a.md')
