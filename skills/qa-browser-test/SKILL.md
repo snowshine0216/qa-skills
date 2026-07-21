@@ -82,7 +82,7 @@ unchanged v1 path.
   `check_id` (master = exhaustive, secondary = one parity-sampled canary). A dispatched unit
   may own several checks at once — a batched dispatch is a scheduling optimization, never an
   identity merge; the executor reports each check's outcome independently by `check_id`, via
-  `scripts/lib/markCheckCli.mjs mark-check <runDir> <unitId> <check_id> --status
+  `scripts/lib/scenario-execution/markCheckCli.mjs mark-check <runDir> <unitId> <check_id> --status
   pass|fail|blocked --evidence '<json>'` (appends to the check journal that
   `deriveCheckResults` reads to build `check_results[]`). **`--evidence` is required for
   every terminal status** — `checkJournal` rejects a pass/fail/blocked carrying empty
@@ -353,7 +353,7 @@ The legacy per-object / per-standalone-file dispatch is unchanged for non-matrix
 After each Stage 5 `qa-object-creator` subagent completes, record findings via `write-object-meta`. This does **not** apply to standalone files (`qa-standalone-file-creator`).
 
 ```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
+node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs write-object-meta \
   <runDir> <objectName> \
   --agent-name qa-object-creator \
   --agent-runtime <copilot|claude|general-purpose> \
@@ -365,7 +365,7 @@ node skills/qa-browser-test/scripts/lib/runStage.mjs write-object-meta \
 If zero findings were intentional (confirmed by user), mark the entry:
 
 ```bash
-node skills/qa-browser-test/scripts/lib/runStage.mjs update-meta \
+node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs update-meta \
   <runDir> <objectName> \
   --nothing-durable true
 ```
@@ -423,7 +423,7 @@ When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`,
 
 ### Stage 6 Preflight Warm-Up
 
-Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/sessionBootstrap.mjs`.
+Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/browser-session/sessionBootstrap.mjs`.
 
 The preflight:
 1. **Ensures the shared session is alive** (same open/reuse logic as the per-unit bootstrap).
@@ -435,7 +435,7 @@ The preflight:
 
 The preflight uses the selector `[data-feature-id^="authoring-toolbar"]` (default) as the canvas-ready signal. This is the most stable indicator that the Library 26.07 dashboard editor is fully mounted — documented in `domain-skills/library/dashboard-authoring/insert-toolbar.md`. Pass `canvasSelector` to override for non-Library surfaces.
 
-The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from `objects_to_create.json` or run context. If unavailable, the emitted snippet contains a clearly-marked `DASHBOARD_EDIT_URL` placeholder. Builder: `buildSessionPreflightBlock({ headless, dashboardUrl, canvasSelector })` in `scripts/lib/sessionBootstrap.mjs`.
+The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from `objects_to_create.json` or run context. If unavailable, the emitted snippet contains a clearly-marked `DASHBOARD_EDIT_URL` placeholder. Builder: `buildSessionPreflightBlock({ headless, dashboardUrl, canvasSelector })` in `scripts/lib/browser-session/sessionBootstrap.mjs`.
 
 ## Cost Tracking
 
