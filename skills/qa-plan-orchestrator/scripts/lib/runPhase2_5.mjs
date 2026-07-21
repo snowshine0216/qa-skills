@@ -8,25 +8,25 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../lib/json-io.mjs'
-import { isPhasePast } from './phaseOrder.mjs'
-import { loadState, saveState, getSkillRoot } from './runStateIO.mjs'
+import { isPhasePast } from './workflowState/phaseOrder.mjs'
+import { loadState, saveState, getSkillRoot } from './workflowState/runStateIO.mjs'
 import { runSingleAgent } from './spawnAgents.mjs'
-import { readSpineContractInputs, buildSpineResolverPrompt } from './spineResolverInputs.mjs'
-import { readCapabilityMatrixArticle } from './capabilityArticle.mjs'
-import { resolveDecisionContext, capabilityStaleNotices } from './decisionContext.mjs'
-import { finalizeSpineContract } from './finalizeSpineContract.mjs'
-import { readCurrentSiblingManifestState, resolveSiblingSpine } from './siblingSpineGate.mjs'
-import { deriveCapabilitySlug } from './capabilityFetchRunner.mjs'
-import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './ensureCapabilityEvidence.mjs'
-import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capabilityDraftPromptRenderer.mjs'
-import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capabilityFetchEnvPolicy.mjs'
-import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
+import { readSpineContractInputs, buildSpineResolverPrompt } from './spine/spineResolverInputs.mjs'
+import { readCapabilityMatrixArticle } from './capability/capabilityArticle.mjs'
+import { resolveDecisionContext, capabilityStaleNotices } from './featureRouting/decisionContext.mjs'
+import { finalizeSpineContract } from './spine/finalizeSpineContract.mjs'
+import { readCurrentSiblingManifestState, resolveSiblingSpine } from './spine/siblingSpineGate.mjs'
+import { deriveCapabilitySlug } from './capability/capabilityFetchRunner.mjs'
+import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './capability/ensureCapabilityEvidence.mjs'
+import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capability/capabilityDraftPromptRenderer.mjs'
+import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capability/capabilityFetchEnvPolicy.mjs'
+import { makeConfluenceSummarizer } from './capability/capabilityConfluenceSummarizer.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
 // to spineShapeValidator.mjs (Item 4.4) so finalizeSpineContract.mjs can call
 // it without a finalizeSpineContract.mjs <-> runPhase2_5.mjs import cycle.
-export { validateSpineShape } from './spineShapeValidator.mjs'
+export { validateSpineShape } from './spine/spineShapeValidator.mjs'
 
 const GATE = 'phase_2_5_coverage_spine'
 

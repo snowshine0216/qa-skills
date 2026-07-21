@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
 import { runRefine } from '../../../scripts/lib/refine.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'malformed-required-article'

@@ -18,7 +18,7 @@ import {
   writeXmindmarkCompanion,
 } from '../lib/runPhase.mjs'
 import { readdirSync } from 'node:fs'
-import { defaultRun } from '../lib/workflowState.mjs'
+import { defaultRun } from '../lib/workflowState/workflowState.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 describe('handleWikiInjectionResult — pending state', () => {

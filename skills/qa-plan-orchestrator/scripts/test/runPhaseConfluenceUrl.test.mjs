@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 //   seed_figma_url set     → 'figma'      added to requested_source_families
 
 import { applySeedConfluenceUrl } from '../lib/runPhase.mjs'
-import { applyFigmaUrlSeed, applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState.mjs'
+import { applyFigmaUrlSeed, applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState/workflowState.mjs'
 
 function makeTask(overrides = {}) {
   return {

@@ -10,8 +10,8 @@
 import { mkdtemp, mkdir, copyFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
-import { capabilityArticleCandidatePath } from '../../../scripts/lib/spineResolverInputs.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { capabilityArticleCandidatePath } from '../../../scripts/lib/spine/spineResolverInputs.mjs'
 
 function gateRow(ok, value, threshold, unit, detail) {
   return { ok, value, threshold, unit, detail }

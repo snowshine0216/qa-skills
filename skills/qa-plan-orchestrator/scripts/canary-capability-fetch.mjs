@@ -41,11 +41,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { runCapabilityFetch } from './lib/capabilityFetchRunner.mjs'
+import { runCapabilityFetch } from './lib/capability/capabilityFetchRunner.mjs'
 import { resolveConfluenceReadConfig } from '../../../lib/confluence/read-config.mjs'
 import { loadDotenv, mergeConfig } from '../../../lib/env.mjs'
-import { defaultLookup } from './lib/capabilityDnsPolicy.mjs'
-import { verifyManifestArtifactHashes, reportCanaryOutcome } from './lib/capabilityCanaryVerification.mjs'
+import { defaultLookup } from './lib/capability/capabilityDnsPolicy.mjs'
+import { verifyManifestArtifactHashes, reportCanaryOutcome } from './lib/capability/capabilityCanaryVerification.mjs'
 
 // Compatibility facade (Batch 2 decomposition): verifyManifestArtifactHashes
 // now lives in capabilityCanaryVerification.mjs. Re-exported here so every

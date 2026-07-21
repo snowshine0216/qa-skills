@@ -12,7 +12,7 @@ import { parseStructuredCapture, normalizeCapture } from '../scripts/lib/capture
 import { dedupeSignals, applyAllowlist, classifyIntermittency } from '../scripts/lib/errorChannel.mjs'
 import { computeFingerprint } from '../scripts/lib/defectFingerprint.mjs'
 import { bindInvariants, evaluateRuntimeGate } from '../scripts/lib/invariantOracle.mjs'
-import { mintInvId } from '../../qa-plan-orchestrator/scripts/lib/xfInvariants.mjs'
+import { mintInvId } from '../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 // ── C3 — error-channel replay ──────────────────────────────────────────────
 // Replay a structured capture through the live-capability adapter + C3 pipeline.

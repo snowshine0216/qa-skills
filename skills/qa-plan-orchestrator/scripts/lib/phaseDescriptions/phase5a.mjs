@@ -15,7 +15,7 @@
 // phase5a "qa-reviewer" dispatch path (runPhase.mjs routes phase5a/5b
 // through it, NOT through buildSinglePhaseAgent/PHASE_DESCRIPTION_BUILDERS)
 // — can render the identical block without duplicating the format string.
-import { findDuplicateCandidates } from '../duplicateGate.mjs'
+import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 
 export const DUPLICATE_GATE_THRESHOLD = 0.6
 export const DUPLICATE_PAIR_INLINE_CAP = 50

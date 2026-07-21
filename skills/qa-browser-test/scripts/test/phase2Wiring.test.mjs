@@ -5,7 +5,7 @@ import {
   planEndOfRunScratchGc,
   resolveCommitParallel,
 } from '../lib/phase2Wiring.mjs'
-import { mintInvId } from '../../../qa-plan-orchestrator/scripts/lib/xfInvariants.mjs'
+import { mintInvId } from '../../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 const STR = '/tmp/strategy-run'
 

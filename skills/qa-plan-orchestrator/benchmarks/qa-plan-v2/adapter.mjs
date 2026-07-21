@@ -5,7 +5,7 @@ import { defineAdapter } from '../../../../lib/eval-harness/index.mjs'
 import { spawnLlmGrader } from './lib/llmGrader.mjs'
 import { GUARDRAILS } from './lib/guardrails.mjs'
 import { getEvaluator } from './perPhase/index.mjs'
-import { runEvalPhase } from '../../scripts/lib/evalPhaseRunner.mjs'
+import { runEvalPhase } from '../../scripts/lib/eval/evalPhaseRunner.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 

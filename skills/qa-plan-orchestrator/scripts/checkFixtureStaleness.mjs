@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectFixtureHashes } from './lib/fixtureDirectoryHash.mjs'
+import { collectFixtureHashes } from './lib/fixtureGeneration/fixtureDirectoryHash.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // SKILL_ROOT_OVERRIDE lets tests redirect all paths to an isolated tmp dir so
@@ -13,9 +13,9 @@ const SKILL_ROOT = process.env.SKILL_ROOT_OVERRIDE || join(__dirname, '..')
 const BASELINE_PATH = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', '.fixture-baseline.json')
 const TRACKED_SOURCE_FILES = [
   'scripts/generate-fixture.sh',
-  'scripts/lib/generateFixture.mjs',
-  'scripts/lib/evalFixtures.mjs',
-  'scripts/lib/qaPlanValidators.mjs',
+  'scripts/lib/fixtureGeneration/generateFixture.mjs',
+  'scripts/lib/eval/evalFixtures.mjs',
+  'scripts/lib/reviewContracts/qaPlanValidators.mjs',
 ]
 
 function sha256(filePath) {

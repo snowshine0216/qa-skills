@@ -12,8 +12,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/decisionContext.mjs'
-import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
+import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/featureRouting/decisionContext.mjs'
+import { hashCapabilityReference } from '../lib/featureRouting/featureTypeRouting.mjs'
 
 // Issue #365: resolve the module-under-test relative to THIS test file, not the
 // CWD — otherwise running from the skill dir doubled the path and every

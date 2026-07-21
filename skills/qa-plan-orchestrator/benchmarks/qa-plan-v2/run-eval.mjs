@@ -14,14 +14,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cmdStartEnd, cmdAggregate } from '../../scripts/lib/costTrackerHook.mjs'
-import { checkGeneratorCodeHash, validateManifest } from '../../scripts/lib/evalFixtures.mjs'
+import { cmdStartEnd, cmdAggregate } from '../../scripts/lib/cost/costTrackerHook.mjs'
+import { checkGeneratorCodeHash, validateManifest } from '../../scripts/lib/eval/evalFixtures.mjs'
 import {
   validateE2EMinimum,
   validateExecutableSteps,
   validateFinalLayering,
   validateXMindMarkHierarchy,
-} from '../../scripts/lib/qaPlanValidators.mjs'
+} from '../../scripts/lib/reviewContracts/qaPlanValidators.mjs'
 import { renderFailureReport } from './lib/failureReport.mjs'
 import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { scoreGoldenOracle } from './lib/goldenOracle.mjs'

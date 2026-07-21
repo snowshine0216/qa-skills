@@ -2,7 +2,7 @@
 // resolver output with no valid capability token ->
 // CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED, no fresh spine persisted.
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'enhancement-no-valid-token-fresh'

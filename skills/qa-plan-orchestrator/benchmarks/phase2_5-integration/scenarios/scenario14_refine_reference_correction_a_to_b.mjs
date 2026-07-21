@@ -3,9 +3,9 @@
 // prompt/accounting, mismatch notice emitted, new research associates
 // slug/hash(B). Refine leg.
 import { runRefine } from '../../../scripts/lib/refine.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
-import { readParityShard } from '../../../scripts/lib/parityMapStore.mjs'
-import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
+import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
+import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'refine-reference-correction-a-to-b'

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { validatePhase5aAcceptanceGate, extractBypassEntries } from '../../lib/qaPlanValidators.mjs'
-import { defaultRun, appendBypassAuditLog } from '../../lib/workflowState.mjs'
+import { validatePhase5aAcceptanceGate, extractBypassEntries } from '../../lib/reviewContracts/qaPlanValidators.mjs'
+import { defaultRun, appendBypassAuditLog } from '../../lib/workflowState/workflowState.mjs'
 
 describe('Bypass Workflow Integration', () => {
 

@@ -257,7 +257,7 @@ When in doubt on round 1, prefer Advisory — the round-2/round-3 promotion path
 ## Duplicate Candidate Gate (BLOCKING)
 
 Spec §4 duplicate gate (Task 3.4): a mechanical token-overlap pre-pass —
-`findDuplicateCandidates` in `scripts/lib/duplicateGate.mjs`, reusing
+`findDuplicateCandidates` in `scripts/lib/scenarioOps/duplicateGate.mjs`, reusing
 `overlapRatio` from `qaPlanValidators.mjs`, threshold `0.6` — runs over the
 input draft's scenarios before this phase and lists same-behavior-different-title
 candidate pairs directly in the task prompt under `DUPLICATE CANDIDATE

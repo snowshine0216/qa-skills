@@ -9,7 +9,7 @@ import {
   buildUxAccessProbePrompt,
   UX_MARKER_SNIPPET,
   USAGE_REPORTING_INSTRUCTION,
-} from './promptBuilders.mjs'
+} from './promptDrafting/promptBuilders.mjs'
 
 const tempDirs = []
 
