@@ -228,6 +228,53 @@ coverage). All three required evals (`feature-decision`, `sibling-retrieval`,
 
 **Batch 4 has NOT been code-reviewed yet.**
 
+## Batch 4 — workflow state and runtime configuration (CLOSED, review outstanding)
+
+`--close-batch batch-4` exits 0. 10 commits, `14ed6969`..`a20a931a`, 22 new leaves.
+
+`workflowState` 893→57 · `run-eval-orchestrator` 723→88 · `generateFixture` 379→105 ·
+`evalPhaseRunner` 274→106 · `runtimeEnv` 270→112. All five oversized functions resolved
+(`buildRequestRequirements` 133→14, `runEvalOrchestratorCli` 136→22, `defaultTask` 57→20,
+`runEvalPhaseCase` 66→35, `buildRuntimeSetup` 52→14).
+
+State round-trip fixtures for legacy and current `task.json`/`run.json` shapes were added **before**
+any migration logic moved, per the plan. `artifactLookup.mjs` was repointed off the
+`workflowState.mjs` facade to `lib/json-io.mjs`. Two dead helpers (`zeroTokens`, `PHASE_IDS`) were
+carried forward verbatim rather than dropped, per the no-behavior-change-inline rule.
+
+## Batch 2 + 3 review — PASS, 0 Critical
+
+The reviewer generated its own evidence rather than trusting the reports: all 20 facades' export
+sets diffed old-vs-new (identical; `qaPlanValidators` exactly 42, `contextRules` 18); **431,724
+differential fuzz cases** across all 39 callable `qaPlanValidators` exports comparing return values
+*and* thrown error class + message — zero mismatches; the **pre-batch test suite run unmodified
+against post-batch code** (257 files / 2766 tests, all passing); and a control-flow census across
+`lib/` (`.catch` 22→22, `process.exit` 22→22, `Promise.all` 14→14, `throw` 149→149, `finally` 3→3)
+showing no sequential→parallel conversion. SSRF guard byte-identical and now better covered (14
+disallowed cases incl. CGNAT, `0.0.0.0/8`, IPv6 ULA/link-local). ADR-0025 boundary intact:
+`GROUNDING_TOOLS` remains ONE shared constant, so it cannot drift.
+
+It also caught that the review range I supplied excluded Batch 2A, and widened the baseline itself.
+
+## Facade-routed imports — now checked automatically
+
+The same defect recurred in three consecutive batches: a module importing a name through a
+compatibility facade instead of its physical home, which breaks the moment Batch 9 drops the facade.
+
+`500ec145` adds an AST check to the ratchet that resolves, for every import, whether the name is
+physically declared in the source module or only re-exported by it (following `export * from` chains
+transitively and reporting unresolvable chains rather than passing them). New instances now fail the
+run; `--update` refuses to absorb one.
+
+**The check found 127 instances — not the 7 manual review had found.** All fixed in `8787e774`,
+with import bindings verified byte-identical across 27 files. Proven end to end: a deliberate
+facade-routed import makes the ratchet exit 1 naming file, line, name and physical home; reverting
+returns exit 0.
+
+`70f91aee` also pinned ~35 operator-facing halt-text templates that no test asserted (proven by
+mutation: changing one message left the whole suite green before, and fails exactly one test after),
+and deduplicated a triplicated regex-escape class onto the existing `escapeRegex`.
+
 ## Known work for Batch 9
 
 These still import through the `featureTypeRouting.mjs` facade and must be repointed to
