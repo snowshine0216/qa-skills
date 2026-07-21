@@ -1,37 +1,6 @@
 {
-  "oversizedModules": [
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "lines": 2935
-    }
-  ],
-  "oversizedFunctions": [
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "runPhaseCli",
-      "lines": 79
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "runSpawnPhase",
-      "lines": 93
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "spawnPhase1Agents",
-      "lines": 61
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "spawnPhase4aShards",
-      "lines": 62
-    },
-    {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs",
-      "name": "spawnPhase4cAgents",
-      "lines": 53
-    }
-  ],
+  "oversizedModules": [],
+  "oversizedFunctions": [],
   "cycles": [],
   "reverseDeps": [
     {
