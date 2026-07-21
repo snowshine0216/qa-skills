@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 
 const MINIMAL_PLAN = `BCIN-1234 Feature QA Plan
 - Category A

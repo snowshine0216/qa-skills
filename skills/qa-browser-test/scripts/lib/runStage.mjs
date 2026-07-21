@@ -22,11 +22,11 @@ import {
   beginStage, finishStage,
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from './workflowState.mjs'
-import { parseQaPlan } from './parseQaPlan.mjs'
+import { parseQaPlan } from './test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from './parseTestProgress.mjs'
 import { partitionExecutableScenarios } from './executableScenarios.mjs'
 import { countFindings, formatFindingsSection } from './findingsTracker.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from './test-plan/testPlanBuilder.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from './object-provisioning/depClassifierBuilder.mjs'
@@ -384,7 +384,7 @@ async function runInit(state, opts) {
       // surfaced with a clear "Stage 1 validation" message rather than a raw internal throw
       // from parseMatrix deep inside runObjectCreation.
       if (isMatrix) {
-        const { parseMatrix: validateMatrixSeed } = await import('./subObjectV1.mjs')
+        const { parseMatrix: validateMatrixSeed } = await import('./test-plan/subObjectV1.mjs')
         try {
           validateMatrixSeed(raw)
         } catch (err) {
@@ -1336,7 +1336,7 @@ export async function runObjectCreation(state, opts) {
 
   // --- Matrix (sub-object-v1) per-page build path ---
   {
-    const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('./subObjectV1.mjs')
+    const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('./test-plan/subObjectV1.mjs')
     if (isSubObjectV1(objectsToCreate)) {
       const strategyTestRunDir = run.strategy_test_run_dir
       if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -1849,7 +1849,7 @@ async function runExecution(state, opts) {
   let isScenarioUnblockedFn = null
   let matrixScenarios = null
   if (objectsManifestForGate) {
-    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('./subObjectV1.mjs')
+    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('./test-plan/subObjectV1.mjs')
     if (isSubObjectV1(objectsManifestForGate)) {
       matrixModel = parseMatrix(objectsManifestForGate)
       matrixScenarios = scenariosFromMatrix(matrixModel)

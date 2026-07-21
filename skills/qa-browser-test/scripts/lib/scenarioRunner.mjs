@@ -21,7 +21,7 @@ import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from './sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from './sessionBootstrap.mjs'
-import { isScenarioUnblocked, scenariosFromMatrix } from './subObjectV1.mjs'
+import { isScenarioUnblocked, scenariosFromMatrix } from './test-plan/subObjectV1.mjs'
 import { ERROR_CODES } from './defect-detection/errorCodes.mjs'
 import { canCarryForwardCheck } from './coverage-contract/checkResult.mjs'
 

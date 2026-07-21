@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2 } from '../lib/testPlanBuilder.mjs'
-import { buildManifest } from '../lib/coverage-contract/manifestBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2 } from '../../lib/test-plan/testPlanBuilder.mjs'
+import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 
 const HERE_TPB = dirname(fileURLToPath(import.meta.url))
-const matrixFixture = () => JSON.parse(readFileSync(join(HERE_TPB, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
+const matrixFixture = () => JSON.parse(readFileSync(join(HERE_TPB, '..', 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8'))
 
 const PARSED_PLAN = {
   title: 'BCIN-2681 Feature QA Plan',

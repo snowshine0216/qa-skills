@@ -103,7 +103,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join as pjoin } from 'node:path'
 import { buildPageBuilderRequest } from '../../lib/object-provisioning/objectCreatorBuilder.mjs'
-import { parseMatrix, pageBuildUnits } from '../../lib/subObjectV1.mjs'
+import { parseMatrix, pageBuildUnits } from '../../lib/test-plan/subObjectV1.mjs'
 
 const HERE_OCB = dirname(fileURLToPath(import.meta.url))
 const matrixModel = () => parseMatrix(JSON.parse(readFileSync(pjoin(HERE_OCB, '..', 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))

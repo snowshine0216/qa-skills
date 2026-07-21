@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTestPlanPrompt } from '../lib/testPlanBuilder.mjs'
+import { buildTestPlanPrompt } from '../lib/test-plan/testPlanBuilder.mjs'
 
 const PARSED_PLAN = {
   title: 'X-1',

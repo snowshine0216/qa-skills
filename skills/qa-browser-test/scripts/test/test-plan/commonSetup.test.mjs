@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCommonSetup, resolveCommonSetupRefs } from '../lib/commonSetup.mjs'
+import { parseCommonSetup, resolveCommonSetupRefs } from '../../lib/test-plan/commonSetup.mjs'
 
 // Task 2.2b (plan amendment 2026-07-11): Common Setup resolution at expansion
 // time. Grammar per the Task 2.4 authoring contract text (design doc §3 /

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { expandMatrix, platformOf, BROWSER_PLATFORMS } from '../lib/matrixExpansion.mjs'
+import { expandMatrix, platformOf, BROWSER_PLATFORMS } from '../../lib/test-plan/matrixExpansion.mjs'
 
 describe('matrix expansion', () => {
   it('keys the browser allowlist on the first token segment only', () => {

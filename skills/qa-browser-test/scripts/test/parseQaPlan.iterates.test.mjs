@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 
 // Category=0 spaces, Subcategory=4, Scenario=8, leaf=12, expected=16 (repo convention).
 const scenario = (titleLine, ...leaves) =>

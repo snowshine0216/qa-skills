@@ -13,12 +13,12 @@ import {
   statusRollup,
   recipeStatusMismatches,
   KNOWN_VERIFIED_KINDS,
-} from '../lib/subObjectV1.mjs'
-import { selectNextUnblockedScenario } from '../lib/scenarioRunner.mjs'
+} from '../../lib/test-plan/subObjectV1.mjs'
+import { selectNextUnblockedScenario } from '../../lib/scenarioRunner.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const readFixture = (name) =>
-  JSON.parse(readFileSync(join(HERE, 'fixtures', 'subObjectV1', name), 'utf8'))
+  JSON.parse(readFileSync(join(HERE, '..', 'fixtures', 'subObjectV1', name), 'utf8'))
 const matrix = () => readFixture('matrix.json')
 const legacy = () => readFixture('legacy.json')
 

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { isSubObjectV1 } from '../subObjectV1.mjs'
+import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 
 export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed']
 

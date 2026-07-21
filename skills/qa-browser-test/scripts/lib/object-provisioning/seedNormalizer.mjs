@@ -13,7 +13,7 @@
 // strategy_objects[] with the correct object_type. Category-specific extras are
 // preserved under typed_payload so downstream stages that want them can read.
 
-import { isSubObjectV1 } from '../subObjectV1.mjs'
+import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 
 const TYPED_CATEGORIES = [
   ['dashboards', 'dashboard', ['documentID', 'shape', 'purpose']],

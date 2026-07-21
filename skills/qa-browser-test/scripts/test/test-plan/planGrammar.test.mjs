@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseIteratesLine, parseMatrixLine, collectDeclarationDiagnostics } from '../lib/planGrammar.mjs'
+import { parseIteratesLine, parseMatrixLine, collectDeclarationDiagnostics } from '../../lib/test-plan/planGrammar.mjs'
 
 describe('parseIteratesLine', () => {
   it('splits dimension and values on the first "=", trimming each value', () => {
