@@ -35,18 +35,16 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { exportPageMarkdown, searchPages as defaultSearchPages } from '../../../../lib/confluence/read-client.mjs'
-import { fetchAllowlistedArtifact } from './capabilityHttpFetch.mjs'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import {
   classifyConfluenceFind,
   clampSelectedHitIds,
   buildCapabilitySearchCql,
-  dedupeSortUrls,
-  isAllowedCapabilityOrigin,
   makeAttempt,
   artifactRelativePath,
 } from './capabilityFetchHelpers.mjs'
 import { runTavilyAdapter } from './capabilityTavilyFetchAdapter.mjs'
+import { runHttpAdapters } from './capabilityHttpFetchAdapter.mjs'
 
 const MANIFEST_SCHEMA_VERSION = 1
 const CONFLUENCE_SEARCH_LIMIT = 25
@@ -54,8 +52,6 @@ const DEFAULT_MAX_HTTP_FETCHES = 10
 const DEFAULT_MAX_HTTP_TOTAL_BYTES = 50 * 1024 * 1024 // 50 MiB, per plan Item 5.2
 const DEFAULT_TIMEOUT_MS = 30_000
 const DEFAULT_MAX_BUFFER = 5 * 1024 * 1024
-const HTTP_MAX_REDIRECTS = 5
-const HTTP_MAX_BYTES_PER_ARTIFACT = 5_242_880
 
 const defaultClock = () => new Date().toISOString()
 
@@ -340,88 +336,6 @@ async function runConfluenceAdapter({
     artifact_sha256: createHash('sha256').update(summaryMarkdown, 'utf8').digest('hex'),
   })
   return [mkSearch({ status: 'ok', candidateIds }), ...candidateAttempts, summaryAttempt]
-}
-
-
-// I/O edge: bounded, allowlisted HTTP hydration of Tavily-discovered URLs.
-// Sequential by construction, so "stop issuing new fetches once a cap trips"
-// is automatic — the loop simply never starts another iteration once either
-// cap check fails; an already-started fetch (there is at most one in flight
-// at a time here) always completes.
-async function runHttpAdapters({
-  urls, allowOrigins, allowAllOrigins, fetchImpl, lookup, fetchRoot, now, nextAttemptId, maxHttpFetches, maxHttpTotalBytes,
-}) {
-  // Default-permissive (Step 2): skip the origin pre-filter entirely — the
-  // guard still enforces https/creds/port/IP-literal, so a non-https URL is
-  // still rejected there, just not by a suffix allowlist. In STRICT mode the
-  // suffix pre-filter stays.
-  const deduped = dedupeSortUrls(urls)
-  const candidates = allowAllOrigins ? deduped : deduped.filter((u) => isAllowedCapabilityOrigin(u, allowOrigins))
-  const attempts = []
-  let acceptedBytes = 0
-  let issued = 0
-
-  for (const url of candidates) {
-    if (issued >= maxHttpFetches) break
-    if (acceptedBytes >= maxHttpTotalBytes) break
-    issued += 1
-
-    const attemptId = nextAttemptId()
-    const artifactPath = join(fetchRoot, `${attemptId}-http.artifact`)
-    const argv = ['native-fetch', '--max-redirects', String(HTTP_MAX_REDIRECTS), '--max-bytes', String(HTTP_MAX_BYTES_PER_ARTIFACT), url]
-    const started = now()
-    const hostOrigin = new URL(url).origin
-    // Permissive: no origin/private guard. Strict: exact host origin PLUS the
-    // configured domain suffixes for the per-hop guard, so an allowlisted->
-    // allowlisted redirect across the strategy.com/microstrategy.com rebrand
-    // is followed instead of refused (#364) — the pre-Step-2 code passed only
-    // [hostOrigin], confining every redirect to the single requested origin.
-    const result = await fetchAllowlistedArtifact({
-      url,
-      artifactTemp: artifactPath,
-      allowOrigins: allowAllOrigins ? [] : [hostOrigin],
-      allowOriginSuffixes: allowAllOrigins ? [] : allowOrigins,
-      allowAllOrigins,
-      allowPrivate: allowAllOrigins,
-      maxRedirects: HTTP_MAX_REDIRECTS,
-      maxBytes: HTTP_MAX_BYTES_PER_ARTIFACT,
-      fetchImpl,
-      lookup,
-    })
-    const finished = now()
-
-    if (result.ok) {
-      acceptedBytes += result.bytes
-      attempts.push(makeAttempt({
-        attempt_id: attemptId, tool: 'http-fetch', argv, started_at: started, finished_at: finished,
-        exit_code: 0, status: 'ok', query_or_url: url, effective_url: result.effectiveUrl,
-        artifact_id: attemptId, artifact: artifactRelativePath(fetchRoot, artifactPath), artifact_sha256: result.sha256,
-      }))
-    } else {
-      // fetchAllowlistedArtifact hands back a STRUCTURED refusal —
-      // {ok:false, status, error:{code, message}} with `code` drawn from the
-      // closed enum at capabilityHttpFetch.mjs:27-42 — and this branch used to
-      // drop it, recording a bare `status:'error'`. The first live canary run
-      // paid for that: a corporate split-horizon DNS resolved a public docs
-      // host to an RFC1918 address, the SSRF guard correctly refused with
-      // CAPABILITY_FETCH_PRIVATE_ADDRESS, and the receipt said nothing —
-      // turning a ~30-second read into a hand-instrumented deep dive. Step 9
-      // cannot distinguish "the guard refused a private-resolving host" from
-      // "the page 404'd" from "wrong content type" without this, and those are
-      // three different answers to "does evidence exist?".
-      //
-      // No parsing and no guessing: `code` is a structured field, so it is
-      // copied verbatim, and anything absent degrades to null rather than to a
-      // fabricated code.
-      attempts.push(makeAttempt({
-        attempt_id: attemptId, tool: 'http-fetch', argv, started_at: started, finished_at: finished,
-        exit_code: null, status: 'error', reason: result.error?.code ?? null, http_status: result.status ?? null,
-        query_or_url: url, effective_url: result.effectiveUrl,
-      }))
-    }
-  }
-
-  return attempts
 }
 
 // I/O edge: the whole fetch generation — Confluence, then Tavily discovery,
