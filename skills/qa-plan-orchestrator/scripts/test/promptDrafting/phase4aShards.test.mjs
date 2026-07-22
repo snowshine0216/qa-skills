@@ -1,16 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
   planPhase4aShards,
-  assemblePhase4aCandidateDraft,
-  validateShardResults,
-  countShardCandidateRows,
-  estimateShardCandidateCount,
-  SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD,
   PHASE4A_PRIMARY_DRAFTING_SLUG,
   PHASE4A_CONDITIONAL_DRAFTING_SLUG,
   PHASE4A_MIN_SHARD_COUNT,
   PHASE4A_MAX_SHARD_COUNT,
-} from '../../lib/promptDrafting/phase4aShards.mjs'
+} from '../../lib/promptDrafting/phase4aShardPlanning.mjs'
+import { countShardCandidateRows, estimateShardCandidateCount, SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD } from '../../lib/promptDrafting/phase4aShardEstimate.mjs'
+import { assemblePhase4aCandidateDraft, validateShardResults } from '../../lib/promptDrafting/phase4aAssembly.mjs'
 
 // Item 005 fix: a real phase-3 ledger has ~19 `## ` sections, most of them prose/bookkeeping
 // (Feature Summary, Source Inventory, Known Risks...). planPhase4aShards used to shard EVERY

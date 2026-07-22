@@ -13,17 +13,46 @@
 // the bare filename would let a later phase's write silently clobber an
 // earlier phase's sidecar. See task-3.3-report.md for the full writeup.
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadAuditSidecar, resolveDraftPath, buildSpineValidationChecks } from '../lib/runPhase.mjs'
+import { loadAuditSidecar } from '../lib/postValidate/auditSidecarShapeCheck.mjs'
+import { resolveDraftPath } from '../lib/draftPaths/draftPathResolver.mjs'
+import { buildSpineValidationChecks } from '../lib/spine/coverageLedgerMapping.mjs'
 import { validateDraftCoveragePreservation, parseRoundFromDraftPath } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
-const RUN_PHASE_SOURCE = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'runPhase.mjs'),
-  'utf8',
-)
+const LIB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib')
+
+const RUN_PHASE_SOURCE = readFileSync(join(LIB_DIR, 'runPhase.mjs'), 'utf8')
+
+// buildSpineValidationChecks's definition moved to spine/coverageLedgerMapping.mjs
+// (batch-8, postValidate domain seam) — runPhase.mjs re-exports it (facade) and
+// keeps calling it from postValidatePhase6's still-resident call site.
+const SPINE_MAPPING_SOURCE = readFileSync(join(LIB_DIR, 'spine', 'coverageLedgerMapping.mjs'), 'utf8')
+
+// buildAuditSidecarShapeCheck's definition moved to postValidate/auditSidecarShapeCheck.mjs
+// (batch-8, postValidate domain seam).
+const AUDIT_SIDECAR_SHAPE_CHECK_SOURCE = readFileSync(join(LIB_DIR, 'postValidate', 'auditSidecarShapeCheck.mjs'), 'utf8')
+
+// Several source-pins below assert on content that lives inside
+// postValidatePhase5a/5b/6's CALL SITES — as of this commit those three
+// functions are still resident in runPhase.mjs, but batch-8 extracts them
+// into postValidate/postValidatePhase{5a,5b,6}.mjs one at a time in
+// subsequent commits. Concatenating runPhase.mjs with (the current or
+// eventual) physical homes of all three keeps every pin below valid
+// regardless of which phase has already moved, without needing to touch this
+// file again at each subsequent extraction — read tolerantly (a file that
+// doesn't exist yet contributes nothing).
+function readIfExists(path) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : ''
+}
+const ALL_PHASE_SOURCE = [
+  RUN_PHASE_SOURCE,
+  readIfExists(join(LIB_DIR, 'postValidate', 'postValidatePhase5a.mjs')),
+  readIfExists(join(LIB_DIR, 'postValidate', 'postValidatePhase5b.mjs')),
+  readIfExists(join(LIB_DIR, 'postValidate', 'postValidatePhase6.mjs')),
+].join('\n')
 
 describe('loadAuditSidecar', () => {
   it('returns {} when the sidecar file is absent (backward compatible)', async () => {
@@ -162,8 +191,8 @@ describe('audit sidecar round used at the wiring sites (Task 3.2 fix)', () => {
   })
 
   it('source pin: currentPhaseRound (task-state arithmetic) is gone and all three loadAuditSidecar call sites use parseRoundFromDraftPath', () => {
-    expect(RUN_PHASE_SOURCE).not.toMatch(/currentPhaseRound/)
-    const callSites = [...RUN_PHASE_SOURCE.matchAll(/loadAuditSidecar\(runDir, '(phase5a|phase5b|phase6)', parseRoundFromDraftPath\(\w+\)\)/g)]
+    expect(ALL_PHASE_SOURCE).not.toMatch(/currentPhaseRound/)
+    const callSites = [...ALL_PHASE_SOURCE.matchAll(/loadAuditSidecar\(runDir, '(phase5a|phase5b|phase6)', parseRoundFromDraftPath\(\w+\)\)/g)]
     const phasesSeen = callSites.map((m) => m[1])
     expect(phasesSeen.sort()).toEqual(['phase5a', 'phase5b', 'phase6'])
   })
@@ -181,13 +210,13 @@ describe('audit sidecar round used at the wiring sites (Task 3.2 fix)', () => {
 // instead of the phase5a round that actually fed this phase5b sequence.
 describe('phase5aMergesRound resolution is self-loop-safe (Task 3.4b fix-round-1)', () => {
   it('source pin: phase5aMergesRound is derived from findLatestPhaseDraftPath(runDir, \'phase5a\'), never from beforePath', () => {
-    expect(RUN_PHASE_SOURCE).toMatch(/const phase5aDraftPath = await findLatestPhaseDraftPath\(runDir, 'phase5a'\)/)
-    expect(RUN_PHASE_SOURCE).toMatch(/const phase5aMergesRound = parseRoundFromDraftPath\(phase5aDraftPath\)/)
-    expect(RUN_PHASE_SOURCE).not.toMatch(/phase5aMergesRound = parseRoundFromDraftPath\(beforePath\)/)
+    expect(ALL_PHASE_SOURCE).toMatch(/const phase5aDraftPath = await findLatestPhaseDraftPath\(runDir, 'phase5a'\)/)
+    expect(ALL_PHASE_SOURCE).toMatch(/const phase5aMergesRound = parseRoundFromDraftPath\(phase5aDraftPath\)/)
+    expect(ALL_PHASE_SOURCE).not.toMatch(/phase5aMergesRound = parseRoundFromDraftPath\(beforePath\)/)
   })
 
   it('findLatestPhaseDraftPath is exported (the fix reuses it directly rather than adding a new directory scanner)', async () => {
-    const { findLatestPhaseDraftPath } = await import('../lib/runPhase.mjs')
+    const { findLatestPhaseDraftPath } = await import('../lib/draftPaths/draftPathResolver.mjs')
     expect(typeof findLatestPhaseDraftPath).toBe('function')
   })
 })
@@ -203,13 +232,16 @@ describe('phase5aMergesRound resolution is self-loop-safe (Task 3.4b fix-round-1
 // uses (not a bespoke throw).
 describe('phase5a/phase5b/phase6 post-validation schema-validates the audit sidecar (Task 3.3 + fast-follow)', () => {
   it('source pin: validateAuditSidecar is imported and wired at the phase5a, phase5b, and phase6 post-validation sites', () => {
-    expect(RUN_PHASE_SOURCE).toMatch(/import\s*\{[^}]*validateAuditSidecar[^}]*\}\s*from\s*'\.\/coveragePreservation\/coveragePreservationAudit\.mjs'/)
+    // Definition + import physically live in postValidate/auditSidecarShapeCheck.mjs
+    // (batch-8); the call sites remain in postValidatePhase5a/5b/6 (wherever those
+    // currently live — see ALL_PHASE_SOURCE above).
+    expect(AUDIT_SIDECAR_SHAPE_CHECK_SOURCE).toMatch(/import\s*\{[^}]*validateAuditSidecar[^}]*\}\s*from\s*'\.\.\/coveragePreservation\/coveragePreservationAudit\.mjs'/)
     // Wired via a shared buildAuditSidecarShapeCheck(label, sidecar, ...) helper
     // (rather than a bare validateAuditSidecar(...) call at each site) so the
     // "skip when absent" gate isn't duplicated per phase.
-    expect(RUN_PHASE_SOURCE).toMatch(/function buildAuditSidecarShapeCheck\(/)
-    expect(RUN_PHASE_SOURCE).toMatch(/result:\s*validateAuditSidecar\(sidecar\)/)
-    const wiredPhases = [...RUN_PHASE_SOURCE.matchAll(/buildAuditSidecarShapeCheck\('phase(5a|5b|6) audit sidecar shape',\s*phase\1AuditSidecar/g)].map((m) => m[1])
+    expect(AUDIT_SIDECAR_SHAPE_CHECK_SOURCE).toMatch(/export function buildAuditSidecarShapeCheck\(/)
+    expect(AUDIT_SIDECAR_SHAPE_CHECK_SOURCE).toMatch(/result:\s*validateAuditSidecar\(sidecar\)/)
+    const wiredPhases = [...ALL_PHASE_SOURCE.matchAll(/buildAuditSidecarShapeCheck\('phase(5a|5b|6) audit sidecar shape',\s*phase\1AuditSidecar/g)].map((m) => m[1])
     expect(wiredPhases.sort()).toEqual(['5a', '5b', '6'])
   })
 
@@ -342,7 +374,10 @@ describe('phase6 spine validation checks are a zero-or-two guarded helper (Task 
   })
 
   it('source pin: postValidatePhase6 is wired through buildSpineValidationChecks, not an inline ternary spread', () => {
-    expect(RUN_PHASE_SOURCE).toMatch(/function buildSpineValidationChecks\(/)
-    expect(RUN_PHASE_SOURCE).toMatch(/\.\.\.buildSpineValidationChecks\(spine, parsedScenarios, spineMappingTable, advisoryCtx6\)/)
+    // Definition physically lives in spine/coverageLedgerMapping.mjs (batch-8);
+    // the call site lives inside postValidatePhase6 (wherever it currently
+    // resides — see ALL_PHASE_SOURCE above).
+    expect(SPINE_MAPPING_SOURCE).toMatch(/export function buildSpineValidationChecks\(/)
+    expect(ALL_PHASE_SOURCE).toMatch(/\.\.\.buildSpineValidationChecks\(spine, parsedScenarios, spineMappingTable, advisoryCtx6\)/)
   })
 })

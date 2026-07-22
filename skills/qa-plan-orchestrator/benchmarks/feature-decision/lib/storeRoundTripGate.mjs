@@ -19,7 +19,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { readParityShard, updateParityShard, PARITY_SHARD_SCHEMA_VERSION } from '../../../scripts/lib/capability/parityMapStore.mjs'
-import { resolveFeatureDecision, hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { resolveFeatureDecision } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 
 // Representative shard shapes, one per feature_type, mirroring the two real
 // committed entries' shape (BCIN-8171: parity-port, no stored applicability;

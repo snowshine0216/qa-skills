@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildStage2SeedAwarePrompt, assertSeedEntriesPreserved } from '../lib/runStage.mjs'
+import { buildStage2SeedAwarePrompt, assertSeedEntriesPreserved } from '../lib/pipeline/runStage.mjs'
 import { recordVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 
 describe('Stage 2 seed-aware helpers', () => {

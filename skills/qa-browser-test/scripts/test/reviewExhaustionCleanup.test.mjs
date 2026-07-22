@@ -29,7 +29,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 // Narrowest possible boundary mock: node:fs/promises is passed through verbatim EXCEPT
 // unlink of review_exhaustion_result.json, which throws `mockState.unlinkError` when set.
@@ -177,8 +177,8 @@ function writeRunDir(runId) {
 
 describe('review result cleanup — unlink catch branch coverage (P1 #374 4.3)', () => {
   it('a non-ENOENT result-cleanup failure (EBUSY) propagates and rejects runReview', async () => {
-    const { runReview } = await import('../lib/runStage.mjs')
-    const { loadState } = await import('../lib/workflowState.mjs')
+    const { runReview } = await import('../lib/pipeline/runStage.mjs')
+    const { loadState } = await import('../lib/run-context/workflowState.mjs')
 
     mockState.unlinkError = Object.assign(
       new Error("EBUSY: resource busy or locked, unlink 'review_exhaustion_result.json'"),
@@ -201,8 +201,8 @@ describe('review result cleanup — unlink catch branch coverage (P1 #374 4.3)',
   })
 
   it('ENOENT is tolerated — runReview resolves and review_waiver.json is written', async () => {
-    const { runReview } = await import('../lib/runStage.mjs')
-    const { loadState } = await import('../lib/workflowState.mjs')
+    const { runReview } = await import('../lib/pipeline/runStage.mjs')
+    const { loadState } = await import('../lib/run-context/workflowState.mjs')
 
     mockState.unlinkError = Object.assign(
       new Error("ENOENT: no such file or directory, unlink 'review_exhaustion_result.json'"),

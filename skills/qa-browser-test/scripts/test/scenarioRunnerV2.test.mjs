@@ -6,7 +6,7 @@ import {
   planCheckResume,
   firstIncompleteCheck,
   buildCheckEventsForAttempt,
-} from '../lib/scenarioRunner.mjs'
+} from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const MANIFEST = {
   coverage_contract_version: 2,

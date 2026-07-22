@@ -6,7 +6,7 @@ import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
 import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
 import { buildSpineResolverPrompt } from '../../../scripts/lib/spine/spineResolverInputs.mjs'
 import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'gap2-stale-map-correction'

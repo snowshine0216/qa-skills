@@ -2,7 +2,7 @@
 // enriched feature-context bundle. Conforms to ADR-0002 (token-bag rules).
 // No fs, no env, no time. Deterministic.
 
-import { tokenize } from '../../../../strategy-knowledge/scripts/lib/tokenBagOverlap.mjs'
+import { tokenize } from '../../../../strategy-knowledge/scripts/lib/retrieval/tokenBagOverlap.mjs'
 
 const KEYWORD_STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'when', 'then',
@@ -112,7 +112,9 @@ export function buildFeatureKeywordBag(ctx = {}) {
 
 /**
  * AC-INPUTS-2: Resolve the Phase 4b draft path the auditor reads.
- * Wrapper around the canonical resolvePreviousDraftPath helper from runPhase.mjs.
+ * Wrapper around the canonical resolvePreviousDraftPath helper from
+ * draftPaths/draftPathResolver.mjs (its physical home — batch-6 seam 6.0
+ * repointed this off runPhase.mjs's former re-export, removed in batch 9).
  *
  * @param {string} featureId
  * @param {string} runDir
@@ -120,7 +122,7 @@ export function buildFeatureKeywordBag(ctx = {}) {
  * @returns {Promise<string>}
  */
 export async function resolvePhase4DraftPath(featureId, runDir, task) {
-  const { resolvePreviousDraftPath } = await import('../runPhase.mjs')
+  const { resolvePreviousDraftPath } = await import('../draftPaths/draftPathResolver.mjs')
   return resolvePreviousDraftPath(task, runDir, 'phase4_5')
 }
 

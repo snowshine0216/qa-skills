@@ -29,7 +29,7 @@ import {
 } from '../../lib/capability/capabilityDraftPersistHelpers.mjs'
 import { estimateTokens } from '../../lib/capability/capabilityPromptExcerpts.mjs'
 import { readCapabilityMatrixArticle } from '../../lib/capability/capabilityArticle.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 import { persistFeatureDecision, readParityShard } from '../../lib/capability/parityMapStore.mjs'
 
 let dir

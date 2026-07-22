@@ -5,7 +5,7 @@
 // TODO(future): shared knowledge lib — phase2Transformer imports articleFrontmatter
 //   via relative path from strategy-knowledge. When a shared lib is extracted,
 //   update this import.
-import { serialize } from '../../../strategy-knowledge/scripts/lib/articleFrontmatter.mjs'
+import { serialize } from '../../../strategy-knowledge/scripts/lib/article-schema/articleFrontmatter.mjs'
 import { join, basename } from 'node:path'
 
 const KNOWLEDGE_DIR_REL = 'knowledge/cross_functional'

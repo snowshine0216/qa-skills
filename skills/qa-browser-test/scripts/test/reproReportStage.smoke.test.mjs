@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { makeRunDirFixture } from './helpers/reproFixture.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const RUN_STAGE = join(SKILL_ROOT, 'scripts', 'lib', 'runStage.mjs')
+const RUN_STAGE = join(SKILL_ROOT, 'scripts', 'lib', 'pipeline', 'runStage.mjs')
 
 // A completed-run fixture needs run.json with strategy_test_run_dir set so the
 // resume guard in main() passes, plus the per-scenario artifacts.

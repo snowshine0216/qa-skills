@@ -10,9 +10,9 @@
 // Everything here is pure — parse/expand/count over an in-memory plan string.
 // No filesystem, no fixture paths, no committed-expectation writes.
 
-import { parseQaPlan } from '../../lib/parseQaPlan.mjs'
-import { expandMatrix } from '../../lib/matrixExpansion.mjs'
-import { APPLIES_TO_RE } from '../../lib/planGrammar.mjs'
+import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
+import { expandMatrix } from '../../lib/test-plan/matrixExpansion.mjs'
+import { APPLIES_TO_RE } from '../../lib/test-plan/planGrammar.mjs'
 import { validateFixtureCoverage } from '../../lib/coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 

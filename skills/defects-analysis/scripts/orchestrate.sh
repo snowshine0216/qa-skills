@@ -80,7 +80,7 @@ derive_release_run_key() {
   local release_version="$1"
   local qa_owner="$2"
   local qa_owner_field="$3"
-  node "$SCRIPT_DIR/lib/classify_input.mjs" \
+  node "$SCRIPT_DIR/lib/run-planning/classify_input.mjs" \
     "$release_version" \
     "" \
     "" \

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reconcileScenariosWithTask } from '../lib/parseTestProgress.mjs'
+import { reconcileScenariosWithTask } from '../lib/progress-tracking/parseTestProgress.mjs'
 
 const TERMINAL = ['pass', 'fail', 'blocked', 'skipped', 'degraded']
 

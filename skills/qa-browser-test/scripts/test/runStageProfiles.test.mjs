@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { runProfileCollection } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun, saveState } from '../lib/workflowState.mjs'
+import { runProfileCollection } from '../lib/pipeline/runStage.mjs'
+import { defaultTask, defaultRun, saveState } from '../lib/run-context/workflowState.mjs'
 
 let tmpDir
 beforeEach(() => {
@@ -139,7 +139,7 @@ describe('runStage subprocess — profile_collection', () => {
     const result = spawnSync(
       process.execPath,
       [
-        'skills/qa-browser-test/scripts/lib/runStage.mjs',
+        'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs',
         'run-stage', 'profile_collection',
         '--run-dir', tmpDir,
         '--registry', registryPath,

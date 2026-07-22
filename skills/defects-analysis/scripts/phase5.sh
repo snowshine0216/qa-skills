@@ -21,7 +21,7 @@ if [[ "$ROUTE_KIND" == "reporter_scope_release" ]]; then
 else
   [[ -f "$CONTEXT_DIR/jira_raw.json" ]] || { echo "Missing jira_raw.json" >&2; exit 1; }
   if [[ ! -f "$CONTEXT_DIR/feature_metadata.json" ]]; then
-    node "$SCRIPT_DIR/lib/extract_feature_metadata.mjs" "$RUN_DIR" "$RUN_KEY" >/dev/null
+    node "$SCRIPT_DIR/lib/feature-summary/extract_feature_metadata.mjs" "$RUN_DIR" "$RUN_KEY" >/dev/null
   fi
 fi
 
@@ -33,7 +33,7 @@ load_jira_server() {
   SCRIPT_DIR="$SCRIPT_DIR" node --input-type=module <<'NODE_EOF'
 import { join } from 'node:path';
 const scriptDir = process.env.SCRIPT_DIR;
-const { resolveJiraBaseUrl } = await import(join(scriptDir, 'lib', 'resolve_jira_base_url.mjs'));
+const { resolveJiraBaseUrl } = await import(join(scriptDir, 'lib', 'report-review', 'resolve_jira_base_url.mjs'));
 const repoRoot = join(scriptDir, '..', '..', '..');
 process.stdout.write(
   `${resolveJiraBaseUrl({
@@ -84,8 +84,8 @@ write_evolution_support_artifacts() {
     }' >"$freshness_json"
 }
 
-MANIFEST_SCRIPT="${MANIFEST_SCRIPT:-$SCRIPT_DIR/lib/build_report_spawn_manifest.mjs}"
-VALIDATE_SCRIPT="${VALIDATE_SCRIPT:-$SCRIPT_DIR/lib/validate_report_review.mjs}"
+MANIFEST_SCRIPT="${MANIFEST_SCRIPT:-$SCRIPT_DIR/lib/report-review/build_report_spawn_manifest.mjs}"
+VALIDATE_SCRIPT="${VALIDATE_SCRIPT:-$SCRIPT_DIR/lib/report-review/validate_report_review.mjs}"
 
 # ── Pre-spawn (no --post): build spawn manifest ─────────────────────────────
 if [[ "$POST_FLAG" != "--post" ]]; then
@@ -127,9 +127,9 @@ cp "$RUN_DIR/${RUN_KEY}_REPORT_DRAFT.md" "$RUN_DIR/${RUN_KEY}_REPORT_FINAL.md"
 } > "$RUN_DIR/${RUN_KEY}_REVIEW_SUMMARY.md"
 
 if [[ "$ROUTE_KIND" != "reporter_scope_release" ]]; then
-  node "$SCRIPT_DIR/lib/build_feature_summary.mjs" "$RUN_DIR" "$RUN_KEY" >/dev/null
+  node "$SCRIPT_DIR/lib/feature-summary/build_feature_summary.mjs" "$RUN_DIR" "$RUN_KEY" >/dev/null
 fi
-node "$SCRIPT_DIR/lib/report_bundle_validator.mjs" "$RUN_KEY" "$RUN_DIR" >/dev/null
+node "$SCRIPT_DIR/lib/report-review/report_bundle_validator.mjs" "$RUN_KEY" "$RUN_DIR" >/dev/null
 write_evolution_support_artifacts
 
 if [[ -f "$RUN_DIR/task.json" ]]; then

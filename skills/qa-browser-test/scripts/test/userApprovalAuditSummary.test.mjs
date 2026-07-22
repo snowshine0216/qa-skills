@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildUserApprovalAuditSummary } from '../lib/runStage.mjs'
+import { buildUserApprovalAuditSummary } from '../lib/pipeline/runStage.mjs'
 
 const SEED = {
   strategy_objects: [

@@ -133,7 +133,7 @@ fi
 
 "$SCRIPT_DIR/check_runtime_env.sh" "$RUN_KEY" "jira,github" "$CONTEXT_DIR"
 issue_type="$(fetch_issue_type "$RAW_INPUT")"
-route_json="$(node "$SCRIPT_DIR/lib/classify_input.mjs" \
+route_json="$(node "$SCRIPT_DIR/lib/run-planning/classify_input.mjs" \
   "$RAW_INPUT" \
   "$issue_type" \
   "$FEATURE_KEY_INPUT" \

@@ -14,8 +14,11 @@
 // normalizeReference, hashCapabilityReference, isReferenceHash,
 // isSafeCapabilitySlug, defaultApplicability) live in referenceHashing.mjs,
 // and the T0 declaration grammar (parseInvocationDeclaration) lives in
-// declarationParser.mjs — both extracted leaves (batch-1 decomposition),
-// re-exported below so every existing import path keeps working.
+// declarationParser.mjs — both extracted leaves (batch-1 decomposition). This
+// module used to re-export the full set below so every existing import path
+// kept working unchanged (compatibility facade); batch-9 removed that
+// re-export block — every consumer now imports each primitive from its own
+// physical home directly.
 import {
   VALID_FEATURE_TYPES,
   VALID_APPLICABILITY,
@@ -27,17 +30,6 @@ import {
   isSafeCapabilitySlug,
 } from './referenceHashing.mjs'
 import { parseInvocationDeclaration } from './declarationParser.mjs'
-
-export {
-  VALID_FEATURE_TYPES,
-  VALID_APPLICABILITY,
-  defaultApplicability,
-  normalizeReference,
-  hashCapabilityReference,
-  isReferenceHash,
-  isSafeCapabilitySlug,
-  parseInvocationDeclaration,
-}
 
 const undecided = (source = 'none', diagnostics = []) => ({
   feature_type: null, legacy_reference: null, capability_applicability: 'unconfirmed',

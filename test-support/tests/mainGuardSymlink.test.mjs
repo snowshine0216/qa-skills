@@ -73,12 +73,12 @@ const ENTRY_POINTS = [
   { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/publish-jira.mjs' },
-  { path: 'skills/strategy-knowledge/scripts/lib/cmd-promote.mjs' },
+  { path: 'skills/strategy-knowledge/scripts/lib/promote/cmd-promote.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/cli.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs' },
 
   // --- `argv[1] === new URL(import.meta.url).pathname` ---------------------
-  { path: 'skills/defects-analysis/scripts/lib/gap_bundle_phase.mjs' },
+  { path: 'skills/defects-analysis/scripts/lib/gap-bundle/gap_bundle_phase.mjs' },
   { path: 'skills/ready-defects/scripts/lib/build_aggregate_report.mjs' },
   { path: 'skills/ready-defects/scripts/lib/compute_defect_plan.mjs' },
   { path: 'skills/ready-defects/scripts/lib/build_feishu_summary.mjs' },

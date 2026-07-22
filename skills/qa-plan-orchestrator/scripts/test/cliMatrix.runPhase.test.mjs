@@ -15,7 +15,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { markerSequence, streamTrace } from './cliMatrix.markerTrace.mjs'
-import { formatStructuredHalt } from '../lib/runPhase.mjs'
+import { formatStructuredHalt } from '../lib/postValidate/validationRunner.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')

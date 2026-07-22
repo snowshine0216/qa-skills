@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { selectNextUnblockedScenario } from '../lib/scenarioRunner.mjs'
-import { parseMatrix, scenariosFromMatrix } from '../lib/subObjectV1.mjs'
+import { selectNextUnblockedScenario } from '../lib/scenario-execution/scenarioRunner.mjs'
+import { parseMatrix, scenariosFromMatrix } from '../lib/test-plan/subObjectV1.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const model = () => parseMatrix(JSON.parse(readFileSync(join(HERE, 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))

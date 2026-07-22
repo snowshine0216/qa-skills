@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
-import { expandMatrix } from '../lib/matrixExpansion.mjs'
+import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
+import { expandMatrix } from '../lib/test-plan/matrixExpansion.mjs'
 
 // NOTE: indentation corrected vs. task-2.2-brief.md's pasted snippet, which
 // over-indents every line by one 4-space level (Category at level 1 instead
