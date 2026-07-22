@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { generateFeatureReport } from '../lib/generate_feature_report.mjs';
+import { generateFeatureReport } from '../../lib/report-generation/generate_feature_report.mjs';
 
 async function setupFeatureRun() {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-feature-report-'));

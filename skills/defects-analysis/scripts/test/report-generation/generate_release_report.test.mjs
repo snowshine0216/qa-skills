@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { generateReleaseReport } from '../lib/generate_release_report.mjs';
+import { generateReleaseReport } from '../../lib/report-generation/generate_release_report.mjs';
 
 it('generateReleaseReport builds aggregate risk ranking and feature packet links from feature summaries', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-release-report-'));
