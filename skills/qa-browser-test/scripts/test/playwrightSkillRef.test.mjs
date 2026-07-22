@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlaywrightSkillRef } from '../lib/scenarioRunner.mjs'
+import { buildPlaywrightSkillRef } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 describe('buildPlaywrightSkillRef — legacy flat envInfo (no envs)', () => {
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser' }

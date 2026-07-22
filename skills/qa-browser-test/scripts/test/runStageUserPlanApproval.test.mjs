@@ -24,10 +24,10 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
 
 const PLAN_CONTENT = '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Login (P1)\n**Status:** ⏳ Pending\n'

@@ -218,9 +218,12 @@ describe('re-dispatched shard prompts carry the round feedback (finding 2, fix r
 
 // Item 003 fix round 2, finding 6: the assembly-log write must be ATOMIC (temp-file + rename)
 // so a crash mid-write can never leave a truncated/half-written JSON artifact behind.
+// writePhase4aAssemblyLog moved from lib/runPhase.mjs to lib/spawn/spawnPhase4a.mjs
+// (batch-8, spawn/CLI domain seam) — repointed here in the same commit per
+// docs/2026-07-19-qa-plan-orchestrator-module-decomposition/fragile-guards.md.
 describe('writePhase4aAssemblyLog writes atomically (source pin)', () => {
   it('uses writeJsonAtomic, not the plain writeJson', () => {
-    const source = readFileSync(join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs'), 'utf8')
+    const source = readFileSync(join(SKILL_ROOT, 'scripts', 'lib', 'spawn', 'spawnPhase4a.mjs'), 'utf8')
     const fnStart = source.indexOf('async function writePhase4aAssemblyLog')
     expect(fnStart).toBeGreaterThan(-1)
     const fnBlock = source.slice(fnStart, source.indexOf('\n}', fnStart) + 2)

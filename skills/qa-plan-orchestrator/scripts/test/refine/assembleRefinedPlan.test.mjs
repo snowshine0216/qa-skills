@@ -1,0 +1,85 @@
+// New coverage (batch-7, step 8) for lib/refine/assembleRefinedPlan.mjs —
+// previously inlined in runRefine with no direct unit test (only end-to-end
+// exercise via ../../refine.spineResolve.test.mjs's dispatch subprocess test,
+// ../../refine.runSmoke.test.mjs's dispatch/apply smokes, and
+// ../../cliMatrix.refine.test.mjs's REFINE_DISPOSITIONS_INVALID exit-1 pin —
+// all unchanged and re-verified green after this extraction).
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { assembleRefinedPlan } from '../../lib/refine/assembleRefinedPlan.mjs'
+import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
+
+const FEATURE_ID = 'BCIN-ASSEMBLE1'
+const BASELINE_PLAN = [
+  'Plan',
+  '- Cat',
+  '    - Sub',
+  '        - <P1> Existing scenario A',
+  '            - step one',
+].join('\n')
+
+const DECISION_CONTEXT = {
+  decision: { capability_applicability: 'not-applicable', feature_type: 'enhancement' },
+  mapEntry: null, capabilitySlug: null, capabilityMatrixPaths: [],
+}
+
+describe('assembleRefinedPlan', () => {
+  let runDir, savedEnv
+  afterEach(() => {
+    if (savedEnv) { process.env = savedEnv; savedEnv = undefined }
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  // SIGNAL PROPAGATION: no cached refine_dispositions.json -> the qa-refine-diff
+  // dispatch (runSingleAgent) throws OrchestratorSpawnSignal under
+  // SPAWN_BRIDGE=orchestrator; this function has no try/catch around that call, so it
+  // must propagate uncaught.
+  it('SIGNAL PROPAGATION: dispatches qa-refine-diff (OrchestratorSpawnSignal) when no refine_dispositions.json exists yet', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-sig-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'coverage_spine.json'), '{}') // any parseable spine (or omit -> 'absent', either degrades)
+    savedEnv = { ...process.env }
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+
+    const finalPath = join(runDir, 'qa_plan_final.md')
+
+    await expect(assembleRefinedPlan({
+      featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+
+  it('a malformed refine_dispositions.json (unknown disposition value) throws REFINE_DISPOSITIONS_INVALID, baseline untouched (nothing written by this function)', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-invalid-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [{ scenario_title: '<P1> Existing scenario A', disposition: 'delete', reason: 'x' }],
+    }, null, 2))
+
+    const finalPath = join(runDir, 'qa_plan_final.md')
+
+    await expect(assembleRefinedPlan({
+      featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+    })).rejects.toThrow(/REFINE_DISPOSITIONS_INVALID/)
+  })
+
+  it('a resolved no-change disposition set applies cleanly and returns {plan, auditSidecar, dispositionsPath}', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-ok-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    writeFileSync(dispositionsPath, JSON.stringify({
+      dispositions: [{ scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' }],
+    }, null, 2))
+
+    const finalPath = join(runDir, 'qa_plan_final.md')
+
+    const result = await assembleRefinedPlan({
+      featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+    })
+
+    expect(result.plan).toBe(BASELINE_PLAN)
+    expect(result.auditSidecar.removed).toEqual([])
+    expect(result.dispositionsPath).toBe(dispositionsPath)
+  })
+})

@@ -53,31 +53,31 @@ shift
 
 case "$COMMAND" in
   init)
-    node "$SCRIPT_DIR/lib/cmd-init.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/catalog/cmd-init.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   reindex)
-    node "$SCRIPT_DIR/lib/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/catalog/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   retrieve)
-    node "$SCRIPT_DIR/lib/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/retrieval/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   list)
-    node "$SCRIPT_DIR/lib/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/retrieval/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
-    node "$SCRIPT_DIR/lib/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   collect)
-    node "$SCRIPT_DIR/lib/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/ingest/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   compile)
-    node "$SCRIPT_DIR/lib/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/compile/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   fuse)
-    node "$SCRIPT_DIR/lib/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/fuse/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   promote)
-    node "$SCRIPT_DIR/lib/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/promote/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   *)
     echo "Error: Unknown command '$COMMAND'" >&2

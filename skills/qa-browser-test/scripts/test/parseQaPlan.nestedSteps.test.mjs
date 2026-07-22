@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 
 // Regression for the parseSteps nesting-depth undercount (flagged as a non-blocking
 // observation during the qa-plan parity-recall-fix work).

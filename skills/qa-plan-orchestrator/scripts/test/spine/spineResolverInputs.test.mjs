@@ -16,7 +16,7 @@ import {
   expandPerAxisDimensions,
 } from '../../lib/spine/spineResolverInputs.mjs'
 import * as spineResolverInputsModule from '../../lib/spine/spineResolverInputs.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 // The capability-article parser moved to capabilityArticle.mjs (Item 3.5); this
 // suite still needs the real article's stanzas to drive per-axis expansion.
 import { parseCapabilityMatrixStanzas } from '../../lib/capability/capabilityArticle.mjs'

@@ -4,7 +4,7 @@
 //   (c) gap-miner is itself a writer of the namespace, so symmetric read/write paths;
 //   (d) Phase 0 only needs ID/status set, not the keyword-overlap math.
 // Excludes _-prefixed files per item 001's underscore-prefix exclusion convention.
-import { parse } from '../../../strategy-knowledge/scripts/lib/articleFrontmatter.mjs'
+import { parse } from '../../../strategy-knowledge/scripts/lib/article-schema/articleFrontmatter.mjs'
 import { join } from 'node:path'
 
 export function loadExistingPatterns(knowledgeDir, fs) {

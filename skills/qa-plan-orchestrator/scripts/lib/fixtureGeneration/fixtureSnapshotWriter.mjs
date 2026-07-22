@@ -38,7 +38,6 @@ import { buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
 export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/runPhase.mjs',
   'scripts/lib/runtimeSetup/runtimeEnv.mjs',
-  'scripts/lib/workflowState/workflowState.mjs',
   'scripts/lib/knowledge/wikiHelpers.mjs',
   'scripts/lib/artifact/artifactLookup.mjs',
   'scripts/lib/context/contextRules.mjs',

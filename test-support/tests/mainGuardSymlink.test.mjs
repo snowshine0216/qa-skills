@@ -73,7 +73,7 @@ const ENTRY_POINTS = [
   { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/publish-jira.mjs' },
-  { path: 'skills/strategy-knowledge/scripts/lib/cmd-promote.mjs' },
+  { path: 'skills/strategy-knowledge/scripts/lib/promote/cmd-promote.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/cli.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs' },
 

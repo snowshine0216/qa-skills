@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runObjectCreation } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun } from '../lib/workflowState.mjs'
+import { runObjectCreation } from '../lib/pipeline/runStage.mjs'
+import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 
 function buildState(runDir, overrides = {}) {
   const task = defaultTask('R1', '/p.md', null, {})

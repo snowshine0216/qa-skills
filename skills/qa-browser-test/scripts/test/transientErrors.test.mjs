@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { transientErrorsBlock } from '../lib/unitPromptBlocks.mjs'
+import { transientErrorsBlock } from '../lib/scenario-execution/unitPromptBlocks.mjs'
 
 describe('transientErrorsBlock', () => {
   it('returns a string (pure function)', () => {

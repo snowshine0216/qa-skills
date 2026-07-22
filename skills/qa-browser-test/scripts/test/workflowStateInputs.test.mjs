@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { defaultTask } from '../lib/workflowState.mjs'
+import { defaultTask } from '../lib/run-context/workflowState.mjs'
 
 describe('defaultTask — inputs.objects_to_create_seed', () => {
   it('defaults inputs to an empty object', () => {

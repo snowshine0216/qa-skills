@@ -1,0 +1,273 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { appendStartEvent, appendEndEvent, appendEvent, readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('eventsLogger', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('appendStartEvent creates events.jsonl with one line', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    const raw = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    expect(raw.trim().split('\n')).toHaveLength(1)
+    const event = JSON.parse(raw.trim().split('\n')[0])
+    expect(event).toEqual({ kind: 'start', stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+  })
+
+  it('appendEndEvent appends after start', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    await appendEndEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:01.500Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map(e => e.kind)).toEqual(['start', 'end'])
+  })
+
+  it('is idempotent — duplicate (stage, attempt, kind) is skipped', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:05.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('2026-04-25T08:00:00.000Z')
+  })
+
+  it('appendEndEvent is idempotent — duplicate end event keeps first timestamp', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    await appendEndEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:01.000Z' })
+    await appendEndEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:10.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events[1].kind).toBe('end')
+    expect(events[1].timestamp).toBe('2026-04-25T08:00:01.000Z')
+  })
+
+  it('allows distinct attempts for the same stage', async () => {
+    await appendStartEvent(runDir, { stage: 'review', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    await appendEndEvent(runDir, { stage: 'review', attempt: 1, timestamp: '2026-04-25T08:00:05.000Z' })
+    await appendStartEvent(runDir, { stage: 'review', attempt: 2, timestamp: '2026-04-25T08:01:00.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(3)
+  })
+
+  it('readEvents returns [] when events.jsonl is missing', async () => {
+    const events = await readEvents(runDir)
+    expect(events).toEqual([])
+  })
+
+  it('readEvents re-throws non-ENOENT errors (e.g. EISDIR)', async () => {
+    // Place a directory where the file should be to trigger EISDIR
+    mkdirSync(join(runDir, 'events.jsonl'))
+    await expect(readEvents(runDir)).rejects.toThrow()
+  })
+
+  it('readEvents skips malformed lines (defensive)', async () => {
+    await appendStartEvent(runDir, { stage: 'init', attempt: 1, timestamp: '2026-04-25T08:00:00.000Z' })
+    const path = join(runDir, 'events.jsonl')
+    const raw = readFileSync(path, 'utf8')
+    writeFileSync(path, raw + 'not-json\n', 'utf8')
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+  })
+})
+
+describe('eventsLogger — D3-pre id-keyed idempotency', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-d3-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('two events with same kind+stage+attempt but different id both append', async () => {
+    await appendEvent(runDir, { kind: 'scenario_start', stage: 'execution', attempt: 1, id: 'scenario-01', timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendEvent(runDir, { kind: 'scenario_start', stage: 'execution', attempt: 1, id: 'scenario-02', timestamp: '2026-04-26T00:00:01.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map(e => e.id)).toEqual(['scenario-01', 'scenario-02'])
+  })
+
+  it('events with same kind+stage+attempt+id deduplicate', async () => {
+    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendEvent(runDir, { kind: 'progress', stage: 'execution', attempt: 1, id: '1', timestamp: '2026-04-26T00:00:59.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('2026-04-26T00:00:00.000Z')
+  })
+
+  it('events with absent id preserve legacy keying (start::execution::1 still dedupes)', async () => {
+    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:00.000Z' })
+    await appendStartEvent(runDir, { stage: 'execution', attempt: 1, timestamp: '2026-04-26T00:00:59.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+  })
+})
+
+import {
+  appendObjectStartEvent, appendObjectEndEvent, appendSpawnEvent,
+} from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendEvent locking', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'evt-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('acquires the commit lock by default (lock is gone after the call)', async () => {
+    await appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'x' })
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+    expect(await readEvents(runDir)).toHaveLength(1)
+  })
+
+  it('does NOT acquire the lock when locked:true (caller already holds it)', async () => {
+    // Forge a held lock; with locked:true the append must NOT block on it.
+    writeFileSync(join(runDir, '.commit.lock'), JSON.stringify({ pid: process.pid, hostname: 'h', acquired_at: Date.now() }))
+    await appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'y' }, { locked: true })
+    expect(await readEvents(runDir)).toHaveLength(1)
+    // the forged lock is untouched (we did not acquire/release it)
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(true)
+  })
+
+  it('two concurrent default appends do not lose updates', async () => {
+    await Promise.all([
+      appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'a' }),
+      appendEvent(runDir, { kind: 'k', stage: 's', attempt: 1, id: 'b' }),
+    ])
+    const ids = (await readEvents(runDir)).map(e => e.id).sort()
+    expect(ids).toEqual(['a', 'b'])
+  })
+})
+
+describe('eventsLogger — object_start / object_end / spawn (per-unit rework)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-pu-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('appendObjectStartEvent writes kind:object_start with id keyed on object_name', async () => {
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'object_start', stage: 'object_creation', attempt: 1, id: 'QA-Foo',
+      object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+  })
+
+  it('appendObjectEndEvent records status', async () => {
+    await appendObjectEndEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', status: 'created',
+      timestamp: '2026-05-04T08:00:05.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0].kind).toBe('object_end')
+    expect(events[0].status).toBe('created')
+    expect(events[0].id).toBe('QA-Foo')
+  })
+
+  it('object_start dedupes per (stage, attempt, object_name)', async () => {
+    await appendObjectStartEvent(runDir, { stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendObjectStartEvent(runDir, { stage: 'object_creation', attempt: 1, object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:30.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('2026-05-04T08:00:00.000Z')
+  })
+
+  it('appendSpawnEvent records subagent + manifest_path keyed on stage::subagent::attempt', async () => {
+    await appendSpawnEvent(runDir, {
+      stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1,
+      manifest_path: '/abs/spawn_manifest.json', timestamp: '2026-05-04T08:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0]).toEqual({
+      kind: 'spawn',
+      stage: 'object_creation',
+      attempt: 1,
+      id: 'object_creation::qa-object-creator::1',
+      subagent: 'qa-object-creator',
+      manifest_path: '/abs/spawn_manifest.json',
+      timestamp: '2026-05-04T08:00:00.000Z',
+    })
+  })
+
+  it('two spawn events with different attempts both append', async () => {
+    await appendSpawnEvent(runDir, { stage: 'execution', subagent: 'qa-scenario-executor', attempt: 1, manifest_path: '/p1', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendSpawnEvent(runDir, { stage: 'execution', subagent: 'qa-scenario-executor', attempt: 2, manifest_path: '/p2', timestamp: '2026-05-04T08:01:00.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+  })
+
+  it('two spawn events for different unit_ids at same stage/subagent/attempt both append', async () => {
+    await appendSpawnEvent(runDir, { stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1, unit_id: 'QA-Foo', manifest_path: '/p1', timestamp: '2026-05-04T08:00:00.000Z' })
+    await appendSpawnEvent(runDir, { stage: 'object_creation', subagent: 'qa-object-creator', attempt: 1, unit_id: 'QA-Bar', manifest_path: '/p2', timestamp: '2026-05-04T08:00:01.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map(e => e.unit_id)).toEqual(['QA-Foo', 'QA-Bar'])
+  })
+})
+
+// ── Task 7 — artifact_ready / checks_activated (coverage-contract v2 scheduler) ─────
+import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendArtifactReadyEvent — typed-dependency artifact readiness with a scratch fingerprint', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-artifact-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:artifact_ready with unit_id + scratch_fingerprint, id keyed on unit_id', async () => {
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'scenario-04--Library-Report--authoring',
+      scratch_fingerprint: 'abc123', timestamp: '2026-07-15T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'artifact_ready', stage: 'execution', attempt: 1,
+      id: 'scenario-04--Library-Report--authoring',
+      unit_id: 'scenario-04--Library-Report--authoring',
+      scratch_fingerprint: 'abc123', timestamp: '2026-07-15T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same (stage, attempt, unit_id) — idempotent across resumes', async () => {
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0' })
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('t0')
+  })
+
+  it('two different producer units both append independently — never merged', async () => {
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0' })
+    await appendArtifactReadyEvent(runDir, { stage: 'execution', attempt: 1, unit_id: 'u2', scratch_fingerprint: 'fp2', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map((e) => e.unit_id)).toEqual(['u1', 'u2'])
+  })
+})
+
+describe('appendChecksActivatedEvent — failure-triggered expansion signal', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-activated-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:checks_activated with the trigger check + activated check ids', async () => {
+    await appendChecksActivatedEvent(runDir, {
+      stage: 'execution', attempt: 1, trigger_check_id: 'secondary-canary',
+      activated_check_ids: ['c1', 'c2'], timestamp: '2026-07-15T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'checks_activated', stage: 'execution', attempt: 1,
+      id: 'secondary-canary',
+      trigger_check_id: 'secondary-canary', activated_check_ids: ['c1', 'c2'],
+      timestamp: '2026-07-15T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same trigger check', async () => {
+    await appendChecksActivatedEvent(runDir, { stage: 'execution', attempt: 1, trigger_check_id: 'c1', activated_check_ids: ['c2'], timestamp: 't0' })
+    await appendChecksActivatedEvent(runDir, { stage: 'execution', attempt: 1, trigger_check_id: 'c1', activated_check_ids: ['c2'], timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+  })
+})

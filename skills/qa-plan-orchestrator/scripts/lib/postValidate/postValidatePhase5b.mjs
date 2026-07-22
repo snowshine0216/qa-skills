@@ -1,0 +1,144 @@
+// Phase-5b post-validation, extracted out of runPhase.mjs (batch-8, postValidate
+// domain seam). Depends on the shared postValidate infra already physically
+// homed: resolveDraftPath/resolvePreviousDraftPath/findLatestPhaseDraftPath,
+// requestFulfillmentTracking (batch-8 step 4), coverage-ledger/spine mapping
+// (batch-8 step 7), draftBoundaryHelpers (batch-8 step 13),
+// auditSidecarShapeCheck + reviewDispositionParsing (batch-8 step 15),
+// runValidations (batch-8 step 1), readRequiredText (batch-8 step 2).
+//
+// Split into postValidatePhase5b (draft resolution + no-diff gate + finalize),
+// runPhase5bValidations (auxiliary state + the runValidations call +
+// blocking-requirements gate), and reconcilePhase5b (the phase5a-merges
+// sidecar resolution + non-fatal reconciliation try/catch) to clear the
+// 50-line function limit — pure structural split, same pattern as batch-8
+// step 14's postValidatePhase4c split. The try/catch is LIFTED WHOLE into
+// reconcilePhase5b, never re-nested — signal-propagation invariant preserved.
+import { join } from 'node:path'
+import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
+import { updateLatestDraftMetadata } from '../workflowState/draftDiscovery.mjs'
+import { saveState } from '../workflowState/runStateIO.mjs'
+import {
+  loadRequestFulfillment,
+  collectUnsatisfiedBlockingRequirements,
+} from '../workflowState/requestFulfillmentTracking.mjs'
+import { collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds } from '../coveragePreservation/coverageLedger.mjs'
+import { validateDraftCoveragePreservation } from '../coveragePreservation/coveragePreservationContract.mjs'
+import { validateCheckpointAudit } from '../reviewContracts/checkpointAuditContract.mjs'
+import { validateCheckpointDelta } from '../reviewContracts/checkpointDeltaContract.mjs'
+import { validateJourneySynthesisTablePreservation } from '../reviewContracts/journeySynthesisContract.mjs'
+import { validateExecutableSteps, validateNoDraftUsageSection } from '../reviewContracts/executableStepsContract.mjs'
+import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
+import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
+import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
+import { runValidations, formatStructuredHalt } from './validationRunner.mjs'
+import { readRequiredText } from './requiredTextReader.mjs'
+import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
+import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
+import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
+import { runPhase5bReconciliation } from '../runPhase5bReconciliation.mjs'
+
+async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
+  const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const phase5bAuditSidecar = await loadAuditSidecar(runDir, 'phase5b', parseRoundFromDraftPath(draftPath))
+  await runValidations('phase5b', runDir, [
+    { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
+    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
+    { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
+    { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
+    { label: 'phase5b checkpoint audit', result: validateCheckpointAudit(checkpointAuditContent, {
+      requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
+      unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
+    }) },
+    { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
+    { label: 'phase5b draft usage section', result: validateNoDraftUsageSection(afterContent) },
+    ...buildAuditSidecarShapeCheck('phase5b audit sidecar shape', phase5bAuditSidecar),
+  ])
+  const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
+  const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
+  if (unsatisfiedBlockingRequirements.length > 0) {
+    throw new Error(`phase5b cannot recommend shipment while blocking request requirements remain unsatisfied: ${unsatisfiedBlockingRequirements.join(', ')}`)
+  }
+}
+
+// Task 3.4b: "phase 5b reconciliation surfaces the round's merges to the
+// operator" (spec §4). The merges are the phase5a round's own
+// coverage-preservation audit sidecar — the review/refactor loop that just
+// ran, immediately upstream of this checkpoint.
+//
+// Task 3.4b fix-round-1 (Critical review finding): this round is resolved
+// INDEPENDENTLY of `beforePath`, not from it. `beforePath` comes from
+// resolvePreviousDraftPath, which special-cases task.return_to_phase ===
+// 'phase5b' (the state set after every "return phase5b" checkpoint
+// verdict — references/review-rubric-phase5b.md:46, gated by the
+// `rerunRequested` check above) to return task.latest_draft_path — the
+// PREVIOUS phase5b draft (e.g. qa_plan_phase5b_r1.md, or a
+// _r1_reconciled.md sibling), not a phase5a draft at all. Parsing "the
+// phase5a round" out of that path on a phase5b self-loop (round 2+)
+// silently extracted a phase5b round number instead (or 0 for the
+// _reconciled.md case, which parseRoundFromDraftPath's `_r(\d+)\.md$`
+// pattern does not match), surfacing a stale/wrong phase5a sidecar.
+// findLatestPhaseDraftPath(runDir, 'phase5a') is the same loop-independent
+// primitive resolvePreviousDraftPath itself falls back to on a first
+// phase5b round (previousMap.phase5b === 'phase5a') — reusing it directly
+// here removes the self-loop special case from the picture entirely, so
+// "the phase5a round that fed this phase5b sequence" is correct whether
+// this is the first phase5b round or a self-loop round N.
+// Precomputed into named variables (not inlined) so this read stays
+// distinct, by inspection, from this phase's own
+// loadAuditSidecar(runDir, 'phase5b', ...) call above, and so it does not
+// collide with runPhase.auditSidecar.test.mjs's source-pin test asserting
+// exactly 3 inline loadAuditSidecar(runDir, '<phase>', parseRoundFromDraftPath(...))
+// call sites.
+async function reconcilePhase5b(featureId, runDir, state, draftPath) {
+  const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
+  const phase5aMergesRound = parseRoundFromDraftPath(phase5aDraftPath)
+  const phase5aMergesSidecar = await loadAuditSidecar(runDir, 'phase5a', phase5aMergesRound)
+
+  // Item 005 (AC-WIRE-4): non-fatal reconciliation pass. Failure logs but proceeds.
+  try {
+    await runPhase5bReconciliation(featureId, runDir, { draftPath, state, phase5aMergesSidecar })
+  } catch (err) {
+    console.warn(`[phase5b-reconcile] non-fatal error: ${err && err.message ? err.message : err}; proceeding with un-reconciled draft.`)
+  }
+}
+
+export async function postValidatePhase5b(featureId, runDir, state) {
+  const draftPath = await resolveDraftPath(state.task, runDir, 'phase5b')
+  const checkpointAuditPath = join(runDir, 'context', `checkpoint_audit_${featureId}.md`)
+  const checkpointDeltaPath = join(runDir, 'context', `checkpoint_delta_${featureId}.md`)
+  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5b')
+  const [checkpointAuditContent, checkpointDeltaContent, beforeContent, rawAfterContent] = await Promise.all([
+    readRequiredText(checkpointAuditPath),
+    readRequiredText(checkpointDeltaPath),
+    readRequiredText(beforePath),
+    readRequiredText(draftPath),
+  ])
+  // Item 5.5: injected BEFORE the no-diff check below (same reasoning as
+  // phase5a — a round that only dropped the pending-review row must still
+  // read as "no real change").
+  const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
+  // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
+  if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
+    throw new Error(formatStructuredHalt({
+      phaseId: 'phase5b',
+      reason: 'phase5b-no-diff',
+      expectedInput: beforePath,
+      expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
+      nextAction: `Either edit ${draftPath} to address findings in context/checkpoint_audit_${featureId}.md, or set the Final Disposition in context/checkpoint_delta_${featureId}.md to '- accept', then run with --resume.`,
+    }))
+  }
+
+  await runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath })
+  await reconcilePhase5b(featureId, runDir, state, draftPath)
+
+  state.task.current_phase = 'phase_5b_checkpoint_refactor'
+  state.task.return_to_phase = extractReturnToPhase(checkpointDeltaContent, ['## Final Disposition'])
+  // If reconciliation rewrote latest_draft_path, prefer that; otherwise use draftPath.
+  updateLatestDraftMetadata(state.task, state.task.latest_draft_path || draftPath, 'phase5b')
+  state.run.review_completed_at = new Date().toISOString()
+  await writeArtifactLookup(featureId, runDir)
+  await saveState(state)
+  console.log('PHASE_5B_COMPLETE')
+}

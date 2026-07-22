@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { validateSpineCoverage } from '../../lib/spine/spineCoverageValidator.mjs'
 
 const spine = { dimensions: [{ id: 'object-type', values: ['Metric', 'Attribute', 'Consolidation'] }], interactions: [] }

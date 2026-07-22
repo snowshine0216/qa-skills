@@ -14,7 +14,7 @@ import { decidePreflight } from './uxPreflight.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'
 import { recognizeCaptureArrival, hasFigmaPendingMarker, contentHasDeferredSentinel } from './captureArrivalRecognizer.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
-import { buildFigmaRecapturePrompt } from '../promptDrafting/promptBuilders.mjs'
+import { buildFigmaRecapturePrompt } from '../promptDrafting/phase1RequestBuilders.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'
 
 // Names the expected context/ capture pattern so a misnamed capture is self-diagnosable
@@ -54,6 +54,36 @@ async function defaultDispatchRecapture({ featureId, runDir, task, run }) {
   await runSingleAgent(`refine-figma-${featureId}`, prompt, figmaOutputPath, { phaseId: 'refine' })
 }
 
+// I/O (batch-7 step 3: UX gate orchestration, extracted to shrink runRefineUxGate
+// under the 50-line function limit — pure structural split, no behavior change).
+// The gate's `decision.action === 'pass'` branch: re-dispatch the phase-1 Figma
+// leg. Under orchestrator this throws OrchestratorSpawnSignal (relayed as
+// SPAWN_MANIFEST) and never returns here — deliberately NO try/catch around
+// dispatchRecapture, so that throw propagates through this function and
+// through runRefineUxGate unmodified (pinned by
+// scripts/test/uxEvidence/refineUxGate.test.mjs's "AC-5: pass → re-dispatch
+// propagates OrchestratorSpawnSignal" test). On --resume the recognizer above
+// will have already seen the sentinel-free rewrite. If dispatchRecapture DOES
+// return (non-orchestrator bridge) and the capture did not land (metadata
+// still provisional), that is a capture failure → halt, never a proceed.
+async function resolveGatePassBranch({ featureId, runDir, task, run, figmaUrl, dispatchRecapture, metadataStillProvisionalFn }) {
+  await dispatchRecapture({ featureId, runDir, task, run })
+  if (await metadataStillProvisionalFn(runDir, featureId)) {
+    return {
+      action: 'halt',
+      captureArrived: false,
+      haltText: renderUxPreflightHalt({
+        phaseId: 'refine',
+        figmaUrl,
+        probe: null,
+        failure: 'capture-failed: the re-dispatched Figma capture did not produce a sentinel-free figma_metadata file',
+        extraLines: [EXPECTED_CAPTURE_LINE],
+      }),
+    }
+  }
+  return { action: 'proceed', captureArrived: true }
+}
+
 // Edge (I/O, injectable deps for unit tests). Returns
 //   { action: 'proceed', captureArrived } | { action: 'halt', captureArrived: false, haltText }
 // runRefine relays a 'halt' as console.log(haltText) + process.exit(3), and threads
@@ -82,26 +112,7 @@ export async function runRefineUxGate({ featureId, runDir, task, run, prevManife
   const decision = decideFn({ figmaUrl, probe, allowProvisional })
 
   if (decision.action === 'pass') {
-    // Re-dispatch the phase-1 Figma leg. Under orchestrator this throws
-    // OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST) and never returns here; on
-    // --resume the recognizer above will have already seen the sentinel-free rewrite. If
-    // dispatchRecapture DOES return (non-orchestrator bridge) and the capture did not land
-    // (metadata still provisional), that is a capture failure → halt, never a proceed.
-    await dispatchRecapture({ featureId, runDir, task, run })
-    if (await metadataStillProvisionalFn(runDir, featureId)) {
-      return {
-        action: 'halt',
-        captureArrived: false,
-        haltText: renderUxPreflightHalt({
-          phaseId: 'refine',
-          figmaUrl,
-          probe: null,
-          failure: 'capture-failed: the re-dispatched Figma capture did not produce a sentinel-free figma_metadata file',
-          extraLines: [EXPECTED_CAPTURE_LINE],
-        }),
-      }
-    }
-    return { action: 'proceed', captureArrived: true }
+    return resolveGatePassBranch({ featureId, runDir, task, run, figmaUrl, dispatchRecapture, metadataStillProvisionalFn })
   }
 
   if (decision.action === 'provisional' || decision.action === 'skip') {
