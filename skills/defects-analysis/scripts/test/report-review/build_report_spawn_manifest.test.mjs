@@ -1,6 +1,8 @@
 import { it, describe, expect } from 'vitest'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
 import {
@@ -8,6 +10,7 @@ import {
   buildRawPrFacts,
   buildSubagentPrompt,
   buildManifest,
+  resolveRepoRoot,
 } from '../../lib/report-review/build_report_spawn_manifest.mjs';
 
 const SECTION_HEADINGS = [
@@ -377,4 +380,26 @@ it('build_report_spawn_manifest.mjs CLI writes manifest file and prints SPAWN_MA
   expect(manifest.requests[0].openclaw.args.task).toMatch(/BCIN-7669/);
 
   await rm(runDir, { recursive: true, force: true });
+});
+
+describe('resolveRepoRoot', () => {
+  // This test file lives at scripts/test/report-review/, so the repo root is five
+  // directories up: report-review → test → scripts → defects-analysis → skills →
+  // repo-root. Computed independently so the assertion cannot drift with the module.
+  const repoRootFromTest = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
+
+  it('resolves to the actual repo root, not one level above it', () => {
+    // The prior bug climbed three levels from SKILL_ROOT (skills/defects-analysis),
+    // landing one directory ABOVE the repo root. This pins the correct 2-climb value.
+    expect(resolveRepoRoot()).toBe(repoRootFromTest);
+  });
+
+  it('resolves to a directory that actually contains the skill and jira-cli', () => {
+    // Semantic guard: loadJiraBaseUrl looks for repoRoot/skills/jira-cli/.env. The
+    // buggy root pointed above the repo, where these paths do not exist, so the
+    // JIRA base URL silently fell back to its placeholder.
+    const root = resolveRepoRoot();
+    expect(existsSync(join(root, 'skills', 'jira-cli'))).toBe(true);
+    expect(existsSync(join(root, 'skills', 'defects-analysis', 'scripts'))).toBe(true);
+  });
 });
