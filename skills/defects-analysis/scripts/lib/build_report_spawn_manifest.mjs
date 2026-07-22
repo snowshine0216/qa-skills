@@ -7,6 +7,14 @@ import { resolveJiraBaseUrl } from './resolve_jira_base_url.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+// Repo root is two directories above the skill root (skills/defects-analysis →
+// skills → repo). An earlier version climbed three, landing one level above the
+// repo, so loadJiraBaseUrl's .env candidates never resolved and the JIRA base URL
+// silently fell back to its placeholder.
+export function resolveRepoRoot() {
+  return join(SKILL_ROOT, '..', '..');
+}
+
 const SECTION_HEADINGS = [
   '## 1. Report Header',
   '## 2. Executive Summary',
@@ -189,7 +197,7 @@ async function main() {
   const routeKind = task.route_kind ?? '';
   const round = (task.phase5_round ?? 0) + 1;
 
-  const repoRoot = join(SKILL_ROOT, '..', '..', '..');
+  const repoRoot = resolveRepoRoot();
   const jiraBaseUrl = loadJiraBaseUrl(repoRoot);
 
   const jiraRaw = await (async () => {
