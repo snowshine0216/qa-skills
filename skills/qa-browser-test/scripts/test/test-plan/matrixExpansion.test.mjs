@@ -7,14 +7,21 @@ describe('matrix expansion', () => {
     expect(BROWSER_PLATFORMS.has('Library')).toBe(true)
     expect(BROWSER_PLATFORMS.has('Workstation')).toBe(false)
   })
+  it('treats Webstation (browser SPA) as a browser platform, distinct from Workstation desktop', () => {
+    expect(BROWSER_PLATFORMS.has('Webstation')).toBe(true)
+    expect(BROWSER_PLATFORMS.has('Workstation')).toBe(false)
+    expect(platformOf('Webstation-Dashboard')).toBe('Webstation')
+  })
   it('expands per-surface, routing non-browser platforms to manual execution units', () => {
     const units = expandMatrix({ matrix: [
       { surface: 'Library-Report', mode: 'authoring' },
+      { surface: 'Webstation-Report', mode: 'authoring' },
       { surface: 'Workstation-Report', mode: 'authoring' },
       { surface: 'iOS-Dashboard', mode: 'consumption' },
     ] })
     expect(units).toEqual([
       { surface: 'Library-Report', mode: 'authoring', execution: 'browser' },
+      { surface: 'Webstation-Report', mode: 'authoring', execution: 'browser' },
       { surface: 'Workstation-Report', mode: 'authoring', execution: 'manual' },
       { surface: 'iOS-Dashboard', mode: 'consumption', execution: 'manual' },
     ])
