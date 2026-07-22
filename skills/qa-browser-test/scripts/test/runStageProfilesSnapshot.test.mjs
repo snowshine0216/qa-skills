@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runObjectCreation } from '../lib/runStage.mjs'
-import { defaultTask, defaultRun, saveState } from '../lib/workflowState.mjs'
+import { runObjectCreation } from '../lib/pipeline/runStage.mjs'
+import { defaultTask, defaultRun, saveState } from '../lib/run-context/workflowState.mjs'
 
 let tmpDir
 beforeEach(() => {

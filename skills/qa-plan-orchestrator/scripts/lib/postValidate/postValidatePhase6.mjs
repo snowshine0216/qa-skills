@@ -32,7 +32,7 @@ import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarSha
 import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
 import { resolveFeatureClassification } from './featureClassificationContext.mjs'
 import { loadCoverageSpine, loadCoverageLedgerDocument, resolveSpineMappingTable, buildSpineValidationChecks } from '../spine/coverageLedgerMapping.mjs'
-import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 
 async function resolvePhase6Content(featureId, runDir, state) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')

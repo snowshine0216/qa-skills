@@ -4,13 +4,13 @@ import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun, updateStageStatus, saveState, loadState } from '../lib/workflowState.mjs'
+import { defaultTask, defaultRun, updateStageStatus, saveState, loadState } from '../lib/run-context/workflowState.mjs'
 
 // We test the retry guard logic by directly invoking runStage via subprocess.
 // For pure-function tests, we import the helpers.
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '..', 'lib', 'runStage.mjs')
+const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '..', 'lib', 'pipeline', 'runStage.mjs')
 const NODE = process.execPath
 
 describe('spawn retry guard', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildDepClassifierPrompt } from '../lib/depClassifierBuilder.mjs'
+import { buildDepClassifierPrompt } from '../lib/object-provisioning/depClassifierBuilder.mjs'
 
 const QA_PLAN = `# X-1 QA Plan
 ## scenario-01 — open dashboard (P1)
