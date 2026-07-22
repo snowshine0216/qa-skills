@@ -121,7 +121,7 @@ After compile, run `reindex` to update `_catalog.json`.
 > article, even when it shares a `source` key or has strong tag/title overlap with another
 > draft. (Incident: commit `d65b4497` fused this article into three unrelated feature
 > narratives via exactly this path and flipped it to `status: reviewed`, bypassing human
-> review.) See `isCapabilityMatrixEntry` in `scripts/lib/capabilityMatrixGuard.mjs`.
+> review.) See `isCapabilityMatrixEntry` in `scripts/lib/capability-guard/capabilityMatrixGuard.mjs`.
 
 ### `fuse --source <skill> --run <key> [--fuse-output <file>]`
 

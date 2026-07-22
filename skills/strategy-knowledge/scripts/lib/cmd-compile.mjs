@@ -19,7 +19,7 @@ import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { expectValue, RequiredValueError } from './expectValue.mjs'
-import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 const __dirname = dirname(fileURLToPath(import.meta.url))

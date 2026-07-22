@@ -15,7 +15,7 @@ import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
 import { planPromotions } from './promoteCandidateSelector.mjs'
-import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from './capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from './capability-guard/capabilityMatrixGuard.mjs'
 
 const articlePath = (knowledgeDir, entry) => join(knowledgeDir, entry.type, `${entry.slug}.md`)
 

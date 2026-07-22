@@ -24,7 +24,7 @@ import { resolveParityMapDir } from '../../scripts/lib/capability/parityMapStore
 import { readCapabilityMatrixArticle } from '../../scripts/lib/capability/capabilityArticle.mjs'
 import { resolveCapabilityMatrixPaths } from '../../scripts/lib/spine/spineResolverInputs.mjs'
 import { validateCapabilityProvenance } from '../../scripts/lib/capability/capabilityProvenance.mjs'
-import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../../../strategy-knowledge/scripts/lib/capability-guard/capabilityMatrixGuard.mjs'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../lib/json-io.mjs'
 import { digestShardDir, diffDigests } from './lib/digest.mjs'
 import { diffBaseline } from './lib/baselinePin.mjs'

@@ -11,7 +11,7 @@ import { join, resolve, sep } from 'node:path'
 import { readParityShard, removeCapabilityAssociationIfUnreferenced, resolveParityMapDir } from './lib/capability/parityMapStore.mjs'
 import { getSkillRoot } from './lib/workflowState/runStateIO.mjs'
 import { isSafeCapabilitySlug } from './lib/featureRouting/referenceHashing.mjs'
-import { isCapabilityMatrixEntry } from '../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from '../../strategy-knowledge/scripts/lib/capability-guard/capabilityMatrixGuard.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 const fail = (code, detail) => ({ ok: false, code, detail })

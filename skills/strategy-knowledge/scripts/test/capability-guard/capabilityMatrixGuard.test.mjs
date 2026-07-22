@@ -5,7 +5,7 @@
 // one predicate every merge/fuse/promote selection site must consult so that
 // cannot happen again through any path.
 import { describe, it, expect } from 'vitest'
-import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../lib/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../../lib/capability-guard/capabilityMatrixGuard.mjs'
 
 describe('isCapabilityMatrixEntry', () => {
   it('returns true when tags include capability-matrix', () => {

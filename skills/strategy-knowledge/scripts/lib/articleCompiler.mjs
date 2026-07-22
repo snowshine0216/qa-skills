@@ -22,7 +22,7 @@ import {
   truncateRawContent,
 } from './compilePromptBuilder.mjs'
 import { findMergeTarget } from './mergeDetector.mjs'
-import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
 
 export { truncateRawContent }
 

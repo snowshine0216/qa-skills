@@ -36,7 +36,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tokenize, countOverlap } from '../../../../strategy-knowledge/scripts/lib/tokenBagOverlap.mjs'
-import { isCapabilityMatrixEntry } from '../../../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from '../../../../strategy-knowledge/scripts/lib/capability-guard/capabilityMatrixGuard.mjs'
 import { applyKeywordHygiene } from '../xfAudit/featureKeywordBag.mjs'
 import { resolveKnowledgeDir } from './capabilitySlugResolution.mjs'
 import { isSafeCapabilitySlug } from '../featureRouting/referenceHashing.mjs'

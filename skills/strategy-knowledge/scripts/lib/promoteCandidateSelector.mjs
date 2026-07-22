@@ -6,7 +6,7 @@
 //   * promoted standalone to reviewed when no related article exists (novel draft).
 // This module only computes the pairing; I/O and LLM dispatch live in promote.mjs.
 
-import { isCapabilityMatrixEntry } from './capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
 
 const DRAFT_STATUS = 'draft'
 const TARGET_STATUS = 'reviewed'

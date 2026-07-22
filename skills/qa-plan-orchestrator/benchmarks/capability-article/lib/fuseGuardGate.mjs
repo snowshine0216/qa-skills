@@ -1,6 +1,6 @@
 // Promote/compile/explicit-fuse guards for TARGET, SOURCE, and ARCHIVE roles
 // (plan 2026-07-16 v5, Item 6.2). Drives the REAL, already-shipped
-// `isCapabilityMatrixEntry` guard (skills/strategy-knowledge/scripts/lib/
+// `isCapabilityMatrixEntry` guard (skills/strategy-knowledge/scripts/lib/capability-guard/
 // capabilityMatrixGuard.mjs) -- the single predicate every merge/fuse/
 // promote selection site in strategy-knowledge consults
 // (cmd-fuse.mjs's source-candidate filter, articleCompiler.mjs's target AND
