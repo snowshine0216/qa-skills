@@ -1,3 +1,16 @@
+## [0.15.46.0] - 2026-07-22
+
+### Added
+- **qa-browser-test: `Webstation` is now a browser platform** in `matrixExpansion`'s allowlist. Webstation is the browser Workstation client (the `/MicroStrategyLibrary/apps/…` admin-modeling/workstation SPA) driven via the existing `webstation` role URL — a genuine browser surface, distinct from the `Workstation` desktop client, which stays manual. Previously any Workstation/Webstation surface fell through to manual/unsupported, so a plan whose Workstation legs are exercised through the browser SPA (BCIN-8194, per operator direction) could not have those units dispatched. `matrixExpansion.test.mjs` asserts Webstation → browser while Workstation stays non-browser.
+- **8 BCIN-8194 test users recorded in the tec-l-1183620 inventory** (previously-empty user shard): `ai-admin-1..5` (existing System Administrators → USR_FullPrivilege; `ai-admin-2/3` doubling as the two distinct MBX_TwoRecipients mailboxes) plus the three privilege-restricted fixtures the env lacked (`qa8194-noemail`, `qa8194-scheduleonly`, `qa8194-subothers`). All 8 carry distinct `@microstrategy.com` addresses on the Webmail device — previously all five ai-admins shared one address, which made MBX_TwoRecipients unsatisfiable.
+- Domain-skill knowledge from the BCIN-8337 run: Library advanced-sort and report-authoring articles (advanced-sort-report-editor, save-and-save-as, sort-verification, report-editor) plus new `drafts/inbox.md` entries.
+
+### Fixed
+- **qa-test-planner could not build large test plans** — with only Read+Write it had to emit all of `test_progress.md` in a single response, which truncates on coverage-contract v2 plans (BCIN-8194: 283 units repeatedly landed as ~126 with the BI Web and Webstation sections dropped). The agent now carries Edit (both `.claude` and `.github` mirrors) so it appends unit batches incrementally, matching the access most other qa-* agents already have.
+
+### Changed
+- The tec-l-1183620 real-inventory regression guard now pins post-migration growth explicitly: stripping exactly the 8 recorded BCIN-8194 user rows (and the refreshed scan stamp) must re-produce the archived v1 monolith byte-for-byte; the rebuild `totalObjects` pin moves 253 → 261.
+
 ## [0.15.45.1] - 2026-07-21
 
 ### Changed
