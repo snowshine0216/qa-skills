@@ -1,6 +1,6 @@
-// skills/strategy-knowledge/scripts/test/articleFrontmatter.test.mjs
+// skills/strategy-knowledge/scripts/test/article-schema/articleFrontmatter.test.mjs
 import { describe, it, expect } from 'vitest'
-import { parse, serialize, ARTICLE_TYPES, isValidArticleType } from '../lib/articleFrontmatter.mjs'
+import { parse, serialize, ARTICLE_TYPES, isValidArticleType } from '../../lib/article-schema/articleFrontmatter.mjs'
 
 describe('articleFrontmatter — cross_functional type (AC-FM-1, AC-FM-2)', () => {
   it('parses type: cross_functional with no warning or error', () => {

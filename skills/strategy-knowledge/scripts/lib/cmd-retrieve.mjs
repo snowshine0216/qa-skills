@@ -3,7 +3,7 @@
 // Search the knowledge base by keyword query or token-bag (ADR-0002).
 
 import { retrieve } from './wikiRetrieval.mjs'
-import { ARTICLE_TYPES, isValidArticleType } from './articleFrontmatter.mjs'
+import { ARTICLE_TYPES, isValidArticleType } from './article-schema/articleFrontmatter.mjs'
 import { expectValue, RequiredValueError } from './expectValue.mjs'
 
 function usage() {

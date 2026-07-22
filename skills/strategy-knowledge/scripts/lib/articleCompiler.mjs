@@ -11,8 +11,8 @@
 import { mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { callBridge as defaultCallBridge } from '../../../../lib/spawn-bridge.mjs'
-import { parse as parseFrontmatter, serialize } from './articleFrontmatter.mjs'
-import { isValidTag } from './tagRegistry.mjs'
+import { parse as parseFrontmatter, serialize } from './article-schema/articleFrontmatter.mjs'
+import { isValidTag } from './article-schema/tagRegistry.mjs'
 import {
   buildCompilePrompt,
   validateAndPrepareArticle,

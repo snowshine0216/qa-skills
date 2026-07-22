@@ -19,7 +19,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildCatalog } from '../lib/catalogBuilder.mjs'
-import { ARTICLE_TYPES } from '../lib/articleFrontmatter.mjs'
+import { ARTICLE_TYPES } from '../lib/article-schema/articleFrontmatter.mjs'
 
 // Resolve the repo-root knowledge/ directory. This test file lives at:
 //   <repo>/skills/strategy-knowledge/scripts/test/catalogBuilder.invariant.test.mjs

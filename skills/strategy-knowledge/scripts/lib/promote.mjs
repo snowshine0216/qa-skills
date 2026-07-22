@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { parse, serialize } from './articleFrontmatter.mjs'
+import { parse, serialize } from './article-schema/articleFrontmatter.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
