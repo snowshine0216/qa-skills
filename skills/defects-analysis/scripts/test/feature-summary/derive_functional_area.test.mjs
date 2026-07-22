@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 
-import { inferFunctionalArea } from '../lib/derive_functional_area.mjs';
+import { inferFunctionalArea } from '../../lib/feature-summary/derive_functional_area.mjs';
 
 it('ADF attachment filename does not trigger Image Handling classification', () => {
   const defect = {

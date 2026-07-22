@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { buildFeatureSummaryData } from '../lib/build_feature_summary.mjs';
+import { buildFeatureSummaryData } from '../../lib/feature-summary/build_feature_summary.mjs';
 
 it('buildFeatureSummaryData derives top risk areas from defect text when area is generic', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-build-summary-'));

@@ -80,7 +80,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
     fi
 
     if [[ "$summary_status" == "synthesize" ]]; then
-      node "$SCRIPT_DIR/lib/build_feature_summary.mjs" "$canonical_run_dir" "$feature_key" >/dev/null
+      node "$SCRIPT_DIR/lib/feature-summary/build_feature_summary.mjs" "$canonical_run_dir" "$feature_key" >/dev/null
     elif [[ "$summary_status" == "error" ]]; then
       echo "Unable to produce feature summary for $feature_key: $(printf '%s\n' "$summary_plan_json" | jq -r '.reason')" >&2
       exit 1
@@ -184,7 +184,7 @@ writeFileSync(join(contextDir, 'defect_index.json'), `${JSON.stringify({ defects
 writeFileSync(join(contextDir, 'pr_links.json'), `${JSON.stringify(seen, null, 2)}\n`, 'utf8');
 EOF
 
-node "$SCRIPT_DIR/lib/extract_feature_metadata.mjs" "$RUN_DIR" "$(basename "$RUN_DIR")" >/dev/null
+node "$SCRIPT_DIR/lib/feature-summary/extract_feature_metadata.mjs" "$RUN_DIR" "$(basename "$RUN_DIR")" >/dev/null
 
 pr_count="$(jq 'length' "$CONTEXT_DIR/pr_links.json")"
 if [[ -f "$RUN_DIR/task.json" ]]; then
