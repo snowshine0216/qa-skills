@@ -100,7 +100,7 @@ if [[ "${1:-}" == "--status" ]]; then
     log_error "No run found at ${STATUS_DIR}"
     exit 1
   fi
-  node "${SCRIPT_DIR}/lib/showStatus.mjs" "${STATUS_DIR}"
+  node "${SCRIPT_DIR}/lib/run-context/showStatus.mjs" "${STATUS_DIR}"
   exit 0
 fi
 
@@ -122,7 +122,7 @@ if [[ "${1:-}" == "--repro-report" ]]; then
   rm -f "${REPRO_DIR}/reverification_report.md"
   log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
   export RUN_ID="${REPRO_RUN_ID}"
-  node "${SCRIPT_DIR}/lib/runStage.mjs" repro_report "${REPRO_DIR}"
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" repro_report "${REPRO_DIR}"
   exit $?
 fi
 
@@ -303,7 +303,7 @@ fi
 if [[ -n "${RECONCILE_PROGRESS}" ]]; then
   export RECONCILE_PROGRESS
   log_info "Reconcile progress: scanning existing scenario_result_*.json"
-  if ! node "${SCRIPT_DIR}/lib/reconcileCli.mjs" "${RUN_DIR}"; then
+  if ! node "${SCRIPT_DIR}/lib/progress-tracking/reconcileCli.mjs" "${RUN_DIR}"; then
     printf '[%s] WARN  Reconcile failed (non-fatal)\n' "$(date +"%Y-%m-%dT%H:%M:%S")" >&2
   fi
 fi
@@ -312,7 +312,7 @@ fi
 ENV_EXPORTS_FILE="$(mktemp)"
 trap 'rm -f "${ENV_EXPORTS_FILE}"' EXIT
 
-if ! node "${SCRIPT_DIR}/lib/envParserCli.mjs" "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" --write-exports "${ENV_EXPORTS_FILE}"; then
+if ! node "${SCRIPT_DIR}/lib/environment/envParserCli.mjs" "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" --write-exports "${ENV_EXPORTS_FILE}"; then
   log_error "Env parse failed — fix the flags above and retry."
   exit 1
 fi
@@ -364,7 +364,7 @@ fi
 run_stage() {
   local stage_name="$1"; shift
   local out
-  out=$(node "${SCRIPT_DIR}/lib/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
+  out=$(node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
   local rc=$?
   printf '%s\n' "${out}"
   if [[ ${rc} -ne 0 ]]; then exit ${rc}; fi
@@ -373,12 +373,12 @@ run_stage() {
 
 # Early-exit modes: profile registry list/delete (no run state needed)
 if [[ -n "${PROFILES_LIST}" ]]; then
-  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-list \
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" profile_collection . --profiles-list \
     ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
   exit 0
 fi
 if [[ -n "${PROFILES_DELETE}" ]]; then
-  node "${SCRIPT_DIR}/lib/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
     ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
   exit 0
 fi

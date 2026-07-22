@@ -8,11 +8,11 @@
 // Pure: every export is deterministic given its inputs. The replay reuses the SAME
 // production modules the live executor drives, so a green corpus proves the shipped logic.
 
-import { parseStructuredCapture, normalizeCapture } from '../scripts/lib/captureAdapter.mjs'
-import { dedupeSignals, applyAllowlist, classifyIntermittency } from '../scripts/lib/errorChannel.mjs'
-import { computeFingerprint } from '../scripts/lib/defectFingerprint.mjs'
-import { bindInvariants, evaluateRuntimeGate } from '../scripts/lib/invariantOracle.mjs'
-import { mintInvId } from '../../qa-plan-orchestrator/scripts/lib/xfInvariants.mjs'
+import { parseStructuredCapture, normalizeCapture } from '../scripts/lib/defect-detection/captureAdapter.mjs'
+import { dedupeSignals, applyAllowlist, classifyIntermittency } from '../scripts/lib/defect-detection/errorChannel.mjs'
+import { computeFingerprint } from '../scripts/lib/defect-detection/defectFingerprint.mjs'
+import { bindInvariants, evaluateRuntimeGate } from '../scripts/lib/scenario-execution/invariantOracle.mjs'
+import { mintInvId } from '../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 // ── C3 — error-channel replay ──────────────────────────────────────────────
 // Replay a structured capture through the live-capability adapter + C3 pipeline.

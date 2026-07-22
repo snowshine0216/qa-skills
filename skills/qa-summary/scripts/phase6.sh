@@ -10,4 +10,4 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 
 run_dir="${run_dir:-${REPO_ROOT}/output/qa-summary/${feature_key}}"
 
-node "$SCRIPT_DIR/lib/phase6.mjs" "$feature_key" "$run_dir" 2>&1
+node "$SCRIPT_DIR/lib/publish-and-notification/phase6.mjs" "$feature_key" "$run_dir" 2>&1

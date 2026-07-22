@@ -669,7 +669,7 @@
           <h3>Object Inventory (strategy-object-inventory)</h3>
         </div>
         <ul>
-          <li>• <b>Read · Stage 2</b> — best-effort env-wide search (<code>inventoryQuery.mjs</code>): feature-tagged objects PLUS objects whose name/folder match the plan's Pre-Requisites fixtures (shared <code>lib/inventoryMatchPlan.mjs</code>); reuse candidates seed the dep-classifier (<code>## Existing Objects (inventory)</code>) ⇒ fitting ones emitted <code>created:true, reused_from_inventory:true</code>, skipped in Stage 5</li>
+          <li>• <b>Read · Stage 2</b> — best-effort env-wide search (<code>object-provisioning/inventoryQuery.mjs</code>): feature-tagged objects PLUS objects whose name/folder match the plan's Pre-Requisites fixtures (shared <code>lib/inventoryMatchPlan.mjs</code>); reuse candidates seed the dep-classifier (<code>## Existing Objects (inventory)</code>) ⇒ fitting ones emitted <code>created:true, reused_from_inventory:true</code>, skipped in Stage 5</li>
           <li>• <b>Write · Stage 5</b> — after a created object commits, <code>commitUnit</code> records it back (non-fatal; opt-out <code>QA_OBJECT_INVENTORY_SYNC=0</code>) so future runs reuse it</li>
           <li>• Store: repo-root <code>environments/&lt;env-id&gt;/inventory/</code> (v2 shard directory, accessed only through the strategy-object-inventory locked repository); both paths degrade to no-op when the inventory is missing/disabled</li>
           <li>• Backfill older runs: <code>strategy-object-inventory sync-run &lt;runDir&gt;</code></li>

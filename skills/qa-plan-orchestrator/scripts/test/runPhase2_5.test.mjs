@@ -7,7 +7,7 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runPhase2_5 } from '../lib/runPhase2_5.mjs'
 import { manifestDigest } from '../lib/sibling/manifest.mjs'
-import { hashCapabilityReference } from '../lib/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')

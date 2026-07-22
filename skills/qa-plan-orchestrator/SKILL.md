@@ -276,7 +276,7 @@ Before any research is spent, `capabilityDiscovery.mjs` scores every
 non-deprecated, `capability-matrix`-tagged knowledge-catalog entry's
 `title + tags` against the decision's `legacy_reference` (an overlap
 coefficient over tokenized text — `tokenize`/`countOverlap` from
-`strategy-knowledge/scripts/lib/tokenBagOverlap.mjs`; there is no function
+`strategy-knowledge/scripts/lib/retrieval/tokenBagOverlap.mjs`; there is no function
 literally named `tokenBagOverlap`). A candidate qualifies only when it clears
 **all three**: score ≥ `0.75`, ≥ `3` corroborated tokens, and ≥ `0.15` margin
 over the runner-up (the last is currently unreachable — the real catalog has

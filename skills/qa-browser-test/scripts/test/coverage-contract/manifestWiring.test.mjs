@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import {
   isCoverageContractV2,
   generateCoverageExecutionManifest,
-} from '../../lib/runStage.mjs'
+} from '../../lib/pipeline/runStage.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 // v2 fixture: one scenario declaring Applies to: (authoring + consumption) and

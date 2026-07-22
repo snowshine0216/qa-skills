@@ -1,7 +1,8 @@
 // Scenario 11 (plan Item 6.3, #11): not-applicable refine -> no capability
 // input/accounting use.
-import { runRefine, buildRefineSpineResolvePrompt } from '../../../scripts/lib/refine.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
+import { runRefine } from '../../../scripts/lib/refine.mjs'
+import { buildRefineSpineResolvePrompt } from '../../../scripts/lib/refine/spineRefreshPrompt.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'refine-not-applicable'

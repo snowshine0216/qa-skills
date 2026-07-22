@@ -11,7 +11,7 @@ REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 run_dir="${run_dir:-${REPO_ROOT}/output/qa-summary/${feature_key}}"
 mkdir -p "$run_dir/context" "$run_dir/drafts" "$run_dir/archive"
 
-start_phase="$(node "$SCRIPT_DIR/lib/resolveResumePhase.mjs" "$run_dir")"
+start_phase="$(node "$SCRIPT_DIR/lib/run-lifecycle/resolveResumePhase.mjs" "$run_dir")"
 
 phase_range() {
   local start="$1"

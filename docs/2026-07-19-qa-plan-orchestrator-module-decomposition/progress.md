@@ -1,8 +1,9 @@
 # Module decomposition — progress record
 
-**Branch:** `claude/orchestrator-decomposition-plan-3b36a5`
+**Merged:** batches 1–4 + Workstream 0 landed on `main` as `edc32a86`
+([PR #380](https://github.com/xuyin_mstr/qa-skills/pull/380), released **v0.15.42.0**).
+**Current branch:** `claude/qpo-decomposition-batches-5-9` — directory restructure stage 1.
 **Worktree:** `.claude/worktrees/orchestrator-decomposition-plan-3b36a5`
-**Nothing pushed, nothing merged.**
 
 This file is the authoritative, committed progress record. A scratch copy lives at
 `.superpowers/sdd/progress.md` but that path is gitignored — trust this file and `git log`.
@@ -25,6 +26,30 @@ node test-support/qpo-ratchet/cli.mjs                 # regression gate
 node test-support/qpo-ratchet/cli.mjs --close-batch batch-N   # absolute gate for one batch
 node test-support/qpo-ratchet/cli.mjs --report        # full inventory as JSON
 ```
+
+## Directory restructure — stage 1 DONE (2026-07-21)
+
+`scripts/lib/` held **190** `.mjs` files at a single level and `scripts/test/` held **295** — the
+decomposition caused most of that growth. Stage 1 grouped them **by domain** (CLAUDE.md: "group by
+feature/domain, not by technical layer") into 24 subdirectories, with test paths mirroring source
+paths exactly. Commits `5b2d418e` (move), `2bae11d6` (ratchet baseline/assignment remap — both files
+are path-keyed), `b9c00dcf` (merged three test files that were colocated in `lib/`).
+
+Map: `directory-map.md`. Verified: root `npm test` 906 files / 9745 tests, ratchet exit 0,
+`--close-batch batch-1..4` exit 0, all five evals held, one snapshot moved as a pure rename with zero
+content diff and zero orphans.
+
+**Deliberate deviation:** no `phaseDrivers/` domain. The five phase-driver entrypoints and their 65
+tests stay at root — `run.sh:170` invokes `lib/runPhase.mjs` as the operator contract, the ratchet's
+`CENTRAL_ENTRYPOINTS` hardcodes those paths, and Batch 8 will decompose `runPhase.mjs` into modules
+that need real domain homes anyway. Revisit after Batch 8.
+
+**Three test files were living in `lib/`**, each with a same-named but different-content counterpart
+in `test/`, and both copies were running (the vitest config excludes only `node_modules`). Merged and
+de-duplicated: 368 → 365 files, test count unchanged at 3748, so nothing was silently dropped.
+
+Remaining stages, one skill at a time: `qa-browser-test` (76 lib / 146 test), `strategy-knowledge`
+(34/49), `defects-analysis` (32 test), `qa-summary` (29 lib).
 
 ## Prerequisite — drift-remediation Plan 1 is CLOSED
 
@@ -277,16 +302,30 @@ and deduplicated a triplicated regex-escape class onto the existing `escapeRegex
 
 ## Known work for Batch 9
 
-These still import through the `featureTypeRouting.mjs` facade and must be repointed to
+**STATUS: DONE (batch 9, 2026-07-22).** All three items below are resolved — see the batch-9 report
+and `final-module-map.md` for the full writeup.
+
+~~These still import through the `featureTypeRouting.mjs` facade and must be repointed to
 `referenceHashing.mjs` before it can be dropped: `capabilityDiscovery.mjs`,
-`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`.
+`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`.~~ — by batch 9, both
+`capabilityDiscovery.mjs` and `capabilityDraftPersist.mjs` already imported `referenceHashing.mjs`
+directly (fixed in an earlier batch, verified via the ratchet's `facadeImportAnalysis.mjs` reporting
+zero production-scope facade-routed imports before batch 9 touched anything); `decisionContext.mjs`
+and `routingHalt.mjs` were never actually routing through the facade for these names — they import
+`resolveFeatureDecision`/`validateDecisionCompleteness`, which are physically declared in
+`featureTypeRouting.mjs` itself, not re-exported. The remaining real facade surface (the
+`referenceHashing.mjs`/`declarationParser.mjs` re-export block) was removed in batch 9; ~13 TEST
+files that imported through it were repointed to the physical home.
 
 ~~Separately, `artifactLookup.mjs` reaches `lib/json-io.mjs` through `workflowState.mjs`'s
 `fileExists`/`readJson` facade~~ — **resolved in Batch 4** (`71e2f3ae`): repointed to
-`lib/json-io.mjs`'s physical home directly.
+`lib/json-io.mjs`'s physical home directly. `workflowState.mjs` itself (the remaining facade file)
+was deleted outright in batch 9 — every consumer by then was a test file, none production.
 
-Also revisit: `cli.mjs`'s `pruneBaseline` does not handle duplicate `path::name` function entries as
-robustly as `diffSized` does (harmless today, fails loud rather than silent).
+~~Also revisit: `cli.mjs`'s `pruneBaseline` does not handle duplicate `path::name` function entries as
+robustly as `diffSized` does (harmless today, fails loud rather than silent).~~ — fixed in batch 9:
+`pruneBaseline` now prunes by the full `path::name::lines` value (a multiset subtract), matching
+`diffSized`'s own duplicate-safety. New test: `test-support/tests/qpoRatchetBaselinePruning.test.mjs`.
 
 ## Process notes for every remaining batch
 

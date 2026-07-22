@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/runStage.mjs')
+const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
 
 // Helper: set up a runDir with init completed, dep_class pending

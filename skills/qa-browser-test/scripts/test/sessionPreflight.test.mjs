@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSessionPreflightBlock, DEFAULT_CANVAS_SELECTOR } from '../lib/sessionBootstrap.mjs'
+import { buildSessionPreflightBlock, DEFAULT_CANVAS_SELECTOR } from '../lib/browser-session/sessionBootstrap.mjs'
 
 describe('buildSessionPreflightBlock', () => {
   const BASE_OPTS = {

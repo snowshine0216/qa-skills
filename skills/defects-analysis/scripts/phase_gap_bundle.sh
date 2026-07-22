@@ -22,4 +22,4 @@ if [[ "$MODE" == "--post" ]]; then
   MODE_NAME="finalize"
 fi
 
-node "$SCRIPT_DIR/lib/gap_bundle_phase.mjs" "$MODE_NAME" "$RUN_DIR" "$RUN_KEY" "$FEATURE_FAMILY"
+node "$SCRIPT_DIR/lib/gap-bundle/gap_bundle_phase.mjs" "$MODE_NAME" "$RUN_DIR" "$RUN_KEY" "$FEATURE_FAMILY"

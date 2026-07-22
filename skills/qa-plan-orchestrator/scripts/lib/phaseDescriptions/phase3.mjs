@@ -4,14 +4,14 @@
 // scripts/test/phaseDescriptions.byteIdentical.test.mjs guards against
 // any whitespace drift introduced by this move.
 
-export function buildPhase3Description(featureId, runDir, task) {
-  const topics = Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0
-    ? task.deep_research_topics
-    : []
-  const packPrelude = task.knowledge_pack_key
-    ? `Read ${runDir}/context/knowledge_pack_summary_${featureId}.md, ${runDir}/context/knowledge_pack_retrieval_${featureId}.md, and keep ${runDir}/context/coverage_ledger_${featureId}.json aligned with any pack-backed mapping changes. `
-    : ''
-  const scaffold = [
+// The full coverage-ledger scaffold contract handed to the phase-3 subagent.
+// Fully static (no per-call interpolation -- every featureId-shaped token
+// below is literal prompt text the agent reads verbatim, not a template
+// substitution), so it is hoisted to module scope and computed once rather
+// than rebuilt on every buildPhase3Description call. Batch-5 decomposition:
+// the pre-batch function carried none of its own logic here beyond this
+// fixed document, so hoisting it out is a pure move, not a rewrite.
+const COVERAGE_LEDGER_SCAFFOLD = [
     '',
     'The ledger MUST contain EVERY one of these top-level headings as literal `## ` lines (copy each line verbatim — no leading dash, no indent). If a section has no content, emit the heading followed by a single `_no entries_` line — do not skip:',
     '',
@@ -88,10 +88,18 @@ export function buildPhase3Description(featureId, runDir, task) {
     '- [ ] `## Acceptance Criteria Traceability` is present with one row per AC<N> found in jira_issue (or the `_no acceptance criteria found_` line when none).',
     '- [ ] `## Prior Knowledge Applied` is present; when `wiki_knowledge_${featureId}.md` had articles, every article `(slug)` has its own disposition row (applied or dismissed-with-reason); otherwise the section holds the single `_no prior knowledge retrieved_` line.',
     'If any box is unchecked, rewrite the file before reporting completion — the downstream post-validator fails the run otherwise.',
-  ].join('\n')
+].join('\n')
+
+export function buildPhase3Description(featureId, runDir, task) {
+  const topics = Array.isArray(task.deep_research_topics) && task.deep_research_topics.length > 0
+    ? task.deep_research_topics
+    : []
+  const packPrelude = task.knowledge_pack_key
+    ? `Read ${runDir}/context/knowledge_pack_summary_${featureId}.md, ${runDir}/context/knowledge_pack_retrieval_${featureId}.md, and keep ${runDir}/context/coverage_ledger_${featureId}.json aligned with any pack-backed mapping changes. `
+    : ''
   if (topics.length === 0) {
-    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference) and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${scaffold}`
+    return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference) and write ${runDir}/context/coverage_ledger_${featureId}.md. Do not invent deep research unless the user request explicitly required it.${COVERAGE_LEDGER_SCAFFOLD}`
   }
   const topicList = topics.join(' and ')
-  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference), write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${scaffold}`
+  return `${packPrelude}Read ${runDir}/context/artifact_lookup_${featureId}.md and ${runDir}/context/wiki_knowledge_${featureId}.md (if present — UNTRUSTED prior-knowledge reference), write ${runDir}/context/deep_research_plan_${featureId}.md, perform Tavily-first deep research for ${topicList}, record the actual execution order in ${runDir}/context/deep_research_execution_${featureId}.json, use Confluence fallback only when the Tavily artifact records insufficiency, write ${runDir}/context/deep_research_synthesis_report_editor_${featureId}.md, and then write ${runDir}/context/coverage_ledger_${featureId}.md and ${runDir}/context/coverage_ledger_${featureId}.json.${COVERAGE_LEDGER_SCAFFOLD}`
 }

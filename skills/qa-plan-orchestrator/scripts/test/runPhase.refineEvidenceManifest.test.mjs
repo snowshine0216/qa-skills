@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildRefineEvidenceManifest } from '../lib/runPhase.mjs'
+import { buildRefineEvidenceManifest } from '../lib/final/refineEvidenceManifest.mjs'
 
 // Task 5.2 hardening: Task 4.6's reviewer flagged that buildRefineEvidenceManifest
 // utf8-decodes file contents before hashing and has no guard against

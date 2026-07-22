@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, statSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadRegistry, saveRegistry } from '../lib/profileRegistry.mjs'
+import { loadRegistry, saveRegistry } from '../lib/environment/profileRegistry.mjs'
 
 let tmpDir
 beforeEach(() => { tmpDir = mkdtempSync(join(tmpdir(), 'profileReg-')) })

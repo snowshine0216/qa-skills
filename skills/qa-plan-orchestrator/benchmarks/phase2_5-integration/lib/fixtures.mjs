@@ -33,8 +33,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 
 import { tmpdir } from 'node:os'
 import { join, resolve as pathResolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { resolveParityMapDir } from '../../../scripts/lib/parityMapStore.mjs'
-import { deriveCapabilitySlug } from '../../../scripts/lib/capabilityFetchRunner.mjs'
+import { resolveParityMapDir } from '../../../scripts/lib/capability/parityMapStore.mjs'
+import { deriveCapabilitySlug } from '../../../scripts/lib/capability/capabilityFetchRunner.mjs'
 
 // ---- committed-dir safety (hard check, not just convention) ---------------
 

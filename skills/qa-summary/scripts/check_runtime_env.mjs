@@ -12,7 +12,7 @@ import { accessSync, constants } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveSharedSkillScript } from './lib/sharedSkillPaths.mjs';
+import { resolveSharedSkillScript } from './lib/repo-paths/sharedSkillPaths.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = join(SCRIPT_DIR, '..');

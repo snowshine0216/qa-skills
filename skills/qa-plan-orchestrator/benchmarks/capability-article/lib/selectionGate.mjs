@@ -9,8 +9,8 @@
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
-import { capabilityArticleCandidatePath } from '../../../scripts/lib/spineResolverInputs.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
+import { capabilityArticleCandidatePath } from '../../../scripts/lib/spine/spineResolverInputs.mjs'
 
 function buildParityMapEntry(kase) {
   if (kase.slug === '__NULL_ENTRY__') return null

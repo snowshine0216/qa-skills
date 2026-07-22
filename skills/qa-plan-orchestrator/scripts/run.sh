@@ -165,8 +165,8 @@ fi
 RUN_DIR="${FQPO_RUN_DIR:-$(run_dir "${ISSUE_KEY}")}"
 mkdir -p "${RUN_DIR}"
 
-HOOK="${SCRIPT_DIR}/lib/costTrackerHook.mjs"
-LIFECYCLE="${SCRIPT_DIR}/lib/phaseLifecycle.mjs"
+HOOK="${SCRIPT_DIR}/lib/cost/costTrackerHook.mjs"
+LIFECYCLE="${SCRIPT_DIR}/lib/workflowState/phaseLifecycle.mjs"
 PHASE_BIN="${FQPO_RUN_PHASE_BIN:-${SCRIPT_DIR}/lib/runPhase.mjs}"
 
 log_info "=== QA Plan Orchestrator: ${ISSUE_KEY} [dry_run=${RUN_MODE:-no}] ==="

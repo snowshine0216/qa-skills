@@ -1,0 +1,92 @@
+// Mirrored leaf test for scripts/lib/phase0/runPhase0.mjs. refreshAndPromoteKnowledge
+// already has dedicated coverage in scripts/test/knowledge/refreshAndPromoteKnowledge.test.mjs
+// (imported from this same leaf path already); runPhase0's happy path and the
+// EVAL_FIXTURES_DIR bypass go through subprocess-level coverage in
+// scripts/test/runPhaseCli.smoke.test.mjs / cliMatrix.runPhase.test.mjs. This
+// file adds the two pieces of this leaf with no coverage anywhere:
+// reindexKnowledgeCatalog (the in-process catalog rebuild) and runPhase0's
+// CONCURRENT_RUN_BLOCKED guard (prepareTaskForPhase0).
+import { describe, it, expect, afterEach } from 'vitest'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { reindexKnowledgeCatalog, runPhase0 } from '../../lib/phase0/runPhase0.mjs'
+
+describe('reindexKnowledgeCatalog', () => {
+  let knowledgeDir
+  afterEach(() => {
+    if (knowledgeDir) { rmSync(knowledgeDir, { recursive: true, force: true }); knowledgeDir = undefined }
+  })
+
+  it('returns 0 and writes _catalog.json + _index.md for an empty knowledge directory', async () => {
+    knowledgeDir = mkdtempSync(join(tmpdir(), 'reindex-catalog-'))
+    const count = await reindexKnowledgeCatalog(knowledgeDir)
+    expect(count).toBe(0)
+    expect(existsSync(join(knowledgeDir, '_catalog.json'))).toBe(true)
+    expect(existsSync(join(knowledgeDir, '_index.md'))).toBe(true)
+    const catalog = JSON.parse(readFileSync(join(knowledgeDir, '_catalog.json'), 'utf8'))
+    expect(catalog.entries).toEqual([])
+  })
+})
+
+describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
+  let runDir
+  let previousRunKeyEnv
+  let previousEvalFixturesEnv
+  let previousKnowledgeDirEnv
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    if (previousRunKeyEnv === undefined) delete process.env.FQPO_RUN_KEY
+    else process.env.FQPO_RUN_KEY = previousRunKeyEnv
+    if (previousEvalFixturesEnv === undefined) delete process.env.EVAL_FIXTURES_DIR
+    else process.env.EVAL_FIXTURES_DIR = previousEvalFixturesEnv
+    if (previousKnowledgeDirEnv === undefined) delete process.env.KNOWLEDGE_DIR
+    else process.env.KNOWLEDGE_DIR = previousKnowledgeDirEnv
+  })
+
+  it('rejects a run whose FQPO_RUN_KEY differs from an already-active task.run_key, before any wiki/network work runs', async () => {
+    const featureId = 'TEST-CONCURRENT-RUN'
+    runDir = mkdtempSync(join(tmpdir(), 'phase0-concurrent-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId, run_key: 'existing-run-key', overall_status: 'in_progress',
+    }, null, 2))
+    writeFileSync(join(runDir, 'run.json'), '{}')
+
+    previousEvalFixturesEnv = process.env.EVAL_FIXTURES_DIR
+    delete process.env.EVAL_FIXTURES_DIR
+    previousRunKeyEnv = process.env.FQPO_RUN_KEY
+    process.env.FQPO_RUN_KEY = 'a-different-incoming-run-key'
+    // Sandbox refreshAndPromoteKnowledge away from the real repo knowledge/ dir —
+    // this test only cares about the guard, which fires before that step anyway.
+    previousKnowledgeDirEnv = process.env.KNOWLEDGE_DIR
+    process.env.KNOWLEDGE_DIR = join(runDir, 'nonexistent-knowledge-dir')
+
+    await expect(runPhase0(featureId, runDir)).rejects.toThrow(
+      /CONCURRENT_RUN_BLOCKED: active run existing-run-key detected/
+    )
+  })
+
+  it('does not block when FQPO_RUN_KEY matches the already-active task.run_key', async () => {
+    const featureId = 'TEST-CONCURRENT-RUN-MATCH'
+    runDir = mkdtempSync(join(tmpdir(), 'phase0-concurrent-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId, run_key: 'same-run-key', overall_status: 'in_progress',
+    }, null, 2))
+    writeFileSync(join(runDir, 'run.json'), '{}')
+
+    previousEvalFixturesEnv = process.env.EVAL_FIXTURES_DIR
+    delete process.env.EVAL_FIXTURES_DIR
+    previousRunKeyEnv = process.env.FQPO_RUN_KEY
+    process.env.FQPO_RUN_KEY = 'same-run-key'
+    previousKnowledgeDirEnv = process.env.KNOWLEDGE_DIR
+    process.env.KNOWLEDGE_DIR = join(runDir, 'nonexistent-knowledge-dir')
+
+    // A matching run key clears the guard and the rest of phase0 (wiki
+    // retrieval, runtime setup) completes for real against this temp runDir.
+    await expect(runPhase0(featureId, runDir)).resolves.toBeUndefined()
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.current_phase).toBe('phase_0_runtime_setup')
+  })
+})

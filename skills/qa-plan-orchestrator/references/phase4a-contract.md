@@ -111,7 +111,7 @@ Translation rule: rewrite implementation identifiers as user-observable language
 
 ## Design-Vocabulary Exemption (model-state assertions)
 
-The orchestrator extracts a per-feature **design vocabulary** from `design_contracts_<feature-id>.md` — every identifier the design author wrapped in backticks (mode flags, named registries, lifecycle hooks, dotted paths, enum members). These tokens describe internal-state contracts the design promises will hold after the operation runs. The mechanism is implemented in `lib/designVocabulary.mjs` and threaded into the validator via the `{ designVocab }` option.
+The orchestrator extracts a per-feature **design vocabulary** from `design_contracts_<feature-id>.md` — every identifier the design author wrapped in backticks (mode flags, named registries, lifecycle hooks, dotted paths, enum members). These tokens describe internal-state contracts the design promises will hold after the operation runs. The mechanism is implemented in `lib/promptDrafting/designVocabulary.mjs` and threaded into the validator via the `{ designVocab }` option.
 
 The validator AUTO-EXEMPTS these tokens from the camelCase / all-caps bans at leaf depth. The drafter MUST take the inverse responsibility:
 

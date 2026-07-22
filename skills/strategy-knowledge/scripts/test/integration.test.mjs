@@ -7,12 +7,12 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildCatalog } from '../lib/catalogBuilder.mjs'
-import { renderIndex } from '../lib/indexRenderer.mjs'
-import { retrieve } from '../lib/wikiRetrieval.mjs'
-import { resolveWikilinks } from '../lib/wikilinkResolver.mjs'
-import { collect } from '../lib/rawCollector.mjs'
-import { compile } from '../lib/articleCompiler.mjs'
+import { buildCatalog } from '../lib/catalog/catalogBuilder.mjs'
+import { renderIndex } from '../lib/catalog/indexRenderer.mjs'
+import { retrieve } from '../lib/retrieval/wikiRetrieval.mjs'
+import { resolveWikilinks } from '../lib/retrieval/wikilinkResolver.mjs'
+import { collect } from '../lib/ingest/rawCollector.mjs'
+import { compile } from '../lib/compile/articleCompiler.mjs'
 
 describe('integration: reindex → retrieve pipeline', () => {
   let knowledgeDir

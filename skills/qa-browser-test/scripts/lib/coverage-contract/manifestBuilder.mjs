@@ -4,7 +4,7 @@
 // unsupported-unit accounting, secondary fixture-group parity, typed dependencies, and
 // exact expected_counts. `content_hash` is left as a placeholder here — manifestFreeze.mjs
 // computes and fills it (buildManifest documents the shape; freezeManifest seals it).
-import { expandMatrix } from '../matrixExpansion.mjs'
+import { expandMatrix } from '../test-plan/matrixExpansion.mjs'
 import { buildExecutionUnitId } from './executionUnitId.mjs'
 import { buildCheckId } from './checkId.mjs'
 import { selectMasterMode } from './masterMode.mjs'

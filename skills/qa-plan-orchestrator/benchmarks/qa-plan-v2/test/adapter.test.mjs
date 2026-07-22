@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => {
   return state
 })
 
-vi.mock('../../../scripts/lib/evalPhaseRunner.mjs', () => ({
+vi.mock('../../../scripts/lib/eval/evalPhaseRunner.mjs', () => ({
   runEvalPhase: mocks.runEvalPhase,
 }))
 

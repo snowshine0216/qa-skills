@@ -10,7 +10,7 @@ import {
   runT1Corpus,
 } from '../t1Replay.mjs'
 import { t1Corpus } from '../fixtures/t1-corpus.mjs'
-import { mintInvId } from '../../../qa-plan-orchestrator/scripts/lib/xfInvariants.mjs'
+import { mintInvId } from '../../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
 
 const HIGH_KEYS = ['BCED-5979', 'BCED-5982', 'BCED-5983', 'BCED-5986', 'BCED-5987', 'BCED-5989']
 

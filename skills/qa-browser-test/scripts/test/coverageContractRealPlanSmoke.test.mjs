@@ -47,7 +47,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 import {
   computePins,
   dedupeMembers,

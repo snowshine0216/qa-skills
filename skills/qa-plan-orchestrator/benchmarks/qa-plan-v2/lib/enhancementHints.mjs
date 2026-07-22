@@ -9,7 +9,7 @@
  * if one is missing — that's the guardrail, not a convention.
  */
 
-export { toSnakeCase } from '../../../scripts/lib/validatorLabels.mjs'
+export { toSnakeCase } from '../../../scripts/lib/reviewContracts/validatorLabels.mjs'
 
 export const ENHANCEMENT_HINTS = {
   // ---- phase4a ----

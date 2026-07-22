@@ -57,18 +57,18 @@ const VITEST_BIN = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs')
 // state (a real knowledge/_catalog.json, a real output/qa-plan-orchestrator
 // tree) with no gate ever having exercised that possibility.
 const AFFECTED_SUITES = [
-  'skills/qa-plan-orchestrator/scripts/test/capabilityDiscovery.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/capability/capabilityDiscovery.test.mjs',
   'skills/qa-browser-test/scripts/test/coverageContractRealPlanSmoke.test.mjs',
-  'skills/qa-browser-test/scripts/test/seedNormalizer.test.mjs',
+  'skills/qa-browser-test/scripts/test/object-provisioning/seedNormalizer.test.mjs',
   'skills/qa-browser-test/scripts/test/fixtureProvenance.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.refine.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase2_5.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase4_5.test.mjs',
-  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runEvalOrchestrator.test.mjs',
-  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.canaryCapabilityFetch.test.mjs',
-  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.generateFixture.test.mjs',
-  'skills/qa-plan-orchestrator/scripts/test/cliMatrix.costTrackerHook.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/eval/cliMatrix.runEvalOrchestrator.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/capability/cliMatrix.canaryCapabilityFetch.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/fixtureGeneration/cliMatrix.generateFixture.test.mjs',
+  'skills/qa-plan-orchestrator/scripts/test/cost/cliMatrix.costTrackerHook.test.mjs',
 ]
 
 const KNOWLEDGE_SUBDIRS = ['domain', 'operational', 'cross_functional']

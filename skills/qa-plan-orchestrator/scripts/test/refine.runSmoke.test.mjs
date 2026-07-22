@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildFinalPlanHeader } from '../lib/finalPlanHeader.mjs'
+import { buildFinalPlanHeader } from '../lib/final/finalPlanHeader.mjs'
 
 // File-relative so the path is identical whether the run starts at the repository
 // root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).

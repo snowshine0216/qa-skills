@@ -38,8 +38,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runPhase5bReconciliation } from '../lib/runPhase5bReconciliation.mjs'
-import { resolvePreviousDraftPath, loadAuditSidecar, findLatestPhaseDraftPath } from '../lib/runPhase.mjs'
-import { parseRoundFromDraftPath } from '../lib/qaPlanValidators.mjs'
+import { resolvePreviousDraftPath, findLatestPhaseDraftPath } from '../lib/draftPaths/draftPathResolver.mjs'
+import { loadAuditSidecar } from '../lib/postValidate/auditSidecarShapeCheck.mjs'
+import { parseRoundFromDraftPath } from '../lib/reviewContracts/qaPlanValidators.mjs'
 
 let runDir, oldEnabled
 

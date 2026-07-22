@@ -20,8 +20,8 @@ fi
 if [[ "$route_kind" == "reporter_scope_release" && "$MODE" != "--post" ]]; then
   [[ -f "$CONTEXT_DIR/feature_runs.json" ]] || { echo "Missing feature_runs.json for release packet materialization" >&2; exit 1; }
   feature_runs_json="$(jq -c '.features' "$CONTEXT_DIR/feature_runs.json")"
-  node "$SCRIPT_DIR/lib/collect_feature_summaries.mjs" "$RUN_DIR" "$feature_runs_json" >/dev/null
-  node "$SCRIPT_DIR/lib/materialize_release_packets.mjs" "$RUN_DIR" "$feature_runs_json" >/dev/null
+  node "$SCRIPT_DIR/lib/release-packaging/collect_feature_summaries.mjs" "$RUN_DIR" "$feature_runs_json" >/dev/null
+  node "$SCRIPT_DIR/lib/release-packaging/materialize_release_packets.mjs" "$RUN_DIR" "$feature_runs_json" >/dev/null
   if [[ -f "$RUN_DIR/task.json" ]]; then
     jq '.current_phase = "phase4_release_packets" | .updated_at = "'"$TS"'"' "$RUN_DIR/task.json" >"$RUN_DIR/task.json.tmp"
     mv "$RUN_DIR/task.json.tmp" "$RUN_DIR/task.json"
@@ -47,7 +47,7 @@ import { join } from 'node:path';
 // Parsing lives in lib/ so each shape a subagent may emit is unit-tested; the inline
 // version here silently defaulted unparsed risk ratings to MEDIUM.
 const { summarizePrImpacts } = await import(
-  join(process.env.SCRIPT_DIR, 'lib', 'summarize_pr_impacts.mjs')
+  join(process.env.SCRIPT_DIR, 'lib', 'pr-impact', 'summarize_pr_impacts.mjs')
 );
 
 const runDir = process.env.RUN_DIR;

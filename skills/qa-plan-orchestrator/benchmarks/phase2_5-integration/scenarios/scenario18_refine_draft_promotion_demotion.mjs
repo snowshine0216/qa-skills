@@ -3,10 +3,10 @@
 // the marker or entering fallback. Two halves, each two refine rounds.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { runRefine } from '../../../scripts/lib/refine.mjs'
-import { ensureCapabilityEvidence } from '../../../scripts/lib/ensureCapabilityEvidence.mjs'
-import { resolveDecisionContext } from '../../../scripts/lib/decisionContext.mjs'
-import { removeCapabilityAssociationIfUnreferenced } from '../../../scripts/lib/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureTypeRouting.mjs'
+import { ensureCapabilityEvidence } from '../../../scripts/lib/capability/ensureCapabilityEvidence.mjs'
+import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
+import { removeCapabilityAssociationIfUnreferenced } from '../../../scripts/lib/capability/parityMapStore.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'refine-draft-promotion-demotion-lifecycle'

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../lib/reviewExhaustion.mjs'
+import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../lib/review/reviewExhaustion.mjs'
 
 // Pure decision-helper tests for the `review_exhausted` operator-choice flow
 // (ADR 0024 decision 10 / plan D9). runStage.mjs's runReview wires this helper into

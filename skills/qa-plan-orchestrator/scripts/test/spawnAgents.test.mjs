@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
 // Unit-test the buildOrchManifest shape via the exported runSingleAgent in orchestrator mode.
 // We test the manifest JSON structure directly since buildOrchManifest is private.
 // We reach it by mocking the bridge to 'orchestrator' and catching OrchestratorSpawnSignal.
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../lib/spawnAgents.mjs'
+import { runSingleAgent, runSourceFamilyAgents, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../lib/spawnAgents.mjs'
 
 async function captureManifest(agentId, prompt, outputFile, opts = {}) {
   const prev = process.env.SPAWN_BRIDGE
@@ -100,5 +100,206 @@ describe('requireOrchestratorBridge', () => {
     } finally {
       delete process.env.SPAWN_BRIDGE
     }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Merged from the colocated lib/spawnAgents.test.mjs (directory-restructure
+// stage 1, commit 3) — same import surface, different scenarios.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('OrchestratorSpawnSignal', () => {
+  it('is an Error subclass with manifestPath property', () => {
+    const sig = new OrchestratorSpawnSignal('/tmp/test-manifest.json')
+    expect(sig).toBeInstanceOf(Error)
+    expect(sig).toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(sig.manifestPath).toBe('/tmp/test-manifest.json')
+    expect(sig.message).toBe('SPAWN_MANIFEST: /tmp/test-manifest.json')
+  })
+})
+
+describe('runSourceFamilyAgents — orchestrator mode', () => {
+  let tmpDir
+  const origBridge = process.env.SPAWN_BRIDGE
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'spawn-test-'))
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+  })
+
+  afterEach(async () => {
+    if (origBridge === undefined) {
+      delete process.env.SPAWN_BRIDGE
+    } else {
+      process.env.SPAWN_BRIDGE = origBridge
+    }
+    await rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('throws OrchestratorSpawnSignal when SPAWN_BRIDGE=orchestrator', async () => {
+    const agents = [
+      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
+      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
+    ]
+    await expect(runSourceFamilyAgents(agents)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+
+  it('writes a valid openclaw manifest file with 2 requests', async () => {
+    const agents = [
+      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
+      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
+    ]
+    let signal
+    try {
+      await runSourceFamilyAgents(agents)
+    } catch (err) {
+      signal = err
+    }
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests).toHaveLength(2)
+    expect(manifest.requests[0].openclaw.args.task).toBe('Prompt A')
+    expect(manifest.requests[0].openclaw.args.label).toBe('agent-a')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(tmpDir, 'a.md'))
+    expect(manifest.requests[0].openclaw.args.mode).toBe('run')
+    expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
+  })
+
+  it('reuses existing output files and does not emit a manifest', async () => {
+    const aPath = join(tmpDir, 'a.md')
+    const bPath = join(tmpDir, 'b.md')
+    await writeFile(aPath, 'done A\n', 'utf8')
+    await writeFile(bPath, 'done B\n', 'utf8')
+
+    const results = await runSourceFamilyAgents([
+      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: aPath },
+      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: bPath },
+    ])
+
+    expect(results).toHaveLength(2)
+    expect(results[0].status).toBe('completed')
+    expect(results[0].output).toContain('done A')
+    expect(results[1].status).toBe('completed')
+    expect(results[1].output).toContain('done B')
+  })
+})
+
+describe('runSingleAgent — orchestrator mode', () => {
+  let tmpDir
+  const origBridge = process.env.SPAWN_BRIDGE
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'spawn-test-'))
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+  })
+
+  afterEach(async () => {
+    if (origBridge === undefined) {
+      delete process.env.SPAWN_BRIDGE
+    } else {
+      process.env.SPAWN_BRIDGE = origBridge
+    }
+    await rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('throws OrchestratorSpawnSignal with phaseId prefix in manifest filename', async () => {
+    const outputFile = join(tmpDir, 'out.md')
+    let signal
+    try {
+      await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3' })
+    } catch (err) {
+      signal = err
+    }
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(signal.manifestPath).toContain('.orch-phase3-my-agent-manifest.json')
+
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.requests[0].openclaw.args.task).toBe('Test prompt')
+    expect(manifest.requests[0].openclaw.args.label).toBe('my-agent')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
+  })
+
+  it('reuses an existing single-agent output and does not emit a manifest', async () => {
+    const outputFile = join(tmpDir, 'out.md')
+    await writeFile(outputFile, 'precomputed output\n', 'utf8')
+
+    const result = await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3' })
+    expect(result.status).toBe('completed')
+    expect(result.output).toContain('precomputed output')
+  })
+})
+
+describe('orchestrator prompt sidecar', () => {
+  let tmpDir
+  const origBridge = process.env.SPAWN_BRIDGE
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'spawn-prompt-sidecar-'))
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+  })
+
+  afterEach(async () => {
+    if (origBridge === undefined) delete process.env.SPAWN_BRIDGE
+    else process.env.SPAWN_BRIDGE = origBridge
+    await rm(tmpDir, { recursive: true, force: true })
+  })
+
+  it('runSingleAgent writes <outputFile>.prompt.txt so cost-tracker can estimate input tokens', async () => {
+    const outputFile = join(tmpDir, 'phase6_output.md')
+    try {
+      await runSingleAgent('phase6-agent', 'The orchestrator dispatched prompt body', outputFile, { phaseId: 'phase6' })
+    } catch (err) {
+      if (!(err instanceof OrchestratorSpawnSignal)) throw err
+    }
+    const promptSidecar = await readFile(`${outputFile}.prompt.txt`, 'utf8')
+    expect(promptSidecar).toBe('The orchestrator dispatched prompt body')
+  })
+
+  it('runSourceFamilyAgents writes a prompt sidecar per agent', async () => {
+    const aPath = join(tmpDir, 'a.md')
+    const bPath = join(tmpDir, 'b.md')
+    try {
+      await runSourceFamilyAgents([
+        { agentId: 'agent-a', prompt: 'Prompt A body', outputFile: aPath },
+        { agentId: 'agent-b', prompt: 'Prompt B body', outputFile: bPath },
+      ])
+    } catch (err) {
+      if (!(err instanceof OrchestratorSpawnSignal)) throw err
+    }
+    expect(await readFile(`${aPath}.prompt.txt`, 'utf8')).toBe('Prompt A body')
+    expect(await readFile(`${bPath}.prompt.txt`, 'utf8')).toBe('Prompt B body')
+  })
+})
+
+describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', () => {
+  const origBridge = process.env.SPAWN_BRIDGE
+
+  beforeEach(() => {
+    // Use stub bridge to avoid invoking real CLI (claude/codex) which would hang in CI
+    process.env.SPAWN_BRIDGE = 'stub'
+  })
+
+  afterEach(() => {
+    if (origBridge === undefined) {
+      delete process.env.SPAWN_BRIDGE
+    } else {
+      process.env.SPAWN_BRIDGE = origBridge
+    }
+  })
+
+  it('does NOT throw OrchestratorSpawnSignal when SPAWN_BRIDGE is not orchestrator', async () => {
+    // With SPAWN_BRIDGE=stub, callBridge() is called but returns immediately.
+    // The function resolves (returns results array) or rejects with a non-OrchestratorSpawnSignal error.
+    // Either way, OrchestratorSpawnSignal must NOT be thrown.
+    const agents = [{ agentId: 'agent-a', prompt: 'Prompt', outputFile: '/tmp/out.md' }]
+    let threw = null
+    try {
+      await runSourceFamilyAgents(agents)
+    } catch (err) {
+      threw = err
+    }
+    expect(threw).not.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 })
