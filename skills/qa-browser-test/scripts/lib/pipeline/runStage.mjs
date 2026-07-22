@@ -56,7 +56,7 @@ import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResul
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff, readObjectsManifest, writeObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { incompleteObjectsAtHandoff, readObjectsManifest, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
 import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
@@ -1386,6 +1386,28 @@ async function runUserPlanApproval(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+// Pure: Stage 3.5's env_info-merge transform — folds each strategy object's
+// snapshot-resolved profile (+ per-object creation_profile_overrides) into
+// env_info. An entry whose profile name has no match in the snapshot is
+// returned unchanged (never invents a profile). Task 8c: this is now handed
+// to updateObjectStatus as a real transform (repository-native
+// read-transform-write) instead of the previous read-merge-then-raw-overwrite,
+// so the SAME merge logic runs whether the store is canonical or (a genuine,
+// non-no-op) legacy mutation attempt — see runObjectCreation below for the
+// no-op guard that decides whether to call it at all.
+function mergeProfilesTransform(snapshot, runDefault) {
+  return (current) => ({
+    ...current,
+    strategy_objects: (current.strategy_objects || []).map((obj) => {
+      const profileName = obj.creation_profile || runDefault || 'default'
+      const profile = snapshot.profiles[profileName]
+      if (!profile) return obj
+      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
+      return { ...obj, env_info: envInfo }
+    }),
+  })
+}
+
 export async function runObjectCreation(state, opts) {
   const { task, run } = state
   if (task.stages.object_creation.status === 'completed' || task.stages.object_creation.status === 'skipped') {
@@ -1450,21 +1472,37 @@ export async function runObjectCreation(state, opts) {
 
   // Stage 3.5 snapshot merge — pre-fill env_info from profile+overrides.
   // Safe no-op if snapshot absent (legacy run or no profiles needed).
+  //
+  // Task 8c (gap-fix): extractProfilesNeeded synthesizes a 'default' profile
+  // for any strategy object lacking creation_profile, so profiles_snapshot.json
+  // exists for EVERY run with >=1 strategy object — meaning the old
+  // `mergedObjs.length > 0` guard (really just `strategyObjs.length > 0`) fired
+  // on every non-matrix run with objects to create, unconditionally calling
+  // the raw legacy writer. On a canonical run that wrote a legacy monolith
+  // beside the canonical directory, permanently bricking it
+  // (OBJECTS_LAYOUT_AMBIGUOUS on every future read) — this blocked EVERY
+  // canonical non-matrix run with >=1 object, not merely a latent edge case.
+  //
+  // Fix: route through updateObjectStatus (repository-native, self-locking —
+  // this function holds no commit lock) with a real transform, but only when
+  // the merge is a genuine no-op guard first (mirrors reconciler.mjs's
+  // needsLegacyStatusUpdate): compute the merge locally and compare — a
+  // no-op (nothing resolves to a known profile) never calls updateObjectStatus
+  // at all, so an untouched LEGACY run stays readable through this stage. A
+  // legacy run that DOES need a real merge still fails closed with
+  // OBJECTS_MIGRATION_REQUIRED, exactly per plan-shared-context.md Global
+  // Constraints ("Any workflow that would mutate a legacy artifact must
+  // require explicit migration"). Missing/OBJECTS_MISSING falls back to the
+  // originally-read (unmerged) value — updateObjectStatus already resolves
+  // that to null rather than throwing.
   const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
   if (await fileExists(snapshotPath)) {
     const snapshot = await readJson(snapshotPath, { profiles: {}, default_profile: null })
-    const runDefault = snapshot.default_profile
-    const strategyObjs = objectsToCreate.strategy_objects || []
-    const mergedObjs = strategyObjs.map((obj) => {
-      const profileName = obj.creation_profile || runDefault || 'default'
-      const profile = snapshot.profiles[profileName]
-      if (!profile) return obj
-      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
-      return { ...obj, env_info: envInfo }
-    })
-    if (mergedObjs.length > 0) {
-      objectsToCreate = { ...objectsToCreate, strategy_objects: mergedObjs }
-      await writeObjectsManifest(opts.runDir, objectsToCreate)
+    const transform = mergeProfilesTransform(snapshot, snapshot.default_profile)
+    const merged = transform(objectsToCreate)
+    if (JSON.stringify(merged.strategy_objects) !== JSON.stringify(objectsToCreate.strategy_objects)) {
+      const updated = await updateObjectStatus(opts.runDir, transform)
+      objectsToCreate = updated ?? objectsToCreate
     }
   }
 
