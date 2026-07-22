@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildCatalog } from '../lib/catalog/catalogBuilder.mjs'
-import { writeCatalogAndIndex } from '../lib/catalog/catalogWriter.mjs'
-import { runPromotePass } from '../lib/promote.mjs'
+import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
+import { writeCatalogAndIndex } from '../../lib/catalog/catalogWriter.mjs'
+import { runPromotePass } from '../../lib/promote/promote.mjs'
 
 function writeArticle(dir, type, slug, status, tags) {
   mkdirSync(join(dir, type), { recursive: true })

@@ -427,7 +427,7 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
   if (!isKnowledgePromoteEnabled(process.env) || resolveBridge() !== 'orchestrator') return
 
   const { runPromotePass, buildPromoteManifest, applyPromotion } =
-    await import('../../../strategy-knowledge/scripts/lib/promote.mjs')
+    await import('../../../strategy-knowledge/scripts/lib/promote/promote.mjs')
 
   // One spawn/resume per mergeable draft; novel drafts are flipped in place each pass.
   for (;;) {

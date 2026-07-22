@@ -10,12 +10,12 @@
 
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { parse, serialize } from './article-schema/articleFrontmatter.mjs'
-import { buildFuseCompilePrompt } from './fuse/fusePromptBuilder.mjs'
-import { buildFuseManifest } from './fuse/fuseManifestBuilder.mjs'
-import { writeFusedArticle, loadCatalogEntries } from './compile/articleCompiler.mjs'
+import { parse, serialize } from '../article-schema/articleFrontmatter.mjs'
+import { buildFuseCompilePrompt } from '../fuse/fusePromptBuilder.mjs'
+import { buildFuseManifest } from '../fuse/fuseManifestBuilder.mjs'
+import { writeFusedArticle, loadCatalogEntries } from '../compile/articleCompiler.mjs'
 import { planPromotions } from './promoteCandidateSelector.mjs'
-import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from './capability-guard/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from '../capability-guard/capabilityMatrixGuard.mjs'
 
 const articlePath = (knowledgeDir, entry) => join(knowledgeDir, entry.type, `${entry.slug}.md`)
 

@@ -77,7 +77,7 @@ case "$COMMAND" in
     node "$SCRIPT_DIR/lib/fuse/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   promote)
-    node "$SCRIPT_DIR/lib/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/promote/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   *)
     echo "Error: Unknown command '$COMMAND'" >&2

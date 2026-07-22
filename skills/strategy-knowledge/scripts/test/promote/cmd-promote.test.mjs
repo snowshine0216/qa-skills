@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { buildCatalog } from '../lib/catalog/catalogBuilder.mjs'
-import { writeCatalogAndIndex } from '../lib/catalog/catalogWriter.mjs'
-import { main } from '../lib/cmd-promote.mjs'
+import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
+import { writeCatalogAndIndex } from '../../lib/catalog/catalogWriter.mjs'
+import { main } from '../../lib/promote/cmd-promote.mjs'
 
-const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'cmd-promote.mjs')
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib', 'promote', 'cmd-promote.mjs')
 
 function writeArticle(dir, type, slug, status, tags) {
   mkdirSync(join(dir, type), { recursive: true })

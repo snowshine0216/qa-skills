@@ -3,7 +3,7 @@ import {
   selectDraftEntries,
   selectPromotionTarget,
   planPromotions,
-} from '../lib/promoteCandidateSelector.mjs'
+} from '../../lib/promote/promoteCandidateSelector.mjs'
 
 const entry = (over = {}) => ({ slug: 's', title: 'T', type: 'operational', tags: [], status: 'draft', ...over })
 
