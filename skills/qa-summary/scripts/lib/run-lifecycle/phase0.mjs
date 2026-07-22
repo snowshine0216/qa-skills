@@ -7,7 +7,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectReportState } from './detectReportState.mjs';
-import { resolveQaSummaryRepoRoot } from './repo-paths/resolveQaSummaryRepoRoot.mjs';
+import { resolveQaSummaryRepoRoot } from '../repo-paths/resolveQaSummaryRepoRoot.mjs';
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -60,14 +60,14 @@ async function safeReadTask(taskPath) {
 
 async function archiveRun(runDir, featureKey) {
   const { execSync } = await import('node:child_process');
-  const scriptDir = join(_dirname, '..');
+  const scriptDir = join(_dirname, '..', '..');
   execSync(`bash "${scriptDir}/archive_run.sh" "${runDir}" "${featureKey}"`, {
     stdio: 'inherit',
   });
 }
 
 export async function runPhase0(featureKey, runDir, input = {}) {
-  const skillRoot = join(_dirname, '..', '..');
+  const skillRoot = join(_dirname, '..', '..', '..');
   const configPath = join(skillRoot, 'config', 'runtime-sources.json');
   const taskPath = join(runDir, 'task.json');
   const existingTask = await safeReadTask(taskPath);

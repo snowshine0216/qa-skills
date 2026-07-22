@@ -42,7 +42,7 @@ function captureConsole() {
   };
 }
 
-const { runPhase0 } = await import('../lib/phase0.mjs');
+const { runPhase0 } = await import('../../lib/run-lifecycle/phase0.mjs');
 
 describe('phase0 — early validation (only fires when reportState === FRESH)', () => {
   it('returns 2 and logs BLOCKED when qa plan is missing and no confluence info', async () => {
