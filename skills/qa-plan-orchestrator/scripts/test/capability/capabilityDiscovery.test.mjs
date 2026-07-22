@@ -33,7 +33,7 @@ import {
   discoverCapabilityCandidate,
   renderCapabilityDiscoveryHalt,
 } from '../../lib/capability/capabilityDiscovery.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 // Mirrors the SHAPE of the one real capability-matrix catalog entry
 // (knowledge/_catalog.json, verified 2026-07-17) without touching the real

@@ -9,7 +9,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { syncTaskDraftState, defaultTask } from '../../lib/workflowState/workflowState.mjs'
+import { syncTaskDraftState } from '../../lib/workflowState/draftDiscovery.mjs'
+import { defaultTask } from '../../lib/workflowState/workflowStateDefaults.mjs'
 import { resolveLifecycleAttempt, decidePhaseLifecycle } from '../../lib/workflowState/phaseLifecycle.mjs'
 
 function makeTempRunDir() {

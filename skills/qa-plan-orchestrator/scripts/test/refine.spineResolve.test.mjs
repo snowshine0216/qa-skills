@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/featureRouting/decisionContext.mjs'
-import { hashCapabilityReference } from '../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
 
 // Issue #365: resolve the module-under-test relative to THIS test file, not the
 // CWD — otherwise running from the skill dir doubled the path and every

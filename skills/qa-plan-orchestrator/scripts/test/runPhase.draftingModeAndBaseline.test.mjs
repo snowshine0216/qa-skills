@@ -15,7 +15,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolvePreviousDraftPath, findLatestPhaseDraftPath } from '../lib/runPhase.mjs'
+import { resolvePreviousDraftPath, findLatestPhaseDraftPath } from '../lib/draftPaths/draftPathResolver.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 

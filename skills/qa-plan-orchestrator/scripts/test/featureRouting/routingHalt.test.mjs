@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderDecisionHalt, selfHealFromTask } from '../../lib/featureRouting/routingHalt.mjs'
 import * as routingHalt from '../../lib/featureRouting/routingHalt.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 afterEach(() => vi.restoreAllMocks())
 

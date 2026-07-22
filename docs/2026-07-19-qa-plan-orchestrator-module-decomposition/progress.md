@@ -302,16 +302,30 @@ and deduplicated a triplicated regex-escape class onto the existing `escapeRegex
 
 ## Known work for Batch 9
 
-These still import through the `featureTypeRouting.mjs` facade and must be repointed to
+**STATUS: DONE (batch 9, 2026-07-22).** All three items below are resolved — see the batch-9 report
+and `final-module-map.md` for the full writeup.
+
+~~These still import through the `featureTypeRouting.mjs` facade and must be repointed to
 `referenceHashing.mjs` before it can be dropped: `capabilityDiscovery.mjs`,
-`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`.
+`capabilityDraftPersist.mjs`, `decisionContext.mjs`, `routingHalt.mjs`.~~ — by batch 9, both
+`capabilityDiscovery.mjs` and `capabilityDraftPersist.mjs` already imported `referenceHashing.mjs`
+directly (fixed in an earlier batch, verified via the ratchet's `facadeImportAnalysis.mjs` reporting
+zero production-scope facade-routed imports before batch 9 touched anything); `decisionContext.mjs`
+and `routingHalt.mjs` were never actually routing through the facade for these names — they import
+`resolveFeatureDecision`/`validateDecisionCompleteness`, which are physically declared in
+`featureTypeRouting.mjs` itself, not re-exported. The remaining real facade surface (the
+`referenceHashing.mjs`/`declarationParser.mjs` re-export block) was removed in batch 9; ~13 TEST
+files that imported through it were repointed to the physical home.
 
 ~~Separately, `artifactLookup.mjs` reaches `lib/json-io.mjs` through `workflowState.mjs`'s
 `fileExists`/`readJson` facade~~ — **resolved in Batch 4** (`71e2f3ae`): repointed to
-`lib/json-io.mjs`'s physical home directly.
+`lib/json-io.mjs`'s physical home directly. `workflowState.mjs` itself (the remaining facade file)
+was deleted outright in batch 9 — every consumer by then was a test file, none production.
 
-Also revisit: `cli.mjs`'s `pruneBaseline` does not handle duplicate `path::name` function entries as
-robustly as `diffSized` does (harmless today, fails loud rather than silent).
+~~Also revisit: `cli.mjs`'s `pruneBaseline` does not handle duplicate `path::name` function entries as
+robustly as `diffSized` does (harmless today, fails loud rather than silent).~~ — fixed in batch 9:
+`pruneBaseline` now prunes by the full `path::name::lines` value (a multiset subtract), matching
+`diffSized`'s own duplicate-safety. New test: `test-support/tests/qpoRatchetBaselinePruning.test.mjs`.
 
 ## Process notes for every remaining batch
 

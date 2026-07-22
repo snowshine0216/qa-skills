@@ -3,15 +3,11 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import {
-  buildSinglePhaseReviewAgent,
-  buildSinglePhaseAgent,
-  resolvePhaseSpawnOutputFiles,
-  buildPhase1Agents,
-  buildUxAccessProbePrompt,
-  UX_MARKER_SNIPPET,
-  USAGE_REPORTING_INSTRUCTION,
-} from '../../lib/promptDrafting/promptBuilders.mjs'
+import { buildSinglePhaseReviewAgent, buildSinglePhaseAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
+import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/phasePaths.mjs'
+import { buildPhase1Agents } from '../../lib/promptDrafting/phase1RequestBuilders.mjs'
+import { buildUxAccessProbePrompt, UX_MARKER_SNIPPET } from '../../lib/promptDrafting/uxAccessProbePrompt.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { makeTaskTmpRunDir, makeReviewTmpRunDir } from '../fixtures/promptRunDirs.mjs'
 
 async function makeRunDir(featureId) {

@@ -2,9 +2,9 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PHASE_ORDER, isPhasePast } from '../../lib/workflowState/workflowState.mjs'
-import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/promptBuilders.mjs'
-import { isCachedOutputResume } from '../../lib/runPhase.mjs'
+import { PHASE_ORDER, isPhasePast } from '../../lib/workflowState/phaseOrder.mjs'
+import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/phasePaths.mjs'
+import { isCachedOutputResume } from '../../lib/spawn/runSpawnPhase.mjs'
 
 describe('phase4c wiring', () => {
   it('PHASE_ORDER places phase_4c_compress between 4a and 4b', () => {

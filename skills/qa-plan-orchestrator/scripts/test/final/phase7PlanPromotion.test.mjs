@@ -1,0 +1,194 @@
+// Direct unit coverage for promoteAndWriteFinalPlan and writeFinalizationCompanions
+// (batch-9 Finding 1 — these two runPhase7 helpers had ZERO direct unit
+// coverage: selectPromotionSource in this same module already has it via
+// scripts/test/final/phase7Finalization.smoke.test.mjs and the Defect C
+// regression test in scripts/test/runPhase.test.mjs, but the promote-write
+// and companion-write halves were previously exercised only end-to-end
+// through the runPhase7 CLI subprocess in
+// scripts/test/capability/featureTypeResolutionPersist.test.mjs's "runPhase7
+// wiring" test, whose own assertions target the parity-map/refine-evidence
+// side effects, not these two functions' own behavior).
+//
+// These tests use real temp dirs and real leaf implementations throughout
+// (buildFinalizationLineage, generateFinalPlanSummaryFromRunDir,
+// emitObjectsManifest, writeXmindmarkCompanion) rather than mocks — the
+// project convention for I/O-boundary integration tests. The plan fixture
+// carries a "no additional fixtures required" Pre-Requisites section so
+// emitObjectsManifest takes its documented no-agent early-return path,
+// keeping the whole test deterministic and offline.
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promoteAndWriteFinalPlan, writeFinalizationCompanions } from '../../lib/final/phase7PlanPromotion.mjs'
+
+const FEATURE_ID = 'BCIN-9001'
+const PLAN_BODY = [
+  '# LLM-generated title (must be stripped)',
+  '',
+  'Feature QA Plan',
+  '- EndToEnd',
+  '    * <P1> scenario one',
+  '',
+  '## Pre-Requisites',
+  '',
+  'No additional fixtures required.',
+  '',
+].join('\n')
+
+function makeRunDir() {
+  const runDir = mkdtempSync(join(tmpdir(), 'phase7-plan-promotion-'))
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  return runDir
+}
+
+function baseState() {
+  return {
+    task: { latest_draft_path: null },
+    run: {},
+  }
+}
+
+describe('promoteAndWriteFinalPlan', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('copies the source draft to qa_plan_final.md, strips the leading H1, and prepends the deterministic header', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    const state = baseState()
+
+    const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+
+    expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'))
+    expect(result.finalPath).toBe(join(runDir, 'qa_plan_final.md'))
+    expect(typeof result.archiveTimestamp).toBe('string')
+    expect(existsSync(result.finalPath)).toBe(true)
+
+    const written = readFileSync(result.finalPath, 'utf8')
+    expect(written).not.toContain('LLM-generated title (must be stripped)')
+    expect(written).toContain(`| Feature ID | ${FEATURE_ID} |`)
+    expect(written).toContain('Feature QA Plan')
+  })
+
+  it('sets state.run.finalized_at as a side effect (consumed by the header it just wrote)', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    const state = baseState()
+    expect(state.run.finalized_at).toBeUndefined()
+
+    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+
+    expect(state.run.finalized_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    const written = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    expect(written).toContain(`| Plan Generated | ${state.run.finalized_at} |`)
+  })
+
+  it('archives a pre-existing qa_plan_final.md under a timestamped name instead of silently overwriting it', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeFileSync(join(runDir, 'qa_plan_final.md'), '# stale prior final plan\n')
+    const state = baseState()
+
+    const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+
+    const archivedPath = join(runDir, `qa_plan_final_${result.archiveTimestamp}.md`)
+    expect(existsSync(archivedPath)).toBe(true)
+    expect(readFileSync(archivedPath, 'utf8')).toBe('# stale prior final plan\n')
+    // The new final plan is the FRESH promotion, not the stale one.
+    expect(readFileSync(result.finalPath, 'utf8')).toContain('Feature QA Plan')
+  })
+
+  it('injects the capability pending-review notice into the written plan when pendingReview is set', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    const state = baseState()
+    const pendingReview = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
+
+    const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview })
+
+    const written = readFileSync(result.finalPath, 'utf8')
+    expect(written).toContain(pendingReview.slug)
+  })
+
+  it('prefers task.latest_draft_path over a phase-scan when it resolves to an existing file', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '# newer phase, must be ignored\n')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), PLAN_BODY)
+    const state = { task: { latest_draft_path: 'drafts/qa_plan_phase4b_r1.md' }, run: {} }
+
+    const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+
+    expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'))
+    expect(readFileSync(result.finalPath, 'utf8')).toContain('Feature QA Plan')
+  })
+})
+
+describe('writeFinalizationCompanions', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  async function promoteThenWriteCompanions(pendingReview = null) {
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    const state = baseState()
+    const promoted = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview })
+    const companions = await writeFinalizationCompanions({ featureId: FEATURE_ID, runDir, pendingReview, ...promoted })
+    return { promoted, companions }
+  }
+
+  it('writes the finalization record with the source path and "none" lineage sections when no supporting/research artifacts exist', async () => {
+    runDir = makeRunDir()
+    const { promoted } = await promoteThenWriteCompanions()
+
+    const recordPath = join(runDir, 'context', `finalization_record_${FEATURE_ID}.md`)
+    expect(existsSync(recordPath)).toBe(true)
+    const record = readFileSync(recordPath, 'utf8')
+    expect(record).toContain(`- Source: ${promoted.sourcePath}`)
+    expect(record).toContain('## Supporting Context Lineage\n- none')
+    expect(record).toContain('## Deep Research Lineage\n- none')
+  })
+
+  it('lists the real supporting-issue and deep-research artifacts in the lineage sections when present', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'context', `supporting_issue_summary_${FEATURE_ID}.md`), '# supporting\n')
+    writeFileSync(join(runDir, 'context', `deep_research_synthesis_report_editor_${FEATURE_ID}.md`), '# research\n')
+
+    await promoteThenWriteCompanions()
+
+    const record = readFileSync(join(runDir, 'context', `finalization_record_${FEATURE_ID}.md`), 'utf8')
+    expect(record).toContain(`context/supporting_issue_summary_${FEATURE_ID}.md`)
+    expect(record).toContain(`context/deep_research_synthesis_report_editor_${FEATURE_ID}.md`)
+  })
+
+  it('writes the final plan summary via generateFinalPlanSummaryFromRunDir', async () => {
+    runDir = makeRunDir()
+    await promoteThenWriteCompanions()
+
+    const summaryPath = join(runDir, 'context', `final_plan_summary_${FEATURE_ID}.md`)
+    expect(existsSync(summaryPath)).toBe(true)
+    expect(readFileSync(summaryPath, 'utf8')).toContain(FEATURE_ID)
+  })
+
+  it('skips objects_to_create.json (with a stated reason) when the plan declares no additional fixtures required', async () => {
+    runDir = makeRunDir()
+    await promoteThenWriteCompanions()
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
+  })
+
+  it('writes the XMindMark companion and reports it in the returned result', async () => {
+    runDir = makeRunDir()
+    const { companions } = await promoteThenWriteCompanions()
+
+    expect(companions.xmindmarkWritten).toBe(true)
+    expect(companions.xmindmarkPath).toBe(join(runDir, 'qa_plan_final.xmindmark'))
+    expect(existsSync(companions.xmindmarkPath)).toBe(true)
+    const record = readFileSync(join(runDir, 'context', `finalization_record_${FEATURE_ID}.md`), 'utf8')
+    expect(record).toContain('## XMindMark companion')
+  })
+})

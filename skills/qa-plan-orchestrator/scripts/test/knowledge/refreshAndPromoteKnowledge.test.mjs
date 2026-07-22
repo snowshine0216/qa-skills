@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { refreshAndPromoteKnowledge } from '../../lib/runPhase.mjs'
+import { refreshAndPromoteKnowledge } from '../../lib/phase0/runPhase0.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 
 let knowledgeDir

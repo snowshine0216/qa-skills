@@ -4,18 +4,16 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  syncTaskDraftState,
   defaultTask,
   defaultRun,
   appendAdvisory,
   appendBypassAuditLog,
-  classifyReportState,
-  saveState,
-  getNextPhaseRound,
   applyFigmaUrlSeed,
   createInitialTaskState,
-  updateLatestDraftMetadata,
-} from '../../lib/workflowState/workflowState.mjs'
+} from '../../lib/workflowState/workflowStateDefaults.mjs'
+import { syncTaskDraftState, classifyReportState, updateLatestDraftMetadata } from '../../lib/workflowState/draftDiscovery.mjs'
+import { saveState } from '../../lib/workflowState/runStateIO.mjs'
+import { getNextPhaseRound } from '../../lib/workflowState/phaseOrder.mjs'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers

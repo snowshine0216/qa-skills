@@ -65,7 +65,7 @@ import { ensureCapabilityEvidence } from '../../../scripts/lib/capability/ensure
 import { resolveDecisionContext } from '../../../scripts/lib/featureRouting/decisionContext.mjs'
 import { deriveCapabilitySlug } from '../../../scripts/lib/capability/capabilityFetchRunner.mjs'
 import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference, normalizeReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'capability-acquisition-path'
