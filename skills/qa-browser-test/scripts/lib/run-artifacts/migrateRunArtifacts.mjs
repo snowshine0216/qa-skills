@@ -1,10 +1,10 @@
-// I/O boundary: Task 9 — orchestrates the run-artifact migration CLI verb
-// (`migrate-run-artifacts <runDir>`, wired in run.sh) and owns the combined
-// evidence file `archive/run-artifact-migration.json`. Task 9 wires only the
-// objects sub-migrator (migrateObjectsArtifact.mjs); Task 18 adds a progress
-// sub-migrator into the SAME `artifacts` map — see plan-shared-context.md's
-// on-disk contract and docs/adr/0027-qa-browser-test-canonical-sharded-run-artifacts.md
-// decision 8.
+// I/O boundary: Tasks 9 + 18 — orchestrates the run-artifact migration CLI
+// verb (`migrate-run-artifacts <runDir>`, wired in run.sh) and owns the
+// combined evidence file `archive/run-artifact-migration.json`. Task 9 wired
+// the objects sub-migrator (migrateObjectsArtifact.mjs); Task 18 adds the
+// progress sub-migrator (migrateProgressArtifact.mjs) into the SAME
+// `artifacts` map — see plan-shared-context.md's on-disk contract and
+// docs/adr/0027-qa-browser-test-canonical-sharded-run-artifacts.md decision 8.
 //
 // Evidence merge is atomic and additive: one call only ever ADDS or REPLACES
 // its own artifact's entry (e.g. `artifacts.objects`) — it never deletes or
@@ -29,6 +29,7 @@ import { writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { withCommitLock } from '../unit-commit/commitLock.mjs'
 import { migrateObjectsArtifact } from './migrateObjectsArtifact.mjs'
+import { migrateProgressArtifact } from './migrateProgressArtifact.mjs'
 
 const LAYOUT_VERSION = 1
 const EVIDENCE_RELATIVE_PATH = join('archive', 'run-artifact-migration.json')
@@ -71,13 +72,19 @@ async function mergeEvidence(runDir, key, result) {
 /**
  * I/O: orchestrate every independent, idempotent run-artifact sub-migration
  * for `runDir` and atomically merge each verified result into the combined
- * evidence file. Task 9 wires the objects sub-migrator only; a future
- * progress sub-migrator (Task 18) is added the same way.
- * @returns {Promise<{ layout_version: 1, artifacts: { objects: object, progress?: object } }>}
+ * evidence file. Objects first, then progress — each result is merged
+ * IMMEDIATELY after its own sub-migration verifies, so a later progress
+ * refusal exits with the objects half already committed AND recorded
+ * (rerunning reports objects `already_migrated` and repeats only the
+ * progress refusal). A refusal aborts before its own evidence write; it
+ * never truncates the other artifact's already-verified entry.
+ * @returns {Promise<{ layout_version: 1, artifacts: { objects: object, progress: object } }>}
  */
 export async function migrateRunArtifacts(runDir) {
   const objectsResult = await migrateObjectsArtifact(runDir)
-  return mergeEvidence(runDir, 'objects', objectsResult)
+  await mergeEvidence(runDir, 'objects', objectsResult)
+  const progressResult = await migrateProgressArtifact(runDir)
+  return mergeEvidence(runDir, 'progress', progressResult)
 }
 
 // --- CLI -----------------------------------------------------------------

@@ -16,7 +16,7 @@
 // requires_artifact typed dependencies (one per scenario's authoring->consumption
 // edge).
 import { describe, it, expect, beforeAll } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,19 @@ import { planCheckResume, firstIncompleteCheck } from '../lib/scenario-execution
 import { commitCheck } from '../lib/unit-commit/atomicUnitCommit.mjs'
 import { scenarioContainerDir, unitCheckJournalPath } from '../lib/unit-commit/unitContainer.mjs'
 import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/pipeline/runStage.mjs'
-import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { defaultTask, defaultRun, loadState } from '../lib/run-context/workflowState.mjs'
+import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
+import {
+  initializeProgressStore, validateCanonicalProgress, mutateProgressUnit,
+} from '../lib/progress-tracking/progressStore.mjs'
+import { readProgress } from '../lib/progress-tracking/progressRepository.mjs'
+import { extractUnitBlocks } from '../lib/progress-tracking/progressFragment.mjs'
+import { runProgressPlanningStage } from '../lib/pipeline/progressPlanningStage.mjs'
+import { runShardedReviewStage } from '../lib/review/shardedReviewStage.mjs'
+import { runProgressApprovalStage } from '../lib/pipeline/progressApprovalStage.mjs'
+import { classifyGateViolations } from '../lib/coverage-contract/gateRouter.mjs'
+import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/reviewRubrics.mjs'
+import { installObjectsManifest, readObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = join(SCRIPT_DIR, 'fixtures', 'coverage-contract-v2')
@@ -540,5 +552,487 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     const dispatchedUnitChecks = manifest.checks.filter((c) => c.unit_id === dispatchedUnitId)
     expect(dispatchedUnitChecks.length).toBeGreaterThan(0)
     expect(prompt).toContain(dispatchedUnitChecks[0].check_id)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 18 (run-dir-sharding close-out) — INTEGRATED canonical sharded-run
+// flows. Every per-stage state machine below already has exhaustive focused
+// coverage in its own Task 10-17 test file (progressStore.test.mjs,
+// progressPlanningStage.test.mjs, shardedReviewStage.test.mjs,
+// progressApprovalStage.test.mjs, gateRouter.test.mjs) — those are NOT
+// duplicated here. What this section adds is the chains: store → waves →
+// review → rewrite → approval → runtime, driven end-to-end on one run dir.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const T18_LIB_1 = 'scenario-001--Library-Dashboard--view'
+const T18_BIWEB = 'scenario-001--BIWeb-Document--view'
+const T18_LIB_2 = 'scenario-002--Library-Dashboard--edit'
+const T18_WS = 'scenario-002--Webstation-Editor--view'
+const T18_LIB_3 = 'scenario-003--Library-Dashboard--view'
+
+// Same 5-unit/3-family shape progressPlanningStage.test.mjs and
+// shardedReviewStage.test.mjs seed, PLUS one deliberately cross-shard
+// dependency edge (library unit -> webstation unit) for the closure proof.
+function t18Manifest() {
+  return {
+    coverage_contract_version: 2,
+    expected_counts: { browser_units: 5, checks: 5 },
+    source_scenarios: [
+      { id: 'scenario-001', title: 'Login flow', priority: 'P1' },
+      { id: 'scenario-002', title: 'Grid sort', priority: 'P2' },
+      { id: 'scenario-003', title: 'Export to Excel', priority: 'P2' },
+    ],
+    execution_units: [
+      { id: T18_LIB_1, source_scenario_id: 'scenario-001', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+      { id: T18_BIWEB, source_scenario_id: 'scenario-001', surface: 'BIWeb-Document', mode: 'view', kind: 'browser', coverage_depth: 'secondary' },
+      { id: T18_LIB_2, source_scenario_id: 'scenario-002', surface: 'Library-Dashboard', mode: 'edit', kind: 'browser', coverage_depth: 'master' },
+      { id: T18_WS, source_scenario_id: 'scenario-002', surface: 'Webstation-Editor', mode: 'view', kind: 'browser', coverage_depth: 'secondary' },
+      { id: T18_LIB_3, source_scenario_id: 'scenario-003', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [
+      { check_id: 'chk-001a', unit_id: T18_LIB_1, dimension: 'rows', value: '86', fixture_name: 'QA-Dash' },
+      { check_id: 'chk-002a', unit_id: T18_BIWEB, dimension: 'title', value: 'Login flow', fixture_name: 'QA-Doc' },
+      { check_id: 'chk-003a', unit_id: T18_LIB_2, dimension: 'edit', value: 'saves', fixture_name: 'QA-Dash' },
+      { check_id: 'chk-004a', unit_id: T18_WS, dimension: 'editor', value: 'opens', fixture_name: 'QA-Dash' },
+      { check_id: 'chk-005a', unit_id: T18_LIB_3, dimension: 'export', value: 'xlsx', fixture_name: 'QA-Dash' },
+    ],
+    dependencies: [
+      { from: T18_LIB_1, to: T18_LIB_2, type: 'fixture' },
+      { from: T18_LIB_2, to: T18_WS, type: 'requires_artifact' }, // cross-shard: library-01 -> webstation-01
+    ],
+  }
+}
+
+const T18_ENV_INFO = {
+  project: 'CC-T18',
+  envs: {
+    library: { urls: { default: 'https://env/MicroStrategyLibrary' }, users: { admin: 'u' } },
+    webstation: { urls: {}, users: {} },
+    bi_web: { urls: {}, users: {} },
+  },
+}
+
+const T18_OBJECTS = {
+  standalone_files: [],
+  strategy_objects: [{ name: 'QA-Dash', object_type: 'dashboard', when_to_use: 'shared fixture' }],
+}
+
+function t18SeedRun(manifestObj = t18Manifest()) {
+  const runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-t18-'))
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifestObj))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), PLAN_MD)
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify(T18_ENV_INFO))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(T18_OBJECTS))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+    run_id: 'CC-T18', strategy_test_run_dir: '/tmp/no-strategy-t18', started_at: new Date().toISOString(),
+  }))
+  return runDir
+}
+
+async function t18State(runDir) {
+  return loadState(runDir, { runId: 'CC-T18', qaPlanPath: '', envs: null, flags: {} })
+}
+
+// Drive one stage invocation, normalizing the SpawnSignal protocol.
+async function t18Drive(stageFn, runDir, extra) {
+  const state = await t18State(runDir)
+  try {
+    const result = await stageFn(state, { runDir }, extra)
+    return { spawned: false, result }
+  } catch (err) {
+    if (err?.type === 'SpawnSignal') {
+      return { spawned: true, manifestPath: err.manifestPath, manifest: JSON.parse(readFileSync(err.manifestPath, 'utf8')) }
+    }
+    throw err
+  }
+}
+
+function t18FillSetup(stagingFile) {
+  const blocks = extractUnitBlocks(readFileSync(stagingFile, 'utf8'))
+  const updated = blocks
+    .map((b) => b.text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/, '$11. [ ] Open the fixture and prepare'))
+    .join('\n')
+  writeFileSync(stagingFile, updated)
+}
+
+function t18RequestFor(wave, key, value) {
+  return wave.manifest.requests.find((r) => r[key] === value)
+}
+
+function t18ShardFiles(runDir) {
+  const dir = join(runDir, 'test_progress', 'shards')
+  return Object.fromEntries(readdirSync(dir).map((f) => [f, readFileSync(join(dir, f), 'utf8')]))
+}
+
+describe('Task 18 — small v2 run: one progress shard, canonical from birth', () => {
+  it('initializeProgressStore produces exactly one shard for a one-family run, and the assembled projection passes the structural gate', async () => {
+    const m = {
+      ...t18Manifest(),
+      expected_counts: { browser_units: 2, checks: 2 },
+      execution_units: t18Manifest().execution_units.filter((u) => [T18_LIB_1, T18_LIB_2].includes(u.id)),
+      checks: t18Manifest().checks.filter((c) => [T18_LIB_1, T18_LIB_2].includes(c.unit_id)),
+      dependencies: [{ from: T18_LIB_1, to: T18_LIB_2, type: 'fixture' }],
+    }
+    const runDir = t18SeedRun(m)
+
+    const store = await initializeProgressStore(runDir, {})
+    expect(store.manifest.shards.map((s) => ({ id: s.id, family: s.family, count: s.count })))
+      .toEqual([{ id: 'library-01', family: 'Library', count: 2 }])
+    expect(store.manifest.unit_order).toEqual([T18_LIB_1, T18_LIB_2])
+
+    const progress = await readProgress(runDir)
+    expect(progress.format).toBe('sharded')
+    expect(progress.parsed.scenarios.map((s) => s.id)).toEqual([T18_LIB_1, T18_LIB_2])
+
+    // Structural gate on the ASSEMBLED projection — synthetic source plan
+    // supplies the oracles (validateProjection is pure).
+    const sourcePlan = { scenarios: m.source_scenarios.map((s) => ({ id: s.id, steps: [{ action: 'open', expected: 'renders' }] })) }
+    const gate = validateProjection(m, progress.parsed, sourcePlan)
+    expect(gate).toEqual({ ok: true, violations: [] })
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
+describe('Task 18 — large v2 run: multiple families, multiple chunks in one family', () => {
+  it('splits an over-cap family into multiple shards while unit_order stays the manifest-interleaved global order', async () => {
+    const libUnits = Array.from({ length: 43 }, (_, i) => ({
+      id: `scenario-${String(i + 1).padStart(3, '0')}--Library-Dashboard--view`,
+      source_scenario_id: 'scenario-001', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master',
+    }))
+    const biwebUnits = Array.from({ length: 2 }, (_, i) => ({
+      id: `scenario-9${i}--BIWeb-Document--view`,
+      source_scenario_id: 'scenario-001', surface: 'BIWeb-Document', mode: 'view', kind: 'browser', coverage_depth: 'master',
+    }))
+    // Interleave: 21 library, then both biweb, then the remaining 22 library —
+    // physical shards group by family, unit_order must NOT.
+    const units = [...libUnits.slice(0, 21), ...biwebUnits, ...libUnits.slice(21)]
+    const m = {
+      coverage_contract_version: 2,
+      expected_counts: { browser_units: 45, checks: 0 },
+      source_scenarios: [{ id: 'scenario-001', title: 'Bulk', priority: 'P2' }],
+      execution_units: units, checks: [], dependencies: [],
+    }
+    const runDir = t18SeedRun(m)
+
+    const store = await initializeProgressStore(runDir, {})
+    expect(store.manifest.shards.map((s) => ({ id: s.id, count: s.count }))).toEqual([
+      { id: 'library-01', count: 40 }, { id: 'library-02', count: 3 }, { id: 'biweb-01', count: 2 },
+    ])
+    expect(store.manifest.unit_order).toEqual(units.map((u) => u.id))
+
+    // The assembled document re-interleaves blocks by unit_order, never by
+    // physical (family-grouped) shard order.
+    const progress = await readProgress(runDir)
+    const assembledIds = extractUnitBlocks(progress.assembledText).map((b) => b.id)
+    expect(assembledIds).toEqual(units.map((u) => u.id))
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
+describe('Task 18 — integrated chain: planner waves → sharded review → scoped rewrite → digest-bound approval → runtime', () => {
+  let runDir
+  let wave1
+
+  beforeAll(async () => {
+    runDir = t18SeedRun()
+    wave1 = await t18Drive(runProgressPlanningStage, runDir)
+  })
+
+  it('wave 1 dispatches one bounded request per shard, each editing its own staging checkout', () => {
+    expect(wave1.spawned).toBe(true)
+    expect(wave1.manifest.requests.map((r) => r.shard_id).sort()).toEqual(['biweb-01', 'library-01', 'webstation-01'])
+    for (const r of wave1.manifest.requests) {
+      expect(r.openclaw.args.output_file).toContain(join('.staging', 'test_progress'))
+      expect(Buffer.byteLength(r.openclaw.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+    }
+  })
+
+  it('cross-shard dependency closure: webstation-01\'s prompt names the foreign library producer as a stub, not its content', () => {
+    const wsReq = t18RequestFor(wave1, 'shard_id', 'webstation-01')
+    expect(wsReq.openclaw.args.task).toContain(`\`${T18_LIB_2}\` --(requires_artifact)--> \`${T18_WS}\``)
+    expect(wsReq.openclaw.args.task).toContain('## Cross-Shard Endpoints')
+    expect(wsReq.openclaw.args.task).toContain(`- \`${T18_LIB_2}\` (Library-Dashboard/edit, master)`)
+    // The foreign unit's own editable scaffold stays out of this shard's prompt.
+    expect(wsReq.openclaw.args.task).not.toContain(`<!-- unit: ${T18_LIB_2} -->`)
+  })
+
+  it('a partial wave resumes for ONLY missing/invalid shards; an oversized staged output is rejected without touching canon', async () => {
+    // library-01: valid planner edit. biweb-01: never written (missing).
+    // webstation-01: oversized staged output (invalid).
+    t18FillSetup(t18RequestFor(wave1, 'shard_id', 'library-01').openclaw.args.output_file)
+    writeFileSync(t18RequestFor(wave1, 'shard_id', 'webstation-01').openclaw.args.output_file, 'x'.repeat(65 * 1024))
+
+    const before = t18ShardFiles(runDir)
+    const wave2 = await t18Drive(runProgressPlanningStage, runDir)
+
+    expect(wave2.spawned).toBe(true)
+    expect(wave2.manifest.requests.map((r) => r.shard_id).sort()).toEqual(['biweb-01', 'webstation-01'])
+    // The oversized staged shard never reached canon — webstation-01.md unchanged.
+    const after = t18ShardFiles(runDir)
+    expect(after['webstation-01.md']).toBe(before['webstation-01.md'])
+    // library-01's valid edit WAS promoted.
+    expect(after['library-01.md']).toContain('1. [ ] Open the fixture and prepare')
+
+    // Complete the remaining two shards; the wave machine finishes the stage.
+    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'biweb-01').openclaw.args.output_file)
+    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'webstation-01').openclaw.args.output_file)
+    const wave3 = await t18Drive(runProgressPlanningStage, runDir)
+    expect(wave3.spawned).toBe(false)
+    expect(wave3.result.task.stages.test_plan.status).toBe('completed')
+  })
+
+  // ── Sharded review: PASS everywhere except one shard, rewrite it ALONE ────
+  function stageReviewResult(wave, targetId, verdict) {
+    const req = t18RequestFor(wave, 'target_id', targetId)
+    const hashes = JSON.parse(req.openclaw.args.task.match(/"input_hashes":\s*(\{[\s\S]*?\n\s*\})/)[1])
+    const rubrics = targetId === 'header' ? headerApplicableRubrics() : localApplicableRubrics()
+    const scores = Object.fromEntries(rubrics.map((r) => [r.id, verdict === 'PASS' ? 10 : 2]))
+    const result = targetId === 'header'
+      ? { target: { kind: 'header' }, input_hashes: hashes, scores, findings: [], verdict }
+      : {
+          target: { kind: 'shard', shard_id: targetId }, input_hashes: hashes, scores, verdict,
+          findings: verdict === 'PASS' ? [] : [{ rubric_id: 'step_specificity', message: 'setup too vague', shard_id: targetId, unit_ids: [] }],
+        }
+    writeFileSync(req.openclaw.args.output_file, JSON.stringify(result))
+  }
+
+  it('one failed shard review produces ONE scoped rewrite, the planner rewrites that shard alone, and re-review re-dispatches only it', async () => {
+    const reviewWave = await t18Drive(runShardedReviewStage, runDir)
+    expect(reviewWave.spawned).toBe(true)
+    expect(reviewWave.manifest.requests.map((r) => r.target_id).sort()).toEqual(['biweb-01', 'header', 'library-01', 'webstation-01'])
+
+    for (const target of ['header', 'library-01', 'biweb-01']) stageReviewResult(reviewWave, target, 'PASS')
+    stageReviewResult(reviewWave, 'webstation-01', 'FAIL')
+
+    const settled = await t18Drive(runShardedReviewStage, runDir)
+    expect(settled.spawned).toBe(false)
+    expect(settled.result.status).toBe('rewrite_required')
+    expect(settled.result.rewriteRequests).toHaveLength(1)
+    const rr = settled.result.rewriteRequests[0]
+    expect(rr.shardId).toBe('webstation-01')
+    expect(rr.requestedBy).toBe('review')
+
+    // The rewrite request flows into the SAME wave machine — only that shard
+    // is dispatched, carrying the review feedback.
+    const before = t18ShardFiles(runDir)
+    const rewriteWave = await t18Drive(runProgressPlanningStage, runDir, { rewriteRequests: [rr] })
+    expect(rewriteWave.spawned).toBe(true)
+    expect(rewriteWave.manifest.requests.map((r) => r.shard_id)).toEqual(['webstation-01'])
+    expect(rewriteWave.manifest.requests[0].openclaw.args.task).toContain('## Previous Review Feedback')
+    expect(rewriteWave.manifest.requests[0].openclaw.args.task).toContain('setup too vague')
+
+    const stagingFile = rewriteWave.manifest.requests[0].openclaw.args.output_file
+    writeFileSync(stagingFile, readFileSync(stagingFile, 'utf8').replace('Open the fixture and prepare', 'Open the editor via the artifact from the library run'))
+    const done = await t18Drive(runProgressPlanningStage, runDir, { rewriteRequests: [rr] })
+    expect(done.spawned).toBe(false)
+
+    // Only the rewritten shard's canon moved.
+    const after = t18ShardFiles(runDir)
+    expect(after['library-01.md']).toBe(before['library-01.md'])
+    expect(after['biweb-01.md']).toBe(before['biweb-01.md'])
+    expect(after['webstation-01.md']).toContain('Open the editor via the artifact from the library run')
+
+    // Re-review: satisfied PASS results are reused; ONLY the changed shard is re-dispatched.
+    const rereview = await t18Drive(runShardedReviewStage, runDir)
+    expect(rereview.spawned).toBe(true)
+    expect(rereview.manifest.requests.map((r) => r.target_id)).toEqual(['webstation-01'])
+    stageReviewResult(rereview, 'webstation-01', 'PASS')
+    const passed = await t18Drive(runShardedReviewStage, runDir)
+    expect(passed.spawned).toBe(false)
+    expect(passed.result.status).toBe('passed')
+  })
+
+  it('gate violations route by ownership: a unit-scoped defect lands on its owning shard, source/internal defects in their own buckets', async () => {
+    const progress = await readProgress(runDir)
+    const layout = { shards: progress.shards }
+    const { shardDefects, sourceBlockers, internalDefects } = classifyGateViolations([
+      { kind: 'wrong_fixture', detail: { unit_id: T18_WS, expected: 'QA-Dash', actual: '(none)' } },
+      { kind: 'unresolved_oracle', detail: { source_scenario_id: 'scenario-002' } },
+      { kind: 'count_mismatch', detail: { of: 'checks', expected: 5, actual: 4 } },
+    ], layout)
+    expect(shardDefects).toHaveLength(1)
+    expect(shardDefects[0].shardId).toBe('webstation-01')
+    expect(sourceBlockers).toHaveLength(1)
+    expect(internalDefects).toHaveLength(1)
+  })
+
+  it('approval is digest-bound: the manifest publishes an immutable snapshot, and approval completes against that exact digest', async () => {
+    // Precondition: test_plan + review completed. The stage functions above
+    // return completed state to their CALLER (runStage's main persists it);
+    // this harness drives stages directly, so persist the completions here.
+    const taskPath = join(runDir, 'task.json')
+    const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+    for (const stage of ['test_plan', 'review']) {
+      task.stages[stage] = { ...task.stages[stage], status: 'completed' }
+    }
+    writeFileSync(taskPath, JSON.stringify(task))
+
+    const approvalWave = await t18Drive(runProgressApprovalStage, runDir)
+    expect(approvalWave.spawned).toBe(true)
+    const m = approvalWave.manifest
+    expect(m.type).toBe('user_plan_approval')
+    expect(m.snapshot_path).toContain(join('derived', 'test_progress.'))
+    expect(existsSync(m.snapshot_path)).toBe(true)
+    const progress = await readProgress(runDir)
+    expect(m.snapshot_sha256).toBe(sha256Bytes(progress.assembledText))
+    // The published snapshot IS the assembled canonical projection, immutable.
+    expect(readFileSync(m.snapshot_path, 'utf8')).toBe(progress.assembledText)
+
+    writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({ approved: true, snapshot_sha256: m.snapshot_sha256 }))
+    const approved = await t18Drive(runProgressApprovalStage, runDir)
+    expect(approved.spawned).toBe(false)
+    expect(approved.result.task.stages.user_plan_approval.status).toBe('completed')
+    expect(approved.result.task.user_plan_approved_snapshot_sha256).toBe(m.snapshot_sha256)
+  })
+
+  it('runtime tick + reconcile after approval: a unit mutation touches ONLY its owning shard and the derived summary follows', async () => {
+    const before = t18ShardFiles(runDir)
+    const tick = await mutateProgressUnit(runDir, T18_LIB_1, 'runtime', (text) => text
+      .replace('**Status:** ⏳ Pending', '**Status:** ✅ Pass')
+      .replace('- [ ] `chk-001a`', '- [x] `chk-001a`'))
+    expect(tick.changed).toBe(true)
+    expect(tick.shardId).toBe('library-01')
+
+    const after = t18ShardFiles(runDir)
+    expect(after['biweb-01.md']).toBe(before['biweb-01.md'])
+    expect(after['webstation-01.md']).toBe(before['webstation-01.md'])
+    expect(after['library-01.md']).not.toBe(before['library-01.md'])
+
+    // Reconcile: the repository read derives the summary from live statuses —
+    // never from a persisted block.
+    const progress = await readProgress(runDir)
+    expect(progress.parsed.status_summary).toEqual({ total: 5, completed: 1, failed: 0, blocked: 0, skipped: 0, pending: 4 })
+    expect(progress.assembledText).toContain('## Status Summary\n- Total: 5\n- Completed: 1')
+    const unit = progress.parsed.scenarios.find((s) => s.id === T18_LIB_1)
+    expect(unit.checks.find((c) => c.check_id === 'chk-001a').status).toBe('pass')
+
+    // Determinism: an identical repeated mutation is a byte-identical no-op.
+    const again = await mutateProgressUnit(runDir, T18_LIB_1, 'runtime', (text) => text)
+    expect(again.changed).toBe(false)
+  })
+})
+
+describe('Task 18 — v1 runs stay monolithic (no canonical machinery ever engages)', () => {
+  it('a v1 monolith reads as format legacy, never gains a canonical directory, and the sharded store refuses to mutate it', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-t18-v1-'))
+    const v1Text = '# Test Progress — V1\n\n### scenario-01 — Login (P1)\n**Status:** ⏳ Pending\n**Steps:**\n1. [ ] open\n'
+    writeFileSync(join(runDir, 'test_progress.md'), v1Text)
+
+    const progress = await readProgress(runDir)
+    expect(progress.format).toBe('legacy')
+    expect(progress.assembledText).toBe(v1Text)
+
+    await expect(mutateProgressUnit(runDir, 'scenario-01', 'runtime', (t) => t))
+      .rejects.toMatchObject({ code: 'PROGRESS_V1_MONOLITH' })
+    // No v2 manifest -> the canonical store cannot even be initialized for it.
+    await expect(initializeProgressStore(runDir, {})).rejects.toMatchObject({ code: 'PROGRESS_VALIDATION_CONTEXT_MISSING' })
+    expect(existsSync(join(runDir, 'test_progress'))).toBe(false)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
+describe('Task 18 — both object aggregate schemas land canonical and feed the progress header', () => {
+  it('legacy flat schema: installObjectsManifest builds a canonical directory whose aggregate feeds Prerequisites', async () => {
+    const runDir = t18SeedRun()
+    rmSync(join(runDir, 'objects_to_create.json'))
+    await installObjectsManifest(runDir, T18_OBJECTS, { expectedFormat: 'missing' })
+    expect(existsSync(join(runDir, 'objects_to_create', 'manifest.json'))).toBe(true)
+    expect(await readObjectsManifest(runDir)).toMatchObject({ strategy_objects: [{ name: 'QA-Dash' }] })
+
+    const store = await initializeProgressStore(runDir, {})
+    expect(store.headerText).toContain('**Strategy objects:** QA-Dash')
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('sub-object-v1 matrix schema: canonical directory + matrix-shaped Prerequisites', async () => {
+    const runDir = t18SeedRun()
+    rmSync(join(runDir, 'objects_to_create.json'))
+    const matrix = {
+      schema_version: 'sub-object-v1',
+      objects: [{ id: 'DB1', type: 'dashboard', name: 'QA-Matrix-Dash', status: 'pending', created: false }],
+      chapters: [{
+        n: 1, name: 'Chapter 1', kind: 'content', scope: 'chapter',
+        pages: [{ id: '1.1', label: 'Page', placement: 'main', layout: 'grid', operations: ['create'], objects: ['DB1'] }],
+      }],
+    }
+    await installObjectsManifest(runDir, matrix, { expectedFormat: 'missing' })
+    expect(existsSync(join(runDir, 'objects_to_create', 'manifest.json'))).toBe(true)
+    expect(await readObjectsManifest(runDir)).toEqual(matrix)
+
+    const store = await initializeProgressStore(runDir, {})
+    expect(store.headerText).toContain('**Dashboard:** QA-Matrix-Dash (id DB1)')
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
+describe('Task 18 — final boundary enforcement', () => {
+  const LIB_ROOT = resolve(SCRIPT_DIR, '..', 'lib')
+
+  function listMjs(dir, base = dir) {
+    const out = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) out.push(...listMjs(full, base))
+      else if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(full.slice(base.length + 1))
+    }
+    return out
+  }
+
+  // The transitional allowlist MECHANISMS (Increment 1's TRANSITIONAL_OUTPUT_*
+  // and TRANSITIONAL_REVIEW_* seams) were removed ENTIRELY when they emptied
+  // (Tasks 13/14) — the final release assertion is mechanism-ABSENCE, not an
+  // empty Set: no production module may reference either identifier at all.
+  it('the transitional output/review allowlist mechanisms are gone from production code entirely', () => {
+    const offenders = listMjs(LIB_ROOT)
+      .filter((rel) => /TRANSITIONAL_(OUTPUT|REVIEW)/.test(readFileSync(join(LIB_ROOT, rel), 'utf8')))
+    expect(offenders).toEqual([])
+    expect(readFileSync(resolve(SCRIPT_DIR, '..', 'run.sh'), 'utf8')).not.toMatch(/TRANSITIONAL_(OUTPUT|REVIEW)/)
+  })
+
+  // Only the permanent repository/migrator allowlist may construct a legacy
+  // artifact path. This intentionally re-derives a MINIMAL version of
+  // repositoryBoundary.test.mjs's path-directive scan (quoted literal or
+  // path-separator adjacency, outside comments) rather than importing it — the
+  // release gate and the per-increment gate must not be able to drift together.
+  const PERMANENT_ALLOWLIST = new Set([
+    'progress-tracking/progressRepository.mjs',
+    'progress-tracking/progressStore.mjs',
+    'object-provisioning/objectsRepository.mjs',
+    'run-artifacts/migrateRunArtifacts.mjs',
+    'run-artifacts/migrateObjectsArtifact.mjs',
+    'run-artifacts/migrateProgressArtifact.mjs',
+    'review/shardedReviewStage.mjs',
+  ])
+
+  function hasPathDirective(text, name) {
+    let idx = text.indexOf(name)
+    while (idx !== -1) {
+      const lineStart = text.lastIndexOf('\n', idx) + 1
+      const prefix = text.slice(lineStart, idx).trimStart()
+      const isComment = prefix.startsWith('//') || prefix.startsWith('*') || prefix.startsWith('/**')
+      if (!isComment) {
+        const before = text[idx - 1]
+        const afterRaw = text[idx + name.length]
+        const after = (afterRaw === '\\' && text[idx + name.length + 1] === '`') ? '`' : afterRaw
+        if (before === '/' || (["'", '"', '`'].includes(before) && before === after)) return true
+      }
+      idx = text.indexOf(name, idx + name.length)
+    }
+    return false
+  }
+
+  it('every production file constructing a legacy artifact path is in the permanent repository/migrator allowlist', () => {
+    const offenders = listMjs(LIB_ROOT).filter((rel) => {
+      if (PERMANENT_ALLOWLIST.has(rel)) return false
+      const text = readFileSync(join(LIB_ROOT, rel), 'utf8')
+      return ['test_progress.md', 'objects_to_create.json', 'review_result.md'].some((name) => hasPathDirective(text, name))
+    })
+    expect(offenders).toEqual([])
+  })
+
+  it('the progress migrator itself exists and is allowlisted (release completeness)', () => {
+    expect(existsSync(join(LIB_ROOT, 'run-artifacts', 'migrateProgressArtifact.mjs'))).toBe(true)
   })
 })

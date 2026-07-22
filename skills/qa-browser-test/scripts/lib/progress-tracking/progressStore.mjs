@@ -84,12 +84,14 @@ async function loadObjectsAggregateOrNull(runDir) {
   }
 }
 
-// I/O: the ONE loader both initializeProgressStore and validateCanonicalProgress
-// route through (Task 11 hand-off: if init rendered the header with
-// objects=null while validation recomputed with real objects, every run with
-// prerequisites would fail header validation). Explicitly passed fields win
-// (focused tests); absent fields load through the existing repositories.
-async function resolveValidationContext(runDir, explicit = {}) {
+// I/O: the ONE loader initializeProgressStore, validateCanonicalProgress,
+// AND the progress migrator (run-artifacts/migrateProgressArtifact.mjs —
+// Task 18, the only reason this is exported) route through (Task 11
+// hand-off: if init rendered the header with objects=null while validation
+// recomputed with real objects, every run with prerequisites would fail
+// header validation). Explicitly passed fields win (focused tests); absent
+// fields load through the existing repositories.
+export async function resolveValidationContext(runDir, explicit = {}) {
   const coverageManifest = explicit.coverageManifest !== undefined
     ? explicit.coverageManifest
     : await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
@@ -432,15 +434,32 @@ export async function initializeProgressStore(runDir, inputs = {}) {
 
   const policy = inputs.policy ?? DEFAULT_PROGRESS_POLICY
   const partition = partitionProgressUnits(context.coverageManifest, renderUnitScaffold, policy)
+  return installProgressFromPartition(runDir, partition, context)
+}
+
+/**
+ * I/O: install a canonical test_progress/ tree at `runDir` from an
+ * already-computed partition — staging write, construction proof
+ * (validateCanonicalTree on the staged tree), atomic directory rename, and a
+ * final on-disk validation. The partition's unit texts need not be fresh
+ * scaffolds: the progress migrator (run-artifacts/migrateProgressArtifact.mjs,
+ * Task 18 — the only caller besides initializeProgressStore above) partitions
+ * the LEGACY monolith's actual blocks so planner Setup text and runtime
+ * statuses survive migration. Deliberately performs NO legacy-monolith check:
+ * per plan-shared-context.md, "only migration/recovery code may compare and
+ * resolve" coexistence — ordinary construction must go through
+ * initializeProgressStore, which refuses a coexisting legacy file outright.
+ */
+export async function installProgressFromPartition(runDir, partition, context) {
   const manifest = buildProgressManifest(partition)
   const headerText = buildProgressHeader({
     manifest: context.coverageManifest, envInfo: context.envInfo, objects: context.objectsAggregate,
   })
-
+  const canonicalDir = canonicalProgressDirectory(runDir)
   const stagingDir = await writeCanonicalStaging(runDir, manifest, headerText, partition)
   await validateCanonicalTree(stagingDir, context) // construction proof before publication
-  await rename(stagingDir, layout.canonicalDir)
-  return validateCanonicalTree(layout.canonicalDir, context)
+  await rename(stagingDir, canonicalDir)
+  return validateCanonicalTree(canonicalDir, context)
 }
 
 // ── Checkout / promote ──────────────────────────────────────────────────────

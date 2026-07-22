@@ -28,6 +28,45 @@ describe('SKILL.md (per-unit rework)', () => {
   })
 })
 
+// Task 18 (run-dir-sharding release): SKILL.md must describe the snapshot-based
+// canonical flow — canonical directories, immutable digests, the explicit
+// migration verb — and must no longer instruct the orchestrator to read the
+// MUTABLE root test_progress.md at approval time (the approval manifest
+// publishes an immutable derived/ snapshot instead).
+describe('SKILL.md canonical run artifacts (ADR 0027)', () => {
+  const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
+  it('documents the canonical directories and the explicit migration verb', () => {
+    expect(md).toMatch(/test_progress\//)
+    expect(md).toMatch(/objects_to_create\//)
+    expect(md).toMatch(/reviews\/test-plan\//)
+    expect(md).toMatch(/migrate-run-artifacts/)
+    expect(md).toMatch(/archive\/run-artifact-migration\.json/)
+  })
+
+  it('documents immutable snapshots and digest-bound approval', () => {
+    expect(md).toMatch(/derived\/test_progress\.<sha256>\.md/)
+    expect(md).toMatch(/digest-bound/i)
+    expect(md).toMatch(/snapshot_sha256/)
+  })
+
+  it('Stage 4.5 reads the immutable snapshot, not the mutable root monolith', () => {
+    expect(md).toMatch(/manifest\.snapshot_path/)
+    expect(md).not.toMatch(/Read `test_progress\.md` at `manifest\.test_plan_path`/)
+  })
+
+  it('documents per-shard planner waves/rewrites and the classifier aggregate-staging caveat', () => {
+    expect(md).toMatch(/resumable waves/i)
+    expect(md).toMatch(/scoped\s+to the failing shard/i)
+    expect(md).toMatch(/aggregate\s+staging/i)
+    expect(md).toMatch(/does not make it\s+untruncatable/i)
+  })
+
+  it('states there is no --force on migration', () => {
+    expect(md).toMatch(/no `--force`/i)
+  })
+})
+
 // I2: the parallel lane must mark dispatch BEFORE/AT spawn, matching the serial contract.
 //
 // Why this is a correctness bug, not a style nit: `mark-scenario-dispatched` is what

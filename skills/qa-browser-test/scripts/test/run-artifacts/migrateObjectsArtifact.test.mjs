@@ -309,7 +309,10 @@ describe('migrateRunArtifacts CLI — evidence merge', () => {
     expect(raw).toBe(canonicalLeanJson(parsed)) // lean, sorted, single trailing LF
     expect(parsed.layout_version).toBe(1)
     expect(parsed.artifacts.objects.status).toBe('migrated')
-    expect(Object.keys(parsed.artifacts)).toEqual(['objects']) // object-only run: no progress key yet
+    // Task 18 wired the progress sub-migrator into the same CLI: an
+    // object-only run now records an explicit `progress: absent` entry.
+    expect(Object.keys(parsed.artifacts).sort()).toEqual(['objects', 'progress'])
+    expect(parsed.artifacts.progress.status).toBe('absent')
   })
 
   it('records an absent objects entry for a run with no objects artifact at all', () => {
@@ -334,10 +337,17 @@ describe('migrateRunArtifacts CLI — evidence merge', () => {
     }
     mkdirSync(join(runDir, 'archive'), { recursive: true })
     writeFileSync(evidencePathOf(runDir), canonicalLeanJson({ layout_version: 1, artifacts: { progress: preexistingProgress } }))
+    // Task 18: the combined CLI now ALSO runs the progress sub-migrator,
+    // which would truthfully re-record its own entry. Make it REFUSE before
+    // its own evidence write (a v2-marked monolith with no coverage manifest
+    // to verify against), so the surviving entry proves the OBJECTS merge —
+    // and a progress refusal — never deletes or rewrites the other entry.
+    writeFileSync(join(runDir, 'test_progress.md'), '<!-- coverage_contract_version: 2 -->\n', 'utf8')
 
     const res = runMigrateCli(runDir)
 
-    expect(res.status).toBe(0)
+    expect(res.status).not.toBe(0)
+    expect(res.stderr).toMatch(/PROGRESS_VALIDATION_CONTEXT_MISSING/)
     const evidence = JSON.parse(readFileSync(evidencePathOf(runDir), 'utf8'))
     expect(evidence.artifacts.progress).toEqual(preexistingProgress) // byte-for-byte untouched
     expect(evidence.artifacts.objects.status).toBe('migrated')

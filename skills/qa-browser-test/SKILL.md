@@ -25,7 +25,7 @@ Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured t
 with learning capture. Browser interaction is delegated to `Skill({skill:"strategy-test"})`;
 subagents load only the topic files they need (lazy retrieval).
 
-**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical).
+**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical). 2026-07-23 — canonical sharded run artifacts (ADR 0027): every NEW v2 run stores progress as the `test_progress/` directory and every new object manifest as `objects_to_create/`; legacy monoliths stay readable, but mutating one requires the explicit `migrate-run-artifacts` verb — see **Canonical Run Artifacts & Migration** below.
 
 ## Pipeline
 
@@ -34,9 +34,9 @@ subagents load only the topic files they need (lazy retrieval).
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
 | 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
-| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` projects it into `test_progress.md` — see `templates/test_progress.md` and **Coverage Contract v2** below | `coverage_execution_manifest.json` (v2 only), `test_progress.md` |
-| 4 | Review | `qa-test-reviewer` validates `test_progress.md` against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first; only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `review_result.md` |
-| 4.5 | User Plan Approval | Pauses for human review; supports `--skip-confirm` | `user_approval_result.json` |
+| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
+| 4 | Review | `qa-test-reviewer` validates the plan against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first, then per-target reviews (header + every shard, content-hash-bound, per-shard rewrite rounds); only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `reviews/test-plan/` (v2) / `review_result.md` (v1) |
+| 4.5 | User Plan Approval | Pauses for human review against an immutable snapshot digest; supports `--skip-confirm` | `user_approval_result.json` |
 | 5 | Object Creation | Per-object subagents (`qa-object-creator`) dispatched sequentially; standalone files via `qa-standalone-file-creator`. See **Stage 5 Protocol** below. | `objects_to_create.json` updated, `objects/<name>/{result,meta,usage}.json + screenshots/` per object |
 | 6 | Test Execution | Per-scenario subagents (`qa-scenario-executor`) drive browser; capture findings via `bin/strategy-test-run capture-finding`. v2: each dispatched unit reports its manifest-owned checks independently by `check_id`, never merged even when batched; Unsupported execution units are never dispatched | `scenarios/<id>/result.json` (v2: + `check_results[]`), screenshots |
 | 7 | Knowledge Save | `bin/strategy-test-run finalize` → `cost_report.{json,md}`, staged strategy-test edits | `cost_report.*` |
@@ -103,6 +103,49 @@ unchanged v1 path.
   pauses for one of three choices in `review_exhaustion_result.json`: `retry_batch` (grant
   another rewrite batch), `proceed_at_risk` (waive and complete Stage 4), or `stop` (halt).
 
+## Canonical Run Artifacts & Migration (ADR 0027)
+
+Every NEW coverage-contract v2 run stores its mutable run artifacts as **canonical
+directories**, never monoliths (v1 runs stay monolithic forever):
+
+- `test_progress/` — `manifest.json` (unit order + shard membership), `header.md` (static,
+  deterministic), `shards/<family>-NN.md` (strict `<!-- unit: id -->` fragments, ≤ 40 units /
+  24 KiB target per shard). The Status Summary is **derived** at read time from live unit
+  statuses — never persisted. Applies to every v2 run, including one-shard runs.
+- `objects_to_create/` — `manifest.json` + `metadata.json` + `shards/*.json`, for **both**
+  the legacy flat schema and `sub-object-v1`, promoted atomically as a complete snapshot.
+- `reviews/test-plan/` — one lean validated JSON per review target (`header.json`,
+  `<shard>.json`) plus the derived human summary `review_result.md`.
+- `derived/test_progress.<sha256>.md` / `derived/objects_to_create.<sha256>.json` —
+  **immutable content-addressed snapshots**; every cross-stage consumer (approval, review,
+  reports) reads a snapshot digest, never the mutable root artifact.
+
+**Sharded Stage 3/4 dispatch.** The v2 planner runs as **resumable waves**: one bounded
+prompt per pending shard (64 KiB ceiling), each editing its own `.staging/test_progress/`
+checkout; only missing/invalid shards are re-dispatched, and review-FAIL rewrites are scoped
+to the failing shard alone (per-shard attempt and round budgets). Stage 4 reviews the header
+and every shard as independent targets with content-hash-bound results; Stage 4.5 approval is
+**digest-bound** — an approval is only ever consumed against the exact snapshot digest the
+approver saw. Runtime execution mutates exactly one owning shard per unit update through the
+progress repository.
+
+**Explicit migration (never automatic).** Reads of legacy monoliths keep working, but any
+workflow that would MUTATE a legacy `test_progress.md` (v2) or `objects_to_create.json` fails
+closed (`PROGRESS_MIGRATION_REQUIRED` / `OBJECTS_MIGRATION_REQUIRED`) until the operator runs:
+
+```bash
+bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-browser-test/<RUN_ID>
+```
+
+Idempotent, no `--force`. Exact source bytes are archived at `archive/test_progress.v1.md` /
+`archive/objects_to_create.v1.json` only AFTER the canonical form verifies (semantic header
+equality, unit-body equality, parsed deep-equality, identical ordered unit/check ids and
+counts, identical structural-gate result); verification evidence lands in
+`archive/run-artifact-migration.json`. A v1 progress monolith is reported `absent`
+(not migratable — v1 stays monolithic). Note: Stage 2 classifier output remains **aggregate
+staging** (single JSON with warn/fail size ceilings) — this work does not make it
+untruncatable; only the promoted canonical object store is.
+
 ## Usage
 
 ```bash
@@ -133,17 +176,28 @@ See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and
 ```
 output/qa-browser-test/<RUN_ID>/
 ├── task.json / run.json         ← workflow + run state
-├── objects_to_create.json       ← Stage 2; updated by Stage 5
-├── test_progress.md             ← Stage 3; updated by Stages 5 & 6
+├── objects_to_create/           ← Stage 2/5 canonical object store (manifest.json,
+│                                   metadata.json, shards/*.json) — every NEW run
+├── test_progress/               ← Stage 3+ canonical progress store (manifest.json,
+│                                   header.md, shards/<family>-NN.md) — every NEW v2 run
+├── reviews/test-plan/           ← Stage 4 (v2): per-target review JSON + derived review_result.md
+├── derived/                     ← immutable content-addressed aggregate snapshots
+├── archive/                     ← migrated legacy bytes + run-artifact-migration.json evidence
+├── objects_to_create.json       ← LEGACY monolith (pre-ADR-0027 runs; v1 runs)
+├── test_progress.md             ← LEGACY monolith (pre-ADR-0027 v2 runs; ALL v1 runs)
 ├── reverification_data.json      ← Stage 8.6 join sidecar (redacted)
 ├── reverification_report.md      ← Stage 8.6 per-scenario re-verification dossiers
-├── review_result.md             ← Stage 4
+├── review_result.md             ← Stage 4 (v1 legacy root artifact)
 ├── spawn_manifest_*.json        ← one per spawn point
 ├── context/                     ← qa_plan_input.md, environment.json
 ├── test-data/                   ← standalone files (Stage 5)
 ├── objects/<name>/              ← Stage 5: result.json, meta.json, usage.json, screenshots/
 └── scenarios/<id>/              ← Stage 6: result.json, meta.json, usage.json, screenshots/
 ```
+
+Canonical and legacy forms of the same artifact never legitimately coexist — ordinary reads
+fail closed on that ambiguity; only `migrate-run-artifacts` resolves it (see **Canonical Run
+Artifacts & Migration**).
 
 Strategy-test run dir: `output/strategy-test/runs/<run-id>/` — referenced via `run.json.strategy_test_run_dir`.
 
@@ -292,14 +346,20 @@ JSON (mode `0600`; parent dir mode `0700`).
 Stage 4.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from the manifest:
 
 **`type: "user_plan_approval"`**:
-1. Read `test_progress.md` at `manifest.test_plan_path`. Summarise: total scenarios, P1/P2
-   breakdown, object count.
+1. Read the **immutable progress snapshot** at `manifest.snapshot_path` (also exposed as
+   `manifest.test_plan_path`; digest in `manifest.snapshot_sha256`) — a content-addressed
+   `derived/test_progress.<sha256>.md` copy of the assembled plan, never the mutable root
+   artifact. Summarise: total scenarios, P1/P2 breakdown, object count.
 2. `AskUserQuestion`: **A) Approve** → proceed to object creation, or **B) Revise** → free-text
    feedback (what to add, fix, or change).
 3. Write `<runDir>/user_approval_result.json`:
-   - Approved: `{ "approved": true }` → call `--resume`
-   - Feedback: `{ "approved": false, "feedback": "<text>" }` → call `--resume`; pipeline resets
-     Stages 3–4 and re-dispatches the planner with the feedback.
+   - Approved: `{ "approved": true, "snapshot_sha256": "<manifest.snapshot_sha256>" }` → call
+     `--resume`. Approval is **digest-bound**: if the plan changed since dispatch (digest
+     mismatch), the stale result is preserved, never consumed, and a fresh manifest is
+     reissued at the current digest.
+   - Feedback: `{ "approved": false, "feedback": "<text>" }` → call `--resume`. v2 runs route
+     the feedback to the OWNING shards only (a scope round-trip may ask which units it
+     affects); v1 runs reset Stages 3–4 and re-dispatch the planner with the feedback.
 
 **`type: "user_plan_revision"`** — Stages were reset; call `--resume` immediately (no user
 prompt). Pipeline reruns Stages 3–4 then re-presents the approval gate.

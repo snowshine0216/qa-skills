@@ -13,6 +13,17 @@ const RUNS_ROOT = join(REPO_ROOT, 'output', 'qa-browser-test')
 const STRATEGY_RUNS_ROOT = join(REPO_ROOT, 'output', 'strategy-test', 'runs')
 
 
+// Task 18: --help must advertise the migration verb (pure-bash usage heredoc,
+// answered before nvm sourcing — cheap to assert via a real subprocess).
+describe('run.sh --help', () => {
+  it('lists the migrate-run-artifacts verb with its no-options contract', () => {
+    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('migrate-run-artifacts <runDir>')
+    expect(result.stdout).toMatch(/no --force/)
+  })
+})
+
 describe('run.sh --dry-run', () => {
   let tmpPlanDir, qaPlan, runId, extraTmpDir
 
