@@ -4,7 +4,7 @@
 
 import { retrieve } from './wikiRetrieval.mjs'
 import { ARTICLE_TYPES, isValidArticleType } from './article-schema/articleFrontmatter.mjs'
-import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
 
 function usage() {
   console.log('Usage: cmd-retrieve.mjs <knowledge-dir> [--query <text>] [--keywords <bag>] [options]')

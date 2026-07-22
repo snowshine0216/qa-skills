@@ -1,6 +1,6 @@
-// skills/strategy-knowledge/scripts/test/expectValue.test.mjs
+// skills/strategy-knowledge/scripts/test/cli-argparse/expectValue.test.mjs
 import { describe, it, expect } from 'vitest'
-import { expectValue, RequiredValueError } from '../lib/expectValue.mjs'
+import { expectValue, RequiredValueError } from '../../lib/cli-argparse/expectValue.mjs'
 
 describe('expectValue helper (ADR-0005)', () => {
   it('returns { value, nextIndex } when the slot after the flag is a real value', () => {

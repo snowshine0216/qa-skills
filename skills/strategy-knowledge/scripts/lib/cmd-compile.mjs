@@ -18,7 +18,7 @@ import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
-import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
 import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
 
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/

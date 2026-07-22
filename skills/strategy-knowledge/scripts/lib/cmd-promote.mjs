@@ -15,7 +15,7 @@
 import { join, dirname } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { runPromotePass, buildPromoteManifest, applyPromotion } from './promote.mjs'
-import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 function usage() {

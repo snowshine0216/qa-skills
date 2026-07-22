@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/lib/expectValue.mjs
+// skills/strategy-knowledge/scripts/lib/cli-argparse/expectValue.mjs
 //
 // Pure helper: validate that the slot after a CLI flag holds a real value, not
 // the next flag. Skill-wide convention per ADR-0005.

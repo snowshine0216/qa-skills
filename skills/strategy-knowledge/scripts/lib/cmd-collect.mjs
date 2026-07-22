@@ -5,7 +5,7 @@
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { collect } from './rawCollector.mjs'
-import { expectValue, RequiredValueError } from './expectValue.mjs'
+import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
