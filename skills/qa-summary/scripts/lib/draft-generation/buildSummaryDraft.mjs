@@ -3,9 +3,9 @@
  * Build QA Summary draft from planner context and defect summary.
  */
 
-import { normalizeRiskLevel, strongerRisk } from './defects/riskLevels.mjs';
-import { extractBackgroundSolutionSeed } from './context-seeds/extractBackgroundSolution.mjs';
-import { extractKnownLimitationsSeed } from './context-seeds/extractKnownLimitations.mjs';
+import { normalizeRiskLevel, strongerRisk } from '../defects/riskLevels.mjs';
+import { extractBackgroundSolutionSeed } from '../context-seeds/extractBackgroundSolution.mjs';
+import { extractKnownLimitationsSeed } from '../context-seeds/extractKnownLimitations.mjs';
 
 const OPEN_STATUSES = new Set(['Open', 'In Progress', 'To Do', 'In Review']);
 const RESOLVED_STATUSES = new Set(['Resolved', 'Closed', 'Done']);

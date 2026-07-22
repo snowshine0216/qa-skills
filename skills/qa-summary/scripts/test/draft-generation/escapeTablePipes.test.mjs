@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { escapeTablePipes, getColumnCount } from '../lib/escapeTablePipes.mjs';
+import { escapeTablePipes, getColumnCount } from '../../lib/draft-generation/escapeTablePipes.mjs';
 
 describe('getColumnCount', () => {
   it('counts 2-column separator', () => {

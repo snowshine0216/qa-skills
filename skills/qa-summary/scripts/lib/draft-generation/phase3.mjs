@@ -13,7 +13,7 @@ import {
   buildSubagentPrompt,
   buildManifest,
 } from './build_summary_draft_spawn_manifest.mjs';
-import { parseVerdict, updateTaskForRerun } from './validate_summary_review.mjs';
+import { parseVerdict, updateTaskForRerun } from '../validate_summary_review.mjs';
 import { escapeTablePipes } from './escapeTablePipes.mjs';
 
 const MAX_ROUNDS = 3;
@@ -32,7 +32,7 @@ async function emitDraftSpawn({ featureKey, runDir, task, taskPath, manifestPath
 
   const { join: pathJoin, dirname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
-  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
   const rubricPaths = {
     formattingRef: pathJoin(SKILL_ROOT, 'references', 'summary-formatting.md'),

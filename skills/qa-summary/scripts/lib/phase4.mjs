@@ -19,7 +19,7 @@ import { parseVerdict, updateTaskForRerun } from './validate_summary_review.mjs'
 import {
   buildSubagentPrompt as buildDraftPrompt,
   buildManifest as buildDraftManifest,
-} from './build_summary_draft_spawn_manifest.mjs';
+} from './draft-generation/build_summary_draft_spawn_manifest.mjs';
 
 const MAX_ROUNDS = 3;
 
