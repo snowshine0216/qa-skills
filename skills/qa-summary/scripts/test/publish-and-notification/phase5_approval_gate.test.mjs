@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { runPhase5 } = await import('../lib/phase5.mjs');
+const { runPhase5 } = await import('../../lib/publish-and-notification/phase5.mjs');
 
 function captureConsole() {
   const logs = [];

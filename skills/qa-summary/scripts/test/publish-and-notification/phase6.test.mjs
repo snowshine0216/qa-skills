@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { runPhase6 } = await import('../lib/phase6.mjs');
+const { runPhase6 } = await import('../../lib/publish-and-notification/phase6.mjs');
 
 async function makeRunDir(root, featureKey) {
   const runDir = join(root, 'output', 'qa-summary', featureKey);

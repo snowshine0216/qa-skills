@@ -97,7 +97,7 @@ async function sendFeishuNotification({ chatId, finalPath, pageUrl, runDir, noti
     return notifyFeishu({ chatId, finalPath, pageUrl, runDir });
   }
 
-  const mjs = join(_dir, '..', 'notify_feishu.mjs');
+  const mjs = join(_dir, '..', '..', 'notify_feishu.mjs');
   const args = [mjs, runDir, finalPath, pageUrl ?? ''];
   // Bug fix (NOTIFICATION_TARGET ignored): the resolved chat id must reach the child.
   // Passed as an env var (never argv) — consistent with keeping webhook/secret-shaped

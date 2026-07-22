@@ -25,7 +25,7 @@ function captureConsole() {
   };
 }
 
-const { runPhase5 } = await import('../lib/phase5.mjs');
+const { runPhase5 } = await import('../../lib/publish-and-notification/phase5.mjs');
 
 describe('phase5 — live-Jira fallback when jira_feature_meta.json has summary=null', () => {
   it('calls live Jira when meta file exists but summary is null/empty', async () => {

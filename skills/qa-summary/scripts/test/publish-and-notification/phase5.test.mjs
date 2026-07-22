@@ -55,7 +55,7 @@ function makeDeps({ summary = 'My Feature Summary', publishOk = true } = {}) {
   };
 }
 
-const { runPhase5 } = await import('../lib/phase5.mjs');
+const { runPhase5 } = await import('../../lib/publish-and-notification/phase5.mjs');
 
 describe('phase5 — Confluence title always derived from Jira feature ID + summary', () => {
   it('uses <featureKey> <summary> as title for create_new even when publish_title input is set', async () => {
