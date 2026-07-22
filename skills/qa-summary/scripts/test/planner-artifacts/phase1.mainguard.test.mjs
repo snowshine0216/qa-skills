@@ -5,8 +5,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
-const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PHASE1 = join(SKILL_ROOT, 'scripts', 'lib', 'phase1.mjs');
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const PHASE1 = join(SKILL_ROOT, 'scripts', 'lib', 'planner-artifacts', 'phase1.mjs');
 
 /**
  * The main guard must fire when phase1.mjs is reached through a symlinked
@@ -36,7 +36,7 @@ describe('phase1.mjs main guard', () => {
     try {
       const linkDir = join(root, 'linked-skill');
       await symlink(SKILL_ROOT, linkDir, 'dir');
-      const linkedPhase1 = join(linkDir, 'scripts', 'lib', 'phase1.mjs');
+      const linkedPhase1 = join(linkDir, 'scripts', 'lib', 'planner-artifacts', 'phase1.mjs');
       const runDir = join(root, 'run');
       await mkdir(runDir, { recursive: true });
 

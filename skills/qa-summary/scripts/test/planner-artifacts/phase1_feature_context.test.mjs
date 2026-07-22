@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { runPhase1 } = await import('../lib/phase1.mjs');
+const { runPhase1 } = await import('../../lib/planner-artifacts/phase1.mjs');
 
 // Pre-export credentials so the jira-cli wrapper short-circuits its .env lookup
 // and the stub on PATH is reached on a machine with no .env of its own.

@@ -15,15 +15,15 @@ import { runJiraCli } from './jiraCli.mjs';
 import { resolvePlannerArtifact } from './resolvePlannerArtifact.mjs';
 import { buildFeatureOverviewTable } from './buildFeatureOverviewTable.mjs';
 import { persistPlannerResolution } from './persistPlannerResolution.mjs';
-import { extractBackgroundSolutionSeed } from './context-seeds/extractBackgroundSolution.mjs';
-import { extractKnownLimitationsSeed } from './context-seeds/extractKnownLimitations.mjs';
-import { mergeFeatureDesignSeed } from './context-seeds/mergeFeatureDesignSeed.mjs';
+import { extractBackgroundSolutionSeed } from '../context-seeds/extractBackgroundSolution.mjs';
+import { extractKnownLimitationsSeed } from '../context-seeds/extractKnownLimitations.mjs';
+import { mergeFeatureDesignSeed } from '../context-seeds/mergeFeatureDesignSeed.mjs';
 import {
   buildFeatureContextPrompt,
   buildFeatureContextManifest,
-} from './context-seeds/build_feature_context_spawn_manifest.mjs';
+} from '../context-seeds/build_feature_context_spawn_manifest.mjs';
 
-const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 /**
  * Extract prose from the Jira plain-text view between "**1. Description**" and the next

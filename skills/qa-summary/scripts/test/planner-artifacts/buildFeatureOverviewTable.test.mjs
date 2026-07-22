@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildFeatureOverviewTable, extractPlanHeader } from '../lib/buildFeatureOverviewTable.mjs';
+import { buildFeatureOverviewTable, extractPlanHeader } from '../../lib/planner-artifacts/buildFeatureOverviewTable.mjs';
 
 describe('buildFeatureOverviewTable — feature key hyperlink', () => {
   it('renders Feature row as hyperlink when jiraBaseUrl is provided', async () => {

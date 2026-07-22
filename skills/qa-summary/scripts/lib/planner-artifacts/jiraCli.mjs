@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SKILLS_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const SKILLS_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 export const JIRA_RUN = join(SKILLS_ROOT, 'jira-cli', 'scripts', 'jira-run.sh');
 

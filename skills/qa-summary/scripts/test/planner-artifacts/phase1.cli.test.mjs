@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PHASE1_SH = join(SKILL_ROOT, 'scripts', 'phase1.sh');
 
 async function makeRunDir(root, featureKey) {

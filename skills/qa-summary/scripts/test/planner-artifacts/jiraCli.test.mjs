@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { interpretJiraResult, runJiraCli, JIRA_RUN } = await import('../lib/jiraCli.mjs');
+const { interpretJiraResult, runJiraCli, JIRA_RUN } = await import('../../lib/planner-artifacts/jiraCli.mjs');
 
 describe('interpretJiraResult', () => {
   it('accepts a zero-exit result with output', () => {
