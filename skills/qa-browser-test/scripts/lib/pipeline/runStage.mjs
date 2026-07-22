@@ -63,6 +63,7 @@ import { incompleteObjectsAtHandoff, readObjectsManifest, updateObjectStatus } f
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
 import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { mutateProgressUnit } from '../progress-tracking/progressStore.mjs'
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
@@ -2015,14 +2016,18 @@ async function runExecution(state, opts) {
       })
     }
 
-    // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
-    // Task 12: progressMdWriter.mjs no longer exports direct file writers — apply
-    // its PURE transforms to the current monolith text and persist through the
-    // repository's sanctioned legacy writer. This block only ever runs for the
-    // monolithic format (progressPath is the legacy path; canonical sharded runs
-    // resolve it to undefined → fileExists false). Canonical runs get their
-    // runtime mutations through progressStore's mutateProgressUnit when Task 17
-    // rewires this call site.
+    // Step-level checkboxes / unit status: a legacy monolith gets its existing
+    // PURE-transform treatment (unchanged since Task 12); a canonical
+    // (sharded) run instead mutates ONLY the owning unit's shard through the
+    // single-writer repository (progressStore's mutateProgressUnit, actor
+    // 'runtime') — never a whole-file write, and no Status Summary write
+    // (assembly derives it fresh from live per-unit statuses on every read;
+    // plan-shared-context.md: "summaries and aggregate snapshots are
+    // derived"). `progressPath` is undefined exactly when readProgress
+    // succeeded with the sharded format (resolveProgressPath's own doc
+    // comment) — never when progress is genuinely missing (PROGRESS_MISSING
+    // always carries a real, if nonexistent, legacyPath) — so the sharded
+    // branch below never misfires on a not-yet-initialized run.
     if (await fileExists(progressPath)) {
       const { updateScenarioStepBoxes, updateStatusSummary } = await import('../progress-tracking/progressMdWriter.mjs')
       const { assembledText: progressMd } = await readProgress(opts.runDir)
@@ -2047,6 +2052,13 @@ async function runExecution(state, opts) {
         blocked: counts.blocked,
         pending: counts.pending,
       }))
+    } else if (progressPath === undefined) {
+      const { updateUnitStatus, tickUnitSetupSteps } = await import('../progress-tracking/progressMdWriter.mjs')
+      await mutateProgressUnit(opts.runDir, scenario.id, 'runtime', (block) =>
+        tickUnitSetupSteps(updateUnitStatus(block, resolvedStatus), {
+          status: resolvedStatus,
+          stepsPass: result.steps_pass ?? 0,
+        }))
     }
 
     // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's
@@ -2213,8 +2225,19 @@ async function runExecution(state, opts) {
   }
 
   // Init progress file if it does not exist (independent of which scenarios dispatch this round).
+  // Task 17 obligation 1 (inverted-guard fix): `progressPath` is undefined
+  // exactly when readProgress succeeded with the sharded (canonical) format
+  // — resolveProgressPath's own doc comment — which is the COMMON case for
+  // any v2 run by the time Stage 6 runs (progressPlanningStage's Stage 3
+  // always calls initializeProgressStore first). Without the `progressPath &&`
+  // guard, `fileExists(undefined)` silently resolves false and this block used
+  // to call `initProgressFile(undefined, ...)` on EVERY canonical run — a raw
+  // TypeError, not a domain error. A canonical run's progress store is never
+  // (re)created here: initialization is the planning stage's job, and the
+  // single-writer repository (mutateProgressUnit) is the only sanctioned
+  // mutator once it exists — this block stays a legacy-only no-op for it.
   const progressPath = await resolveProgressPath(opts.runDir)
-  if (!(await fileExists(progressPath))) {
+  if (progressPath && !(await fileExists(progressPath))) {
     const objectsToCreate = await readObjectsManifest(opts.runDir)
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,

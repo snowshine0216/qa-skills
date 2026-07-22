@@ -589,6 +589,28 @@ describe('checkoutProgressShard / promoteProgressShard', () => {
     rmSync(checkout.stagingPath)
     await expect(promoteProgressShard(runDir, checkout)).rejects.toMatchObject({ code: 'PROGRESS_STAGING_MISSING' })
   })
+
+  // Task 17 obligation 1/2 (post-review) — the full round trip: a runtime tick
+  // (mutateProgressUnit) must survive a SUBSEQUENT planner Setup-text rewrite
+  // that goes through the real checkout/promote path (not just the pure
+  // validateProgressEdit call progressEditPolicy.test.mjs exercises directly).
+  it('a runtime-ticked Setup box survives a planner Setup-text rewrite through checkout/promote', async () => {
+    const runDir = await makeInitializedRun()
+    const TICKED_LINE = '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>'
+    await mutateProgressUnit(runDir, U_LIB_1, 'runtime', (text) => text.replace(SETUP_PLACEHOLDER, TICKED_LINE))
+    expect(readShard(runDir, 'library-01.md')).toContain(TICKED_LINE)
+
+    const checkout = await checkoutProgressShard(runDir, 'library-01', { actor: 'planner', allowedUnitIds: [U_LIB_1] })
+    const staged = replaceInUnit(readFileSync(checkout.stagingPath, 'utf8'), U_LIB_1, TICKED_LINE,
+      '1. [x] Sign in to Library as {library.admin.user} and open QA-Dash')
+    writeFileSync(checkout.stagingPath, staged)
+
+    await promoteProgressShard(runDir, checkout)
+
+    const promoted = readShard(runDir, 'library-01.md')
+    expect(promoted).toContain('1. [x] Sign in to Library as {library.admin.user} and open QA-Dash')
+    expect(existsSync(checkout.stagingPath)).toBe(false)
+  })
 })
 
 // ── mutateProgressUnit ──────────────────────────────────────────────────────

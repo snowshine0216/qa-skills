@@ -1,12 +1,33 @@
-// I/O: replay step-tick + status-summary updates against an existing test_progress.md
-// using the on-disk scenario_result_<id>.json artifacts. Used by --reconcile-progress
-// to bring already-completed runs (e.g. BCIN-2681) up to date with the new schema.
+// I/O: replay step-tick + status updates against an existing test_progress artifact
+// using on-disk result artifacts. Used by --reconcile-progress to bring
+// already-completed runs up to date with the current schema.
+//
+// Two on-disk shapes, two replay strategies:
+//   - legacy (v1, and a not-yet-migrated v2 monolith): scans root-level
+//     scenario_result_scenario-NN.json files (the pre-"per-unit rework" flat
+//     layout, e.g. BCIN-2681) and rewrites the WHOLE monolith text through
+//     writeLegacyProgress — unchanged since before Task 17.
+//   - sharded (canonical, Task 17): reads scenarios/<unitId>/result.json (the
+//     CURRENT per-unit-rework layout every live v2 dispatch uses) and mutates
+//     ONLY the owning unit's shard through the single-writer repository
+//     (progressStore.mjs's mutateProgressUnit, actor 'runtime') — never a
+//     whole-file patch. Status Summary is never written here: assembly
+//     derives it fresh from live per-unit statuses on every read
+//     (plan-shared-context.md: "summaries and aggregate snapshots are
+//     derived").
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox, updateCheckBoxById } from './progressMdWriter.mjs'
+import {
+  updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox, updateCheckBoxById,
+  updateUnitStatus, tickUnitSetupSteps,
+} from './progressMdWriter.mjs'
 import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
 import { readProgress, writeLegacyProgress } from './progressRepository.mjs'
+import { mutateProgressUnit } from './progressStore.mjs'
+import { scenarioContainerDir, unitResultPath, unitMetaPath } from '../unit-commit/unitContainer.mjs'
+import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 
 // Fresh `/gm` variant of the parser's SID matcher so counting matches what the
 // parser keys on (incl. the `$` end-anchor — won't count `<!-- sid: ... --> EXTRA`).
@@ -44,21 +65,59 @@ export const STATUS_LABEL = {
   blocked: '🚫 Blocked',
 }
 
+// I/O: Task 17 — real sharded reconciliation. Replays scenarios/<unitId>/
+// result.json artifacts against a canonical progress store's OWNING shards
+// through the single-writer mutateProgressUnit repository path (actor
+// 'runtime'). A unit already off Pending — a prior live dispatch or reconcile
+// pass already moved it (v2 units get their Status line set by the SAME
+// mutation this function performs, unlike v1's step-boxes-only live path —
+// see runStage.mjs's runExecution) — is counted but never re-mutated: the
+// same idempotent-skip shape the legacy branch's hasNonPendingStepBox guard
+// uses, keyed here on the unit's own PARSED status instead. This also makes a
+// second reconcile pass byte-stable for free — nothing left pending means
+// nothing left to mutate.
+async function reconcileSharded(runDir, parsed) {
+  let scenariosUpdated = 0
+
+  for (const unit of parsed.scenarios) {
+    if (unit.status !== 'pending') {
+      scenariosUpdated += 1
+      continue
+    }
+
+    const containerDir = scenarioContainerDir(runDir, unit.id)
+    const result = await readJson(unitResultPath(containerDir), null)
+    if (!result) continue
+
+    // Same degraded-detection the LIVE runExecution dispatch path uses
+    // (fallback_used in meta.json, never a legal result.status value) — kept
+    // in agreement so a run reconciled after-the-fact never disagrees with
+    // one reconciled live.
+    const meta = await readJson(unitMetaPath(containerDir), null)
+    const degraded = !!meta?.fallback_used && process.env.ALLOW_FALLBACK !== '1'
+    const { status: normalizedStatus } = resolveScenarioStatus(result.status)
+    const status = degraded ? 'degraded' : normalizedStatus
+
+    await mutateProgressUnit(runDir, unit.id, 'runtime', (block) =>
+      tickUnitSetupSteps(updateUnitStatus(block, status), { status, stepsPass: result.steps_pass ?? 0 }))
+    scenariosUpdated += 1
+  }
+
+  const { parsed: finalParsed } = await readProgress(runDir)
+  return { scenariosUpdated, counts: finalParsed.status_summary }
+}
+
 export async function reconcileProgress(runDir) {
   let md
   let format
+  let parsed
   try {
-    ;({ assembledText: md, format } = await readProgress(runDir))
+    ;({ assembledText: md, format, parsed } = await readProgress(runDir))
   } catch (err) {
     if (err.code === 'PROGRESS_MISSING') return { scenariosUpdated: 0, reason: 'no-progress-md' }
     throw err
   }
-  // Canonical (sharded) runs DO have assembled text since Task 12, but this
-  // text-level reconcile writes back through writeLegacyProgress — a monolith
-  // write that must never happen beside a canonical directory. Sharded runs
-  // reconcile through progressStore's mutateProgressUnit (Task 17 wires the
-  // runtime call sites); skip them here instead of corrupting the layout.
-  if (format !== 'legacy') return { scenariosUpdated: 0, reason: 'canonical-progress' }
+  if (format === 'sharded') return reconcileSharded(runDir, parsed)
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,
   // the heading format has drifted — surfacing this early prevents silent 0-scenario runs.

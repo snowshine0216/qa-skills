@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -140,5 +141,66 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
     expect(s1.steps_pass).toBe(3)
     expect(s1.lessons_captured).toBe(1)
     expect(s1.screenshots).toEqual(['s1.png'])
+  })
+})
+
+// ── Task 17 obligation 1 — canonical (sharded) runs must not crash the init guard ──
+//
+// resolveProgressPath returns undefined for a canonical run (readProgress
+// succeeded with the sharded format, whose sourcePaths carries no legacyPath
+// key). Before the fix, `fileExists(undefined)` silently resolved false and
+// runExecution's init-progress-file block called `initProgressFile(undefined,
+// ...)` — a raw TypeError — on EVERY canonical run reaching Stage 6, even
+// though its progress store already exists (created by the planning stage).
+
+const V2_UNIT_ID = 'scenario-01--Library-Dashboard--view'
+
+function makeV2CoverageManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Dashboard smoke', priority: 'P1' }],
+    execution_units: [
+      { id: V2_UNIT_ID, source_scenario_id: 'scenario-01', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+}
+
+async function setupV2CanonicalRun(runDir, runId = 'TP-SHARD-1') {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeV2CoverageManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  t.scenarios = []
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+describe('runExecution — canonical (sharded) progress store (Task 17 obligation 1)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-tp-shard-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('dispatches from an already-initialized canonical store without the init-guard TypeError', async () => {
+    await setupV2CanonicalRun(runDir)
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'TP-SHARD-1' }, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).toBe(0)
+    expect(r.stderr).not.toMatch(/TypeError/)
+    expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
+    // The canonical branch must be a no-op here — no legacy monolith ever
+    // gets created beside the (already-initialized) canonical directory.
+    expect(existsSync(join(runDir, 'test_progress.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'test_progress'))).toBe(true)
   })
 })

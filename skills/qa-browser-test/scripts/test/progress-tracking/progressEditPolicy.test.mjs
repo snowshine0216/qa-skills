@@ -165,6 +165,58 @@ describe('validateProgressEdit — runtime authority (status + checkbox glyphs o
   })
 })
 
+describe('validateProgressEdit — Setup checkbox glyph ownership (Task 17 obligation 2)', () => {
+  it('allows runtime to flip a Setup step glyph without touching Setup text', () => {
+    const after = replace(SHARD,
+      '1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>',
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>')
+    const result = validateProgressEdit({ before: SHARD, after, actor: 'runtime', allowedUnitIds: [UNIT_ID] })
+    expect(result.ok).toBe(true)
+  })
+
+  it('rejects planner flipping a Setup step glyph — glyphs are exclusively runtime\'s per the ownership table', () => {
+    const after = replace(SHARD,
+      '1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>',
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>')
+    const result = validateProgressEdit({ before: SHARD, after, actor: 'planner', allowedUnitIds: [UNIT_ID] })
+    expect(result.ok).toBe(false)
+    expect(result.violations.some((v) => v.kind === 'unauthorized_setup_glyph_change')).toBe(true)
+  })
+
+  // Post-review round: a COMBINED text+glyph edit is where the actor split above
+  // is not the whole story — a planner rewriting Setup text must never be able to
+  // silently revert a runtime tick as a side effect of that same edit.
+  const TICKED_SHARD = replace(SHARD,
+    '1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>',
+    '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>')
+
+  it('a runtime-ticked Setup box survives a planner Setup-text rewrite — neither reverted nor rejected (Important 1)', () => {
+    const after = replace(TICKED_SHARD,
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>',
+      '1. [x] Open the Library-Report and confirm the metric column renders a Date value')
+    const result = validateProgressEdit({ before: TICKED_SHARD, after, actor: 'planner', allowedUnitIds: [UNIT_ID] })
+    expect(result.ok).toBe(true)
+    expect(after).toContain('1. [x] Open the Library-Report and confirm the metric column renders a Date value')
+  })
+
+  it('rejects a planner Setup-text edit that also reverts a runtime tick back to pending (Important 2)', () => {
+    const after = replace(TICKED_SHARD,
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>',
+      '1. [ ] Open the Library-Report and confirm the metric column renders a Date value')
+    const result = validateProgressEdit({ before: TICKED_SHARD, after, actor: 'planner', allowedUnitIds: [UNIT_ID] })
+    expect(result.ok).toBe(false)
+    expect(result.violations.some((v) => v.kind === 'setup_glyph_reverted')).toBe(true)
+  })
+
+  it('allows a planner Setup rewrite that adds a new pending step while preserving an existing tick (legit growth)', () => {
+    const after = replace(TICKED_SHARD,
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>',
+      '1. [x] <natural language instruction — navigate to the fixture and prepare for checks>\n2. [ ] <verify the initial state before running checks>')
+    const result = validateProgressEdit({ before: TICKED_SHARD, after, actor: 'planner', allowedUnitIds: [UNIT_ID] })
+    expect(result.ok).toBe(true)
+  })
+})
+
 describe('validateProgressEdit — universal rejections (both planner and runtime)', () => {
   const CASES = [
     {

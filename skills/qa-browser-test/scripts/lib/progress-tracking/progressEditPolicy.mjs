@@ -22,6 +22,21 @@
 // own documented choice to recompute its expectations independently rather than
 // import a shared renderer/parser — an edit-policy bug and a parser bug must
 // never be able to silently cancel out.
+//
+// Task 17 obligation 2: "planner owns Setup text" and "runtime owns ...
+// checkbox glyphs" are two SEPARATE grants over the same Setup section, not
+// one actor owning the field whole — setupViolations below enforces that
+// split with a glyph-normalized comparison (mirroring checksViolations'
+// existing manifest-text/runtime-glyph split for Checks), so a runtime step
+// TICK on a Setup box may flow through mutateProgressUnit without runtime
+// ever gaining authority over Setup's instructional TEXT. The actual
+// guarantee on the planner side is narrower than "can never flip a glyph":
+// a planner Setup-text rewrite may still touch a ticked line's glyph as an
+// incidental part of the edit (e.g. relabeling one non-pending glyph as
+// another), but it may never REVERT a previously non-pending (ticked/failed/
+// blocked) box back to pending — setupViolations enforces this with a
+// count-based check (the non-pending glyph count may grow or stay level
+// across a planner edit, never shrink), not a full positional reconciliation.
 
 import { extractUnitBlocks } from './progressFragment.mjs'
 
@@ -42,6 +57,10 @@ const SECTION_LINE_RE = /^\*\*([^*]+):\*\*\s*(.*)$/
 // the glyph separately so it can be normalized away for a "check text unchanged"
 // comparison without touching anything else on the line.
 const CHECK_GLYPH_RE = /^(\s*-\s*\[)(.)(\].*)$/
+// Same idea as CHECK_GLYPH_RE, scoped to Setup's NUMBERED-list checkbox shape
+// (`1. [ ] ...`, renderUnitScaffold's placeholder step) instead of Checks'
+// bulleted one (`- [ ] ...`) — the two sections use different list markers.
+const SETUP_GLYPH_RE = /^(\s*\d+\.\s*\[)(.)(\].*)$/
 
 // Pure: split one already-well-formed unit block (anchor + H3 header on lines
 // 0-1, per progressFragment.mjs's grammar) into { title, sections }, where
@@ -89,6 +108,31 @@ function normalizeCheckGlyphs(checksText) {
     .join('\n')
 }
 
+// Pure: same normalization as normalizeCheckGlyphs, for Setup's numbered-list
+// checkbox shape.
+function normalizeSetupGlyphs(setupText) {
+  return setupText
+    .split('\n')
+    .map((line) => {
+      const match = SETUP_GLYPH_RE.exec(line)
+      return match ? `${match[1]}·${match[3]}` : line
+    })
+    .join('\n')
+}
+
+// Pure: how many Setup step lines carry a NON-pending glyph (anything but a
+// bare space — ticked `x`, failed `!`, blocked `~`). Used to detect a planner
+// text edit that reverts a runtime-authored glyph back to pending as a side
+// effect (Task 17 obligation-2 post-review fix) — see setupViolations.
+function countNonPendingSetupGlyphs(setupText) {
+  return setupText
+    .split('\n')
+    .reduce((count, line) => {
+      const match = SETUP_GLYPH_RE.exec(line)
+      return match && match[2] !== ' ' ? count + 1 : count
+    }, 0)
+}
+
 // Pure: violations for the Checks section — check TEXT (everything but the
 // glyph) must never change for either actor; the glyph itself may change only
 // for `runtime`.
@@ -103,13 +147,50 @@ function checksViolations(unitId, before, after, actor) {
 }
 
 // Pure: violations for a single-line/whole-block field that one actor owns
-// entirely (Status for runtime, Setup/Notes for planner) — any diff at all is
-// fine for the owning actor, and a violation of the given `kind` otherwise.
+// entirely (Status for runtime, Notes for planner) — any diff at all is fine
+// for the owning actor, and a violation of the given `kind` otherwise.
 function ownedFieldViolation(unitId, before, after, key, ownerActor, actor, kind) {
   const beforeValue = before.sections[key] || ''
   const afterValue = after.sections[key] || ''
   if (beforeValue === afterValue) return []
   return actor === ownerActor ? [] : [{ kind, detail: { unit_id: unitId, actor, field: key } }]
+}
+
+// Pure: violations for the Setup section (Task 17 obligation 2). Unlike Status/
+// Notes, Setup's TEXT and its checkbox GLYPHS have two DIFFERENT, mutually
+// exclusive owners — the same split checksViolations already enforces for
+// Checks (manifest-owned text / runtime-owned glyph), just with `planner` in
+// place of "manifest" as the text owner: plan-shared-context.md assigns
+// "planner owns Setup text" and "runtime owns ... checkbox glyphs" as two
+// separate grants, not one actor owning the whole field. So:
+//   - TEXT differs (glyph-normalized comparison unequal) → only `planner` may
+//     make that edit, exactly like ownedFieldViolation's old any-diff rule —
+//     EXCEPT a planner edit may never, as a side effect of rewriting text,
+//     REVERT a previously non-pending (ticked/failed/blocked) box back to
+//     `[ ]`: the non-pending glyph count must never shrink across a planner
+//     edit (it may grow — new pending steps added — or stay level, but never
+//     shrink). This is a count-based guarantee, not a full positional diff:
+//     a planner rewrite is still free to relabel one non-pending glyph as a
+//     different non-pending glyph, add/remove/reorder steps, etc., as long
+//     as no previously-ticked box is silently un-ticked.
+//   - Only the GLYPH differs (text is glyph-normalize-equal) → only `runtime`
+//     may make that edit; a planner-authored PURE glyph flip is rejected even
+//     though planner owns the section's surrounding text, mirroring
+//     checksViolations' own glyph-vs-text split.
+function setupViolations(unitId, before, after, actor) {
+  const beforeSetup = before.sections.Setup || ''
+  const afterSetup = after.sections.Setup || ''
+  if (beforeSetup === afterSetup) return []
+  if (normalizeSetupGlyphs(beforeSetup) !== normalizeSetupGlyphs(afterSetup)) {
+    if (actor !== 'planner') {
+      return [{ kind: 'unauthorized_setup_change', detail: { unit_id: unitId, actor } }]
+    }
+    if (countNonPendingSetupGlyphs(afterSetup) < countNonPendingSetupGlyphs(beforeSetup)) {
+      return [{ kind: 'setup_glyph_reverted', detail: { unit_id: unitId, actor } }]
+    }
+    return []
+  }
+  return actor === 'runtime' ? [] : [{ kind: 'unauthorized_setup_glyph_change', detail: { unit_id: unitId, actor } }]
 }
 
 // Pure: the full actor-ownership diff for one in-scope unit whose raw text
@@ -134,7 +215,7 @@ function compareUnit(unitId, beforeText, afterText, actor) {
   }
   violations.push(...checksViolations(unitId, before, after, actor))
   violations.push(...ownedFieldViolation(unitId, before, after, 'Status', 'runtime', actor, 'unauthorized_status_change'))
-  violations.push(...ownedFieldViolation(unitId, before, after, 'Setup', 'planner', actor, 'unauthorized_setup_change'))
+  violations.push(...setupViolations(unitId, before, after, actor))
   violations.push(...ownedFieldViolation(unitId, before, after, 'Notes', 'planner', actor, 'unauthorized_notes_change'))
 
   return violations

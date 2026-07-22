@@ -14,5 +14,14 @@ if (!runDir) {
 const result = await reconcileProgress(runDir)
 console.log(`[reconcile] scenarios updated: ${result.scenariosUpdated}`)
 if (result.counts) {
-  console.log(`[reconcile] counts: pass=${result.counts.pass} fail=${result.counts.fail} blocked=${result.counts.blocked} pending=${result.counts.pending}`)
+  const c = result.counts
+  // Legacy (v1) counts are { pass, fail, blocked, pending } — byte-identical
+  // output to before Task 17. Sharded (v2) counts are the derived aggregate
+  // shape { total, completed, failed, blocked, skipped, pending } (Task 17):
+  // the two never collide on a `pass` key, so this dispatches on that alone.
+  if (c.pass !== undefined) {
+    console.log(`[reconcile] counts: pass=${c.pass} fail=${c.fail} blocked=${c.blocked} pending=${c.pending}`)
+  } else {
+    console.log(`[reconcile] counts: total=${c.total} completed=${c.completed} failed=${c.failed} blocked=${c.blocked} skipped=${c.skipped} pending=${c.pending}`)
+  }
 }

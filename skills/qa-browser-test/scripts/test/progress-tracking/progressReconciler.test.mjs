@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { reconcileProgress, reconcileChecksById } from '../../lib/progress-tracking/progressReconciler.mjs'
+import { initializeProgressStore, mutateProgressUnit } from '../../lib/progress-tracking/progressStore.mjs'
+import { updateUnitStatus } from '../../lib/progress-tracking/progressMdWriter.mjs'
 
 describe('reconcileProgress', () => {
   it('scans scenario_result_*.json and updates checkboxes + Status Summary in test_progress.md', async () => {
@@ -288,6 +290,165 @@ describe('reconcileProgress — mixed sid/non-sid anchor counting', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+// ── Task 17 — real sharded reconciliation (coverage-contract v2, canonical) ─
+//
+// progressReconciler.mjs used to skip every canonical run (`reason:
+// 'canonical-progress'`). This is the RED->GREEN proof that it now replays
+// scenarios/<unitId>/result.json against the owning shard through the
+// single-writer mutateProgressUnit repository path — never a whole-file patch.
+
+const U_LIB = 'scenario-01--Library-Dashboard--view'
+const U_WS = 'scenario-02--Webstation-Editor--view'
+
+function makeShardedCoverageManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [
+      { id: 'scenario-01', title: 'Login flow', priority: 'P1' },
+      { id: 'scenario-02', title: 'Editor smoke', priority: 'P2' },
+    ],
+    execution_units: [
+      { id: U_LIB, source_scenario_id: 'scenario-01', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+      { id: U_WS, source_scenario_id: 'scenario-02', surface: 'Webstation-Editor', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+}
+
+const SHARDED_ENV_INFO = {
+  project: 'RECON-SHARD',
+  envs: {
+    library: { urls: { default: 'https://env/MicroStrategyLibrary' }, users: {} },
+    webstation: { urls: { default: 'https://env/MicroStrategyLibrary/apps/workstation' }, users: {} },
+    bi_web: { urls: {}, users: {} },
+  },
+}
+
+async function makeShardedRun() {
+  const runDir = mkdtempSync(join(tmpdir(), 'reconcile-sharded-'))
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeShardedCoverageManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify(SHARDED_ENV_INFO))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+  return runDir
+}
+
+function writeUnitResult(runDir, unitId, result) {
+  const dir = join(runDir, 'scenarios', unitId)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'result.json'), JSON.stringify(result))
+}
+
+function shardIdOwning(runDir, unitId) {
+  const manifest = JSON.parse(readFileSync(join(runDir, 'test_progress', 'manifest.json'), 'utf8'))
+  return manifest.shards.find((s) => s.unit_ids.includes(unitId)).id
+}
+
+function readShard(runDir, shardId) {
+  return readFileSync(join(runDir, 'test_progress', 'shards', `${shardId}.md`), 'utf8')
+}
+
+function snapshotCanonicalDir(runDir) {
+  const dir = join(runDir, 'test_progress')
+  const shardFiles = readdirSync(join(dir, 'shards')).sort()
+  return {
+    manifest: readFileSync(join(dir, 'manifest.json'), 'utf8'),
+    header: readFileSync(join(dir, 'header.md'), 'utf8'),
+    shards: Object.fromEntries(shardFiles.map((f) => [f, readFileSync(join(dir, 'shards', f), 'utf8')])),
+  }
+}
+
+describe('reconcileProgress — sharded (canonical) runs', () => {
+  let runDir
+  afterEach(() => { if (runDir) rmSync(runDir, { recursive: true, force: true }) })
+
+  it('a result changes only its owning shard — the sibling shard\'s bytes stay untouched', async () => {
+    runDir = await makeShardedRun()
+    const libShardId = shardIdOwning(runDir, U_LIB)
+    const wsShardId = shardIdOwning(runDir, U_WS)
+    expect(libShardId).not.toBe(wsShardId) // fixture guard: distinct families -> distinct shards
+    const wsBefore = readShard(runDir, wsShardId)
+
+    writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
+    const summary = await reconcileProgress(runDir)
+
+    expect(summary.scenariosUpdated).toBe(1)
+    expect(readShard(runDir, wsShardId)).toBe(wsBefore) // sibling shard untouched
+
+    const libAfter = readShard(runDir, libShardId)
+    expect(libAfter).toMatch(/\*\*Status:\*\* ✅ Pass/)
+    expect(libAfter).toMatch(/1\. \[x\] </)
+  })
+
+  it('ingests two units\' results in one pass with no updates lost (parallel-batch result ingestion)', async () => {
+    runDir = await makeShardedRun()
+    writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
+    writeUnitResult(runDir, U_WS, { status: 'fail', steps_pass: 0 })
+
+    const summary = await reconcileProgress(runDir)
+    expect(summary.scenariosUpdated).toBe(2)
+
+    const libShard = readShard(runDir, shardIdOwning(runDir, U_LIB))
+    const wsShard = readShard(runDir, shardIdOwning(runDir, U_WS))
+    expect(libShard).toMatch(/\*\*Status:\*\* ✅ Pass/)
+    expect(libShard).toMatch(/1\. \[x\] </)
+    expect(wsShard).toMatch(/\*\*Status:\*\* ❌ Fail/)
+    expect(wsShard).toMatch(/1\. \[!\] </)
+  })
+
+  it('treats an unrecognized result status as blocked, never pass', async () => {
+    runDir = await makeShardedRun()
+    writeUnitResult(runDir, U_LIB, { status: 'error', steps_pass: 0 })
+
+    const summary = await reconcileProgress(runDir)
+    expect(summary.counts.blocked).toBe(1)
+    expect(summary.counts.completed).toBe(0)
+    const libShard = readShard(runDir, shardIdOwning(runDir, U_LIB))
+    expect(libShard).toMatch(/\*\*Status:\*\* 🚫 Blocked/)
+  })
+
+  it('resolves a fallback-flagged unit to degraded (from meta.json, never a legal result.status value) — same rule the live dispatch path uses', async () => {
+    runDir = await makeShardedRun()
+    writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
+    mkdirSync(join(runDir, 'scenarios', U_LIB), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', U_LIB, 'meta.json'), JSON.stringify({ fallback_used: true }))
+
+    const summary = await reconcileProgress(runDir)
+    expect(summary.counts.failed).toBe(1) // degraded folds into the 'failed' category
+    expect(summary.counts.completed).toBe(0)
+    const libShard = readShard(runDir, shardIdOwning(runDir, U_LIB))
+    expect(libShard).toMatch(/\*\*Status:\*\* ⚠️ Degraded/)
+  })
+
+  it('derives counts spanning the full pass/fail/blocked/degraded/skipped/pending taxonomy', async () => {
+    runDir = await makeShardedRun()
+    // U_WS is pre-marked skipped by a prior pass (never touched by THIS reconcile —
+    // already off Pending) so the taxonomy's skipped bucket is exercised too.
+    await mutateProgressUnit(runDir, U_WS, 'runtime', (block) => updateUnitStatus(block, 'skipped'))
+    writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
+
+    const summary = await reconcileProgress(runDir)
+    expect(summary.scenariosUpdated).toBe(2) // 1 freshly reconciled + 1 already-skipped counted
+    expect(summary.counts).toEqual({ total: 2, completed: 1, failed: 0, blocked: 0, skipped: 1, pending: 0 })
+  })
+
+  it('repeated reconcile is byte-stable — a second pass rewrites nothing', async () => {
+    runDir = await makeShardedRun()
+    writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
+    writeUnitResult(runDir, U_WS, { status: 'fail', steps_pass: 0 })
+
+    await reconcileProgress(runDir)
+    const first = snapshotCanonicalDir(runDir)
+    const summary = await reconcileProgress(runDir)
+    const second = snapshotCanonicalDir(runDir)
+
+    expect(second).toEqual(first)
+    expect(summary.scenariosUpdated).toBe(2) // both counted as already-reconciled, neither re-mutated
   })
 })
 

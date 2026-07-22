@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
+import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -136,5 +137,83 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(manifest.requests).toHaveLength(5)
     expect(manifest.requests.map(r => r.openclaw.env.QA_BROWSER_PW_SESSION))
       .toEqual([1, 2, 3, 4, 5].map(k => deriveLaneSessionName(runDir, k)))
+  })
+})
+
+// ── Task 17 — sharded (v2) parallel result ingestion loses no updates ──────
+//
+// Two independent v2 units in DIFFERENT families (so they land in DIFFERENT
+// shards). Both results are placed on disk together — as a completed
+// parallel-lane batch would leave them — before the ONE runExecution call
+// that ingests them. The driver remains the single progress writer (a plain
+// sequential for-loop, no lock): this proves that sequential in-process
+// consumption of a batch that was dispatched in parallel loses no update.
+
+const U_LIB = 'scenario-01--Library-Dashboard--view'
+const U_WS = 'scenario-02--Webstation-Editor--view'
+
+function makeParallelV2CoverageManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [
+      { id: 'scenario-01', title: 'Alpha', priority: 'P1' },
+      { id: 'scenario-02', title: 'Bravo', priority: 'P1' },
+    ],
+    execution_units: [
+      { id: U_LIB, source_scenario_id: 'scenario-01', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+      { id: U_WS, source_scenario_id: 'scenario-02', surface: 'Webstation-Editor', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+}
+
+async function setupV2Parallel(runDir, runId = 'PAR-SHARD-1') {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeParallelV2CoverageManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  t.scenarios = []
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+function writeShardedResult(runDir, unitId, result) {
+  mkdirSync(join(runDir, 'scenarios', unitId), { recursive: true })
+  writeFileSync(join(runDir, 'scenarios', unitId, 'result.json'), JSON.stringify(result))
+}
+
+describe('runExecution — sharded (v2) parallel result ingestion loses no updates (Task 17)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-shard-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('ingests both units\' results from a completed parallel batch into their respective owning shards, in one pass', async () => {
+    await setupV2Parallel(runDir)
+    writeShardedResult(runDir, U_LIB, { scenario_id: U_LIB, status: 'pass', steps_total: 1, steps_pass: 1 })
+    writeShardedResult(runDir, U_WS, { scenario_id: U_WS, status: 'fail', steps_total: 1, steps_pass: 0 })
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'PAR-SHARD-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'test_progress', 'manifest.json'), 'utf8'))
+    const libShardId = manifest.shards.find((s) => s.unit_ids.includes(U_LIB)).id
+    const wsShardId = manifest.shards.find((s) => s.unit_ids.includes(U_WS)).id
+    expect(libShardId).not.toBe(wsShardId) // fixture guard: distinct families -> distinct shards
+
+    const libShard = readFileSync(join(runDir, 'test_progress', 'shards', `${libShardId}.md`), 'utf8')
+    const wsShard = readFileSync(join(runDir, 'test_progress', 'shards', `${wsShardId}.md`), 'utf8')
+    expect(libShard).toMatch(/\*\*Status:\*\* ✅ Pass/)
+    expect(libShard).toMatch(/1\. \[x\] </)
+    expect(wsShard).toMatch(/\*\*Status:\*\* ❌ Fail/)
+    expect(wsShard).toMatch(/1\. \[!\] </)
   })
 })
