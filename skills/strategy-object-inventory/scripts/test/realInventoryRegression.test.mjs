@@ -1,5 +1,6 @@
-// Real end-to-end guard: the committed v2 shard store for tec-l-1183620 must be an exact
-// migration of the v1 monolithic inventory, now retained audit-only under `archive/`.
+// Real end-to-end guard: the committed v2 shard store for tec-l-1183620 must preserve the
+// v1 monolithic inventory (retained audit-only under `archive/`) byte-exactly, modulo
+// objects legitimately recorded after the migration (currently the 8 BCIN-8194 users).
 // This never mocks the store — it reads both real committed files directly, and takes v1
 // from its explicit archive path because no runtime code path resolves v1 any more.
 import { afterAll, describe, it, expect } from 'vitest'
@@ -58,7 +59,11 @@ describe('real inventory regression (tec-l-1183620)', () => {
   it('preserves aggregate and limited queries exactly', async () => {
     const v1 = JSON.parse(readFileSync(ARCHIVE_V1_PATH, 'utf8'))
     const v2 = await readInventory(REPO_ROOT, ENV_ID, emptyInventory({ id: ENV_ID }))
-    expect(v2).toEqual(v1)
+    // Post-migration growth is pinned explicitly: exactly 8 BCIN-8194 user rows; stripping
+    // them (and the refreshed scan stamp) must re-produce the archived v1 byte-for-byte.
+    const added = v2.objects.filter((o) => o.object_type === 'user' && (o.feature_tags ?? []).includes('BCIN-8194'))
+    expect(added).toHaveLength(8)
+    expect({ ...v2, last_scanned_at: v1.last_scanned_at, objects: v2.objects.filter((o) => !added.includes(o)) }).toEqual(v1)
     for (const feature of ['BCIN-8324', 'BCIN-8337', 'BCED-4945']) {
       expect(queryCore(v2, { feature, limit: 30 })).toEqual(queryCore(v1, { feature, limit: 30 }))
     }
@@ -74,7 +79,7 @@ describe('real inventory regression (tec-l-1183620)', () => {
 
     const result = await rebuildInventory(root, ENV_ID)
 
-    expect(result).toMatchObject({ rebuilt: true, totalObjects: 253, metadataRecovered: true, quarantined: [] })
+    expect(result).toMatchObject({ rebuilt: true, totalObjects: 261, metadataRecovered: true, quarantined: [] })
     for (const file of ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']) {
       expect(readFileSync(join(envDir, 'inventory', file), 'utf8')).toBe(readFileSync(join(committed, file), 'utf8'))
     }
