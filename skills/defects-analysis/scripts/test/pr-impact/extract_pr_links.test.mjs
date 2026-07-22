@@ -5,7 +5,7 @@ import {
   extractPrLinks,
   collectIssuePrLinks,
   collectAllPrLinks,
-} from '../lib/extract_pr_links.mjs';
+} from '../../lib/pr-impact/extract_pr_links.mjs';
 
 describe('normalizePrUrl', () => {
   it('returns a canonical URL for a bare PR link', () => {

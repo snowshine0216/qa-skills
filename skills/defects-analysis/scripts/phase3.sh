@@ -123,7 +123,7 @@ import { join } from 'node:path';
 // PR-link extraction lives in lib/ so it can be unit-tested; scanning ADF-serialized
 // bodies with a permissive regex here previously captured the surrounding JSON.
 const { collectIssuePrLinks, collectAllPrLinks } = await import(
-  join(process.env.SCRIPT_DIR, 'lib', 'extract_pr_links.mjs')
+  join(process.env.SCRIPT_DIR, 'lib', 'pr-impact', 'extract_pr_links.mjs')
 );
 
 const runDir = process.env.RUN_DIR;

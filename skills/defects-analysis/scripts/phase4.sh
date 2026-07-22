@@ -47,7 +47,7 @@ import { join } from 'node:path';
 // Parsing lives in lib/ so each shape a subagent may emit is unit-tested; the inline
 // version here silently defaulted unparsed risk ratings to MEDIUM.
 const { summarizePrImpacts } = await import(
-  join(process.env.SCRIPT_DIR, 'lib', 'summarize_pr_impacts.mjs')
+  join(process.env.SCRIPT_DIR, 'lib', 'pr-impact', 'summarize_pr_impacts.mjs')
 );
 
 const runDir = process.env.RUN_DIR;

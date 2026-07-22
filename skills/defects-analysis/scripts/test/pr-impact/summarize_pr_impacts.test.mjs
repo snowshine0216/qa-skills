@@ -6,7 +6,7 @@ import {
   parsePrTitle,
   parsePrNumber,
   summarizePrImpacts,
-} from '../lib/summarize_pr_impacts.mjs';
+} from '../../lib/pr-impact/summarize_pr_impacts.mjs';
 
 /**
  * The shape a PR-impact subagent actually produces. This is the BCIN-8038 pr-1 header
