@@ -30,12 +30,14 @@ const SKILL_PREFIX = 'skills/qa-plan-orchestrator/'
 
 // Facades whose transitive closure is small enough to fully hash — every
 // leaf they (transitively) import must appear in EVIDENCE_SOURCE_FILES.
-// runPhase.mjs is handled separately below: it is still the pre-Batch-5-9
-// monolithic dispatcher, not a hollowed facade, and its closure reaches the
-// large majority of scripts/lib (see the dedicated test for the measurement).
+// runPhase.mjs is handled separately below: even after batch 9 hollowed its
+// own re-export facade, its closure still reaches the large majority of
+// scripts/lib (see the dedicated test for the measurement) because it
+// legitimately dispatches through cli/phaseDispatch.mjs, the real central
+// hub. workflowState.mjs (batch 4's facade) was fully removed in batch 9 —
+// nothing imports it anymore — so it is no longer listed here either.
 const CLOSURE_CHECKED_FACADES = [
   'runtimeSetup/runtimeEnv.mjs',
-  'workflowState/workflowState.mjs',
   'knowledge/wikiHelpers.mjs',
   'artifact/artifactLookup.mjs',
   'context/contextRules.mjs',
@@ -80,20 +82,17 @@ describe('EVIDENCE_SOURCE_FILES covers every hollowed facade leaf', () => {
   })
 
   it('runPhase.mjs is intentionally excluded from the closure-subset guard (documented fallback)', async () => {
-    // runPhase.mjs is NOT a hollowed facade — it still holds real orchestration
-    // logic directly (thousands of lines) and its ~88 relative imports are
-    // mostly long-independent validator/contract modules, not leaves recently
-    // extracted out of itself. Its transitive closure nonetheless reaches the
-    // large majority of scripts/lib because it is the central dispatcher that
-    // every other module ultimately feeds into. Expanding EVIDENCE_SOURCE_FILES
-    // to that whole closure would make every fixture go stale on almost any
-    // unrelated edit in this skill — exactly the "pulls in half the tree"
-    // impracticality the review anticipated — so runPhase.mjs stays hashed
-    // directly (as it always was) instead. When Batches 5-9 hollow
-    // runPhase.mjs the way Batch 3/4 hollowed the five facades above, this
-    // same silent-coverage-loss risk returns for it and must be re-addressed
-    // then (see "Known work for Batch 9" in
-    // docs/2026-07-19-qa-plan-orchestrator-module-decomposition/progress.md).
+    // Batch 9 hollowed runPhase.mjs's own re-export facade (132 -> 55 lines;
+    // it is now genuinely just a CLI wrapper: resolve the run dir, dispatch
+    // the phase, translate a couple of well-known throws into exit codes).
+    // That did NOT shrink its transitive closure, because the real dispatch
+    // logic (and the fan-out into practically every phase handler) lives in
+    // cli/phaseDispatch.mjs (batch 8), which runPhase.mjs still legitimately
+    // imports to do its job. Expanding EVIDENCE_SOURCE_FILES to that whole
+    // closure would make every fixture go stale on almost any unrelated edit
+    // in this skill — exactly the "pulls in half the tree" impracticality the
+    // original review anticipated — so runPhase.mjs stays hashed directly (as
+    // it always was) instead of being added to CLOSURE_CHECKED_FACADES above.
     const closure = await computeRelativeImportClosure(`${SKILL_PREFIX}scripts/lib/runPhase.mjs`)
     expect(closure.size).toBeGreaterThan(100)
   })

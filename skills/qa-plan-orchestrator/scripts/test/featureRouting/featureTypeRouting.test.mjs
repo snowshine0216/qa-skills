@@ -4,16 +4,18 @@
 // ADR 0014 tier suite (T0-T3), which encoded a model that no longer exists.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
-  VALID_FEATURE_TYPES,
-  VALID_APPLICABILITY,
-  defaultApplicability,
-  parseInvocationDeclaration,
   resolveFeatureDecision,
   validateDecisionCompleteness,
   capabilityAssociationMatchesDecision,
-  hashCapabilityReference,
   mergeParityEntry,
 } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import {
+  VALID_FEATURE_TYPES,
+  VALID_APPLICABILITY,
+  defaultApplicability,
+  hashCapabilityReference,
+} from '../../lib/featureRouting/referenceHashing.mjs'
+import { parseInvocationDeclaration } from '../../lib/featureRouting/declarationParser.mjs'
 
 afterEach(() => vi.restoreAllMocks())
 

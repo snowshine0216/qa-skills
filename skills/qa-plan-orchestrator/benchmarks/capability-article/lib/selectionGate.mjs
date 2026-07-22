@@ -9,7 +9,7 @@
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import { capabilityArticleCandidatePath } from '../../../scripts/lib/spine/spineResolverInputs.mjs'
 
 function buildParityMapEntry(kase) {

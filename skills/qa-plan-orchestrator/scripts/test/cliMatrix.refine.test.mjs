@@ -5,22 +5,32 @@
 // marker lands on.
 //
 // Deliberately does NOT re-pin what these already cover exactly (per the
-// brief): refine.runSmoke (exit 4 HALT_REFINE_PARSE on stderr, and exit 3 the
-// UX-gate hard-halt on stdout), refine.spineResolve (exit 6
-// REFINE_SPINE_INVALID), refine.runNoop (exit 0 REFINE_NOOP). This file adds
-// TWO rows with zero prior coverage anywhere in this directory (grepped):
-// exit 5 (the decisionContext halt, distinct from the UX-gate's exit 3 halt
-// refine.runSmoke already pins) and a genuine SUBPROCESS pin for
-// REFINE_DISPOSITIONS_INVALID (exit 1) — refine.dispositionsShape.test.mjs
-// only unit-tests the pure `validateRefineDispositionsShape` helper, never
-// the CLI exit code.
+// brief): refine.runSmoke (exit 3 the UX-gate hard-halt on stdout),
+// refine.spineResolve (exit 6 REFINE_SPINE_INVALID), refine.runNoop (exit 0
+// REFINE_NOOP). This file adds THREE rows with zero prior *stream-pinned*
+// coverage anywhere in this directory (grepped): exit 5 (the decisionContext
+// halt, distinct from the UX-gate's exit 3 halt refine.runSmoke already
+// pins), a genuine SUBPROCESS pin for REFINE_DISPOSITIONS_INVALID (exit 1) —
+// refine.dispositionsShape.test.mjs only unit-tests the pure
+// `validateRefineDispositionsShape` helper, never the CLI exit code — and
+// exit 4 (HALT_REFINE_PARSE) pinned to STDERR SPECIFICALLY.
+//
+// On that last one: refine.runSmoke.test.mjs's exit-4 smoke test concatenates
+// `${result.stdout}${result.stderr}` before asserting (see its own file,
+// around the HALT_REFINE_PARSE subprocess smoke), so it cannot tell stdout
+// from stderr — a mutation that reroutes the exit-4 marker's console.error to
+// console.log stays green there. This file's exit-5/1/0 tests already assert
+// streams directly (`expect(res.stderr).toBe('')`-style); the exit-4 block
+// below follows that same pattern via markerTrace.mjs's `streamTrace` helper,
+// which was added specifically for "must pin WHICH STREAM a marker landed
+// on" (see its own file comment).
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
-import { markerSequence } from './cliMatrix.markerTrace.mjs'
+import { markerSequence, streamTrace } from './cliMatrix.markerTrace.mjs'
 
 const REFINE_BIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'refine.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
@@ -80,6 +90,23 @@ describe('refine.mjs — exit 5 (decisionContext halt, no prior coverage anywher
     expect(res.stdout).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(res.stderr).toBe('')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['HALT_ROUTING_UNCONFIRMED', 'PHASE:', 'NEXT_ACTION'])
+  }, PER_SPAWN_TIMEOUT * 2)
+})
+
+describe('refine.mjs — exit 4 (HALT_REFINE_PARSE): stream contract pin (stderr, never stdout)', () => {
+  it('a broken 4-space-grammar hand-edit halts with HALT_REFINE_PARSE on STDERR only, exit exactly 4', () => {
+    const runDir = tempDir('refine-halt4-')
+    const broken = ['Plan', '- Cat', '  - Sub (3-space, broken)', '        - <P1> t'].join('\n')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), broken)
+
+    const res = runRefine('TEST-REFINE-HALT4', runDir)
+    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(4)
+    expect(res.stderr).toMatch(/^HALT_REFINE_PARSE: /m)
+    // The contract: exit 4 prints to stderr; stdout must carry NEITHER the
+    // marker NOR anything else (mirrors the exit-5/1/0 blocks' `toBe('')`
+    // style, applied to the opposite stream here).
+    expect(res.stdout).toBe('')
+    expect(streamTrace(res)).toEqual([{ stream: 'stderr', marker: 'HALT_REFINE_PARSE' }])
   }, PER_SPAWN_TIMEOUT * 2)
 })
 

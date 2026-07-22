@@ -16,6 +16,10 @@
  *                  byte_count: number, estimated_duration_ms: number}>}
  */
 
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
+
 function bulletIndent(line) {
   return (line.match(/^\s*/) || [''])[0].length
 }
@@ -83,4 +87,19 @@ export function buildPhase4aBreakdown(draft, totalDurationMs) {
 
   const durations = distributeMs(rows.map(r => r.scenario_count), totalDurationMs)
   return rows.map((row, i) => ({ ...row, estimated_duration_ms: durations[i] }))
+}
+
+// Moved from runPhase.mjs (batch-8, postValidate domain seam) — the sole I/O
+// wrapper around buildPhase4aBreakdown, natural fit alongside it. Exported so
+// tests and post-phase hooks can write the Phase 4a subcategory breakdown.
+// Reads the latest phase4a draft from runDir, computes per-subcategory metrics,
+// and writes phase4a_subcategory_breakdown.json. No-ops silently when the
+// draft is missing.
+export async function writePhase4aBreakdown(_featureId, runDir, totalDurationMs) {
+  const draftPath = await findLatestPhaseDraftPath(runDir, 'phase4a')
+  if (!draftPath) return
+  const draft = await readFile(draftPath, 'utf8').catch(() => '')
+  if (!draft) return
+  const breakdown = buildPhase4aBreakdown(draft, totalDurationMs)
+  await writeFile(join(runDir, 'phase4a_subcategory_breakdown.json'), JSON.stringify(breakdown, null, 2), 'utf8')
 }

@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildSinglePhaseAgent } from '../../lib/promptDrafting/promptBuilders.mjs'
+import { buildSinglePhaseAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(__dirname, '..', '..', '..')
@@ -151,7 +151,7 @@ describe('Item 003 fix round 2: buildSinglePhaseAgent never defaults to live env
 // Item 003: flag-on 4a shard output file naming is enumerated from task.phase4a_shards.
 describe('Item 003: resolvePhaseSpawnOutputFiles enumerates 4a shard files when persisted', () => {
   it('returns one shard output file per persisted slug', async () => {
-    const { resolvePhaseSpawnOutputFiles } = await import('../../lib/promptDrafting/promptBuilders.mjs')
+    const { resolvePhaseSpawnOutputFiles } = await import('../../lib/promptDrafting/phasePaths.mjs')
     const files = resolvePhaseSpawnOutputFiles('phase4a', 'FEAT1', '/r', { phase4a_shards: ['core', 'errors'] })
     expect(files).toEqual(['/r/drafts/qa_plan_phase4a_shard_core_r1.md', '/r/drafts/qa_plan_phase4a_shard_errors_r1.md'])
   })

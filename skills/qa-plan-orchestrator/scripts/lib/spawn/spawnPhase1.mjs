@@ -1,0 +1,93 @@
+// Phase-1 agent spawn dispatch — moved out of runPhase.mjs (batch-8,
+// spawn/CLI domain seam). Sole caller is runSpawnPhase's phase1 branch.
+// Split into buildPhase1SpawnHistory ("build agents + record spawn
+// history") and finalizePhase1State ("reload state + sibling lane +
+// artifact warning + save") to clear the 50-line function limit; pure
+// structural split, no behavior change — spawnPhase1Agents itself performs
+// the exact same sequence of awaits in the exact same order as before.
+import { join } from 'node:path'
+import { fileExists } from '../../../../../lib/json-io.mjs'
+import { loadState, saveState } from '../workflowState/runStateIO.mjs'
+import { normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
+import { buildPhase1Agents } from '../promptDrafting/phase1RequestBuilders.mjs'
+import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from '../promptDrafting/sourceFamilyPolicy.mjs'
+import { runSourceFamilyAgents } from '../spawnAgents.mjs'
+import { rewritePhase1JiraRelatedIssuesArtifact } from './evalFixtureIssueFilter.mjs'
+import { backfillAndRetrieveSiblings } from './siblingBackfill.mjs'
+
+// Builds the spawn_history entries for this round's requested source
+// families (preserving unrelated history entries from prior families) —
+// the bookkeeping half of spawnPhase1Agents.
+async function buildPhase1SpawnHistory(featureId, state, results) {
+  const requestedSources = normalizeRequestedSourceFamilies(state.task.requested_source_families)
+  const existingHistory = Array.isArray(state.run.spawn_history) ? [...state.run.spawn_history] : []
+  const keepHistory = existingHistory.filter((entry) => {
+    const family = normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily])
+    return family.length === 0 || !requestedSources.includes(family[0])
+  })
+  const spawnHistory = [...keepHistory]
+
+  for (const sourceFamily of requestedSources) {
+    const result = results.find((r) => r.agentId === sourceFamily)
+    spawnHistory.push({
+      source_family: sourceFamily,
+      approved_skill: getApprovedSkillForFamily(sourceFamily),
+      artifact_paths: getSourceFamilyArtifactPaths(sourceFamily, featureId),
+      status: result?.status ?? 'completed',
+      disallowed_tools: getDisallowedToolsForFamily(sourceFamily),
+    })
+  }
+
+  return { requestedSources, spawnHistory }
+}
+
+// Jira related-issues rewrite + sibling-plan lane + missing-artifact warning
+// + save — the reload/finalize half of spawnPhase1Agents.
+async function finalizePhase1State(featureId, runDir, freshState, requestedSources) {
+  await rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir)
+
+  // Sibling-plan lane (spec §3/§4) — metadata backfill + deterministic
+  // sibling-plan retrieval into context/sibling_plans_<KEY>/. Best-effort:
+  // any failure here must not fail phase 1 (runSiblingRetrieval itself never
+  // throws, but the task.json backfill write is still wrapped defensively).
+  // Skipped in eval.
+  if (!process.env.EVAL_FIXTURES_DIR) {
+    try {
+      const { updatedTask, manifest } = await backfillAndRetrieveSiblings(featureId, runDir, freshState, process.env)
+      freshState.task = updatedTask
+      console.log(`PHASE_1_SIBLING_PLANS: ${manifest.outcome} (count ${manifest.count})`)
+    } catch (err) {
+      console.warn(`[phase1] sibling-plan fetch skipped: ${err?.message || err}`)
+    }
+  }
+
+  // Warn (non-blocking) when expected artifacts were not written by phase1 agents
+  const missingArtifacts = []
+  for (const sourceFamily of requestedSources) {
+    const expectedPaths = getSourceFamilyArtifactPaths(sourceFamily, featureId).map((p) => join(runDir, p))
+    for (const p of expectedPaths) {
+      if (!(await fileExists(p))) missingArtifacts.push(p)
+    }
+  }
+  if (missingArtifacts.length > 0) {
+    console.log(
+      `PHASE_1_ARTIFACT_WARNING: expected artifacts not found:\n${missingArtifacts.map((p) => `  - ${p}`).join('\n')}\nQA plan coverage will be reduced. Fix source authentication or check agent logs.`
+    )
+    freshState.run.missing_phase1_artifacts = missingArtifacts
+  }
+
+  await saveState(freshState)
+}
+
+export async function spawnPhase1Agents(featureId, runDir, state) {
+  const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
+  const results = await runSourceFamilyAgents(agents)
+
+  const { requestedSources, spawnHistory } = await buildPhase1SpawnHistory(featureId, state, results)
+
+  // Reload state (agents may have written task/run via other processes in future)
+  const freshState = await loadState(featureId, runDir)
+  freshState.run.spawn_history = spawnHistory
+
+  await finalizePhase1State(featureId, runDir, freshState, requestedSources)
+}

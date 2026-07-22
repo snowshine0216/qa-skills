@@ -1,0 +1,162 @@
+// New coverage (batch-7, step 8: commit/archive transaction) for
+// lib/refine/commitRefinedRound.mjs — the commit-phase tail of runRefine,
+// previously inlined with no direct unit test of its own (only end-to-end
+// exercise via the subprocess suites: refine.runSmoke.test.mjs's "UX gate
+// smoke (c)/(e)" arrival-clears cases, refine.spineResolve.test.mjs's
+// post-refresh-manifest round-trip, refine.pendingReviewNotice.test.mjs,
+// cliMatrix.refine.test.mjs's marker-order traces — ALL unchanged and
+// re-verified green after this extraction).
+//
+// This file pins the ARCHIVE ORDERING invariant directly (call-order
+// tracking via injected buildRefineEvidenceManifest/writeXmindmarkCompanion —
+// legitimate because runRefine already threads these two functions in as
+// plain parameters, resolved once via its own dynamic import('./runPhase.mjs');
+// this is not a new injection seam, just the pre-existing composition made
+// visible to a test) and the figma-pending-clear-on-arrival / never-unconditional
+// contract at the commit-phase orchestration level.
+import { describe, it, expect, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { commitRefinedRound } from '../../lib/refine/commitRefinedRound.mjs'
+
+const FEATURE_ID = 'BCIN-COMMIT1'
+
+function seedRunDir() {
+  const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-commitround-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'qa_plan_final.md'), 'OLD PLAN')
+  writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({ dispositions: [] }))
+  return runDir
+}
+
+// Real state shape (loadState's return shape: { taskPath, runPath, task, run })
+// — task.json / run.json are written by saveState, which this test lets run
+// for real against the temp runDir.
+function baseState(runDir, overrides = {}) {
+  return {
+    taskPath: join(runDir, 'task.json'),
+    runPath: join(runDir, 'run.json'),
+    task: { feature_id: FEATURE_ID, provisional: [] },
+    run: { feature_id: FEATURE_ID },
+    ...overrides,
+  }
+}
+
+function fakeManifestFns(calls) {
+  return {
+    buildRefineEvidenceManifest: async (runDir, lifecycleHashes) => {
+      calls.push(['buildRefineEvidenceManifest', runDir, lifecycleHashes])
+      return { hashes: { ...(lifecycleHashes || {}) } }
+    },
+    writeXmindmarkCompanion: async (xmindmarkPath, finalPathArg, finalizationRecordPath, ts, runDir) => {
+      calls.push(['writeXmindmarkCompanion', xmindmarkPath])
+      writeFileSync(xmindmarkPath, 'xmindmark stub')
+    },
+  }
+}
+
+describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine-resolution -> state -> xmindmark -> manifest)', () => {
+  let runDir
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('commits the plan, archives dispositions AND spine-resolution (when present), saves state, writes xmindmark, then rewrites the manifest — in that order', async () => {
+    runDir = seedRunDir()
+    writeFileSync(join(runDir, 'coverage_spine.json'), '{}')
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), '{}')
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+
+    const calls = []
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns(calls)
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
+      plan: 'NEW PLAN', auditSidecar: { removed: [] },
+      state: baseState(runDir), captureArrived: false, pendingReview: null,
+      lifecycleHashes: { 'capability:lifecycle': 'h' }, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    // Plan committed.
+    expect(readFileSync(finalPath, 'utf8')).toBe('NEW PLAN')
+    // Dispositions archived (renamed away, never left at the live path).
+    expect(existsSync(dispositionsPath)).toBe(false)
+    // Spine resolution archived too (it was present).
+    expect(existsSync(join(runDir, 'refine_spine_resolution.json'))).toBe(false)
+    // State saved (task.json exists — saveState's real write).
+    expect(existsSync(join(runDir, 'task.json'))).toBe(true)
+    // Xmindmark written (via the injected fn, called after state save).
+    expect(existsSync(join(runDir, 'qa_plan_final.xmindmark'))).toBe(true)
+    // Manifest rewritten, fresh (not the pre-computed prevManifest — carries the
+    // lifecycle hash this round stamped).
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.hashes['capability:lifecycle']).toBe('h')
+
+    // ORDER: writeXmindmarkCompanion (called after state save) precedes the final
+    // buildRefineEvidenceManifest call (the manifest rewrite, last step of the round).
+    expect(calls.map((c) => c[0])).toEqual(['writeXmindmarkCompanion', 'buildRefineEvidenceManifest'])
+  })
+
+  it('skips the spine-resolution archive when no refine_spine_resolution.json exists this round (degraded-spine round)', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
+      plan: 'NEW PLAN', auditSidecar: { removed: [] },
+      state: baseState(runDir), captureArrived: false, pendingReview: null,
+      lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    expect(existsSync(dispositionsPath)).toBe(false) // still archived unconditionally
+    // No spine-resolution archive file to find (it never existed) — no crash, no-op.
+  })
+})
+
+describe('commitRefinedRound — figma-pending clears ONLY on captureArrived (ADR-0016/G4)', () => {
+  let runDir
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('captureArrived=false: the figma-pending marker is retained in the saved task.json, even with a marker present', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
+      plan: 'NEW PLAN', auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [{ kind: 'figma-pending', created_at: 'x' }] } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional.some((m) => m.kind === 'figma-pending')).toBe(true)
+  })
+
+  it('captureArrived=true: the figma-pending marker IS cleared in the saved task.json', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
+      plan: 'NEW PLAN', auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [{ kind: 'figma-pending', created_at: 'x' }] } }),
+      captureArrived: true, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.provisional.some((m) => m.kind === 'figma-pending')).toBe(false)
+  })
+})

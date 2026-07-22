@@ -1,0 +1,115 @@
+import { writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
+import { assertPhasePrerequisites, resolvePhasePaths, resolvePhaseOutputFile } from './phasePaths.mjs'
+import { buildSingleRequest, prependRoundFeedback, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
+import { collectDraftScenariosForDuplicateGate } from './authoringPromptBlocks.mjs'
+import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
+import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, formatOverflowSidecar } from '../phaseDescriptions/phase5a.mjs'
+import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+
+// Batch-5: split out of promptBuilders.mjs -- the two public per-phase agent-descriptor
+// builders. buildSinglePhaseReviewAgent was 61 lines (over the 50-line limit); its
+// phase5a/phase5b description branches become their own functions below.
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = join(__dirname, '..', '..', '..')
+
+// Build an agent descriptor for a single-agent phase (3, 4a, 4b, 5a, 5b, 6)
+export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, options = {}) {
+  // Item 003 fix round 2 (finding 4): options.exhaustiveDraft defaults to LEGACY (false) —
+  // never to live env. The old `?? resolveExhaustiveDraft(process.env)` default was the exact
+  // live-env leak class fix round 1 eliminated everywhere else: any caller omitting the option
+  // would silently key the prompt off the CURRENT env value instead of the task's sticky
+  // drafting_mode stamp. Callers that want the exhaustive builder must pass the stamp
+  // explicitly (runPhase.mjs passes { exhaustiveDraft: isExhaustiveMode(state.task) }).
+  const exhaustiveDraft = options.exhaustiveDraft ?? false
+  await assertPhasePrerequisites(phaseId, featureId, runDir)
+  const request = await buildSingleRequest(phaseId, featureId, runDir, task, exhaustiveDraft)
+  return {
+    agentId: phaseId,
+    prompt: getNormalizedTaskText(request),
+    outputFile: resolvePhaseOutputFile(phaseId, runDir, task),
+    outputDraftPath: request.source?.output_draft_path || '',
+    inputDraftPath: request.source?.input_draft_path || '',
+  }
+}
+
+// Batch-5 split of buildSinglePhaseReviewAgent's phase5a branch: the duplicate-gate
+// pre-pass (mechanical overlapRatio scan + overflow-sidecar write) and the phase5a review
+// description text.
+async function buildPhase5aReviewDescription(featureId, runDir, task, paths) {
+    // Task 3.4 (spec §4 duplicate gate): mechanical overlapRatio pre-pass over
+    // the input draft's real scenarios, rendered with the same formatter
+    // phaseDescriptions/phase5a.mjs uses so both prompt-building paths stay
+    // byte-identical in shape. Item 003 (criterion 16 / RD-Q2): the pure cap+slice
+    // lives in phase5a.mjs; the overflow-sidecar WRITE is the I/O edge, here.
+    const round = getNextPhaseRound(task, 'phase5a')
+    const overflowSidecarPath = join(runDir, 'context', `duplicate_candidates_${featureId}_r${round}.md`)
+    const { block: duplicateCandidatesBlock, overflowPairs } = formatDuplicateCandidatesBlock(
+      findDuplicateCandidates(collectDraftScenariosForDuplicateGate(paths.inputDraftPath), DUPLICATE_GATE_THRESHOLD),
+      { overflowSidecarPath },
+    )
+    if (overflowPairs.length > 0) {
+      await writeFile(overflowSidecarPath, formatOverflowSidecar(overflowPairs), 'utf8')
+    }
+    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
+}
+
+// Batch-5 split of buildSinglePhaseReviewAgent's phase5b branch: the phase5b review
+// description text (no duplicate-gate pre-pass -- phase5b is a checkpoint audit, not a
+// duplicate scan).
+function buildPhase5bReviewDescription(featureId, runDir, paths) {
+  return `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${runDir}/context/checkpoint_audit_${featureId}.md and ${runDir}/context/checkpoint_delta_${featureId}.md. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+}
+
+// Build a review-only agent descriptor for phase5a and phase5b.
+// The subagent writes review/delta artifacts only — it does NOT write the output draft.
+// The orchestrator (Claude) reads the delta and applies fixes to the draft directly.
+// Batch-5: this was 61 lines (over the 50-line limit) before the phase5a/phase5b
+// description branches moved to buildPhase5aReviewDescription/buildPhase5bReviewDescription.
+export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task) {
+  if (phaseId !== 'phase5a' && phaseId !== 'phase5b') {
+    throw new Error(`buildSinglePhaseReviewAgent only supports phase5a and phase5b, got: ${phaseId}`)
+  }
+  await assertPhasePrerequisites(phaseId, featureId, runDir)
+  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
+  const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
+  const description = phaseId === 'phase5a'
+    ? await buildPhase5aReviewDescription(featureId, runDir, task, paths)
+    : buildPhase5bReviewDescription(featureId, runDir, paths)
+
+  const prompt = `Role: ${phaseId} reviewer for feature QA planning (report-only).
+
+Feature ID: ${featureId}
+Run directory: ${runDir}
+
+${refBlock}
+
+Requirements:
+- Write findings only — do NOT edit or write the draft file.
+- Update artifact lookup columns for artifacts you read when applicable.
+- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- Return the written artifact paths in the session result.
+
+Preflight before you write or return any artifact:
+- Read ${checklistPath} and apply it as a short validator-safe self-check.
+
+Task:
+${description}
+
+${USAGE_REPORTING_INSTRUCTION}`
+
+  const finalPrompt = await prependRoundFeedback(prompt, runDir, phaseId, task)
+  return {
+    agentId: phaseId,
+    agentName: 'qa-reviewer',
+    prompt: finalPrompt,
+    outputFile: resolvePhaseOutputFile(phaseId, runDir, task, 'review'),
+    outputDraftPath: paths.outputDraftPath || '',
+    inputDraftPath: paths.inputDraftPath || '',
+  }
+}

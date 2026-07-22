@@ -1,6 +1,5 @@
-// Pure phase-4c compress engine (item 003). Group formation, disposition apply, and the
-// post-compress budget telemetry live here; the block-location/edit primitives are reused
-// from scenarioBlockEngine.mjs. No I/O — the orchestrator edge reads/writes.
+// Pure phase-4c compress engine (item 003). Group formation, disposition apply, and the post-compress
+// budget telemetry live here; the block-location/edit primitives are reused from scenarioBlockEngine.mjs. No I/O — the orchestrator edge reads/writes.
 import { findScenarioBlock, removeScenarioBlock, stripPriorityTag, BULLET_RE } from '../scenarioOps/scenarioBlockEngine.mjs'
 import { countScenarioTags, classifyBudgetBand } from './priorityBudget.mjs'
 
@@ -24,12 +23,11 @@ export function validateCompressDispositionShape(json) {
   return { ok: errors.length === 0, errors }
 }
 
-// Pure: parses ONE qa-compress agent result into its disposition JSON, or returns a
-// descriptive error naming the agent's identity (item 003 fix round 1, finding 3 — hunter).
-// A bare `JSON.parse` on a malformed/failed agent output previously surfaced as a generic
-// SyntaxError (or crashed on `r.output` being empty) with no way to tell WHICH qa-compress
-// agent produced it. Checked BEFORE any parse attempt: a non-'completed' result (or missing
-// output) is reported as an agent failure, not a parse failure.
+// Pure: parses ONE qa-compress agent result into its disposition JSON, or returns a descriptive
+// error naming the agent's identity (item 003 fix round 1, finding 3 — hunter). A bare `JSON.parse`
+// on a malformed/failed agent output previously surfaced as a generic SyntaxError (or crashed on
+// `r.output` being empty) with no way to tell WHICH qa-compress agent produced it. Checked BEFORE
+// any parse attempt: a non-'completed' result (or missing output) is reported as an agent failure, not a parse failure.
 export function parseCompressDispositionResult(r) {
   if (r.status !== 'completed' || !r.output) {
     const errorSuffix = r.error ? ` — ${r.error}` : ''

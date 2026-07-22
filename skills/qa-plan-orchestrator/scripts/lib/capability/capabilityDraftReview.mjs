@@ -7,13 +7,13 @@
 // article consumed this run + the receipts it was grounded on, and promotes
 // ONLY on explicit operator confirmation. Never auto-promotes.
 //
-// The promote itself is capability-draft-admin.mjs's promoteCapabilityDraft
+// The promote itself is capabilityDraftAdmin.mjs's promoteCapabilityDraft
 // (which consults capabilityMatrixGuard's isCapabilityMatrixEntry — Step 6 wires
 // that in), so a non-capability or ineligible article can never be flipped.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { GROUNDING_TOOLS } from './capabilityDraftPersistHelpers.mjs'
-import { promoteCapabilityDraft } from '../../capability-draft-admin.mjs'
+import { promoteCapabilityDraft } from './capabilityDraftAdmin.mjs'
 
 // Pure: is the operator's explicit promote confirmation present. Default OFF —
 // a finalize with no confirmation SURFACES the drafts but never promotes.
