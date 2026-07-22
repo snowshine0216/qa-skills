@@ -1,14 +1,13 @@
+// Task 12: progressMdWriter.mjs is a PURE-transform module now — its direct
+// file-writing exports (updatePrereqStatus/updateObjectStatus/*InFile) were
+// deleted; persistence is repository-only (progressRepository.mjs /
+// progressStore.mjs). Only pure transforms remain under test here.
+
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import {
   updateStandaloneFileStatus,
   updateStrategyObjectStatus,
   updateScenarioStatus,
-  updatePrereqStatus,
-  updateObjectStatus,
-  updateScenarioStatusInFile,
   updateScenarioStepBoxes,
   updateStatusSummary,
   hasNonPendingStepBox,
@@ -124,62 +123,6 @@ describe('progressMdWriter — pure functions', () => {
     it('returns original when scenario ID not found', () => {
       const updated = updateScenarioStatus(FIXTURE_MD, 'scenario-99', '✅ Pass')
       expect(updated).toBe(FIXTURE_MD)
-    })
-  })
-})
-
-describe('progressMdWriter — I/O functions', () => {
-  describe('updatePrereqStatus (I/O)', () => {
-    it('updates standalone file status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updatePrereqStatus(mdPath, 'test_prompt_3col.csv')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('| test_prompt_3col.csv | test-data/test_prompt_3col.csv | ✅ |')
-        expect(content).toContain('| monthly_data.xlsx | test-data/monthly_data.xlsx | ⏳ |')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    })
-  })
-
-  describe('updateObjectStatus (I/O)', () => {
-    it('updates strategy object status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updateObjectStatus(mdPath, 'QA-AttrQual-Category-Dashboard')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('| QA-AttrQual-Category-Dashboard | dashboard | (pending) | ✅ |')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    })
-  })
-
-  describe('updateScenarioStatusInFile (I/O)', () => {
-    it('updates scenario status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updateScenarioStatusInFile(mdPath, 'scenario-01', '✅ Pass')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('**Status:** ✅ Pass')
-        // scenario-02 unchanged
-        expect(content).toContain('### scenario-02')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
     })
   })
 })

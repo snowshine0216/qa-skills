@@ -170,9 +170,11 @@ async function readProgressTextOrNull(runDir) {
 // I/O: the on-disk path test_progress.md lives at (or would be created at) for
 // `runDir`, resolved via the progress repository instead of a hardcoded literal —
 // used only where a caller must hand a concrete path to a legacy I/O helper
-// (progress-tracking/progressTracker.mjs, progressMdWriter.mjs's *InFile variants)
-// that reads/writes it directly. PROGRESS_MISSING still carries the prospective
-// legacy path the repository would resolve to, so this never needs to guess.
+// (progress-tracking/progressTracker.mjs) that reads/writes it directly, or as
+// a monolith-presence guard (undefined for canonical sharded runs, whose
+// sourcePaths carry canonicalDir instead). PROGRESS_MISSING still carries the
+// prospective legacy path the repository would resolve to, so this never needs
+// to guess.
 async function resolveProgressPath(runDir) {
   try {
     return (await readProgress(runDir)).sourcePaths.legacyPath
@@ -1776,8 +1778,9 @@ async function runExecution(state, opts) {
   // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
   // the scenario status from pending → pass/fail/blocked. We still need to walk the
   // scenarios list to (a) emit the scenario_end event, (b) sync test_progress.md.
-  // Idempotency: appendEvent dedupes via key; updateProgressFile/updateScenarioStepBoxesInFile
-  // overwrite specific patterns deterministically.
+  // Idempotency: appendEvent dedupes via key; updateProgressFile and the pure
+  // updateScenarioStepBoxes/updateStatusSummary transforms overwrite specific
+  // patterns deterministically.
   for (const scenario of updatedTask.scenarios) {
     const containerDir = scenarioContainerDir(opts.runDir, scenario.id)
     const resultPath = unitResultPath(containerDir)
@@ -1847,9 +1850,17 @@ async function runExecution(state, opts) {
     }
 
     // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
+    // Task 12: progressMdWriter.mjs no longer exports direct file writers — apply
+    // its PURE transforms to the current monolith text and persist through the
+    // repository's sanctioned legacy writer. This block only ever runs for the
+    // monolithic format (progressPath is the legacy path; canonical sharded runs
+    // resolve it to undefined → fileExists false). Canonical runs get their
+    // runtime mutations through progressStore's mutateProgressUnit when Task 17
+    // rewires this call site.
     if (await fileExists(progressPath)) {
-      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('../progress-tracking/progressMdWriter.mjs')
-      await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
+      const { updateScenarioStepBoxes, updateStatusSummary } = await import('../progress-tracking/progressMdWriter.mjs')
+      const { assembledText: progressMd } = await readProgress(opts.runDir)
+      const ticked = updateScenarioStepBoxes(progressMd, scenario.id, {
         status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
         stepsPass: result.steps_pass ?? 0,
@@ -1863,13 +1874,13 @@ async function runExecution(state, opts) {
         acc[k] = (acc[k] || 0) + 1
         return acc
       }, { pass: 0, fail: 0, blocked: 0, pending: 0 })
-      await updateStatusSummaryInFile(progressPath, {
+      await writeLegacyProgress(opts.runDir, updateStatusSummary(ticked, {
         total: updatedTask.scenarios.length,
         completed: counts.pass,
         failed: counts.fail,
         blocked: counts.blocked,
         pending: counts.pending,
-      })
+      }))
     }
 
     // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's

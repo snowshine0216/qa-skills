@@ -28,9 +28,15 @@ const RUN_SH_PATH = resolve(HERE, '..', '..', 'run.sh')
 
 const LEGACY_NAMES = ['test_progress.md', 'objects_to_create.json', 'review_result.md']
 
-// Exact sets from the plan (.superpowers/sdd/task-5-brief.md Step 1) — used verbatim.
+// Exact sets from the plan (.superpowers/sdd/task-5-brief.md Step 1), plus
+// progress-tracking/progressStore.mjs (Task 12): the canonical progress
+// store/checkout repository owns the activation flip — it must DETECT a legacy
+// test_progress.md to refuse mutating it (PROGRESS_MIGRATION_REQUIRED /
+// PROGRESS_V1_MONOLITH), which requires the literal legacy filename. It is
+// repository code in exactly the sense this allowlist sanctions.
 const ALLOWLIST = new Set([
   'progress-tracking/progressRepository.mjs',
+  'progress-tracking/progressStore.mjs',
   'object-provisioning/objectsRepository.mjs',
   'run-artifacts/migrateRunArtifacts.mjs',
   'run-artifacts/migrateObjectsArtifact.mjs',

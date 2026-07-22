@@ -179,5 +179,9 @@ export function assembleProgress({ headerText, unitOrder, shardTexts, summary })
   const headerBlock = headerText ? `${trimTrailingLf(headerText)}\n\n` : ''
   const summaryBlock = summary ? `${trimTrailingLf(summary)}\n\n` : ''
 
-  return `${headerBlock}${summaryBlock}${body.join('\n')}\n`
+  // Normalize to EXACTLY one trailing LF: each block already ends with its
+  // own LF (fragment grammar), so appending an unconditional template LF
+  // would emit a double trailing LF — destabilizing derived-snapshot digests
+  // (Task 10 review Minor, fixed at source for Task 12's assembled reads).
+  return `${headerBlock}${summaryBlock}${body.join('\n')}`.replace(/\n*$/, '\n')
 }

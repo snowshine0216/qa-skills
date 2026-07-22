@@ -1,9 +1,13 @@
-// Pure + I/O: helpers for in-place updates to test_progress.md.
+// Pure: markdown transforms for in-place updates to test_progress content.
 //
-// Stage 4 (subagent) writes the initial test_progress.md with deterministic section anchors.
-// Stages 6 and 7 update specific rows/sections in place using these helpers.
-
-import { readFile, writeFile } from 'node:fs/promises'
+// Stage 4 (subagent) writes the initial test_progress.md with deterministic
+// section anchors; later stages update specific rows/sections via these
+// transforms. Task 12 removed every direct file-writing export from this
+// module (the old *InFile/updatePrereqStatus/updateObjectStatus helpers):
+// progress mutation is repository-only now — callers apply these PURE
+// transforms and persist through progressRepository.mjs's writeLegacyProgress
+// (v1 monoliths) or progress-tracking/progressStore.mjs (canonical sharded
+// runs). No fs imports belong here.
 
 // Anchor patterns used for in-place updates.
 // Stage 4 must write these exact section headers so downstream stages can find them.
@@ -151,43 +155,6 @@ export function updateStatusSummary(md, counts) {
 }
 
 /**
- * I/O: update a standalone file's created status in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {string} name   - File name
- */
-export async function updatePrereqStatus(mdPath, name) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateStandaloneFileStatus(md, name)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
- * I/O: update a strategy object's created status in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {string} name   - Object name
- */
-export async function updateObjectStatus(mdPath, name) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateStrategyObjectStatus(md, name)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
- * I/O: update a scenario's status in test_progress.md.
- *
- * @param {string} mdPath     - Absolute path to test_progress.md
- * @param {string} scenarioId - Scenario ID
- * @param {string} status     - New status text (e.g., "✅ Pass", "❌ Fail")
- */
-export async function updateScenarioStatusInFile(mdPath, scenarioId, status) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateScenarioStatus(md, scenarioId, status)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
  * Pure: tick a matrix build-inventory row's Built column by object id.
  * Matches `| <id> | <kind> | <parent> | ⏳ |` and replaces the glyph with ✅.
  * No-op when the id is not present. Legacy prereq-row updaters are untouched.
@@ -196,29 +163,6 @@ export function updateMatrixObjectRow(md, objectId) {
   const escaped = objectId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const pattern = new RegExp(`(\\| ${escaped} \\| [^|]+ \\| [^|]+ \\|) ⏳ (\\|)`, 'm')
   return md.replace(pattern, '$1 ✅ $2')
-}
-
-/**
- * I/O: tick step-level checkboxes for one scenario block in test_progress.md.
- *
- * @param {string} mdPath               - Absolute path to test_progress.md
- * @param {string} scenarioId           - Scenario ID (e.g., "scenario-04")
- * @param {{ status: 'pass'|'fail'|'blocked', stepsTotal: number, stepsPass: number }} opts
- */
-export async function updateScenarioStepBoxesInFile(mdPath, scenarioId, opts) {
-  const md = await readFile(mdPath, 'utf8')
-  await writeFile(mdPath, updateScenarioStepBoxes(md, scenarioId, opts), 'utf8')
-}
-
-/**
- * I/O: rewrite the `## Status Summary` block in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {{ total: number, completed: number, failed: number, blocked: number, pending: number }} counts
- */
-export async function updateStatusSummaryInFile(mdPath, counts) {
-  const md = await readFile(mdPath, 'utf8')
-  await writeFile(mdPath, updateStatusSummary(md, counts), 'utf8')
 }
 
 // ── Task 4 — check-id-addressed updates (coverage-contract v2) ─────────────

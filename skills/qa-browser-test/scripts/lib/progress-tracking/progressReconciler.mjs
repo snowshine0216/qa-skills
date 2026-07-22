@@ -46,15 +46,19 @@ export const STATUS_LABEL = {
 
 export async function reconcileProgress(runDir) {
   let md
+  let format
   try {
-    ;({ assembledText: md } = await readProgress(runDir))
+    ;({ assembledText: md, format } = await readProgress(runDir))
   } catch (err) {
     if (err.code === 'PROGRESS_MISSING') return { scenariosUpdated: 0, reason: 'no-progress-md' }
     throw err
   }
-  // Canonical-only runs (detection stub, Task 12) have no assembled text yet — nothing
-  // to text-reconcile against in Increment 1.
-  if (typeof md !== 'string') return { scenariosUpdated: 0, reason: 'no-progress-md' }
+  // Canonical (sharded) runs DO have assembled text since Task 12, but this
+  // text-level reconcile writes back through writeLegacyProgress — a monolith
+  // write that must never happen beside a canonical directory. Sharded runs
+  // reconcile through progressStore's mutateProgressUnit (Task 17 wires the
+  // runtime call sites); skip them here instead of corrupting the layout.
+  if (format !== 'legacy') return { scenariosUpdated: 0, reason: 'canonical-progress' }
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,
   // the heading format has drifted — surfacing this early prevents silent 0-scenario runs.

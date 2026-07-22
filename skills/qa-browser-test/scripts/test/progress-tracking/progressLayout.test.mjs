@@ -293,6 +293,18 @@ describe('assembleProgress — interleaved global assembly, independent of physi
     expect(typeof err.code).toBe('string')
   })
 
+  it('assembled output ends with EXACTLY one trailing LF (derived-snapshot digest stability)', () => {
+    const partition = partitionProgressUnits(LARGE_MANIFEST, realisticRenderScaffold, DEFAULT_PROGRESS_POLICY)
+    const assembled = assembleProgress({
+      headerText: '# Test Progress — FIXTURE\n',
+      unitOrder: partition.unitOrder,
+      shardTexts: partition.shards.map((s) => s.text),
+      summary: '## Status Summary\n- Total: 51\n',
+    })
+    expect(assembled.endsWith('\n')).toBe(true)
+    expect(assembled.endsWith('\n\n')).toBe(false)
+  })
+
   it('never parses or re-renders planner prose — it round-trips block text byte-for-byte', () => {
     const partition = partitionProgressUnits(LARGE_MANIFEST, realisticRenderScaffold, DEFAULT_PROGRESS_POLICY)
     const assembled = assembleProgress({
