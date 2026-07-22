@@ -663,19 +663,46 @@ describe('buildTestPlanPromptV2', () => {
     expect(prompt).toContain('/abs/output/dir/test_progress.md')
   })
 
-  it('Status Summary Total/Pending count browser units, not source scenarios, when one scenario expands into multiple units', () => {
+  it('the "Unit count" mandate counts browser units, not source scenarios, when one scenario expands into multiple units', () => {
     // PARSED_PLAN_V2's scenario-04 expands to expected_counts.source_scenarios === 1
     // but expected_counts.browser_units === 2 (authoring + consumption on
     // Library-Report; the Workstation-Report authoring row is unsupported/manual).
-    // The Status Summary must match the "you MUST write exactly N unit sections"
-    // rule (browser unit count), not the source-scenario count — otherwise the
-    // generated prompt is internally self-contradictory.
+    // The "you MUST write exactly N unit sections" mandate must match the browser
+    // unit count, not the source-scenario count — otherwise the generated prompt
+    // is internally self-contradictory.
     const manifest = buildV2Manifest()
     expect(manifest.expected_counts.source_scenarios).toBe(1)
     expect(manifest.expected_counts.browser_units).toBe(2)
     const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
-    expect(prompt).toContain('- Total: 2')
-    expect(prompt).toContain('- Pending: 2')
+    expect(prompt).toContain('you MUST write exactly 2 unit sections')
+  })
+
+  // Task 11 (plan-shared-context.md: "manifest owns identity/title/depth/fixture/
+  // dependencies/check text ... summaries and aggregate snapshots are derived"):
+  // the header buildProgressHeader renders is static/deterministic and never
+  // carries a persisted Status Summary — that is computed at assembly time from
+  // live unit/check statuses, never authored by the planner or baked into the
+  // prompt template.
+  it('never persists a Status Summary block — summaries are derived, not stored', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).not.toContain('## Status Summary')
+    expect(prompt).not.toMatch(/^- Total:/m)
+    expect(prompt).not.toMatch(/^- Pending:/m)
+  })
+
+  it('renders an exact-name Prerequisites summary when opts.objectsToCreate is supplied', () => {
+    const manifest = buildV2Manifest()
+    const objectsToCreate = { standalone_files: [], strategy_objects: [{ name: 'QA-MetricType-Report', object_type: 'report', when_to_use: 'x' }] }
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, { ...V2_OPTS, objectsToCreate })
+    expect(prompt).toContain('## Prerequisites')
+    expect(prompt).toContain('QA-MetricType-Report')
+  })
+
+  it('renders "(none)" Prerequisites when opts.objectsToCreate is omitted (back-compat)', () => {
+    const manifest = buildV2Manifest()
+    const prompt = buildTestPlanPromptV2(manifest, PARSED_PLAN_V2, ENV_INFO, V2_OPTS)
+    expect(prompt).toMatch(/## Prerequisites\s*\n\s*\(none\)/)
   })
 })
 

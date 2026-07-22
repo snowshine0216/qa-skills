@@ -12,6 +12,7 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 import { expandMatrix } from './matrixExpansion.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
+import { buildProgressHeader, renderUnitScaffold } from './progressScaffold.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -371,71 +372,15 @@ Write your output to ${outputFile}. The directory already exists; do not create 
 // Projects a Task-3 coverage_execution_manifest.json into a browser-executable
 // test_progress.md prompt, keyed by execution_unit_id (never scenario-NN
 // renumbering). Coexists with — never modifies — the v1 branch above.
-
-// Pure: render the `**Depends on:**` line for one unit — every edge whose `to`
-// is this unit, from the manifest's typed dependency graph (ADR 0024 decision 7).
-function formatDependsOnLine(unitId, dependencies) {
-  const deps = (dependencies || []).filter((d) => d.to === unitId)
-  if (deps.length === 0) return '(none)'
-  return deps.map((d) => `${d.from} (${d.type})`).join(', ')
-}
-
-// Pure: render the `**Fixture:**` line — the distinct fixture name(s) bound to
-// this unit's checks. A unit with no bound fixture (e.g. a secondary canary with
-// no dimension member) renders (none) rather than a blank line.
-function formatFixtureLine(unitId, checks) {
-  const names = [...new Set((checks || [])
-    .filter((c) => c.unit_id === unitId)
-    .map((c) => c.fixture_name)
-    .filter(Boolean))]
-  return names.length > 0 ? names.join(', ') : '(none)'
-}
-
-// Pure: render the `**Checks:**` list — one `- [ ] \`<check_id>\` ...` line per
-// check belonging to this unit, so updateCheckBoxById (progressMdWriter.mjs) can
-// later flip exactly one line by its check_id, never by position.
-function formatChecksList(unitId, checks) {
-  const unitChecks = (checks || []).filter((c) => c.unit_id === unitId)
-  if (unitChecks.length === 0) return '(none)'
-  return unitChecks
-    .map((c) => `- [ ] \`${c.check_id}\` ${c.dimension} = ${c.value}${c.fixture_name ? ` (fixture: ${c.fixture_name})` : ''}`)
-    .join('\n')
-}
-
-// Pure: render one execution-unit section, keyed by execution_unit_id.
-function formatUnitSection(unit, manifest, scenarioTitleById) {
-  const scenarioTitle = scenarioTitleById.get(unit.source_scenario_id) || unit.source_scenario_id
-  return `<!-- unit: ${unit.id} -->
-### ${unit.id} — ${scenarioTitle} (${unit.surface}/${unit.mode})
-**Status:** ⏳ Pending
-**Coverage depth:** ${unit.coverage_depth}
-**Fixture:** ${formatFixtureLine(unit.id, manifest.checks)}
-**Depends on:** ${formatDependsOnLine(unit.id, manifest.dependencies)}
-
-**Setup:**
-1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>
-
-**Checks:**
-${formatChecksList(unit.id, manifest.checks)}
-`
-}
-
-// Pure: render the `## Unsupported Execution Units` section — the v2 rename of
-// v1's `## Manual Execution` (this section only; the v1 formatManualExecutionSection
-// above is untouched and keeps its own heading for v1 runs).
-function formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById) {
-  const rows = (manifest.execution_units || []).filter((u) => u.kind === 'unsupported')
-  if (rows.length === 0) return '## Unsupported Execution Units\n\n(none)\n'
-  const tableRows = rows.map((u) => {
-    const scenarioTitle = scenarioTitleById.get(u.source_scenario_id) || u.source_scenario_id
-    return `| ${u.source_scenario_id} — ${scenarioTitle} | ${u.surface} | ${u.mode} | execution: manual |`
-  })
-  const note = '*These units are outside the browser-executable platform allowlist. They are ' +
-    'visible and counted in coverage accounting but must never be written as unit sections ' +
-    'or dispatched to a browser lane — they are tested manually.*'
-  return ['## Unsupported Execution Units', '', '| Scenario | Surface | Mode | Execution |', '| --- | --- | --- | --- |',
-    ...tableRows, '', note].join('\n')
-}
+//
+// Task 11: the header (title/marker/Prerequisites/Environment Pool/Unsupported
+// table) and per-unit sections are no longer rendered inline here — both now
+// delegate to test-plan/progressScaffold.mjs's buildProgressHeader and
+// renderUnitScaffold, the single source of truth also reused by the sharded
+// progress store (Task 12). coverage-contract/coverageValidator.mjs — the
+// structural gate between the manifest and this projection — intentionally
+// keeps its OWN independent expected-value computation and is NOT changed to
+// import the scaffold renderer (see its own header comment for why).
 
 /**
  * Pure: build the v2 test-plan prompt from a frozen (or unfrozen) coverage_execution_manifest.
@@ -447,25 +392,22 @@ function formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById) {
  * @param {object} manifest   - coverage_execution_manifest (Task 3 shape)
  * @param {object} parsedPlan - parsed QA plan (used for its title only)
  * @param {object} envInfo    - same shape as buildTestPlanPrompt's envInfo
- * @param {{ strategyTestRunDir: string, outputDir?: string }} opts
+ * @param {{ strategyTestRunDir: string, outputDir?: string, objectsToCreate?: object|null }} opts
  * @returns {string}
  */
 export function buildTestPlanPromptV2(manifest, parsedPlan, envInfo, opts = {}) {
-  const { strategyTestRunDir, outputDir = '' } = opts
+  const { strategyTestRunDir, outputDir = '', objectsToCreate = null } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildTestPlanPromptV2: opts.strategyTestRunDir is required')
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
 
-  const scenarioTitleById = new Map((manifest.source_scenarios || []).map((s) => [s.id, s.title]))
   const browserUnits = (manifest.execution_units || []).filter((u) => u.kind === 'browser')
-  const unitSections = browserUnits.map((u) => formatUnitSection(u, manifest, scenarioTitleById)).join('\n')
-  const unsupportedSection = formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById)
+  const unitSections = browserUnits.map((u) => renderUnitScaffold(u, manifest)).join('\n')
+  const header = buildProgressHeader({ manifest, envInfo, objects: objectsToCreate })
 
   const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
-  const envPoolForOutput = formatOutputEnvPoolTable(envInfo)
-  const outputPoolInsert = envPoolForOutput ? `\n\n${envPoolForOutput.trim()}\n` : ''
   const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
 
   return `You are a QA test plan builder. Convert the coverage execution manifest below into a browser-executable test plan written as test_progress.md.
@@ -492,18 +434,7 @@ copy them verbatim; never invent, renumber, or reorder them.
 Write test_progress.md with EXACTLY this structure (section anchors are load-bearing):
 
 \`\`\`markdown
-# Test Progress — ${envInfo?.project || 'ISSUE_KEY'}
-
-<!-- coverage_contract_version: 2 -->
-
-## Status Summary
-- Total: ${manifest.expected_counts?.browser_units ?? 0}
-- Completed: 0
-- Failed: 0
-- Pending: ${manifest.expected_counts?.browser_units ?? 0}${outputPoolInsert}
-
-${unsupportedSection}
-
+${header}
 ## Scenarios
 
 ${unitSections}
