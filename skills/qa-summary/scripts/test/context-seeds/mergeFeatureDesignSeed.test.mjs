@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeFeatureDesignSeed } from '../lib/mergeFeatureDesignSeed.mjs';
+import { mergeFeatureDesignSeed } from '../../lib/context-seeds/mergeFeatureDesignSeed.mjs';
 
 describe('mergeFeatureDesignSeed — pure function', () => {
   it('merges feature design prose into an empty seed', () => {

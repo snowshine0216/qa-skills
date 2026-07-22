@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFeatureContextPrompt, buildFeatureContextManifest } from '../lib/build_feature_context_spawn_manifest.mjs';
+import { buildFeatureContextPrompt, buildFeatureContextManifest } from '../../lib/context-seeds/build_feature_context_spawn_manifest.mjs';
 import { join } from 'node:path';
 
 describe('buildFeatureContextPrompt', () => {

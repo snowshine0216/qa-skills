@@ -4,8 +4,8 @@
  */
 
 import { normalizeRiskLevel, strongerRisk } from './riskLevels.mjs';
-import { extractBackgroundSolutionSeed } from './extractBackgroundSolution.mjs';
-import { extractKnownLimitationsSeed } from './extractKnownLimitations.mjs';
+import { extractBackgroundSolutionSeed } from './context-seeds/extractBackgroundSolution.mjs';
+import { extractKnownLimitationsSeed } from './context-seeds/extractKnownLimitations.mjs';
 
 const OPEN_STATUSES = new Set(['Open', 'In Progress', 'To Do', 'In Review']);
 const RESOLVED_STATUSES = new Set(['Resolved', 'Closed', 'Done']);
