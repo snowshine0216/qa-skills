@@ -225,7 +225,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
     console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
     if (result.retryCommand) console.log(`[wiki] Retry: ${result.retryCommand}`)
     try {
-      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
       console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId ?? ''))
     } catch { /* advisory module unavailable */ }
     return
@@ -297,7 +297,7 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       } catch (importErr) {
         // Module import failure → fall back to advisory
         try {
-          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/advisory.mjs')
+          const { buildAdvisoryMessage } = await import('../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
           console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
         } catch { /* advisory module unavailable — skip silently */ }
       }

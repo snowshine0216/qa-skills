@@ -65,10 +65,10 @@ case "$COMMAND" in
     node "$SCRIPT_DIR/lib/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
-    node "$SCRIPT_DIR/lib/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   collect)
-    node "$SCRIPT_DIR/lib/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/ingest/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   compile)
     node "$SCRIPT_DIR/lib/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"

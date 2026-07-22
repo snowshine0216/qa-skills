@@ -18,7 +18,7 @@ import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 
 async function loadDefaultCollect() {
-  const mod = await import('./rawCollector.mjs')
+  const mod = await import('./ingest/rawCollector.mjs')
   return mod.collect
 }
 async function loadDefaultCompile() {

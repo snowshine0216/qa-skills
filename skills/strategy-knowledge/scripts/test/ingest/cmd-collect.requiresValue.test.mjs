@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/test/cmd-collect.requiresValue.test.mjs
+// skills/strategy-knowledge/scripts/test/ingest/cmd-collect.requiresValue.test.mjs
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const CMD = resolve(SCRIPT_DIR, '../lib/cmd-collect.mjs')
+const CMD = resolve(SCRIPT_DIR, '../../lib/ingest/cmd-collect.mjs')
 const NODE = process.execPath
 
 function setupKb() {

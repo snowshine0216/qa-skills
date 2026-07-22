@@ -11,7 +11,7 @@ import { buildCatalog } from '../lib/catalogBuilder.mjs'
 import { renderIndex } from '../lib/indexRenderer.mjs'
 import { retrieve } from '../lib/wikiRetrieval.mjs'
 import { resolveWikilinks } from '../lib/wikilinkResolver.mjs'
-import { collect } from '../lib/rawCollector.mjs'
+import { collect } from '../lib/ingest/rawCollector.mjs'
 import { compile } from '../lib/articleCompiler.mjs'
 
 describe('integration: reindex → retrieve pipeline', () => {

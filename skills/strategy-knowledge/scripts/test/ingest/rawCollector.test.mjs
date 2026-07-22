@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { collect } from '../lib/rawCollector.mjs'
+import { collect } from '../../lib/ingest/rawCollector.mjs'
 
 describe('rawCollector.collect', () => {
   let tmpRoot
