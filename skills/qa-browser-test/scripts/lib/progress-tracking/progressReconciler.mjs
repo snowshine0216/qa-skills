@@ -2,10 +2,11 @@
 // using the on-disk scenario_result_<id>.json artifacts. Used by --reconcile-progress
 // to bring already-completed runs (e.g. BCIN-2681) up to date with the new schema.
 
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox, updateCheckBoxById } from './progressMdWriter.mjs'
 import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
+import { readProgress, writeLegacyProgress } from './progressRepository.mjs'
 
 // Fresh `/gm` variant of the parser's SID matcher so counting matches what the
 // parser keys on (incl. the `$` end-anchor — won't count `<!-- sid: ... --> EXTRA`).
@@ -44,9 +45,16 @@ export const STATUS_LABEL = {
 }
 
 export async function reconcileProgress(runDir) {
-  const progressPath = join(runDir, 'test_progress.md')
   let md
-  try { md = await readFile(progressPath, 'utf8') } catch { return { scenariosUpdated: 0, reason: 'no-progress-md' } }
+  try {
+    ;({ assembledText: md } = await readProgress(runDir))
+  } catch (err) {
+    if (err.code === 'PROGRESS_MISSING') return { scenariosUpdated: 0, reason: 'no-progress-md' }
+    throw err
+  }
+  // Canonical-only runs (detection stub, Task 12) have no assembled text yet — nothing
+  // to text-reconcile against in Increment 1.
+  if (typeof md !== 'string') return { scenariosUpdated: 0, reason: 'no-progress-md' }
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,
   // the heading format has drifted — surfacing this early prevents silent 0-scenario runs.
@@ -100,7 +108,7 @@ export async function reconcileProgress(runDir) {
     pending: counts.pending,
   })
 
-  await writeFile(progressPath, md, 'utf8')
+  await writeLegacyProgress(runDir, md)
   return { scenariosUpdated, counts }
 }
 

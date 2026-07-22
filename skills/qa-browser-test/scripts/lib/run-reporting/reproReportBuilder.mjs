@@ -8,6 +8,8 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
+import { readProgress } from '../progress-tracking/progressRepository.mjs'
+import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -210,17 +212,19 @@ export async function runReproReport({ runId, runDir }) {
     return { manifestPath: null, reportPath }
   }
 
-  const progressPath = join(runDir, 'test_progress.md')
   let progressText
-  try { progressText = await readFile(progressPath, 'utf8') } catch {
-    throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${progressPath}`)
+  try {
+    ;({ assembledText: progressText } = await readProgress(runDir))
+  } catch (err) {
+    if (err.code !== 'PROGRESS_MISSING') throw err
+    throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${err.message}`)
   }
   // Read-only report over a settled run: degrade an unreadable Status rather than
   // crash. Nothing here dispatches, so the re-execution risk that justifies the
   // throw on the dispatch path cannot occur.
-  const parsed = parseTestProgress(progressText, { onUnknownStatus: 'degrade' })
+  const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
   const parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
-  const objects = await readJsonSafe(join(runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
+  const objects = await readObjectsManifest(runDir).catch(() => null) ?? { strategy_objects: [], standalone_files: [] }
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
 
   const resultsById = new Map()

@@ -16,8 +16,7 @@ export function buildSuggestionPrompt({ runDir, costReportPath }) {
 
 - \`${costReportPath}\` — per-stage durations + token counts (JSON)
 - \`${runDir}/final_report.md\` — human-readable run report
-- \`${runDir}/objects_to_create.json\` — object manifest with status + errors[] per entry
-- \`${runDir}/objects/<name>/result.json\` — Stage 5 per-object outcome files
+- \`${runDir}/objects/<name>/result.json\` — Stage 5 per-object outcome files (status + errors[] per entry)
 - \`${runDir}/scenarios/<id>/result.json\` — per-scenario result files
 
 ## Required output

@@ -82,10 +82,25 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     expect(prompt).toContain('/tmp/strategy-test/runs/R1/cost_report.json')
   })
 
-  it('lists per-stage candidate output files for usage parsing', () => {
+  it('lists per-stage candidate usage files as immutable snapshot paths, when available', () => {
+    const prompt = buildFinalReportPrompt({
+      ...baseArgs,
+      progressSnapshotPath: '/tmp/runs/R1/derived/test_progress.abc123.md',
+      reviewSnapshotPath: '/tmp/runs/R1/derived/review_result.def456.md',
+    })
+    expect(prompt).toContain('/tmp/runs/R1/derived/test_progress.abc123.md')
+    expect(prompt).toContain('/tmp/runs/R1/derived/review_result.def456.md')
+  })
+
+  // Boundary (Task 5): never point the summarizer at the mutable root artifact names —
+  // and degrade to an explicit unavailability note, not a silent omission, when no
+  // snapshot was materialized.
+  it('never references the mutable root test_progress.md / review_result.md, and degrades gracefully when snapshots are unavailable', () => {
     const prompt = buildFinalReportPrompt(baseArgs)
-    expect(prompt).toContain('test_progress.md')
-    expect(prompt).toContain('review_result.md')
+    expect(prompt).not.toMatch(/[`'"]test_progress\.md[`'"]/)
+    expect(prompt).not.toMatch(/[`'"]review_result\.md[`'"]/)
+    expect(prompt).toContain('progress snapshot unavailable')
+    expect(prompt).toContain('review snapshot unavailable')
   })
 
   it('instructs the agent to call collectUsageReportsWithFallback + aggregateEvents', () => {
@@ -163,6 +178,16 @@ it('asks the agent to emit a Per-Object Outcomes section listing partial/failed 
   })
   expect(prompt).toMatch(/## Per-Object Outcomes/)
   expect(prompt).toMatch(/partial|failed/)
+  expect(prompt).not.toMatch(/[`'"]objects_to_create\.json[`'"]/)
+})
+
+it('references the immutable objects-manifest snapshot path when materialized', () => {
+  const prompt = buildFinalReportPrompt({
+    runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    objectsSnapshotPath: '/runs/R/derived/objects_to_create.abc123.json',
+  })
+  expect(prompt).toContain('/runs/R/derived/objects_to_create.abc123.json')
 })
 
 // ─────────────────────────────────────────────────────────────────────────────

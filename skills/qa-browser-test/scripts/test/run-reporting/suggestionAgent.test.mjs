@@ -42,7 +42,13 @@ it('prompt mentions the per-unit container layout (objects/<name>/result.json)',
   const prompt = buildSuggestionPrompt({ runDir: '/runs/R', costReportPath: '/cr.json' })
   expect(prompt).toMatch(/objects\/<name>\/result\.json/)
   expect(prompt).toMatch(/scenarios\/<id>\/result\.json/)
-  expect(prompt).toMatch(/objects_to_create\.json/)
+})
+
+// Boundary (Task 5): the prompt must never point the subagent at the mutable root
+// objects_to_create.json — per-unit result.json files already carry status + errors[].
+it('prompt does not reference the mutable root objects_to_create.json', () => {
+  const prompt = buildSuggestionPrompt({ runDir: '/runs/R', costReportPath: '/cr.json' })
+  expect(prompt).not.toMatch(/objects_to_create\.json/)
 })
 
 describe('runSuggestionGeneration — I/O behaviour', () => {

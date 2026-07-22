@@ -56,7 +56,10 @@ import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResul
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff } from '../object-provisioning/objectsManifest.mjs'
+import { incompleteObjectsAtHandoff, readObjectsManifest, writeObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
+import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
@@ -148,6 +151,45 @@ function parseArgs(argv) {
 // Signal that a spawn manifest is ready (orchestrator will handle dispatch)
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
+}
+
+// I/O: the legacy progress artifact's text, via the progress repository — null when no
+// progress artifact exists yet for this run. Never hardcodes the literal filename here;
+// the repository owns that. Propagates PROGRESS_LAYOUT_AMBIGUOUS (a genuine fail-closed
+// condition) rather than swallowing it alongside the missing case.
+async function readProgressTextOrNull(runDir) {
+  try {
+    return (await readProgress(runDir)).assembledText
+  } catch (err) {
+    if (err.code === 'PROGRESS_MISSING') return null
+    throw err
+  }
+}
+
+// I/O: the on-disk path test_progress.md lives at (or would be created at) for
+// `runDir`, resolved via the progress repository instead of a hardcoded literal —
+// used only where a caller must hand a concrete path to a legacy I/O helper
+// (progress-tracking/progressTracker.mjs, progressMdWriter.mjs's *InFile variants)
+// that reads/writes it directly. PROGRESS_MISSING still carries the prospective
+// legacy path the repository would resolve to, so this never needs to guess.
+async function resolveProgressPath(runDir) {
+  try {
+    return (await readProgress(runDir)).sourcePaths.legacyPath
+  } catch (err) {
+    if (err.code === 'PROGRESS_MISSING') return err.legacyPath
+    throw err
+  }
+}
+
+// I/O: materialize the current legacy review_result.md as an immutable content-
+// addressed snapshot. runStage.mjs is the only module permitted to touch the root
+// review_result.md directly during Increment 1 (TRANSITIONAL_REVIEW_ALLOWLIST) —
+// Increment 3 will materialize the derived sharded review summary through this same
+// helper once Task 14 activates structured review JSON. Throws when no
+// review_result.md exists yet (a run that has never completed the review stage).
+async function materializeReviewResultSnapshot(runDir) {
+  const bytes = await readFile(join(runDir, 'review_result.md'), 'utf8')
+  return materializeDerivedSnapshot({ runDir, stem: 'review_result', extension: 'md', bytes })
 }
 
 // Stage-5 handoff completeness guard. Emits a non-silent console.warn listing any objects
@@ -296,7 +338,7 @@ async function enrichApprovalManifest(manifest, runDir) {
   const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
   if (!existsSync(seedPath)) return manifest
   const seed = await readJson(seedPath, null)
-  const finalObj = await readJson(join(runDir, 'objects_to_create.json'), null)
+  const finalObj = await readObjectsManifest(runDir)
   if (!finalObj) return manifest
   const summary = buildUserApprovalAuditSummary(seed, finalObj)
   return { ...manifest, audit_summary: summary }
@@ -467,16 +509,15 @@ async function runDependencyClassification(state, opts) {
   const dcSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
 
-  // Resume check: if stage is in_progress and objects_to_create.json exists, mark completed
+  // Resume check: if stage is in_progress and the objects manifest exists, mark completed
   if (task.stages.dependency_classification?.status === 'in_progress') {
-    const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
-    if (outputExists) {
+    const output = await readObjectsManifest(opts.runDir)
+    if (output) {
       // When a seed was used, verify the subagent kept every seed entry.
       const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
       let seedPreserved = true
       if (existsSync(seedNormalizedPath)) {
         const seed = await readJson(seedNormalizedPath, null)
-        const output = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
         try {
           assertSeedEntriesPreserved(seed, output)
         } catch (err) {
@@ -496,8 +537,7 @@ async function runDependencyClassification(state, opts) {
         // Write deterministic audit report sidecar when a seed was used
         if (existsSync(seedNormalizedPath)) {
           const seedForReport = await readJson(seedNormalizedPath, null)
-          const finalObj = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
-          const report = buildAuditReport(seedForReport, finalObj, task.run_id || 'UNKNOWN')
+          const report = buildAuditReport(seedForReport, output, task.run_id || 'UNKNOWN')
           if (report) {
             await writeFile(join(opts.runDir, 'objects_audit_report.md'), report, 'utf8')
           }
@@ -505,8 +545,11 @@ async function runDependencyClassification(state, opts) {
         const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
-      // Seed entries were dropped — delete the bad output and fall through to re-emit
-      await unlink(join(opts.runDir, 'objects_to_create.json')).catch(() => {})
+      // Seed entries were dropped — fall through to re-emit a fresh spawn manifest.
+      // The re-dispatched classifier overwrites the manifest on completion; the resume
+      // check above re-validates from scratch on every entry, so leaving the
+      // known-bad manifest in place until then is safe (the stage never completes
+      // with it — every path through `seedPreserved === false` re-emits below).
     }
 
     // Output missing after prior spawn — check retry limit
@@ -572,7 +615,7 @@ export async function runProfileCollection(state, opts) {
     }
   }
 
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
+  const objectsToCreate = await readObjectsManifest(opts.runDir) ?? { strategy_objects: [], standalone_files: [] }
   const registry = await loadRegistry(opts.registryPath)
 
   const manifest = buildProfilesManifest({
@@ -689,7 +732,7 @@ export async function generateCoverageExecutionManifest(runDir) {
     }
     return null
   }
-  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
+  const objectsToCreate = await readObjectsManifest(runDir)
 
   const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
   if (!coverage.ok) {
@@ -873,9 +916,9 @@ async function runTestPlan(state, opts) {
   const tpSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
 
-  // Resume check: if stage is in_progress and test_progress.md exists, mark completed
+  // Resume check: if stage is in_progress and the progress artifact exists, mark completed
   if (task.stages.test_plan.status === 'in_progress') {
-    const mdExists = await fileExists(join(opts.runDir, 'test_progress.md'))
+    const mdExists = (await readProgressTextOrNull(opts.runDir)) !== null
     if (mdExists) {
       const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
       return { ...state, task: completedTask, run: completedRun }
@@ -902,8 +945,8 @@ async function runTestPlan(state, opts) {
   // Read env info
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Read objects_to_create.json for prerequisite context
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest for prerequisite context
+  const objectsToCreate = await readObjectsManifest(opts.runDir)
 
   // Check if this is a rewrite (review_feedback.md exists from prior review loop)
   let feedback = ''
@@ -959,10 +1002,9 @@ async function runCoverageGate(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   if (!manifest) return { manifest: null, gate: null, qaPlanText: null }
 
-  const testPlanPath = join(runDir, 'test_progress.md')
-  if (!(await fileExists(testPlanPath))) return { manifest, gate: null, qaPlanText: null }
+  const testPlanMd = await readProgressTextOrNull(runDir)
+  if (testPlanMd === null) return { manifest, gate: null, qaPlanText: null }
 
-  const testPlanMd = await readFile(testPlanPath, 'utf8')
   const parsedTestProgress = parseTestProgress(testPlanMd)
 
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
@@ -1183,11 +1225,11 @@ export async function runReview(state, opts) {
     ))
   }
 
-  // Read test_progress.md for review
-  const testPlanMd = await readFile(join(opts.runDir, 'test_progress.md'), 'utf8')
+  // Read the test plan for review
+  const testPlanMd = (await readProgress(opts.runDir)).assembledText
 
-  // Read objects_to_create.json for review context
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest for review context
+  const objectsToCreate = await readObjectsManifest(opts.runDir)
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -1231,6 +1273,25 @@ export async function runReview(state, opts) {
 
   await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
+}
+
+// I/O: the user_plan_approval spawn manifest's base shape — a fresh operator/agent
+// needs ONE complete, stable view of the test plan to approve or reject, so this
+// materializes an immutable content-addressed progress snapshot immediately before
+// the manifest is written and references THAT (never the mutable root
+// test_progress.md — see plan-shared-context.md's snapshot policy). `test_plan_path`
+// is kept (pointing at the snapshot) for SKILL.md's documented
+// "Read test_progress.md at manifest.test_plan_path" instruction; `snapshot_path` /
+// `snapshot_sha256` are the canonical Task 5 fields.
+async function buildApprovalManifestBase(runDir, { type, iteration }) {
+  const snapshot = await materializeProgressSnapshot(runDir)
+  return {
+    type,
+    test_plan_path: snapshot.path,
+    snapshot_path: snapshot.path,
+    snapshot_sha256: snapshot.sha256,
+    iteration,
+  }
 }
 
 async function runUserPlanApproval(state, opts) {
@@ -1279,11 +1340,7 @@ async function runUserPlanApproval(state, opts) {
       resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
 
       // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
-      const manifest = {
-        type: 'user_plan_revision',
-        test_plan_path: join(opts.runDir, 'test_progress.md'),
-        iteration,
-      }
+      const manifest = await buildApprovalManifestBase(opts.runDir, { type: 'user_plan_revision', iteration })
       const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
       await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
       await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
@@ -1293,11 +1350,9 @@ async function runUserPlanApproval(state, opts) {
 
     // No result yet — re-emit signal
     const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-    const manifest = {
-      type: 'user_plan_approval',
-      test_plan_path: join(opts.runDir, 'test_progress.md'),
-      iteration: task.user_plan_approval_iteration ?? 0,
-    }
+    const manifest = await buildApprovalManifestBase(opts.runDir, {
+      type: 'user_plan_approval', iteration: task.user_plan_approval_iteration ?? 0,
+    })
     await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
     throw spawnSignal(manifestPath)
   }
@@ -1305,11 +1360,7 @@ async function runUserPlanApproval(state, opts) {
   // First entry: begin stage and emit approval signal
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
 
-  const manifest = {
-    type: 'user_plan_approval',
-    test_plan_path: join(opts.runDir, 'test_progress.md'),
-    iteration: 0,
-  }
+  const manifest = await buildApprovalManifestBase(opts.runDir, { type: 'user_plan_approval', iteration: 0 })
   const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
   await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
   await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
@@ -1323,8 +1374,8 @@ export async function runObjectCreation(state, opts) {
     return state
   }
 
-  // Read objects_to_create.json — if it doesn't exist or is empty, skip
-  let objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest — if it doesn't exist or is empty, skip
+  let objectsToCreate = await readObjectsManifest(opts.runDir)
   if (!objectsToCreate) {
     const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
       runDir: opts.runDir,
@@ -1366,8 +1417,6 @@ export async function runObjectCreation(state, opts) {
       const manifest = {
         orchestrator_preamble: buildPreamble({ runDir: strategyTestRunDir }),
         requests,
-        objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-        test_progress_md_path: join(opts.runDir, 'test_progress.md'),
         schema: 'sub-object-v1',
         pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
       }
@@ -1397,7 +1446,7 @@ export async function runObjectCreation(state, opts) {
     })
     if (mergedObjs.length > 0) {
       objectsToCreate = { ...objectsToCreate, strategy_objects: mergedObjs }
-      await writeJson(join(opts.runDir, 'objects_to_create.json'), objectsToCreate)
+      await writeObjectsManifest(opts.runDir, objectsToCreate)
     }
   }
 
@@ -1466,8 +1515,6 @@ export async function runObjectCreation(state, opts) {
   const manifest = {
     orchestrator_preamble: orchestratorPreamble,
     requests: [...standaloneRequests, ...objectRequests],
-    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
     // backward-compat legacy fields
     pending_standalone_files: standaloneFiles.map(f => ({
       name: f.name,
@@ -1604,8 +1651,8 @@ async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
 
-  const testProgressPath = join(opts.runDir, 'test_progress.md')
-  const hasProgress = await fileExists(testProgressPath)
+  const testProgressText = await readProgressTextOrNull(opts.runDir)
+  const hasProgress = testProgressText !== null
   const hasResultFiles = await hasAnyScenarioResult(opts.runDir)
 
   if (!hasProgress) {
@@ -1620,7 +1667,6 @@ async function runExecution(state, opts) {
   let scenarios
   let updatedTask = task
   if (hasProgress) {
-    const testProgressText = await readFile(testProgressPath, 'utf8')
     const parsed = parseTestProgress(testProgressText)
     // Workstream A (#1): a v2 unit carries `checks`/`setup_steps`, never `steps` (only
     // the v1 branch sets `steps`, and it never sets `checks`/`setup_steps`). The shared
@@ -1731,7 +1777,7 @@ async function runExecution(state, opts) {
       fallback_used: fallbackUsed,
     }))
 
-    const progressPath = join(opts.runDir, 'test_progress.md')
+    const progressPath = await resolveProgressPath(opts.runDir)
     if (await fileExists(progressPath)) {
       await updateProgressFile(progressPath, {
         id: scenario.id,
@@ -1844,7 +1890,7 @@ async function runExecution(state, opts) {
 
   // F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
   // legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
-  const objectsManifestForGate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  const objectsManifestForGate = await readObjectsManifest(opts.runDir)
   let matrixModel = null
   let isScenarioUnblockedFn = null
   let matrixScenarios = null
@@ -1934,9 +1980,9 @@ async function runExecution(state, opts) {
   }
 
   // Init progress file if it does not exist (independent of which scenarios dispatch this round).
-  const progressPath = join(opts.runDir, 'test_progress.md')
+  const progressPath = await resolveProgressPath(opts.runDir)
   if (!(await fileExists(progressPath))) {
-    const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+    const objectsToCreate = await readObjectsManifest(opts.runDir)
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,
       file_extension: f.name.includes('.') ? '.' + f.name.split('.').pop() : '',
@@ -2155,18 +2201,31 @@ async function runFinalReport(state, opts) {
   if (coverageManifest) {
     checkResults = scenarioResults.flatMap((r) => r.check_results || [])
     const reviewWaiver = await readJson(join(opts.runDir, 'review_waiver.json'), null)
-    const progressForCoveragePath = join(opts.runDir, 'test_progress.md')
-    const setupSteps = (await fileExists(progressForCoveragePath))
-      ? buildSetupStepsCounts(parseTestProgress(await readFile(progressForCoveragePath, 'utf8')).scenarios)
+    const progressForCoverageText = await readProgressTextOrNull(opts.runDir)
+    const setupSteps = progressForCoverageText !== null
+      ? buildSetupStepsCounts(parseTestProgress(progressForCoverageText).scenarios)
       : null
     coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
   }
+
+  // Immutable content-addressed snapshots for the summarizer prompt (Task 5) — never
+  // the mutable root artifact names. Best-effort: any of the three may legitimately be
+  // absent (e.g. a v1 run with no objects to create) and buildFinalReportPrompt
+  // degrades to an explicit unavailability note rather than crashing final_report.
+  const [progressSnapshot, objectsSnapshot, reviewSnapshot] = await Promise.all([
+    materializeProgressSnapshot(opts.runDir).catch(() => null),
+    materializeObjectsSnapshot(opts.runDir).catch(() => null),
+    materializeReviewResultSnapshot(opts.runDir).catch(() => null),
+  ])
 
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
     // D3: total counts every planned scenario, including those with no result.json.
     summary: { total: allScenarioResults.length, ...counts },
+    progressSnapshotPath: progressSnapshot?.path ?? null,
+    objectsSnapshotPath: objectsSnapshot?.path ?? null,
+    reviewSnapshotPath: reviewSnapshot?.path ?? null,
     scenarioResults: allScenarioResults,
     outputFile: reportPath,
     strategyTestRunDir,

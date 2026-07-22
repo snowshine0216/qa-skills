@@ -191,7 +191,11 @@ describe('runObjectCreation — matrix per-page manifest', () => {
     expect(manifest.requests.every(r => r.openclaw.agentName === 'qa-object-creator')).toBe(true)
     // page 1.1 has V1_1 created:true but S1_1 created:false → still pending → present
     expect(manifest.requests.some(r => r.openclaw.args.label.includes('1.1'))).toBe(true)
-    expect(manifest.objects_to_create_path).toBe(join(runDir, 'objects_to_create.json'))
+    // Boundary (Task 5): the manifest must never carry a bare bookkeeping path to the
+    // mutable root objects_to_create.json — every object's own fields are already
+    // inlined into its per-page prompt.
+    expect(manifest.objects_to_create_path).toBeUndefined()
+    expect(manifest.test_progress_md_path).toBeUndefined()
   })
 })
 

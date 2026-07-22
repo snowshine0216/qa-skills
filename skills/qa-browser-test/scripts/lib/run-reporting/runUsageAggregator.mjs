@@ -2,6 +2,7 @@ import { readFile, readdir, writeFile, mkdir, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
+import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
@@ -96,7 +97,7 @@ async function collectJsonSidecars(runDir) {
 }
 
 async function expectedUnitKeys(runDir) {
-  const manifest = await readJsonFile(join(runDir, 'objects_to_create.json'), null)
+  const manifest = await readObjectsManifest(runDir).catch(() => null)
   if (!manifest) return []
   const objectKeys = (manifest.strategy_objects || []).map(o => `object:${o.name}`)
   const standaloneKeys = (manifest.standalone_files || []).map(f => `standalone:${f.name}`)
