@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 
 const SCRIPT_LIB_DIR = dirname(fileURLToPath(import.meta.url));
-// 4 levels up: lib → scripts → qa-summary → skills → repo-root
-const REPO_ROOT = resolve(SCRIPT_LIB_DIR, '..', '..', '..', '..');
+// 5 levels up: repo-paths → lib → scripts → qa-summary → skills → repo-root
+const REPO_ROOT = resolve(SCRIPT_LIB_DIR, '..', '..', '..', '..', '..');
 
 // Pure: resolve a shared skill script by name from this repo's skills/ directory
 export async function resolveSharedSkillScript({ skillName, scriptRelativePath }) {

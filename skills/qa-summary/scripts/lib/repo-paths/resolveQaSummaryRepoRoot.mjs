@@ -7,8 +7,8 @@ import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_LIB_DIR = dirname(fileURLToPath(import.meta.url));
-// 4 levels up: lib → scripts → qa-summary → skills → repo-root
-const WORKSPACE_ROOT = resolve(SCRIPT_LIB_DIR, '..', '..', '..', '..');
+// 5 levels up: repo-paths → lib → scripts → qa-summary → skills → repo-root
+const WORKSPACE_ROOT = resolve(SCRIPT_LIB_DIR, '..', '..', '..', '..', '..');
 const QA_SUMMARY_PATH_MARKER = `${sep}output${sep}qa-summary`;
 
 function resolveRepoRootFromRunDir(runDir) {

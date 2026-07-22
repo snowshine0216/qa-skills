@@ -7,7 +7,7 @@ import { readFile, access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveQaSummaryRepoRoot } from './resolveQaSummaryRepoRoot.mjs';
+import { resolveQaSummaryRepoRoot } from './repo-paths/resolveQaSummaryRepoRoot.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

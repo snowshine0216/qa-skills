@@ -11,7 +11,7 @@
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveQaSummaryRepoRoot } from './resolveQaSummaryRepoRoot.mjs';
+import { resolveQaSummaryRepoRoot } from './repo-paths/resolveQaSummaryRepoRoot.mjs';
 import {
   buildSubagentPrompt,
   buildManifest,

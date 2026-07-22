@@ -7,7 +7,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectReportState } from './detectReportState.mjs';
-import { resolveQaSummaryRepoRoot } from './resolveQaSummaryRepoRoot.mjs';
+import { resolveQaSummaryRepoRoot } from './repo-paths/resolveQaSummaryRepoRoot.mjs';
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
 

@@ -5,7 +5,7 @@ import { resolve, basename, join } from 'node:path'
 import { createFeishuClient, sendInteractiveCard } from '../../../lib/feishu/client.mjs'
 import { buildFeishuQaSummaryPublishedCard } from '../../../lib/feishu/templates/qa-summary.mjs'
 import { getFeishuConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
-import { resolveQaSummaryRepoRoot } from './lib/resolveQaSummaryRepoRoot.mjs'
+import { resolveQaSummaryRepoRoot } from './lib/repo-paths/resolveQaSummaryRepoRoot.mjs'
 
 export function buildNotificationPayload(featureKey, confluenceUrl, finalPath) {
   return buildFeishuQaSummaryPublishedCard({ featureKey, confluenceUrl, finalPath })

@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfluenceMarkdown } from './mergeConfluenceMarkdown.mjs';
-import { resolveSharedSkillScript } from './sharedSkillPaths.mjs';
+import { resolveSharedSkillScript } from './repo-paths/sharedSkillPaths.mjs';
 
 const PUBLISH_MODES = new Set(['skip', 'update_existing', 'create_new']);
 const SCRIPT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
