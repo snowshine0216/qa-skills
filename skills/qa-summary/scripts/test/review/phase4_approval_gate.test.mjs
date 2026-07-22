@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { runPhase4 } = await import('../lib/phase4.mjs');
+const { runPhase4 } = await import('../../lib/review/phase4.mjs');
 
 async function makeAwaitingApprovalRun() {
   const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase4-'));

@@ -13,7 +13,7 @@ import {
   buildSubagentPrompt,
   buildManifest,
 } from './build_summary_draft_spawn_manifest.mjs';
-import { parseVerdict, updateTaskForRerun } from '../validate_summary_review.mjs';
+import { parseVerdict, updateTaskForRerun } from '../review/validate_summary_review.mjs';
 import { escapeTablePipes } from './escapeTablePipes.mjs';
 
 const MAX_ROUNDS = 3;

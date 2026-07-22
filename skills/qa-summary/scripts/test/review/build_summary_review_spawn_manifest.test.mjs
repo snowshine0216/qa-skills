@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildManifest, buildSubagentPrompt } from '../lib/build_summary_review_spawn_manifest.mjs';
+import { buildManifest, buildSubagentPrompt } from '../../lib/review/build_summary_review_spawn_manifest.mjs';
 
 describe('buildManifest — agentName contract', () => {
   it('returns agentName qa-reviewer', () => {

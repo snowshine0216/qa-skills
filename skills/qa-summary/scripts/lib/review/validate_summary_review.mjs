@@ -11,7 +11,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isMainModule } from '../../../../lib/isMainModule.mjs';
+import { isMainModule } from '../../../../../lib/isMainModule.mjs';
 
 export function parseVerdict(content, phase) {
   const verdictMatch = content.match(/##\s+Verdict\s*\n([\s\S]*?)(?:\n##|$)/i);

@@ -19,7 +19,7 @@ import { parseVerdict, updateTaskForRerun } from './validate_summary_review.mjs'
 import {
   buildSubagentPrompt as buildDraftPrompt,
   buildManifest as buildDraftManifest,
-} from './draft-generation/build_summary_draft_spawn_manifest.mjs';
+} from '../draft-generation/build_summary_draft_spawn_manifest.mjs';
 
 const MAX_ROUNDS = 3;
 
@@ -75,7 +75,7 @@ async function emitReviewSpawn({ featureKey, runDir, task, taskPath }) {
 
   const { join: pathJoin, dirname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
-  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
   const rubricPaths = {
     formattingRef: pathJoin(SKILL_ROOT, 'references', 'summary-formatting.md'),
@@ -147,7 +147,7 @@ async function queueRevisionFeedback({ featureKey, runDir, taskPath, runPath, ta
   // Regenerate the draft via Phase 3 spawn with approval feedback context
   const { join: pathJoin, dirname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
-  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
   const rubricPaths = {
     formattingRef: pathJoin(SKILL_ROOT, 'references', 'summary-formatting.md'),
