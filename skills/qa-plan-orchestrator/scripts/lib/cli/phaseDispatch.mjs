@@ -56,7 +56,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
     console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
     if (result.retryCommand) console.log(`[wiki] Retry: ${result.retryCommand}`)
     try {
-      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
       console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId ?? ''))
     } catch { /* advisory module unavailable */ }
     return
@@ -93,7 +93,7 @@ async function injectPhase7WikiKnowledge(featureId, runDir, state) {
     return
   }
   try {
-    const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+    const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
     const opts = state?.run?.wiki_pending_llm_output_file
       ? { llmOutputFile: state.run.wiki_pending_llm_output_file }
       : {}
@@ -102,7 +102,7 @@ async function injectPhase7WikiKnowledge(featureId, runDir, state) {
   } catch (importErr) {
     // Module import failure → fall back to advisory
     try {
-      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/advisory.mjs')
+      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
       console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
     } catch { /* advisory module unavailable — skip silently */ }
   }

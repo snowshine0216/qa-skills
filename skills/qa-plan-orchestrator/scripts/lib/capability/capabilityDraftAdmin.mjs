@@ -18,7 +18,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { readParityShard, removeCapabilityAssociationIfUnreferenced } from './parityMapStore.mjs'
 import { isSafeCapabilitySlug } from '../featureRouting/referenceHashing.mjs'
-import { isCapabilityMatrixEntry } from '../../../../strategy-knowledge/scripts/lib/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from '../../../../strategy-knowledge/scripts/lib/capability-guard/capabilityMatrixGuard.mjs'
 
 const fail = (code, detail) => ({ ok: false, code, detail })
 

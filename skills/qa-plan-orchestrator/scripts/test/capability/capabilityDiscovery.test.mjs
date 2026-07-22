@@ -20,7 +20,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildCatalog } from '../../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs'
+import { buildCatalog } from '../../../../strategy-knowledge/scripts/lib/catalog/catalogBuilder.mjs'
 import { knowledgeRoot } from '../../../../../test-support/testRoots.mjs'
 import {
   CANDIDATE_SCORE_THRESHOLD,

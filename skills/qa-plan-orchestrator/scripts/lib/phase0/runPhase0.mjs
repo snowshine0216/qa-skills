@@ -27,8 +27,8 @@ import { retrieveWikiKnowledge } from './wikiKnowledgeRetrieval.mjs'
 
 // In-process catalog rebuild (no subprocess). Returns the indexed article count.
 export async function reindexKnowledgeCatalog(knowledgeDir) {
-  const { buildCatalog } = await import('../../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs')
-  const { writeCatalogAndIndex } = await import('../../../../strategy-knowledge/scripts/lib/catalogWriter.mjs')
+  const { buildCatalog } = await import('../../../../strategy-knowledge/scripts/lib/catalog/catalogBuilder.mjs')
+  const { writeCatalogAndIndex } = await import('../../../../strategy-knowledge/scripts/lib/catalog/catalogWriter.mjs')
   const { catalog } = await buildCatalog(knowledgeDir)
   writeCatalogAndIndex(knowledgeDir, catalog)
   return catalog.entries.length
@@ -59,7 +59,7 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
   if (!isKnowledgePromoteEnabled(process.env) || resolveBridge() !== 'orchestrator') return
 
   const { runPromotePass, buildPromoteManifest, applyPromotion } =
-    await import('../../../../strategy-knowledge/scripts/lib/promote.mjs')
+    await import('../../../../strategy-knowledge/scripts/lib/promote/promote.mjs')
 
   // One spawn/resume per mergeable draft; novel drafts are flipped in place each pass.
   for (;;) {

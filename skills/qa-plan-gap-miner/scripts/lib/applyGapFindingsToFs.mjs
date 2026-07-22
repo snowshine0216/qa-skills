@@ -4,8 +4,8 @@
 import { readFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { writeFileAtomicSync } from '../../../../lib/json-io.mjs'
 import { join, dirname, resolve, sep } from 'node:path'
-import { parse, serialize } from '../../../strategy-knowledge/scripts/lib/articleFrontmatter.mjs'
-import { normalizeTargetCategory } from '../../../strategy-knowledge/scripts/lib/xfArticleFrontmatter.mjs'
+import { parse, serialize } from '../../../strategy-knowledge/scripts/lib/article-schema/articleFrontmatter.mjs'
+import { normalizeTargetCategory } from '../../../strategy-knowledge/scripts/lib/xf-reservoir/xfArticleFrontmatter.mjs'
 import { applyGapFindings } from './phase2Transformer.mjs'
 import { buildSummary } from './summaryBuilder.mjs'
 
