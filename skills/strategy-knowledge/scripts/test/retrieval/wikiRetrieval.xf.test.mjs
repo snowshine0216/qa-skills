@@ -1,9 +1,9 @@
-// skills/strategy-knowledge/scripts/test/wikiRetrieval.xf.test.mjs
+// skills/strategy-knowledge/scripts/test/retrieval/wikiRetrieval.xf.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { retrieve } from '../lib/wikiRetrieval.mjs'
+import { retrieve } from '../../lib/retrieval/wikiRetrieval.mjs'
 
 function makeKbRoot() {
   return mkdtempSync(join(tmpdir(), 'wiki-xf-retrieval-'))
@@ -176,7 +176,7 @@ import { resolve } from 'node:path'
 describe('wikiRetrieval — real corpus probes (spec red tests #4, #7, conflict probe)', () => {
   // The real knowledge dir at the repo root. These tests are guarded by the
   // catalog being present; the suite's existing helpers reindex if needed.
-  const repoKb = resolve(import.meta.dirname, '../../../../knowledge')
+  const repoKb = resolve(import.meta.dirname, '../../../../../knowledge')
 
   it('button probe returns xf_action_button_gated_during_initial_render_not_only_inflight (red #7, real corpus)', async () => {
     // The user-spec terms come from spec § Representative retrieval probe slugs.

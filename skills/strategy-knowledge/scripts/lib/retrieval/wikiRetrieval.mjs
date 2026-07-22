@@ -6,10 +6,10 @@
 
 import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildCatalog } from './catalog/catalogBuilder.mjs'
-import { writeCatalogAndIndex } from './catalog/catalogWriter.mjs'
+import { buildCatalog } from '../catalog/catalogBuilder.mjs'
+import { writeCatalogAndIndex } from '../catalog/catalogWriter.mjs'
 import { tokenize } from './tokenBagOverlap.mjs'
-import { filterByTokenBag, buildScoredEntries } from './xf-reservoir/xfReservoirFilter.mjs'
+import { filterByTokenBag, buildScoredEntries } from '../xf-reservoir/xfReservoirFilter.mjs'
 import { scoreEntry } from './wikiScore.mjs'
 
 /**

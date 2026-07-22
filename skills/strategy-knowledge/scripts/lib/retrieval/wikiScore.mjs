@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/lib/wikiScore.mjs
+// skills/strategy-knowledge/scripts/lib/retrieval/wikiScore.mjs
 // Pure helpers for word-boundary scoring of catalog entries against query terms.
 // Extracted from wikiRetrieval.mjs to keep that file under the 200-line soft target (AC-X-3).
 

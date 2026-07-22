@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { retrieve } from '../lib/wikiRetrieval.mjs'
+import { retrieve } from '../../lib/retrieval/wikiRetrieval.mjs'
 
 function seedArticle(dir, type, slug, status = 'reviewed') {
   const body = `---

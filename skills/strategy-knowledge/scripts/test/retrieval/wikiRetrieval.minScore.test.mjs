@@ -1,9 +1,9 @@
-// skills/strategy-knowledge/scripts/test/wikiRetrieval.minScore.test.mjs
+// skills/strategy-knowledge/scripts/test/retrieval/wikiRetrieval.minScore.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { retrieve } from '../lib/wikiRetrieval.mjs'
+import { retrieve } from '../../lib/retrieval/wikiRetrieval.mjs'
 
 function seedCatalog(knowledgeDir, entries) {
   mkdirSync(join(knowledgeDir, 'operational'), { recursive: true })

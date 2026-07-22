@@ -1,6 +1,6 @@
-// skills/strategy-knowledge/scripts/test/tokenBagOverlap.test.mjs
+// skills/strategy-knowledge/scripts/test/retrieval/tokenBagOverlap.test.mjs
 import { describe, it, expect } from 'vitest'
-import { tokenize, countOverlap } from '../lib/tokenBagOverlap.mjs'
+import { tokenize, countOverlap } from '../../lib/retrieval/tokenBagOverlap.mjs'
 
 describe('tokenBagOverlap.tokenize (AC-TB-1..3, AC-T-1)', () => {
   it('lowercases, splits on non-alphanumeric ASCII, dedupes into a Set', () => {

@@ -3,8 +3,8 @@
 // Search the knowledge base by keyword query or token-bag (ADR-0002).
 
 import { retrieve } from './wikiRetrieval.mjs'
-import { ARTICLE_TYPES, isValidArticleType } from './article-schema/articleFrontmatter.mjs'
-import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
+import { ARTICLE_TYPES, isValidArticleType } from '../article-schema/articleFrontmatter.mjs'
+import { expectValue, RequiredValueError } from '../cli-argparse/expectValue.mjs'
 
 function usage() {
   console.log('Usage: cmd-retrieve.mjs <knowledge-dir> [--query <text>] [--keywords <bag>] [options]')

@@ -2,7 +2,7 @@
 // enriched feature-context bundle. Conforms to ADR-0002 (token-bag rules).
 // No fs, no env, no time. Deterministic.
 
-import { tokenize } from '../../../../strategy-knowledge/scripts/lib/tokenBagOverlap.mjs'
+import { tokenize } from '../../../../strategy-knowledge/scripts/lib/retrieval/tokenBagOverlap.mjs'
 
 const KEYWORD_STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'when', 'then',

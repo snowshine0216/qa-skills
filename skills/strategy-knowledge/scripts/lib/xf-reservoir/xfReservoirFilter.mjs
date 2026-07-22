@@ -16,7 +16,7 @@
 //
 // No side effects, no I/O, no LLM. Per ADR-0002.
 
-import { tokenize, countOverlap } from '../tokenBagOverlap.mjs'
+import { tokenize, countOverlap } from '../retrieval/tokenBagOverlap.mjs'
 
 /**
  * Score eligible entries in three modes — query, keywords, or query+keywords.

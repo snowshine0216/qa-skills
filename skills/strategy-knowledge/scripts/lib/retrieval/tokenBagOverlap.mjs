@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/lib/tokenBagOverlap.mjs
+// skills/strategy-knowledge/scripts/lib/retrieval/tokenBagOverlap.mjs
 // Pure module: deterministic token-bag tokenization + set-intersection cardinality.
 // No imports — zero dependencies, importable in any environment.
 // Contract: per ADR-0002, retrieval uses lowercased, alphanumeric-split, distinct-set

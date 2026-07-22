@@ -59,10 +59,10 @@ case "$COMMAND" in
     node "$SCRIPT_DIR/lib/catalog/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   retrieve)
-    node "$SCRIPT_DIR/lib/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/retrieval/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   list)
-    node "$SCRIPT_DIR/lib/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/retrieval/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
     node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"

@@ -5,7 +5,7 @@
 
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
+import { expectValue, RequiredValueError } from '../cli-argparse/expectValue.mjs'
 
 function usage() {
   console.log('Usage: cmd-list.mjs <knowledge-dir> [options]')
