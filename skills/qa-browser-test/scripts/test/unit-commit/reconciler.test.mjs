@@ -1,12 +1,32 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeJson, readJson } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendObjectStartEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 import { reconcileFromDisk } from '../../lib/unit-commit/reconciler.mjs'
+import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 
-async function seedRun(runDir) {
+function readJsonRaw(path) {
+  return readFileSync(path, 'utf8')
+}
+
+const DEFAULT_MANIFEST = {
+  strategy_objects: [
+    { name: 'A', status: 'pending' },
+    { name: 'B', status: 'pending' },
+  ],
+  standalone_files: [],
+}
+
+// Task 8b: Task 8 activated the canonical objects_to_create/ directory store
+// for all new runs — seed fixtures through it (installObjectsManifest)
+// rather than writing the legacy objects_to_create.json monolith directly,
+// so this suite exercises the SAME path production runs now take. The
+// dedicated legacy-run test below (in its own describe block) seeds the
+// monolith explicitly to prove the fail-closed OBJECTS_MIGRATION_REQUIRED
+// behavior instead.
+async function seedRun(runDir, { manifest = DEFAULT_MANIFEST } = {}) {
   await writeJson(join(runDir, 'task.json'), {
     run_id: 'R',
     status: 'in_progress',
@@ -20,13 +40,7 @@ async function seedRun(runDir) {
     ],
   })
   await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
-  await writeJson(join(runDir, 'objects_to_create.json'), {
-    strategy_objects: [
-      { name: 'A', status: 'pending' },
-      { name: 'B', status: 'pending' },
-    ],
-    standalone_files: [],
-  })
+  await installObjectsManifest(runDir, manifest, { expectedFormat: 'missing' })
 }
 
 describe('reconcileFromDisk', () => {
@@ -112,7 +126,7 @@ describe('reconcileFromDisk', () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'bogus' })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
     // invalid status must not be reconciled as a success
     expect(a.status).not.toBe('created')
@@ -124,7 +138,7 @@ describe('reconcileFromDisk', () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
     expect(a.status).toBe('created')
     expect(a.created).toBe(true)
@@ -135,7 +149,7 @@ describe('reconcileFromDisk', () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'partial' })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
     expect(a.status).toBe('partial')
     expect(a.created).toBe(false)
@@ -150,7 +164,7 @@ describe('reconcileFromDisk', () => {
       errors: [{ component: 'cg_filter', code: '-2147217147', message: 'fail', screenshot: 'objects/A/screenshots/047.png', captured_at: '2026-05-04T00:00:30.000Z' }],
     })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
     expect(a.status).toBe('partial')
     expect(a.errors).toHaveLength(1)
@@ -162,7 +176,7 @@ describe('reconcileFromDisk', () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('created')
     expect(manifest.strategy_objects.find(o => o.name === 'B').status).toBe('pending')
   })
@@ -211,18 +225,17 @@ describe('reconcileFromDisk', () => {
       stage: 'object_creation', attempt: 1, object_name: 'A', timestamp: '2026-05-04T00:00:01.000Z',
     })
     await reconcileFromDisk(runDir)
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('in_progress')
   })
 
   it('marks standalone files created when their test-data target exists', async () => {
-    await seedRun(runDir)
-    await writeJson(join(runDir, 'objects_to_create.json'), {
+    await seedRun(runDir, { manifest: {
       strategy_objects: [],
       standalone_files: [
         { name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'pending' },
       ],
-    })
+    } })
     await appendObjectStartEvent(runDir, {
       stage: 'object_creation', attempt: 1, object_name: 'fixture.csv', timestamp: '2026-05-04T00:00:01.000Z',
     })
@@ -234,7 +247,7 @@ describe('reconcileFromDisk', () => {
 
     await reconcileFromDisk(runDir)
 
-    const manifest = await readJson(join(runDir, 'objects_to_create.json'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const fixture = manifest.standalone_files[0]
     expect(fixture.status).toBe('created')
     expect(fixture.created).toBe(true)
@@ -249,15 +262,70 @@ describe('reconcileFromDisk', () => {
     await writeJson(join(runDir, 'object_result_A.json'), { object_name: 'A', status: 'created' })
     await expect(reconcileFromDisk(runDir)).rejects.toThrow(/LEGACY_LAYOUT/)
   })
+
+  // Task 8b (gap-fix): the canonical objects_to_create/ directory Task 8
+  // activates for every new run must survive an object-status reconcile —
+  // the status change lands in the canonical store, no legacy monolith
+  // appears at the run root, and the run stays readable afterward (never
+  // OBJECTS_LAYOUT_AMBIGUOUS).
+  it('CANONICAL run: reconcile lands the status change in the canonical store with no legacy monolith and stays readable', async () => {
+    await seedRun(runDir) // seedRun already installs a canonical objects_to_create/ directory
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+
+    await reconcileFromDisk(runDir)
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'objects_to_create'))).toBe(true)
+    const manifest = await repoReadObjectsManifest(runDir) // throws OBJECTS_LAYOUT_AMBIGUOUS if a stray legacy file exists
+    expect(manifest.strategy_objects.find((o) => o.name === 'A').status).toBe('created')
+  })
+
+  // Task 8b (gap-fix): a run whose only objects artifact is the legacy
+  // monolith must fail closed (OBJECTS_MIGRATION_REQUIRED) rather than
+  // silently reconciling it — "Any workflow that would mutate a legacy
+  // artifact must require explicit migration" (plan-shared-context.md Global
+  // Constraints). The monolith itself must be left byte-for-byte untouched.
+  it('LEGACY run: reconcile rejects with OBJECTS_MIGRATION_REQUIRED and leaves the monolith untouched', async () => {
+    await writeJson(join(runDir, 'task.json'), {
+      run_id: 'R', status: 'in_progress',
+      stages: { object_creation: { status: 'in_progress', items_completed: 0, items_pending: ['A'], items_total: 1 }, execution: { status: 'pending' } },
+      scenarios: [],
+    })
+    await writeJson(join(runDir, 'run.json'), { run_id: 'R', started_at: '2026-05-04T00:00:00.000Z' })
+    await replaceObjectsManifest(runDir, { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] })
+    const beforeBytes = readJsonRaw(join(runDir, 'objects_to_create.json'))
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+
+    await expect(reconcileFromDisk(runDir)).rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
+
+    expect(readJsonRaw(join(runDir, 'objects_to_create.json'))).toBe(beforeBytes)
+  })
+
+  // Task 8b (gap-fix): existing skip semantics — a run with no objects
+  // artifact at all must not throw; reconcile simply has nothing to mirror
+  // status into (mirrors atomicUnitCommit.mjs's missing→skip contract).
+  it('MISSING manifest: reconcile does not throw and creates no objects artifact', async () => {
+    await writeJson(join(runDir, 'task.json'), {
+      run_id: 'R', status: 'in_progress', stages: { execution: { status: 'pending' } }, scenarios: [],
+    })
+    await writeJson(join(runDir, 'run.json'), { run_id: 'R', started_at: '2026-05-04T00:00:00.000Z' })
+
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'objects_to_create'))).toBe(false)
+  })
 })
 
-import { readFileSync } from 'node:fs'
 const MATRIX_FX = new URL('../fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+const MATRIX_CONTENT = JSON.parse(readFileSync(MATRIX_FX, 'utf8'))
 
 describe('reconcileFromDisk — matrix per-page results', () => {
   it('marks page objects created from objects/<pageId>/result.json by id', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'recon-mx-'))
-    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
     mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
     writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
@@ -266,7 +334,7 @@ describe('reconcileFromDisk — matrix per-page results', () => {
       completed_at: '2026-06-01T00:00:00Z',
     }))
     await reconcileFromDisk(runDir)
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find(o => o.id === 'S1_1')
     expect(s11.created).toBe(true)
     expect(s11.status).toBe('created')
@@ -278,7 +346,7 @@ describe('reconcileFromDisk — matrix per-page results', () => {
   // F3: partial objects must keep created:false so the page is re-dispatched on resume
   it('F3: object with status partial keeps created:false (page retried on resume)', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'recon-f3-'))
-    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
     mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
     writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
@@ -290,7 +358,7 @@ describe('reconcileFromDisk — matrix per-page results', () => {
       completed_at: '2026-06-01T00:00:00Z',
     }))
     await reconcileFromDisk(runDir)
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find(o => o.id === 'S1_1')
     // partial → created must remain false so the page is re-dispatched
     expect(s11.status).toBe('partial')
@@ -304,7 +372,7 @@ describe('reconcileFromDisk — matrix per-page results', () => {
   // F8: result.objects present-but-non-array must not throw
   it('F8: result.objects as null safely skips object reconciliation', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'recon-f8-'))
-    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
     mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
     writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
@@ -318,7 +386,7 @@ describe('reconcileFromDisk — matrix per-page results', () => {
 
   it('F8: result.objects as a string (non-array) does not throw', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'recon-f8b-'))
-    writeFileSync(join(runDir, 'objects_to_create.json'), readFileSync(MATRIX_FX))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
     mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
     writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({

@@ -3,6 +3,7 @@ import {
   readObjectsManifest as repoReadObjectsManifest,
   replaceObjectsManifest,
   updateObjectsManifest,
+  updateObjectsManifestLocked,
   qualifiedObjectKey,
   resolveQualifiedObject,
 } from './objectsRepository.mjs'
@@ -41,7 +42,39 @@ export async function readObjectsManifest(runDir) {
 // `writeObjectsManifest` for caller compatibility.
 export const writeObjectsManifest = replaceObjectsManifest
 
-export { updateObjectsManifest, qualifiedObjectKey, resolveQualifiedObject }
+export { updateObjectsManifest, updateObjectsManifestLocked, qualifiedObjectKey, resolveQualifiedObject }
+
+/**
+ * I/O: skip-on-missing wrapper shared by updateObjectStatus/updateObjectStatusLocked
+ * below — applies `transform` via `updater` (updateObjectsManifest or
+ * updateObjectsManifestLocked) and resolves to `null` (skip) when no objects
+ * artifact exists yet, mirroring readObjectsManifest's missing→null wrapping
+ * above — the "missing → skip" contract atomicUnitCommit.mjs and
+ * reconciler.mjs already depend on. Any OTHER repository error — most
+ * importantly OBJECTS_MIGRATION_REQUIRED on a legacy run — propagates to the
+ * caller unchanged; it must never be swallowed into a silent skip (fail
+ * closed per plan-shared-context.md Global Constraints).
+ */
+async function applyObjectStatusUpdate(updater, runDir, transform) {
+  try {
+    return await updater(runDir, transform)
+  } catch (error) {
+    if (error.code === 'OBJECTS_MISSING') return null
+    throw error
+  }
+}
+
+// I/O: object-status mutation for a caller that already holds the commit
+// lock (atomicUnitCommit.mjs's commitUnitLocked/commitCheckLocked).
+export function updateObjectStatusLocked(runDir, transform) {
+  return applyObjectStatusUpdate(updateObjectsManifestLocked, runDir, transform)
+}
+
+// I/O: object-status mutation for a caller that does NOT already hold the
+// commit lock — acquires it itself (reconciler.mjs's unlocked callers).
+export function updateObjectStatus(runDir, transform) {
+  return applyObjectStatusUpdate(updateObjectsManifest, runDir, transform)
+}
 
 const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])
 

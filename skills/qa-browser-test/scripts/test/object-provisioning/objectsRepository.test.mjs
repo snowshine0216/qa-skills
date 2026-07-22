@@ -14,6 +14,7 @@ import {
   readObjectsManifest,
   replaceObjectsManifest,
   updateObjectsManifest,
+  updateObjectsManifestLocked,
   installObjectsManifest,
   materializeObjectsSnapshot,
   qualifiedObjectKey,
@@ -165,6 +166,22 @@ describe('replaceObjectsManifest', () => {
 
     expect(await readObjectsManifest(runDir)).toEqual(replacement)
   })
+
+  // Task 8b (gap-fix): the object-status commit path calls the legacy writer
+  // unconditionally. Without this guard, a canonical run's first status
+  // commit would write a legacy monolith BESIDE the canonical directory —
+  // every subsequent readObjectsManifest then fail-closed forever with
+  // OBJECTS_LAYOUT_AMBIGUOUS (a permanently bricked run). Fail closed instead:
+  // never let the write happen at all.
+  it('fails closed with OBJECTS_LAYOUT_AMBIGUOUS rather than writing a legacy monolith beside an existing canonical directory', async () => {
+    const runDir = makeRunDir('objects-repo-replace-canonical-exists-')
+    await installObjectsManifest(runDir, LEGACY_FIXTURE, { expectedFormat: 'missing' })
+
+    await expect(replaceObjectsManifest(runDir, LEGACY_FIXTURE)).rejects.toMatchObject({ code: 'OBJECTS_LAYOUT_AMBIGUOUS' })
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false) // never wrote the legacy file
+    expect(await readObjectsManifest(runDir)).toEqual(LEGACY_FIXTURE) // canonical store still the sole, readable source
+  })
 })
 
 describe('updateObjectsManifest', () => {
@@ -187,6 +204,37 @@ describe('updateObjectsManifest', () => {
     const runDir = makeRunDir('objects-repo-update-missing-')
 
     await expect(updateObjectsManifest(runDir, (current) => current)).rejects.toMatchObject({ code: 'OBJECTS_MISSING' })
+  })
+})
+
+// Task 8b (gap-fix): updateObjectsManifestLocked is the SAME detect+branch
+// body as updateObjectsManifest, but assumes the caller already holds
+// withCommitLock — atomicUnitCommit.mjs's commitUnitLocked calls it from
+// inside commitUnit's own withCommitLock, where calling plain
+// updateObjectsManifest (which acquires its own, non-reentrant lock) would
+// have the caller queue behind itself and eventually LOCK_TIMEOUT.
+describe('updateObjectsManifestLocked', () => {
+  it('mutates a canonical directory when called from INSIDE an already-held withCommitLock without deadlocking', async () => {
+    const runDir = makeRunDir('objects-repo-locked-canonical-')
+    await installObjectsManifest(runDir, LEGACY_FIXTURE, { expectedFormat: 'missing' })
+
+    const result = await withCommitLock(runDir, () =>
+      updateObjectsManifestLocked(runDir, (current) => ({
+        ...current,
+        strategy_objects: current.strategy_objects.map((e) => (e.name === 'A' ? { ...e, status: 'created' } : e)),
+      })))
+
+    expect(result.strategy_objects.find((e) => e.name === 'A').status).toBe('created')
+    expect(await readObjectsManifest(runDir)).toEqual(result)
+  })
+
+  it('throws OBJECTS_MIGRATION_REQUIRED for a legacy monolith, same as updateObjectsManifest', async () => {
+    const runDir = makeRunDir('objects-repo-locked-legacy-')
+    await replaceObjectsManifest(runDir, LEGACY_FIXTURE)
+
+    await expect(withCommitLock(runDir, () => updateObjectsManifestLocked(runDir, (current) => current)))
+      .rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
+    expect(await readObjectsManifest(runDir)).toEqual(LEGACY_FIXTURE)
   })
 })
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { installObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -12,7 +13,9 @@ function run(args) {
   return spawnSync(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
 }
 
-function seedRun(runDir) {
+// Task 8b: seed through the canonical objects_to_create/ directory store
+// (Task 8 activated it for all new runs) rather than the legacy monolith.
+async function seedRun(runDir) {
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({
     run_id: 'R', status: 'in_progress',
     stages: { object_creation: { status: 'in_progress', items_total: 1, items_completed: 0, items_pending: ['QA-Foo'] } },
@@ -21,10 +24,10 @@ function seedRun(runDir) {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({
     run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00Z',
   }))
-  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+  await installObjectsManifest(runDir, {
     strategy_objects: [{ name: 'QA-Foo', status: 'pending' }],
     standalone_files: [],
-  }))
+  }, { expectedFormat: 'missing' })
 }
 
 describe('runStage reconcile CLI', () => {
@@ -32,15 +35,15 @@ describe('runStage reconcile CLI', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rec-cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('runs reconcileFromDisk, exits 0, prints summary line', () => {
-    seedRun(runDir)
+  it('runs reconcileFromDisk, exits 0, prints summary line', async () => {
+    await seedRun(runDir)
     const r = run(['reconcile', runDir])
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/reconciled/i)
   })
 
-  it('synthesizes missing object_end events from disk', () => {
-    seedRun(runDir)
+  it('synthesizes missing object_end events from disk', async () => {
+    await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
@@ -52,8 +55,8 @@ describe('runStage reconcile CLI', () => {
     expect(end.reconciled).toBe(true)
   })
 
-  it('detects pre-2026-05 layout (object_result_*.json at root) and exits 2', () => {
-    seedRun(runDir)
+  it('detects pre-2026-05 layout (object_result_*.json at root) and exits 2', async () => {
+    await seedRun(runDir)
     writeFileSync(join(runDir, 'object_result_QA-Foo.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
     const r = run(['reconcile', runDir])
@@ -63,9 +66,9 @@ describe('runStage reconcile CLI', () => {
 })
 
 describe('reconcile-on-entry (every CLI invocation)', () => {
-  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', () => {
+  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'rce-'))
-    seedRun(runDir)
+    await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))

@@ -8,14 +8,21 @@
 // on ordinary reads.
 //
 // `replaceObjectsManifest` remains the sanctioned DIRECT writer of the
-// LEGACY objects_to_create.json monolith — a raw, unconditional overwrite,
-// still used explicitly by legacy-run callers. Task 8 (Increment 2
-// activation) flips `updateObjectsManifest`'s own auto-detected legacy
-// branch from "silently read-transform-write the monolith" to
-// OBJECTS_MIGRATION_REQUIRED: reads of a legacy monolith stay allowed
-// (readObjectsManifest), only its AUTOMATIC mutation via updateObjectsManifest
-// is blocked until the run migrates to the canonical directory (Task 9's
-// migrateObjectsArtifact).
+// LEGACY objects_to_create.json monolith — a raw, unconditional overwrite
+// EXCEPT it now (Task 8b) fails closed with OBJECTS_LAYOUT_AMBIGUOUS when a
+// canonical directory already exists, rather than writing a legacy file
+// beside it. Task 8 (Increment 2 activation) flips `updateObjectsManifest`'s
+// own auto-detected legacy branch from "silently read-transform-write the
+// monolith" to OBJECTS_MIGRATION_REQUIRED: reads of a legacy monolith stay
+// allowed (readObjectsManifest), only its AUTOMATIC mutation via
+// updateObjectsManifest is blocked until the run migrates to the canonical
+// directory (Task 9's migrateObjectsArtifact).
+//
+// Task 8b adds `updateObjectsManifestLocked` — the SAME detect+branch body,
+// factored out so a caller that already holds withCommitLock (e.g.
+// atomicUnitCommit.mjs's commitUnitLocked) can mutate the objects artifact
+// without re-acquiring the (non-reentrant) lock. `updateObjectsManifest`
+// itself is now a thin `withCommitLock` wrapper around it.
 
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -98,10 +105,23 @@ export async function readObjectsManifest(runDir) {
 
 /**
  * I/O: transitional repository-owned legacy writer — the ONLY sanctioned way
- * to write objects_to_create.json during Increment 1.
+ * to write objects_to_create.json during Increment 1. Task 8b hardening:
+ * fails closed with OBJECTS_LAYOUT_AMBIGUOUS rather than writing a legacy
+ * monolith beside an already-canonical `objects_to_create/` directory — the
+ * exact ambiguous-layout state readObjectsManifest already refuses to guess
+ * at. A truly missing manifest is unaffected (still an unconditional
+ * create/overwrite); this only blocks the canonical-already-exists case.
  */
 export async function replaceObjectsManifest(runDir, aggregate) {
-  await writeJsonAtomic(join(runDir, LEGACY_FILENAME), aggregate)
+  const { legacyPath, canonicalDir, canonicalPresent } = await detectObjectsFormat(runDir)
+  if (canonicalPresent) {
+    throw objectsError(
+      'OBJECTS_LAYOUT_AMBIGUOUS',
+      `refusing to write legacy objects_to_create.json at ${runDir} — a canonical objects_to_create/ directory already exists there`,
+      { runDir, legacyPath, canonicalDir },
+    )
+  }
+  await writeJsonAtomic(legacyPath, aggregate)
   return aggregate
 }
 
@@ -131,6 +151,45 @@ async function performCanonicalUpdate(runDir, transform) {
 }
 
 /**
+ * I/O: SAME format-detection-and-branch semantics as updateObjectsManifest
+ * below (legacy → OBJECTS_MIGRATION_REQUIRED, ambiguous → OBJECTS_LAYOUT_AMBIGUOUS,
+ * canonical/missing → performCanonicalUpdate), but assumes the commit lock is
+ * ALREADY HELD by the caller — this function never calls withCommitLock
+ * itself.
+ *
+ * *** Only call this from inside a `withCommitLock(runDir, ...)` callback. ***
+ * withCommitLock is a single, NON-REENTRANT, O_EXCL file lock (commitLock.mjs)
+ * — calling plain updateObjectsManifest (which acquires its own lock) from a
+ * caller that already holds the lock would have that caller queue behind
+ * itself and eventually fail with LOCK_TIMEOUT. Task 8b introduced this
+ * variant specifically for atomicUnitCommit.mjs's commitUnitLocked/
+ * commitCheckLocked, which run their object-status mutation entirely inside
+ * commitUnit's outer withCommitLock.
+ */
+export async function updateObjectsManifestLocked(runDir, transform) {
+  const { legacyPresent, canonicalPresent, legacyPath } = await detectObjectsFormat(runDir)
+  if (legacyPresent && canonicalPresent) {
+    throw objectsError(
+      'OBJECTS_LAYOUT_AMBIGUOUS',
+      `both legacy file and canonical directory exist under ${runDir} — refusing to guess which is authoritative`,
+      { runDir },
+    )
+  }
+  if (legacyPresent) {
+    throw objectsError(
+      'OBJECTS_MIGRATION_REQUIRED',
+      `cannot mutate legacy objects_to_create.json at ${runDir} — migrate it to the canonical objects_to_create/ directory before further mutation (reads remain allowed)`,
+      { runDir, legacyPath },
+    )
+  }
+  // No legacy file: canonicalPresent OR neither. Either way,
+  // performCanonicalUpdate's own recovery step resolves it correctly —
+  // including the "canonicalPresent was false only because a crash left
+  // an orphaned rollback behind" case detectObjectsFormat alone can't see.
+  return performCanonicalUpdate(runDir, transform)
+}
+
+/**
  * I/O: read-transform-write over the repository-owned objects artifact.
  * `transform` must be pure — it receives the current aggregate and must
  * return a new value rather than mutating its argument (repo convention:
@@ -143,10 +202,10 @@ async function performCanonicalUpdate(runDir, transform) {
  * -> promote cycle (Task 7). Throws OBJECTS_MISSING/OBJECTS_LAYOUT_AMBIGUOUS
  * the same way readObjectsManifest does when there is nothing sound to update.
  *
- * The ENTIRE format-detection-and-branch decision now runs INSIDE
- * withCommitLock — never before acquiring it. Detecting outside the lock
- * (the pre-fix shape) let a concurrent caller observe another writer's
- * transient mid-promotion window (the instant between rename(active,
+ * The ENTIRE format-detection-and-branch decision (updateObjectsManifestLocked
+ * above) now runs INSIDE withCommitLock — never before acquiring it. Detecting
+ * outside the lock (the pre-fix shape) let a concurrent caller observe another
+ * writer's transient mid-promotion window (the instant between rename(active,
  * rollback) and rename(staging, active), where NEITHER form is visible on
  * disk) and misroute into the unlocked legacy branch — writing a legacy
  * monolith beside what becomes a canonical directory (permanent
@@ -155,28 +214,7 @@ async function performCanonicalUpdate(runDir, transform) {
  * same lock, a concurrent caller now simply queues behind it instead.
  */
 export async function updateObjectsManifest(runDir, transform) {
-  return withCommitLock(runDir, async () => {
-    const { legacyPresent, canonicalPresent, legacyPath } = await detectObjectsFormat(runDir)
-    if (legacyPresent && canonicalPresent) {
-      throw objectsError(
-        'OBJECTS_LAYOUT_AMBIGUOUS',
-        `both legacy file and canonical directory exist under ${runDir} — refusing to guess which is authoritative`,
-        { runDir },
-      )
-    }
-    if (legacyPresent) {
-      throw objectsError(
-        'OBJECTS_MIGRATION_REQUIRED',
-        `cannot mutate legacy objects_to_create.json at ${runDir} — migrate it to the canonical objects_to_create/ directory before further mutation (reads remain allowed)`,
-        { runDir, legacyPath },
-      )
-    }
-    // No legacy file: canonicalPresent OR neither. Either way,
-    // performCanonicalUpdate's own recovery step resolves it correctly —
-    // including the "canonicalPresent was false only because a crash left
-    // an orphaned rollback behind" case detectObjectsFormat alone can't see.
-    return performCanonicalUpdate(runDir, transform)
-  })
+  return withCommitLock(runDir, () => updateObjectsManifestLocked(runDir, transform))
 }
 
 // Pure: the canonical directory always materializes every declared

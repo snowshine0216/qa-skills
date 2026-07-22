@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -35,7 +36,9 @@ function makeFakeStrategyTestCli(dir) {
   return dir  // repoRoot = dir so that resolve(dir, 'bin', 'strategy-test-run') finds the fake
 }
 
-function seed(runDir) {
+// Task 8b: seed through the canonical objects_to_create/ directory store
+// (Task 8 activated it for all new runs) rather than the legacy monolith.
+async function seed(runDir) {
   mkdirSync(join(runDir, 'st'), { recursive: true })
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({
     run_id: 'R', status: 'in_progress',
@@ -45,13 +48,13 @@ function seed(runDir) {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({
     run_id: 'R', strategy_test_run_dir: join(runDir, 'st'), started_at: '2026-05-04T00:00:00Z',
   }))
-  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+  await installObjectsManifest(runDir, {
     strategy_objects: [
       { name: 'QA-Foo', status: 'pending' },
       { name: 'QA-Bar', status: 'pending' },
     ],
     standalone_files: [],
-  }))
+  }, { expectedFormat: 'missing' })
 }
 
 function runCli(args, env) {
@@ -63,9 +66,9 @@ function runCli(args, env) {
 
 describe('runStage end-to-end (per-unit rework)', () => {
   let runDir, repoRoot
-  beforeEach(() => {
+  beforeEach(async () => {
     runDir = mkdtempSync(join(tmpdir(), 'e2e-'))
-    seed(runDir)
+    await seed(runDir)
     repoRoot = makeFakeStrategyTestCli(runDir)
   })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
@@ -84,12 +87,12 @@ describe('runStage end-to-end (per-unit rework)', () => {
     expect(rootPngs).toHaveLength(0)
   })
 
-  it('all units report status: created after the commit', () => {
+  it('all units report status: created after the commit', async () => {
     simulateObjectSubagent(runDir, 'QA-Foo')
     simulateObjectSubagent(runDir, 'QA-Bar')
     commitObject('QA-Foo')
     commitObject('QA-Bar')
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     expect(manifest.strategy_objects.map(o => o.status)).toEqual(['created', 'created'])
   })
 
@@ -116,7 +119,7 @@ describe('runStage end-to-end (per-unit rework)', () => {
     expect(usage.canonical).toBeUndefined()
   })
 
-  it('objects_to_create.json mirrors errors[] for the partial subagent', () => {
+  it('objects_to_create.json mirrors errors[] for the partial subagent', async () => {
     simulateObjectSubagent(runDir, 'QA-Foo', {
       status: 'partial',
       errors: [{ component: 'cg_filter', code: '-2147217147', message: 'boom', screenshot: 'objects/QA-Foo/screenshots/047.png', captured_at: '2026-05-04T00:00:30Z' }],
@@ -124,7 +127,7 @@ describe('runStage end-to-end (per-unit rework)', () => {
     simulateObjectSubagent(runDir, 'QA-Bar')
     commitObject('QA-Foo')
     commitObject('QA-Bar')
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const foo = manifest.strategy_objects.find(o => o.name === 'QA-Foo')
     expect(foo.status).toBe('partial')
     expect(foo.errors).toHaveLength(1)

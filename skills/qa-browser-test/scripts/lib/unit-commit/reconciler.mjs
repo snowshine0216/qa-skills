@@ -2,7 +2,7 @@ import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
-import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, summarizeStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
+import { readObjectsManifest, updateObjectStatus, updateObjectStatusLocked, updateEntryStatus, summarizeStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
@@ -65,26 +65,16 @@ function eventExists(events, kind, id) {
   return events.some(e => e.kind === kind && e.id === id)
 }
 
-export async function reconcileFromDisk(runDir, { locked = false } = {}) {
-  const legacy = await listLegacyArtefacts(runDir)
-  if (legacy.length > 0) {
-    throw new Error(
-      `LEGACY_LAYOUT: ${legacy.length} pre-2026-05 artefact(s) at run-dir root (e.g. ${legacy[0]}). ` +
-      `This run is not resumable under the per-unit rework. Re-run from --qa-plan or move the run dir aside and start fresh.`
-    )
-  }
-
-  const events = await readEvents(runDir)
-  const objectResults = await listObjectResults(runDir)
-  const scenarioResults = await listScenarioResults(runDir)
-
-  let manifest = await readObjectsManifest(runDir)
-  if (manifest && isSubObjectV1(manifest)) {
+// Pure: build the transform for a sub-object-v1 (matrix) manifest — folds
+// per-page object_creation results into per-object status updates.
+function matrixStatusTransform(objectResults) {
+  return (current) => {
+    let next = current
     for (const { name: pageId, result } of objectResults) {
       // F8: guard against result.objects being present but non-array
       for (const objResult of (Array.isArray(result.objects) ? result.objects : [])) {
         const status = isValidStatus(objResult.status) ? objResult.status : 'created'
-        manifest = updateEntryStatus(manifest, objResult.id, {
+        next = updateEntryStatus(next, objResult.id, {
           status,
           // F3: only mark created:true for status='created'; partial/failed keep created:false
           // so the page is re-dispatched on resume.
@@ -95,18 +85,49 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
         })
       }
     }
-    await writeObjectsManifest(runDir, manifest)
-    // matrix runs do not use the legacy standalone_files path; fall through to the
-    // shared events/task reconcile below using summarizeStatus (already matrix-aware).
-  } else if (manifest) {
-    const standaloneResults = await listStandaloneResults(runDir, manifest)
+    return next
+  }
+}
+
+// Pure: whether the legacy-shaped reconcile transform would touch anything
+// at all — no new object results, no new standalone results, and no
+// in-flight object_start event lacking a completion. Ties into Task 8b:
+// reconcile-on-entry (runStage.mjs) calls reconcileFromDisk unconditionally
+// on EVERY CLI invocation, for every stage, whether or not anything about
+// objects changed. Without this guard a run whose only objects artifact is
+// a legacy monolith would hit updateObjectStatus's OBJECTS_MIGRATION_REQUIRED
+// fail-closed check on EVERY invocation — even ones with nothing new to
+// reconcile — rather than only when reconcile has a genuine mutation to
+// apply. A run that DOES have something new to fold in still goes through
+// updateStatus and still fails closed on a legacy monolith, exactly as
+// required.
+function needsLegacyStatusUpdate({ objectResults, standaloneResults, events }) {
+  if (objectResults.length > 0 || standaloneResults.length > 0) return true
+  const completedObjectIds = new Set([
+    ...objectResults.map((r) => r.name),
+    ...standaloneResults.map((r) => r.name),
+  ])
+  return events.some((e) => e.kind === 'object_start' && !completedObjectIds.has(e.id))
+}
+
+// Pure: build the transform for a legacy-shaped manifest (strategy_objects +
+// standalone_files) — folds object results, standalone file presence, and
+// in-flight object_start events (no matching completion yet) into status
+// updates.
+function legacyStatusTransform({ objectResults, standaloneResults, events }) {
+  const completedObjectIds = new Set([
+    ...objectResults.map((r) => r.name),
+    ...standaloneResults.map((r) => r.name),
+  ])
+  return (current) => {
+    let next = current
     for (const { name, result } of objectResults) {
-      // D4: mirror the matrix-path fix — an invalid status must NOT be reconciled as a
-      // success. Fall back to 'partial' (a legal terminal-but-incomplete status) rather
-      // than 'created', so garbage never counts as "created cleanly".
+      // D4: an invalid status must NOT be reconciled as a success. Fall back
+      // to 'partial' (a legal terminal-but-incomplete status) rather than
+      // 'created', so garbage never counts as "created cleanly".
       const status = isValidStatus(result.status) ? result.status : 'partial'
       const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
-      manifest = updateEntryStatus(manifest, name, {
+      next = updateEntryStatus(next, name, {
         status,
         // Only status==='created' means the object is done; partial/failed/invalid keep
         // created:false so the item is re-dispatched on resume (mirrors the matrix path).
@@ -120,7 +141,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     for (const { name, target_path } of standaloneResults) {
       const startEvent = events.find(e => e.kind === 'object_start' && e.id === name)
       const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
-      manifest = updateEntryStatus(manifest, name, {
+      next = updateEntryStatus(next, name, {
         status: 'created',
         created: true,
         errors: [],
@@ -130,16 +151,53 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
         attempts: endEvent?.attempt ?? startEvent?.attempt ?? 1,
       })
     }
-    const completedObjectIds = new Set([
-      ...objectResults.map(r => r.name),
-      ...standaloneResults.map(r => r.name),
-    ])
     for (const event of events) {
       if (event.kind !== 'object_start') continue
       if (completedObjectIds.has(event.id)) continue
-      manifest = updateEntryStatus(manifest, event.id, { status: 'in_progress' })
+      next = updateEntryStatus(next, event.id, { status: 'in_progress' })
     }
-    await writeObjectsManifest(runDir, manifest)
+    return next
+  }
+}
+
+export async function reconcileFromDisk(runDir, { locked = false } = {}) {
+  const legacy = await listLegacyArtefacts(runDir)
+  if (legacy.length > 0) {
+    throw new Error(
+      `LEGACY_LAYOUT: ${legacy.length} pre-2026-05 artefact(s) at run-dir root (e.g. ${legacy[0]}). ` +
+      `This run is not resumable under the per-unit rework. Re-run from --qa-plan or move the run dir aside and start fresh.`
+    )
+  }
+
+  const events = await readEvents(runDir)
+  const objectResults = await listObjectResults(runDir)
+  const scenarioResults = await listScenarioResults(runDir)
+
+  // Task 8b: routed through updateObjectStatus(Locked) rather than the old
+  // unconditional writeObjectsManifest — `locked` selects the variant that
+  // matches whether THIS call already holds the commit lock (mirrors
+  // eventsLogger.mjs's appendEvent convention just above). The sole
+  // production caller inside the lock is atomicUnitCommit.mjs's
+  // commitUnitLocked (reconcileFromDisk(runDir, { locked: true })); every
+  // other caller (runStage.mjs, runStageSubCommands.mjs, showStatus.mjs)
+  // calls with the default locked:false and now correctly acquires the lock
+  // itself — fixing this module's pre-existing unlocked manifest write.
+  const updateStatus = locked ? updateObjectStatusLocked : updateObjectStatus
+
+  let manifest = await readObjectsManifest(runDir)
+  if (manifest && isSubObjectV1(manifest)) {
+    // Nothing to reconcile → skip the update call entirely rather than
+    // attempting (and, on a legacy monolith, failing) a no-op mutation.
+    if (objectResults.length > 0) {
+      manifest = await updateStatus(runDir, matrixStatusTransform(objectResults))
+    }
+    // matrix runs do not use the legacy standalone_files path; fall through to the
+    // shared events/task reconcile below using summarizeStatus (already matrix-aware).
+  } else if (manifest) {
+    const standaloneResults = await listStandaloneResults(runDir, manifest)
+    if (needsLegacyStatusUpdate({ objectResults, standaloneResults, events })) {
+      manifest = await updateStatus(runDir, legacyStatusTransform({ objectResults, standaloneResults, events }))
+    }
 
     for (const { name } of standaloneResults) {
       if (eventExists(events, 'object_end', name)) continue
