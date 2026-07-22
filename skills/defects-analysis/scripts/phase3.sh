@@ -49,7 +49,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
     }
 
     if [[ -f "$report_final_path" ]]; then
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
       apply_title_hint_if_needed
     fi
@@ -61,7 +61,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
       }
       echo "$child_output"
       [[ -f "$report_final_path" ]] || { echo "Missing final report for $feature_key" >&2; exit 1; }
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
     else
       effective_action='use_existing'
@@ -75,7 +75,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
       }
       echo "$child_output"
       [[ -f "$report_final_path" ]] || { echo "Missing final report for $feature_key after refresh" >&2; exit 1; }
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
     fi
 

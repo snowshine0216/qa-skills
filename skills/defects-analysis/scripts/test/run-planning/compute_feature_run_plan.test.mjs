@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { computeFeatureRunPlan } from '../lib/compute_feature_run_plan.mjs';
+import { computeFeatureRunPlan } from '../../lib/run-planning/compute_feature_run_plan.mjs';
 
 it('computeFeatureRunPlan maps canonical run states to release default actions', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-plan-'));

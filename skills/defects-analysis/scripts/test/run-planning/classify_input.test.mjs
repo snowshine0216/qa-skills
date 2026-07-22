@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 
-import { deriveRouteDecision } from '../lib/classify_input.mjs';
+import { deriveRouteDecision } from '../../lib/run-planning/classify_input.mjs';
 
 it('routes bug issue keys to issue_class', () => {
   const result = deriveRouteDecision({ rawInput: 'BCIN-5809', jiraIssueType: 'Bug' });
