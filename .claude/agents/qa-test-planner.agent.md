@@ -5,6 +5,7 @@ model: opus
 tools:
   - Read
   - Write
+  - Edit
 ---
 
 You are a QA test plan builder for browser-based test automation.
