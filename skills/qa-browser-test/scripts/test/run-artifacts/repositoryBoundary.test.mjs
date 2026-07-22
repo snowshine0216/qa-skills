@@ -38,14 +38,13 @@ const ALLOWLIST = new Set([
 ])
 
 const TRANSITIONAL_OUTPUT_ALLOWLIST = new Set([
-  'object-provisioning/depClassifierBuilder.mjs',
   'test-plan/testPlanBuilder.mjs',
 ])
 
 // Each TRANSITIONAL_OUTPUT_ALLOWLIST file is permitted path directives naming ONLY its
-// own output target (Tasks 8/13 remove these two entries) — never the other legacy name.
+// own output target (Task 8 removed the depClassifierBuilder.mjs entry — it now stages
+// to classifier-output.json, never the legacy root path; Task 13 removes this last entry).
 const TRANSITIONAL_OUTPUT_TARGET = {
-  'object-provisioning/depClassifierBuilder.mjs': 'objects_to_create.json',
   'test-plan/testPlanBuilder.mjs': 'test_progress.md',
 }
 

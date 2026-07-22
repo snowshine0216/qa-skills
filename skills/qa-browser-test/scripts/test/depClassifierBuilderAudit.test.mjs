@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildDepClassifierPrompt } from '../lib/object-provisioning/depClassifierBuilder.mjs'
+import { classifierStagingOutputPath } from '../lib/object-provisioning/classifierPromotion.mjs'
 
 const QA_PLAN = `# X-1 QA Plan
 ## scenario-01 — open dashboard (P1)
@@ -68,5 +69,14 @@ describe('buildDepClassifierPrompt — audit-and-enrich mode', () => {
     const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
     expect(prompt).toMatch(/\/Shared Reports\/X-1\//)
     expect(prompt).toMatch(/\/Personal\//)
+  })
+
+  // Task 8 (run-dir-sharding, Increment 2 activation): the classifier — in
+  // BOTH from-scratch and audit-and-enrich mode — must be told to write to
+  // the staged path, never the legacy root objects_to_create.json.
+  it('directs the agent to write to the staging path, never the legacy root path', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
+    expect(prompt).toContain(classifierStagingOutputPath('/run'))
+    expect(prompt).not.toContain('/run/objects_to_create.json')
   })
 })

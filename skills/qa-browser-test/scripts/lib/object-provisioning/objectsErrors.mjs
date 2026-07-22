@@ -46,3 +46,11 @@ export const OBJECT_IDENTITY_AMBIGUOUS = 'OBJECT_IDENTITY_AMBIGUOUS'
 
 // An identity (bare or qualified) did not resolve to any entry.
 export const OBJECT_IDENTITY_NOT_FOUND = 'OBJECT_IDENTITY_NOT_FOUND'
+
+// Task 8 (Increment 2 activation): updateObjectsManifest was asked to mutate
+// a run whose only objects artifact is the legacy objects_to_create.json
+// monolith. Reads of a legacy monolith stay allowed (readObjectsManifest);
+// only mutation is blocked — the run must first migrate to the canonical
+// objects_to_create/ directory (see run-artifacts/migrateObjectsArtifact.mjs,
+// Task 9) before updateObjectsManifest can transform it again.
+export const OBJECTS_MIGRATION_REQUIRED = 'OBJECTS_MIGRATION_REQUIRED'

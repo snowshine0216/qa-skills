@@ -1,11 +1,14 @@
 // Pure: build subagent prompt and spawn manifest for Stage 2 (dependency classification).
 //
-// The qa-dep-classifier subagent reads the QA plan and writes objects_to_create.json.
-// It does NOT halt — pipeline continues to Stage 2.5 immediately after.
+// The qa-dep-classifier subagent reads the QA plan and writes its raw output to a staging
+// file (Task 8, run-dir-sharding — see classifierPromotion.mjs's classifierStagingOutputPath);
+// it never writes the legacy root objects_to_create.json. The pipeline promotes that staged
+// output into the canonical objects_to_create/ store on resume. Stage 2 itself does NOT
+// halt — pipeline continues to Stage 2.5 immediately after.
 
-import { join } from 'node:path'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { buildInventorySeedBlock } from '../../../../../lib/inventorySeedBlock.mjs'
+import { classifierStagingOutputPath } from './classifierPromotion.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 // Shared verbatim across both prompts (from-scratch Rules + audit Constraints) so the
@@ -73,7 +76,7 @@ export function buildDepClassifierPrompt(qaPlanText, issueKey, runDir, opts = {}
     throw new Error('buildDepClassifierPrompt: opts.strategyTestRunDir is required')
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
-  const outputFile = join(runDir, 'objects_to_create.json')
+  const outputFile = classifierStagingOutputPath(runDir)
   const envSection = formatEnvPoolHint(envInfo)
   // Existing reusable objects (from strategy-object-inventory). Empty -> '' (no-op).
   const inventoryBlock = buildInventorySeedBlock(inventoryMatches)
@@ -193,7 +196,7 @@ export function buildDepClassifierManifest(runDir, prompt) {
           args: {
             label: 'dep-classifier',
             task: prompt,
-            output_file: join(runDir, 'objects_to_create.json'),
+            output_file: classifierStagingOutputPath(runDir),
             output_format: 'json',
           },
         },

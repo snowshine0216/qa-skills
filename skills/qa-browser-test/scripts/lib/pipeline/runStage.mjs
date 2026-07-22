@@ -58,6 +58,7 @@ import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
 import { incompleteObjectsAtHandoff, readObjectsManifest, writeObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
+import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
@@ -511,6 +512,18 @@ async function runDependencyClassification(state, opts) {
 
   // Resume check: if stage is in_progress and the objects manifest exists, mark completed
   if (task.stages.dependency_classification?.status === 'in_progress') {
+    // Task 8 (run-dir-sharding, Increment 2 activation): the qa-dep-classifier subagent
+    // now writes its raw output to a staging file, never to objects_to_create/ directly
+    // (see depClassifierBuilder.mjs). Promote it into the canonical store BEFORE reading —
+    // installObjectsManifest is idempotent for an identical re-promotion (e.g. a crash
+    // between a prior promotion succeeding and its staging cleanup), so a legitimate
+    // resume never needs updateObjectsManifest here; a genuinely conflicting staged
+    // aggregate throws and leaves the staging file for diagnosis, same as any other
+    // hard failure in this stage.
+    const stagingPath = classifierStagingOutputPath(opts.runDir)
+    if (existsSync(stagingPath)) {
+      await promoteClassifierOutput(opts.runDir, stagingPath)
+    }
     const output = await readObjectsManifest(opts.runDir)
     if (output) {
       // When a seed was used, verify the subagent kept every seed entry.
@@ -575,6 +588,11 @@ async function runDependencyClassification(state, opts) {
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+
+  // Task 8: create the staging directory ahead of dispatch so the prompt's "the directory
+  // already exists; do not create it" instruction (depClassifierBuilder.mjs) holds true —
+  // the classifier only ever writes its output file, never a directory.
+  await mkdir(dirname(classifierStagingOutputPath(opts.runDir)), { recursive: true })
 
   // Build and write spawn manifest
   const prompt = await buildStage2SeedAwarePrompt({

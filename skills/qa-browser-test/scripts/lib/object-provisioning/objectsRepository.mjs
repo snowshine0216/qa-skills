@@ -7,10 +7,15 @@
 // monoliths remain readable; coexisting legacy+canonical forms fail closed
 // on ordinary reads.
 //
-// `replaceObjectsManifest` remains the sanctioned writer of the LEGACY
-// objects_to_create.json monolith. Task 8 flips post-activation legacy
-// mutation to OBJECTS_MIGRATION_REQUIRED; that rejection is intentionally
-// NOT implemented yet — repository-owned legacy mutation is still allowed.
+// `replaceObjectsManifest` remains the sanctioned DIRECT writer of the
+// LEGACY objects_to_create.json monolith — a raw, unconditional overwrite,
+// still used explicitly by legacy-run callers. Task 8 (Increment 2
+// activation) flips `updateObjectsManifest`'s own auto-detected legacy
+// branch from "silently read-transform-write the monolith" to
+// OBJECTS_MIGRATION_REQUIRED: reads of a legacy monolith stay allowed
+// (readObjectsManifest), only its AUTOMATIC mutation via updateObjectsManifest
+// is blocked until the run migrates to the canonical directory (Task 9's
+// migrateObjectsArtifact).
 
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -129,11 +134,13 @@ async function performCanonicalUpdate(runDir, transform) {
  * I/O: read-transform-write over the repository-owned objects artifact.
  * `transform` must be pure — it receives the current aggregate and must
  * return a new value rather than mutating its argument (repo convention:
- * immutability). On a legacy-only run this keeps its Increment-1 (direct
- * overwrite) behavior unchanged — Task 8 flips post-activation legacy
- * mutation to OBJECTS_MIGRATION_REQUIRED. On a canonical-only OR missing run
- * it instead runs the full recover -> read -> transform -> repartition ->
- * stage -> promote cycle (Task 7). Throws OBJECTS_MISSING/OBJECTS_LAYOUT_AMBIGUOUS
+ * immutability). On a legacy-only run this throws OBJECTS_MIGRATION_REQUIRED
+ * (Task 8, Increment 2 activation) — legacy monoliths remain readable via
+ * readObjectsManifest, but updateObjectsManifest itself no longer silently
+ * auto-writes one; the run must migrate to the canonical directory first
+ * (Task 9's migrateObjectsArtifact). On a canonical-only OR missing run it
+ * instead runs the full recover -> read -> transform -> repartition -> stage
+ * -> promote cycle (Task 7). Throws OBJECTS_MISSING/OBJECTS_LAYOUT_AMBIGUOUS
  * the same way readObjectsManifest does when there is nothing sound to update.
  *
  * The ENTIRE format-detection-and-branch decision now runs INSIDE
@@ -149,7 +156,7 @@ async function performCanonicalUpdate(runDir, transform) {
  */
 export async function updateObjectsManifest(runDir, transform) {
   return withCommitLock(runDir, async () => {
-    const { legacyPresent, canonicalPresent } = await detectObjectsFormat(runDir)
+    const { legacyPresent, canonicalPresent, legacyPath } = await detectObjectsFormat(runDir)
     if (legacyPresent && canonicalPresent) {
       throw objectsError(
         'OBJECTS_LAYOUT_AMBIGUOUS',
@@ -158,10 +165,11 @@ export async function updateObjectsManifest(runDir, transform) {
       )
     }
     if (legacyPresent) {
-      const current = await readObjectsManifest(runDir)
-      const next = transform(current)
-      await replaceObjectsManifest(runDir, next)
-      return next
+      throw objectsError(
+        'OBJECTS_MIGRATION_REQUIRED',
+        `cannot mutate legacy objects_to_create.json at ${runDir} — migrate it to the canonical objects_to_create/ directory before further mutation (reads remain allowed)`,
+        { runDir, legacyPath },
+      )
     }
     // No legacy file: canonicalPresent OR neither. Either way,
     // performCanonicalUpdate's own recovery step resolves it correctly —

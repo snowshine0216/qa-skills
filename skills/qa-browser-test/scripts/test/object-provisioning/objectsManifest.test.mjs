@@ -242,16 +242,14 @@ describe('objectsManifest — repository re-exports (Increment 1 facade)', () =>
     await expect(readObjectsManifest(runDir)).rejects.toMatchObject({ code: 'OBJECTS_LAYOUT_AMBIGUOUS' })
   })
 
-  it('updateObjectsManifest re-export performs a real read-transform-write against the legacy file', async () => {
+  // Task 8 activation: the repository's updateObjectsManifest no longer
+  // auto-writes an existing legacy monolith — it requires migration first.
+  // The facade re-export must surface that same OBJECTS_MIGRATION_REQUIRED
+  // behavior unchanged, not swallow or translate it.
+  it('updateObjectsManifest re-export surfaces OBJECTS_MIGRATION_REQUIRED for an existing legacy file', async () => {
     await writeObjectsManifest(runDir, { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] })
 
-    const next = await updateObjectsManifest(runDir, (current) => ({
-      ...current,
-      strategy_objects: current.strategy_objects.map((e) => ({ ...e, status: 'created' })),
-    }))
-
-    expect(next.strategy_objects[0].status).toBe('created')
-    expect(await readObjectsManifest(runDir)).toEqual(next)
+    await expect(updateObjectsManifest(runDir, (current) => current)).rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
   })
 
   it('qualifiedObjectKey and resolveQualifiedObject re-exports work through the facade', () => {

@@ -168,33 +168,19 @@ describe('replaceObjectsManifest', () => {
 })
 
 describe('updateObjectsManifest', () => {
-  it('reads, transforms, and writes back the legacy aggregate (repository-owned legacy mutation, allowed during Increment 1)', async () => {
-    const runDir = makeRunDir('objects-repo-update-')
+  // Task 8 (Increment 2 activation): this REPLACES the Increment-1 transitional
+  // behavior asserted by Task 4 ("repository-owned legacy mutation, allowed
+  // during Increment 1") — see objectsRepository.mjs's updateObjectsManifest
+  // legacy branch and plan-shared-context.md Global Constraints: "Legacy
+  // monoliths remain readable. Any workflow that would mutate a legacy
+  // artifact must require explicit migration."
+  it('throws OBJECTS_MIGRATION_REQUIRED when asked to mutate an existing legacy monolith', async () => {
+    const runDir = makeRunDir('objects-repo-update-migration-required-')
     await replaceObjectsManifest(runDir, LEGACY_FIXTURE)
 
-    const next = await updateObjectsManifest(runDir, (current) => ({
-      ...current,
-      strategy_objects: current.strategy_objects.map((e) => (e.name === 'A' ? { ...e, status: 'created' } : e)),
-    }))
-
-    expect(next.strategy_objects[0].status).toBe('created')
-    expect(await readObjectsManifest(runDir)).toEqual(next)
-  })
-
-  it('does not mutate the aggregate handed to transform (immutability)', async () => {
-    const runDir = makeRunDir('objects-repo-update-immutable-')
-    await replaceObjectsManifest(runDir, LEGACY_FIXTURE)
-
-    let seen
-    await updateObjectsManifest(runDir, (current) => {
-      seen = current
-      return { ...current, strategy_objects: [...current.strategy_objects, { name: 'C', status: 'pending' }] }
-    })
-
-    // The value handed to transform must still reflect the pre-update shape —
-    // proving updateObjectsManifest itself never mutates it before/after the
-    // call, only the returned value changes what gets written.
-    expect(seen).toEqual(LEGACY_FIXTURE)
+    await expect(updateObjectsManifest(runDir, (current) => current)).rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
+    // Reads remain allowed and the legacy file is left completely untouched — only mutation is blocked.
+    expect(await readObjectsManifest(runDir)).toEqual(LEGACY_FIXTURE)
   })
 
   it('throws OBJECTS_MISSING when there is nothing to update', async () => {
@@ -225,6 +211,25 @@ describe('updateObjectsManifest — canonical directory (Task 7: locked read-tra
 
     expect(next.strategy_objects.find((e) => e.name === 'A').status).toBe('created')
     expect(await readObjectsManifest(runDir)).toEqual(next)
+  })
+
+  // Moved from the legacy branch (Task 8 activation removed that branch's
+  // auto-write) — same intent, now proven against the canonical directory,
+  // the only branch updateObjectsManifest still transforms in place.
+  it('does not mutate the aggregate handed to transform (immutability)', async () => {
+    const runDir = makeRunDir('objects-repo-update-canonical-immutable-')
+    await installObjectsManifest(runDir, TWO_IDENTITY_FIXTURE, { expectedFormat: 'missing' })
+
+    let seen
+    await updateObjectsManifest(runDir, (current) => {
+      seen = current
+      return { ...current, strategy_objects: [...current.strategy_objects, { name: 'C', status: 'pending' }] }
+    })
+
+    // The value handed to transform must still reflect the pre-update shape —
+    // proving updateObjectsManifest itself never mutates it before/after the
+    // call, only the returned value changes what gets written.
+    expect(seen).toEqual(TWO_IDENTITY_FIXTURE)
   })
 
   it('retains both status changes when two updates against DIFFERENT qualified identities race under the lock', async () => {
