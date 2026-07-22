@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { projectXfReservoirArticle, projectXfReservoirArticles } from '../lib/xfReservoirProjection.mjs'
+import { projectXfReservoirArticle, projectXfReservoirArticles } from '../../lib/xf-reservoir/xfReservoirProjection.mjs'
 
 const ARTICLE_FULL = {
   slug: 'xf_pattern_one',

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { buildCatalog } from './catalogBuilder.mjs'
 import { writeCatalogAndIndex } from './catalogWriter.mjs'
 import { tokenize } from './tokenBagOverlap.mjs'
-import { filterByTokenBag, buildScoredEntries } from './xfReservoirFilter.mjs'
+import { filterByTokenBag, buildScoredEntries } from './xf-reservoir/xfReservoirFilter.mjs'
 import { scoreEntry } from './wikiScore.mjs'
 
 /**

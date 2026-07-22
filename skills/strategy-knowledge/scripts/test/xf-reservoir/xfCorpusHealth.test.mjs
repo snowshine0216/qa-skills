@@ -6,10 +6,10 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parseXfArticleBody, normalizeAppliesToKeywords, normalizeTargetCategory } from '../lib/xfArticleFrontmatter.mjs'
-import { projectXfReservoirArticle } from '../lib/xfReservoirProjection.mjs'
+import { parseXfArticleBody, normalizeAppliesToKeywords, normalizeTargetCategory } from '../../lib/xf-reservoir/xfArticleFrontmatter.mjs'
+import { projectXfReservoirArticle } from '../../lib/xf-reservoir/xfReservoirProjection.mjs'
 
-const XF_DIR = resolve(import.meta.dirname, '../../../../knowledge/cross_functional')
+const XF_DIR = resolve(import.meta.dirname, '../../../../../knowledge/cross_functional')
 
 function readXfArticles() {
   return readdirSync(XF_DIR)

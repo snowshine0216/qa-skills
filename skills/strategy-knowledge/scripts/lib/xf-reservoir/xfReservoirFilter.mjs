@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/lib/xfReservoirFilter.mjs
+// skills/strategy-knowledge/scripts/lib/xf-reservoir/xfReservoirFilter.mjs
 // Pure helper: applies the deterministic token-bag filter to a list of catalog entries.
 // Extracted from wikiRetrieval.mjs to keep that file under the 200-line soft target
 // (per AC-X-3 of item 002 spec).
@@ -16,7 +16,7 @@
 //
 // No side effects, no I/O, no LLM. Per ADR-0002.
 
-import { tokenize, countOverlap } from './tokenBagOverlap.mjs'
+import { tokenize, countOverlap } from '../tokenBagOverlap.mjs'
 
 /**
  * Score eligible entries in three modes — query, keywords, or query+keywords.

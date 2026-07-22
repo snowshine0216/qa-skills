@@ -4,7 +4,7 @@
 // NEVER ad-hoc string parsing, NEVER a new YAML dependency.
 // No fs, no env, no time. Deterministic.
 
-import { parse as parseFrontmatter } from './article-schema/articleFrontmatter.mjs'
+import { parse as parseFrontmatter } from '../article-schema/articleFrontmatter.mjs'
 
 export const CANONICAL_TARGET_CATEGORIES = Object.freeze([
   'EndToEnd',

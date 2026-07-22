@@ -5,7 +5,7 @@ import {
   normalizeTargetCategory,
   CANONICAL_TARGET_CATEGORIES,
   TARGET_CATEGORY_ALIASES,
-} from '../lib/xfArticleFrontmatter.mjs'
+} from '../../lib/xf-reservoir/xfArticleFrontmatter.mjs'
 
 const BODY_CANONICAL = `---
 type: cross_functional
