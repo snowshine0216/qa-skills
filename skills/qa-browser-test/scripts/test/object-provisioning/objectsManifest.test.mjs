@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   readObjectsManifest, writeObjectsManifest,
   updateEntryStatus, summarizeStatus, isValidStatus,
   STATUSES, incompleteObjectsAtHandoff,
+  updateObjectsManifest, qualifiedObjectKey, resolveQualifiedObject,
 } from '../../lib/object-provisioning/objectsManifest.mjs'
 import { isSubObjectV1 } from '../../lib/test-plan/subObjectV1.mjs'
 
@@ -218,5 +219,44 @@ describe('incompleteObjectsAtHandoff', () => {
   it('returns an empty array for an empty manifest', () => {
     expect(incompleteObjectsAtHandoff({ strategy_objects: [], standalone_files: [] })).toEqual([])
     expect(incompleteObjectsAtHandoff({ schema_version: 'sub-object-v1', objects: [] })).toEqual([])
+  })
+})
+
+// Task 4 — objectsManifest.mjs now retains only pure transforms; I/O and
+// qualified-identity resolution live in objectsRepository.mjs and are
+// re-exported here unchanged for caller compatibility. These tests prove
+// the facade actually delegates, not just that the names exist.
+describe('objectsManifest — repository re-exports (Increment 1 facade)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'om-facade-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('readObjectsManifest still resolves to null on a missing artifact (repository-native OBJECTS_MISSING is caught, not thrown)', async () => {
+    expect(await readObjectsManifest(runDir)).toBeNull()
+  })
+
+  it('readObjectsManifest still fails closed with OBJECTS_LAYOUT_AMBIGUOUS when legacy and canonical coexist', async () => {
+    await writeObjectsManifest(runDir, { strategy_objects: [], standalone_files: [] })
+    mkdirSync(join(runDir, 'objects_to_create'))
+
+    await expect(readObjectsManifest(runDir)).rejects.toMatchObject({ code: 'OBJECTS_LAYOUT_AMBIGUOUS' })
+  })
+
+  it('updateObjectsManifest re-export performs a real read-transform-write against the legacy file', async () => {
+    await writeObjectsManifest(runDir, { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] })
+
+    const next = await updateObjectsManifest(runDir, (current) => ({
+      ...current,
+      strategy_objects: current.strategy_objects.map((e) => ({ ...e, status: 'created' })),
+    }))
+
+    expect(next.strategy_objects[0].status).toBe('created')
+    expect(await readObjectsManifest(runDir)).toEqual(next)
+  })
+
+  it('qualifiedObjectKey and resolveQualifiedObject re-exports work through the facade', () => {
+    expect(qualifiedObjectKey('strategy_objects', { name: 'A' })).toBe('strategy_objects/A')
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    expect(resolveQualifiedObject(manifest, 'A')).toMatchObject({ collection: 'strategy_objects', key: 'strategy_objects/A' })
   })
 })

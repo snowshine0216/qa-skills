@@ -1,6 +1,11 @@
-import { join } from 'node:path'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
+import {
+  readObjectsManifest as repoReadObjectsManifest,
+  replaceObjectsManifest,
+  updateObjectsManifest,
+  qualifiedObjectKey,
+  resolveQualifiedObject,
+} from './objectsRepository.mjs'
 
 export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed']
 
@@ -12,15 +17,31 @@ export function isValidStatus(status) {
   return STATUSES.includes(status)
 }
 
-const FILE = 'objects_to_create.json'
-
+/**
+ * I/O: backward-compatible read — resolves to `null` when no objects
+ * artifact exists yet, instead of the repository-native OBJECTS_MISSING
+ * throw, preserving the "missing → null" contract atomicUnitCommit.mjs and
+ * reconciler.mjs already depend on (`if (manifest) { ... }`). Every other
+ * repository-native behavior (legacy-only read, canonical-only detection
+ * stub, fail-closed OBJECTS_LAYOUT_AMBIGUOUS) passes through unchanged. See
+ * objectsRepository.mjs for the full detection/mutation semantics this
+ * module now delegates to.
+ */
 export async function readObjectsManifest(runDir) {
-  return readJson(join(runDir, FILE), null)
+  try {
+    return await repoReadObjectsManifest(runDir)
+  } catch (error) {
+    if (error.code === 'OBJECTS_MISSING') return null
+    throw error
+  }
 }
 
-export async function writeObjectsManifest(runDir, manifest) {
-  await writeJsonAtomic(join(runDir, FILE), manifest)
-}
+// Transitional alias: objectsRepository.mjs owns the legacy write under the
+// name `replaceObjectsManifest`; this module keeps exporting it as
+// `writeObjectsManifest` for caller compatibility.
+export const writeObjectsManifest = replaceObjectsManifest
+
+export { updateObjectsManifest, qualifiedObjectKey, resolveQualifiedObject }
 
 const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])
 
