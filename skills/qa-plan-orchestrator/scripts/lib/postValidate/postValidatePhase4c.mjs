@@ -18,7 +18,7 @@ import { validateDraftCoveragePreservation } from '../coveragePreservation/cover
 import { validateAuditSidecar } from '../coveragePreservation/coveragePreservationAudit.mjs'
 import { validateSpineCoverage } from '../spine/spineCoverageValidator.mjs'
 import { countSpineDimensionValues } from '../spine/coverageSpine.mjs'
-import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { buildPriorityBudgetDiagnostic, COMPRESS_GROUP_THRESHOLD } from '../promptDrafting/compressEngine.mjs'
 import { computePriorityBudget } from '../promptDrafting/priorityBudget.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'

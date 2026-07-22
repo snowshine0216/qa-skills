@@ -59,7 +59,7 @@ const VITEST_BIN = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs')
 const AFFECTED_SUITES = [
   'skills/qa-plan-orchestrator/scripts/test/capability/capabilityDiscovery.test.mjs',
   'skills/qa-browser-test/scripts/test/coverageContractRealPlanSmoke.test.mjs',
-  'skills/qa-browser-test/scripts/test/seedNormalizer.test.mjs',
+  'skills/qa-browser-test/scripts/test/object-provisioning/seedNormalizer.test.mjs',
   'skills/qa-browser-test/scripts/test/fixtureProvenance.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.runPhase.test.mjs',
   'skills/qa-plan-orchestrator/scripts/test/cliMatrix.refine.test.mjs',
