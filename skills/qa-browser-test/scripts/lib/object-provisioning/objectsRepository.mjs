@@ -1,15 +1,16 @@
-// I/O + pure identity boundary: the object repository seam (Increment 1 of
-// run-dir-sharding — runs stay legacy on disk; this module only adds the
-// repository seam plus qualified-identity resolution later increments route
-// through). Mirrors progressRepository.mjs's detection pattern — see
-// plan-shared-context.md Global Constraints: legacy monoliths remain
-// readable; coexisting legacy+canonical forms fail closed on ordinary reads.
+// I/O + pure identity boundary: the object repository seam. Increment 1 kept
+// every run legacy on disk; Task 7 (Increment 2) activates the canonical
+// object shard directory for reads AND for two new locked write paths —
+// installObjectsManifest (fresh runs) and updateObjectsManifest's canonical
+// branch (mutating an already-canonical run). Mirrors progressRepository.mjs's
+// detection pattern — see plan-shared-context.md Global Constraints: legacy
+// monoliths remain readable; coexisting legacy+canonical forms fail closed
+// on ordinary reads.
 //
-// `replaceObjectsManifest` is the ONLY sanctioned writer of
-// objects_to_create.json. Task 8 flips post-activation legacy mutation to
-// OBJECTS_MIGRATION_REQUIRED; that rejection is intentionally NOT
-// implemented yet — repository-owned legacy mutation is allowed throughout
-// Increment 1.
+// `replaceObjectsManifest` remains the sanctioned writer of the LEGACY
+// objects_to_create.json monolith. Task 8 flips post-activation legacy
+// mutation to OBJECTS_MIGRATION_REQUIRED; that rejection is intentionally
+// NOT implemented yet — repository-owned legacy mutation is still allowed.
 
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -18,6 +19,11 @@ import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { objectsError } from './objectsErrors.mjs'
+import { withCommitLock } from '../unit-commit/commitLock.mjs'
+import { writeObjectsStagingSnapshot, readObjectsDirectory } from './objectsStore.mjs'
+import { canonicalObjectsDirectory, promoteObjectsStaging, recoverObjectsState } from './objectsRecovery.mjs'
+import { partitionObjectsAggregate, assembleObjectsAggregate } from './objectsLayout.mjs'
+import { DEFAULT_OBJECTS_POLICY } from './objectsPolicy.mjs'
 
 const LEGACY_FILENAME = 'objects_to_create.json'
 const CANONICAL_DIRNAME = 'objects_to_create'
@@ -34,12 +40,29 @@ async function statOrNull(path) {
   }
 }
 
+// I/O: on-disk layout detection shared by readObjectsManifest,
+// updateObjectsManifest, and installObjectsManifest — one place decides
+// whether a run is legacy-only, canonical-only, both (ambiguous), or neither.
+async function detectObjectsFormat(runDir) {
+  const legacyPath = join(runDir, LEGACY_FILENAME)
+  const canonicalDir = join(runDir, CANONICAL_DIRNAME)
+  const [legacyStat, canonicalStat] = await Promise.all([statOrNull(legacyPath), statOrNull(canonicalDir)])
+  return {
+    legacyPath,
+    canonicalDir,
+    legacyPresent: legacyStat !== null && legacyStat.isFile(),
+    canonicalPresent: canonicalStat !== null && canonicalStat.isDirectory(),
+  }
+}
+
 /**
  * I/O: read the object repository aggregate for `runDir`, detecting on-disk
  * layout and failing closed on ambiguity. Returns the raw manifest object on
- * a legacy-only run (the same shape callers have always received), `null` on
- * a canonical-only run (detection stub — full shard/manifest assembly is
- * Task 7), and throws on the missing and ambiguous states.
+ * a legacy-only run (the same shape callers have always received) or the
+ * fully-verified, assembled aggregate on a canonical-only run (Task 7 — real
+ * shard/manifest assembly, never a silent stub or a fallback to legacy on a
+ * corrupt canonical directory), and throws on the missing and ambiguous
+ * states.
  *
  * Repository-native: throws OBJECTS_MISSING when nothing exists, so callers
  * in this module (updateObjectsManifest, materializeObjectsSnapshot) get a
@@ -49,12 +72,7 @@ async function statOrNull(path) {
  * production callers depend on.
  */
 export async function readObjectsManifest(runDir) {
-  const legacyPath = join(runDir, LEGACY_FILENAME)
-  const canonicalDir = join(runDir, CANONICAL_DIRNAME)
-
-  const [legacyStat, canonicalStat] = await Promise.all([statOrNull(legacyPath), statOrNull(canonicalDir)])
-  const legacyPresent = legacyStat !== null && legacyStat.isFile()
-  const canonicalPresent = canonicalStat !== null && canonicalStat.isDirectory()
+  const { legacyPath, canonicalDir, legacyPresent, canonicalPresent } = await detectObjectsFormat(runDir)
 
   if (legacyPresent && canonicalPresent) {
     throw objectsError(
@@ -64,7 +82,7 @@ export async function readObjectsManifest(runDir) {
     )
   }
   if (legacyPresent) return readJson(legacyPath, null)
-  if (canonicalPresent) return null // detection-only stub — Task 7 lands full shard/manifest assembly
+  if (canonicalPresent) return readObjectsDirectory(canonicalDir)
 
   throw objectsError(
     'OBJECTS_MISSING',
@@ -82,27 +100,137 @@ export async function replaceObjectsManifest(runDir, aggregate) {
   return aggregate
 }
 
+// I/O: the canonical-directory branch of updateObjectsManifest's body —
+// assumes the commit lock is ALREADY held by the caller (never acquires its
+// own; nesting two withCommitLock calls on the same runDir would deadlock).
+// Recovers first — this also heals/fails-closed an orphaned rollback left by
+// a crashed prior promotion even when `objects_to_create` itself is
+// currently absent, which is exactly the state a live concurrent promotion
+// passes through mid-swap (see updateObjectsManifest's TOCTOU note below).
+// Re-reads the CURRENT on-disk aggregate from inside the lock (never a
+// snapshot captured before acquiring it) so two concurrent updates against
+// different identities both survive rather than one clobbering the other.
+// Short-circuits a genuine no-op (byte-identical transform output) without
+// promoting at all — fewer promotions means fewer valid:valid crash windows.
+async function performCanonicalUpdate(runDir, transform) {
+  const recovery = await recoverObjectsState(runDir)
+  if (recovery.status !== 'valid') {
+    throw objectsError('OBJECTS_MISSING', `no objects_to_create artifact found under ${runDir} after recovery`, { runDir })
+  }
+  const current = await readObjectsDirectory(canonicalObjectsDirectory(runDir))
+  const next = transform(current)
+  if (canonicalLeanJson(next) === canonicalLeanJson(current)) return next
+  const staging = await writeObjectsStagingSnapshot(runDir, next)
+  await promoteObjectsStaging(runDir, staging)
+  return next
+}
+
 /**
- * I/O: read-transform-write over the repository-owned legacy artifact.
+ * I/O: read-transform-write over the repository-owned objects artifact.
  * `transform` must be pure — it receives the current aggregate and must
  * return a new value rather than mutating its argument (repo convention:
- * immutability). Throws OBJECTS_MISSING/OBJECTS_LAYOUT_AMBIGUOUS the same
- * way readObjectsManifest does when there is nothing sound to update.
+ * immutability). On a legacy-only run this keeps its Increment-1 (direct
+ * overwrite) behavior unchanged — Task 8 flips post-activation legacy
+ * mutation to OBJECTS_MIGRATION_REQUIRED. On a canonical-only OR missing run
+ * it instead runs the full recover -> read -> transform -> repartition ->
+ * stage -> promote cycle (Task 7). Throws OBJECTS_MISSING/OBJECTS_LAYOUT_AMBIGUOUS
+ * the same way readObjectsManifest does when there is nothing sound to update.
+ *
+ * The ENTIRE format-detection-and-branch decision now runs INSIDE
+ * withCommitLock — never before acquiring it. Detecting outside the lock
+ * (the pre-fix shape) let a concurrent caller observe another writer's
+ * transient mid-promotion window (the instant between rename(active,
+ * rollback) and rename(staging, active), where NEITHER form is visible on
+ * disk) and misroute into the unlocked legacy branch — writing a legacy
+ * monolith beside what becomes a canonical directory (permanent
+ * OBJECTS_LAYOUT_AMBIGUOUS) or throwing a spurious OBJECTS_MISSING. Because
+ * every promotion (here and in installObjectsManifest) already holds this
+ * same lock, a concurrent caller now simply queues behind it instead.
  */
 export async function updateObjectsManifest(runDir, transform) {
-  const current = await readObjectsManifest(runDir)
-  const next = transform(current)
-  await replaceObjectsManifest(runDir, next)
-  return next
+  return withCommitLock(runDir, async () => {
+    const { legacyPresent, canonicalPresent } = await detectObjectsFormat(runDir)
+    if (legacyPresent && canonicalPresent) {
+      throw objectsError(
+        'OBJECTS_LAYOUT_AMBIGUOUS',
+        `both legacy file and canonical directory exist under ${runDir} — refusing to guess which is authoritative`,
+        { runDir },
+      )
+    }
+    if (legacyPresent) {
+      const current = await readObjectsManifest(runDir)
+      const next = transform(current)
+      await replaceObjectsManifest(runDir, next)
+      return next
+    }
+    // No legacy file: canonicalPresent OR neither. Either way,
+    // performCanonicalUpdate's own recovery step resolves it correctly —
+    // including the "canonicalPresent was false only because a crash left
+    // an orphaned rollback behind" case detectObjectsFormat alone can't see.
+    return performCanonicalUpdate(runDir, transform)
+  })
+}
+
+// Pure: the canonical directory always materializes every declared
+// collection key of its schema (assembleObjectsAggregate fills an absent
+// key back in as `[]`), but a caller's raw input aggregate commonly omits
+// keys it has nothing to say about — real agent-produced aggregates omit
+// iteration_fixture_bindings, for instance. Round `aggregate` through the
+// same partition/assemble pipeline the store itself uses so an idempotency
+// comparison sees the SAME normal form on both sides, regardless of which
+// keys the caller happened to include.
+function normalizeObjectsAggregate(aggregate, policy = DEFAULT_OBJECTS_POLICY) {
+  return assembleObjectsAggregate(partitionObjectsAggregate(aggregate, policy))
+}
+
+/**
+ * I/O: create the canonical objects directory for a run that has no prior
+ * objects artifact (`expectedFormat: 'missing'` — the only supported value
+ * today; a future migration task adds others). Runs under the commit lock:
+ * recovers first, then compares any already-present canonical aggregate
+ * against a NORMALIZED form of `aggregate` (see normalizeObjectsAggregate)
+ * by canonical lean bytes — byte-identical input is a genuine no-op
+ * (idempotent, including across retries whose raw input omits a key the
+ * store always materializes), a different aggregate throws
+ * OBJECTS_ALREADY_EXISTS without touching the existing winner. A pre-
+ * existing legacy monolith also throws OBJECTS_ALREADY_EXISTS (nothing
+ * about "missing" holds).
+ */
+export async function installObjectsManifest(runDir, aggregate, { expectedFormat } = {}) {
+  if (expectedFormat !== 'missing') {
+    throw objectsError(
+      'OBJECTS_INSTALL_UNSUPPORTED_FORMAT',
+      `installObjectsManifest only supports expectedFormat "missing", got ${JSON.stringify(expectedFormat)}`,
+      { runDir, expectedFormat },
+    )
+  }
+  return withCommitLock(runDir, async () => {
+    const { legacyPresent } = await detectObjectsFormat(runDir)
+    const recovery = await recoverObjectsState(runDir)
+
+    if (recovery.status === 'valid') {
+      const existing = await readObjectsDirectory(canonicalObjectsDirectory(runDir))
+      const normalized = normalizeObjectsAggregate(aggregate)
+      if (canonicalLeanJson(existing) === canonicalLeanJson(normalized)) return existing
+      throw objectsError('OBJECTS_ALREADY_EXISTS', `a different canonical objects aggregate already exists under ${runDir}`, { runDir })
+    }
+    if (legacyPresent) {
+      throw objectsError('OBJECTS_ALREADY_EXISTS', `a legacy objects_to_create.json already exists under ${runDir}`, { runDir })
+    }
+
+    const staging = await writeObjectsStagingSnapshot(runDir, aggregate)
+    await promoteObjectsStaging(runDir, staging)
+    return aggregate
+  })
 }
 
 /**
  * I/O: object-specific wrapper over `materializeDerivedSnapshot` — reads the
  * current repository aggregate and snapshots its canonical lean JSON bytes
- * immutably at `derived/objects_to_create.<sha256>.json`. Throws
- * OBJECTS_SNAPSHOT_UNAVAILABLE instead of letting canonicalLeanJson/
- * sha256Bytes fail on `null` (today, only the canonical-only detection stub
- * hits this — see Task 7).
+ * immutably at `derived/objects_to_create.<sha256>.json`. The
+ * OBJECTS_SNAPSHOT_UNAVAILABLE guard below is defensive — every production
+ * read path (legacy and canonical, since Task 7) now returns a real
+ * aggregate object or throws, so `null` should never reach here.
  *
  * @returns {Promise<{ path: string, sha256: string, bytes: string }>}
  */
