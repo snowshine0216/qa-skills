@@ -115,3 +115,32 @@ export async function appendChecksActivatedEvent(runDir, { stage, attempt = 1, t
     kind: 'checks_activated', stage, attempt, id: trigger_check_id, trigger_check_id, activated_check_ids, timestamp,
   })
 }
+
+// coverage-contract v2 (Task 14 — structured per-shard/header qualitative review):
+// one review-dispatch attempt for ONE target (a progress shard id, or the literal
+// string 'header'). id keyed on targetId alone — `attempt` (part of the shared
+// idempotency key) is the caller's responsibility to count PER DIGEST (the review-
+// dispatch attempt budget resets whenever `targetSha256` changes, i.e. the reviewed
+// content changed since the last attempt), never a lifetime counter for the target.
+export async function appendReviewDispatchedEvent(runDir, { attempt = 1, targetId, targetSha256, manifestPath, timestamp }) {
+  await appendEvent(runDir, {
+    kind: 'review_dispatched', stage: 'review', attempt, id: targetId,
+    target_id: targetId, target_sha256: targetSha256, manifest_path: manifestPath, timestamp,
+  })
+}
+
+// coverage-contract v2 (Task 13's test_plan rewrite-request record, Task 14's
+// sharded review stage decides WHEN to emit one). Single source of truth for this
+// event's shape so a rewrite request built by either module round-trips onto the
+// identical persisted record — id keyed on requestId (progressPlanningStage.mjs's
+// computeRewriteRequestId), so a re-emission of the SAME logical request (by either
+// caller) is always a no-op, never a duplicate. `stage` is pinned to 'test_plan' —
+// this event describes a rewrite dispatched TO the test_plan stage, regardless of
+// which stage decided the rewrite was needed.
+export async function appendReviewRewriteRequestedEvent(runDir, { requestId, shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, timestamp }, opts = {}) {
+  await appendEvent(runDir, {
+    kind: 'review_rewrite_requested', stage: 'test_plan', attempt: 1, id: requestId,
+    request_id: requestId, shard_id: shardId, allowed_unit_ids: allowedUnitIds,
+    feedback, review_round: reviewRound, base_shard_sha256: baseShardSha256, timestamp,
+  }, opts)
+}

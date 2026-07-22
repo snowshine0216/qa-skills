@@ -51,3 +51,34 @@ quality:
 Use the manifest and any "Source Plan Declarations" ground truth only to judge these two
 qualities — never to re-derive or contest the unit/check/fixture/dependency/count facts
 themselves, which are out of scope for your review.
+
+## Structured JSON review (coverage-contract v2 sharded review)
+
+Some prompts ask you to review exactly ONE target — a single progress shard, or the
+shared header — instead of the whole test plan. You can recognize this mode: the prompt
+is titled "Structured Test-Plan Review" and includes a `target` descriptor and an
+`input_hashes` block you must echo back. For this mode:
+
+- Output ONLY the JSON object described in the prompt's "Output Format" section — no
+  Markdown wrapper, no code fence, no extra prose before or after it, and no separate
+  `review_result.md` narrative. The JSON object itself IS the complete output.
+- Copy `target` and `input_hashes` back EXACTLY as given in the prompt — never recompute,
+  reformat, reorder, or alter them. They identify exactly what you reviewed; an altered
+  copy makes your review unusable regardless of how good the scores are.
+- Score ONLY the rubric ids listed in that prompt's rubric table — never a structural-
+  completeness id (already covered by the deterministic gate, never yours to score), never
+  a rubric id from a different prompt, never an invented id.
+- `findings` is an array, one entry per criterion scored below 7 (omit passing criteria).
+  For a shard target, each finding needs `rubric_id`, `message`, `shard_id` (matching the
+  target), and `unit_ids` (which of the shard's own units the finding is about — `[]` if
+  the finding is shard-wide). For a header target, each finding needs `rubric_id`,
+  `message`, `classification` (`"source_data"` if the header's inputs — objects, env pool —
+  are what's wrong; `"builder_defect"` if the header itself misrenders correct inputs), and
+  `unit_ids: []` always (a header finding never carries a shard/unit).
+- `verdict` is `"PASS"` iff the weighted average of your scores (using the weights shown in
+  the prompt) is >= 7, else `"FAIL"` — identical rule to every other review you do.
+
+This mode is otherwise governed by the SAME judgment as the rest of this document — the
+qualitative-only awareness above still applies when a shard/header prompt includes its own
+"Manifest Slice" / "Source Plan Slice" / "Objects Slice" ground truth: judge only what the
+deterministic gate cannot, never re-contest structural facts.

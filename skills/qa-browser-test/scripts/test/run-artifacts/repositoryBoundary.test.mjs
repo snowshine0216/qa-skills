@@ -4,8 +4,8 @@
 // `objects_to_create.json`, root `review_result.md` — used as an actual path directive
 // (a direct `join()` argument, a template interpolation immediately after a path
 // separator, a bare quoted/backtick literal, or the value of a JSON manifest field).
-// A match classified as a path directive must live in one of the two allowlists
-// below (compared verbatim against the plan); every other match is a violation.
+// A match classified as a path directive must live in the allowlist below
+// (compared verbatim against the plan); every other match is a violation.
 //
 // Purely descriptive mentions — a `//`/`/** */` comment, or a human-readable label like
 // "## Test Plan (test_progress.md)" that merely names the artifact without directing a
@@ -38,6 +38,13 @@ const LEGACY_NAMES = ['test_progress.md', 'objects_to_create.json', 'review_resu
 // `legacyPlannerOutputFile(outputDir)` — the sole computation of the v1
 // planner's output path, now the ONLY place in production code besides this
 // repository module itself that constructs it.
+// review/shardedReviewStage.mjs (Task 14) is the analogous repository module for
+// review-result artifacts — it exports `legacyReviewResultFile(runDir)` (the v1
+// root review_result.md path) AND `reviewResultSummaryFile(runDir)` (v2's derived
+// reviews/test-plan/review_result.md), and is the ONLY place either literal is
+// constructed; runStage.mjs calls both instead of embedding either filename
+// itself, which is what let TRANSITIONAL_REVIEW_ALLOWLIST be removed entirely
+// (see the removal note below) rather than merely narrowed.
 const ALLOWLIST = new Set([
   'progress-tracking/progressRepository.mjs',
   'progress-tracking/progressStore.mjs',
@@ -45,6 +52,7 @@ const ALLOWLIST = new Set([
   'run-artifacts/migrateRunArtifacts.mjs',
   'run-artifacts/migrateObjectsArtifact.mjs',
   'run-artifacts/migrateProgressArtifact.mjs',
+  'review/shardedReviewStage.mjs',
 ])
 
 // Task 13 (run-dir-sharding, Increment 3) removed the LAST TRANSITIONAL_OUTPUT_ALLOWLIST
@@ -66,10 +74,19 @@ const ALLOWLIST = new Set([
 // The TRANSITIONAL_OUTPUT_ALLOWLIST/TRANSITIONAL_OUTPUT_TARGET mechanism itself is
 // deliberately removed now that it is empty, rather than left as dead scaffolding —
 // re-add it (mirroring this same shape) if a future transitional output path needs it.
-
-const TRANSITIONAL_REVIEW_ALLOWLIST = new Set([
-  'pipeline/runStage.mjs',
-])
+//
+// Task 14 (run-dir-sharding, Increment 3) removes TRANSITIONAL_REVIEW_ALLOWLIST the
+// same way: Increment 1 permitted runStage.mjs's v1 branch to touch the root
+// review_result.md literal directly (a scoped, load-bearing exception, never
+// intended to be permanent — see that increment's own comment, since removed).
+// Task 14 relocated every root review_result.md read/write in runStage.mjs behind
+// review/shardedReviewStage.mjs's exported `legacyReviewResultFile(runDir)`
+// (mirroring legacyPlannerOutputFile above), so runStage.mjs no longer embeds the
+// literal itself at all — proven directly below (independent of ALLOWLIST, which
+// runStage.mjs was never added to) by scanning it for zero occurrences of any
+// legacy name. The TRANSITIONAL_REVIEW_ALLOWLIST mechanism is therefore removed
+// entirely now that it is empty, rather than left as dead scaffolding — re-add it
+// (mirroring this same shape) if a future transitional review path needs it.
 
 // Pure: recursively list every .mjs file under `dir`, path-relative to `dir` with '/'
 // separators (stable across platforms — this repo's dev machines are POSIX, but the
@@ -122,13 +139,9 @@ function findMatches(text, name) {
   return matches
 }
 
-// Pure: classify one path-directive match for `relPath` against the three allowlists.
-function classify(relPath, name) {
-  if (ALLOWLIST.has(relPath)) return 'allowed'
-  if (TRANSITIONAL_REVIEW_ALLOWLIST.has(relPath)) {
-    return name === 'review_result.md' ? 'allowed' : 'violation'
-  }
-  return 'violation'
+// Pure: classify one path-directive match for `relPath` against the allowlist.
+function classify(relPath) {
+  return ALLOWLIST.has(relPath) ? 'allowed' : 'violation'
 }
 
 // Pure: every unclassified (violation) path-directive finding in one file's text.
@@ -137,7 +150,7 @@ function scanFileText(relPath, text) {
   for (const name of LEGACY_NAMES) {
     for (const match of findMatches(text, name)) {
       if (!match.pathDirective) continue
-      if (classify(relPath, name) === 'violation') findings.push({ file: relPath, line: match.line, name })
+      if (classify(relPath) === 'violation') findings.push({ file: relPath, line: match.line, name })
     }
   }
   return findings
@@ -193,5 +206,30 @@ describe('repository boundary — legacy artifact paths', () => {
   it('testPlanBuilder.mjs no longer contains any quoted legacy-artifact path directive of its own', () => {
     const findings = scanFileText('test-plan/testPlanBuilder.mjs', readFileSync(join(LIB_ROOT, 'test-plan/testPlanBuilder.mjs'), 'utf8'))
     expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
+  })
+
+  // Task 14: the whole point of relocating runStage.mjs's root review_result.md
+  // read/write behind shardedReviewStage.mjs's legacyReviewResultFile /
+  // reviewResultSummaryFile was to remove TRANSITIONAL_REVIEW_ALLOWLIST entirely
+  // rather than merely narrow it — proven directly here (independent of ALLOWLIST,
+  // which runStage.mjs is deliberately never added to): zero path-directive
+  // occurrences of ANY legacy name (not just review_result.md) in runStage.mjs's
+  // own source.
+  it('runStage.mjs no longer contains any quoted legacy-artifact path directive of its own (TRANSITIONAL_REVIEW_ALLOWLIST needed no successor)', () => {
+    const findings = scanFileText('pipeline/runStage.mjs', readFileSync(join(LIB_ROOT, 'pipeline/runStage.mjs'), 'utf8'))
+    expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
+  })
+
+  // Task 14: shardedReviewStage.mjs's own v2 dispatch (staged review results, the
+  // derived reviews/test-plan/review_result.md summary) never constructs a ROOT
+  // review_result.md, and never touches test_progress.md / objects_to_create.json
+  // at all — only its two exported path helpers legitimately embed the legacy
+  // `review_result.md` literal, which the main scan above already allows via
+  // ALLOWLIST.
+  it('shardedReviewStage.mjs never constructs the legacy test_progress.md / objects_to_create.json literals', () => {
+    const text = readFileSync(join(LIB_ROOT, 'review/shardedReviewStage.mjs'), 'utf8')
+    const findings = ['test_progress.md', 'objects_to_create.json']
+      .flatMap((name) => findMatches(text, name).filter((m) => m.pathDirective))
+    expect(findings, `${findings.length} unexpected legacy-path reference(s) in shardedReviewStage.mjs`).toEqual([])
   })
 })

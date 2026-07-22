@@ -31,7 +31,7 @@ import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-jso
 import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { beginStageWithEvent, finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
-import { appendEvent, appendSpawnEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendEvent, appendSpawnEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import {
   initializeProgressStore, validateCanonicalProgress, checkoutProgressShard, promoteProgressShard,
 } from '../progress-tracking/progressStore.mjs'
@@ -98,7 +98,11 @@ async function loadPlanningInputs(runDir) {
 // caller-supplied order, not alphabetical) — the brief's exact normalization
 // step, required before the requestId hash so two callers describing the
 // SAME rewrite in a different array order collide onto the same requestId.
-function sortUnitIdsInShardOrder(unitIds, shardUnitOrder) {
+// Exported (Task 14): shardedReviewStage.mjs's own rewrite-request builder
+// must produce IDENTICAL requestIds for the identical logical rewrite this
+// module later normalizes — reusing this one sort, rather than a second
+// implementation that could silently drift from it.
+export function sortUnitIdsInShardOrder(unitIds, shardUnitOrder) {
   const position = new Map(shardUnitOrder.map((id, i) => [id, i]))
   return [...unitIds].sort((a, b) => (position.get(a) ?? Infinity) - (position.get(b) ?? Infinity))
 }
@@ -140,13 +144,15 @@ function normalizeRewriteRequest(raw, structural) {
 // I/O: persist every normalized rewrite request as an append-only, idempotent
 // `review_rewrite_requested` event carrying the FULL request — independent
 // of whether it is currently acceptable (baseShardSha256 may already be
-// stale; the request is still recorded for audit/dedup).
+// stale; the request is still recorded for audit/dedup). Shape owned by
+// eventsLogger.mjs's appendReviewRewriteRequestedEvent (Task 14) — the SAME
+// helper shardedReviewStage.mjs uses when IT decides a rewrite is needed, so
+// either caller emitting first for a given requestId is a no-op for the other.
 async function persistRewriteRequestEvents(runDir, normalized) {
   for (const r of normalized) {
-    await appendEvent(runDir, {
-      kind: 'review_rewrite_requested', stage: 'test_plan', attempt: 1, id: r.requestId,
-      request_id: r.requestId, shard_id: r.shardId, allowed_unit_ids: r.allowedUnitIds,
-      feedback: r.feedback, review_round: r.reviewRound, base_shard_sha256: r.baseShardSha256,
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: r.requestId, shardId: r.shardId, allowedUnitIds: r.allowedUnitIds,
+      feedback: r.feedback, reviewRound: r.reviewRound, baseShardSha256: r.baseShardSha256,
       timestamp: nowIso(),
     })
   }

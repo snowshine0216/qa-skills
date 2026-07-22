@@ -1,5 +1,8 @@
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
+import { reviewInputFingerprint } from './shardReviewResult.mjs'
+import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
+import { isSubObjectV1, parseMatrix } from '../test-plan/subObjectV1.mjs'
 
 // Pure: render the frozen coverage_execution_manifest as ground truth for the
 // reviewer (Task 5 / ADR 0024 decision 10). Structural presence is already proven by
@@ -63,4 +66,283 @@ export function buildReviewPrompt({
     .filter(Boolean)
     .join('\n\n')
   return formatReviewPrompt(rubricObjects, testPlanText, objectsToCreate, preamble, groundTruth)
+}
+
+// ── Task 14 (Increment 3): coverage-contract v2 structured per-target review ────
+//
+// V1's buildReviewPrompt (above) reviews the WHOLE assembled test_progress.md as
+// free-form Markdown. V2 reviews exactly ONE target at a time — a single progress
+// shard, or the shared header — and requires the reviewer to return validated JSON
+// (shardReviewResult.mjs's closed union) instead. Every function below is pure: no
+// fs/path imports, only rendering + hashing of already-loaded manifest/plan/objects/
+// env data — shardedReviewStage.mjs (the I/O stage) is the only caller.
+//
+// input_hashes slice mapping (interfaces: "slices are canonical lean bytes of the
+// exact header inputs"): buildProgressHeader's own three inputs are
+// (manifest, envInfo, objects) — header_slice fields map onto them 1:1
+// (manifest_slice=manifest, source_slice=envInfo, objects_slice=objects). A LOCAL
+// (shard) review instead slices each of those three down to exactly what THIS
+// shard's units reference — the SAME slicing shardContext.mjs's planner prompt
+// uses (own units/checks, referenced source-plan scenarios, referenced
+// fixtures/bindings) — so "source_slice" for a shard genuinely means the sliced
+// SOURCE QA plan text, while for header it is the full envInfo (header renders no
+// scenario/step content at all — envInfo is its third real input).
+
+export const REVIEW_PROMPT_TOO_LARGE = 'REVIEW_PROMPT_TOO_LARGE'
+// Global constraint: "hard local/header reviewer-prompt ceiling 64 KiB UTF-8".
+export const HARD_REVIEW_PROMPT_CEILING_BYTES = 64 * 1024
+
+class ReviewPromptError extends Error {
+  constructor(code, message, context = {}) {
+    super(`${code}: ${message}`)
+    Object.assign(this, context, { name: 'ReviewPromptError', code })
+  }
+}
+
+function byteLength(text) {
+  return Buffer.byteLength(text, 'utf8')
+}
+
+// ── Local (shard) slices ─────────────────────────────────────────────────────
+
+function unitIndex(manifest) {
+  return new Map((manifest?.execution_units || []).map((u) => [u.id, u]))
+}
+
+function localManifestSlice(unitIds, manifest) {
+  const unitById = unitIndex(manifest)
+  const units = unitIds.map((id) => unitById.get(id)).filter(Boolean)
+  const checks = (manifest?.checks || []).filter((c) => unitIds.includes(c.unit_id))
+  return { units, checks }
+}
+
+function scenarioIdsForUnits(unitIds, manifest) {
+  const unitById = unitIndex(manifest)
+  return [...new Set(unitIds.map((id) => unitById.get(id)?.source_scenario_id).filter(Boolean))]
+}
+
+function localSourceSlice(unitIds, manifest, parsedPlan) {
+  const scenarioIds = scenarioIdsForUnits(unitIds, manifest)
+  const scenarioById = new Map((parsedPlan?.scenarios || []).map((s) => [s.id, s]))
+  const scenarios = scenarioIds.map((id) => scenarioById.get(id)).filter(Boolean)
+    .map((s) => ({ id: s.id, title: s.title, steps: s.steps || [] }))
+  return { scenarios }
+}
+
+function referencedFixtureNames(unitIds, checks) {
+  return [...new Set((checks || []).filter((c) => unitIds.includes(c.unit_id)).map((c) => c.fixture_name).filter(Boolean))]
+}
+
+function localObjectsSlice(unitIds, manifest, parsedPlan, objects) {
+  const fixtureNames = referencedFixtureNames(unitIds, manifest?.checks)
+  const scenarioIds = scenarioIdsForUnits(unitIds, manifest)
+  if (!objects) return { fixture_names: fixtureNames, objects: [], bindings: [] }
+  if (isSubObjectV1(objects)) {
+    const model = parseMatrix(objects)
+    const byName = new Map(Object.values(model.objectsById).map((o) => [o.name, o]))
+    const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map((o) => ({ id: o.id, name: o.name, type: o.type }))
+    return { fixture_names: fixtureNames, objects: matched, bindings: [] }
+  }
+  const byName = new Map([...(objects.strategy_objects || []), ...(objects.standalone_files || [])].map((o) => [o.name, o]))
+  const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean)
+  const scenarioSet = new Set(scenarioIds)
+  const bindings = (objects.iteration_fixture_bindings || []).filter((b) => scenarioSet.has(b.source_scenario_id))
+  return { fixture_names: fixtureNames, objects: matched, bindings }
+}
+
+// ── Rendering shared by both target kinds ───────────────────────────────────
+
+function renderRubricTable(rubrics) {
+  return rubrics.map((r) => `| ${r.id} | ${r.name} | ${r.weight}% | ${r.description} |`).join('\n')
+}
+
+function renderTargetJson(target) {
+  return JSON.stringify(target)
+}
+
+function renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample }) {
+  const scoreFieldLines = rubrics.map((r) => `    "${r.id}": <0-10>`).join(',\n')
+  return `## Output Format
+
+Return EXACTLY one JSON object — no Markdown wrapper, no code fence, no extra prose —
+matching this shape:
+
+\`\`\`json
+{
+  "target": ${renderTargetJson(target)},
+  "input_hashes": ${JSON.stringify(inputHashes, null, 2)},
+  "scores": {
+${scoreFieldLines}
+  },
+  "findings": [${findingShapeExample}],
+  "verdict": "PASS" or "FAIL"
+}
+\`\`\`
+
+Copy \`target\` and \`input_hashes\` back EXACTLY as shown above — never recompute, reformat,
+or alter them. Score every criterion above from 0 through 10. \`verdict\` must be "PASS" iff
+the weighted average of the scores above (normalized by their own weights) is >= 7, else
+"FAIL". Include one \`findings\` entry for every criterion scored below 7; omit passing
+criteria. Never invent a rubric_id outside the table above.`
+}
+
+function localFindingShapeExample(shardId) {
+  return `{ "rubric_id": "...", "message": "...", "shard_id": ${JSON.stringify(shardId)}, "unit_ids": ["..."] }`
+}
+
+const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "classification": "source_data" | "builder_defect", "unit_ids": [] }'
+
+function assertPromptWithinCeiling(prompt, targetLabel) {
+  const bytes = byteLength(prompt)
+  if (bytes > HARD_REVIEW_PROMPT_CEILING_BYTES) {
+    throw new ReviewPromptError(REVIEW_PROMPT_TOO_LARGE,
+      `review prompt for "${targetLabel}" is ${bytes} bytes — over the ${HARD_REVIEW_PROMPT_CEILING_BYTES}-byte hard reviewer-prompt ceiling`,
+      { targetLabel, bytes, ceilingBytes: HARD_REVIEW_PROMPT_CEILING_BYTES })
+  }
+}
+
+/**
+ * Pure: build the structured LOCAL (shard) review request — prompt text plus the
+ * expected `input_hashes` the reviewer must echo back. `shard` is
+ * `{ id, unitIds, text }` (the shard's own descriptor + its exact current canonical
+ * bytes). Throws `REVIEW_PROMPT_TOO_LARGE` rather than silently truncating when the
+ * rendered prompt exceeds the hard 64 KiB reviewer-prompt ceiling.
+ *
+ * @returns {{ prompt: string, inputHashes: object }}
+ */
+export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir }) {
+  const manifestSliceObj = localManifestSlice(shard.unitIds, manifest)
+  const sourceSliceObj = localSourceSlice(shard.unitIds, manifest, parsedPlan)
+  const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects)
+  const manifestSliceBytes = canonicalLeanJson(manifestSliceObj)
+  const sourceSliceBytes = canonicalLeanJson(sourceSliceObj)
+  const objectsSliceBytes = canonicalLeanJson(objectsSliceObj)
+  const rubricBytes = canonicalLeanJson(rubrics)
+
+  const inputHashes = reviewInputFingerprint({
+    targetBytes: shard.text, headerBytes: headerText,
+    manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+  })
+  const target = { kind: 'shard', shard_id: shard.id }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+
+  const prompt = `${preamble}
+# Structured Test-Plan Review — shard "${shard.id}"
+
+You are reviewing ONE shard of a larger coverage-contract v2 test plan. Structural
+completeness (every unit/check/fixture/dependency/count) has ALREADY been proven by a
+deterministic gate before you were dispatched — do not re-judge it. Judge only the
+qualitative criteria in the rubric table below.
+
+## Shard Content (the exact bytes to review)
+
+\`\`\`markdown
+${shard.text}
+\`\`\`
+
+## Shared Header (context only — not the target of this review)
+
+\`\`\`markdown
+${headerText}
+\`\`\`
+
+## Manifest Slice (Ground Truth — this shard's own units/checks)
+
+\`\`\`json
+${JSON.stringify(manifestSliceObj, null, 2)}
+\`\`\`
+
+## Source Plan Slice (Ground Truth — this shard's referenced scenarios)
+
+\`\`\`json
+${JSON.stringify(sourceSliceObj, null, 2)}
+\`\`\`
+
+## Objects Slice (Ground Truth — this shard's referenced fixtures/bindings)
+
+\`\`\`json
+${JSON.stringify(objectsSliceObj, null, 2)}
+\`\`\`
+
+## Rubrics
+
+| ID | Criterion | Weight | Description |
+| --- | --- | --- | --- |
+${renderRubricTable(rubrics)}
+
+${renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample: localFindingShapeExample(shard.id) })}
+`
+  assertPromptWithinCeiling(prompt, shard.id)
+  return { prompt, inputHashes }
+}
+
+/**
+ * Pure: build the structured HEADER review request — prompt text plus the expected
+ * `input_hashes` the reviewer must echo back. Slices map 1:1 onto
+ * buildProgressHeader's own three inputs (manifest, envInfo, objects) — this is the
+ * whole document's global context, never sliced to a shard.
+ *
+ * @returns {{ prompt: string, inputHashes: object }}
+ */
+export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir }) {
+  const manifestSliceBytes = canonicalLeanJson(manifest ?? {})
+  const sourceSliceBytes = canonicalLeanJson(envInfo ?? {})
+  const objectsSliceBytes = canonicalLeanJson(objects ?? {})
+  const rubricBytes = canonicalLeanJson(rubrics)
+
+  const inputHashes = reviewInputFingerprint({
+    targetBytes: headerText, headerBytes: headerText,
+    manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+  })
+  const target = { kind: 'header' }
+  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+
+  const prompt = `${preamble}
+# Structured Test-Plan Review — shared header
+
+You are reviewing the SHARED header of a coverage-contract v2 test plan — its
+exact-name Prerequisites summary and Environment Pool table. This header carries no
+per-unit content (units/checks/Setup steps live in progress shards, reviewed
+separately) — judge only the rubrics below, which concern header-level content.
+
+## Header Content (the exact bytes to review)
+
+\`\`\`markdown
+${headerText}
+\`\`\`
+
+## Manifest (Ground Truth — global)
+
+\`\`\`json
+${JSON.stringify(manifest ?? {}, null, 2)}
+\`\`\`
+
+## Environment (Ground Truth — global)
+
+\`\`\`json
+${JSON.stringify(envInfo ?? {}, null, 2)}
+\`\`\`
+
+## Objects To Create (Ground Truth — global)
+
+\`\`\`json
+${JSON.stringify(objects ?? {}, null, 2)}
+\`\`\`
+
+## Rubrics
+
+| ID | Criterion | Weight | Description |
+| --- | --- | --- | --- |
+${renderRubricTable(rubrics)}
+
+${renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample: HEADER_FINDING_SHAPE_EXAMPLE })}
+
+A FAILING header review classifies each finding as \`source_data\` (the header is
+rendering its inputs faithfully — the inputs themselves are wrong/incomplete) or
+\`builder_defect\` (the header itself misrenders correct inputs). A header failure never
+resets planner shards and is never retried with identical content — surface the
+classification and stop.
+`
+  assertPromptWithinCeiling(prompt, 'header')
+  return { prompt, inputHashes }
 }

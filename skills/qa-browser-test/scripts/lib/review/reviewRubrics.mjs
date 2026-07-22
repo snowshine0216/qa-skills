@@ -16,6 +16,22 @@
 // (`iteration_execution_quality`), and whether the Markdown projection faithfully
 // communicates the manifest's master/secondary distinction in human terms
 // (`mode_projection_quality`).
+//
+// Task 14 (Increment 3 — "Add structured per-shard qualitative review") adds
+// `appliesTo` to every rubric — the SAME master weight table now also backs the
+// coverage-contract v2 sharded review (shardReviewResult.mjs / shardedReviewStage.mjs),
+// which reviews `header.md` and each progress shard as SEPARATE targets. Applicability
+// is grounded in what each artifact actually contains (progressScaffold.mjs):
+//   - shards hold ALL per-unit content — Setup steps, Checks, Coverage depth, Depends
+//     on — so every rubric that requires unit/check-level judgment is 'local' only.
+//   - header.md holds ONLY the exact-name Prerequisites summary and the Environment
+//     Pool table — no units, no steps — so only the three rubrics that judge THOSE
+//     blocks are 'header' applicable. `object_inventory`/`environment_accuracy`/
+//     `env_slot_specificity` apply to BOTH: header judges its own global summary/pool
+//     table, a shard judges whether ITS Setup steps reference the same prerequisites/
+//     slots by exact name.
+// v1 (buildRubrics/scoreReview/formatReviewPrompt/parseReviewResult/buildRewriteFeedback)
+// is completely unaffected — `appliesTo` is an additive field these functions never read.
 
 const RUBRICS = [
   {
@@ -23,57 +39,82 @@ const RUBRICS = [
     name: 'Iteration execution quality',
     weight: 15,
     description: 'Each check\'s Setup steps describe a mode-appropriate action that would actually exercise its declared dimension/value member — not generic prose that could apply to any value.',
+    appliesTo: ['local'],
   },
   {
     id: 'mode_projection_quality',
     name: 'Mode projection quality',
     weight: 10,
     description: 'The Markdown projection faithfully communicates the manifest\'s master vs. secondary coverage distinction and fixture-group parity in human-readable terms (structural presence/counts are already deterministically validated — judge clarity and fidelity of the write-up, not completeness).',
+    appliesTo: ['local'],
   },
   {
     id: 'skip_justification',
     name: 'Skip justification',
     weight: 15,
     description: 'Each scenario marked as not testable has a specific, reasonable reason in its Notes or Steps',
+    appliesTo: ['local'],
   },
   {
     id: 'object_inventory',
     name: 'Object inventory',
     weight: 20,
     description: 'All prerequisites from objects_to_create.json must be listed by their exact names in the Prerequisites section. No vague "Prepare a file" steps — every reference uses the exact name (e.g., test_prompt_3col.csv, QA-AttrQual-Category-Dashboard).',
+    appliesTo: ['local', 'header'],
   },
   {
     id: 'step_specificity',
     name: 'Step specificity',
     weight: 20,
     description: 'Each step has enough detail for a browser agent to execute (selector hints, expected outcomes)',
+    appliesTo: ['local'],
   },
   {
     id: 'dependency_ordering',
     name: 'Dependency ordering',
     weight: 10,
     description: 'Scenarios that depend on prerequisites reference them correctly; no circular or missing deps',
+    appliesTo: ['local'],
   },
   {
     id: 'environment_accuracy',
     name: 'Environment accuracy',
     weight: 5,
     description: 'URLs, login flows, and navigation paths match the test environment',
+    appliesTo: ['local', 'header'],
   },
   {
     id: 'env_slot_specificity',
     name: 'Environment slot specificity',
     weight: 5,
     description: 'When an Environment Pool table is present, every step that touches a URL or a user references a specific `{role.slot.url}` / `{role.slot.user}` slot by name — never a vague phrase like "the admin console" or "the user". If no Environment Pool is configured (legacy single-env runs), score 10 (n/a).',
+    appliesTo: ['local', 'header'],
   },
 ]
 
 export function buildRubrics() {
-  return RUBRICS.map((r) => ({ ...r }))
+  return RUBRICS.map((r) => ({ ...r, appliesTo: [...r.appliesTo] }))
 }
 
-export function scoreReview(criterionScores) {
-  const rubrics = buildRubrics()
+// Task 14: the rubric subset applicable to a coverage-contract v2 LOCAL (shard)
+// review — every rubric currently applies locally (see the module comment above).
+export function localApplicableRubrics() {
+  return buildRubrics().filter((r) => r.appliesTo.includes('local'))
+}
+
+// Task 14: the rubric subset applicable to a coverage-contract v2 HEADER review —
+// only the rubrics that judge header.md's own Prerequisites summary / Environment
+// Pool table content.
+export function headerApplicableRubrics() {
+  return buildRubrics().filter((r) => r.appliesTo.includes('header'))
+}
+
+// Pure: weighted-average score (normalized by the SUPPLIED rubric list's own weight
+// sum, never a fixed 100) + PASS/FAIL verdict, plus a per-criterion breakdown.
+// `rubrics` defaults to the full v1 8-rubric table (byte-identical pre-Task-14
+// behavior for every existing caller); Task 14's computeReviewScore
+// (shardReviewResult.mjs) is the one that passes a NARROWER applicable subset.
+export function scoreReview(criterionScores, rubrics = buildRubrics()) {
   let totalWeighted = 0
   let totalWeight = 0
   const breakdown = rubrics.map((r) => {

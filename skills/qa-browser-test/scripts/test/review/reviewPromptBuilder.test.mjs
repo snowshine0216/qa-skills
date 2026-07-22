@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildReviewPrompt } from '../../lib/review/reviewPromptBuilder.mjs'
+import { buildReviewPrompt, buildLocalReviewRequest, buildHeaderReviewRequest } from '../../lib/review/reviewPromptBuilder.mjs'
+import { localApplicableRubrics, headerApplicableRubrics } from '../../lib/review/reviewRubrics.mjs'
 
 describe('buildReviewPrompt — strategy-test preamble', () => {
   it('embeds the preamble at the top of the prompt', () => {
@@ -61,5 +62,104 @@ describe('buildReviewPrompt — coverage-contract v2 ground truth', () => {
     })
     expect(out).not.toContain('Ground Truth')
     expect(out).not.toContain('Coverage Execution Manifest')
+  })
+})
+
+// ── Task 14: structured per-target (local shard / header) v2 review requests ────
+
+const MANIFEST = {
+  coverage_contract_version: 2,
+  source_scenarios: [{ id: 'scenario-01', title: 'Login flow', priority: 'P1' }],
+  execution_units: [
+    { id: 'scenario-01--Library-Dashboard--view', source_scenario_id: 'scenario-01', surface: 'Library-Dashboard', mode: 'view', kind: 'browser', coverage_depth: 'master' },
+  ],
+  checks: [
+    { check_id: 'chk-001a', unit_id: 'scenario-01--Library-Dashboard--view', dimension: 'rows', value: '86', fixture_name: 'QA-Dash' },
+  ],
+  dependencies: [],
+}
+
+const PARSED_PLAN = {
+  scenarios: [{ id: 'scenario-01', title: 'Login flow', steps: [{ action: 'Sign in', expected: 'Dashboard loads' }] }],
+}
+
+const OBJECTS = {
+  standalone_files: [],
+  strategy_objects: [{ name: 'QA-Dash', object_type: 'dashboard' }],
+}
+
+const ENV_INFO = { project: 'BCIN-TEST', envs: { library: { urls: { default: 'https://env/lib' }, users: { admin: 'ai-admin-1' } } } }
+
+const SHARD = {
+  id: 'library-01',
+  unitIds: ['scenario-01--Library-Dashboard--view'],
+  text: '<!-- unit: scenario-01--Library-Dashboard--view -->\n### unit — Login flow\n**Status:** Pending\n',
+}
+
+const HEADER_TEXT = '# Test Progress — BCIN-TEST\n<!-- coverage_contract_version: 2 -->\n'
+
+describe('buildLocalReviewRequest — coverage-contract v2 per-shard structured review', () => {
+  it('embeds the shard content, a bounded manifest/source/objects slice, the rubric table, and expected input_hashes to echo back', () => {
+    const { prompt, inputHashes } = buildLocalReviewRequest({
+      shard: SHARD, headerText: HEADER_TEXT, manifest: MANIFEST, parsedPlan: PARSED_PLAN, objects: OBJECTS,
+      rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    })
+    expect(prompt).toContain(SHARD.text)
+    expect(prompt).toContain('scenario-01--Library-Dashboard--view')
+    expect(prompt).toContain('QA-Dash')
+    expect(prompt).toContain('Login flow')
+    expect(prompt).toContain('step_specificity')
+    expect(prompt).toContain(JSON.stringify({ kind: 'shard', shard_id: 'library-01' }))
+    expect(prompt).toContain(inputHashes.target_sha256)
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+    for (const key of ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256']) {
+      expect(inputHashes[key]).toMatch(/^[0-9a-f]{64}$/)
+    }
+  })
+
+  it('is a pure function of its inputs — identical inputs produce identical inputHashes', () => {
+    const args = { shard: SHARD, headerText: HEADER_TEXT, manifest: MANIFEST, parsedPlan: PARSED_PLAN, objects: OBJECTS, rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc' }
+    const a = buildLocalReviewRequest(args)
+    const b = buildLocalReviewRequest({ ...args })
+    expect(a.inputHashes).toEqual(b.inputHashes)
+  })
+
+  it('changes target_sha256 when the shard text changes, leaving other hashes stable', () => {
+    const base = { shard: SHARD, headerText: HEADER_TEXT, manifest: MANIFEST, parsedPlan: PARSED_PLAN, objects: OBJECTS, rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc' }
+    const a = buildLocalReviewRequest(base)
+    const b = buildLocalReviewRequest({ ...base, shard: { ...SHARD, text: SHARD.text + '\nedited' } })
+    expect(b.inputHashes.target_sha256).not.toBe(a.inputHashes.target_sha256)
+    expect(b.inputHashes.manifest_slice_sha256).toBe(a.inputHashes.manifest_slice_sha256)
+  })
+
+  it('never embeds an unrelated shard\'s units (bounded slice)', () => {
+    const manifestWithExtra = {
+      ...MANIFEST,
+      execution_units: [...MANIFEST.execution_units, { id: 'other-unit', source_scenario_id: 'scenario-02', surface: 'Webstation-Editor', mode: 'view', kind: 'browser', coverage_depth: 'secondary' }],
+    }
+    const { prompt } = buildLocalReviewRequest({ shard: SHARD, headerText: HEADER_TEXT, manifest: manifestWithExtra, parsedPlan: PARSED_PLAN, objects: OBJECTS, rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc' })
+    expect(prompt).not.toContain('other-unit')
+  })
+})
+
+describe('buildHeaderReviewRequest — coverage-contract v2 global structured review', () => {
+  it('embeds the header content, the global manifest/env/objects context, the header-only rubric table, and target_sha256 === header_sha256', () => {
+    const { prompt, inputHashes } = buildHeaderReviewRequest({
+      headerText: HEADER_TEXT, manifest: MANIFEST, envInfo: ENV_INFO, objects: OBJECTS,
+      rubrics: headerApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    })
+    expect(prompt).toContain(HEADER_TEXT)
+    expect(prompt).toContain('object_inventory')
+    expect(prompt).not.toContain('step_specificity') // not a header-applicable rubric
+    expect(prompt).toContain(JSON.stringify({ kind: 'header' }))
+    expect(inputHashes.target_sha256).toBe(inputHashes.header_sha256)
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+  })
+
+  it('is a pure function of its inputs', () => {
+    const args = { headerText: HEADER_TEXT, manifest: MANIFEST, envInfo: ENV_INFO, objects: OBJECTS, rubrics: headerApplicableRubrics(), strategyTestRunDir: '/runs/abc' }
+    const a = buildHeaderReviewRequest(args)
+    const b = buildHeaderReviewRequest({ ...args })
+    expect(a.inputHashes).toEqual(b.inputHashes)
   })
 })

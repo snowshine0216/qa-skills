@@ -30,6 +30,7 @@ import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '
 import { runProgressPlanningStage } from './progressPlanningStage.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
 import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
+import { runShardedReviewStage, legacyReviewResultFile, reviewResultSummaryFile } from '../review/shardedReviewStage.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
@@ -185,14 +186,24 @@ async function resolveProgressPath(runDir) {
   }
 }
 
-// I/O: materialize the current legacy review_result.md as an immutable content-
-// addressed snapshot. runStage.mjs is the only module permitted to touch the root
-// review_result.md directly during Increment 1 (TRANSITIONAL_REVIEW_ALLOWLIST) —
-// Increment 3 will materialize the derived sharded review summary through this same
-// helper once Task 14 activates structured review JSON. Throws when no
-// review_result.md exists yet (a run that has never completed the review stage).
+// I/O: materialize the current review_result.md — v1's root legacy artifact, or
+// (Task 14) v2's derived reviews/test-plan/review_result.md — as an immutable
+// content-addressed snapshot. Neither literal filename is embedded here anymore:
+// both paths are resolved through shardedReviewStage.mjs (legacyReviewResultFile /
+// reviewResultSummaryFile), the module that now owns both review-result artifact
+// names (repositoryBoundary.test.mjs's ALLOWLIST). Mirrors runReview's own
+// format check — a v2 manifest with a still-legacy-monolith progress store (the
+// transitional shape) uses the ROOT artifact, exactly like runReview's v1 branch
+// does for it. Throws when no review_result.md exists yet for the run's format (a
+// run that has never completed the review stage) — the call site is best-effort
+// (`.catch(() => null)`).
 async function materializeReviewResultSnapshot(runDir) {
-  const bytes = await readFile(join(runDir, 'review_result.md'), 'utf8')
+  const progress = await readProgress(runDir).catch((err) => {
+    if (err.code === 'PROGRESS_MISSING') return null
+    throw err
+  })
+  const path = progress?.format === 'sharded' ? reviewResultSummaryFile(runDir) : legacyReviewResultFile(runDir)
+  const bytes = await readFile(path, 'utf8')
   return materializeDerivedSnapshot({ runDir, stem: 'review_result', extension: 'md', bytes })
 }
 
@@ -923,6 +934,33 @@ async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, uni
   await emitExpansionForTerminalFailures(runDir, manifest, unitId, journal)
 }
 
+// Task 14 (Increment 3 — "Add structured per-shard qualitative review"): the
+// side-channel through which the review stage's structured rewriteRequests reach
+// the NEXT test_plan wave. runProgressPlanningStage's own contract is that
+// rewriteRequests are always CALLER-supplied ("this stage never reads them off
+// disk") — this reconstructs that caller-supplied list from the events log
+// (`review_rewrite_requested`, appended by shardedReviewStage.mjs the moment a
+// shard FAILs review) instead of a second, redundant persisted side file — the
+// event log is already the durable, single source of truth for every rewrite
+// request ever issued. Every event is included, not just ones with no matching
+// `planner_rewrite_dispatched` yet: runProgressPlanningStage's own attempt
+// counting (keyed per requestId) needs to see the SAME still-active request on
+// every call to dispatch attempt 2, 3, ... — excluding an already-dispatched-once
+// request here would silently stop it from ever being retried. Staleness
+// (`baseShardSha256` no longer matching current canonical bytes, e.g. because the
+// shard was already promoted) is independently re-checked by
+// runProgressPlanningStage's own `activeRewritesByShardId` on every call, so
+// returning the full history here is always safe.
+async function loadPendingRewriteRequests(runDir) {
+  const events = await readEvents(runDir)
+  return events
+    .filter((e) => e.kind === 'review_rewrite_requested')
+    .map((e) => ({
+      requestId: e.request_id, shardId: e.shard_id, allowedUnitIds: e.allowed_unit_ids,
+      feedback: e.feedback, reviewRound: e.review_round, baseShardSha256: e.base_shard_sha256,
+    }))
+}
+
 async function runTestPlan(state, opts) {
   const { task, run } = state
   // v2 detection reuses the SAME signal the coverage-contract gate/carry-forward
@@ -937,11 +975,13 @@ async function runTestPlan(state, opts) {
   // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/
   // completion state machine for a per-shard planner wave lives in
   // progressPlanningStage.mjs — this is a narrow call, not a second copy of
-  // it here. `rewriteRequests` is empty until a later task wires the review
-  // loop's structured feedback into this call. V1 (coverageManifest === null)
-  // falls through untouched to the pre-existing monolithic builder path below.
+  // it here. `rewriteRequests` (Task 14) is reconstructed straight from the
+  // events log (loadPendingRewriteRequests) — empty for a fresh run that has
+  // never failed review. V1 (coverageManifest === null) falls through
+  // untouched to the pre-existing monolithic builder path below.
   if (coverageManifest) {
-    return runProgressPlanningStage(state, opts, { rewriteRequests: [] })
+    const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
+    return runProgressPlanningStage(state, opts, { rewriteRequests })
   }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -1162,6 +1202,52 @@ async function handleReviewExhausted(state, opts, { reviewText, reviewResult, ma
     : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
 }
 
+// Coverage-contract v2 review dispatch (Task 14, Increment 3 — "Add structured
+// per-shard qualitative review"): translates runShardedReviewStage's decision
+// into the SAME task/run bookkeeping shape every other stage handler owns —
+// shardedReviewStage.mjs itself never touches task.stages or resetStage, mirroring
+// the split established between runProgressPlanningStage (the state machine) and
+// runTestPlan (the caller that owns stage completion).
+//   - 'passed'          -> finishStageWithEvent (review stage completes).
+//   - 'rewrite_required' -> reset test_plan + review to pending (mirrors the v1
+//                           FAIL branch below). No separate persistence needed —
+//                           runShardedReviewStage already appended a
+//                           `review_rewrite_requested` event for every entry in
+//                           result.rewriteRequests before returning; the NEXT
+//                           test_plan wave reconstructs them straight from that
+//                           event log (loadPendingRewriteRequests, above).
+//   - 'blocked'         -> a non-waivable stop. Never resets planner shards, never
+//                           retried with identical header content. Task 15 owns any
+//                           richer gate-routing/operator-choice flow for this
+//                           outcome — Task 14 records the decision
+//                           (review_block.json) and throws.
+async function dispatchShardedReview(state, opts) {
+  const { task, run } = state
+  const result = await runShardedReviewStage(state, opts)
+
+  if (result.status === 'passed') {
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  if (result.status === 'blocked') {
+    await writeJson(join(opts.runDir, 'review_block.json'), {
+      classification: result.classification, findings: result.findings, timestamp: nowIso(),
+    })
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `header/global qualitative review blocked (classification: ${result.classification})`,
+      'Non-waivable — never retried with identical header content. Resolve the underlying source data or builder defect before re-running.'))
+    throw new Error(`review_blocked: header review failed — classification "${result.classification}". See review_block.json for findings.`)
+  }
+
+  // result.status === 'rewrite_required' — events already persisted by
+  // runShardedReviewStage; nothing left to write here.
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
 // Exported for in-process regression coverage of the review loop's failure paths
 // (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
 // runObjectCreation stage handlers above. STAGE_HANDLERS remains the production caller.
@@ -1179,13 +1265,34 @@ export async function runReview(state, opts) {
     return await handleGateViolation(state, opts, gate)
   }
 
+  // Coverage-contract v2 (Task 14, Increment 3 — "Add structured per-shard
+  // qualitative review"): the ENTIRE per-target dispatch/settle/promote state
+  // machine lives in shardedReviewStage.mjs — a narrow call, not a second copy
+  // of it here (mirrors runTestPlan's own delegation to runProgressPlanningStage).
+  // A manifest alone is not sufficient — progressRepository.mjs's own contract
+  // allows a TRANSITIONAL state where a v2 manifest exists but progress is still
+  // the legacy monolithic test_progress.md (not yet migrated to the canonical
+  // sharded store — reviewExhaustion.test.mjs's fixtures are exactly this shape).
+  // Only a genuinely canonical/sharded progress store gets the structured
+  // per-shard/header review; everything else (v1, and this transitional shape)
+  // falls through untouched to the pre-existing Markdown review loop below.
+  if (manifest) {
+    const progressForFormat = await readProgress(opts.runDir).catch((err) => {
+      if (err.code === 'PROGRESS_MISSING') return null
+      throw err
+    })
+    if (progressForFormat?.format === 'sharded') {
+      return await dispatchShardedReview(state, opts)
+    }
+  }
+
   // Read spawn events once — used for retry guard and attempt numbering below.
   const rvSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'review').length
 
   // Resume check: if stage is in_progress and review output exists, parse and decide
   if (task.stages.review.status === 'in_progress') {
-    const reviewPath = join(opts.runDir, 'review_result.md')
+    const reviewPath = legacyReviewResultFile(opts.runDir)
     const reviewExists = await fileExists(reviewPath)
     if (reviewExists) {
       const reviewText = await readFile(reviewPath, 'utf8')
@@ -1280,7 +1387,7 @@ export async function runReview(state, opts) {
         args: {
           label: 'test-plan-review',
           task: prompt,
-          output_file: join(opts.runDir, 'review_result.md'),
+          output_file: legacyReviewResultFile(opts.runDir),
           output_format: 'markdown',
         },
       },

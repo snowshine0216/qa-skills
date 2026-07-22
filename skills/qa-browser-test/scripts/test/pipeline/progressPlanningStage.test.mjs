@@ -15,7 +15,7 @@ import { loadState } from '../../lib/run-context/workflowState.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { extractUnitBlocks } from '../../lib/progress-tracking/progressFragment.mjs'
 import { validateCanonicalProgress } from '../../lib/progress-tracking/progressStore.mjs'
-import { runProgressPlanningStage, computeRewriteRequestId } from '../../lib/pipeline/progressPlanningStage.mjs'
+import { runProgressPlanningStage, computeRewriteRequestId, sortUnitIdsInShardOrder } from '../../lib/pipeline/progressPlanningStage.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLAN_MD = readFileSync(join(HERE, '..', 'fixtures', 'coverage-contract-v2', 'inline_qa_plan.md'), 'utf8')
@@ -424,6 +424,31 @@ describe('runProgressPlanningStage — rewriteRequests', () => {
     const requestId = computeRewriteRequestId({ shardId: 'library-01', allowedUnitIds: [U_LIB_1], feedback: 'stale', reviewRound: 1, baseShardSha256: 'not-the-real-hash' })
     expect(events.some((e) => e.kind === 'review_rewrite_requested' && e.request_id === requestId)).toBe(true)
     expect(events.some((e) => e.kind === 'planner_rewrite_dispatched' && e.request_id === requestId)).toBe(false)
+  })
+})
+
+// ── sortUnitIdsInShardOrder (Task 14: exported so shardedReviewStage.mjs's own
+// rewrite-request builder reuses the IDENTICAL sort, never a second implementation
+// that could silently produce a different requestId for the same logical rewrite) ──
+
+describe('sortUnitIdsInShardOrder', () => {
+  const shardOrder = ['z-unit', 'a-unit', 'm-unit']
+
+  it('sorts by the shard\'s own order, not lexicographically', () => {
+    expect(sortUnitIdsInShardOrder(['a-unit', 'm-unit', 'z-unit'], shardOrder)).toEqual(['z-unit', 'a-unit', 'm-unit'])
+  })
+
+  it('is idempotent regardless of input order', () => {
+    expect(sortUnitIdsInShardOrder(['m-unit', 'z-unit', 'a-unit'], shardOrder)).toEqual(['z-unit', 'a-unit', 'm-unit'])
+    expect(sortUnitIdsInShardOrder(['z-unit', 'a-unit', 'm-unit'], shardOrder)).toEqual(['z-unit', 'a-unit', 'm-unit'])
+  })
+
+  it('does not mutate its inputs', () => {
+    const input = ['a-unit', 'z-unit']
+    const order = [...shardOrder]
+    sortUnitIdsInShardOrder(input, order)
+    expect(input).toEqual(['a-unit', 'z-unit'])
+    expect(order).toEqual(shardOrder)
   })
 })
 
