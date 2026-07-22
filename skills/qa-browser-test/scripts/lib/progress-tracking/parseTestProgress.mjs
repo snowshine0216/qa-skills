@@ -6,6 +6,8 @@
 // don't conform to strict 4-space indentation. test_progress.md is the
 // reviewed-by-user, structured artefact — it is the contract, not the wishlist.
 
+import { summarizeProgressStatuses } from './progressStatus.mjs'
+
 const HEADER_RE = /^### (scenario-\d+) — (.+?)(?:\s*\((P[123])\))?\s*$/
 const STEP_RE = /^\s*(\d+)\.\s*\[(.)\]\s*(.+)$/
 // Stable machine anchor: <!-- sid: scenario-NNN --> placed above each header.
@@ -326,7 +328,7 @@ export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = 
   // document carries the coverage_contract_version: 2 marker (Task 4).
   if (isV2Document(text)) {
     const scenarios = parseScenariosV2(text.split('\n'), onUnknownStatus)
-    return { scenarios, status_summary: summarize(scenarios) }
+    return { scenarios, status_summary: summarizeProgressStatuses(scenarios) }
   }
 
   // v1 branch — UNCHANGED from before Task 4. Every existing test in this
@@ -392,20 +394,8 @@ export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = 
 
   return {
     scenarios,
-    status_summary: summarize(scenarios),
+    status_summary: summarizeProgressStatuses(scenarios),
   }
-}
-
-function summarize(scenarios) {
-  const out = { total: scenarios.length, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 0 }
-  for (const s of scenarios) {
-    if (s.status === 'pass') out.completed += 1
-    else if (s.status === 'fail' || s.status === 'degraded') out.failed += 1
-    else if (s.status === 'blocked') out.blocked += 1
-    else if (s.status === 'skipped' || s.status === 'reference') out.skipped += 1
-    else out.pending += 1
-  }
-  return out
 }
 
 const TERMINAL = new Set(['pass', 'fail', 'blocked', 'skipped', 'degraded'])
