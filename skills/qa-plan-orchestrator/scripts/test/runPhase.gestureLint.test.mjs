@@ -2,7 +2,7 @@ import { describe, expect, it, afterEach } from 'vitest'
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { emitGestureLintArtifact } from '../lib/runPhase.mjs'
+import { emitGestureLintArtifact } from '../lib/spawn/gestureLintArtifact.mjs'
 
 const tempDirs = []
 async function makeRunDir() {

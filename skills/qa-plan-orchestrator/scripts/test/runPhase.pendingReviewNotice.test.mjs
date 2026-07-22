@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { applyPendingReviewNoticeAtBoundary } from '../lib/runPhase.mjs'
+import { applyPendingReviewNoticeAtBoundary } from '../lib/postValidate/draftBoundaryHelpers.mjs'
 
 const FEATURE_ID = 'BCIN-8337'
 const PENDING = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }

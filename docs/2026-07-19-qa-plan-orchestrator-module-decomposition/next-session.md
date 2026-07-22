@@ -1,39 +1,61 @@
-# Next session — QPO decomposition batches 5–9 + restructure stages 2–5
+# Next session — restructure stages 2–5 (QPO decomposition is DONE)
 
 > **This is the TRACKED, authoritative handoff.** A working copy may also sit at the repo root as
 > `HANDOFF.md`, but that path is gitignored (`.gitignore:41`) and lives inside one worktree only —
 > it does not survive `git clean -fdx` or worktree removal. Trust **this file**, `git log`, and
 > `progress.md`. Above all trust the ratchet: it is executable, the prose is not.
 
-**Last updated:** 2026-07-21, after PR #385 merged.
+**Last updated:** 2026-07-22, after batches 5–9 completed on branch `claude/qpo-batches-5-9`
+(HEAD `92a224e0`, **not yet pushed/merged** at time of writing — check `git log origin/main` before
+trusting this line).
 
-## Start here
+## The decomposition is COMPLETE — read this first
 
-Everything below is on `main`. Branch from `main`; there is no outstanding PR to wait on.
+All nine batches are closed and the final whole-branch review returned READY TO MERGE (0 Critical,
+0 Important). Verified at `92a224e0`: **0 modules >200 lines, 0 functions >50 lines**, import cycles
+**empty** (from an 8-module SCC), domain→entrypoint reverse deps **0** (from 5), the ratchet baseline
+fully empty and still biting, `--close-batch batch-1..9` all exit 0, QPO suite **438 files / 4078
+tests** passing, and all five eval gates pass (capability-article exits 1 by design with
+18/18/0-regressions/6-gates-PASS). `runPhase.mjs` went 2848 → 55 lines and remains the CLI operator
+contract.
+
+**The only outstanding QPO work is documentation/deferred, all Minor and shippable** — see
+`progress.md`'s "FINAL WHOLE-BRANCH REVIEW" section and `discovered-defects.md` D5/D6/D7. D5
+(`check:fixtures` permanently red since the stage-1 restructure) is the one worth doing next inside
+QPO: regenerate `benchmarks/qa-plan-v2/.fixture-baseline.json` in its own reviewed commit, THEN wire
+`check:fixtures` into the documented gate.
+
+## Start here (restructure stages 2–5)
+
+Branch each stage from `main` (after the batches-5-9 PR merges). One skill per stage, its own branch
+and PR, never combined.
 
 ```bash
 git fetch origin && git checkout -b <your-branch> origin/main
 npm install                                   # root
 for d in qa-plan-orchestrator qa-plan-gap-miner strategy-knowledge; do (cd skills/$d && npm install); done
-node test-support/qpo-ratchet/cli.mjs --close-batch batch-5    # your first real task
 ```
 
 **A missing `npm install` reads as mass test failure, not a regression.** If hundreds of tests fail
-in a fresh worktree, check `node_modules` before believing anything is broken.
+in a fresh worktree, check `node_modules` before believing anything is broken. (Note:
+`skills/strategy-knowledge` has NO committed `package-lock.json` although its siblings do — running
+`npm install` there generates an untracked one. Worth committing that lock in a standalone chore, but
+it is unrelated to any decomposition/restructure work.)
 
 Node 22+ via nvm; vitest pinned **exact** `4.1.10` in three manifests — do not float it (issue #374).
 
 ## Where things stand
 
-| | Files | Modules >200 | Functions >50 |
-|---|---:|---:|---:|
-| Start (2026-07-21) | 125 | 36 | 63 |
-| Now | 229 | **8** | **25** |
+| | Files | Modules >200 | Functions >50 | Cycles | Reverse deps |
+|---|---:|---:|---:|---:|---:|
+| Start (2026-07-21) | 125 | 36 | 63 | 1 SCC (8 mods) | 5 |
+| Batches 5–9 done (2026-07-22) | 313 | **0** | **0** | **0** | **0** |
 
 - **Batches 1–4: closed** (`--close-batch batch-1..4` all exit 0). PR #380, v0.15.42.0.
-- **Batches 5–9: outstanding.**
-- **Restructure stage 1 (`qa-plan-orchestrator`): done.** PR #385. `scripts/lib/` is 24 domain
-  directories + 9 entrypoints; `scripts/test/` mirrors it.
+- **Batches 5–9: DONE** on `claude/qpo-batches-5-9` (HEAD `92a224e0`). Not yet pushed/merged.
+- **Restructure stage 1 (`qa-plan-orchestrator`): done.** PR #385. `scripts/lib/` is now 30 domain
+  directories + 9 entrypoints (batches 5–8 added `spawn/`, `postValidate/`, `phase0/`, `final/`,
+  `cli/`, `refine/` and more); `scripts/test/` mirrors it. See `docs/.../final-module-map.md`.
 - **Restructure stages 2–5: outstanding** — `qa-browser-test` (76 lib / 146 test),
   `strategy-knowledge` (34/49), `defects-analysis` (32 test), `qa-summary` (29 lib). One skill per
   stage, its own branch and PR, never combined.

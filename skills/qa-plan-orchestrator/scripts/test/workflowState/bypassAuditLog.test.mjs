@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { defaultRun, appendBypassAuditLog } from '../../lib/workflowState/workflowState.mjs'
+import { defaultRun, appendBypassAuditLog } from '../../lib/workflowState/workflowStateDefaults.mjs'
 
 describe('Bypass Audit Log', () => {
   it('should initialize bypass_audit_log as empty array', () => {

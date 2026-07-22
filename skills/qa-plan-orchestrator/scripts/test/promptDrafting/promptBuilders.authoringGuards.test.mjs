@@ -2,7 +2,7 @@ import { mkdtemp, writeFile, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { buildSinglePhaseAgent } from '../../lib/promptDrafting/promptBuilders.mjs'
+import { buildSinglePhaseAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
 
 const F = 'BCIN-8324'
 const tempDirs = []

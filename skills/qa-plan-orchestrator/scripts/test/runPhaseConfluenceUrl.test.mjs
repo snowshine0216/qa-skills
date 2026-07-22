@@ -18,8 +18,10 @@ import { describe, expect, it } from 'vitest'
 //   seed_confluence_url set → 'confluence' added to requested_source_families
 //   seed_figma_url set     → 'figma'      added to requested_source_families
 
-import { applySeedConfluenceUrl } from '../lib/runPhase.mjs'
-import { applyFigmaUrlSeed, applyRequestModel, normalizeRequestedSourceFamilies } from '../lib/workflowState/workflowState.mjs'
+import { applySeedConfluenceUrl } from '../lib/phase0/confluenceUrlSeed.mjs'
+import { applyFigmaUrlSeed } from '../lib/workflowState/workflowStateDefaults.mjs'
+import { applyRequestModel } from '../lib/workflowState/requestModel.mjs'
+import { normalizeRequestedSourceFamilies } from '../lib/workflowState/runtimeInputNormalization.mjs'
 
 function makeTask(overrides = {}) {
   return {

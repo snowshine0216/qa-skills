@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildPhase1Agents, buildFigmaRecapturePrompt, buildPhase1Request } from '../../lib/promptDrafting/promptBuilders.mjs'
+import { buildPhase1Agents, buildFigmaRecapturePrompt, buildPhase1Request } from '../../lib/promptDrafting/phase1RequestBuilders.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from '../../lib/uxEvidence/uxEvidenceSentinel.mjs'
 
 const LIB = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib')
@@ -40,7 +40,10 @@ describe('DEFERRED EVIDENCE sentinel (AC-11)', () => {
 
   it('the raw literal is defined once — every other module uses the identifier (no second literal)', () => {
     const sentinelSrc = readFileSync(join(LIB, 'uxEvidence', 'uxEvidenceSentinel.mjs'), 'utf8')
-    const promptSrc = readFileSync(join(LIB, 'promptDrafting', 'promptBuilders.mjs'), 'utf8')
+    // Batch-5: the figma-provisional branch that consumes DEFERRED_EVIDENCE_SENTINEL moved
+    // from promptDrafting/promptBuilders.mjs into promptDrafting/phase1ArtifactRequirements.mjs
+    // (its new physical home) -- this assertion follows it there.
+    const promptSrc = readFileSync(join(LIB, 'promptDrafting', 'phase1ArtifactRequirements.mjs'), 'utf8')
     expect((sentinelSrc.match(/'DEFERRED EVIDENCE'/g) || []).length).toBe(1)
     expect(promptSrc).toContain('DEFERRED_EVIDENCE_SENTINEL')
     expect(promptSrc).not.toContain("'DEFERRED EVIDENCE'")

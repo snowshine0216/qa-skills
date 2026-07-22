@@ -1,5 +1,14 @@
 <!-- New session: "continue from HANDOFF.md". -->
 
+> **SUPERSEDED (batch 9, 2026-07-22).** This was the stage-1 PROPOSAL, written before any file
+> moved. Batches 1–9 are now complete and the actual layout diverges from this proposal in a few
+> places (`phaseDrivers/` was proposed but deliberately never created; six domains not listed here —
+> `cli/`, `draftPaths/`, `phase0/`, `postValidate/`, `refine/`, `spawn/` — emerged during batches
+> 6–8). For the current, accurate module map, domain list, and file counts, see
+> **`final-module-map.md`** in this same directory. This document is retained for its research
+> method and per-domain "Belongs / Does not belong" rationale (section 1), which is still a good
+> read even though its mapping table (section 2) and totals are now stale.
+
 # qa-plan-orchestrator `scripts/lib/` + `scripts/test/` directory map — PROPOSAL
 
 **Status: proposal only, nothing moved.** This document is the mapping specification for the
