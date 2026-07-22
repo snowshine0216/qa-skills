@@ -18,7 +18,7 @@ import {
   removeCapabilityAssociationIfUnreferenced,
   shardPathFor,
 } from '../../lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'parity-shards-')) })

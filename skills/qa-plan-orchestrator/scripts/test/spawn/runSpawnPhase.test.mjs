@@ -1,0 +1,160 @@
+// Mirrored leaf test for scripts/lib/spawn/runSpawnPhase.mjs (batch-8,
+// spawn/CLI domain seam). This leaf owns the codebase's second
+// `instanceof OrchestratorSpawnSignal` catch site (repairPoisonedCacheOnError)
+// — see the module's own header comment on the high-risk-move invariant.
+// The signal-propagation bypass paths (fresh signal / decided max-attempts
+// error / genuine repair, all over a CACHED resume) are already
+// characterized in scripts/test/runPhase.test.mjs's
+// "repairPoisonedCacheOnError — OrchestratorSpawnSignal/OrchestratorMaxAttemptsError
+// bypass" describe block (imported via the runPhase.mjs facade). This file
+// adds the leaf's own mirrored coverage plus the one combination that suite
+// does not exercise: a plain Error over a FRESH (non-cached) dispatch, where
+// the repair wrapper must do nothing at all — no archive, no extra attempt,
+// no round feedback — because "cachedResume entries only" (the header
+// comment's own scoping) means a fresh dispatch has nothing cached to repair.
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runSpawnPhase } from '../../lib/spawn/runSpawnPhase.mjs'
+import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+
+vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual }
+})
+
+async function withEnvOverride(overrides, fn) {
+  const previous = {}
+  for (const [k, v] of Object.entries(overrides)) {
+    previous[k] = process.env[k]
+    if (v === undefined) delete process.env[k]
+    else process.env[k] = String(v)
+  }
+  try {
+    await fn()
+  } finally {
+    for (const [k, v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+}
+
+function buildFixture(featureId, taskOverrides) {
+  const runDir = mkdtempSync(join(tmpdir(), 'run-spawn-phase-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, ...taskOverrides }, null, 2))
+  return runDir
+}
+
+describe('runSpawnPhase — already-complete gate resets the attempts counter', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('phase4a already past current_phase: logs PHASE_ALREADY_COMPLETE and resets phase4a_attempts to 0', async () => {
+    const featureId = 'TEST-SPAWN-ALREADY-COMPLETE'
+    runDir = buildFixture(featureId, {
+      current_phase: 'phase_4c_compress', // past phase_4a_subcategory_draft in PHASE_ORDER
+      phase4a_attempts: 3,
+    })
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator' }, async () => {
+      await expect(runSpawnPhase(featureId, runDir, 'phase4a')).resolves.toBeUndefined()
+    })
+
+    expect(logSpy.mock.calls.some((c) => c[0] === 'PHASE_ALREADY_COMPLETE: phase4a')).toBe(true)
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.phase4a_attempts).toBe(0)
+  })
+})
+
+describe('runSpawnPhase — phase5a/5b require SPAWN_BRIDGE=orchestrator', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('rejects a phase5a dispatch under a non-orchestrator bridge before touching any draft file', async () => {
+    const featureId = 'TEST-SPAWN-BRIDGE-GUARD'
+    runDir = buildFixture(featureId, { current_phase: 'phase_4b_top_category_draft' })
+
+    let caught = null
+    await withEnvOverride({ SPAWN_BRIDGE: 'claude' }, async () => {
+      try {
+        await runSpawnPhase(featureId, runDir, 'phase5a')
+      } catch (err) {
+        caught = err
+      }
+    })
+
+    expect(caught, 'phase5a must reject a non-orchestrator bridge').not.toBeNull()
+    expect(caught.message).toContain('phase5a requires SPAWN_BRIDGE=orchestrator')
+  })
+})
+
+describe('runSpawnPhase — repairPoisonedCacheOnError leaves a FRESH (non-cached) plain-Error dispatch untouched', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('a plain Error over cachedResume=false is rethrown unmodified with no archive/attempt-double-count/feedback side effects', async () => {
+    const featureId = 'TEST-SPAWN-FRESH-PLAIN-ERROR'
+    // No compress_group_g0_r1.json on disk -> isCachedOutputResume resolves false (the file
+    // read fails), i.e. a genuinely fresh dispatch — same "cachedOutput: null" shape
+    // scripts/test/runPhase.test.mjs uses for its one fresh-dispatch scenario, but with a plain
+    // Error instead of OrchestratorSpawnSignal. The two candidate scenarios below are
+    // near-duplicates (same steps, one Iterates value differs) so formPhase4cCompressGroups
+    // actually forms a multi-member group and dispatchAndApplyPhase4cGroups calls
+    // runSourceFamilyAgents — two dissimilar scenarios would take the "nothing to compress"
+    // shortcut and never reach the mocked call at all.
+    runDir = buildFixture(featureId, {
+      current_phase: 'phase_4a_subcategory_draft',
+      phase4c_attempts: 0,
+    })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_r1.md'), [
+      '- Sorting',
+      '    - Ascending',
+      '        - <P1> sort ascending — currency',
+      '            - Applies to: Library-Report/grid',
+      '            - Iterates: metric-data-type-rows = currency',
+      '            - open and sort',
+      '        - <P1> sort ascending — date',
+      '            - Applies to: Library-Report/grid',
+      '            - Iterates: metric-data-type-rows = date',
+      '            - open and sort',
+      '',
+    ].join('\n'))
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), '# Coverage Ledger\n\n## Scenario Mapping Table\n- none\n')
+
+    let caught = null
+    await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator' }, async () => {
+      const spawnModule = await import('../../lib/spawnAgents.mjs')
+      vi.spyOn(spawnModule, 'runSourceFamilyAgents').mockRejectedValue(new Error('PHASE_4C_AGENT_FAILED: fresh dispatch boom'))
+      try {
+        await runSpawnPhase(featureId, runDir, 'phase4c')
+      } catch (err) {
+        caught = err
+      }
+    })
+
+    expect(caught).not.toBeNull()
+    expect(caught.message).toBe('PHASE_4C_AGENT_FAILED: fresh dispatch boom')
+    // No repair side effects: nothing was ever written to archive, and no round
+    // feedback was authored, because repairPoisonedCacheOnError's guard
+    // (`!cachedResume` -> rethrow untouched) skipped the whole repair block.
+    expect(existsSync(join(runDir, 'context', 'phase4c_round_feedback.md'))).toBe(false)
+    // Exactly ONE increment — from the OUTER guardrail in applyMaxAttemptsGuardrail
+    // (which runs before dispatch, since cachedResume=false) — not a second one from
+    // inside the (skipped) repair block.
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.phase4c_attempts).toBe(1)
+  })
+})

@@ -15,4 +15,4 @@ if [[ "$run_dir" != /* ]]; then
 fi
 mkdir -p "$run_dir/context"
 
-node "$SCRIPT_DIR/lib/phase5.mjs" "$feature_key" "$run_dir" 2>&1
+node "$SCRIPT_DIR/lib/publish-and-notification/phase5.mjs" "$feature_key" "$run_dir" 2>&1

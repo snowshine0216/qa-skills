@@ -12,7 +12,7 @@
 // status blocks remaining checks in the unit, while a "value" event's fail never does —
 // queried via isUnitBlockedBySetup/canRunMoreChecks so the dispatcher (scenarioRunner.mjs
 // / atomicUnitCommit.mjs) can decide whether to keep going without re-deriving the rule.
-import { redactEvidenceObject } from '../defectFingerprint.mjs'
+import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
 
 export const CHECK_STATUSES = Object.freeze([
   'pending', 'in_progress', 'pass', 'fail', 'blocked', 'flaky', 'invalidated', 'conditional',

@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveDecisionContext } from '../../lib/featureRouting/decisionContext.mjs'
 import { readParityShard } from '../../lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'decision-context-')) })

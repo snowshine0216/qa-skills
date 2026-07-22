@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildXfAuditorPrompt } from '../../lib/xfAudit/buildXfAuditorPrompt.mjs'
-import { projectXfReservoirArticle } from '../../../../strategy-knowledge/scripts/lib/xfReservoirProjection.mjs'
+import { projectXfReservoirArticle } from '../../../../strategy-knowledge/scripts/lib/xf-reservoir/xfReservoirProjection.mjs'
 import { CANONICAL_TOP_LAYERS } from '../../lib/reviewContracts/qaPlanValidators.mjs'
 
 const FIXTURE = {

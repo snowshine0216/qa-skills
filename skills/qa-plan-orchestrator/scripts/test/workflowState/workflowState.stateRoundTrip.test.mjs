@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadState, saveState } from '../../lib/workflowState/workflowState.mjs'
+import { loadState, saveState } from '../../lib/workflowState/runStateIO.mjs'
 
 const FIXED_NOW = '2026-07-21T00:00:00.000Z'
 

@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync, spawn } from 'node:child_process'
-import { commitUnit } from '../lib/atomicUnitCommit.mjs'
-import { readEvents } from '../lib/eventsLogger.mjs'
+import { commitUnit } from '../lib/unit-commit/atomicUnitCommit.mjs'
+import { readEvents } from '../lib/unit-commit/eventsLogger.mjs'
 
 const SKILL_ROOT = join(import.meta.dirname, '..', '..')
 
@@ -46,7 +46,7 @@ describe('commitUnit — inter-process concurrency (C4)', () => {
   it('two SEPARATE Node processes committing concurrently do not lose events.jsonl updates', async () => {
     seedScenario(runDir, 'scenario-c')
     seedScenario(runDir, 'scenario-d')
-    const runner = (id) => `import { commitUnit } from ${JSON.stringify(join(SKILL_ROOT, 'scripts/lib/atomicUnitCommit.mjs'))}; await commitUnit({ runDir: ${JSON.stringify(runDir)}, kind: 'scenario', unitId: ${JSON.stringify(id)} });`
+    const runner = (id) => `import { commitUnit } from ${JSON.stringify(join(SKILL_ROOT, 'scripts/lib/unit-commit/atomicUnitCommit.mjs'))}; await commitUnit({ runDir: ${JSON.stringify(runDir)}, kind: 'scenario', unitId: ${JSON.stringify(id)} });`
 
     // Start both processes simultaneously so they genuinely contend on the lockfile.
     function spawnAsync(code) {

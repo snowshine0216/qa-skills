@@ -7,7 +7,7 @@
 // captures it as the priority. The existing 14 tests in parseQaPlan.test.mjs (all
 // trailing-tag fixtures) stay green UNMODIFIED — this file only adds coverage.
 import { describe, it, expect } from 'vitest'
-import { parseQaPlan } from '../lib/parseQaPlan.mjs'
+import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 
 // Verbatim from output/qa-plan-orchestrator/BCIN-8337/qa_plan_final.md lines 76-89 (real
 // production plan, 2026-07-12) — Category at 0-indent `-` (parseQaPlan level 0), Subcategory

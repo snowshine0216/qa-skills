@@ -30,7 +30,7 @@ import { resolveConfluenceReadConfig } from '../../../../../lib/confluence/read-
 import { ensureCapabilityEvidence, renderCapabilityDraftPrompt, describeCapabilityFetchFailure, resolvedCapabilityMatrixState, resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from '../../lib/capability/ensureCapabilityEvidence.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { deriveCapabilitySlug } from '../../lib/capability/capabilityFetchRunner.mjs'
-import { hashCapabilityReference, normalizeReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference, normalizeReference } from '../../lib/featureRouting/referenceHashing.mjs'
 import { persistFeatureDecision, readParityShard } from '../../lib/capability/parityMapStore.mjs'
 
 let dir

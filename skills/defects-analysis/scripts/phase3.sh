@@ -49,7 +49,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
     }
 
     if [[ -f "$report_final_path" ]]; then
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
       apply_title_hint_if_needed
     fi
@@ -61,7 +61,7 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
       }
       echo "$child_output"
       [[ -f "$report_final_path" ]] || { echo "Missing final report for $feature_key" >&2; exit 1; }
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
     else
       effective_action='use_existing'
@@ -75,12 +75,12 @@ if [[ "$route_kind" == "reporter_scope_release" ]]; then
       }
       echo "$child_output"
       [[ -f "$report_final_path" ]] || { echo "Missing final report for $feature_key after refresh" >&2; exit 1; }
-      summary_plan_json="$(node "$SCRIPT_DIR/lib/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
+      summary_plan_json="$(node "$SCRIPT_DIR/lib/run-planning/feature_summary_recovery_plan.mjs" "$canonical_run_dir" "$effective_action")"
       summary_status="$(printf '%s\n' "$summary_plan_json" | jq -r '.status')"
     fi
 
     if [[ "$summary_status" == "synthesize" ]]; then
-      node "$SCRIPT_DIR/lib/build_feature_summary.mjs" "$canonical_run_dir" "$feature_key" >/dev/null
+      node "$SCRIPT_DIR/lib/feature-summary/build_feature_summary.mjs" "$canonical_run_dir" "$feature_key" >/dev/null
     elif [[ "$summary_status" == "error" ]]; then
       echo "Unable to produce feature summary for $feature_key: $(printf '%s\n' "$summary_plan_json" | jq -r '.reason')" >&2
       exit 1
@@ -123,7 +123,7 @@ import { join } from 'node:path';
 // PR-link extraction lives in lib/ so it can be unit-tested; scanning ADF-serialized
 // bodies with a permissive regex here previously captured the surrounding JSON.
 const { collectIssuePrLinks, collectAllPrLinks } = await import(
-  join(process.env.SCRIPT_DIR, 'lib', 'extract_pr_links.mjs')
+  join(process.env.SCRIPT_DIR, 'lib', 'pr-impact', 'extract_pr_links.mjs')
 );
 
 const runDir = process.env.RUN_DIR;
@@ -184,7 +184,7 @@ writeFileSync(join(contextDir, 'defect_index.json'), `${JSON.stringify({ defects
 writeFileSync(join(contextDir, 'pr_links.json'), `${JSON.stringify(seen, null, 2)}\n`, 'utf8');
 EOF
 
-node "$SCRIPT_DIR/lib/extract_feature_metadata.mjs" "$RUN_DIR" "$(basename "$RUN_DIR")" >/dev/null
+node "$SCRIPT_DIR/lib/feature-summary/extract_feature_metadata.mjs" "$RUN_DIR" "$(basename "$RUN_DIR")" >/dev/null
 
 pr_count="$(jq 'length' "$CONTEXT_DIR/pr_links.json")"
 if [[ -f "$RUN_DIR/task.json" ]]; then

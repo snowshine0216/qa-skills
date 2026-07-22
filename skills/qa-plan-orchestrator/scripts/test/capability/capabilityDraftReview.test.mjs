@@ -7,8 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { finalizeConsumedDraftReview, collectGroundingReceipts, isPromoteConfirmed } from '../../lib/capability/capabilityDraftReview.mjs'
-import { promoteCapabilityDraft } from '../../capability-draft-admin.mjs'
-import { hashCapabilityReference } from '../../lib/featureRouting/featureTypeRouting.mjs'
+import { promoteCapabilityDraft } from '../../lib/capability/capabilityDraftAdmin.mjs'
+import { hashCapabilityReference } from '../../lib/featureRouting/referenceHashing.mjs'
 
 let mapDir, knowledgeDir, runDir
 const FEATURE = 'BCIN-8337'

@@ -6,9 +6,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { parseStructuredCapture, normalizeCapture } from '../lib/captureAdapter.mjs'
-import { dedupeSignals } from '../lib/errorChannel.mjs'
-import { signalKey } from '../lib/errorSignal.mjs'
+import { parseStructuredCapture, normalizeCapture } from '../lib/defect-detection/captureAdapter.mjs'
+import { dedupeSignals } from '../lib/defect-detection/errorChannel.mjs'
+import { signalKey } from '../lib/defect-detection/errorSignal.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = resolve(

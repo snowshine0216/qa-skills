@@ -6,7 +6,7 @@
 // Unreachable from runStage today (generationFor always returns a positive integer), but
 // the comment on buildScenarioManifest claimed a SINGLE defaulting site, which was false.
 import { describe, it, expect } from 'vitest'
-import { buildScenarioPrompt, buildScenarioManifest } from '../lib/scenarioRunner.mjs'
+import { buildScenarioPrompt, buildScenarioManifest } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const scenario = { id: 'sc-1', title: 'T', priority: 'P1', steps: [{ action: 'a' }] }
 const opts = (over) => ({ strategyTestRunDir: '/tmp/st', ...over })

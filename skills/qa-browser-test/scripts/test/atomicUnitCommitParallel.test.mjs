@@ -9,14 +9,14 @@ import { join } from 'node:path'
 
 // Capture the opts auditScreenshots receives, without touching the real repo root.
 const auditOpts = []
-vi.mock('../lib/screenshotAuditor.mjs', () => ({
+vi.mock('../lib/unit-commit/screenshotAuditor.mjs', () => ({
   auditScreenshots: vi.fn(async (_runDir, _unit, opts = {}) => {
     auditOpts.push(opts)
     return { moved: 0, orphaned: 0 }
   }),
 }))
 
-const { commitUnit } = await import('../lib/atomicUnitCommit.mjs')
+const { commitUnit } = await import('../lib/unit-commit/atomicUnitCommit.mjs')
 
 function seedObjectRun(name, status = 'created') {
   const runDir = mkdtempSync(join(tmpdir(), 'aucp-'))

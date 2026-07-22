@@ -3,7 +3,7 @@
 // its available browser consumption mode is master. A run-local per-source policy
 // override wins with a persisted reason. "Master" applies to mode only — every browser
 // Surface coordinate in that mode receives exhaustive Iterates: coverage.
-import { BROWSER_PLATFORMS, platformOf } from '../matrixExpansion.mjs'
+import { BROWSER_PLATFORMS, platformOf } from '../test-plan/matrixExpansion.mjs'
 
 export function selectMasterMode(scenario, policy = {}) {
   const override = policy?.overrides?.[scenario?.id]

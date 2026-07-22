@@ -30,7 +30,6 @@ function setupTmpSkillRoot(featureId) {
     'scripts/generate-fixture.sh',
     'scripts/lib/runPhase.mjs',
     'scripts/lib/runtimeSetup/runtimeEnv.mjs',
-    'scripts/lib/workflowState/workflowState.mjs',
     'scripts/lib/knowledge/wikiHelpers.mjs',
     'scripts/lib/artifact/artifactLookup.mjs',
     'scripts/lib/context/contextRules.mjs',

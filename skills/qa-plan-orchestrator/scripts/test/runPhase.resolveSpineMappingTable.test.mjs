@@ -17,7 +17,7 @@
 // were already dead. It cannot paper over a genuine coverage gap — a spine value
 // with no proving scenario stays uncovered and still fails the gate.
 import { describe, it, expect } from 'vitest'
-import { resolveSpineMappingTable, buildLedgerMappingTable } from '../lib/runPhase.mjs'
+import { resolveSpineMappingTable, buildLedgerMappingTable } from '../lib/spine/coverageLedgerMapping.mjs'
 
 const spine = { dimensions: [{ id: 'platform-leg', values: ['Workstation', 'old-Web'] }], interactions: [] }
 

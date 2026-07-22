@@ -32,7 +32,7 @@
 //     into `missing`, since each individual binding may still be independently valid.
 // `ok` is true only when both `missing` and `dangling` are empty.
 
-import { expandMatrix } from '../matrixExpansion.mjs'
+import { expandMatrix } from '../test-plan/matrixExpansion.mjs'
 
 // Pure: a binding's surface scope, normalized. Absent/`undefined` and `null` both mean the
 // surface-blind fallback; any other value (including `''`) is a scoped claim. Mirrors

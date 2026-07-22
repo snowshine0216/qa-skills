@@ -8,7 +8,7 @@
 // Reuses errorCodes.mjs's existing TRANSIENT_ERROR keyword heuristic (already tuned for
 // exactly this "infra flake vs real defect" distinction for product-defect codes) rather
 // than re-deriving a parallel classification.
-import { validateErrorCode } from '../errorCodes.mjs'
+import { validateErrorCode } from '../defect-detection/errorCodes.mjs'
 
 // Immediate retries AFTER the initial attempt for a transient classification.
 export const MAX_TRANSIENT_RETRIES = 2

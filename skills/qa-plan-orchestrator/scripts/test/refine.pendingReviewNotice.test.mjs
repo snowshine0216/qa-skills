@@ -14,7 +14,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { hashCapabilityReference } from '../lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
 
 // File-relative so the path is identical whether the run starts at the repository
 // root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).

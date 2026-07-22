@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { runPhase2_5 } from '../../../scripts/lib/runPhase2_5.mjs'
 import { readParityShard } from '../../../scripts/lib/capability/parityMapStore.mjs'
-import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/featureTypeRouting.mjs'
+import { hashCapabilityReference } from '../../../scripts/lib/featureRouting/referenceHashing.mjs'
 import * as F from '../lib/fixtures.mjs'
 
 export const id = 'required-correction-null-reference-halt'
