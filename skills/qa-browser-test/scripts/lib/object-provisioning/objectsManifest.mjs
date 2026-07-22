@@ -1,7 +1,6 @@
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import {
   readObjectsManifest as repoReadObjectsManifest,
-  replaceObjectsManifest,
   updateObjectsManifest,
   updateObjectsManifestLocked,
   qualifiedObjectKey,
@@ -36,11 +35,6 @@ export async function readObjectsManifest(runDir) {
     throw error
   }
 }
-
-// Transitional alias: objectsRepository.mjs owns the legacy write under the
-// name `replaceObjectsManifest`; this module keeps exporting it as
-// `writeObjectsManifest` for caller compatibility.
-export const writeObjectsManifest = replaceObjectsManifest
 
 export { updateObjectsManifest, updateObjectsManifestLocked, qualifiedObjectKey, resolveQualifiedObject }
 

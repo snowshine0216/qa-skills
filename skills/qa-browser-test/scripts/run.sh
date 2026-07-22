@@ -433,7 +433,7 @@ log_info "--- Stage 4: Review ---"
 run_stage review
 
 if [[ -n "${DRY_RUN}" ]]; then
-  log_info "=== Dry run complete. Test plan recorded under ${RUN_DIR} (see: bash scripts/lib/run-context/showStatus.mjs ${RUN_DIR}) ==="
+  log_info "=== Dry run complete. Test plan recorded under ${RUN_DIR} (see: bash scripts/run.sh --status ${RUN_ID}) ==="
   exit 0
 fi
 

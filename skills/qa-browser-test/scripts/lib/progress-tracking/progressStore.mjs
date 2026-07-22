@@ -575,7 +575,7 @@ async function refuseLegacyMutation(legacyPath, runDir) {
   if (V2_MONOLITH_MARKER_RE.test(text)) {
     throw progressError(
       PROGRESS_MIGRATION_REQUIRED,
-      `cannot mutate the v2 legacy monolith at ${legacyPath} — migrate it to the canonical test_progress/ directory first (reads remain allowed)`,
+      `cannot mutate the v2 legacy monolith at ${legacyPath} — migrate it to the canonical test_progress/ directory first (reads remain allowed) — run: bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts ${runDir}`,
       { runDir, legacyPath },
     )
   }

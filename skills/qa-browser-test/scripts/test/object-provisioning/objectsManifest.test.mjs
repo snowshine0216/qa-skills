@@ -3,11 +3,12 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  readObjectsManifest, writeObjectsManifest,
+  readObjectsManifest,
   updateEntryStatus, summarizeStatus, isValidStatus,
   STATUSES, incompleteObjectsAtHandoff,
   updateObjectsManifest, qualifiedObjectKey, resolveQualifiedObject,
 } from '../../lib/object-provisioning/objectsManifest.mjs'
+import { replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 import { isSubObjectV1 } from '../../lib/test-plan/subObjectV1.mjs'
 
 describe('objectsManifest', () => {
@@ -80,10 +81,17 @@ describe('objectsManifest', () => {
     expect(STATUSES).toEqual(['pending', 'in_progress', 'created', 'partial', 'failed'])
   })
 
-  it('writeObjectsManifest then readObjectsManifest roundtrips', async () => {
-    const manifest = { strategy_objects: [{ name: 'A', status: 'created' }], standalone_files: [] }
-    await writeObjectsManifest(runDir, manifest)
-    expect(await readObjectsManifest(runDir)).toEqual(manifest)
+  // Dead facade export removed (release review): objectsManifest.mjs no
+  // longer re-exports `writeObjectsManifest` as an alias for
+  // objectsRepository.mjs's `replaceObjectsManifest` — that alias had zero
+  // production callers and, if ever used, would bypass
+  // OBJECTS_MIGRATION_REQUIRED for legacy-only runs. Roundtrip coverage for
+  // the real writer lives in objectsRepository.test.mjs's
+  // `describe('replaceObjectsManifest', ...)` block; this test only pins
+  // the alias's absence from the facade.
+  it('does not export a writeObjectsManifest alias', async () => {
+    const objectsManifestModule = await import('../../lib/object-provisioning/objectsManifest.mjs')
+    expect(objectsManifestModule.writeObjectsManifest).toBeUndefined()
   })
 })
 
@@ -236,7 +244,7 @@ describe('objectsManifest — repository re-exports (Increment 1 facade)', () =>
   })
 
   it('readObjectsManifest still fails closed with OBJECTS_LAYOUT_AMBIGUOUS when legacy and canonical coexist', async () => {
-    await writeObjectsManifest(runDir, { strategy_objects: [], standalone_files: [] })
+    await replaceObjectsManifest(runDir, { strategy_objects: [], standalone_files: [] })
     mkdirSync(join(runDir, 'objects_to_create'))
 
     await expect(readObjectsManifest(runDir)).rejects.toMatchObject({ code: 'OBJECTS_LAYOUT_AMBIGUOUS' })
@@ -247,7 +255,7 @@ describe('objectsManifest — repository re-exports (Increment 1 facade)', () =>
   // The facade re-export must surface that same OBJECTS_MIGRATION_REQUIRED
   // behavior unchanged, not swallow or translate it.
   it('updateObjectsManifest re-export surfaces OBJECTS_MIGRATION_REQUIRED for an existing legacy file', async () => {
-    await writeObjectsManifest(runDir, { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] })
+    await replaceObjectsManifest(runDir, { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] })
 
     await expect(updateObjectsManifest(runDir, (current) => current)).rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
   })

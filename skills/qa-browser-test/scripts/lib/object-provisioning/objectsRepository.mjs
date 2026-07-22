@@ -178,7 +178,7 @@ export async function updateObjectsManifestLocked(runDir, transform) {
   if (legacyPresent) {
     throw objectsError(
       'OBJECTS_MIGRATION_REQUIRED',
-      `cannot mutate legacy objects_to_create.json at ${runDir} — migrate it to the canonical objects_to_create/ directory before further mutation (reads remain allowed)`,
+      `cannot mutate legacy objects_to_create.json at ${runDir} — migrate it to the canonical objects_to_create/ directory before further mutation (reads remain allowed) — run: bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts ${runDir}`,
       { runDir, legacyPath },
     )
   }
