@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveJiraBaseUrl } from './resolve_jira_base_url.mjs';
 
-const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 const SECTION_HEADINGS = [
   '## 1. Report Header',

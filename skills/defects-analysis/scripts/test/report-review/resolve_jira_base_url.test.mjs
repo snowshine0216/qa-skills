@@ -7,7 +7,7 @@ import {
   parseJiraBaseUrlFromEnvText,
   resolveJiraBaseUrl,
   JIRA_BASE_URL_FALLBACK,
-} from '../lib/resolve_jira_base_url.mjs';
+} from '../../lib/report-review/resolve_jira_base_url.mjs';
 
 describe('parseJiraBaseUrlFromEnvText', () => {
   it('reads JIRA_SERVER', () => {

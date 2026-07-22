@@ -8,7 +8,7 @@ import {
   buildRawPrFacts,
   buildSubagentPrompt,
   buildManifest,
-} from '../lib/build_report_spawn_manifest.mjs';
+} from '../../lib/report-review/build_report_spawn_manifest.mjs';
 
 const SECTION_HEADINGS = [
   '## 1. Report Header',
@@ -296,7 +296,7 @@ it('build_report_spawn_manifest.mjs CLI excludes the run-key feature row from th
     );
 
     const { spawnSync } = await import('node:child_process');
-    const scriptPath = new URL('../lib/build_report_spawn_manifest.mjs', import.meta.url).pathname;
+    const scriptPath = new URL('../../lib/report-review/build_report_spawn_manifest.mjs', import.meta.url).pathname;
     const result = spawnSync(process.execPath, [scriptPath, runDir, 'BCIN-7000'], {
       encoding: 'utf8',
       env: { ...process.env, JIRA_SERVER: 'https://jira.example.com' },
@@ -362,7 +362,7 @@ it('build_report_spawn_manifest.mjs CLI writes manifest file and prints SPAWN_MA
   );
 
   const { spawnSync } = await import('node:child_process');
-  const scriptPath = new URL('../lib/build_report_spawn_manifest.mjs', import.meta.url).pathname;
+  const scriptPath = new URL('../../lib/report-review/build_report_spawn_manifest.mjs', import.meta.url).pathname;
   const result = spawnSync(process.execPath, [scriptPath, runDir, 'BCIN-7289'], {
     encoding: 'utf8',
     env: { ...process.env, JIRA_SERVER: 'https://jira.example.com' },

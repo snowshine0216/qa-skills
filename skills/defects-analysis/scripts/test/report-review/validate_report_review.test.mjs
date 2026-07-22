@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-import { parseVerdict, updateTaskForRerun } from '../lib/validate_report_review.mjs';
+import { parseVerdict, updateTaskForRerun } from '../../lib/report-review/validate_report_review.mjs';
 
-const SCRIPT = new URL('../lib/validate_report_review.mjs', import.meta.url).pathname;
+const SCRIPT = new URL('../../lib/report-review/validate_report_review.mjs', import.meta.url).pathname;
 
 // --- Pure function tests ---
 
