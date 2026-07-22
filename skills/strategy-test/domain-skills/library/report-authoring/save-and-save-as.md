@@ -220,3 +220,16 @@ playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] spa
 ```
 
 Evidence: Scenario-66, Library 26.08 (11.6.0800.00662) report editor at 1680x1050. The documented in-place-save recipe uses 'playwright-cli click li.mnu-dSave'. Probing the open File menu showed the same inner-span structure already documented for Save As: the row is li.mnu-dSave[data-feature-id='report-authoring-menubar-file-save'] (rect x=90 y=81 w=27 h=15) wrapping a span[role=button] which is the real actuating target; document.elementFromPoint at the span centre (103,88) returned the span and li.contains(hit)===true. A real playwright click on '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]' opened the User Comments dialog FIRST TRY on both save cycles. Also confirmed the open-gate trap: filtering .mstrd-MenuItem by offsetHeight>0 returns View/Help rows that are NOT in the open menu (mnu-* nodes never unmount), so offsetHeight is not an open-gate - li.contains(document.elementFromPoint(cx,cy)) is. And the mstrmojo widget trap: with the User Comments dialog up, document.querySelectorAll('button') filtered on /save|ok/i returned 0 while .mstrmojo-Button.okBtn returned 1 (textContent 'Save', offsetHeight 32).
+## When the File > Save menu-item click no-ops in the report editor, fall back to the TOOLBAR Save span.save-btn driven by real pointer mousedown/mouseup -- it opens the same User Comments dialog and commits identically (POST /instances/save => 201).
+
+```text
+# fallback when '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]' no-ops:
+C=$(playwright-cli --raw eval '() => {const b=document.querySelector("span.save-btn"); const r=b.getBoundingClientRect(); return Math.round(r.x+r.width/2)+" "+Math.round(r.y+r.height/2);}' | tail -1 | tr -d '"')
+playwright-cli mousemove $C; sleep 2; playwright-cli mousedown; sleep 1; playwright-cli mouseup; sleep 6
+# => textarea.mstrmojo-UserCommentDialog-input (1) + .mstrmojo-Button.okBtn (1)
+playwright-cli fill 'textarea.mstrmojo-UserCommentDialog-input' '<comment>'
+playwright-cli click '.mstrmojo-Button.okBtn'   # TWO-CLICK commit
+# GATE: playwright-cli network --filter instances => POST .../instances/save => 201
+```
+
+Evidence: On RPT_HierQuarterRegionEmployee (2C5107583948C448AA3361B5E75616E9) at /K53--K46/edit, 1680x1050. The documented File-menu recipe -- real mouse (80,20) down/up to open File, then playwright-cli click '[data-feature-id="report-authoring-menubar-file-save"] span[role="button"]' -- NO-OPed: the click printed 'waiting 500ms', no User Comments dialog appeared (commentDlg 0, okBtn 0, saveAsDlg 0) and `network --filter instances` was EMPTY, i.e. zero save request fired. An immediately preceding gate probe in a SEPARATE bash call had reported the row healthy (visibility 'visible', li.contains(elementFromPoint(102,88)) true, innerText '保存'), so the gate passed and the click still did nothing -- the menu closes between bash calls, and folding open+click into ONE call did not rescue it either. The toolbar Save span worked FIRST TRY on both save cycles.

@@ -2,7 +2,184 @@
 **Related:** [../advanced-sort.md](../advanced-sort.md), [./sort-verification.md](./sort-verification.md), [../report-editor.md](../report-editor.md), [./panels-and-grid.md](./panels-and-grid.md), [./README.md](./README.md)
 
 > **Shared Advanced Sort dialog-reading rules live in [`../advanced-sort.md`](../advanced-sort.md)** — the asc/desc anchors are icon-only (`a.mnu--xtab-sort-asc`/`-desc`, EMPTY innerText → select by class, never by text), the committed sort key lives on a readonly child `input.value` (never `aria-sort`, which stays `'none'`), the `.mstr-advanced-sort-*Select` combobox family and the `#hrl-sort-checkbox` hierarchical-sort lifecycle. This file covers the report-surface specifics and cross-references those rules rather than repeating them.
+## A report opened in /edit can arrive Data-Retrieval-PAUSED with an empty .ag-root — resume BEFORE probing sort, or every header right-click reads as a false control-absent
 
+```text
+// detect: roots[1].querySelectorAll('.ag-row').length === 0 && !!document.querySelector('.single-icon-library-resume')
+// resume (real-pointer, exactly ONE click — it is a TOGGLE):
+const s=document.querySelector('.single-icon-library-resume');
+const w=s.closest('.btn-wrapper'); const r=w.getBoundingClientRect();
+// playwright-cli mousemove <cx> <cy>; mousedown; mouseup   -> then poll for .ag-row > 0
+// confirm it landed: !document.querySelector('.single-icon-library-resume') && !!document.querySelector('[class*=single-icon-library-pause]')
+```
+
+Evidence: Opening RPT_FlatStructure at /app/<proj>/<obj>/K53--K46/edit landed with the report grid .ag-root present but EMPTY (0 .ag-row, aria-colcount 0) and body text '表格视图(已暂停数据检索)' — Data Retrieval Paused. No sort control is reachable in that state. Exactly ONE real-pointer click on the .btn-wrapper enclosing span.single-icon-library-resume flipped it (resume icon gone, pause icon present) and the grid rendered 8 rows / 6 cols within ~12s. Sorting then worked normally. Contrast: the same object in CONSUMPTION view (no /edit) renders data immediately.
+## A Library session can be running in a non-English locale, and ag-grid col-id is derived from the LOCALIZED object name percent-encoded (e.g. Year -> '%E5%B9%B4%E4%BB%BD0'), not from a stable English key. Any hard-coded English col-id ('year1', 'category0') silently matches nothing and reads as an absent column. Direction/tab/button VALUES are localized too, so matching Advanced Sort state by the literal strings 'Ascending'/'Descending' fails. Class names are locale-invariant.
+
+```text
+// NEVER hard-code col-id. Discover it from the live header row first:
+const g=document.querySelectorAll('.ag-root')[1];
+const cols=[...g.querySelectorAll('.ag-header-cell')].map(h=>({id:h.getAttribute('col-id'), label:h.innerText.trim()}));
+// => [{id:'%E5%B9%B4%E4%BB%BD0', label:'年份'}, ..., {id:'cost3', label:'Cost'}]
+const byLabel = l => cols.find(c=>c.label===l).id;
+// Direction: match by POSITION or by reading the live option list, not by English text:
+// [...box.querySelectorAll('[role=option]')].map(o=>o.textContent.trim())  => ['升序','降序']
+// ascending = options[0], descending = options[1]
+// Classes stay stable in every locale: .mnu--xtab-sort-adv, .mstr-advanced-sort-metricSelect, .mstr-advanced-sort-actions button.rc_base_button_Primary__5f917e06
+```
+
+Evidence: Shared session qa-an earlier run-w2 rendered the whole editor in Chinese. Grid headers came back as col-id '%E5%B9%B4%E4%BB%BD0' (年份/Year), '%E5%91%BC%E5%8F%AB%E4%B8%AD%E5%BF%831' (呼叫中心/Call Center), '%E5%9C%B0%E5%8C%BA2' (地区/Region) while the English-named metrics stayed ASCII: 'cost3', 'dmcost1116', 'dmcost27'. The renamed metrics flipped too: 收益4 (Revenue), 利润5 (Profit1). Direction options enumerated as ['升序','降序'] not ['Ascending','Descending']; the Rows/Columns tabs as 行/列; OK/Cancel as 确定/取消. Every mnu--xtab-* class and every .mstr-advanced-sort-* class was byte-identical to the English docs.
+## Deleting an Advanced Sort rule slot is a CASCADE, not a clear: it removes the slot entirely, promotes every lower rule up one position, and shrinks the rendered slot count (3 -> 2 -> 1). So resetting a multi-key rule means clicking delete on slot 1 repeatedly (N times for N rules) - never iterating slots 1..3 once each, which under-deletes because the list is shrinking beneath the loop.
+
+```text
+// Reset an N-key rule: click slot 1's delete N times, re-reading between clicks.
+// Do NOT loop over nth-of-type(1..3) - the list collapses as you go.
+for (let i=0; i<N; i++) {
+  // playwright-cli click '.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-delete'
+  // then re-read: [...d.querySelectorAll('.mstr-advanced-sort-item')].map(li=>[...li.querySelectorAll('input')].map(x=>x.value))
+}
+// commit the reset (bare Primary class strict-mode-fails on 3 nodes):
+// playwright-cli click '.mstr-advanced-sort-actions button.rc_base_button_Primary__5f917e06'
+// VERIFY the grid actually returned to baseline - the reset is only real once OK is committed.
+```
+
+Evidence: RPT_AdvancedMultiKeyGrid with a committed 2-key rule (slot1 Year/Descending, slot2 Cost/Descending). Clicking '.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-delete' once left slot1 = Cost/Cost/Descending and the slot COUNT dropped 3 -> 2. A second identical click left a single empty slot (count 1). Committing OK restored the exact arrival baseline: Year cells 2020,2021,2022 and first rows San Diego $121 / San Francisco $28 / Washington, DC $104.
+## The claim 'in /edit mode the grid does not render while Data Retrieval is Paused, so the column-header right-click is unavailable there' is true only WHILE PAUSED - it is not a ceiling on the authoring surface. Resume Data Retrieval first and Advanced Sort is fully reachable and committable from /edit, so an authoring-mode sort scenario must never be blocked as 'Advanced Sort is view-mode only'.
+
+```text
+# Report /edit: resume BEFORE hunting for the sort menu (toggle - exactly ONE real-pointer click)
+playwright-cli --raw eval '() => { const e=document.querySelector("[data-feature-id=\"report-authoring-toolbar-resume\"]"); const r=e.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}; }'
+playwright-cli mousemove <x> <y>   # verb is `mousemove`, NOT `mouse-move`
+playwright-cli mousedown ; playwright-cli mouseup
+# wait ~20s, then gate on the grid before right-clicking:
+# [...document.querySelectorAll('.ag-root')].filter(r=>r.querySelectorAll('.ag-cell').length>0).length > 0
+```
+
+Evidence: RPT_HierGroupTotalGrid at /app/<proj>/10A78754BB4377965579B1943BB3D26E/K53--K46/edit rendered 0 .ag-root grids with body text '(已暂停数据检索)' - Advanced Sort was genuinely unreachable, matching the existing note in advanced-sort.md. ONE real-pointer click on the resume control ([data-feature-id='report-authoring-toolbar-resume'], centre ~(209,61)) rendered the grid (368 .ag-cell, 7 .ag-header-cell) and the metric-header right-click then exposed the full sort menu including a.mnu--xtab-sort-adv ('高级排序...'), which opened .mstrmojo-AdvancedSortEditorReact normally. The whole hierarchical group-total sort was then configured, committed and saved from /edit.
+## A committed Advanced Sort rebuilds the ag-grid header row, so any data-qa-* tag placed on a header cell is DESTROYED by the OK click - the handle must be re-derived and re-tagged before every subsequent right-click, not reused across sort commits.
+
+```text
+// re-tag after EVERY committed sort; do not cache the handle across an OK
+const tagHeader = (label, attr) => {
+  const root=[...document.querySelectorAll('.ag-root')].filter(r=>r.offsetHeight>0).pop();
+  const h=[...root.querySelectorAll('.ag-header-cell')].find(x=>(x.innerText||'').trim()===label);
+  if(!h) return false; h.setAttribute(attr,'1'); return true;
+};
+// use a FRESH attr name per round (data-qa-revhdr2, ...) so a stale match can never silently succeed
+```
+
+Evidence: On RPT_HierGroupTotalGrid the Revenue header was tagged via h.setAttribute('data-qa-revhdr','1') to drive the right-click. After the Advanced Sort OK committed, re-running `playwright-cli click '[data-qa-revhdr="1"]' right` failed with 'does not match any elements' - ag-grid had rebuilt the header row and discarded the custom attribute. Re-querying by col-id and re-tagging worked immediately, and the second Advanced Sort round-trip proceeded normally.
+## On a with-page-by report, an Advanced Sort metric rule persists across page-by selection changes AND is re-evaluated against each new page slice — row order is recomputed per slice rather than frozen, so a cross-slice 'same row order' oracle is wrong and a cross-slice reversal oracle is meaningless.
+
+```text
+// Correct page-by sort oracle: assert monotonicity WITHIN each slice, and assert the RULE survived.
+// Do NOT compare row order across two different page slices - it legitimately differs.
+const readSlice = () => { const g=document.querySelectorAll('.ag-root')[1], gr=g.getBoundingClientRect();
+  return [...g.querySelectorAll('.ag-row')].filter(r=>r.offsetHeight>0)
+    .map(r=>{const b=r.getBoundingClientRect(); const c=id=>{const e=r.querySelector(`.ag-cell[col-id="${id}"]`); return e?(e.innerText||'').trim():null;};
+      return {y:Math.round(b.top-gr.top), attr:c('ag-Grid-AutoColumn'), metric:c('%E6%94%B6%E7%9B%8A4')};})
+    .sort((a,b)=>a.y-b.y); };
+// switch a page slice (widget REBUILDS after each selection - re-tag every time):
+// 1. tag the pulldown text of the target box, click it
+const yb=[...document.querySelectorAll('.mstrmojo-ReportPageBySelector-Box')].find(b=>/年份/.test(b.innerText||''));
+yb.querySelector('.mstrmojo-ui-Pulldown-text').setAttribute('data-qa-yearpd','1');
+// 2. the options popup is PORTALED and its entries are bare `.item` nodes (no Pulldown-popup class):
+//    [...document.querySelectorAll('.item')].filter(e=>e.getBoundingClientRect().height>0 && e.innerText.trim()==='2021')
+//    -> take the LAST match, tag it, then playwright-cli click the tag. Allow ~18s to re-page.
+```
+
+Evidence: RPT_BCIN8337_WithPageByStructure at /K53--K46/edit; page-by Category/商品子类/年份, rows Region>Call Center>Month (outline, Region groups collapsed), columns = Metric Names with 利润/收益. Committed Advanced Sort slot1 = 收益/收益/降序 on the 年份=总数 slice, then switched 年份 to 2021 and to 2022. The rule SURVIVED both switches (dialog re-read after the switch still showed ['收益','收益','降序']) and each slice was ranked on its OWN values, not on a frozen row order: Total slice had Web $3,902,762 ABOVE 西南 $3,694,132, while the 2021 slice inverted that pair (西南 $1,243,847 above Web $1,031,392); under ascending, Web sits at position 3 in the 2021 slice but position 7 in the 2022 slice. The pinned 总数 grand-total row stayed at the top in every direction and every slice, never participating in the sort.
+## The Missing-Font ant-modal blocks the Data-Retrieval RESUME control too, not just the menubar — and it fails as a pointer-interception retry loop rather than a visible error, so dismiss .ant-modal-wrap button.ant-btn-primary before the first click of any report-editor scenario.
+
+```text
+// Dismiss the Missing Font modal FIRST - it intercepts pointer events editor-wide.
+// Detect (locale-proof: match the modal wrapper, not the 缺少字体 text):
+[...document.querySelectorAll('.ant-modal-wrap')].filter(e=>e.getBoundingClientRect().height>0).length
+// Dismiss (the primary button's label is '确 定' WITH an ant-injected space - select by class, never by text):
+// playwright-cli click '.ant-modal-wrap button.ant-btn-primary'
+// only then:
+// playwright-cli click '[data-qa-resume="1"]'
+```
+
+Evidence: RPT_BCIN8337_WithPageByStructure at /K53--K46/edit. The first click on the Data-Retrieval resume wrapper failed with playwright's 'div.ant-modal-wrap.ant-modal-centered from <div> subtree intercepts pointer events / retrying click action'. The blocking node was the 缺少字体 (Missing Font) modal: 'Monotype Corsiva -> Dancing Script', buttons [了解更多 (learn-more-btn), 确 定 (ant-btn ant-btn-primary)]. Clicking .ant-modal-wrap button.ant-btn-primary dismissed it (visible .ant-modal-wrap count 0) and the identical resume click then succeeded, flipping resume->pause and rendering 9 rows / 27 cells.
+## Advanced Sort combobox options MUST be read via the input's aria-controls id — a page-wide [role=option] sweep silently merges the REPORT OBJECTS panel listboxes into the result and inflates the enumeration; and on a with-page-by report the Rows-tab Sort-by list excludes page-by-axis attributes, offering only row-axis attributes (with ID/DESC forms) plus the metrics.
+
+```text
+// WRONG - merges 5 unrelated .mstr-multiselect-container panels into the answer (25 'options')
+// [...document.querySelectorAll('[role=option]')].filter(o=>o.offsetHeight>0)
+
+// RIGHT - resolve the dialog's own listbox by aria-controls
+const inp = document.querySelector('.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-metricSelect input');
+const lb  = document.getElementById(inp.getAttribute('aria-controls'));   // e.g. ':r1:'
+[...lb.querySelectorAll('[role=option]')].map(o => o.innerText.trim());
+// => ['地区 (ID)','地区 (DESC)','呼叫中心 (ID)','呼叫中心 (DESC)','月份 (ID)','月份 (DESC)','利润','收益']
+// Selecting an option: tag it, then use a real playwright click (a bare .click() is unreliable).
+// NOTE the direction listbox gets a FRESH aria-controls id on every reopen (':r5:' -> ':r22:') - re-read it, never cache.
+```
+
+Evidence: RPT_BCIN8337_WithPageByStructure Advanced Sort dialog, Rows (行) tab. A naive [...document.querySelectorAll('[role=option]')].filter(o=>o.offsetHeight>0) returned 25 entries — a merge of the dialog's own list with the REPORT OBJECTS multiselect panels (5 separate .mstr-multiselect-container listboxes for 全部/分页依据/行/列/度量). Resolving the combobox input's aria-controls (':r1:') and reading only that listbox returned the true 8-entry list: [地区 (ID), 地区 (DESC), 呼叫中心 (ID), 呼叫中心 (DESC), 月份 (ID), 月份 (DESC), 利润, 收益]. The three page-by attributes (Category, 商品子类, 年份) are absent from it despite being visible in the editor panels.
+## The Advanced Sort dialog keeps INDEPENDENT per-axis rule sets for the Rows and Columns tabs, and the single footer OK commits BOTH at once - switching tabs hides the other axis's pending rule but never discards it, so a rule built and abandoned on one tab still commits.
+
+```text
+// After OK, read BOTH tabs before attributing an observed reorder to the rule you just built.
+const d=document.querySelector('.mstrmojo-AdvancedSortEditorReact');
+const readSlots=()=>[...d.querySelectorAll('.mstr-advanced-sort-item')].map(li=>[
+  (li.querySelector('.mstr-advanced-sort-metricSelect input')||{}).value,
+  (li.querySelector('.mstr-advanced-sort-rowContextSelect input')||{}).value,
+  (li.querySelector('.mstr-advanced-sort-sortSelect input')||{}).value]);
+// read active tab, then click the OTHER tab button by EXACT innerText and read again:
+// [...d.querySelectorAll('button')].find(b=>b.innerText.trim()==='列')
+// An empty slot list on the tab you just switched to does NOT mean the other tab is empty.
+```
+
+Evidence: RPT_ColMetricsOneRowAttr (72BEEE7FBD453A83AC851A8B1A84FFC4) at /K53--K46/edit, zh-CN. Built slot1 = Cost/Cost/升序 on the 行 (Rows) tab, then switched to the 列 (Columns) tab, which displayed all 3 slots EMPTY - reading as if the pending Rows rule had been discarded. Built a second rule there (Cost/南/降序) and clicked the single footer OK. Result: the ROWS reordered strictly ascending by Cost (470,902,1116,1840,1961,2115,2967,3875) even though the only direction I had just set was 降序/Descending. Reopening the dialog showed BOTH rules alive and independent: 行 tab slot1 = [Cost, Cost, 升序], 列 tab slot1 = [Cost, 南, 降序]. The ascending row order came from the retained Rows rule, not from the Columns rule.
+## The two-level selector's Level 2 is a genuine row-ELEMENT context picker only on the Columns (列) tab; on the Rows (行) tab of a metrics-only column axis L2 degenerates to a DISABLED copy of the chosen metric name, so 'pick a row-element context' is only exercisable from the Columns tab.
+
+```text
+// L2 enablement is the tell for which tab gives a real row-element context:
+const rc=document.querySelector('.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-rowContextSelect input');
+// Rows tab, metrics-only column axis => rc.value === <metric name>, rc.disabled === true  (degenerate)
+// Columns tab                        => rc.value === <first row element>, rc.disabled === false (real picker)
+const lb=document.getElementById(rc.getAttribute('aria-controls'));
+[...lb.querySelectorAll('[role=option]')].map(o=>o.innerText.trim());
+```
+
+Evidence: RPT_ColMetricsOneRowAttr (72BEEE7FBD453A83AC851A8B1A84FFC4), rows = 地区 (8 elements), columns = Metric Names with 5 metrics, zh-CN. 行 (Rows) tab: L1 'Sort by' enumerated 7 options [地区 (ID), 地区 (DESC), Cost, 收益, 利润, DMCost111, DMCost2] (scrollHeight 204 === clientHeight 204, complete); picking Cost auto-filled L2 with 'Cost' and L2 was input.disabled === true. 列 (Columns) tab of the SAME dialog: L1 enumerated only the 5 metrics [Cost, 收益, 利润, DMCost111, DMCost2]; picking Cost auto-filled L2 with '东北' and L2 was input.disabled === false, enumerating the 8 ROW ELEMENTS [东北, 东南, 南, 西北, 西南, 中, 中-大西洋, Web] (scrollHeight 232 === clientHeight 232, complete) and accepting a deliberate change to 南.
+## The Advanced Sort L1/L2 pair sits inside a shared .mstr-advanced-sort-twoLevelSelect wrapper that intercepts pointer events aimed at the rowContextSelect CONTAINER; click the inner input, and read the two distinct failure modes as state signals rather than as a missing control.
+
+```text
+# WRONG - the twoLevelSelect wrapper swallows it:
+# playwright-cli click '.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-rowContextSelect'
+# RIGHT - target the inner input:
+playwright-cli click '.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-rowContextSelect input'
+# Failure-mode decoder:
+#   'intercepts pointer events' -> you targeted the container, retry on the inner input
+#   'element is not enabled'    -> L2 is genuinely disabled (degenerate row context), NOT a selector bug
+# NOTE: L1 (.mstr-advanced-sort-metricSelect) is NOT affected - the container click works there.
+```
+
+Evidence: On RPT_ColMetricsOneRowAttr, `playwright-cli click '.mstr-advanced-sort-item:nth-of-type(1) .mstr-advanced-sort-rowContextSelect'` failed with playwright 'div.mstr-advanced-sort-twoLevelSelect intercepts pointer events / retrying click action' until the 5s timeout, even though the container resolved and was reported 'visible, enabled and stable'. The DOM is <div class='mstr-advanced-sort-twoLevelSelect'> wrapping BOTH .mstr-advanced-sort-metricSelect (L1) and .mstr-advanced-sort-rowContextSelect (L2). Clicking the inner input instead worked on the Columns tab; on the Rows tab the same inner input failed differently, with 'element is not enabled' - because it carries the disabled attribute there.
+## On a Library REPORT the Advanced Sort rule rides the saved object definition: after File > Save it survives a full cold reload and takes precedence on re-execution, with the arriving row order already sorted before any user interaction - unlike the dashboard surface where the sort persists per-user server-side with no save at all.
+
+```text
+// Persistence oracle that cannot be faked by a retained editor instance:
+playwright-cli --raw eval '() => { window.__qaSentinel="s-"+Date.now(); return window.__qaSentinel; }'
+// File > Save (TWO-CLICK): [data-feature-id="report-authoring-menubar-file-save"] span[role="button"]
+//                         -> textarea.mstrmojo-UserCommentDialog-input -> .mstrmojo-Button.okBtn
+// gate on the wire before judging: POST /api/model/reports/<id>/instances/save => 201
+playwright-cli goto "$LIB/app"                      // drop the instance
+playwright-cli goto "$LIB/app/<proj>/<obj>"         // cold re-execute (consumption view)
+// sentinel must now be null, and the FIRST rendered row order must already reflect the rule
+```
+
+Evidence: RPT_ColMetricsOneRowAttr. Baseline (all 3 slots empty) row order 东北,东南,南,西北,西南,中,中-大西洋,Web with Cost 1961,1116,3875,902,470,2967,1840,2115. Committed Rows slot1 = [Cost, Cost, 降序] -> grid reordered to 南,中,Web,东北,中-大西洋,东南,西北,西南 (Cost 3875,2967,2115,1961,1840,1116,902,470, strictly descending). File > Save asserted on the wire: POST /api/model/reports/72BEEE7FBD453A83AC851A8B1A84FFC4/instances/save => 201. Planted window sentinel, navigated to /app (sentinel null = real reload), then cold-loaded the consumption view /app/<proj>/<obj> -> resolved to /K53--K46, 8 rows rendered with NO 'Data Retrieval Paused', and the ARRIVING order was already 南,中,Web,东北,中-大西洋,东南,西北,西南. Re-opened /edit, resumed, same order, and the Advanced Sort dialog re-displayed [Cost, Cost, 降序]. Deleting the rule + OK + a second File > Save (=> 201) restored the exact arrival baseline, re-verified after another cold reload with all 3 slots empty.
+## The Advanced Sort Columns-tab two-level selector renders L1 metric names and L2 row-context paths that contain a literal '; ' in full, with no truncation-at-delimiter and no split-into-two-entries; the L2 row-context on a multi-row-attribute report IS itself a '; '-joined composite path, so '; ' is legitimately BOTH a metric-name substring and the L2 path join delimiter, and the product keeps them distinct.
+
+```text
+L1: getElementById(inp.getAttribute('aria-controls')) options => ['Cost','Revenue','Profit1','DMCost111','Cost; Total'] (5). L2 auto-fill after L1 pick: rowContextSelect input.value === '2020; San Diego; Southwest' (2x '; ', 3 segments), disabled===false; 33 options all delimCount===2.
+```
+
+Evidence: RPT_BCIN8337_DelimiterInLabelGrid (20FEE97A55493C23DFC2B1BAFEB402C3), Columns tab two-level selector. L1 metricSelect listbox (:r1:) enumerated exactly 5 metrics incl 'Cost; Total' (charcodes 67,111,115,116,59,32,84,111,116,97,108 => ';'+U+0020 space), scrollHeight 148===clientHeight 148, NOT split into Cost+Total and NOT truncated to Cost. L2 rowContextSelect listbox (:r3:) enumerated 33 row-context paths, one per grid row, each a '; '-joined COMPOSITE of the 3 row attributes (Year; Call Center; Region), e.g. '2020; San Diego; Southwest', '2020; Washington, DC; Mid-Atlantic'; every path had exactly 2 '; ' delimiters and 3 segments; scrollHeight 641===clientHeight 641. The committed readonly inputs read L1.value='Cost; Total' and L2.value='2020; San Diego; Southwest' in full.
 ## The metric sort menu is the mstrmojo xtab cell/header menu — probe it by `.mstrmojo-ui-Menu-item.mnu--xtab-*`, never `.mstrmojo-ContextMenu`/`[class*=ContextMenu]`
 
 A plain left-click on a metric column header does NOT sort (`aria-sort` stays `'none'`, no cells reorder). Quick-sort lives in the header/cell CONTEXT menu as inline `<a>` controls — NOT `li.item`, so an `li.item` scan returns `[]` and falsely reads as "menu failed to open". The `[class*=ContextMenu]` family likewise matches 0 on an open, fully-actionable menu. Detect the open menu via `.mstrmojo-ui-Menu` and enumerate items by their own `mnu--xtab-*` classes.

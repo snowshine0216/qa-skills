@@ -471,3 +471,80 @@ Fed during the BCIN-8194 plan hand-edit. Draft for review — not yet promoted.
   target; the generator's template-driven "Performance / Resilience" section is noise.
   Keep connection-interruption/recovery scenarios — they belong under Error Handling,
   not Performance.
+
+## EKS/k3s ops — 2026-07-21
+
+- **`iserver stuck Init:0/6` with `MountVolume.SetUp failed ... references
+  non-existent secret key: license-update-key` = a helm rev bump added a required
+  projected key to the *non-helm-managed* `passwords` secret.** The chart projects
+  `passwords/license-update-key` → `/opt/mstr/.credentials/LICENSE_CONTROLLER_JWT`
+  but does NOT create the `passwords` secret — that secret is provisioned
+  out-of-band by the env tooling and carries no `app.kubernetes.io/managed-by=Helm`
+  label. A projected secret item without `optional: true` is hard-required, so the
+  kubelet refuses to build the whole `secret-volume` and the pod waits in Init
+  forever with 0 restarts (no crash, no log — the container never starts).
+  Confirm the regression by diffing revisions:
+  `helm -n <ns> get manifest <rel> --revision N | grep -c license-update-key`
+  (was 0 on the prior rev, 1 on the new one).
+  Fix: `kubectl -n <ns> patch secret passwords --type=merge -p
+  '{"stringData":{"license-update-key":""}}'`. Empty is correct here — no
+  license-controller service is deployed on-prem, so the JWT is unused; the key
+  only has to *exist* to satisfy the kubelet. Do NOT delete the pod to hurry it:
+  kubelet's FailedMount backoff caps around 2 min and it recovers on its own.
+- **Generalization: any `references non-existent secret key` after an upgrade
+  should be triaged as chart-vs-out-of-band-secret drift, not as a corrupt secret.**
+  Check `kubectl get secret <name> -o jsonpath='{.metadata.labels}'` first — empty
+  labels means helm does not own it and will never reconcile new keys into it.
+
+---
+
+## qa-browser-test orchestration frictions — BCIN-8337 run (2026-07-22)
+
+Drafts for review. Full detail + evidence:
+`output/qa-browser-test/BCIN-8337/session_frictions_2026-07-22.md`.
+These are process/skill frictions from driving the manual orchestrator loop, NOT product findings.
+
+**HIGH**
+- **task.json can be silently under-populated** → misleading progress and SKIPPED tests. Inherited
+  task.json had 190 units; frozen manifest has 244, and the missing 54 were disproportionately the
+  P1 AC scenarios. Only a scoped `--resume` (reconcileFromDisk) rebuilt it. Fix: `--status`/progress
+  should take the denominator from `coverage_execution_manifest.json` (execution_units,
+  kind==='browser') and warn when task.json < manifest; or run reconcileFromDisk on every `--status`.
+- **`depends_on` eligibility gate is inert on v1 plans** — task.json has no depends_on, so every
+  pending unit is "eligible"; a consumption unit whose authoring prerequisite BLOCKED gets dispatched
+  anyway. Fix: project depends_on into v1 task.json from the plan's `**Depends on:**` sections, or
+  derive the authoring→consumption gate from the `scenario-NN--<surface>--{authoring|consumption}`
+  naming convention.
+- **Zero-check (AC-level) units project as thin stubs** — Fixture:(none), Checks:(none), one-line
+  setup. Executor gets no AC expected-result and no fixture, so the orchestrator must hand-pull the
+  AC leaf from qa_plan_input.md and map Common Setup→object id per unit (the biggest per-unit toil).
+  Fix: Stage-3 planner should project each zero-check unit's AC DO/EXPECT + resolved fixture into
+  test_progress.md.
+- **Stage-5 object records are unreliable but read as authoritative** — stale col-ids, 86-vs-10000
+  row count, over-broad "absent", and `status:partial` scoped to ONE component (nearly caused a wrong
+  DEPENDENCY_BLOCKED). Fix: executor contract must mandate live re-derivation; `status:partial`
+  consumers must read `errors[].component`. (Memory: reference_qa_browser_stage5_records_unreliable.)
+- **Plan fixture-assignment gap** (qa-plan-orchestrator): ACs 15/28/30/63 assigned metrics-only-column
+  fixtures where the column-axis two-level selector correctly no-ops → forced blocks. They need a
+  fixture whose column axis carries an attribute (feature proven on the cross-tab fixture). Not a
+  product defect. Also scenario-16's "reorder" clause is vacuous at N=1 (no-row-attribute grid = 1 row).
+
+**MEDIUM**
+- **prep_batch.mjs is session-authored, gitignored, and drifts** — this run's copy hardcoded a
+  deleted worktree path (silent ENOENT) and omitted the required `--attempt`. Fix: ship a first-class
+  `prep-batch` skill verb (derives paths from run context, books --attempt from generation,
+  materializes verbatim task bodies).
+- **Lane idle-expiry (~30 min) + fragile manual re-auth** — naive `fill --submit` fires before the
+  field settles, stranding lanes on login; each stranded submit risks the ~5-failed-login lockout.
+  Fix: expose a runnable `ensure-lanes-authed` preflight encoding settle-time + value/button
+  verification + lockout-banner check + strict serialization.
+- **Manual per-unit commit loop scales poorly** at 244 units. Fix: a `commit-batch <runDir> <ids...>`
+  helper.
+
+**LOW**
+- **Scratchpad is not lane-isolated** — a generic analyze.mjs was overwritten by a sibling lane.
+  Mitigated by mandating unit-prefixed helper names in the shared briefing.
+
+**Keep:** a shared `_EXEC_BRIEFING.md` (all traps in one file) kept dispatch prompts compact/consistent
+— worth promoting to a first-class skill artifact. Requiring a positive control before any
+absence-block converted would-be phantom defects into legitimate verdicts.

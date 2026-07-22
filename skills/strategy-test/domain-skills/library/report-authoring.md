@@ -19,6 +19,55 @@ Array.from(document.querySelectorAll('.ag-column-select-column')).map(c=>({t:c.i
 ```
 
 Evidence: scenario-29, RPT_MixedTypes report editor, localStorage 'mstr.report.objectBrowserGridColumnOptions' cleared + confirmed null. Object-browser ag-Grid Columns tool panel checkbox states read directly from DOM (.ag-column-select-column + .ag-checkbox-input-wrapper.ag-checked). Default VISIBLE = Name(locked/readonly), Type, Owner, Modification Time, Description; HIDDEN = Access granted, Creation Time.
+## Disambiguate the report grid from the object browser by the *k<vizKey>* ancestor id (or col-id shape), never by .ag-root index or by non-emptiness — while paused the grid is empty and the object browser is not.
+
+```text
+const gridFor=(KEY)=>[...document.querySelectorAll('.ag-root')].find(r=>{let n=r;while(n){if((n.id||'').includes('*k'+KEY+'*'))return true;n=n.parentElement;}return false;});
+// object-browser tell: .ag-header-cell[col-id='name'|'type'|'dateModified'|'description']
+```
+
+Evidence: In the Library report editor at /K53--K46/edit the two visible .ag-root nodes are NOT interchangeable and the 'decoy' is identifiable, not merely positional. Index 0 is the ALL OBJECTS object browser: col-ids are name/type/dateModified/description with localized headers 名称/类型/修改时间/描述 and rows like 实体/度量 of type 'Shortcut'. Index 1 is the report grid, and only IT has an ancestor id matching /\*k([A-Z0-9]+)\*/ (here *lK36*kKFDA44F8A46D3E8CDC0DA87ADEADC8265*x1*t...). While Data Retrieval was paused, index 1 reported 0 headers and 0 rows while index 0 still reported 4 headers and 12 rows — so a naive 'first non-empty .ag-root' heuristic selects the object browser and reads folder metadata as if it were report data.
+## Report-editor page-by selector boxes are RESUME-GATED, not absent: .mstrmojo-ReportPageBySelector-Box renders 0 while Data Retrieval is Paused and the full set once resumed — so page-by IS interactively drivable in /edit, and a 0-count read taken before resume is a false negative.
+
+```text
+// WRONG: probing page-by before resuming yields 0 and reads as 'editor has no page-by UI'
+// document.querySelectorAll('.mstrmojo-ReportPageBySelector-Box').length  // => 0 while paused
+
+// RIGHT: resume FIRST (toggle - exactly one click), then probe
+const s=document.querySelector('.single-icon-library-resume');
+s.closest('.btn-wrapper').setAttribute('data-qa-resume','1');
+// playwright-cli click '[data-qa-resume="1"]'   <-- selector click, never raw x/y
+// then, after ~20s:
+[...document.querySelectorAll('.mstrmojo-ReportPageBySelector-Box')]
+  .map(e => (e.innerText||'').trim().replace(/\n/g,' = '));
+// => ['Category = 总数', '商品子类 = 总数', '年份 = 总数']
+```
+
+Evidence: RPT_BCIN8337_WithPageByStructure (260E450A1549C425E656D99543105AB6) at /K53--K46/edit. Immediately after navigation the probe returned {pagebyPanel:true, pagebyBoxes:0} while Data Retrieval was PAUSED (.single-icon-library-resume present, grid .ag-root[1] empty). After exactly ONE click on the .btn-wrapper enclosing the resume icon, the SAME probe returned 3 visible .mstrmojo-ReportPageBySelector-Box widgets (Category / 商品子类 / 年份, each showing 总数) and the grid rendered 9 rows. So the count of 0 was an artifact of the paused state, not a property of the editor surface.
+## Stage-5 object records capture only what was rendered in one virtualized window - their row COUNTS are as unreliable as their locale-bound col-ids, and both must be re-derived live before they are used to pick a sort oracle.
+
+```text
+// Establish true scale from the sort extremes, not from a rendered-row count:
+// 客户 (ID) 降序 -> row-index 0 carries id 10000
+// 客户 (ID) 升序 -> row-index 0 carries id 1
+// => 10000 rows, NOT the 86 the Stage-5 record claims.
+// Re-derive col-ids from the live leaf header row every time:
+Object.fromEntries([...g.querySelectorAll('.ag-header-cell')]
+  .map(c => [(c.innerText||'').trim(), c.getAttribute('col-id')]));
+```
+
+Evidence: The Stage-5 creation record output/qa-browser-test/an earlier run/objects/Multi-form-attribute grid/result.json states '86 rows' and even argues the point in its notes ('The dispatch base description said 73 rows; the base actually renders 86 data rows'). Executing the same object 658726ECDA4FEFBBEE3DE1B7876C4A9E in the report editor after Resume Data Retrieval, the grid holds 10000 rows: sorting 客户 (ID) 降序 puts id 10000 at row-index 0 and 客户 (ID) 升序 puts id 1 at row-index 0. Stage-5 also recorded ASCII col-ids (customer0/customer0_1/customer0_2/revenue1) which return zero hits in the zh-CN session, where they are 客户 percent-encoded as %E5%AE%A2%E6%88%B70 / _1 / _2 and %E6%94%B6%E7%9B%8A1.
+## The report editor's axis-zone labels ('行 (N)' / '列 (N)' / '度量 (N)') and the status bar '<N> 行，<M> 列' are independent, locale-stable structural oracles for row-attribute count and grid size — cheaper and less failure-prone than parsing the ag-Grid.
+
+```text
+// axis occupancy without touching the grid:
+[...document.querySelectorAll('.mstrmojo-ReportEditor, [class*=dropzone]')]; // visual zones read '行 (0)', '列 (1)', '度量 (5)'
+// status bar: bottom-left text '1 行，5 列'  => rowCount, colCount
+// cross-check against the vizKey-scoped grid before trusting either:
+const g=[...document.querySelectorAll('.ag-root')].find(r=>{let n=r;while(n){if((n.id||'').includes('*kKFDA44F8A46D3E8CDC0DA87ADEADC8265*'))return true;n=n.parentElement;}return false;});
+```
+
+Evidence: On RPT_ColMetricsNoRowAttr the report editor exposes two structural oracles that need no grid parsing and no sort: the editor axis zones render their occupancy inline as '分页依据 (0)' / '行 (0)' / '列 (1)' / '度量 (5)', and the editor status bar bottom-left renders '1 行，5 列'. Both agreed exactly with the vizKey-scoped DOM read (0 row attributes, 1 .ag-row, 5 .ag-header-cell, 0 group rows, 0 spanned cells, 0 pinned rows). The 行 (0) zone is what proves 'no attributes on rows' is a genuine authored fixture property rather than a rendering artifact of the paused state.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

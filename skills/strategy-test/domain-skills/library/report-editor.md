@@ -82,6 +82,18 @@ playwright-cli --raw eval '() => {const fp=[...document.querySelectorAll(".ant-t
 ```
 
 Evidence: scenario-63, Library 26.08 (11.6.0800.00662), RPT_LegacyDefinition. The documented React TDZ crash (Cannot access 'Y3' before initialization) reproduces via the FILTER tab and destroys unsaved editor work. Discovered that toggling View > Editor Panel OFF (.mstrd-MenuItem.mnu-editPanel, a SAFE toggle direction) makes the editor auto-activate the FILTER tab in the same pane with zero clicks on the tab itself: the full report filter rendered ('Report Filter|View Filter|Add filters to limit the data at source.|Report Filters| Fixed year selection...|AND| Category|Electronics|AND| Region|Northeast|Mid-Atlantic|Southeast|Report Limits'), no crash, .mstrmojo-AgXtab still alive. Read it off the active tabpane. Re-enabling the Editor Panel afterwards also did NOT crash (only Filter/Themes/Format re-enable is the TDZ trigger) and restored all 7 placement chips.
+## This lab env runs a Chinese UI locale: match sort menu items by CSS class (mnu--xtab-sort-*) never by text, and expect report-grid col-ids to be percent-encoded for non-ASCII column names; the report /edit surface also has two visible ag-Grids so scope by vizKey.
+
+```text
+// locale-proof menu actuation (innerText is empty on asc/desc anyway; aria-label is localized)
+playwright-cli click 'a.mnu--xtab-sort-desc'
+playwright-cli click '.mstr-advanced-sort-actions button.rc_base_button_Primary__5f917e06'   // OK == '确定'
+// vizKey-scoped header handle (report editor has 2 visible .ag-root grids)
+// '[id*="KFDA44F8A46D3E8CDC0DA87ADEADC8265"] .ag-header-cell[col-id="cost3"]' -> exactly 1 hit
+// non-ASCII columns: col-id = encodeURIComponent(name) + ordinal, e.g. 年份 -> %E5%B9%B4%E4%BB%BD0
+```
+
+Evidence: tec-l-1183620 Library 26.07 renders in Chinese for mstr1 (menu items '升序排序'/'降序排序'/'高级排序...', OK button '确定', Cancel '取消'). On RPT_QuickSortReadyGrid the report grid's col-id values are PERCENT-ENCODED for non-ASCII column names: 年份 -> '%E5%B9%B4%E4%BB%BD0', 呼叫中心 -> '%E5%91%BC%E5%8F%AB%E4%B8%AD%E5%BF%831', 地区 -> '%E5%9C%B0%E5%8C%BA2', while the ASCII-named metric 'Cost' -> 'cost3'. Additionally the /edit editor exposes TWO simultaneously-visible .ag-root grids: the object browser (col-ids name/type/dateModified/description) and the report grid, so an .ag-root index or offsetHeight gate does not disambiguate them.
 ## File>Save in the Library report editor is a TWO-CLICK commit: the 'User Comments' dialog must be committed via .mstrmojo-Button.okBtn or the save silently never fires (empty network log, no error) - a classic false-FAIL generator for persistence tests.
 
 ```text
