@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildFuseManifest } from '../lib/fuseManifestBuilder.mjs'
+import { buildFuseManifest } from '../../lib/fuse/fuseManifestBuilder.mjs'
 
 describe('buildFuseManifest', () => {
   it('produces a single-request openclaw manifest for qa-wiki-compiler', () => {

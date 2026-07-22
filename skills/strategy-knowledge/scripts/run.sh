@@ -74,7 +74,7 @@ case "$COMMAND" in
     node "$SCRIPT_DIR/lib/compile/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   fuse)
-    node "$SCRIPT_DIR/lib/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/fuse/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   promote)
     node "$SCRIPT_DIR/lib/cmd-promote.mjs" "$KNOWLEDGE_DIR" "$@"

@@ -1,4 +1,4 @@
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 export function buildFuseCompilePrompt({
   existingArticle, newRawContent, target, source, runKey, nowIso, targetStatus = 'draft',

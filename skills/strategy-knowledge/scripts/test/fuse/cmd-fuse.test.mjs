@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const CMD = fileURLToPath(new URL('../lib/cmd-fuse.mjs', import.meta.url))
+const CMD = fileURLToPath(new URL('../../lib/fuse/cmd-fuse.mjs', import.meta.url))
 
 function seed(dir) {
   mkdirSync(join(dir, 'operational'), { recursive: true })

@@ -13,9 +13,9 @@ import { join, dirname } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
-import { writeFusedArticle, loadCatalogEntries } from './compile/articleCompiler.mjs'
-import { expectValue, RequiredValueError } from './cli-argparse/expectValue.mjs'
-import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
+import { writeFusedArticle, loadCatalogEntries } from '../compile/articleCompiler.mjs'
+import { expectValue, RequiredValueError } from '../cli-argparse/expectValue.mjs'
+import { isCapabilityMatrixEntry } from '../capability-guard/capabilityMatrixGuard.mjs'
 
 function usage() {
   console.log('Usage: cmd-fuse.mjs <knowledge-dir> --source <skill> --run <key> [--fuse-output <file>]')

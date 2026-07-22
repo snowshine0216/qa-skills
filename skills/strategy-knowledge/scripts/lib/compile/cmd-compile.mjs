@@ -16,8 +16,8 @@ import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCa
 import { ARTICLE_TYPES, isValidArticleType } from '../article-schema/articleFrontmatter.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
-import { buildFuseManifest } from '../fuseManifestBuilder.mjs'
-import { buildFuseCompilePrompt } from '../fusePromptBuilder.mjs'
+import { buildFuseManifest } from '../fuse/fuseManifestBuilder.mjs'
+import { buildFuseCompilePrompt } from '../fuse/fusePromptBuilder.mjs'
 import { expectValue, RequiredValueError } from '../cli-argparse/expectValue.mjs'
 import { isCapabilityMatrixEntry } from '../capability-guard/capabilityMatrixGuard.mjs'
 

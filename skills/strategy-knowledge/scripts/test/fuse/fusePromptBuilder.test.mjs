@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildFuseCompilePrompt } from '../lib/fusePromptBuilder.mjs'
+import { buildFuseCompilePrompt } from '../../lib/fuse/fusePromptBuilder.mjs'
 
 const target = {
   slug: 'banner-patterns-BCIN-2681',
