@@ -25,6 +25,17 @@
 //                              filtered by shard_id; Task 14 does not yet build the
 //                              operator-granted-batch reset itself — see the task
 //                              report's Escalation section)
+//
+// Task 15 post-review fix (Important 2): coverage-contract/gateRouter.mjs now
+// ALSO persists `review_rewrite_requested` events (its own per-shard GATE
+// round budget, MAX_GATE_ROUNDS_PER_SHARD) — the SAME event kind this
+// module's review round uses, since progressPlanningStage.mjs's
+// persistRewriteRequestEvents is the only path able to re-dispatch an
+// already-promoted shard, for either origin. The two rounds are kept from
+// cross-consuming each other via an origin marker (`requested_by`: 'gate' |
+// 'review') on the persisted event, read back by the SHARED (no longer
+// duplicated here) unit-commit/rewriteRequestEvents.mjs helpers, filtered to
+// `origin: 'review'` throughout this module.
 
 import { readFile, unlink, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -43,6 +54,7 @@ import {
   validateShardReviewResult, classifyHeaderBlock, aggregateReviewReport,
 } from './shardReviewResult.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from '../pipeline/progressPlanningStage.mjs'
+import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
 
 const LEGACY_REVIEW_RESULT_FILENAME = 'review_result.md'
 const REVIEWS_DIRNAME = 'reviews'
@@ -56,6 +68,10 @@ export const HARD_STAGED_REVIEW_CEILING_BYTES = 32 * 1024
 const MAX_REVIEW_DISPATCH_ATTEMPTS = 3
 // "review round (max 3 valid FAIL rewrites per operator-granted batch)".
 const MAX_REVIEW_ROUNDS_PER_SHARD = 3
+// This module's origin tag for every `review_rewrite_requested` event it
+// persists — see unit-commit/rewriteRequestEvents.mjs and this module's own
+// top doc comment (Task 15 post-review fix, Important 2).
+const REVIEW_ORIGIN = 'review'
 
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
@@ -199,20 +215,6 @@ function attemptCountFor(events, targetId, targetSha256) {
   return events.filter((e) => e.kind === 'review_dispatched' && e.target_id === targetId && e.target_sha256 === targetSha256).length
 }
 
-function reviewRoundCountFor(events, shardId) {
-  return events.filter((e) => e.kind === 'review_rewrite_requested' && e.shard_id === shardId).length
-}
-
-// Pure: the review_rewrite_requested event (if any) already issued for `shardId`
-// against its CURRENT `targetSha256` — i.e. a rewrite feedback that still applies
-// because the shard has not been rewritten since. There is at most one such event
-// per (shardId, targetSha256) pair by construction (a fresh dispatch/settle only
-// ever runs for a shard once per call, and this function is what prevents a
-// second one from ever being emitted for the same unchanged digest).
-function findActiveRewriteEvent(events, shardId, targetSha256) {
-  return events.find((e) => e.kind === 'review_rewrite_requested' && e.shard_id === shardId && e.base_shard_sha256 === targetSha256)
-}
-
 async function writeSummary(runDir, headerResult, shardResults) {
   const reportMd = aggregateReviewReport({ headerResult, shardResults })
   await writeFileAtomic(reviewResultSummaryFile(runDir), reportMd)
@@ -242,7 +244,7 @@ async function settleAllShards(runDir, progress, { coverageManifest, parsedPlan,
 // the review-round budget. Throws when the budget is already exhausted (mirrors
 // progressPlanningStage.mjs's own attempt-exhaustion throw).
 async function emitRewriteRequestForFailure(runDir, shard, built, findings, events) {
-  const roundCount = reviewRoundCountFor(events, shard.id)
+  const roundCount = countRewriteRoundsFor(events, shard.id, REVIEW_ORIGIN)
   if (roundCount >= MAX_REVIEW_ROUNDS_PER_SHARD) {
     const msg = `review stage: shard "${shard.id}" failed review ${roundCount} time(s) — exhausted the ${MAX_REVIEW_ROUNDS_PER_SHARD}-round rewrite budget for this batch.`
     await debugAppend(runDir, formatProblemEntry(nowIso(), msg, 'An operator must grant a new batch before this shard can be reviewed again.'))
@@ -254,18 +256,9 @@ async function emitRewriteRequestForFailure(runDir, shard, built, findings, even
   const baseShardSha256 = built.inputHashes.target_sha256
   const requestId = computeRewriteRequestId({ shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256 })
   await appendReviewRewriteRequestedEvent(runDir, {
-    requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, timestamp: nowIso(),
+    requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: REVIEW_ORIGIN, timestamp: nowIso(),
   })
-  return { requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256 }
-}
-
-// Pure: the raw rewriteRequest shape reconstructed from an already-persisted
-// review_rewrite_requested event (see findActiveRewriteEvent's doc comment).
-function rewriteRequestFromEvent(event) {
-  return {
-    requestId: event.request_id, shardId: event.shard_id, allowedUnitIds: event.allowed_unit_ids,
-    feedback: event.feedback, reviewRound: event.review_round, baseShardSha256: event.base_shard_sha256,
-  }
+  return { requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: REVIEW_ORIGIN }
 }
 
 // I/O: interpret every shard's settle decision — sorts each shard into exactly
@@ -282,7 +275,7 @@ async function processShardSettlements(runDir, progress, { built, settled }, eve
     const req = built.get(shard.id)
 
     if (decision.decision === 'pending') {
-      const activeRewrite = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256)
+      const activeRewrite = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN)
       if (activeRewrite) {
         rewriteRequests.push(rewriteRequestFromEvent(activeRewrite))
       } else {
@@ -300,7 +293,7 @@ async function processShardSettlements(runDir, progress, { built, settled }, eve
       // round is not new — re-surface the EXISTING request rather than burning
       // a second round for a digest that was already handled. Without this, a
       // late duplicate write could silently double-consume the round budget.
-      const alreadyActive = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256)
+      const alreadyActive = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN)
       rewriteRequests.push(alreadyActive
         ? rewriteRequestFromEvent(alreadyActive)
         : await emitRewriteRequestForFailure(runDir, shard, req, decision.result.findings, events))

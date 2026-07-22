@@ -137,10 +137,23 @@ export async function appendReviewDispatchedEvent(runDir, { attempt = 1, targetI
 // caller) is always a no-op, never a duplicate. `stage` is pinned to 'test_plan' —
 // this event describes a rewrite dispatched TO the test_plan stage, regardless of
 // which stage decided the rewrite was needed.
-export async function appendReviewRewriteRequestedEvent(runDir, { requestId, shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, timestamp }, opts = {}) {
+//
+// `requestedBy` (Task 15 post-review fix, Important 2) — 'gate' | 'review' —
+// is the origin marker unit-commit/rewriteRequestEvents.mjs's shared
+// countRewriteRoundsFor/findActiveRewriteEvent read back (as `requested_by`)
+// to keep gateRouter.mjs's and shardedReviewStage.mjs's per-shard round
+// budgets independently counted. Deliberately NOT part of the requestId hash
+// (progressPlanningStage.mjs's computeRewriteRequestId contract is exactly 5
+// fields, unchanged) — it is event-level metadata only. Omitted entirely
+// (never persisted as `requested_by: null`) when the caller does not supply
+// it, so every event persisted before this fix stays byte-for-byte what it
+// already was.
+export async function appendReviewRewriteRequestedEvent(runDir, { requestId, shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy, timestamp }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'review_rewrite_requested', stage: 'test_plan', attempt: 1, id: requestId,
     request_id: requestId, shard_id: shardId, allowed_unit_ids: allowedUnitIds,
-    feedback, review_round: reviewRound, base_shard_sha256: baseShardSha256, timestamp,
+    feedback, review_round: reviewRound, base_shard_sha256: baseShardSha256,
+    ...(requestedBy !== undefined ? { requested_by: requestedBy } : {}),
+    timestamp,
   }, opts)
 }

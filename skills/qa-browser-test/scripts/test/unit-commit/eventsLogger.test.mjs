@@ -346,4 +346,26 @@ describe('appendReviewRewriteRequestedEvent — shared shape for the test_plan r
     expect(events).toHaveLength(1)
     expect(events[0].timestamp).toBe('t0')
   })
+
+  // Task 15 post-review fix (Important 2): the origin marker distinguishing a
+  // gate-driven rewrite (coverage-contract/gateRouter.mjs) from a
+  // review-driven rewrite (review/shardedReviewStage.mjs) — see
+  // unit-commit/rewriteRequestEvents.mjs, which reads this field back.
+  it('carries requestedBy through as requested_by when supplied', async () => {
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: 'req-2', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256: 'abc', requestedBy: 'gate', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0].requested_by).toBe('gate')
+  })
+
+  it('omits requested_by entirely when not supplied — pre-existing callers stay byte-identical', async () => {
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: 'req-3', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256: 'abc', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect('requested_by' in events[0]).toBe(false)
+  })
 })

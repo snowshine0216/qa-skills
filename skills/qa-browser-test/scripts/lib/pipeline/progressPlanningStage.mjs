@@ -138,7 +138,11 @@ function normalizeRewriteRequest(raw, structural) {
   const reviewRound = raw.reviewRound
   const baseShardSha256 = raw.baseShardSha256
   const requestId = computeRewriteRequestId({ shardId: raw.shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256 })
-  return { requestId, shardId: raw.shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, shardDescr }
+  // Task 15 post-review fix (Important 2): `requestedBy` ('gate' | 'review')
+  // is forwarded opaquely — never part of the requestId hash (the Task 13
+  // contract stays exactly 5 fields) — so unit-commit/rewriteRequestEvents.mjs's
+  // origin-scoped round counters see it on the persisted event below.
+  return { requestId, shardId: raw.shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: raw.requestedBy, shardDescr }
 }
 
 // I/O: persist every normalized rewrite request as an append-only, idempotent
@@ -153,7 +157,7 @@ async function persistRewriteRequestEvents(runDir, normalized) {
     await appendReviewRewriteRequestedEvent(runDir, {
       requestId: r.requestId, shardId: r.shardId, allowedUnitIds: r.allowedUnitIds,
       feedback: r.feedback, reviewRound: r.reviewRound, baseShardSha256: r.baseShardSha256,
-      timestamp: nowIso(),
+      requestedBy: r.requestedBy, timestamp: nowIso(),
     })
   }
 }
@@ -277,7 +281,7 @@ async function appendDispatchEvent(runDir, dispatch, manifestPath) {
  *
  * @param {{ taskPath: string, runPath: string, task: object, run: object }} state
  * @param {{ runDir: string }} opts
- * @param {{ rewriteRequests?: Array<{ shardId: string, allowedUnitIds?: string[], feedback: string, reviewRound: number, baseShardSha256: string }> }} [extra]
+ * @param {{ rewriteRequests?: Array<{ shardId: string, allowedUnitIds?: string[], feedback: string, reviewRound: number, baseShardSha256: string, requestedBy?: 'gate'|'review' }> }} [extra]
  */
 export async function runProgressPlanningStage(state, opts, { rewriteRequests = [] } = {}) {
   const { task, run } = state

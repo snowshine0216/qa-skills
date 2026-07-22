@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadState } from '../../lib/run-context/workflowState.mjs'
-import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { readEvents, appendReviewRewriteRequestedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 import { extractUnitBlocks } from '../../lib/progress-tracking/progressFragment.mjs'
 import { runProgressPlanningStage } from '../../lib/pipeline/progressPlanningStage.mjs'
 import { checkoutProgressShard, promoteProgressShard } from '../../lib/progress-tracking/progressStore.mjs'
@@ -480,6 +480,92 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
 
     const events = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested')
     expect(events).toHaveLength(3)
+  })
+})
+
+// ── Origin-scoped rounds (Task 15 post-review fix, Important 2/3) ──────────
+//
+// coverage-contract/gateRouter.mjs now ALSO emits `review_rewrite_requested`
+// events (tagged `requested_by: 'gate'`) when a structural gate defect is
+// routed to a shard's owner. Without origin-scoping, those events would
+// silently consume this stage's own `reviewRoundCountFor` budget (Important
+// 2) and misattribute the exhaustion message's failure count (Important 3).
+
+describe('runShardedReviewStage — gate-origin rounds never consume review-origin round budget', () => {
+  it('3 pre-existing gate-origin rewrite rounds for a shard do not count against that shard\'s review-round budget — a genuine review FAIL still starts at round 1', async () => {
+    const runDir = await seedReviewedRun()
+
+    // Simulate 3 prior GATE-driven rewrite rounds for library-01, exactly as
+    // coverage-contract/gateRouter.mjs's buildShardRewriteRequests would have
+    // recorded them — origin-tagged 'gate', never 'review'.
+    for (let round = 1; round <= 3; round += 1) {
+      await appendReviewRewriteRequestedEvent(runDir, {
+        requestId: `gate-req-${round}`, shardId: 'library-01', allowedUnitIds: [U_LIB_1],
+        feedback: `gate round ${round}`, reviewRound: round, baseShardSha256: `gate-digest-${round}`,
+        requestedBy: 'gate', timestamp: new Date().toISOString(),
+      })
+    }
+
+    const wave = await reviewOnce(runDir)
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+
+    const result = await reviewOnce(runDir)
+    expect(result.result.status).toBe('rewrite_required')
+    // Round 1, not round 4 — the 3 gate-origin events never counted.
+    expect(result.result.rewriteRequests[0].reviewRound).toBe(1)
+
+    const reviewOriginEvents = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested' && e.requested_by === 'review')
+    expect(reviewOriginEvents).toHaveLength(1)
+  })
+
+  it('the review-round exhaustion message only reflects genuine review FAILs — gate-origin rounds never inflate or suppress it (Important 3)', async () => {
+    const runDir = await seedReviewedRun()
+
+    // Noise: 5 gate-origin rounds already on record for library-01. If these
+    // leaked into review's own round counter, either the exhaustion message's
+    // count would be wrong, or review would throw prematurely well before its
+    // own 3 genuine FAILs. Neither may happen.
+    for (let round = 1; round <= 5; round += 1) {
+      await appendReviewRewriteRequestedEvent(runDir, {
+        requestId: `gate-noise-${round}`, shardId: 'library-01', allowedUnitIds: [U_LIB_1],
+        feedback: `gate noise ${round}`, reviewRound: round, baseShardSha256: `gate-noise-digest-${round}`,
+        requestedBy: 'gate', timestamp: new Date().toISOString(),
+      })
+    }
+
+    function stagePassingExcept(wave, exceptTargetId) {
+      for (const req of wave.manifest.requests) {
+        if (req.target_id === exceptTargetId) continue
+        if (req.target_id === 'header') stageResult(wave, 'header', buildPassingHeaderResult(req.openclaw.args.task))
+        else stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.openclaw.args.task))
+      }
+    }
+
+    let wave = await reviewOnce(runDir)
+    stagePassingExcept(wave, 'library-01')
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    const r1 = await reviewOnce(runDir)
+    expect(r1.result.rewriteRequests[0].reviewRound).toBe(1) // NOT round 6
+
+    for (const round of [2, 3]) {
+      await mutateShardContent(runDir, 'library-01', U_LIB_1, `round-${round} fix`)
+      wave = await reviewOnce(runDir)
+      stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+      const r = await reviewOnce(runDir)
+      expect(r.result.rewriteRequests[0].reviewRound).toBe(round)
+    }
+
+    await mutateShardContent(runDir, 'library-01', U_LIB_1, 'round-4 fix')
+    wave = await reviewOnce(runDir)
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    // Exhausted at the TRUE review-only count (3), not 8 (3 + 5 gate-noise).
+    await expect(reviewOnce(runDir)).rejects.toThrow(/shard "library-01" failed review 3 time\(s\)/)
+
+    const reviewOriginEvents = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested' && e.requested_by === 'review')
+    expect(reviewOriginEvents).toHaveLength(3)
   })
 })
 

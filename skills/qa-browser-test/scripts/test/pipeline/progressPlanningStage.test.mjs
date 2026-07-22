@@ -411,6 +411,27 @@ describe('runProgressPlanningStage — rewriteRequests', () => {
     expect(attemptsB[0].attempt).toBe(1)
   })
 
+  // Task 15 post-review fix (Important 2): the origin marker
+  // (coverage-contract/gateRouter.mjs's 'gate' vs shardedReviewStage.mjs's
+  // 'review') must survive this stage's own normalize/persist round-trip so
+  // unit-commit/rewriteRequestEvents.mjs's origin-scoped round counters see it.
+  it('forwards requestedBy through to the persisted review_rewrite_requested event\'s requested_by field', async () => {
+    const runDir = seedRun()
+    await completeBaseWave(runDir)
+    const canonicalBefore = readFileSync(join(runDir, 'test_progress', 'shards', 'library-01.md'), 'utf8')
+    const baseShardSha256 = sha256Bytes(canonicalBefore)
+
+    const rewriteRequests = [{
+      shardId: 'library-01', allowedUnitIds: [U_LIB_1], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256, requestedBy: 'gate',
+    }]
+    await runWave(runDir, rewriteRequests)
+
+    const events = await readEvents(runDir)
+    const rr = events.find((e) => e.kind === 'review_rewrite_requested')
+    expect(rr.requested_by).toBe('gate')
+  })
+
   it('a stale rewrite request (baseShardSha256 no longer matches canonical bytes) is persisted but not dispatched', async () => {
     const runDir = seedRun()
     await completeBaseWave(runDir)

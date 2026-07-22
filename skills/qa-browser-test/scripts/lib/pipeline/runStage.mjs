@@ -52,7 +52,7 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -68,6 +68,7 @@ import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mj
 import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
+import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_SHARD } from '../coverage-contract/gateRouter.mjs'
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
 import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
@@ -156,17 +157,29 @@ function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
 
-// I/O: the legacy progress artifact's text, via the progress repository — null when no
-// progress artifact exists yet for this run. Never hardcodes the literal filename here;
-// the repository owns that. Propagates PROGRESS_LAYOUT_AMBIGUOUS (a genuine fail-closed
-// condition) rather than swallowing it alongside the missing case.
-async function readProgressTextOrNull(runDir) {
+// I/O: the full progress repository read (format/shards included, via
+// progress-tracking/progressRepository.mjs) — null when no progress artifact
+// exists yet for this run. Never hardcodes the legacy filename here; the
+// repository owns that. Propagates PROGRESS_LAYOUT_AMBIGUOUS (a genuine
+// fail-closed condition) rather than swallowing it alongside the missing
+// case. Task 15: surfaces `.format`/`.shards` too — not just `.assembledText`
+// — so the v2 gate's typed-routing step (runCoverageGate/
+// routeShardedGateViolation) does not need a second, redundant read to learn
+// whether progress is canonical/sharded.
+async function readProgressOrNull(runDir) {
   try {
-    return (await readProgress(runDir)).assembledText
+    return await readProgress(runDir)
   } catch (err) {
     if (err.code === 'PROGRESS_MISSING') return null
     throw err
   }
+}
+
+// I/O: the progress artifact's assembled text alone — null when no progress
+// artifact exists yet. Thin wrapper over readProgressOrNull for the many
+// callers that only ever need the text.
+async function readProgressTextOrNull(runDir) {
+  return (await readProgressOrNull(runDir))?.assembledText ?? null
 }
 
 // I/O: the on-disk path test_progress.md lives at (or would be created at) for
@@ -1064,21 +1077,33 @@ async function runTestPlan(state, opts) {
 // been written, validates it exhaustively via coverageValidator.validateProjection.
 // v1 runs have no coverage_execution_manifest.json — `gate` stays null and the
 // entire review flow below is byte-for-byte the pre-Task-5 v1 behavior.
+//
+// Task 15's "layered gate execution order" happens by construction here, not by
+// an extra explicit call: readProgressOrNull, for a canonical/sharded run, routes
+// through progress-tracking/progressRepository.mjs -> progressStore.mjs's
+// validateCanonicalProgress FIRST — full structural/header/manifest-owned-field
+// parity against the manifest (repository duplicate/membership failures throw
+// their own typed PROGRESS_* errors right there, before this function ever gets
+// a `testPlanMd` string back). Only once that has already succeeded does this
+// function assemble/parse the text and run the UNCHANGED, independently-rendered
+// coverageValidator.validateProjection. `progress` (the full repository read,
+// format included) is returned alongside `gate` so callers needing v1-vs-sharded
+// routing (routeShardedGateViolation) don't need a second, redundant read.
 async function runCoverageGate(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  if (!manifest) return { manifest: null, gate: null, qaPlanText: null }
+  if (!manifest) return { manifest: null, gate: null, qaPlanText: null, progress: null }
 
-  const testPlanMd = await readProgressTextOrNull(runDir)
-  if (testPlanMd === null) return { manifest, gate: null, qaPlanText: null }
+  const progress = await readProgressOrNull(runDir)
+  if (progress === null) return { manifest, gate: null, qaPlanText: null, progress: null }
 
-  const parsedTestProgress = parseTestProgress(testPlanMd)
+  const parsedTestProgress = parseTestProgress(progress.assembledText)
 
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
   const parsedSourcePlan = parseQaPlan(qaPlanText)
 
   const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
-  return { manifest, gate, qaPlanText }
+  return { manifest, gate, qaPlanText, progress }
 }
 
 // A structural violation is never a matter of reviewer taste and is NEVER waivable —
@@ -1086,6 +1111,15 @@ async function runCoverageGate(runDir) {
 // match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
 // guard, not by review_iteration: a mechanical defect must not consume — or be
 // forgiven by exhausting — the qualitative rewrite-round budget.
+//
+// v1 (no manifest) and the TRANSITIONAL shape (a v2 manifest whose progress has not
+// yet migrated off the legacy monolith — progressRepository.mjs's documented
+// coexistence case) both stay on this WHOLE-DOCUMENT reset path, UNCHANGED by Task
+// 15 (see the hard rule: "V1 gate behavior must stay unchanged"). There is no
+// per-shard layout to route against for either shape — a legacy monolith has no
+// `progress.shards` at all. Only a genuinely canonical/sharded run (progress.format
+// === 'sharded', checked by this function's caller, runReview) takes the newer
+// routeShardedGateViolation path below.
 async function handleGateViolation(state, opts, gate) {
   const { task, run } = state
   const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')
@@ -1107,6 +1141,148 @@ ${detail}
   resetTask = resetStage(resetTask, 'review')
   await saveState({ ...state, task: resetTask, run })
   return { ...state, task: resetTask, run }
+}
+
+// ── Task 15 (Increment 3, "Route structural gate failures by ownership") ────
+//
+// Only reached when progress is genuinely canonical/sharded — validateCanonicalProgress
+// has ALREADY proven every manifest-owned field and the header valid by this point
+// (readProgressOrNull -> progressRepository.readProgress -> progressStore.
+// validateCanonicalProgress; a structural/parity defect there throws its own typed
+// PROGRESS_* error before this ever runs — "repository duplicate/membership failures
+// occur BEFORE coverageValidator runs"). coverageValidator.validateProjection is its
+// OWN independent re-derivation on top of that (see coverageValidator.mjs's module
+// comment: "a bug in the renderer and a bug in the validator can never silently
+// cancel out") — this function is what happens when THAT still finds a violation.
+//
+// classifyGateViolations (gateRouter.mjs) buckets every violation by ownership:
+//   - shardDefects    -> a SCOPED planner rewrite request, persisted the SAME way
+//                        shardedReviewStage.mjs's own review-FAIL rewrites are
+//                        (appendReviewRewriteRequestedEvent, tagged
+//                        `requestedBy: 'gate'`) and picked up by the SAME wave
+//                        machine (progressPlanningStage.runProgressPlanningStage,
+//                        via runTestPlan's loadPendingRewriteRequests) on the next
+//                        test_plan dispatch. The ONLY bucket that may ever consume
+//                        PLANNER retry budget.
+//
+//                        This is what closes the v2 reset<->no-op loop: the OLD
+//                        handleGateViolation reset test_plan/review unconditionally
+//                        with NO rewriteRequests ever recorded for a sharded run — the
+//                        wave machine saw every shard already-promoted (not pristine,
+//                        so not in the base wave) and no active rewriteRequests (so
+//                        nothing in the rewrite wave either), and completed as a
+//                        silent no-op WITHOUT ever dispatching a fix or burning an
+//                        attempt. The SAME violation then re-fired on every resume,
+//                        forever, with the reset never actually bounded by anything.
+//
+//                        A SECOND, narrower loop survives that first fix alone: a
+//                        planner-UNFIXABLE shard defect (e.g. a check_id the
+//                        manifest itself declares twice for one unit — Checks is
+//                        manifest-owned/immutable to the planner) still lets the
+//                        planner "successfully" promote an edit (Setup text
+//                        changes; the defect cannot) — the digest drifts, every
+//                        gate re-check looks like a brand-new occurrence, and a
+//                        fresh requestId/round would be minted forever, one
+//                        planner spawn per cycle, never converging. gateRouter.
+//                        mjs's buildShardRewriteRequests closes THIS one too — a
+//                        per-shard GATE-round cap (MAX_GATE_ROUNDS_PER_SHARD,
+//                        independent of shardedReviewStage.mjs's own review-round
+//                        cap — see the origin-marker note below). Once a shard's
+//                        `exhausted` entry comes back non-empty, this function
+//                        escalates it into the SAME STOP path as
+//                        sourceBlockers/internalDefects below — never a 4th
+//                        dispatch.
+//   - sourceBlockers / internalDefects -> STOP. Neither is fixable by any shard
+//                        rewrite (a source blocker lives in the ORIGINAL QA plan
+//                        text; an internal defect names no unit at all, or a unit
+//                        this progress layout does not recognize — both point at a
+//                        bug upstream of the projection, not a planner-fixable prose
+//                        defect). Written to gate_block.json and thrown as a typed,
+//                        non-retried Error — never auto-retried, mirroring
+//                        dispatchShardedReview's `blocked` outcome for a header FAIL.
+//                        A shard whose gate-round budget is exhausted (above) STOPs
+//                        through this exact same path too.
+//
+// Origin marker (Task 15 post-review fix, Important 2): a gate-driven rewrite is
+// persisted via the SAME `review_rewrite_requested` event kind shardedReviewStage.
+// mjs's own review-FAIL rewrites use (progressPlanningStage.mjs's
+// persistRewriteRequestEvents is the ONLY path able to re-dispatch an
+// already-promoted shard through the wave machine, for either origin) — but every
+// event now carries `requested_by: 'gate'`, and unit-commit/rewriteRequestEvents.
+// mjs's shared round-counting helpers filter by it. gateRouter.mjs's own
+// MAX_GATE_ROUNDS_PER_SHARD cap and shardedReviewStage.mjs's MAX_REVIEW_ROUNDS_PER_SHARD
+// cap are therefore fully independent: a gate-driven round never consumes a
+// review round, and vice versa (see gateRouter.test.mjs's and
+// shardedReviewStage.test.mjs's origin-scoping tests). The PLANNER attempt budget
+// (`planner_rewrite_dispatched` events keyed on requestId, MAX_PLANNER_ATTEMPTS)
+// was always independent of both and stays so — it is what bounds each
+// INDIVIDUAL gate round's own retries; MAX_GATE_ROUNDS_PER_SHARD is what bounds
+// the TOTAL NUMBER of gate rounds a shard may ever go through before escalating.
+async function routeShardedGateViolation(state, opts, gate, progress) {
+  const { task, run } = state
+  const runDir = opts.runDir
+  const { shardDefects, sourceBlockers, internalDefects } = classifyGateViolations(gate.violations, progress)
+
+  if (sourceBlockers.length > 0 || internalDefects.length > 0) {
+    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects })
+  }
+
+  const events = await readEvents(runDir)
+  const { requests, exhausted } = buildShardRewriteRequests(shardDefects, progress, events)
+
+  if (exhausted.length > 0) {
+    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers: [], internalDefects: [], exhaustedShardRounds: exhausted })
+  }
+
+  for (const r of requests) {
+    if (!r.isNew) continue
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: r.requestId, shardId: r.shardId, allowedUnitIds: r.allowedUnitIds,
+      feedback: r.feedback, reviewRound: r.reviewRound, baseShardSha256: r.baseShardSha256,
+      requestedBy: r.requestedBy, timestamp: nowIso(),
+    })
+  }
+
+  await debugAppend(runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation (${gate.violations.length} violation(s)) routed to ${requests.length} shard(s): ${requests.map((r) => r.shardId).join(', ')}`,
+    'Scoped rewrite request(s) recorded — the next test_plan wave dispatches ONLY the affected shard(s) and consumes planner retry budget, never a whole-document reset.',
+  ))
+
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// I/O: persist a non-waivable, non-retried STOP for gate violations that name no
+// shard able to own the fix (a source blocker: the SOURCE plan itself needs a human
+// edit; an internal defect: an unexplained aggregate-only mismatch or a unit this
+// progress layout does not recognize — a manifest-freeze/scaffold bug, not a
+// planner-fixable prose defect) OR for a shard whose GATE-round budget is exhausted
+// (a defect the planner has proven, MAX_GATE_ROUNDS_PER_SHARD times, it cannot fix —
+// see routeShardedGateViolation's Critical-1 note). Mirrors dispatchShardedReview's
+// `review_block.json` audit-record-then-throw shape for a header FAIL. Never touches
+// task/run — nothing is reset, so a re-invocation of this stage hits the identical
+// STOP again rather than silently retrying something that can never be fixed by
+// another planner pass.
+async function stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects, exhaustedShardRounds = [] }) {
+  const classification = sourceBlockers.length > 0
+    ? 'source_blocker'
+    : internalDefects.length > 0
+      ? 'internal_defect'
+      : 'gate_round_exhausted'
+  await writeJson(join(runDir, 'gate_block.json'), {
+    classification, sourceBlockers, internalDefects, exhaustedShardRounds, timestamp: nowIso(),
+  })
+  await debugAppend(runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation cannot be routed to any shard (${classification}: ${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ${exhaustedShardRounds.length} shard(s) exhausted their gate-round budget)`,
+    'Non-waivable and never auto-retried. Resolve the underlying source plan or manifest/scaffold defect before re-running. See gate_block.json.',
+  ))
+  throw new Error(
+    `gate_blocked: coverage gate violation cannot be fixed by any shard rewrite (${classification}) — ` +
+    `${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ` +
+    `${exhaustedShardRounds.length} shard(s) exhausted their ${MAX_GATE_ROUNDS_PER_SHARD}-round gate-fix budget. See gate_block.json.`
+  )
 }
 
 // Emits the review_exhausted operator-choice spawn manifest and waits (via
@@ -1259,10 +1435,20 @@ export async function runReview(state, opts) {
 
   // Deterministic, non-waivable structural gate — ALWAYS checked first, on every
   // entry (fresh dispatch or resume), before any qualitative review logic runs.
-  // v1 runs (no manifest) are a complete no-op here (gate stays null).
-  const { manifest, gate, qaPlanText } = await runCoverageGate(opts.runDir)
+  // v1 runs (no manifest) are a complete no-op here (gate stays null). `progress`
+  // (whenever gate is non-null, progress is too — see runCoverageGate) is reused
+  // below instead of a second, redundant readProgress call.
+  const { manifest, gate, qaPlanText, progress } = await runCoverageGate(opts.runDir)
   if (gate && !gate.ok) {
-    return await handleGateViolation(state, opts, gate)
+    // Task 15: only a genuinely canonical/sharded progress store gets the
+    // ownership-routed treatment (scoped shard rewrite, or a typed STOP for a
+    // source blocker/internal defect) — v1 (no manifest) and the TRANSITIONAL
+    // shape (a v2 manifest whose progress has not yet migrated off the legacy
+    // monolith — progressRepository.mjs's documented coexistence case) both stay
+    // on the pre-existing whole-document handleGateViolation path, unchanged.
+    return progress?.format === 'sharded'
+      ? await routeShardedGateViolation(state, opts, gate, progress)
+      : await handleGateViolation(state, opts, gate)
   }
 
   // Coverage-contract v2 (Task 14, Increment 3 — "Add structured per-shard
@@ -1276,14 +1462,8 @@ export async function runReview(state, opts) {
   // Only a genuinely canonical/sharded progress store gets the structured
   // per-shard/header review; everything else (v1, and this transitional shape)
   // falls through untouched to the pre-existing Markdown review loop below.
-  if (manifest) {
-    const progressForFormat = await readProgress(opts.runDir).catch((err) => {
-      if (err.code === 'PROGRESS_MISSING') return null
-      throw err
-    })
-    if (progressForFormat?.format === 'sharded') {
-      return await dispatchShardedReview(state, opts)
-    }
+  if (manifest && progress?.format === 'sharded') {
+    return await dispatchShardedReview(state, opts)
   }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
