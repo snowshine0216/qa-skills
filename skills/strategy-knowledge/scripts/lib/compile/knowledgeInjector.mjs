@@ -39,8 +39,8 @@ async function loadRawHelpers() {
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-// scripts/lib → scripts → skill → skills → repo root
-const DEFAULT_REPO_ROOT = join(__dirname, '..', '..', '..', '..')
+// scripts/lib/compile → scripts/lib → scripts → skill → skills → repo root
+const DEFAULT_REPO_ROOT = join(__dirname, '..', '..', '..', '..', '..')
 
 function _readGaps(runDir) {
   if (!runDir) return undefined
