@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { injectKnowledge } from '../lib/knowledgeInjector.mjs'
+import { injectKnowledge } from '../../lib/compile/knowledgeInjector.mjs'
 
 describe('injectKnowledge', () => {
   it('returns no-files-collected when collect yields zero files', async () => {

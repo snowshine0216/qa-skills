@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCompilePrompt } from '../lib/compilePromptBuilder.mjs'
+import { buildCompilePrompt } from '../../lib/compile/compilePromptBuilder.mjs'
 
 describe('buildCompilePrompt — knowledgeGaps', () => {
   const baseArgs = ['qa-browser-test', 'BCED-4945', 'raw content here', ['prompt-file-import-datatransfer'], '2026-04-20T00:00:00Z']

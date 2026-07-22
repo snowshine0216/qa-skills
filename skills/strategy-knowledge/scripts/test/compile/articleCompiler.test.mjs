@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { compile } from '../lib/articleCompiler.mjs'
+import { compile } from '../../lib/compile/articleCompiler.mjs'
 
 // --- Helpers ---
 
@@ -260,7 +260,7 @@ describe('articleCompiler.compileFromLlmOutput', () => {
   afterEach(() => { rmSync(tmpRoot, { recursive: true, force: true }) })
 
   it('writes a valid article to knowledge/operational/ from a precomputed LLM output', async () => {
-    const { compileFromLlmOutput } = await import('../lib/articleCompiler.mjs')
+    const { compileFromLlmOutput } = await import('../../lib/compile/articleCompiler.mjs')
     const llmOutput = makeValidArticle()
     const result = await compileFromLlmOutput({
       source: 'qa-browser-test',
@@ -275,7 +275,7 @@ describe('articleCompiler.compileFromLlmOutput', () => {
   })
 
   it('returns an error when LLM output is missing frontmatter', async () => {
-    const { compileFromLlmOutput } = await import('../lib/articleCompiler.mjs')
+    const { compileFromLlmOutput } = await import('../../lib/compile/articleCompiler.mjs')
     const result = await compileFromLlmOutput({
       source: 'qa-browser-test',
       runKey: 'BCIN-2681',
@@ -289,7 +289,7 @@ describe('articleCompiler.compileFromLlmOutput', () => {
 
 describe('articleCompiler: input truncation helpers', () => {
   it('truncates raw content preserving first 500 words + last 2000 words', async () => {
-    const { truncateRawContent } = await import('../lib/articleCompiler.mjs')
+    const { truncateRawContent } = await import('../../lib/compile/articleCompiler.mjs')
 
     const words = Array.from({ length: 7000 }, (_, i) => `word${i}`)
     const content = words.join(' ')
@@ -307,7 +307,7 @@ describe('articleCompiler: input truncation helpers', () => {
   })
 
   it('returns content unchanged if under the word limit', async () => {
-    const { truncateRawContent } = await import('../lib/articleCompiler.mjs')
+    const { truncateRawContent } = await import('../../lib/compile/articleCompiler.mjs')
 
     const content = 'This is a short document with few words.'
     expect(truncateRawContent(content)).toBe(content)

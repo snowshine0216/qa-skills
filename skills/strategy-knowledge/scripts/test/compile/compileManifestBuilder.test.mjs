@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCompileManifest } from '../lib/compileManifestBuilder.mjs'
+import { buildCompileManifest } from '../../lib/compile/compileManifestBuilder.mjs'
 
 describe('buildCompileManifest', () => {
   it('produces a manifest with one request targeting the qa-wiki-compiler agent', () => {

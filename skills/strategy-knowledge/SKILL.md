@@ -137,7 +137,7 @@ LLM-merges the rest into it as duplicates. Emits `SPAWN_MANIFEST_FUSE`; re-run w
 > **Capability-matrix fusion guard (Item 3.6, ADR 0025):** a `capability-matrix`-tagged
 > entry is excluded from BOTH the target and duplicate/`_archives` roles here, even when
 > it is the oldest same-source match. The fused-write boundary (`writeFusedArticle` in
-> `scripts/lib/articleCompiler.mjs`) independently rereads the target and every
+> `scripts/lib/compile/articleCompiler.mjs`) independently rereads the target and every
 > `_archives` entry from disk before writing anything — so even a forged or stale
 > `spawn_manifest_fuse.json` naming the capability article cannot merge-then-archive it.
 > A blocked attempt refuses with `FUSE_CAPABILITY_MATRIX_FORBIDDEN` and leaves every

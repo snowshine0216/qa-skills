@@ -71,7 +71,7 @@ case "$COMMAND" in
     node "$SCRIPT_DIR/lib/ingest/cmd-collect.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   compile)
-    node "$SCRIPT_DIR/lib/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/compile/cmd-compile.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   fuse)
     node "$SCRIPT_DIR/lib/cmd-fuse.mjs" "$KNOWLEDGE_DIR" "$@"

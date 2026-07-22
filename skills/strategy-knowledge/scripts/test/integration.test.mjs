@@ -12,7 +12,7 @@ import { renderIndex } from '../lib/catalog/indexRenderer.mjs'
 import { retrieve } from '../lib/retrieval/wikiRetrieval.mjs'
 import { resolveWikilinks } from '../lib/retrieval/wikilinkResolver.mjs'
 import { collect } from '../lib/ingest/rawCollector.mjs'
-import { compile } from '../lib/articleCompiler.mjs'
+import { compile } from '../lib/compile/articleCompiler.mjs'
 
 describe('integration: reindex → retrieve pipeline', () => {
   let knowledgeDir

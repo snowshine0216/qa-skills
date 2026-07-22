@@ -5,7 +5,7 @@ import {
   truncateRawContent,
   buildSlug,
   whitelistFrontmatter,
-} from '../lib/compilePromptBuilder.mjs'
+} from '../../lib/compile/compilePromptBuilder.mjs'
 
 describe('buildCompilePrompt', () => {
   it('embeds source, runKey, raw content, ISO timestamp, and catalog wikilink hints', () => {

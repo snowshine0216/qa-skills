@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { injectKnowledge } from '../lib/knowledgeInjector.mjs'
+import { injectKnowledge } from '../../lib/compile/knowledgeInjector.mjs'
 
 describe('injectKnowledge — knowledge_gaps.json pass-through (orchestrator mode)', () => {
   let outputDir, knowledgeDir, rawDir, runDir

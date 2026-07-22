@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const CMD = resolve(SCRIPT_DIR, '../lib/cmd-compile.mjs')
+const CMD = resolve(SCRIPT_DIR, '../../lib/compile/cmd-compile.mjs')
 const NODE = process.execPath
 
 function setupKnowledgeDir() {

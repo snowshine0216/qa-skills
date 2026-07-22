@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/test/cmd-compile.target.test.mjs
+// skills/strategy-knowledge/scripts/test/compile/cmd-compile.target.test.mjs
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const CMD = resolve(SCRIPT_DIR, '../lib/cmd-compile.mjs')
+const CMD = resolve(SCRIPT_DIR, '../../lib/compile/cmd-compile.mjs')
 const NODE = process.execPath
 
 function setupKb() {

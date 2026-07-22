@@ -1,4 +1,4 @@
-import { isCapabilityMatrixEntry } from './capability-guard/capabilityMatrixGuard.mjs'
+import { isCapabilityMatrixEntry } from '../capability-guard/capabilityMatrixGuard.mjs'
 
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'of', 'for', 'in', 'on',

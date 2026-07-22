@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const CMD = fileURLToPath(new URL('../lib/cmd-compile.mjs', import.meta.url))
+const CMD = fileURLToPath(new URL('../../lib/compile/cmd-compile.mjs', import.meta.url))
 
 describe('cmd-compile orchestrator resume with merge target', () => {
   it('emits SPAWN_MANIFEST_FUSE when the LLM output matches an existing source', () => {

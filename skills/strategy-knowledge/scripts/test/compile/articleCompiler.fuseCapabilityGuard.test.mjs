@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeFusedArticle } from '../lib/articleCompiler.mjs'
+import { writeFusedArticle } from '../../lib/compile/articleCompiler.mjs'
 
 const CAPABILITY_ARTICLE = `---
 title: Capability Matrix — Advanced Sort

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { compileFromLlmOutput } from '../lib/articleCompiler.mjs'
+import { compileFromLlmOutput } from '../../lib/compile/articleCompiler.mjs'
 
 function seedKnowledge(dir) {
   mkdirSync(join(dir, 'operational'), { recursive: true })

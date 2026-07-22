@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findMergeTarget } from '../lib/mergeDetector.mjs'
+import { findMergeTarget } from '../../lib/compile/mergeDetector.mjs'
 
 const entry = (overrides) => ({
   slug: 'alpha', title: 'Alpha', tags: [], type: 'operational',

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { parse, serialize } from './article-schema/articleFrontmatter.mjs'
 import { buildFuseCompilePrompt } from './fusePromptBuilder.mjs'
 import { buildFuseManifest } from './fuseManifestBuilder.mjs'
-import { writeFusedArticle, loadCatalogEntries } from './articleCompiler.mjs'
+import { writeFusedArticle, loadCatalogEntries } from './compile/articleCompiler.mjs'
 import { planPromotions } from './promoteCandidateSelector.mjs'
 import { isCapabilityMatrixEntry, formatPromoteSkipMessage } from './capability-guard/capabilityMatrixGuard.mjs'
 

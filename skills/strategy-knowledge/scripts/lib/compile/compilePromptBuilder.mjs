@@ -1,8 +1,8 @@
 // Pure: prompt construction + LLM-output validation for strategy-knowledge compile.
 // No I/O, no callBridge — that lives in the orchestrator-driven cmd-compile.mjs path.
 
-import { parse } from './article-schema/articleFrontmatter.mjs'
-import { USAGE_REPORTING_INSTRUCTION } from '../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { parse } from '../article-schema/articleFrontmatter.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 const VALID_TYPES = new Set(['domain', 'operational'])
 const ALLOWED_FM_FIELDS = new Set([

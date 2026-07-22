@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const CMD = fileURLToPath(new URL('../lib/cmd-compile.mjs', import.meta.url))
+const CMD = fileURLToPath(new URL('../../lib/compile/cmd-compile.mjs', import.meta.url))
 const SOURCE_KEY = 'qa-browser-test/BCIN-2681'
 
 function seed(dir) {

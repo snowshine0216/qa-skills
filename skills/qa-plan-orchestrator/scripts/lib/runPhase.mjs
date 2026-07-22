@@ -288,7 +288,7 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
       if (process.env.EVAL_FIXTURES_DIR) {
         console.log('[wiki] Skipping knowledge injection in eval mode')
       } else try {
-        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/knowledgeInjector.mjs')
+        const { injectKnowledge } = await import('../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
         const opts = state?.run?.wiki_pending_llm_output_file
           ? { llmOutputFile: state.run.wiki_pending_llm_output_file }
           : {}
