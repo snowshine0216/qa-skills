@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { isMainModule } from '../../../../lib/isMainModule.mjs';
+import { isMainModule } from '../../../../../lib/isMainModule.mjs';
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));

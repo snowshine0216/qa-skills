@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { generateReport } from '../lib/generate_report.mjs';
+import { generateReport } from '../../lib/report-generation/generate_report.mjs';
 
 async function writeJiraRaw(runDir, issues) {
   await mkdir(join(runDir, 'context'), { recursive: true });

@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 
-import { parsePrImpactMd } from '../lib/parse_pr_impact_md.mjs';
+import { parsePrImpactMd } from '../../lib/pr-impact/parse_pr_impact_md.mjs';
 
 it('extracts PR number from heading', () => {
   const result = parsePrImpactMd('# PR Impact Analysis: #22621');
@@ -86,7 +86,7 @@ it('does not invent HIGH from an incidental p0 mention', () => {
 });
 
 it('agrees with summarizePrImpacts on the same document', async () => {
-  const { parseRiskLevel } = await import('../lib/summarize_pr_impacts.mjs');
+  const { parseRiskLevel } = await import('../../lib/pr-impact/summarize_pr_impacts.mjs');
   const documents = [
     '# PR Impact Analysis: #200\n\n### QA Regression Risk\n**Rating: High**',
     '# PR Impact Analysis: #201\n\nRisk Level: Critical',

@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { extractFeatureMetadata } from '../lib/extract_feature_metadata.mjs';
+import { extractFeatureMetadata } from '../../lib/feature-summary/extract_feature_metadata.mjs';
 
 it('extractFeatureMetadata preserves Jira issue type from route_decision schema', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-feature-metadata-'));

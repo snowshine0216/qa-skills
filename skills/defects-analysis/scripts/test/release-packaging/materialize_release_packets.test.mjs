@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { materializeReleasePackets } from '../lib/materialize_release_packets.mjs';
+import { materializeReleasePackets } from '../../lib/release-packaging/materialize_release_packets.mjs';
 
 it('materializeReleasePackets copies final report and feature summary into release-scoped packet dirs', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-release-packets-'));

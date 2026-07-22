@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { validateReportBundle } from '../lib/report_bundle_validator.mjs';
+import { validateReportBundle } from '../../lib/report-review/report_bundle_validator.mjs';
 
 async function makeValidBundle(runDir) {
   await mkdir(join(runDir, 'context'), { recursive: true });

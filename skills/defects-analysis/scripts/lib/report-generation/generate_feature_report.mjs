@@ -3,9 +3,9 @@ import { readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildFeatureSummaryData } from './build_feature_summary.mjs';
-import { inferFunctionalArea } from './derive_functional_area.mjs';
-import { parsePrImpactMd } from './parse_pr_impact_md.mjs';
+import { buildFeatureSummaryData } from '../feature-summary/build_feature_summary.mjs';
+import { inferFunctionalArea } from '../feature-summary/derive_functional_area.mjs';
+import { parsePrImpactMd } from '../pr-impact/parse_pr_impact_md.mjs';
 
 const DONE_STATUSES = new Set(['Done', 'Resolved', 'Closed']);
 const HIGH_RISK_PATTERN = /high|critical|blocker|p0|p1/i;
