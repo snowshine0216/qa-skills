@@ -26,7 +26,8 @@ import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { countFindings, formatFindingsSection } from '../unit-commit/findingsTracker.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from '../test-plan/testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../test-plan/testPlanBuilder.mjs'
+import { runProgressPlanningStage } from './progressPlanningStage.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
 import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
@@ -932,6 +933,17 @@ async function runTestPlan(state, opts) {
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
+  // Coverage-contract v2 (Task 13, Increment 3 — "Build bounded shard context
+  // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/
+  // completion state machine for a per-shard planner wave lives in
+  // progressPlanningStage.mjs — this is a narrow call, not a second copy of
+  // it here. `rewriteRequests` is empty until a later task wires the review
+  // loop's structured feedback into this call. V1 (coverageManifest === null)
+  // falls through untouched to the pre-existing monolithic builder path below.
+  if (coverageManifest) {
+    return runProgressPlanningStage(state, opts, { rewriteRequests: [] })
+  }
+
   // Read spawn events once — used for retry guard and attempt numbering below.
   const tpSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
@@ -978,17 +990,11 @@ async function runTestPlan(state, opts) {
   if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt.
-  // v2 (coverageManifest present) dispatches the manifest-aware v2 builders so the
-  // planner sees the SAME execution-unit-ids/check_ids the Stage-4 coverage gate will
-  // later validate the projection against; v1 (coverageManifest === null) is byte-for-
-  // byte the pre-existing behavior — additive branch only, never a replacement.
-  const prompt = coverageManifest
-    ? (feedback
-        ? buildRewritePromptV2(coverageManifest, parsedPlan, envInfo, feedback, { strategyTestRunDir, outputDir: opts.runDir })
-        : buildTestPlanPromptV2(coverageManifest, parsedPlan, envInfo, { strategyTestRunDir, outputDir: opts.runDir }))
-    : (feedback
-        ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
-        : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir))
+  // v1 only (coverageManifest is always null here — the v2 branch above already
+  // returned) — byte-for-byte the pre-existing behavior.
+  const prompt = feedback
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build

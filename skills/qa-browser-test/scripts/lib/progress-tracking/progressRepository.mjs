@@ -26,6 +26,20 @@ import { validateCanonicalProgress } from './progressStore.mjs'
 const LEGACY_FILENAME = 'test_progress.md'
 const CANONICAL_DIRNAME = 'test_progress'
 
+/**
+ * Pure: the on-disk path a v1 (or transitionally, a not-yet-migrated v2)
+ * planner dispatch should target for its legacy `test_progress.md` output —
+ * `join(outputDir, LEGACY_FILENAME)` when `outputDir` is truthy, else the
+ * bare filename (same fallback the pre-Task-13 callers computed inline).
+ * Centralizing this here — the sole module the repository boundary scan
+ * (repositoryBoundary.test.mjs) allowlists as owning the legacy literal —
+ * lets testPlanBuilder.mjs's v1 prompt/manifest builders stop embedding the
+ * literal filename themselves, without changing a single byte they emit.
+ */
+export function legacyPlannerOutputFile(outputDir) {
+  return outputDir ? join(outputDir, LEGACY_FILENAME) : LEGACY_FILENAME
+}
+
 // I/O: lstat that resolves to null on ENOENT instead of throwing, so callers
 // can branch on presence without a try/catch at every call site.
 async function statOrNull(path) {

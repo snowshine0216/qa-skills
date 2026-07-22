@@ -4,7 +4,7 @@
 // `objects_to_create.json`, root `review_result.md` — used as an actual path directive
 // (a direct `join()` argument, a template interpolation immediately after a path
 // separator, a bare quoted/backtick literal, or the value of a JSON manifest field).
-// A match classified as a path directive must live in one of the three allowlists
+// A match classified as a path directive must live in one of the two allowlists
 // below (compared verbatim against the plan); every other match is a violation.
 //
 // Purely descriptive mentions — a `//`/`/** */` comment, or a human-readable label like
@@ -34,6 +34,10 @@ const LEGACY_NAMES = ['test_progress.md', 'objects_to_create.json', 'review_resu
 // test_progress.md to refuse mutating it (PROGRESS_MIGRATION_REQUIRED /
 // PROGRESS_V1_MONOLITH), which requires the literal legacy filename. It is
 // repository code in exactly the sense this allowlist sanctions.
+// progress-tracking/progressRepository.mjs additionally (Task 13) exports
+// `legacyPlannerOutputFile(outputDir)` — the sole computation of the v1
+// planner's output path, now the ONLY place in production code besides this
+// repository module itself that constructs it.
 const ALLOWLIST = new Set([
   'progress-tracking/progressRepository.mjs',
   'progress-tracking/progressStore.mjs',
@@ -43,16 +47,25 @@ const ALLOWLIST = new Set([
   'run-artifacts/migrateProgressArtifact.mjs',
 ])
 
-const TRANSITIONAL_OUTPUT_ALLOWLIST = new Set([
-  'test-plan/testPlanBuilder.mjs',
-])
-
-// Each TRANSITIONAL_OUTPUT_ALLOWLIST file is permitted path directives naming ONLY its
-// own output target (Task 8 removed the depClassifierBuilder.mjs entry — it now stages
-// to classifier-output.json, never the legacy root path; Task 13 removes this last entry).
-const TRANSITIONAL_OUTPUT_TARGET = {
-  'test-plan/testPlanBuilder.mjs': 'test_progress.md',
-}
+// Task 13 (run-dir-sharding, Increment 3) removed the LAST TRANSITIONAL_OUTPUT_ALLOWLIST
+// entry (test-plan/testPlanBuilder.mjs — Task 8 already removed depClassifierBuilder.mjs's
+// the same way, staging to classifier-output.json instead). testPlanBuilder.mjs's v1
+// functions (buildTestPlanPrompt/buildRewritePrompt/buildTestPlanManifest — unchanged,
+// still exactly what runStage.mjs's v1 branch dispatches, per plan-shared-context.md's "V1
+// progress remains monolithic") no longer embed the literal `test_progress.md` themselves;
+// they call progressRepository.mjs's exported `legacyPlannerOutputFile(outputDir)`, so the
+// literal now lives ONLY inside the ALLOWLIST-ed repository module below (byte-identical
+// output — see testPlanBuilder.test.mjs / coverageContractE2E.test.mjs, unchanged and
+// still green). The coverage-contract v2 dispatch separately never needed an entry at all
+// — runStage.mjs's v2 branch is a narrow call to runProgressPlanningStage
+// (pipeline/progressPlanningStage.mjs), which builds its wave manifest entirely from
+// shardContext.mjs's pure prompt renderer and progressStore.mjs's staging checkout paths
+// (`.staging/test_progress/<shardId>.md`, never the legacy root literal) — proven directly
+// by the "v2 dispatch never needs an allowlist entry" test below.
+//
+// The TRANSITIONAL_OUTPUT_ALLOWLIST/TRANSITIONAL_OUTPUT_TARGET mechanism itself is
+// deliberately removed now that it is empty, rather than left as dead scaffolding —
+// re-add it (mirroring this same shape) if a future transitional output path needs it.
 
 const TRANSITIONAL_REVIEW_ALLOWLIST = new Set([
   'pipeline/runStage.mjs',
@@ -112,9 +125,6 @@ function findMatches(text, name) {
 // Pure: classify one path-directive match for `relPath` against the three allowlists.
 function classify(relPath, name) {
   if (ALLOWLIST.has(relPath)) return 'allowed'
-  if (TRANSITIONAL_OUTPUT_ALLOWLIST.has(relPath)) {
-    return TRANSITIONAL_OUTPUT_TARGET[relPath] === name ? 'allowed' : 'violation'
-  }
   if (TRANSITIONAL_REVIEW_ALLOWLIST.has(relPath)) {
     return name === 'review_result.md' ? 'allowed' : 'violation'
   }
@@ -154,5 +164,34 @@ describe('repository boundary — legacy artifact paths', () => {
   it('has no unallowlisted literal test_progress.md / objects_to_create.json / root review_result.md path directive in production code', () => {
     const findings = scanProductionFiles()
     expect(findings, `${findings.length} unallowlisted legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
+  })
+
+  // Task 13: the whole point of replacing the v2 test_plan dispatch with
+  // runProgressPlanningStage + buildShardContext was that the final planner
+  // manifest contains ONLY staging checkout paths, never the legacy root
+  // output target — proven directly here (independent of the allowlists
+  // above) by scanning both new modules for the legacy literal at all. Since
+  // neither file appears in ANY allowlist above, an empty `findings` here is
+  // only possible if the scan found no path-directive occurrence whatsoever —
+  // no allowlist entry is or ever should be needed for them.
+  it('the new v2 planning modules (progressPlanningStage.mjs, shardContext.mjs) never construct the legacy test_progress.md literal', () => {
+    const files = [
+      'pipeline/progressPlanningStage.mjs',
+      'test-plan/shardContext.mjs',
+    ]
+    const findings = files.flatMap((rel) => scanFileText(rel, readFileSync(join(LIB_ROOT, rel), 'utf8')))
+    expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
+  })
+
+  // Task 13: testPlanBuilder.mjs's v1 functions now source the legacy output
+  // path from progressRepository.mjs's exported legacyPlannerOutputFile
+  // instead of embedding the literal themselves — this is the property that
+  // let TRANSITIONAL_OUTPUT_ALLOWLIST's last entry be removed rather than
+  // merely narrowed. Proven directly (independent of the main scan, which
+  // would already fail if this regressed): zero path-directive occurrences of
+  // any legacy name in testPlanBuilder.mjs's own source.
+  it('testPlanBuilder.mjs no longer contains any quoted legacy-artifact path directive of its own', () => {
+    const findings = scanFileText('test-plan/testPlanBuilder.mjs', readFileSync(join(LIB_ROOT, 'test-plan/testPlanBuilder.mjs'), 'utf8'))
+    expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
   })
 })

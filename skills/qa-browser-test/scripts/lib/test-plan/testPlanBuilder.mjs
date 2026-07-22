@@ -7,12 +7,12 @@
 // scenario to specific `(role, url_slot, user_slot)` triples via `{role.slot.url}` /
 // `{role.slot.user}` placeholders, and to emit an `## Environment Pool` table at the top.
 
-import { join } from 'node:path'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 import { expandMatrix } from './matrixExpansion.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
 import { buildProgressHeader, renderUnitScaffold } from './progressScaffold.mjs'
+import { legacyPlannerOutputFile } from '../progress-tracking/progressRepository.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -296,7 +296,7 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCre
 
   const scenarioSummaries = parsedPlan.scenarios.map((s) => formatScenarioSummary(s, parsedPlan.commonSetup)).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
-  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+  const outputFile = legacyPlannerOutputFile(outputDir)
 
   const objectsSection = objectsToCreate ? `\n${formatObjectsContext(objectsToCreate)}\n` : ''
   const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
@@ -408,7 +408,7 @@ export function buildTestPlanPromptV2(manifest, parsedPlan, envInfo, opts = {}) 
 
   const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)
   const projectLine = envInfo?.project ? `\n- Project: ${envInfo.project}` : ''
-  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+  const outputFile = legacyPlannerOutputFile(outputDir)
 
   return `You are a QA test plan builder. Convert the coverage execution manifest below into a browser-executable test plan written as test_progress.md.
 
@@ -489,7 +489,7 @@ export function buildTestPlanManifest(outputDir, prompt) {
           args: {
             label: 'test-plan-md',
             task: prompt,
-            output_file: join(outputDir, 'test_progress.md'),
+            output_file: legacyPlannerOutputFile(outputDir),
             output_format: 'markdown',
           },
         },
@@ -508,7 +508,7 @@ export function buildRewritePrompt(parsedPlan, envInfo, feedback, opts = {}, obj
 
   const scenarioSummaries = parsedPlan.scenarios.map((s) => formatScenarioSummary(s, parsedPlan.commonSetup)).join('\n\n')
   const scenarioCount = parsedPlan.scenarios.length
-  const outputFile = outputDir ? join(outputDir, 'test_progress.md') : 'test_progress.md'
+  const outputFile = legacyPlannerOutputFile(outputDir)
 
   const objectsSection = objectsToCreate ? `\n${formatObjectsContext(objectsToCreate)}\n` : ''
   const envBlock = envInfo?.envs ? formatEnvPoolContext(envInfo) : formatLegacyEnvBlock(envInfo)

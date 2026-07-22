@@ -108,3 +108,26 @@ the run is coverage-contract v2. That manifest is the immutable contract — you
   (`coverageValidator.mjs`). If your projection ever drifts from the manifest, that gate fails
   closed and you will be asked to regenerate it; getting the identity fields exactly right the
   first time avoids that round trip.
+
+## Shard wave editing (coverage-contract v2)
+
+A v2 run's `test_progress` is a set of bounded shards, not one document. When your task says
+"editing ONE shard" and names a specific output file, you are editing a SINGLE, PRESEEDED shard
+file in place — never authoring the whole test plan from scratch. In this mode:
+
+- Edit exactly the file named in the task, in place. Never create a new file, never write to the
+  run's canonical `test_progress/` directory directly, and never touch any other file — including
+  another shard's file, even if you can see its id mentioned as a cross-shard endpoint.
+- Change ONLY the `**Setup:**` and `**Notes:**` fields of the unit(s) the task allows you to edit.
+  Every other line — the `<!-- unit: ... -->` anchor, the `### <unit-id> —` heading, `**Status:**`,
+  `**Coverage depth:**`, `**Fixture:**`, `**Depends on:**`, and every `**Checks:**` line — is
+  manifest- or runtime-owned. Leave those byte-for-byte unchanged; only the Setup instructions
+  (and Notes, if present) are yours to write.
+- Never add, remove, or rename a `<!-- unit: ... -->` anchor or any `##`/`###` heading — no global
+  headings of your own in this mode, and never a `## Status Summary` (that block is always
+  derived, never something you write).
+- If the task includes a `## Previous Review Feedback` section, you are REVISING an existing edit
+  — address the feedback by rewriting only the Setup/Notes of the unit(s) it names, the same
+  narrowly-scoped in-place edit described above, never a full rewrite of the shard file.
+- Direct writes to the canonical `test_progress/` directory are never part of your job in this
+  mode, in any circumstance — the orchestrator promotes your staged edit after validating it.
