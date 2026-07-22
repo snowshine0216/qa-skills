@@ -138,9 +138,10 @@ function normalizeRewriteRequest(raw, structural) {
   const reviewRound = raw.reviewRound
   const baseShardSha256 = raw.baseShardSha256
   const requestId = computeRewriteRequestId({ shardId: raw.shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256 })
-  // Task 15 post-review fix (Important 2): `requestedBy` ('gate' | 'review')
-  // is forwarded opaquely — never part of the requestId hash (the Task 13
-  // contract stays exactly 5 fields) — so unit-commit/rewriteRequestEvents.mjs's
+  // Task 15 post-review fix (Important 2), extended by Task 16 (a third
+  // origin, 'user'): `requestedBy` ('gate' | 'review' | 'user') is forwarded
+  // opaquely — never part of the requestId hash (the Task 13 contract stays
+  // exactly 5 fields) — so unit-commit/rewriteRequestEvents.mjs's
   // origin-scoped round counters see it on the persisted event below.
   return { requestId, shardId: raw.shardId, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: raw.requestedBy, shardDescr }
 }
@@ -281,7 +282,7 @@ async function appendDispatchEvent(runDir, dispatch, manifestPath) {
  *
  * @param {{ taskPath: string, runPath: string, task: object, run: object }} state
  * @param {{ runDir: string }} opts
- * @param {{ rewriteRequests?: Array<{ shardId: string, allowedUnitIds?: string[], feedback: string, reviewRound: number, baseShardSha256: string, requestedBy?: 'gate'|'review' }> }} [extra]
+ * @param {{ rewriteRequests?: Array<{ shardId: string, allowedUnitIds?: string[], feedback: string, reviewRound: number, baseShardSha256: string, requestedBy?: 'gate'|'review'|'user' }> }} [extra]
  */
 export async function runProgressPlanningStage(state, opts, { rewriteRequests = [] } = {}) {
   const { task, run } = state

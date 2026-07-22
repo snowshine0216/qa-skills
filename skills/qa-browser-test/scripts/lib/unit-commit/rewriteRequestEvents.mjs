@@ -1,8 +1,10 @@
 // Pure: shared interpretation of `review_rewrite_requested` events
 // (eventsLogger.mjs's appendReviewRewriteRequestedEvent) — the single source
-// of truth both shardedReviewStage.mjs (origin: 'review') and
-// coverage-contract/gateRouter.mjs (origin: 'gate') use to count rounds and
-// detect an already-active request for a shard's CURRENT digest.
+// of truth shardedReviewStage.mjs (origin: 'review'),
+// coverage-contract/gateRouter.mjs (origin: 'gate'), and
+// pipeline/progressApprovalStage.mjs (origin: 'user' — Task 16) all use to
+// count rounds and detect an already-active request for a shard's CURRENT
+// digest.
 //
 // Consolidated here (Task 15 post-review fix, Important 2) after
 // gateRouter.mjs's initial version duplicated these three functions from
@@ -12,15 +14,19 @@
 // review-driven rewrite (there because a qualitative reviewer FAILed the
 // shard) shared ONE `review_rewrite_requested` event kind and ONE unscoped
 // count — a gate round silently consumed one of the shard's 3 genuine
-// qualitative-review rounds, and vice versa.
+// qualitative-review rounds, and vice versa. Task 16 added a THIRD origin,
+// 'user' (a human operator's approval-gate feedback), for the identical
+// reason — see progressApprovalStage.mjs's own module doc comment for why
+// 'user'-origin rounds are deliberately never capped.
 //
-// `requested_by` ('gate' | 'review') is the origin marker eventsLogger.mjs's
-// appendReviewRewriteRequestedEvent now persists. A missing `requested_by`
-// (every event persisted before this fix shipped) defaults to 'review' —
-// shardedReviewStage.mjs's rewrite requests are the ONLY kind that existed
-// before gate routing shipped, so treating an unmarked event as review-origin
-// preserves every pre-existing round count exactly (no migration needed —
-// plan-shared-context.md's "no live runs" note applies here too).
+// `requested_by` ('gate' | 'review' | 'user') is the origin marker
+// eventsLogger.mjs's appendReviewRewriteRequestedEvent now persists. A
+// missing `requested_by` (every event persisted before Task 15 shipped)
+// defaults to 'review' — shardedReviewStage.mjs's rewrite requests are the
+// ONLY kind that existed before gate routing shipped, so treating an
+// unmarked event as review-origin preserves every pre-existing round count
+// exactly (no migration needed — plan-shared-context.md's "no live runs"
+// note applies here too).
 
 function originOf(event) {
   return event.requested_by ?? 'review'
@@ -28,9 +34,10 @@ function originOf(event) {
 
 /**
  * Pure: every prior `review_rewrite_requested` event recorded for `shardId`,
- * scoped to `origin` ('gate' | 'review') — the per-shard round counter each
- * origin's own budget (shardedReviewStage.mjs's MAX_REVIEW_ROUNDS_PER_SHARD /
- * gateRouter.mjs's MAX_GATE_ROUNDS_PER_SHARD) is checked against.
+ * scoped to `origin` ('gate' | 'review' | 'user') — the per-shard round
+ * counter each origin's own budget (shardedReviewStage.mjs's
+ * MAX_REVIEW_ROUNDS_PER_SHARD / gateRouter.mjs's MAX_GATE_ROUNDS_PER_SHARD;
+ * 'user' has no cap — see progressApprovalStage.mjs) is checked against.
  */
 export function countRewriteRoundsFor(events, shardId, origin) {
   return (events || []).filter((e) => e.kind === 'review_rewrite_requested' && e.shard_id === shardId && originOf(e) === origin).length

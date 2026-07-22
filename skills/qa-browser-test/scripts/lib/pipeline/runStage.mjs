@@ -28,6 +28,7 @@ import { partitionExecutableScenarios } from '../scenario-execution/executableSc
 import { countFindings, formatFindingsSection } from '../unit-commit/findingsTracker.mjs'
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../test-plan/testPlanBuilder.mjs'
 import { runProgressPlanningStage } from './progressPlanningStage.mjs'
+import { runProgressApprovalStage } from './progressApprovalStage.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
 import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
 import { runShardedReviewStage, legacyReviewResultFile, reviewResultSummaryFile } from '../review/shardedReviewStage.mjs'
@@ -327,49 +328,6 @@ export function assertSeedEntriesPreserved(seed, output) {
   if (errors.length > 0) {
     throw new Error(`seed_entry_dropped: ${errors.join('; ')}`)
   }
-}
-
-// Pure: build the audit_summary block embedded in Stage 4.5 spawn manifests.
-// Returns null when no seed was used.
-export function buildUserApprovalAuditSummary(seed, final) {
-  if (!seed) return null
-  const PLANNER_FIELDS_SUMMARY = ['scenarios', 'target_location', 'creation_profile', 'when_to_use']
-  const findOriginal = (name) =>
-    (seed.strategy_objects || []).find(e => e.name === name)
-      || (seed.standalone_files || []).find(e => e.name === name)
-  const all = [...(final.strategy_objects || []), ...(final.standalone_files || [])]
-  const seedKept = all.filter(e => e.source === 'seed').length
-  const auditInferred = all.filter(e => e.source === 'audit_inferred')
-
-  const fills = { scenarios: 0, target_location: 0, creation_profile: 0, when_to_use: 0 }
-  for (const e of all.filter(x => x.source === 'seed')) {
-    const orig = findOriginal(e.name)
-    if (!orig) continue
-    for (const f of PLANNER_FIELDS_SUMMARY) {
-      const hadBefore = orig[f] !== undefined && orig[f] !== null
-        && !(Array.isArray(orig[f]) && orig[f].length === 0)
-      const hasAfter = e[f] !== undefined && e[f] !== null
-        && !(Array.isArray(e[f]) && e[f].length === 0)
-      if (!hadBefore && hasAfter) fills[f] += 1
-    }
-  }
-
-  return {
-    seed_kept: seedKept,
-    seed_enriched_fields: fills,
-    audit_inferred_added: auditInferred.length,
-    audit_inferred_names: auditInferred.map(e => e.name),
-  }
-}
-
-async function enrichApprovalManifest(manifest, runDir) {
-  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
-  if (!existsSync(seedPath)) return manifest
-  const seed = await readJson(seedPath, null)
-  const finalObj = await readObjectsManifest(runDir)
-  if (!finalObj) return manifest
-  const summary = buildUserApprovalAuditSummary(seed, finalObj)
-  return { ...manifest, audit_summary: summary }
 }
 
 async function runInit(state, opts) {
@@ -1339,7 +1297,7 @@ async function grantReviewExhaustionWaiver(state, opts, { reviewText, findings, 
 }
 
 // review_exhausted operator-choice flow (Task 5, ADR 0024 decision 10 / plan D9).
-// Mirrors runUserPlanApproval's file-signal pattern: emit a spawn manifest describing
+// Mirrors runProgressApprovalStage's file-signal pattern: emit a spawn manifest describing
 // the three choices, then read the operator's answer from review_exhaustion_result.json
 // on the next resume. decideReviewExhaustion (reviewExhaustion.mjs) is the pure
 // decision core — in particular it re-checks `gateOk` itself, so a deterministic
@@ -1588,98 +1546,13 @@ export async function runReview(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
-// I/O: the user_plan_approval spawn manifest's base shape — a fresh operator/agent
-// needs ONE complete, stable view of the test plan to approve or reject, so this
-// materializes an immutable content-addressed progress snapshot immediately before
-// the manifest is written and references THAT (never the mutable root
-// test_progress.md — see plan-shared-context.md's snapshot policy). `test_plan_path`
-// is kept (pointing at the snapshot) for SKILL.md's documented
-// "Read test_progress.md at manifest.test_plan_path" instruction; `snapshot_path` /
-// `snapshot_sha256` are the canonical Task 5 fields.
-async function buildApprovalManifestBase(runDir, { type, iteration }) {
-  const snapshot = await materializeProgressSnapshot(runDir)
-  return {
-    type,
-    test_plan_path: snapshot.path,
-    snapshot_path: snapshot.path,
-    snapshot_sha256: snapshot.sha256,
-    iteration,
-  }
-}
-
-async function runUserPlanApproval(state, opts) {
-  const { task, run } = state
-  if (task.stages.user_plan_approval.status === 'completed') return state
-
-  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
-  if (skipConfirm) {
-    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'user_plan_approval', { runDir: opts.runDir })
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
-    return { ...state, task: t2, run: r2 }
-  }
-
-  const approvalPath = join(opts.runDir, 'user_approval_result.json')
-
-  if (task.stages.user_plan_approval.status === 'in_progress') {
-    const result = await readJson(approvalPath, null)
-
-    if (result) {
-      // Consume result file before acting on it
-      await unlink(approvalPath).catch(() => {})
-
-      if (result.approved) {
-        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-        await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
-          iteration: task.user_plan_approval_iteration ?? 0,
-        }))
-        return { ...state, task: completedTask, run: completedRun }
-      }
-
-      // User provided feedback — write it and reset stages for re-plan
-      const iteration = (task.user_plan_approval_iteration ?? 0) + 1
-      const feedback = result.feedback || ''
-      await writeFile(join(opts.runDir, `user_feedback_iteration_${iteration}.md`), feedback, 'utf8')
-      // review_feedback.md is read by buildRewritePrompt in runTestPlan
-      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
-
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:feedback', {
-        iteration,
-        feedbackLength: feedback.length,
-      }))
-
-      let resetTask = resetStage(task, 'test_plan')
-      resetTask = resetStage(resetTask, 'review')
-      resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
-
-      // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
-      const manifest = await buildApprovalManifestBase(opts.runDir, { type: 'user_plan_revision', iteration })
-      const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-      await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-      await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
-      await saveState({ ...state, task: resetTask, run })
-      throw spawnSignal(manifestPath)
-    }
-
-    // No result yet — re-emit signal
-    const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-    const manifest = await buildApprovalManifestBase(opts.runDir, {
-      type: 'user_plan_approval', iteration: task.user_plan_approval_iteration ?? 0,
-    })
-    await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-    throw spawnSignal(manifestPath)
-  }
-
-  // First entry: begin stage and emit approval signal
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-
-  const manifest = await buildApprovalManifestBase(opts.runDir, { type: 'user_plan_approval', iteration: 0 })
-  const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-  await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-  await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
-  await saveState({ ...state, task: updatedTask, run: updatedRun })
-  throw spawnSignal(manifestPath)
-}
+// user_plan_approval (Task 16, Increment 3 — "Bind whole-plan user approval to
+// an immutable snapshot"): the ENTIRE dispatch/resume/digest-binding/feedback-
+// routing state machine lives in pipeline/progressApprovalStage.mjs — a narrow
+// call, not a second copy of it here (mirrors runTestPlan's delegation to
+// runProgressPlanningStage and runReview's delegation to
+// runShardedReviewStage). Wired directly into STAGE_HANDLERS below as
+// `user_plan_approval: runProgressApprovalStage`.
 
 // Pure: Stage 3.5's env_info-merge transform — folds each strategy object's
 // snapshot-resolved profile (+ per-object creation_profile_overrides) into
@@ -2674,7 +2547,7 @@ const STAGE_HANDLERS = {
   profile_collection: runProfileCollection,
   test_plan: runTestPlan,
   review: runReview,
-  user_plan_approval: runUserPlanApproval,
+  user_plan_approval: runProgressApprovalStage,
   object_creation: runObjectCreation,
   execution: runExecution,
   knowledge_save: runKnowledgeSave,

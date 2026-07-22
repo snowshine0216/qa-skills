@@ -25,6 +25,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -206,6 +207,11 @@ describe('runStage — user_plan_approval', () => {
 
       // Approval result file must be consumed
       expect(existsSync(join(runDir, 'user_approval_result.json'))).toBe(false)
+
+      // Task 16: a successful approval is audit-bound to the digest it approved —
+      // the v1 snapshot is the raw file content (no re-derivation), so its sha256
+      // is directly computable here.
+      expect(savedTask.user_plan_approved_snapshot_sha256).toBe(sha256Bytes(PLAN_CONTENT))
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
