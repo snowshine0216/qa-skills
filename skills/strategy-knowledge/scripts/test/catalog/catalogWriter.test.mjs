@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { writeCatalogAndIndex } from '../lib/catalogWriter.mjs'
+import { writeCatalogAndIndex } from '../../lib/catalog/catalogWriter.mjs'
 
 describe('writeCatalogAndIndex', () => {
   let dir

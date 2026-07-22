@@ -1,9 +1,9 @@
-// skills/strategy-knowledge/scripts/test/catalogBuilder.xfFields.test.mjs
+// skills/strategy-knowledge/scripts/test/catalog/catalogBuilder.xfFields.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildCatalog } from '../lib/catalogBuilder.mjs'
+import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
 
 function makeKbRoot() {
   return mkdtempSync(join(tmpdir(), 'catalog-xf-fields-'))

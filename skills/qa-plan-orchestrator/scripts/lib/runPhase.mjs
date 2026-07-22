@@ -395,8 +395,8 @@ export function applySeedConfluenceUrl(task, rawEnvValue) {
 
 // In-process catalog rebuild (no subprocess). Returns the indexed article count.
 export async function reindexKnowledgeCatalog(knowledgeDir) {
-  const { buildCatalog } = await import('../../../strategy-knowledge/scripts/lib/catalogBuilder.mjs')
-  const { writeCatalogAndIndex } = await import('../../../strategy-knowledge/scripts/lib/catalogWriter.mjs')
+  const { buildCatalog } = await import('../../../strategy-knowledge/scripts/lib/catalog/catalogBuilder.mjs')
+  const { writeCatalogAndIndex } = await import('../../../strategy-knowledge/scripts/lib/catalog/catalogWriter.mjs')
   const { catalog } = await buildCatalog(knowledgeDir)
   writeCatalogAndIndex(knowledgeDir, catalog)
   return catalog.entries.length

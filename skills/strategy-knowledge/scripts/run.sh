@@ -53,10 +53,10 @@ shift
 
 case "$COMMAND" in
   init)
-    node "$SCRIPT_DIR/lib/cmd-init.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/catalog/cmd-init.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   reindex)
-    node "$SCRIPT_DIR/lib/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
+    node "$SCRIPT_DIR/lib/catalog/cmd-reindex.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   retrieve)
     node "$SCRIPT_DIR/lib/cmd-retrieve.mjs" "$KNOWLEDGE_DIR" "$@"

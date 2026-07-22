@@ -7,9 +7,9 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { parse, isValidArticleType, ARTICLE_TYPES } from './article-schema/articleFrontmatter.mjs'
-import { normalizeTags } from './article-schema/tagRegistry.mjs'
-import { normalizeAppliesToKeywords } from './xf-reservoir/xfArticleFrontmatter.mjs'
+import { parse, isValidArticleType, ARTICLE_TYPES } from '../article-schema/articleFrontmatter.mjs'
+import { normalizeTags } from '../article-schema/tagRegistry.mjs'
+import { normalizeAppliesToKeywords } from '../xf-reservoir/xfArticleFrontmatter.mjs'
 
 /**
  * Build the search catalog from all articles in knowledge/domain/ and

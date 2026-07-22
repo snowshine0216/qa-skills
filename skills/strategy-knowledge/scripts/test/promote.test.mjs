@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { flipDraftToReviewed, buildPromoteManifest, applyPromotion, runPromotePass } from '../lib/promote.mjs'
-import { buildCatalog } from '../lib/catalogBuilder.mjs'
-import { writeCatalogAndIndex } from '../lib/catalogWriter.mjs'
+import { buildCatalog } from '../lib/catalog/catalogBuilder.mjs'
+import { writeCatalogAndIndex } from '../lib/catalog/catalogWriter.mjs'
 
 function tmp() { return mkdtempSync(join(tmpdir(), 'promote-')) }
 

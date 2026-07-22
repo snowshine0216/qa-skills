@@ -75,7 +75,7 @@ if (!existsSync(templatePath)) {
 
 // Run reindex to build _catalog.json and _index.md
 console.log('[init] Running reindex...')
-const runSh = join(__dirname, '..', 'run.sh')
+const runSh = join(__dirname, '..', '..', 'run.sh')
 const res = spawnSync('bash', [runSh, 'reindex'], {
   cwd: process.cwd(),
   stdio: 'inherit',

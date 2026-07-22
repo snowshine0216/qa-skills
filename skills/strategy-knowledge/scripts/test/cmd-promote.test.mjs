@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { buildCatalog } from '../lib/catalogBuilder.mjs'
-import { writeCatalogAndIndex } from '../lib/catalogWriter.mjs'
+import { buildCatalog } from '../lib/catalog/catalogBuilder.mjs'
+import { writeCatalogAndIndex } from '../lib/catalog/catalogWriter.mjs'
 import { main } from '../lib/cmd-promote.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'cmd-promote.mjs')

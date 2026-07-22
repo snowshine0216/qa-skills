@@ -1,4 +1,4 @@
-// skills/strategy-knowledge/scripts/test/catalogBuilder.invariant.test.mjs
+// skills/strategy-knowledge/scripts/test/catalog/catalogBuilder.invariant.test.mjs
 //
 // Real-corpus invariant tests for the catalog builder (AC-T-2..5 in item 004).
 // Unlike the sibling catalogBuilder.{test,xfFields}.test.mjs files which use
@@ -18,14 +18,14 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildCatalog } from '../lib/catalogBuilder.mjs'
-import { ARTICLE_TYPES } from '../lib/article-schema/articleFrontmatter.mjs'
+import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
+import { ARTICLE_TYPES } from '../../lib/article-schema/articleFrontmatter.mjs'
 
 // Resolve the repo-root knowledge/ directory. This test file lives at:
-//   <repo>/skills/strategy-knowledge/scripts/test/catalogBuilder.invariant.test.mjs
-// so the repo root is four directories up.
+//   <repo>/skills/strategy-knowledge/scripts/test/catalog/catalogBuilder.invariant.test.mjs
+// so the repo root is five directories up.
 const thisFile = fileURLToPath(import.meta.url)
-const repoRoot = resolve(thisFile, '../../../../..')
+const repoRoot = resolve(thisFile, '../../../../../..')
 const knowledgeDir = join(repoRoot, 'knowledge')
 
 const corpusPresent = existsSync(knowledgeDir)
