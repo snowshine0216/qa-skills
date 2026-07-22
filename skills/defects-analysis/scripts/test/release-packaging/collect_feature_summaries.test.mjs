@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { collectFeatureSummaries } from '../lib/collect_feature_summaries.mjs';
+import { collectFeatureSummaries } from '../../lib/release-packaging/collect_feature_summaries.mjs';
 
 it('collectFeatureSummaries preserves clean release version for scope-aware release run keys', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'defects-analysis-collect-release-'));
