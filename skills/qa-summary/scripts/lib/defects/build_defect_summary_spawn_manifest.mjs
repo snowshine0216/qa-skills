@@ -12,9 +12,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMainModule } from '../../../../lib/isMainModule.mjs';
+import { isMainModule } from '../../../../../lib/isMainModule.mjs';
 
-const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 export function buildSubagentPrompt({ featureKey, runDir, defectsRunDir, schemaRefPath, featurePrsPath }) {
   const featurePrsSection = featurePrsPath

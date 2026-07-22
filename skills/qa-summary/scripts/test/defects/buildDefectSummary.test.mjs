@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildDefectSummary } from '../lib/buildDefectSummary.mjs';
+import { buildDefectSummary } from '../../lib/defects/buildDefectSummary.mjs';
 
 async function makeDefectsRunDir(root, featureKey, jiraRaw) {
   const dir = join(root, 'output', 'defects-analysis', featureKey);

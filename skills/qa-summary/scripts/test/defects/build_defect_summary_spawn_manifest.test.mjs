@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSubagentPrompt } from '../lib/build_defect_summary_spawn_manifest.mjs';
+import { buildSubagentPrompt } from '../../lib/defects/build_defect_summary_spawn_manifest.mjs';
 
 describe('build_defect_summary_spawn_manifest — feature key exclusion', () => {
   it('instructs the subagent to exclude the feature key from defects[]', () => {

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const { runPhase2 } = await import('../lib/phase2.mjs');
+const { runPhase2 } = await import('../../lib/defects/phase2.mjs');
 
 function captureConsole() {
   const logs = [];

@@ -11,7 +11,7 @@
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveQaSummaryRepoRoot } from './repo-paths/resolveQaSummaryRepoRoot.mjs';
+import { resolveQaSummaryRepoRoot } from '../repo-paths/resolveQaSummaryRepoRoot.mjs';
 import {
   buildSubagentPrompt,
   buildManifest,
@@ -118,7 +118,7 @@ async function emitDefectSummarySpawn({ featureKey, runDir, task, taskPath, defe
 
   const { join: pathJoin, dirname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
-  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const schemaRefPath = pathJoin(SKILL_ROOT, 'references', 'planner-and-defects.md');
 
   const { existsSync } = await import('node:fs');

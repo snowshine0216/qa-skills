@@ -3,7 +3,7 @@
  * Build QA Summary draft from planner context and defect summary.
  */
 
-import { normalizeRiskLevel, strongerRisk } from './riskLevels.mjs';
+import { normalizeRiskLevel, strongerRisk } from './defects/riskLevels.mjs';
 import { extractBackgroundSolutionSeed } from './context-seeds/extractBackgroundSolution.mjs';
 import { extractKnownLimitationsSeed } from './context-seeds/extractKnownLimitations.mjs';
 

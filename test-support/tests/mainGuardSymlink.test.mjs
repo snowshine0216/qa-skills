@@ -46,7 +46,7 @@ const ENTRY_POINTS = [
   { path: 'skills/single-defects-analysis/scripts/lib/build_review_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/build_summary_draft_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/context-seeds/build_feature_context_spawn_manifest.mjs' },
-  { path: 'skills/qa-summary/scripts/lib/build_defect_summary_spawn_manifest.mjs' },
+  { path: 'skills/qa-summary/scripts/lib/defects/build_defect_summary_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/build_summary_review_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/validate_summary_review.mjs' },
   { path: 'skills/fix-script-failure/scripts/lib/validate-plan.mjs' },
