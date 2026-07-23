@@ -12,8 +12,11 @@ import {
   firstIncompleteCheck,
   buildCheckEventsForAttempt,
   buildScenarioPrompt,
+  buildScenarioManifest,
+  buildScenarioBatchManifest,
   loadExecBriefing,
 } from '../lib/scenario-execution/scenarioRunner.mjs'
+import { attemptScratchDir } from '../lib/unit-commit/unitContainer.mjs'
 
 const MANIFEST = {
   coverage_contract_version: 2,
@@ -208,6 +211,61 @@ describe('buildScenarioPrompt — exec-briefing splice (Task 2, A8)', () => {
     expect(onlyScratch).not.toContain('Execution Briefing')
     expect(onlyBriefing).not.toContain('Execution Briefing')
     expect(onlyBriefing).not.toContain('{{SCRATCH_DIR}}')
+  })
+})
+
+// ── Task 3 (checklist 3, A8) — manifest requests carry env.QA_BROWSER_SCRATCH_DIR AND
+// env.TMPDIR, both pointing at the SAME attempt scratch dir buildScenarioPrompt's
+// briefing splice teaches the executor about. attemptScratchDir is unit-generic (keys on
+// kind/unitId/generation only) so this applies identically to the serial default-container
+// request and to a lane-parallel fenced request — both computed here via the real
+// attemptScratchDir helper rather than a hand-built path, so this test would fail if the
+// two computations (manifest builder vs. this assertion) ever drifted apart.
+describe('buildScenarioManifest — attempt scratch dir wired into env (Task 3, A8)', () => {
+  const scenario = { id: 'scenario-01', title: 'one', priority: 'P1', steps: [] }
+
+  it('serial (no lane opts, default generation 1): env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing into attempts/1/scratch', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, 'prompt text')
+    const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 1)
+    expect(expected).toBe('/runs/r/scenarios/scenario-01/attempts/1/scratch')
+    expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
+    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
+  })
+
+  it('serial with an explicit generation: scratch dir keys off that generation, not the default', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, 'prompt text', { generation: 4 })
+    const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 4)
+    expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
+    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
+  })
+
+  it('parallel (laneSession + generation set): scratch dir still keys on unitId/generation, independent of the lane session', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, 'prompt text', { laneSession: 'qa-r-w2', generation: 3 })
+    const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 3)
+    expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
+    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
+    // Sanity: this really is the fenced-attempt request shape, not the canonical fallback.
+    expect(m.requests[0].openclaw.args.output_file).toContain('/attempts/3/')
+  })
+})
+
+describe('buildScenarioBatchManifest — per-entry scratch dirs, never merged (Task 3, A8)', () => {
+  it('gives each entry its own scratch dir keyed on its own scenario id + generation', () => {
+    const s1 = { id: 'scenario-01', title: 'one', priority: 'P1' }
+    const s2 = { id: 'scenario-02', title: 'two', priority: 'P1' }
+    const laneSessions = ['qa-r-w1', 'qa-r-w2']
+    const entries = [
+      { scenario: s1, prompt: 'PROMPT-1', laneSession: laneSessions[0], generation: 1 },
+      { scenario: s2, prompt: 'PROMPT-2', laneSession: laneSessions[1], generation: 2 },
+    ]
+    const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
+    const expected1 = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 1)
+    const expected2 = attemptScratchDir('/runs/r', 'scenario', 'scenario-02', 2)
+    expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
+    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected1)
+    expect(m.requests[1].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected2)
+    expect(m.requests[1].openclaw.env.TMPDIR).toBe(expected2)
+    expect(expected1).not.toBe(expected2)
   })
 })
 

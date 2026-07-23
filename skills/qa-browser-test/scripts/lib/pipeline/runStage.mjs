@@ -38,7 +38,7 @@ import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-
 // top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
 import { buildStandaloneFileCreatorRequest } from '../object-provisioning/standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from '../object-provisioning/objectCreatorBuilder.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds } from '../scenario-execution/scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { derivePhase2PromptOpts, planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
 import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'
@@ -55,7 +55,7 @@ import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
@@ -2699,13 +2699,25 @@ async function runExecution(state, opts) {
   // NOTE: run.preflight / run.capture are populated by the LIVE preflight + capture-capability
   // steps, deferred to a live-agent session (SKILL.md / SKIPPED.md). Until then they are absent
   // → every Phase-2 feature is OFF. Build one prompt per dispatched scenario.
+  //
+  // Task 3 (checklist 3, A8): load the exec_briefing.md template ONCE per stage invocation
+  // (not per unit) — loadExecBriefing() is a real file read, and every dispatched unit this
+  // round splices in the exact same template text, only the substituted scratchDir differs.
+  const briefingText = loadExecBriefing()
   const buildEntry = (scenario, generation, laneSession) => {
     const promptOpts = derivePhase2PromptOpts({
       scenario, strategyTestRunDir, invariants: invariantsDoc,
       preflight: run.preflight, capture: run.capture,
     })
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, { ...promptOpts, generation })
-    return { scenario, prompt, promptOpts, generation, laneSession }
+    // The scratch dir is unit-generic (attemptScratchDir keys on kind/unitId/generation
+    // only) — this is the SAME path buildScenarioManifest computes independently for
+    // env.QA_BROWSER_SCRATCH_DIR/TMPDIR, so the prompt's briefing and the dispatched
+    // request always agree on where the executor's private scratch container lives.
+    const scratchDir = attemptScratchDir(opts.runDir, 'scenario', scenario.id, generation)
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, {
+      ...promptOpts, generation, scratchDir, briefingText,
+    })
+    return { scenario, prompt, promptOpts, generation, laneSession, scratchDir }
   }
 
   let manifest
@@ -2721,6 +2733,10 @@ async function runExecution(state, opts) {
     const assignments = assignLanes(selected.map((s) => s.id), effectiveLanes)
     const entries = selected.map((scenario, i) =>
       buildEntry(scenario, generationFor(scenario.id), laneSessions[assignments[i].lane - 1]))
+    // Task 3 (checklist 3, A8): create every dispatched request's scratch dir BEFORE the
+    // manifest is written, so it already exists by the time the executor reads the
+    // briefing's "It already exists" claim — never lazily created by the executor itself.
+    await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
     manifest = buildScenarioBatchManifest(opts.runDir, entries, { laneCount: effectiveLanes, laneSessions })
     manifestPath = join(opts.runDir, 'spawn_manifest_exec_batch.json')
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
@@ -2733,7 +2749,10 @@ async function runExecution(state, opts) {
     // Serial: single-request, canonical container + shared session (byte-identical legacy path).
     const scenario = selected[0]
     const generation = generationFor(scenario.id)
-    const { prompt, promptOpts } = buildEntry(scenario, generation, undefined)
+    const { prompt, promptOpts, scratchDir } = buildEntry(scenario, generation, undefined)
+    // Task 3 (checklist 3, A8): same scratch-dir creation as the parallel branch above —
+    // before the manifest is written, so it exists once the executor reads its prompt.
+    await mkdir(scratchDir, { recursive: true })
     manifest = buildScenarioManifest(opts.runDir, scenario, prompt, { generation })
     manifestPath = join(opts.runDir, `spawn_manifest_exec_${scenario.id}.json`)
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
+import { attemptScratchDir } from '../lib/unit-commit/unitContainer.mjs'
+import { loadExecBriefing } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -304,5 +306,106 @@ describe('runExecution — sharded (v2) parallel result ingestion loses no updat
     expect(libShard).toMatch(/1\. \[x\] </)
     expect(wsShard).toMatch(/\*\*Status:\*\* ❌ Fail/)
     expect(wsShard).toMatch(/1\. \[!\] </)
+  })
+})
+
+// ── Task 3 (checklist 3, A8) — manifest env + scratch-directory creation wiring.
+// Real (subprocess) runExecution dispatch: the scratch dir must exist on disk BEFORE the
+// manifest is written (the briefing's "It already exists" claim must be true in a real run,
+// not just a unit test of the pure builder), the written manifest's requests must carry
+// QA_BROWSER_SCRATCH_DIR/TMPDIR, and the prompt body must carry the substituted briefing
+// (no shared /tmp/finding.json survives once a real run dispatches).
+describe('runExecution — attempt scratch dir created + wired through a real dispatch (Task 3, A8, parallel)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-scratch-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('creates each dispatched scenario\'s scratch dir on disk before/as the batch manifest is emitted', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
+    expect(manifest.requests).toHaveLength(2)
+
+    for (const scenarioId of ['scenario-01', 'scenario-02']) {
+      const expectedScratch = attemptScratchDir(runDir, 'scenario', scenarioId, 1)
+      expect(existsSync(expectedScratch)).toBe(true)
+      expect(statSync(expectedScratch).isDirectory()).toBe(true)
+    }
+  })
+
+  it('each request\'s env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing at its own attempt scratch dir', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
+    const req0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01')
+    const req1 = manifest.requests.find((r) => r.scenario_id === 'scenario-02')
+    const expected0 = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
+    const expected1 = attemptScratchDir(runDir, 'scenario', 'scenario-02', 1)
+    expect(req0.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected0)
+    expect(req0.openclaw.env.TMPDIR).toBe(expected0)
+    expect(req1.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
+    expect(req1.openclaw.env.TMPDIR).toBe(expected1)
+    expect(expected0).not.toBe(expected1)
+  })
+
+  it('each request\'s prompt body carries the substituted briefing for its OWN scratch dir, and never the shared /tmp/finding.json path', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
+    const briefingTemplate = loadExecBriefing()
+    expect(briefingTemplate).toContain('{{SCRATCH_DIR}}')
+
+    for (const scenarioId of ['scenario-01', 'scenario-02']) {
+      const req = manifest.requests.find((r) => r.scenario_id === scenarioId)
+      const expectedScratch = attemptScratchDir(runDir, 'scenario', scenarioId, 1)
+      const prompt = req.openclaw.args.task
+      expect(prompt).toContain('## Execution Briefing — Filesystem Discipline')
+      expect(prompt).toContain(expectedScratch)
+      expect(prompt).not.toContain('{{SCRATCH_DIR}}')
+      expect(prompt).not.toContain('/tmp/finding.json')
+      expect(prompt).toContain(`${expectedScratch}/finding.json`)
+    }
+
+    // The two prompts must never cross-reference each other's scratch dir.
+    const prompt0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01').openclaw.args.task
+    const scratch1 = attemptScratchDir(runDir, 'scenario', 'scenario-02', 1)
+    expect(prompt0).not.toContain(scratch1)
+  })
+})
+
+// Serial sibling of the parallel dispatch coverage above — QA_BROWSER_LANES=1 routes through
+// buildScenarioManifest's non-parallel branch, but attemptScratchDir is unit-generic so the
+// serial request gets the exact same per-attempt scratch treatment, not a shared fallback.
+describe('runExecution — attempt scratch dir created + wired through a real dispatch (Task 3, A8, serial)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ser-scratch-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('creates the dispatched scenario\'s scratch dir on disk before/as the serial manifest is emitted', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.parallel).toBeUndefined()
+
+    const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
+    expect(existsSync(expectedScratch)).toBe(true)
+    expect(statSync(expectedScratch).isDirectory()).toBe(true)
+  })
+
+  it('the request\'s env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing at the same attempt scratch dir', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
+    const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
+    expect(manifest.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expectedScratch)
+    expect(manifest.requests[0].openclaw.env.TMPDIR).toBe(expectedScratch)
+  })
+
+  it('the prompt body carries the substituted briefing and never the shared /tmp/finding.json path', () => {
+    setup(runDir)
+    const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
+    const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
+    const prompt = manifest.requests[0].openclaw.args.task
+    expect(prompt).toContain('## Execution Briefing — Filesystem Discipline')
+    expect(prompt).toContain(expectedScratch)
+    expect(prompt).not.toContain('{{SCRATCH_DIR}}')
+    expect(prompt).not.toContain('/tmp/finding.json')
+    expect(prompt).toContain(`${expectedScratch}/finding.json`)
   })
 })

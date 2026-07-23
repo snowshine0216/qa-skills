@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from '../unit-commit/unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import {
   screenshotBlock, transientErrorsBlock, executionInstructionsBlock,
   findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock, execBriefingBlock,
@@ -380,6 +380,14 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   const usagePath = parallel
     ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
     : unitUsagePath(containerDir)
+  // Task 3 (checklist 3, A8): the attempt scratch dir is unit-generic (attemptScratchDir
+  // keys purely on kind/unitId/generation) and applies identically whether this request is
+  // serial or lane-parallel — a serial dispatch still lands under a real generation (the
+  // `?? 1` default above), so it gets its own scratch container too, not just a shared one.
+  // Both QA_BROWSER_SCRATCH_DIR and TMPDIR point at it: TMPDIR redirects any tool that
+  // shells out to the OS temp dir by convention, QA_BROWSER_SCRATCH_DIR is the explicit
+  // name the prompt/briefing teaches the executor to read.
+  const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, gen)
   return {
     requests: [
       {
@@ -396,6 +404,8 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_USAGE_PATH: usagePath,
             QA_BROWSER_UNIT_ID: scenario.id,
             QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
+            QA_BROWSER_SCRATCH_DIR: scratchDir,
+            TMPDIR: scratchDir,
           },
           requires_env: BROWSER_UNIT_REQUIRED_ENV,
         },
