@@ -138,6 +138,68 @@ describe('physical fixture normalization — aliases resolve to ONE object', () 
   })
 })
 
+// Finding 2 (review round 1): merging alias rows kept only the first row's
+// `scenarios`/`covers_iterates`, silently dropping the other alias rows'
+// coverage, and `aliasIndex` was returned but never used to remap
+// `iteration_fixture_bindings[].fixture_name` — a binding naming an alias
+// name orphaned once its row disappeared into the merged object.
+describe('physical fixture normalization — alias rows keep their scenarios/covers_iterates and bindings follow', () => {
+  const distinctAliasRows = [
+    { name: 'Flat structure', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', scenarios: ['scenario-08'], covers_iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] },
+    { name: 'Column-axis metric report', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', scenarios: ['scenario-09'], covers_iterates: [{ dimension: 'metric-data-type', values: ['Text'] }] },
+  ]
+
+  it('unions scenarios and covers_iterates across alias rows instead of dropping them', () => {
+    const { objects } = resolvePhysicalFixtures(distinctAliasRows)
+    expect(objects).toHaveLength(1)
+    expect(objects[0].scenarios).toEqual(['scenario-08', 'scenario-09'])
+    expect(objects[0].covers_iterates).toEqual([{ dimension: 'metric-data-type', values: ['Date', 'Text'] }])
+  })
+
+  it('dedupes overlapping scenarios/covers_iterates values with stable order', () => {
+    const { objects } = resolvePhysicalFixtures([
+      { name: 'Flat structure', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', scenarios: ['scenario-08'], covers_iterates: [{ dimension: 'metric-data-type', values: ['Date', 'Text'] }] },
+      { name: 'Column-axis metric report', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', scenarios: ['scenario-08', 'scenario-09'], covers_iterates: [{ dimension: 'metric-data-type', values: ['Text', 'Char'] }] },
+    ])
+    expect(objects[0].scenarios).toEqual(['scenario-08', 'scenario-09'])
+    expect(objects[0].covers_iterates).toEqual([{ dimension: 'metric-data-type', values: ['Date', 'Text', 'Char'] }])
+  })
+
+  it('normalizeObjectsManifest remaps iteration_fixture_bindings naming an alias to the merged canonical fixture name', () => {
+    const manifest = {
+      strategy_objects: distinctAliasRows,
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', fixture_name: 'Flat structure' },
+        { source_scenario_id: 'scenario-09', dimension: 'metric-data-type', value: 'Text', fixture_name: 'Column-axis metric report' },
+      ],
+    }
+    const normalized = normalizeObjectsManifest(manifest)
+    expect(normalized.iteration_fixture_bindings.map((b) => b.fixture_name)).toEqual(['RPT_ColMetricFlat', 'RPT_ColMetricFlat'])
+    // input untouched
+    expect(manifest.iteration_fixture_bindings.map((b) => b.fixture_name)).toEqual(['Flat structure', 'Column-axis metric report'])
+  })
+
+  it('passes the qa-browser-test referential-integrity validator after alias recovery', async () => {
+    const { validateFixtureCoverage } = await import('../../../../qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs')
+    const manifest = {
+      strategy_objects: distinctAliasRows,
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', fixture_name: 'Flat structure' },
+        { source_scenario_id: 'scenario-09', dimension: 'metric-data-type', value: 'Text', fixture_name: 'Column-axis metric report' },
+      ],
+    }
+    const normalized = normalizeObjectsManifest(manifest)
+    const parsedPlan = {
+      scenarios: [
+        { id: 'scenario-08', iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] },
+        { id: 'scenario-09', iterates: [{ dimension: 'metric-data-type', values: ['Text'] }] },
+      ],
+    }
+    const result = validateFixtureCoverage(parsedPlan, normalized)
+    expect(result).toEqual({ ok: true, missing: [], dangling: [] })
+  })
+})
+
 describe('field-specific evidence semantics', () => {
   const fixture = {
     name: 'RPT_AdvSort',

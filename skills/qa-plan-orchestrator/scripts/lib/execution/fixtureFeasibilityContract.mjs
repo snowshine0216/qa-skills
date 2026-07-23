@@ -38,20 +38,51 @@ export function partitionPrerequisites(rows = []) {
   }, { strategy_objects: [], environment_prerequisites: [] })
 }
 
+// Pure: stable-order, deduped union of two arrays (undefined/non-array -> []).
+const unionStable = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])]
+
+// Pure: union two `covers_iterates[]` arrays ({ dimension, values[] } entries),
+// merging same-dimension entries' values (deduped, stable order) instead of
+// keeping only one side's list. Dimension order is first-seen.
+function unionCoversIterates(a = [], b = []) {
+  const merged = []
+  const indexByDimension = new Map()
+  for (const entry of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (!entry || typeof entry.dimension !== 'string') continue
+    const idx = indexByDimension.get(entry.dimension)
+    if (idx === undefined) {
+      indexByDimension.set(entry.dimension, merged.length)
+      merged.push({ dimension: entry.dimension, values: unionStable(entry.values, []) })
+    } else {
+      merged[idx] = { ...merged[idx], values: unionStable(merged[idx].values, entry.values) }
+    }
+  }
+  return merged
+}
+
 // Pure: alias rows sharing a physical_base resolve to ONE object (one creation
 // job), never one job per alias name. A row without physical_base is its own base.
+// Alias rows' `scenarios`/`covers_iterates` are UNIONED into the merged object
+// (deduped, stable order) rather than dropped — only the first row's fields
+// survived before, silently losing every later alias row's coverage.
 export function resolvePhysicalFixtures(rows = []) {
   const objects = []
   const aliasIndex = {}
   for (const row of rows) {
     const base = String(row?.physical_base ?? row?.name ?? '').trim() || row?.name
     aliasIndex[row.name] = base
-    const existing = objects.find((o) => o.name === base)
+    const existingIdx = objects.findIndex((o) => o.name === base)
     const aliases = row.name === base ? [] : [row.name]
-    if (!existing) {
+    if (existingIdx === -1) {
       objects.push({ ...row, name: base, physical_base: base, aliases })
-    } else if (aliases.length > 0 && !existing.aliases.includes(row.name)) {
-      objects[objects.indexOf(existing)] = { ...existing, aliases: [...existing.aliases, row.name] }
+    } else {
+      const existing = objects[existingIdx]
+      objects[existingIdx] = {
+        ...existing,
+        aliases: aliases.length > 0 && !existing.aliases.includes(row.name) ? [...existing.aliases, row.name] : existing.aliases,
+        scenarios: unionStable(existing.scenarios, row.scenarios),
+        covers_iterates: unionCoversIterates(existing.covers_iterates, row.covers_iterates),
+      }
     }
   }
   return { objects, aliasIndex }
@@ -59,13 +90,25 @@ export function resolvePhysicalFixtures(rows = []) {
 
 // Pure: manifest-shaped normalization — only strategy_object rows stay in
 // strategy_objects; everything typed otherwise moves to environment_prerequisites;
-// physical aliases dedupe into one object. Non-manifest shapes pass through.
+// physical aliases dedupe into one object (carrying the union of their
+// scenarios/covers_iterates). Any `iteration_fixture_bindings[].fixture_name`
+// naming an alias is remapped via `aliasIndex` to the merged object's canonical
+// name, so a binding written against an alias row keeps resolving after the
+// alias disappears into its merged physical object. Non-manifest shapes pass through.
 export function normalizeObjectsManifest(manifest) {
   if (!manifest || typeof manifest !== 'object' || !Array.isArray(manifest.strategy_objects)) return manifest
   const { strategy_objects, environment_prerequisites } = partitionPrerequisites(manifest.strategy_objects)
-  const { objects } = resolvePhysicalFixtures(strategy_objects)
+  const { objects, aliasIndex } = resolvePhysicalFixtures(strategy_objects)
   const existing = Array.isArray(manifest.environment_prerequisites) ? manifest.environment_prerequisites : []
-  return { ...manifest, strategy_objects: objects, environment_prerequisites: [...existing, ...environment_prerequisites] }
+  const bindings = Array.isArray(manifest.iteration_fixture_bindings)
+    ? manifest.iteration_fixture_bindings.map((b) => ({ ...b, fixture_name: aliasIndex[b?.fixture_name] ?? b?.fixture_name }))
+    : manifest.iteration_fixture_bindings
+  return {
+    ...manifest,
+    strategy_objects: objects,
+    environment_prerequisites: [...existing, ...environment_prerequisites],
+    ...(manifest.iteration_fixture_bindings !== undefined ? { iteration_fixture_bindings: bindings } : {}),
+  }
 }
 
 function feasibilityEvidenceErrors(fixture, resolves) {

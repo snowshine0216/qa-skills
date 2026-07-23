@@ -54,6 +54,32 @@ describe('validateSpineShape — value-metadata entries (Task 4B, tolerant exten
     expect(r.errors.join(' ')).toMatch(/A; B/)
   })
 
+  it('accepts a dimension carrying a valid P0-P3 priority stamp (Finding 1, tolerant extension)', () => {
+    const spine = {
+      dimensions: [{ id: 'metric-data-type', priority: 'P1', values: ['Integer', 'HTML'] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(true)
+    expect(r.errors).toEqual([])
+  })
+
+  it('rejects a dimension priority stamp that is not P0-P3', () => {
+    const spine = {
+      dimensions: [{ id: 'metric-data-type', priority: 'urgent', values: ['Integer', 'HTML'] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/metric-data-type/)
+    expect(r.errors.join(' ')).toMatch(/priority/i)
+  })
+
+  it('a dimension with no priority field at all remains valid (the stamp is optional at the structural level)', () => {
+    const spine = { dimensions: [{ id: 'object-type', values: ['Metric', 'Attribute'] }], platform_matrix: [] }
+    expect(validateSpineShape(spine).ok).toBe(true)
+  })
+
   it('rejects an ungrounded promotion and an evidence-free collapse', () => {
     const spine = {
       dimensions: [{

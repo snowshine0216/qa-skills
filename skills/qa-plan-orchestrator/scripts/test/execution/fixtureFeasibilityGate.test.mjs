@@ -35,7 +35,7 @@ const p1Dimension = (collapsedOverrides = {}) => ({
   priority: 'P1',
   values: [
     { value: 'Integer', class_id: 'numeric', role: 'representative', authorable: true, equivalence_status: 'verified', observability: { status: 'verified', oracle_kind: 'order_delta', required_probe: 'distinct_values', threshold: 2, preflight_evidence_ref: 'fixture-probe/CHK-12' } },
-    { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric', equivalence_status: 'verified', evidence_ids: ['CHG-7'], ...collapsedOverrides },
+    { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric', equivalence_status: 'verified', evidence_ids: ['CHG-7'], collapse_supports: 'shared-path', ...collapsedOverrides },
   ],
 })
 
@@ -88,12 +88,28 @@ describe('buildFixtureFeasibilityChecks — Task 4B value-equivalence handoff', 
     expect(checks[0].result.warnings.length).toBeGreaterThan(0)
   })
 
-  it('fails closed when typed metadata is present but the dimension has no priority stamp', async () => {
-    const unstamped = { ...p1Dimension({ evidence_ids: ['CHG-99'] }) }
+  it('fails closed when typed metadata is present but the dimension has no priority stamp, naming the dimension in an actionable halt message (Finding 1)', async () => {
+    // Every value is otherwise perfectly valid (resolving evidence, verified
+    // observability, stamped collapse_supports) — the ONLY problem is the
+    // missing dimension.priority stamp, so this isolates that this failure
+    // fires on its own instead of piggy-backing on an unrelated violation.
+    const unstamped = p1Dimension()
     delete unstamped.priority
     writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(unstamped))
     const checks = await runGate()
     expect(checks[0].result.ok).toBe(false)
+    const message = checks[0].result.failures.join('\n')
+    expect(message).toMatch(/metric-data-type/)
+    expect(message).toMatch(/priority/i)
+    expect(message).toMatch(/resolver must stamp/i)
+  })
+
+  it('still fails closed on an explicitly-invalid priority stamp (not P0-P3)', async () => {
+    const dim = { ...p1Dimension(), priority: 'urgent' }
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(false)
+    expect(checks[0].result.failures.join('\n')).toMatch(/priority/i)
   })
 })
 
@@ -128,6 +144,77 @@ describe('buildFixtureFeasibilityChecks — feasibility and observability gates'
     writeFileSync(join(runDir, 'context', `design_review_${FEATURE}.md`), '## Sorting\nshared comparator branch for numeric types\n')
     const dim = p1Dimension({ evidence_ids: [`design_review_${FEATURE}.md#shared comparator branch`] })
     writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(true)
+  })
+})
+
+// Finding 3 (review round 1): the gate read only the plural `feasibility.routes[]`
+// shape (spine-resolver schema); the qa-dep-classifier schema this task shipped
+// teaches a SINGULAR `feasibility: { creation_route, execution_route }` shape, so
+// a spine value authored that way silently skipped every route check (fail-open).
+describe('buildFixtureFeasibilityChecks — singular execution_route shape', () => {
+  it('BLOCKS a spine value using singular execution_route with no parity evidence', async () => {
+    const dim = p1Dimension()
+    dim.values[0] = { ...dim.values[0], feasibility: { status: 'verified', execution_route: 'workstation_via_webstation', evidence_ids: ['CHG-7'] } }
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(false)
+    expect(checks[0].result.failures.join('\n')).toMatch(/workstation_native_editor/)
+  })
+
+  it('accepts a singular execution_route with resolving capability-level parity evidence', async () => {
+    const dim = p1Dimension()
+    dim.values[0] = {
+      ...dim.values[0],
+      feasibility: {
+        status: 'verified',
+        execution_route: 'workstation_via_webstation',
+        evidence_ids: ['CHG-7'],
+        capabilities: ['advanced_sort'],
+        parity_evidence: { advanced_sort: ['CHG-7'] },
+      },
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(true)
+  })
+})
+
+// Finding 4 (review round 1): `partitionDimension` (valueEquivalence.mjs)
+// requires collapse evidence `supports` in {shared-path, common-oracle}, but
+// the persisted per-value shape folded it into the free-text `reason` — the
+// 5a gate had no field to check, so a collapse could claim `equivalence_status:
+// "verified"` with resolving evidence_ids and still never have been vetted for
+// a shared-path/common-oracle basis. The resolver must now persist
+// `collapse_supports` on every collapsed value; P0/P1 collapses missing it block.
+describe('buildFixtureFeasibilityChecks — collapse_supports axis (Finding 4)', () => {
+  it('BLOCKS a P1 collapse persisted without collapse_supports even though its evidence resolves', async () => {
+    const dim = p1Dimension({ collapse_supports: undefined })
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(false)
+    expect(checks[0].result.failures.join('\n')).toMatch(/collapse_supports/)
+  })
+
+  it('BLOCKS a P1 collapse persisted with an unknown collapse_supports value', async () => {
+    const dim = p1Dimension({ collapse_supports: 'trust-me' })
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(false)
+    expect(checks[0].result.failures.join('\n')).toMatch(/collapse_supports/)
+  })
+
+  it('accepts a P1 collapse with collapse_supports stamped and resolving evidence', async () => {
+    const dim = p1Dimension({ collapse_supports: 'common-oracle' })
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(true)
+  })
+
+  it('does not require collapse_supports for P2/P3 unverified sampling', async () => {
+    const p2 = { ...p1Dimension({ equivalence_status: 'unverified', evidence_ids: [], collapse_supports: undefined }), priority: 'P2' }
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(p2))
     const checks = await runGate()
     expect(checks[0].result.ok).toBe(true)
   })

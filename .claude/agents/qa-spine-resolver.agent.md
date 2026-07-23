@@ -140,6 +140,7 @@ Each `dimensions[].values[]` entry uses this exact shape (role: `representative 
   "collapsed_into": "Integer",
   "covered_by_class": "numeric",
   "boundaries": [],
+  "collapse_supports": "shared-path",
   "feasibility": {
     "authoring_surfaces": ["Developer", "WebStation"],
     "routes": ["browser", "workstation_via_webstation"],
@@ -166,6 +167,10 @@ Rules:
   id, never free text — and names an authorable, observable representative in the same
   class via `collapsed_into`. Collapsed values are non-executable equivalence claims
   (they ride the representative scenario's `Iterates:` line downstream), never blocked units.
+  Persist which basis you used as the STRUCTURED `collapse_supports: "shared-path" |
+  "common-oracle"` field on the collapsed value itself — never fold it only into the
+  free-text `reason`, since downstream validation (the phase-5a fixture feasibility gate)
+  reads the structured field, not prose.
 - **Registry read scope**: read
   `skills/qa-plan-orchestrator/references/value-boundary-classes.md` and use ONLY rows
   with `status: active` (shared) plus feature-local candidate rows whose `provenance`
@@ -173,6 +178,13 @@ Rules:
 - **Unresolved equivalence**: P0/P1 blocks finalization; P2/P3 keeps one feasible
   representative plus one applicable boundary canary and records
   `equivalence_status: "unverified"`. NEVER expand the full Cartesian product.
+- **Dimension priority stamp**: every dimension you stamp with per-value
+  equivalence/feasibility/observability metadata MUST also carry a top-level
+  `dimensions[].priority` — one of `P0`/`P1`/`P2`/`P3`, the same risk-vector priority
+  vocabulary used elsewhere — set to the highest-priority risk or scenario the
+  dimension serves. Without this stamp, orchestrator validation cannot tell a P0/P1
+  block from safe P2/P3 sampling and fails closed, naming the dimension in its halt
+  message until you stamp it.
 
 # Taxonomy dispositions (item 002)
 

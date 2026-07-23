@@ -243,7 +243,10 @@ describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixtu
     // other surfaces unbound, which fixtureCoverage now reports as `missing`.
     expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one surface-blind binding/is)
     expect(prompt).toMatch(/ALWAYS emit that one/i)
-    expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
+    expect(prompt).not.toMatch(/do not invent a fixture or defer a value to a human/i)
+    expect(prompt).toMatch(/bind a route only when authorability is verified/i)
+    expect(prompt).toMatch(/feasibility.*unverified/i)
+    expect(prompt).toMatch(/remediation/i)
   })
 
   it('audit prompt schema/task text includes covers_iterates and iteration_fixture_bindings', () => {
@@ -261,6 +264,9 @@ describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixtu
     // other surfaces unbound, which fixtureCoverage now reports as `missing`.
     expect(prompt).toMatch(/Iterates:.*member.*MUST appear in exactly one surface-blind binding/is)
     expect(prompt).toMatch(/ALWAYS emit that one/i)
-    expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
+    expect(prompt).not.toMatch(/do not invent a fixture or defer a value to a human/i)
+    expect(prompt).toMatch(/bind a route only when authorability is verified/i)
+    expect(prompt).toMatch(/feasibility.*unverified/i)
+    expect(prompt).toMatch(/remediation/i)
   })
 })

@@ -53,6 +53,14 @@ function validateSpineV1(spine) {
   if (spine.dimensions !== undefined && !Array.isArray(spine.dimensions)) errors.push('dimensions must be an array')
   if (spine.platform_matrix !== undefined && !Array.isArray(spine.platform_matrix)) errors.push('platform_matrix must be an array')
   for (const dim of Array.isArray(spine.dimensions) ? spine.dimensions : []) {
+    // Finding 1 (review round 1, tolerant extension): dimensions[].priority is
+    // optional at the structural level (a bare/legacy dimension never carries
+    // it), but when present it must be one of the P0-P3 risk-vector priorities
+    // — the phase-5a fixture feasibility gate reads this field to tell a P0/P1
+    // block from safe P2/P3 sampling, so a typo here would silently misroute it.
+    if (dim?.priority !== undefined && !/^P[0-3]$/i.test(String(dim.priority))) {
+      errors.push(`dimension "${dim?.id ?? '(missing id)'}" has an invalid priority "${dim.priority}" (allowed: P0/P1/P2/P3)`)
+    }
     for (const value of Array.isArray(dim?.values) ? dim.values : []) {
       const text = spineValueString(value)
       if (text.includes(';')) {

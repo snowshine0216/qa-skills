@@ -91,6 +91,27 @@ describe('valueEquivalenceBlock (Task 4B)', () => {
   })
 })
 
+// Findings 1 & 4 (review round 1): the resolver never stamped dimensions[].priority
+// (making P2/P3 sampling unreachable — the 5a gate fails closed by design when the
+// stamp is missing), and collapse_supports was folded only into free-text reason
+// (5a had no structured field to check a collapse's shared-path/common-oracle basis).
+describe('valueEquivalenceBlock — dimension.priority + collapse_supports (Findings 1 & 4)', () => {
+  const text = valueEquivalenceBlock().join('\n')
+
+  it('instructs stamping dimensions[].priority using the P0-P3 risk-priority vocabulary', () => {
+    expect(text).toMatch(/dimensions\[\]\.priority/)
+    expect(text).toMatch(/P0\/P1\/P2\/P3/)
+    expect(text).toMatch(/risk-vector/i)
+  })
+
+  it('instructs persisting collapse_supports as a structured field, not just free-text reason', () => {
+    expect(text).toContain('collapse_supports')
+    expect(text).toMatch(/shared-path/)
+    expect(text).toMatch(/common-oracle/)
+    expect(text).toMatch(/structured/i)
+  })
+})
+
 describe('interrogation-taxonomy conditional mode-state bank (Task 3)', () => {
   const taxonomy = readFileSync(join(REF, 'interrogation-taxonomy.md'), 'utf8')
 

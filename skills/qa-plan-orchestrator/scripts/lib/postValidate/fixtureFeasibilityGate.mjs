@@ -16,6 +16,7 @@ import { loadCoverageSpine } from '../spine/coverageLedgerMapping.mjs'
 import { parseTraceabilityChangeIds, parseDesignContractIds } from './phase3RiskGate.mjs'
 import { collectFixtureErrors } from '../execution/fixtureFeasibilityContract.mjs'
 import { collectObservabilityErrors } from '../execution/observabilityContract.mjs'
+import { COLLAPSE_SUPPORTS } from '../spine/valueEquivalence.mjs'
 
 const isIdToken = (id) => typeof id === 'string' && id.length > 0 && !/\s/.test(id)
 
@@ -48,8 +49,19 @@ function equivalenceIssues(dimId, v, resolves) {
   if (v.role !== 'collapsed' && v.role !== 'promoted') return []
   const ids = v.evidence_ids ?? v.evidence_refs ?? []
   if (v.equivalence_status === 'verified') {
-    if (ids.length > 0 && ids.every(resolves)) return []
-    return [`dimension "${dimId}" value "${v.value}" claims verified equivalence but its evidence does not resolve against the run's frozen evidence inventory — free-text citations cannot prove collapse`]
+    if (ids.length === 0 || !ids.every(resolves)) {
+      return [`dimension "${dimId}" value "${v.value}" claims verified equivalence but its evidence does not resolve against the run's frozen evidence inventory — free-text citations cannot prove collapse`]
+    }
+    // Finding 4 (review round 1): `partitionDimension` requires collapse
+    // evidence `supports` in {shared-path, common-oracle}, but the persisted
+    // per-value shape folded it into the free-text `reason` — nothing here
+    // could check it. The resolver must persist `collapse_supports` on every
+    // collapsed value; a verified P0/P1 collapse missing it (or carrying an
+    // unknown value) blocks with an actionable message naming the dimension.
+    if (v.role === 'collapsed' && !COLLAPSE_SUPPORTS.includes(v.collapse_supports)) {
+      return [`dimension "${dimId}" value "${v.value}" claims a verified collapse but is missing collapse_supports (allowed: ${COLLAPSE_SUPPORTS.join('/')}) — the resolver must stamp collapse_supports on every collapsed value`]
+    }
+    return []
   }
   return [`dimension "${dimId}" value "${v.value}" has unresolved equivalence (equivalence_status "${v.equivalence_status ?? 'missing'}")`]
 }
@@ -66,8 +78,16 @@ function feasibilityIssues(dimId, v, resolves) {
     creation_route: f.creation_route,
     attempts: f.attempts,
   }
-  const routes = Array.isArray(f.routes) && f.routes.length > 0 ? f.routes : [undefined]
-  return routes.flatMap((route) => collectFixtureErrors({ ...record, execution_route: route }, { resolves }))
+  // Finding 3 (review round 1): the spine-resolver schema teaches a plural
+  // `routes[]`, but the qa-dep-classifier schema this task shipped teaches a
+  // SINGULAR `feasibility.execution_route` — honor both shapes (union, deduped)
+  // so a value authored either way is checked; fail-closed, never fail-open.
+  const routes = [...new Set([
+    ...(Array.isArray(f.routes) ? f.routes : []),
+    ...(f.execution_route !== undefined ? [f.execution_route] : []),
+  ])]
+  const effectiveRoutes = routes.length > 0 ? routes : [undefined]
+  return effectiveRoutes.flatMap((route) => collectFixtureErrors({ ...record, execution_route: route }, { resolves }))
 }
 
 function observabilityIssues(dimId, v) {
@@ -78,6 +98,22 @@ function observabilityIssues(dimId, v) {
     issues.push(`${label} preflight is "${v.observability.status}" — P0/P1 execution blocks on false/unverified preflight`)
   }
   return issues
+}
+
+// Finding 1 (review round 1): the resolver was never taught to stamp
+// `dimensions[].priority`, which made a typed-but-unstamped dimension
+// indistinguishable from an actual P0/P1 block — every other value-level
+// issue happened to land in `failures` either way, but a CLEAN dimension
+// (no other violation) would pass ok:true even with no priority stamp at
+// all, silently skipping the "can this safely sample P2/P3?" question.
+// This now fires its own actionable failure whenever the stamp is absent
+// or not one of P0-P3, independent of whatever else the dimension's values
+// do or don't violate — fail-closed stays fail-closed, but the halt message
+// now names the dimension and tells the resolver what to do about it.
+function priorityStampIssues(dim) {
+  const raw = String(dim.priority ?? '')
+  if (/^P[0-3]$/i.test(raw)) return []
+  return [`dimension "${dim.id}" has typed feasibility/equivalence/observability metadata but no valid priority stamp (found "${dim.priority ?? 'missing'}") — the resolver must stamp dimension.priority to one of P0/P1/P2/P3 before this dimension's P0/P1-block vs P2/P3-sample state can be evaluated`]
 }
 
 // Pure over loaded data: split every typed-metadata issue into blocking
@@ -91,6 +127,7 @@ export function evaluateSpineFixtureGate(spine, resolves) {
       .filter((v) => v && typeof v === 'object' && (v.role !== undefined || v.feasibility !== undefined || v.observability !== undefined))
     if (typed.length === 0) continue
     typedDimensions += 1
+    failures.push(...priorityStampIssues(dim))
     const sink = /^P[23]$/i.test(String(dim.priority ?? '')) ? warnings : failures
     for (const v of typed) {
       sink.push(...equivalenceIssues(dim.id, v, resolves), ...feasibilityIssues(dim.id, v, resolves), ...observabilityIssues(dim.id, v))
