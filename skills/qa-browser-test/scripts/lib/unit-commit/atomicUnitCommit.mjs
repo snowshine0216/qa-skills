@@ -1,4 +1,5 @@
 import { mkdir, readdir, copyFile, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic, writeFileAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -231,9 +232,20 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   // Fenced promote: read the attempts/ staging dir (if any) and promote ONLY the
   // current generation to canonical. A run with no attempts/ falls through to the
   // canonical path unchanged (back-compat with the serial executor).
+  //
+  // Bug fix (checklist-3 Task 3 / A8 scratch isolation regression, commit 02745767):
+  // buildExecutionRequests unconditionally mkdirs attempts/<gen>/scratch/ for EVERY
+  // dispatch, serial included — but the serial executor's manifest still points
+  // output_file at the CANONICAL result.json, never the attempt dir. That leaves a
+  // bare attempts/<gen>/ containing only scratch/, no result.json. A generation only
+  // counts as "present" when attempts/<gen>/result.json actually exists on disk — a
+  // scratch-only, not-yet-run attempt dir must never be promoted. Same guard
+  // commitBatch.mjs's classifyUnpromoted already applies via this identical
+  // attemptResultPath + existsSync check.
   const attemptsRoot = join(containerDir, 'attempts')
   const presentGenerations = (await readdir(attemptsRoot).catch(() => []))
-    .map(Number).filter(n => Number.isInteger(n) && n >= 1)
+    .map(Number)
+    .filter(n => Number.isInteger(n) && n >= 1 && existsSync(attemptResultPath(runDir, kind, unitId, n)))
   const promoteDecision = selectPromotableAttempt({ presentGenerations, currentGeneration: generation })
   if (promoteDecision.promote) {
     const src = attemptResultPath(runDir, kind, unitId, promoteDecision.generation)

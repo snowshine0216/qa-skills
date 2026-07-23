@@ -606,6 +606,42 @@ describe('commitUnit — fenced promote (C1)', () => {
     expect(existsSync(join(runDir, 'scenarios', 'scenario-03', 'meta.json'))).toBe(true)
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(true)
   })
+
+  // Regression pin (checklist-3 Task 3 / A8 scratch isolation, commit 02745767): serial
+  // dispatch's buildExecutionRequests unconditionally mkdirs attempts/<gen>/scratch/ for
+  // EVERY dispatch (serial and parallel alike), but the serial executor's manifest still
+  // points output_file at the CANONICAL scenarios/<id>/result.json, never the attempt dir.
+  // Post-dispatch, attempts/<gen>/ exists containing ONLY scratch/ — a bare directory with
+  // no result.json in it. Before the fix, presentGenerations counted that generation as
+  // "present" from directory existence alone, promoted it, and threw RESULT_INVALID trying
+  // to read an attempt result.json that was never written — for a commit that should
+  // succeed cleanly off the canonical result. A generation only counts as "present" when
+  // attempts/<gen>/result.json actually exists on disk (the exact guard commitBatch.mjs's
+  // classifyUnpromoted already applies).
+  it('serial-shaped state (attempts/<gen>/scratch/ only, no result.json there) still commits from canonical (regression pin)', async () => {
+    seedScenario(runDir, 'scenario-04', 'pass')   // canonical scenarios/scenario-04/result.json
+    mkdirSync(join(runDir, 'scenarios', 'scenario-04', 'attempts', '1', 'scratch'), { recursive: true })
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-04', generation: 1, attempt: 1, parallel: false })
+    expect(meta.scenario_id).toBe('scenario-04')
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', 'scenario-04', 'result.json'), 'utf8'))
+    expect(canonical.status).toBe('pass')
+  })
+
+  it('parallel: a real attempt result.json still promotes even when a scratch/ dir sits alongside it', async () => {
+    seedScenarioAttempt(runDir, 'scenario-05', 2, 'pass')
+    mkdirSync(join(runDir, 'scenarios', 'scenario-05', 'attempts', '2', 'scratch'), { recursive: true })
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-05', generation: 2, attempt: 2, parallel: true })
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', 'scenario-05', 'result.json'), 'utf8'))
+    expect(canonical.status).toBe('pass')
+  })
+
+  it('stale invariant intact: current-gen scratch-only + an older gen with a real result.json still rejects (no spurious promotion)', async () => {
+    seedScenarioAttempt(runDir, 'scenario-06', 1, 'fail')   // older generation, REAL result.json
+    mkdirSync(join(runDir, 'scenarios', 'scenario-06', 'attempts', '2', 'scratch'), { recursive: true }) // current gen, scratch-only
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-06', generation: 2, attempt: 2 }))
+      .rejects.toMatchObject({ code: 'RESULT_INVALID' })
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-06', 'result.json'))).toBe(false)
+  })
 })
 
 describe('commitUnit — lock lifecycle', () => {

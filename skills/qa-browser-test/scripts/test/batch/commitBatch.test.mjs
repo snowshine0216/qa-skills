@@ -5,18 +5,21 @@
 // establishes the precedent: module-local fixtures are reproduced across test files
 // rather than exported from the module under test).
 //
-// PARALLEL MODE ONLY: every fixture here dispatches in parallel (QA_BROWSER_LANES > 1).
-// In serial mode, buildExecutionRequests eagerly `mkdir`s `attempts/<gen>/scratch/` for
-// EVERY dispatch (Task 3, A8) — even though a serial commit's real result lands at the
-// CANONICAL path, not `attempts/<gen>/result.json`. That leaves a bare `attempts/<gen>/`
-// directory (scratch-only, no result.json) behind every serial dispatch, which makes
-// atomicUnitCommit.mjs's own (undifferentiated) promote-decision treat the generation as
-// "present" and try — and fail — to promote a `result.json` that was never written there,
-// throwing RESULT_INVALID for what should be a clean commit. Reproduced by hand against
-// this branch's HEAD; carried forward as an out-of-scope finding (see task report) rather
-// than fixed here — commit-batch's OWN stale/missing classification (classifyUnpromoted)
-// already guards against the identical symptom by checking for an actual result.json, not
-// just the directory, but that does not help commitUnit's unconditional promote step.
+// Most fixtures here dispatch in parallel (QA_BROWSER_LANES > 1) for historical reasons —
+// see the dedicated "serial (laneCount 1) end-to-end" describe block below for genuine
+// serial-mode coverage.
+//
+// FIXED (checklist-3 Task 3 / A8 scratch isolation regression, commit 02745767):
+// buildExecutionRequests eagerly `mkdir`s `attempts/<gen>/scratch/` for EVERY dispatch,
+// serial included — even though a serial commit's real result lands at the CANONICAL
+// path, not `attempts/<gen>/result.json`. That left a bare `attempts/<gen>/` directory
+// (scratch-only, no result.json) behind every serial dispatch, which made
+// atomicUnitCommit.mjs's own promote-decision treat the generation as "present" from
+// directory existence alone and try — and fail — to promote a `result.json` that was
+// never written there, throwing RESULT_INVALID for what should be a clean commit.
+// Fixed by filtering `presentGenerations` in atomicUnitCommit.mjs's `commitUnitLocked` to
+// only count a generation with an actual `attempts/<gen>/result.json` on disk — the exact
+// guard this file's own `classifyUnpromoted` (below) already applied.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync,
@@ -203,6 +206,38 @@ describe('commitBatch — mixed outcomes (all five in one run)', () => {
     expect(r.status).not.toBe(0)
     const printed = JSON.parse(r.stdout)
     expect(printed.outcomes.find((o) => o.unit_id === 'scenario-03').outcome).toBe('missing_result')
+  })
+})
+
+describe('commitBatch — serial (laneCount 1) end-to-end', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-serial-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  // Regression pin (checklist-3 Task 3 / A8 scratch isolation, commit 02745767): a genuine
+  // serial run (QA_BROWSER_LANES=1, no lane creds — resolveLaneAccounts returns mode
+  // 'serial') through the REAL prep-batch -> dispatch-batch -> commit-batch production
+  // path. buildExecutionRequests still eagerly mkdirs attempts/1/scratch/ for this
+  // dispatch even though the request's output_path is the canonical result.json (serial
+  // never uses the attempt-path layout). Before the fix this yielded 'invalid_result'
+  // (RESULT_INVALID) instead of 'committed' for a perfectly valid canonical result.
+  it('prep -> dispatch -> commit-batch yields committed (not invalid_result) for a serial run with a valid canonical result', async () => {
+    setupN(runDir, 1, 'CB-SERIAL')
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+
+    const record = readPreparedBatch(runDir)
+    expect(record.lane_mode).toBe('serial')
+
+    await dispatchBatch({ runDir })
+
+    writeResult(record.requests[0].output_path, 'scenario-01', 'pass')
+
+    const result = await commitBatch({ runDir })
+    expect(result.outcomes).toEqual([{ unit_id: 'scenario-01', outcome: 'committed' }])
+
+    const meta = JSON.parse(readFileSync(unitMetaPath(scenarioContainerDir(runDir, 'scenario-01')), 'utf8'))
+    expect(meta.scenario_id).toBe('scenario-01')
   })
 })
 
