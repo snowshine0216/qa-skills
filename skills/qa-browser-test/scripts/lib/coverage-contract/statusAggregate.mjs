@@ -31,6 +31,8 @@
 // true without ever altering the status computed above; a waived run that is otherwise
 // `fail` stays `fail`.
 
+import { V3_UNIT_STATUSES } from './checkJournal.mjs'
+
 const FAIL_STATUSES = new Set(['fail', 'flaky'])
 
 function resultsById(checkResults) {
@@ -139,5 +141,39 @@ export function aggregateStatus(manifest, checkResults, reviewWaiver = null) {
     status: computeBaseStatus(manifest, checkResults, byId),
     counts: buildCounts(manifest, checkResults, byId),
     review_waived: reviewWaiver != null,
+  }
+}
+
+// ── Task 7 — coverage-contract v3 aggregation from the ONE unit journal ──────
+
+// Pure: unit statuses = the view's initial map overlaid by the LAST journal
+// event per unit. A journal event naming a unit the view does not own is a
+// hard error (journal/view drift), never silently skipped.
+export function deriveUnitStatuses(view, journal) {
+  const statuses = new Map((view?.units ?? []).map((u) => [u.unit_id, u.initial_status]))
+  for (const event of journal ?? []) {
+    if (!statuses.has(event.unit_id)) {
+      throw new Error(`deriveUnitStatuses: journal names unknown unit "${event.unit_id}" — the journal and view disagree`)
+    }
+    statuses.set(event.unit_id, event.status)
+  }
+  return statuses
+}
+
+// Exact completion semantics (plan-constraints "Status meanings are exact"):
+// `conditional` (inactive canary), `deferred` (approved trim), `blocked`, and
+// `unsupported` never prevent completion; outstanding `pending`/`running`
+// work and required `manual_required` gates do.
+const V3_COMPLETION_BLOCKERS = new Set(['pending', 'running', 'manual_required'])
+
+// Pure: every tally derived from the one append-only journal + immutable view.
+export function aggregateV3Run(view, journal) {
+  const statuses = deriveUnitStatuses(view, journal)
+  const counts = Object.fromEntries(V3_UNIT_STATUSES.map((s) => [s, 0]))
+  for (const status of statuses.values()) counts[status] += 1
+  return {
+    statuses,
+    counts,
+    complete: [...statuses.values()].every((s) => !V3_COMPLETION_BLOCKERS.has(s)),
   }
 }

@@ -20,3 +20,12 @@ export function selectMasterMode(scenario, policy = {}) {
 
   return { mode: browserRows[0].mode, reason: 'available browser consumption mode' }
 }
+
+// Task 7 (coverage-contract v3): the execution contract already RECORDS the
+// evidence-selected master coordinate PER CAMPAIGN (surface + mode + the
+// producer's selection_reason, with rejected coordinates alongside) —
+// consumption reads it verbatim and never re-derives a mode-global master.
+export function selectContractMaster(campaign) {
+  const master = campaign?.master ?? {}
+  return { surface: master.surface ?? null, mode: master.mode ?? null, reason: master.selection_reason ?? null }
+}

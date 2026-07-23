@@ -103,6 +103,47 @@ unchanged v1 path.
   pauses for one of three choices in `review_exhaustion_result.json`: `retry_batch` (grant
   another rewrite batch), `proceed_at_risk` (waive and complete Stage 4), or `stop` (halt).
 
+## Coverage Contract v3 — Planner Execution Contract Consumption
+
+When the planner ships a `qa_execution_contract.json` sidecar next to `qa_plan_final.md`
+(schema v1, `browser_coverage_contract_version: 3`), Stage 1 copies it into `context/` and
+the rollout gate decides how it is consumed.
+
+- **Rollout mode** — `QA_EXECUTION_CONTRACT_MODE` = `off` (default) | `shadow` | `enforce`.
+  `off` ignores the sidecar entirely (legacy v1/v2 execution — this is also the ROLLBACK
+  position: flipping back to `off` never deletes artifacts). `shadow` validates and builds
+  the v3 manifest as `coverage_contract_shadow.json` for comparison but executes legacy.
+  `enforce` executes v3: the sidecar is the sole source of `coverage_execution_manifest.json`
+  (`coverage_contract_version: 3`). An unknown mode value throws — never silently maps to off.
+- **Fail-closed rules** — a MISSING sidecar on an old plan falls back to legacy v1/v2 in
+  every mode. A PRESENT sidecar that fails producer schema validation (imported cross-skill
+  from `qa-plan-orchestrator/.../executionContractSchema.mjs`) or whose `plan_sha256` does
+  not match the exact plan bytes throws in shadow AND enforce — never partially interpreted.
+- **Scheduling** — one evidence-first master unit per campaign (the contract's recorded
+  coordinate — never every authoring surface); P0/P1 campaigns before P2/P3 (P2/P3 starts
+  only when every runnable P0/P1 unit is terminal); mandatory canaries unlock only on master
+  pass; a failed master blocks dependents and non-diagnostic canaries (declared diagnostics
+  activate instead) but never independent P0/P1 work; fixture failure blocks that fixture's
+  consumers; reset failure blocks campaigns sharing contaminated state; auth/environment/
+  build-health failure pauses the run; batching is state-compatible only (mutating campaigns
+  run isolated). Journey legs stay ordered via `depends_on`.
+- **Status vocabulary (exact)** — `pending` runnable/undispatched; `running`; `pass`; `fail`;
+  `conditional` inactive canary; `deferred` approved trim; `manual_required` non-browser
+  required evidence; `blocked` missing prerequisite; `unsupported` evidence-confirmed scope;
+  `cancelled`. One append-only unit journal owns ALL tallies (`aggregateV3Run` derives them);
+  conditional/deferred/blocked never block completion — pending/running/manual_required do.
+- **Amplification gates** — initial = (schedulable masters + mandatory canaries) / unique
+  executable checks, <= 1.5; realized (conditional/diagnostic canaries count only when
+  activated) <= 2.0; P0/P1 fixture-block rate exactly 0%; total fixture-block rate <= 5%.
+- **Knowledge feedback** — terminal campaign states persist `knowledge_feedback_results.json`
+  atomically with allowlisted fields only (`probe_id status observed_at surface route
+  environment_alias build result_ref inventory_recorded`); relative `result_ref` only; secret
+  scan + redaction check reject records (visibly) carrying credentials, authenticated URLs,
+  raw HTTP bodies, screenshots, or unrestricted error text. Ladder: one success verifies only
+  the recorded surface/route/environment/build; one failure stays `unverified`; `unsupported`
+  needs two clean-session failures with the same diagnosed limitation. Only a successful
+  capability-bearing object flows to the inventory hook — no fake objects, ever.
+
 ## Canonical Run Artifacts & Migration (ADR 0027)
 
 Every NEW coverage-contract v2 run stores its mutable run artifacts as **canonical
