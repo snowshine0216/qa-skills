@@ -177,3 +177,90 @@ describe('parseQaPlan — capability annotations are metadata, never steps (Task
     expect(parseQaPlan('').fixtures).toEqual({})
   })
 })
+
+// Review finding (Important): parseFixtureCapabilities used to scan the ENTIRE raw
+// plan text line-by-line, so ANY line normalizing to "Fixture:"/"Provides fixture
+// capabilities:" ANYWHERE — nested deep inside a real step's expected-result text,
+// or a category/subcategory bullet that happens to be titled "Fixture: ...— folded
+// into the plan-level `fixtures` map under a bogus name. It never corrupted
+// steps[] (the step text is unchanged either way), but it pollutes the map that
+// feeds B1/B2 deterministic capability gates. Fix: the scan is scoped to the plan
+// PREAMBLE only (see parseFixtureCapabilities's header comment for the exact rule).
+describe('parseQaPlan — fixture-capability scan is scoped to the plan preamble', () => {
+  it('ignores a "Fixture:" line deep-nested under a real step\'s expected-result text', () => {
+    const plan = [
+      'Feature QA Plan — Nested Fixture Line',
+      '',
+      '- EndToEnd',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Do the action',
+      '                - Fixture: Setup',
+    ].join('\n')
+    const { scenarios, fixtures } = parseQaPlan(plan)
+    // The bogus line must NOT be folded into the plan-level fixtures map...
+    expect(fixtures).toEqual({})
+    // ...and the step text carrying it is unchanged — still an ordinary expected result.
+    expect(scenarios[0].steps).toEqual([
+      { action: 'Do the action', expected: 'Fixture: Setup' },
+    ])
+  })
+
+  it('ignores a category literally titled "Fixture: Setup" (not a fixture declaration)', () => {
+    const plan = [
+      'Feature QA Plan — Category Named Fixture',
+      '',
+      '- Fixture: Setup',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const { categories, fixtures } = parseQaPlan(plan)
+    // The category itself parses normally...
+    expect(categories).toEqual(['Fixture: Setup'])
+    // ...but it must never be mistaken for a fixture declaration.
+    expect(fixtures).toEqual({})
+  })
+
+  it('still populates the fixtures map from legitimate preamble annotations while ignoring bogus in-tree lines in the same plan (regression guard)', () => {
+    const plan = [
+      'Feature QA Plan — Mixed',
+      '',
+      '## Pre-Requisites',
+      'Fixture: FX_Real',
+      'Provides fixture capabilities: column-axis',
+      '',
+      '- Fixture: Decoy',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Do the action',
+      '                - Provides fixture capabilities: should-not-attach',
+    ].join('\n')
+    const { fixtures } = parseQaPlan(plan)
+    expect(fixtures).toEqual({
+      FX_Real: { provides: [{ token: 'column-axis' }] },
+    })
+  })
+
+  // Minor finding: a "Provides fixture capabilities:" line with no preceding
+  // "Fixture:" line has no fixture name to attach to. This was already handled
+  // correctly (state.current is null, so the line is silently skipped) — this
+  // test pins that behavior against regression.
+  it('silently drops an orphan "Provides fixture capabilities:" line with no preceding Fixture: (no crash, no bogus entry)', () => {
+    const plan = [
+      'Feature QA Plan — Orphan Provides',
+      '',
+      '## Pre-Requisites',
+      'Provides fixture capabilities: column-axis',
+      '',
+      '- EndToEnd',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    expect(() => parseQaPlan(plan)).not.toThrow()
+    expect(parseQaPlan(plan).fixtures).toEqual({})
+  })
+})

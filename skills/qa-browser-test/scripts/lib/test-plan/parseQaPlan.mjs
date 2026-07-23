@@ -125,20 +125,49 @@ function parseSteps(lines, startIdx) {
   return steps.map(({ action, expected }) => ({ action, expected }))
 }
 
+// Pure: index of the first bulleted line (any indent level 0+, "- " or "* "),
+// or `lines.length` if the plan has no bulleted line at all. Everything before
+// this index is the plan PREAMBLE — plain paragraph/table text (title, blank
+// lines, headings like "## Pre-Requisites", markdown tables) that precedes the
+// category/subcategory/scenario/step bullet tree entirely.
+function firstBulletIndex(lines) {
+  const idx = lines.findIndex((line) => indentLevel(line) !== -1)
+  return idx === -1 ? lines.length : idx
+}
+
 // Pure: fold `Fixture: NAME` / `Provides fixture capabilities: ...` annotation
-// lines (Task 2, upstream fixture capability grammar) anywhere in the raw plan
-// text into `{ [name]: { provides: [...] } }`. Association rule: a `Fixture:`
-// line (re)establishes the CURRENT fixture name; every `Provides fixture
-// capabilities:` line that follows attaches its capabilities to that name
-// until the next `Fixture:` line reassigns it. Repeating the same name resumes
-// (appends to) its existing entry rather than clobbering earlier declarations.
-// The scan is line-content-driven, not indentation-driven — mirrors
-// parseCommonSetup's own full-text fold — so it never interferes with the
-// category/scenario bullet state machine below, and a plan with no such lines
+// lines (Task 2, upstream fixture capability grammar) into `{ [name]: {
+// provides: [...] } }`. Association rule: a `Fixture:` line (re)establishes the
+// CURRENT fixture name; every `Provides fixture capabilities:` line that
+// follows attaches its capabilities to that name until the next `Fixture:`
+// line reassigns it. Repeating the same name resumes (appends to) its
+// existing entry rather than clobbering earlier declarations. A `Provides`
+// line with no preceding `Fixture:` (current === null) has no name to attach
+// to and is silently dropped — no crash, no bogus entry.
+//
+// SCOPING RULE (review fix — was previously unscoped, see finding below): the
+// scan runs ONLY over the plan PREAMBLE — every line strictly before the first
+// bulleted line in the document (see firstBulletIndex). Every category,
+// subcategory, scenario, and step line is a bulleted line, so once the bullet
+// tree starts, a line that happens to normalize to "Fixture:"/"Provides fixture
+// capabilities:" is either (a) a category/subcategory bullet that merely reuses
+// that vocabulary in its title (e.g. "- Fixture: Setup"), or (b) an ordinary
+// step's action/expected text nested arbitrarily deep under a scenario — never
+// a real fixture declaration. Today's orchestrator only ever emits these
+// annotations as un-bulleted Pre-Requisites paragraph text ahead of the first
+// category (see parseQaPlan.nestedSteps.test.mjs), so restricting to the
+// preamble is both correct and the simplest boundary the parser already
+// computes (indentLevel === -1). Previously this scanned the ENTIRE raw plan
+// text line-by-line, so ANY such line anywhere (nested step text, a category
+// bullet titled "Fixture: ...") polluted the plan-level `fixtures` map with a
+// bogus entry — it never corrupted steps[] (step text was always unchanged),
+// but the map feeds B1/B2 deterministic capability gates, so pollution there
+// produces wrong gate verdicts. A plan with no preamble annotations still
 // folds to {} (byte-identical to today).
 function parseFixtureCapabilities(planText) {
   const lines = String(planText || '').split('\n')
-  const { fixtures } = lines.reduce((state, line) => {
+  const preamble = lines.slice(0, firstBulletIndex(lines))
+  const { fixtures } = preamble.reduce((state, line) => {
     const fixtureLine = parseFixtureLine(line)
     if (fixtureLine) {
       const existing = state.fixtures[fixtureLine.name] || { provides: [] }
