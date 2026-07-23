@@ -72,6 +72,11 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
       break
     }
     console.log(`[wiki] Promoted draft '${draft.slug}' into reviewed '${target.slug}'`)
-    try { await reindexKnowledgeCatalog(knowledgeDir) } catch { break }
+    try {
+      await reindexKnowledgeCatalog(knowledgeDir)
+    } catch (err) {
+      console.log(`[wiki] Reindex skipped: ${err.message}`)
+      break
+    }
   }
 }

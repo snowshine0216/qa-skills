@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { emitObjectsManifest } from '../lib/objectsManifestEmitter.mjs'
@@ -104,6 +104,52 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     expect(existsSync(join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
   })
 
+  // P1-1: a REFUSED phase-7 promotion followed by a retry with a REVISED plan must not
+  // reuse the stale manifest from the earlier revision — the manifest's mtime is older
+  // than the (touched/rewritten) plan's mtime, so the guard must fall through to a
+  // fresh classification dispatch rather than short-circuiting on existsSync alone.
+  it('regenerates (does not reuse) a stale manifest older than a revised plan', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'OLD_FIXTURE' }] }, null, 2))
+    // Manifest older than the plan it was generated from.
+    const past = new Date(Date.now() - 60_000)
+    utimesSync(outputPath, past, past)
+    // Revise the plan (different fixture, newer mtime than the manifest).
+    writeFileSync(planPath, FORM_A_PLAN.replace('RPT_X', 'RPT_REVISED'))
+
+    // A stale-manifest regeneration must dispatch the classifier again (throwing
+    // OrchestratorSpawnSignal), not silently return written:true reusing OLD_FIXTURE.
+    await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
+      .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+
+    const manifestPath = join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json')
+    expect(existsSync(manifestPath)).toBe(true)
+    expect(JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.agentName).toBe('qa-dep-classifier')
+    // The stale manifest is cleared before dispatch — the agent (not this call) produces
+    // the fresh deliverable on resume, so OLD_FIXTURE must not still be sitting there.
+    expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('still reuses the manifest when it is newer than (or equal to) the plan (legitimate resume)', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+
+    const past = new Date(Date.now() - 60_000)
+    writeFileSync(planPath, FORM_A_PLAN)
+    utimesSync(planPath, past, past)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+    // Manifest mtime defaults to "now" — newer than the plan's backdated mtime.
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
+    expect(result.written).toBe(true)
+    expect(existsSync(join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
+  })
+
   it('persists the deliverable from agent text output under a non-orchestrator bridge', async () => {
     process.env.SPAWN_BRIDGE = 'stub'
     const planPath = join(tmp, 'qa_plan_final.md')
@@ -188,6 +234,31 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
     expect(result.written).toBe(true)
     expect(readFileSync(outputPath, 'utf8')).toBe('NOT JSON {')
+  })
+
+  // P1-2: normalizeManifestFile must not silently swallow read/normalize/write
+  // failures — only a genuine JSON.parse failure (malformed manifest, owned by
+  // downstream validators) stays silent. Real I/O failures surface via console.warn
+  // and remain non-fatal (emitObjectsManifest still reports written:true — the
+  // classifier's own deliverable did land, only the normalize step failed).
+  it('warns (does not throw) when the manifest cannot be read at the normalize step', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    // A directory at outputPath makes readFile(outputPath, 'utf8') throw EISDIR —
+    // simulating a normalize-step read failure distinct from malformed JSON.
+    mkdirSync(outputPath)
+    const fakeClassifier = async () => ({ written: true })
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', classifyFn: fakeClassifier })
+
+    expect(result.written).toBe(true)
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    const [message] = warnSpy.mock.calls[0]
+    expect(message).toContain(outputPath)
+    expect(message).toMatch(/EISDIR|directory/i)
+    warnSpy.mockRestore()
   })
 })
 

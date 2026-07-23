@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { readFile, writeFile, unlink } from 'node:fs/promises'
+import { existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
 import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
@@ -90,15 +90,35 @@ export function buildDepClassifierPrompt({ planPath, outputPath, featureId, inve
 // I/O edge: normalize the agent-written manifest in place — only strategy_object
 // rows stay in strategy_objects (accounts/builds/environments move to
 // environment_prerequisites) and physical aliases dedupe into one creation entry.
-// A malformed manifest is left untouched for downstream validators to reject.
+// A malformed manifest is left untouched for downstream validators to reject — that
+// JSON.parse failure alone stays silent. Read/normalize/write failures are a different
+// class of problem (I/O error, programming bug) and must not vanish without a trace:
+// they are logged via console.warn and remain non-fatal (the classifier's own
+// deliverable already landed; only this best-effort normalization step failed).
 async function normalizeManifestFile(outputPath) {
+  let raw
   try {
-    const manifest = JSON.parse(await readFile(outputPath, 'utf8'))
+    raw = await readFile(outputPath, 'utf8')
+  } catch (err) {
+    console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to read ${outputPath}: ${err.message}`)
+    return
+  }
+
+  let manifest
+  try {
+    manifest = JSON.parse(raw)
+  } catch {
+    return /* not JSON — downstream validators own that failure */
+  }
+
+  try {
     const normalized = normalizeObjectsManifest(manifest)
     if (normalized !== manifest) {
       await writeFile(outputPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
     }
-  } catch { /* not JSON (or unreadable) — downstream validators own that failure */ }
+  } catch (err) {
+    console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to normalize/write ${outputPath}: ${err.message}`)
+  }
 }
 
 // Resolve the env-id whose inventory Phase 7 searches. An explicit QA_ENV_ID wins; otherwise the
@@ -139,10 +159,25 @@ export async function resolveInventoryMatches({ featureId, planText = '', env = 
   }
 }
 
+// A manifest is stale when the plan was modified after the manifest was written — the
+// signature of a refused promotion followed by a retry against a revised plan. A manifest
+// with an mtime newer than or equal to the plan's is a legitimate resume artifact and is
+// reused as-is.
+function isManifestStale(outputPath, planPath) {
+  return statSync(outputPath).mtimeMs < statSync(planPath).mtimeMs
+}
+
 async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   // Idempotency: a prior resume pass (or a manual run) may have already produced the
-  // deliverable. Never re-dispatch when it exists.
-  if (existsSync(outputPath)) return { written: true }
+  // deliverable. Never re-dispatch when it exists — UNLESS it predates the plan: a
+  // REFUSED phase-7 promotion followed by a retry with a REVISED plan (newer mtime)
+  // must not silently reuse the stale manifest from the earlier revision. Clear it so
+  // the checks further down (post-dispatch existsSync) reflect only what THIS
+  // dispatch/resume produces, not the stale leftover file.
+  if (existsSync(outputPath)) {
+    if (!isManifestStale(outputPath, planPath)) return { written: true }
+    await unlink(outputPath)
+  }
 
   // Pass the plan text so the inventory search can rank reuse candidates by the declared fixtures.
   const planText = existsSync(planPath) ? await readFile(planPath, 'utf8') : ''
