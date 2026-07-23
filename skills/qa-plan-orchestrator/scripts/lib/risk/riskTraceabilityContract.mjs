@@ -1,19 +1,23 @@
 // Task 4: pure risk-to-scenario traceability contract. `direct` requires ONE
-// structured scenario (or one explicit ordered depends_on journey — unrelated
-// adjacent scenarios cannot combine) to carry the risk's precondition(s),
-// transition(s), boundary(ies) when specified, a declared coordinate, and a
-// typed oracle of the risk's observable kind. `partial` is visible but does not
-// satisfy P0/P1 — nearby coverage is not a reproduction oracle (Diagnosis
-// Baseline: "checkbox persists after reopen" cannot catch "unchecked checkbox
-// still executes hierarchical sort"). Risk priority is route-independent:
-// verified WebStation parity, native-editor, mobile, or manual evidence can all
-// satisfy P0/P1, but a required manual gate without evidence blocks overall
-// completion. Matching is structural (normalized token containment + oracle-kind
-// classification) — text/LLM similarity never grants credit. Pure — no I/O.
+// structured scenario (or one maximal depends_on sub-chain as an ordered
+// journey — unrelated scenarios never merge, even sharing a risk id) to carry
+// the risk's precondition(s), transition(s), boundary(ies) when specified, a
+// declared coordinate, and a typed oracle of the risk's observable kind.
+// Every candidate journey (each maximal chain, plus each scenario singly) is
+// evaluated independently, so an unrelated third scenario tagged with the
+// same risk id can't sink a genuinely direct chain into a false `partial`.
+// `partial` is visible but does not satisfy P0/P1 — nearby coverage is not a
+// reproduction oracle (Diagnosis Baseline: "checkbox persists after reopen"
+// can't catch "unchecked checkbox still executes hierarchical sort"). Risk
+// priority is route-independent: verified WebStation parity, native-editor,
+// mobile, or manual evidence can all satisfy P0/P1, but a required manual
+// gate without evidence blocks overall completion. Matching is structural
+// (token containment + oracle-kind classification) — text/LLM similarity
+// never grants credit. Pure — no I/O.
 import { normalizeRiskVector } from './riskVectorContract.mjs'
 import { classifyOracleKind } from './semanticId.mjs'
 
-export const RISK_REFS_RE = /^Risk refs:\s*/
+export const RISK_REFS_RE = /^Risk refs:\s*/i
 export const DEPENDS_ON_RE = /^Depends on:\s*/
 const RISK_ID_RE = /^risk_[0-9a-f]{8}$/
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
@@ -127,12 +131,39 @@ function evaluateJourney(chain, risk) {
   }
 }
 
-// An explicit ordered journey: every scenario after the first declares
-// `depends_on` naming exactly the previous scenario's title.
-function isOrderedJourney(scenarios) {
-  return scenarios.length > 1 && scenarios.every((scenario, index) => index === 0
-    || extractScenarioTraceability(scenario).dependsOn === trimmed(scenarios[index - 1]?.title))
+// Depends_on chain helpers: successorOf finds the scenario (if any) whose
+// depends_on names `scenario`'s title; a chain HEAD has no predecessor here
+// (no depends_on, or the named title doesn't resolve — unrelated/broken ref).
+const successorOf = (scenario, scenarios) => scenarios
+  .find((candidate) => extractScenarioTraceability(candidate).dependsOn === trimmed(scenario?.title))
+const isChainHead = (scenario, scenarios) => {
+  const dependsOn = extractScenarioTraceability(scenario).dependsOn
+  return !dependsOn || !scenarios.some((candidate) => trimmed(candidate?.title) === dependsOn)
 }
+
+// Follow successor edges from a head to build its maximal ordered chain; a
+// visited-titles set guards against cycles.
+function buildChainFrom(head, scenarios) {
+  const chain = [head]
+  const visited = new Set([trimmed(head?.title)])
+  let current = head
+  for (let next = successorOf(current, scenarios); next && !visited.has(trimmed(next?.title));
+    next = successorOf(current, scenarios)) {
+    chain.push(next)
+    visited.add(trimmed(next?.title))
+    current = next
+  }
+  return chain
+}
+
+// Candidate journeys: every maximal depends_on sub-chain (length >= 2, each
+// grown only from its own head so unrelated scenarios never merge), plus
+// every scenario as a singleton — direct if ANY candidate satisfies all elements.
+const extractMaximalChains = (scenarios) => scenarios
+  .filter((scenario) => isChainHead(scenario, scenarios))
+  .map((head) => buildChainFrom(head, scenarios))
+  .filter((chain) => chain.length > 1)
+const candidateJourneys = (scenarios) => [...extractMaximalChains(scenarios), ...scenarios.map((scenario) => [scenario])]
 
 const COVERAGE_RANK = { direct: 2, partial: 1, none: 0 }
 
@@ -154,8 +185,7 @@ export function validateRiskTraceability(scenarioOrScenarios, risk) {
   if (scenarios.length === 0) {
     return { ok: false, coverage: 'none', missing: [], scenario_titles: [], route_verified: false, blocks_completion: false, reason: 'no scenarios reference this risk' }
   }
-  const journeys = isOrderedJourney(scenarios) ? [scenarios] : scenarios.map((scenario) => [scenario])
-  const best = journeys.map((chain) => evaluateJourney(chain, normalizedRisk))
+  const best = candidateJourneys(scenarios).map((chain) => evaluateJourney(chain, normalizedRisk))
     .reduce((a, b) => (COVERAGE_RANK[b.coverage] > COVERAGE_RANK[a.coverage] ? b : a))
   return {
     ok: best.coverage === 'direct' && best.route_verified,

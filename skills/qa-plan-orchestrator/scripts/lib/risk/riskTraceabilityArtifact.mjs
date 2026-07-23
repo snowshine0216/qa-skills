@@ -66,7 +66,7 @@ function rowForRisk(risk, candidates, deferredByRisk, fail) {
       reason: `${trimmed(deferral.reason)} (approved by ${trimmed(deferral.approved_by)} as ${trimmed(deferral.approval_role)}; estimated cost ${trimmed(deferral.estimated_cost)})`,
     }
   }
-  fail(`${label} (${risk.priority}): coverage '${result.coverage}' with no approved deferred_coverage[] entry — P2/P3 may be partial/deferred only with an evidence-backed accepted-risk disposition and approval (risk_id, estimated_cost, reason, approval_role, approved_by)`)
+  fail(`${label} (${risk.priority}): coverage '${result.coverage}' with no approved deferred_coverage[] entry — P2/P3 may be partial/deferred only with an evidence-backed accepted-risk disposition and approval (risk_id, estimated_cost, reason, approval_role, approved_by) (${result.reason})`)
   return base
 }
 

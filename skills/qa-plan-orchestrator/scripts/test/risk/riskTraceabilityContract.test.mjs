@@ -173,6 +173,26 @@ describe('validateRiskTraceability — depends_on chains', () => {
     const result = validateRiskTraceability([searchLeg, brokenChain], searchFolderSwitchRisk)
     expect(result.ok).toBe(false)
   })
+
+  // Finding 1: a legitimate 2-leg chain covers the risk AND a third, unrelated
+  // scenario also carries the same risk id (legal per the grammar — a risk can
+  // be referenced by any number of scenarios). The chain must still be
+  // evaluated as a chain — an unrelated third reference must not sink the
+  // whole-set test and force an all-singletons read (misleading `partial`).
+  const unrelatedThirdReference = Object.freeze({
+    title: 'Bulk-select context menu exposes rename for mixed object types',
+    priority: 'P1',
+    matrix: [{ surface: 'Library-Report', mode: 'authoring' }],
+    risk_refs: ['risk_5e6f7a8b'],
+    steps: [{ action: 'Select multiple mixed-type objects and open the context menu', expected: 'rename is available for the selection' }],
+  })
+
+  it('a 2-leg chain plus an unrelated third scenario tagged with the same risk still reads direct', () => {
+    const result = validateRiskTraceability([searchLeg, switchLeg, unrelatedThirdReference], searchFolderSwitchRisk)
+    expect(result.ok).toBe(true)
+    expect(result.coverage).toBe('direct')
+    expect(result.scenario_titles).toEqual([searchLeg.title, switchLeg.title])
+  })
 })
 
 // --- route independence
@@ -216,6 +236,13 @@ describe('Risk refs metadata-line grammar', () => {
   it('returns null for a non risk-refs line and rejects malformed ids', () => {
     expect(parseRiskRefsLine('Applies to: Library-Report/authoring')).toBeNull()
     expect(parseRiskRefsLine('Risk refs: RISK-3')).toEqual([])
+  })
+
+  // Minor 7: the anchor must match regardless of case — a lowercase or
+  // mixed-case `risk refs:` line must not silently read as "no references".
+  it('matches the Risk refs anchor case-insensitively', () => {
+    expect(parseRiskRefsLine('risk refs: risk_7e3f2a1c')).toEqual(['risk_7e3f2a1c'])
+    expect(parseRiskRefsLine('Risk Refs: risk_7e3f2a1c')).toEqual(['risk_7e3f2a1c'])
   })
 
   it('extractScenarioTraceability reads explicit fields first and falls back to rawText lines', () => {

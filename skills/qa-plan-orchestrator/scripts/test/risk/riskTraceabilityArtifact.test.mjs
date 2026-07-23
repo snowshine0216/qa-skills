@@ -159,4 +159,20 @@ describe('evaluateRiskTraceabilityLedger — P2/P3 deferral policy', () => {
     const { failures } = evaluateRiskTraceabilityLedger({ riskVectors: [p2Risk], deferredCoverage: [unknown, approvedDeferral], scenarios: [] })
     expect(failures.join(' ')).toMatch(/risk_deadbeef/)
   })
+
+  // Minor 2: a direct-but-unevidenced manual route on a NON-blocking (P2/P3)
+  // risk with no approved deferral must surface the manual-gate reason, not
+  // just the generic "no approved deferred_coverage[] entry" message.
+  it('a direct-but-manual-unevidenced P2 risk with no deferral surfaces the manual-gate reason', () => {
+    const p2ManualScenario = {
+      title: 'Ten thousand row grid renders without truncation',
+      priority: 'P2',
+      matrix: [{ surface: 'Library-Report', mode: 'authoring' }],
+      risk_refs: ['risk_5e6f7a8b'],
+      route: 'manual',
+      steps: [{ action: 'Load a ten thousand row grid', expected: 'grid renders without truncation' }],
+    }
+    const { failures } = evaluateRiskTraceabilityLedger({ riskVectors: [p2Risk], scenarios: [p2ManualScenario] })
+    expect(failures.join(' ')).toMatch(/manual gate lacks evidence/i)
+  })
 })
