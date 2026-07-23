@@ -14,6 +14,9 @@ import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { dispatchBatch } from '../../lib/batch/dispatchBatch.mjs'
+import { computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
+import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
+import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -76,6 +79,57 @@ function setupNoProgress(runDir, runId = 'DB-NOPROG') {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'),
     JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'),
+    JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+}
+
+// Three independent (no depends_on) pending scenarios, WITH test_progress.md — used to
+// exercise a partial replay across 3 lanes (one already dispatched, two still pending).
+function setupThree(runDir, runId = 'DB-3') {
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of COMPLETED_STAGES) t.stages[k].status = 'completed'
+  t.scenarios = [
+    { id: 'scenario-01', title: 'Alpha', priority: 'P1', status: 'pending', steps_total: 2, steps_pass: 0 },
+    { id: 'scenario-02', title: 'Bravo', priority: 'P1', status: 'pending', steps_total: 2, steps_pass: 0 },
+    { id: 'scenario-03', title: 'Charlie', priority: 'P1', status: 'pending', steps_total: 2, steps_pass: 0 },
+  ]
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'),
+    JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'),
+    JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'test_progress.md'), `# Test Progress — ${runId}
+
+## Scenarios
+
+### scenario-01 — Alpha (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Open A
+2. [ ] Verify A
+
+**Expected:** ok
+**Notes:** none
+
+### scenario-02 — Bravo (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Open B
+2. [ ] Verify B
+
+**Expected:** ok
+**Notes:** none
+
+### scenario-03 — Charlie (P1)
+**Status:** ⏳ Pending
+**Steps:**
+1. [ ] Open C
+2. [ ] Verify C
+
+**Expected:** ok
+**Notes:** none
+`)
   writeFileSync(join(runDir, 'objects_to_create.json'),
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
@@ -374,6 +428,167 @@ describe('dispatchBatch — lane auth', () => {
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(ensureAuth).not.toHaveBeenCalled()
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+  })
+})
+
+describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never recomputed from pending.length', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-lanefreeze-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('a partial replay dispatches each remaining unit on its ORIGINAL prep-time lane, not a freshly reassigned one (reviewer probe)', async () => {
+    setupThree(runDir)
+    process.env.QA_BROWSER_LANES = '3'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    process.env.QA_LANE_3_USER = 'carol'; process.env.QA_LANE_3_PASS = 'carol-pw'
+    const { record } = await prepBatch({ runDir })
+    const byUnit = Object.fromEntries(record.requests.map((r) => [r.unit_id, r]))
+
+    // Sanity: prep really did assign 3 distinct lanes, one per scenario, in the deterministic
+    // w1/w2/w3 order (no randomness anywhere in this pipeline).
+    const [w1, w2, w3] = laneSessionNames(runDir, 3)
+    expect(byUnit['scenario-01'].lane).toBe(w1)
+    expect(byUnit['scenario-02'].lane).toBe(w2)
+    expect(byUnit['scenario-03'].lane).toBe(w3)
+
+    // Simulate a partial crash: scenario-01 (lane w1) already booked in an earlier round.
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
+    })
+
+    const ensureAuth = vi.fn(async () => authedLanes([[1, w1, 'alice', 'authed'], [2, w2, 'bob', 'authed'], [3, w3, 'carol', 'authed']]))
+    const result = await dispatchBatch({ runDir, ensureAuth })
+
+    expect(result.dispatched.slice().sort()).toEqual(['scenario-02', 'scenario-03'])
+    expect(result.already_dispatched).toEqual(['scenario-01'])
+
+    const manifest = JSON.parse(readFileSync(result.manifest_path, 'utf8'))
+    const s2 = manifest.requests.find((r) => r.scenario_id === 'scenario-02')
+    const s3 = manifest.requests.find((r) => r.scenario_id === 'scenario-03')
+    // The bug under 928312ce: pending.length shrinks to 2, so effectiveLanes recomputes to
+    // laneSessionNames(runDir, 2) = [w1, w2] and round-robins scenario-02 -> w1 (colliding
+    // with the already-dispatched scenario-01) and scenario-03 -> w2. The fix: each keeps
+    // its OWN prep-time lane, verbatim.
+    expect(s2.lane_session).toBe(w2)
+    expect(s3.lane_session).toBe(w3)
+    expect(s2.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w2)
+    expect(s3.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w3)
+  })
+})
+
+describe('dispatchBatch — CRITICAL 1 defense-in-depth: stored-lane internal consistency', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneconsistency-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('two currently-pending requests sharing the same stored lane -> PREPARED_BATCH_STALE, zero events', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    await prepBatch({ runDir })
+
+    const path = join(runDir, 'batches', 'prepared_batch.json')
+    const record = JSON.parse(readFileSync(path, 'utf8'))
+    record.requests[1].lane = record.requests[0].lane // force a duplicate concurrent-slot lane
+    record.batch_hash = computeBatchHash(record) // keep the record's own tamper-hash consistent
+    writeFileSync(path, JSON.stringify(record))
+
+    const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
+    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+  })
+
+  it('a stored lane that is not a valid session for this laneCount -> PREPARED_BATCH_STALE, zero events', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    await prepBatch({ runDir })
+
+    const path = join(runDir, 'batches', 'prepared_batch.json')
+    const record = JSON.parse(readFileSync(path, 'utf8'))
+    record.requests[0].lane = 'not-a-real-lane-session'
+    record.batch_hash = computeBatchHash(record)
+    writeFileSync(path, JSON.stringify(record))
+
+    await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+  })
+})
+
+describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reversible-part-first)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-manifestfirst-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('the launch manifest already exists on disk at the moment the FIRST scenario_start is booked', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    let manifestExistedAtFirstBooking = null
+    const markDispatched = vi.fn(async (args) => {
+      if (manifestExistedAtFirstBooking === null) manifestExistedAtFirstBooking = existsSync(manifestPath)
+      return markUnitDispatched(args)
+    })
+
+    const result = await dispatchBatch({ runDir, markDispatched })
+
+    expect(markDispatched).toHaveBeenCalled()
+    expect(manifestExistedAtFirstBooking).toBe(true)
+    expect(result.dispatched).toEqual(['scenario-01'])
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+  })
+
+  it('a crash AFTER the manifest write but BEFORE booking spends zero attempts, and a re-run books normally', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+
+    // Simulate the exact crash window this fix protects: the manifest is already on disk
+    // (as dispatchBatch itself would leave it), but nothing has been booked yet.
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeFileSync(manifestPath, JSON.stringify({ requests: [] }))
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+
+    const result = await dispatchBatch({ runDir })
+    expect(result.dispatched).toEqual(['scenario-01'])
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+  })
+})
+
+describe('dispatchBatch — lane-auth scope: only the lanes THIS round is pending on are authenticated', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneauthscope-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('a partial replay auths only the pending units\' lanes, not the full configured laneCount', async () => {
+    setupThree(runDir)
+    process.env.QA_BROWSER_LANES = '3'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    process.env.QA_LANE_3_USER = 'carol'; process.env.QA_LANE_3_PASS = 'carol-pw'
+    const { record } = await prepBatch({ runDir })
+    const byUnit = Object.fromEntries(record.requests.map((r) => [r.unit_id, r]))
+
+    // scenario-01 (lane 1) already dispatched in an earlier round; scenario-02/03 (lanes 2/3)
+    // remain pending.
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
+    })
+
+    const [w1, w2, w3] = laneSessionNames(runDir, 3)
+    const ensureAuth = vi.fn(async () => authedLanes([[1, w1, 'alice', 'authed'], [2, w2, 'bob', 'authed'], [3, w3, 'carol', 'authed']]))
+    await dispatchBatch({ runDir, ensureAuth })
+
+    expect(ensureAuth).toHaveBeenCalledTimes(1)
+    const calledWith = ensureAuth.mock.calls[0][0]
+    expect(calledWith.onlyLanes.slice().sort()).toEqual([2, 3]) // lane 1 (already dispatched) excluded
   })
 })
 

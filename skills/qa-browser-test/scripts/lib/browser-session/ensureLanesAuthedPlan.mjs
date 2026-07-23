@@ -42,11 +42,19 @@ function defaultAccountLane(runDir, env) {
 }
 
 // Pure: the lane targets to authenticate for a resolveLaneAccounts() decision.
-// 'parallel' -> one target per resolved lane account; 'serial'/'serial-fallback' ->
-// exactly one target (the shared default account on lane 1).
-export function buildAuthPlan(runDir, decision, env) {
+// 'parallel' -> one target per resolved lane account, optionally narrowed to `onlyLanes`
+// (an array of 1-based lane numbers — dispatch-batch's lane-auth-scope fix passes only the
+// lanes it is actually about to dispatch on this round, so a partial replay never re-spends
+// a real login attempt against every configured lane). Omit/undefined `onlyLanes` keeps the
+// full plan — the pre-existing behavior for every other caller (the standalone
+// `ensure-lanes-authed` CLI verb, and every existing test). 'serial'/'serial-fallback' ->
+// always exactly one target (the shared default account on lane 1), never narrowed.
+export function buildAuthPlan(runDir, decision, env, onlyLanes) {
   if (decision.mode === 'parallel') {
-    return decision.lanes.map(({ lane, user, passVar }) => ({ lane, session: deriveLaneSessionName(runDir, lane), user, passVar }))
+    const lanes = Array.isArray(onlyLanes)
+      ? decision.lanes.filter((l) => onlyLanes.includes(l.lane))
+      : decision.lanes
+    return lanes.map(({ lane, user, passVar }) => ({ lane, session: deriveLaneSessionName(runDir, lane), user, passVar }))
   }
   return [defaultAccountLane(runDir, env)]
 }

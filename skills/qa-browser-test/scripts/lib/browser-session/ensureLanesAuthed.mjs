@@ -102,11 +102,15 @@ async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
  * @param {Record<string, unknown>} input.envInfo - env-like source (see lib/env.mjs);
  *   the caller reads this fresh (env + .env merged, env wins) right before calling in.
  * @param {number} input.lanes - resolved lane count (see envParser.mjs#resolveLaneCount).
+ * @param {number[]} [input.onlyLanes] - optional 1-based lane numbers to narrow
+ *   authentication to (parallel mode only) — omit to authenticate every lane in [1, lanes],
+ *   the pre-existing default. Used by dispatch-batch to scope real login attempts to only
+ *   the lanes a partial replay is actually about to dispatch on.
  * @param {(args: string[]) => Promise<{code:number, stdout:string, stderr:string}>} [input.runCli]
  *   - injectable playwright-cli runner; defaults to a real spawn.
  * @returns {Promise<{checked_at:number, mode:string, lanes:Array}>}
  */
-export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defaultRunCli } = {}) {
+export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defaultRunCli, onlyLanes } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('ensureLanesAuthed: runDir must be a non-empty string')
   }
@@ -124,7 +128,7 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
     console.warn(formatLaneFallbackWarning(decision.reason))
   }
 
-  const plan = buildAuthPlan(runDir, decision, envInfo)
+  const plan = buildAuthPlan(runDir, decision, envInfo, onlyLanes)
   const laneResults = []
   for (const target of plan) {
     // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).

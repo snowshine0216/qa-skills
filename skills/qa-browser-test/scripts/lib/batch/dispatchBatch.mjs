@@ -15,14 +15,44 @@
 //       (selectEligibleUnits/evaluateUnitEligibility) at its recorded generation — this is
 //       the ONLY check that catches a unit that already committed (a fresh prompt rebuild
 //       can hash-match even after a commit, since buildScenarioPrompt never reads status).
-//   (5) lane auth — parallel mode only; ensureLanesAuthed is invoked automatically and any
-//       failed lane aborts the whole batch. serial/serial-fallback need no per-lane check.
+//   (5) lane auth — parallel mode only; ensureLanesAuthed is invoked automatically, scoped
+//       to only the lanes THIS round's pending requests actually use, and any failed lane
+//       aborts the whole batch. serial/serial-fallback need no per-lane check.
 //
 // Idempotent: a request whose scenario_start already exists at its recorded generation is
 // `already_dispatched` — skipped by EVERY check above (its own generation has moved on by
 // now, so re-deriving its "current" prompt would legitimately hash-mismatch; that is not
 // staleness, it is simply already-done work) — and never re-booked (eventsLogger's own
 // `kind::stage::attempt::id` dedupe is the second line of defense, this is the first).
+//
+// CRITICAL fix (post-928312ce review): two invariants that used to be violated here.
+//
+//   Lane is FROZEN at prep, dispatch consumes it verbatim. Every pending request's lane
+//   session was already decided by prep-batch (buildExecutionRequests's round-robin over
+//   the lanes selected AT THAT TIME) and stored as `r.lane`. dispatch must never recompute
+//   a lane/session assignment from `pending.length` — that count SHRINKS across a partial
+//   replay (some units already booked in an earlier crashed round), and re-running the
+//   round-robin over fewer lanes reassigns a DIFFERENT lane/account to a still-pending unit
+//   than the one a human reviewed at prep time, silently colliding with whatever lane an
+//   already-in-flight unit is using. `entry.laneSession` as computed fresh by
+//   buildExecutionRequests is therefore never trusted for dispatch — only `r.lane` is. As
+//   defense-in-depth, `assertPendingLanesConsistent` (below) asserts the stored lanes are
+//   still internally consistent (a real lane session for this laneCount, and distinct
+//   across every request THIS round is about to dispatch concurrently) before any of them
+//   is trusted, throwing PREPARED_BATCH_STALE on a self-inconsistent record.
+//
+//   Manifest-FIRST, then book (reversible-part-first). The launch manifest is written
+//   BEFORE the markUnitDispatched booking loop runs — the manifest is cheap/re-derivable
+//   (it is rebuilt from the frozen prepared_batch.json + current disk state every time),
+//   while booking spends a real, irreversible attempt against the ~5-failed-login MSTR
+//   lockout budget. Reversible-first means a crash in the gap between the two leaves, at
+//   worst, a manifest with nothing booked yet — trivially safe to re-derive on retry —
+//   never a booked attempt with no manifest on disk to actually launch it.
+//
+// Lane auth (assertLanesAuthedIfParallel) is scoped to the DISTINCT lanes `pending` is
+// actually about to dispatch on this round, never the full configured laneCount — a partial
+// replay must not re-spend a real login attempt against every lane's account when only a
+// subset is still pending.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
@@ -152,13 +182,72 @@ function assertPendingEligible(pending, entries, evaluate) {
   })
 }
 
+// Pure: this run's full menu of possible lane session names, 1-indexed (the session at
+// array index k-1 is lane number k). Both the lane-consistency check and lane-auth scoping
+// below map a request's stored SESSION NAME back to a lane NUMBER by matching against this
+// same menu — the identical deterministic derivation prep itself used (sessionName.mjs).
+function laneMenu(runDir, laneCount) {
+  return laneSessionNames(runDir, laneCount)
+}
+
+// Pure: the distinct stored lane session names among `requests`, in first-seen order —
+// "the lanes actually about to be dispatched" this round. Feeds both the launch manifest's
+// informational lane_count/lane_sessions fields and the lane-auth scoping fix below, so
+// dispatch never reports/authenticates a lane wider than what THIS round really uses.
+function distinctLaneSessions(requests) {
+  const seen = []
+  for (const r of requests) {
+    if (r.lane && !seen.includes(r.lane)) seen.push(r.lane)
+  }
+  return seen
+}
+
+// Pure: map a set of lane SESSION NAMES back to their 1-based lane NUMBERS via this run's
+// laneMenu.
+function laneNumbersForSessions(runDir, laneCount, sessions) {
+  const wanted = new Set(sessions)
+  return laneMenu(runDir, laneCount).reduce((acc, session, i) => (wanted.has(session) ? [...acc, i + 1] : acc), [])
+}
+
+// CRITICAL-1 defense-in-depth: assert every PENDING request's stored `lane` is internally
+// consistent with the record BEFORE any of it is trusted for dispatch —
+//   (a) it names a real lane session for this run's laneCount (never a stray/tampered
+//       string), and
+//   (b) no two requests being dispatched in THIS round share a lane — prep's own
+//       round-robin already guaranteed distinctness across whatever it selected together;
+//       two pending requests sharing a lane would mean two subagents fighting over one
+//       playwright-cli session concurrently.
+// Throws PREPARED_BATCH_STALE — the lane is never silently dropped, coerced, or reassigned.
+function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
+  if (!parallel) return
+  const validSessions = new Set(laneMenu(runDir, laneCount))
+  const seen = new Set()
+  for (const r of pending) {
+    if (r.lane === null || r.lane === undefined) continue
+    if (!validSessions.has(r.lane)) {
+      throw staleError(`unit ${r.unit_id}'s stored lane "${r.lane}" is not a valid lane session for this run's laneCount (${laneCount})`)
+    }
+    if (seen.has(r.lane)) {
+      throw staleError(`stored lane "${r.lane}" is assigned to more than one currently-pending request — prep's distinct-per-slot guarantee no longer holds`)
+    }
+    seen.add(r.lane)
+  }
+}
+
 // I/O: parallel-mode lane auth only — serial/serial-fallback dispatch on whatever single
 // (possibly lane-tagged) session prep already assigned, with no per-lane credential check
 // here (ADR: `resolveLaneAccounts` already forced that fallback loud at prep time).
-async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth }) {
+//
+// Lane-auth scope fix: only the lanes THIS ROUND is actually about to dispatch on
+// (`pendingLaneSessions`) are authenticated — never the full configured laneCount. A
+// partial replay (most units already booked in an earlier round) must not burn a fresh
+// real login attempt against every configured lane's account when only a subset is still
+// pending; each login attempt spends against the ~5-failed-login MSTR lockout budget.
+async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions }) {
   if (record.lane_mode !== 'parallel') return
   const envInfo = mergeConfig(process.env, loadDotenv())
-  const result = await ensureAuth({ runDir, envInfo, lanes: laneCount })
+  const onlyLanes = laneNumbersForSessions(runDir, laneCount, pendingLaneSessions)
+  const result = await ensureAuth({ runDir, envInfo, lanes: laneCount, onlyLanes })
   const failed = (result.lanes || []).filter((l) => l.status !== 'authed')
   if (failed.length === 0) return
   const detail = failed.map((l) => `lane ${l.lane}${l.session ? ` (${l.session})` : ''}: ${l.error ?? l.status}`).join('; ')
@@ -170,10 +259,13 @@ async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAu
 
 // I/O: build the launch manifest from already-rebuilt `entries` (reuses
 // buildScenarioBatchManifest/buildScenarioManifest — the SAME shape runExecution emits),
-// asserting every declared credential is present BEFORE anything is booked.
-function buildLaunchManifest(runDir, entries, { parallel, effectiveLanes, laneSessions }) {
+// asserting every declared credential is present BEFORE anything is booked. `entries[i]
+// .laneSession` must already be each request's STORED, prep-frozen `r.lane` (CRITICAL-1
+// fix) — this function performs no lane derivation of its own; `laneSessions` here is
+// purely the informational set for the manifest's own lane_count/lane_sessions fields.
+function buildLaunchManifest(runDir, entries, { parallel, laneSessions }) {
   if (parallel) {
-    const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: effectiveLanes, laneSessions })
+    const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: laneSessions.length, laneSessions })
     return { manifest, manifestPath: join(runDir, 'spawn_manifest_exec_batch.json') }
   }
   const { scenario, prompt, generation } = entries[0]
@@ -190,9 +282,10 @@ function buildLaunchManifest(runDir, entries, { parallel, effectiveLanes, laneSe
  * @param {object} input
  * @param {string} input.runDir
  * @param {typeof ensureLanesAuthed} [input.ensureAuth] - injectable for tests.
+ * @param {typeof markUnitDispatched} [input.markDispatched] - injectable for tests.
  * @returns {Promise<{ batch_hash: string, manifest_path: string|null, dispatched: string[], already_dispatched: string[] }>}
  */
-export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed } = {}) {
+export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, markDispatched = markUnitDispatched } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('dispatchBatch: runDir must be a non-empty string')
   }
@@ -238,32 +331,62 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed } =
   const { generationFor, evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
   const laneCount = resolveLaneCount(process.env)
   const parallel = laneCount > 1
-  const effectiveLanes = parallel ? Math.min(laneCount, pending.length) : 0
-  const laneSessions = parallel ? laneSessionNames(runDir, effectiveLanes) : []
 
   // (3) BEFORE (2): path attempt-correctness + existence must be checked before any
   // rebuild, since the rebuild itself would silently recreate a missing scratch dir.
   assertPathsAttemptCorrect(runDir, pending, parallel)
-  // (2): rebuild every pending request's prompt and recompute its sha256.
+  // CRITICAL-1 defense-in-depth: the stored lanes must still be internally consistent
+  // (valid + distinct-per-concurrent-slot) before any of them is trusted below.
+  assertPendingLanesConsistent(runDir, laneCount, pending, parallel)
+  // (2): rebuild every pending request's prompt and recompute its sha256. `laneSessions: []`
+  // here is deliberate — buildExecutionRequests's own internally round-robined
+  // `entry.laneSession` is NEVER trusted for dispatch (CRITICAL-1 fix: that recompute is
+  // exactly the bug, it re-derives lane assignment from `pending.length`, which shrinks on
+  // a partial replay); only the `prompt`/`generation`/`scratchDir` this rebuild derives are
+  // used below. The actual dispatch lane always comes from each request's own stored
+  // `r.lane`, applied verbatim right after this call.
   const entries = await revalidatePrompts({
-    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, laneSessions,
+    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, laneSessions: [],
   })
   // (4): eligibility — the check that catches an already-committed/regressed unit even
   // when its rebuilt prompt happened to hash-match.
   assertPendingEligible(pending, entries, evaluate)
-  // (5): lane auth, parallel mode only.
-  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth })
+
+  // CRITICAL-1 fix: freeze each entry's lane session to the STORED, prep-time-frozen
+  // `r.lane` verbatim — never recomputed from `pending.length`. A partial replay (some
+  // units already booked) must dispatch each remaining unit on its ORIGINAL prep-time
+  // lane/account, regardless of how many requests are still pending this round.
+  const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
+  const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
+
+  // (5): lane auth, parallel mode only — scoped to the lanes actually pending this round.
+  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions })
 
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
-  const { manifest, manifestPath } = buildLaunchManifest(runDir, entries, { parallel, effectiveLanes, laneSessions })
+  const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
+    parallel, laneSessions: pendingLaneSessions,
+  })
   assertRequiredEnv(manifest, process.env)
+
+  // CRITICAL-2 fix: write the manifest FIRST — cheap, reversible, re-derivable from the
+  // frozen prepared_batch.json plus current disk state — THEN book each request's
+  // scenario_start/spawn, which spends a real, irreversible attempt against the
+  // ~5-failed-login MSTR lockout budget. Reversible-part-first: a crash in the gap between
+  // these two steps now leaves, at worst, a manifest with nothing booked yet (harmless —
+  // a retry just re-derives and re-writes an identical manifest, then books normally),
+  // never a booked attempt with no manifest on disk to actually launch it.
+  //
+  // DEVIATES from a literal "book, then write manifest" reading of the brief — that
+  // ordering is the bug this fixes, not the intended contract. Booking is the irreversible
+  // step; the manifest is the reversible one. Reversible-first is the correct crash-safety
+  // ordering, so this writes the manifest BEFORE booking.
+  await writeJson(manifestPath, manifest)
   for (const r of pending) {
-    await markUnitDispatched({
+    await markDispatched({
       runDir, kind: 'scenario', unitId: r.unit_id,
       subagent: 'qa-scenario-executor', manifestPath, attempt: r.generation,
     })
   }
-  await writeJson(manifestPath, manifest)
 
   return {
     batch_hash: record.batch_hash,
