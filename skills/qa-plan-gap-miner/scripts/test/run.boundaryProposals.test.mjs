@@ -97,6 +97,24 @@ describe('runPhase boundary_class_proposals.json emission (Task 8 Step 3)', () =
     expect(existsSync(join(runDir, 'boundary_class_proposals.json'))).toBe(false)
   }, 60000)
 
+  // Minor fix: a zero-proposal re-run must not leave a stale
+  // boundary_class_proposals.json from a prior run sitting beside a
+  // gap_findings.json that no longer justifies it.
+  it('removes a stale boundary_class_proposals.json on a zero-proposal re-run', () => {
+    const key = 'X-13'
+    seedInputs(key)
+    spawnResilient('bash', [RUN_SH, key], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: SPAWN_TIMEOUT_MS })
+    const runDir = join(tmp, 'output/qa-plan-gap-miner', key)
+    // Simulate a stale proposals file left over from a prior run of this feature.
+    writeFileSync(join(runDir, 'boundary_class_proposals.json'), JSON.stringify({
+      schema_version: 1, feature_key: key, generated_at: 'stale', proposals: [{ stale: true }],
+    }))
+    writeFileSync(join(runDir, 'gap_findings.json'), JSON.stringify({ feature_key: key, gaps_found: [], non_gaps: [] }))
+    const r = spawnResilient('bash', [RUN_SH, key, '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: SPAWN_TIMEOUT_MS })
+    expect(r.status, describeSpawn(r)).toBe(0)
+    expect(existsSync(join(runDir, 'boundary_class_proposals.json'))).toBe(false)
+  }, 60000)
+
   it('never creates or edits a value-boundary-classes.md anywhere in the run tree', () => {
     runTwice('X-12', falsifyingFindings('X-12'))
     const hits = execSync(`find "${tmp}" -name 'value-boundary-classes.md'`, { encoding: 'utf8' }).trim()

@@ -22,6 +22,15 @@ import { containsSecret } from '../../../../../lib/strategy-test/findingPromotio
 const TOP_LEVEL_ALLOWED = Object.freeze(['generated_at', 'records', 'rejected', 'probes'])
 const ENTRY_ARRAYS = Object.freeze(['records', 'probes'])
 
+// `rejected[]` carries the honest producer shape from feedbackRecorder.mjs's
+// writeFeedbackResults: { probe_id, failures[] } ONLY — a rejection is not a
+// record, it never carries surface/route/result_ref, and it must never become
+// a side door for the very raw_error/http_body payloads records are refused
+// for. `failures` are producer-authored diagnostic strings (e.g. "field
+// \"build\" is required") and still pass the same secret scan as any other
+// string that could enter knowledge/raw/.
+const REJECTED_ALLOWED_FIELDS = Object.freeze(['probe_id', 'failures'])
+
 const PROBE_ID_RE = /^probe_[0-9a-f]{8}$/
 const SCREENSHOT_RE = /\.(png|jpe?g|gif|webp)$|(^|\/)screenshots?\//i
 const REQUIRED_STRING_FIELDS = Object.freeze(['surface', 'route', 'environment_alias', 'build'])
@@ -71,6 +80,34 @@ const entryErrors = (label, entry) => {
   ]
 }
 
+// Same trust boundary as entryErrors, but for the { probe_id, failures[] }
+// rejection shape: unknown fields are forbidden, probe_id must be canonical,
+// failures must be an array of strings, and every failure string passes the
+// secret scan / redaction check before it may sit in knowledge/raw/.
+const rejectedEntryErrors = (label, entry) => {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [`${label}: must be an object`]
+  const forbidden = Object.keys(entry)
+    .filter((key) => !REJECTED_ALLOWED_FIELDS.includes(key))
+    .map((key) => `${label}: forbidden field "${key}" — rejected entries carry only probe_id/failures, never raw errors, HTTP bodies, or other runtime payload fields`)
+  const probeIdErrors = PROBE_ID_RE.test(entry?.probe_id ?? '')
+    ? []
+    : [`${label}: probe_id is not a canonical probe_<8-hex> semantic id`]
+  const failuresIsStringArray = Array.isArray(entry?.failures) && entry.failures.every((f) => typeof f === 'string')
+  const failuresShapeErrors = failuresIsStringArray ? [] : [`${label}: failures must be an array of strings`]
+  const failuresSecretErrors = failuresIsStringArray
+    ? entry.failures.flatMap((value, i) => [
+      ...(containsSecret(value) ? [`${label}: failures[${i}] failed the secret scan`] : []),
+      ...(!containsSecret(value) && redactEvidence(value) !== value
+        ? [`${label}: failures[${i}] carries credential/authenticated-URL/internal-host content`] : []),
+    ])
+    : []
+  return [...forbidden, ...probeIdErrors, ...failuresShapeErrors, ...failuresSecretErrors]
+}
+
+const projectRejectedEntry = (entry) => Object.fromEntries(
+  REJECTED_ALLOWED_FIELDS.filter((key) => key in entry).map((key) => [key, entry[key]]),
+)
+
 const projectEntry = (entry) => Object.fromEntries(
   FEEDBACK_ALLOWED_FIELDS.filter((key) => key in entry).map((key) => [key, entry[key]]),
 )
@@ -93,6 +130,16 @@ export function validateFeedbackEvidence(document) {
       if (!Array.isArray(entries)) return [`${arrayName} must be an array`]
       return entries.flatMap((entry, i) => entryErrors(`${arrayName}[${i}]`, entry))
     }),
+    ...(document.rejected === undefined
+      ? []
+      : !Array.isArray(document.rejected)
+        ? ['rejected must be an array']
+        : document.rejected.flatMap((entry, i) => rejectedEntryErrors(`rejected[${i}]`, entry))),
+    ...(document.generated_at === undefined
+      ? []
+      : typeof document.generated_at !== 'string' || Number.isNaN(Date.parse(document.generated_at))
+        ? ['generated_at must be a parseable ISO-8601 timestamp string']
+        : []),
   ]
   if (errors.length > 0) return { ok: false, errors, sanitized: null }
   const sanitized = {
@@ -100,6 +147,7 @@ export function validateFeedbackEvidence(document) {
     ...Object.fromEntries(ENTRY_ARRAYS
       .filter((arrayName) => Array.isArray(document[arrayName]))
       .map((arrayName) => [arrayName, document[arrayName].map(projectEntry)])),
+    ...(Array.isArray(document.rejected) ? { rejected: document.rejected.map(projectRejectedEntry) } : {}),
   }
   return { ok: true, errors: [], sanitized }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -109,14 +109,21 @@ function readBackfillKeys(filePath) {
 function emitBoundaryProposals(findingsPath, runDir, issueKey) {
   const findings = JSON.parse(readFileSync(findingsPath, 'utf8'))
   const proposals = buildBoundaryClassProposals(findings.gaps_found, { issueKey })
-  if (proposals.length === 0) return
+  const proposalsPath = join(runDir, 'boundary_class_proposals.json')
+  if (proposals.length === 0) {
+    // A --resume re-run can find zero proposals where a prior run found some
+    // (findings changed underneath it). Remove the stale file rather than
+    // leaving a re-run's gap_findings.json beside another run's proposals.
+    if (existsSync(proposalsPath)) rmSync(proposalsPath)
+    return
+  }
   const doc = {
     schema_version: 1,
     feature_key: issueKey,
     generated_at: new Date().toISOString(),
     proposals,
   }
-  writeFileAtomicSync(join(runDir, 'boundary_class_proposals.json'), `${JSON.stringify(doc, null, 2)}\n`)
+  writeFileAtomicSync(proposalsPath, `${JSON.stringify(doc, null, 2)}\n`)
   console.log(`[phase2] ${proposals.length} boundary-class proposal(s) -> boundary_class_proposals.json (reviewable; the registry is never edited by runtime code)`)
 }
 
