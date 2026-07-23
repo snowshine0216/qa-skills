@@ -5,7 +5,16 @@
 //
 // Schema notes:
 //   task.json.scenarios[]  — each entry: { id, title, priority, status, steps_pass }
-//     status values: 'pending' | 'pass' | 'fail' | 'degraded' | 'skipped'
+//     status values: 'pending' | 'pass' | 'fail' | 'blocked' | 'degraded' | 'skipped'
+//       'blocked' covers two distinct causes, both legal: (1) a dispatched unit's own
+//       result.json resolved to blocked (scenario-execution/scenarioStatus.mjs) — a
+//       terminal outcome, status_reason (if any) is a bare string; (2) a still-pending
+//       unit the execution stage itself marked blocked at stage-completion time because
+//       selectEligibleUnits found no eligible candidate (fix A2, part 3) — NOT terminal
+//       for scheduling, status_reason is always the structured `{ code, detail }` object
+//       coverage-contract/eligibility.mjs's evaluateUnitEligibility produced (one of
+//       DEPENDENCY_UNMET / SETUP_BLOCKED / RETRY_EXHAUSTED), and a later resume
+//       re-evaluates it fresh once the blocking condition may have cleared.
 //     meta subfield: NOT persisted inline in task.json to keep it lean.
 //       Per-scenario telemetry (wiki_articles, lessons_in, lessons_out, agent_name,
 //       fallback_used, etc.) lives in scenarios/<id>/meta.json (per-unit container).

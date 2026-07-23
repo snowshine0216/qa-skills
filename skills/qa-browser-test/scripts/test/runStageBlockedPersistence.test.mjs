@@ -1,0 +1,439 @@
+// Task 5 (fix A2, part 3): persist machine-readable blocked reasons before stage
+// completion. When runExecution's selection finds nothing eligible while pending units
+// remain, every persistable reason (DEPENDENCY_UNMET, SETUP_BLOCKED, RETRY_EXHAUSTED) is
+// written into task.scenarios — and, for a v2 run with a canonical sharded progress
+// store, into the owning unit's shard too — as a structured `{ code, detail }` object
+// BEFORE the stage-completion event fires. TERMINAL_STATE (a done unit is not blocked)
+// and FILTERED_OUT (request-level scoping, not run-level state — see the v0.15.47.2
+// scoped-resume fallback) are never persisted. A scheduling-blocked unit is not terminal
+// for scheduling: a later resume re-evaluates it fresh once its blocking condition may
+// have cleared.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
+import {
+  persistBlockedReasons, SCHEDULING_BLOCK_CODES, isSchedulingBlocked, statusForScheduling,
+} from '../lib/pipeline/runStage.mjs'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
+const NODE = process.execPath
+
+function runExecutionStage(runDir, env = {}) {
+  return spawnSync(NODE, [RUNSTAGE, 'execution', runDir], {
+    env: { ...process.env, ...env }, encoding: 'utf8', timeout: 15000,
+  })
+}
+
+function readTask(runDir) {
+  return JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+}
+
+function readEventsFile(runDir) {
+  try {
+    return readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  } catch {
+    return []
+  }
+}
+
+// Either dispatch shape (single-request serial, or lane-pinned parallel batch) carries
+// the unit id one way or another — mirrors the helper runStageExecutionInterimEnd/
+// runStageMatrixSelection tests already use.
+function dispatchedScenarioId(manifest) {
+  const req = manifest.requests?.[0]
+  return req?.scenario_id ?? req?.openclaw?.env?.QA_BROWSER_UNIT_ID
+}
+
+function manifestFromStdout(stdout) {
+  const match = (stdout || '').match(/SPAWN_MANIFEST:\s*(\S+)/)
+  if (!match) return null
+  return JSON.parse(readFileSync(match[1].trim(), 'utf8'))
+}
+
+// ── v1 (LEGACY_RESUME, depends_on) fixture — same shape runStageRetry.test.mjs's
+// depends_on-parity fixture already establishes. No test_progress.md, so task.json's
+// own scenarios[] (including `depends_on`) flow straight through to selection.
+function setupDependsOnRunDir(dir, runId) {
+  mkdirSync(join(dir, 'context'), { recursive: true })
+  writeFileSync(join(dir, 'context', 'qa_plan_input.md'), 'decoy')
+  writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({
+    url: 'https://example.com', user: 'test', project: runId, headless: true,
+  }))
+  writeFileSync(join(dir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+
+  const base = defaultTask(runId)
+  const task = {
+    ...base,
+    status: 'in_progress',
+    stages: {
+      ...base.stages,
+      init: { status: 'completed', started_at: null, completed_at: null },
+      test_plan: { status: 'completed', started_at: null, completed_at: null },
+      review: { status: 'completed', started_at: null, completed_at: null },
+      execution: { status: 'in_progress', started_at: null, completed_at: null },
+    },
+    scenarios: [
+      { id: 'scenario-01', title: 'Producer', priority: 'P1', status: 'fail', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] },
+      { id: 'scenario-02', title: 'Consumer', priority: 'P2', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [], depends_on: ['scenario-01'] },
+    ],
+  }
+  writeFileSync(join(dir, 'task.json'), JSON.stringify(task))
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run' }))
+}
+
+function setupSoloRunDir(dir, runId) {
+  mkdirSync(join(dir, 'context'), { recursive: true })
+  writeFileSync(join(dir, 'context', 'qa_plan_input.md'), 'decoy')
+  writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({
+    url: 'https://example.com', user: 'test', project: runId, headless: true,
+  }))
+  writeFileSync(join(dir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+
+  const base = defaultTask(runId)
+  const task = {
+    ...base,
+    status: 'in_progress',
+    stages: {
+      ...base.stages,
+      init: { status: 'completed', started_at: null, completed_at: null },
+      test_plan: { status: 'completed', started_at: null, completed_at: null },
+      review: { status: 'completed', started_at: null, completed_at: null },
+      execution: { status: 'in_progress', started_at: null, completed_at: null },
+    },
+    scenarios: [
+      { id: 'scenario-01', title: 'Solo', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] },
+    ],
+  }
+  writeFileSync(join(dir, 'task.json'), JSON.stringify(task))
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run' }))
+}
+
+function writeStartEvents(dir, scenarioId, count) {
+  const events = Array.from({ length: count }, (_, i) => JSON.stringify({
+    kind: 'scenario_start', stage: 'execution', attempt: i + 1, id: scenarioId, scenario_id: scenarioId,
+    timestamp: new Date().toISOString(),
+  }))
+  writeFileSync(join(dir, 'events.jsonl'), events.join('\n') + '\n')
+}
+
+describe('runExecution — persist machine-readable blocked reasons (Task 5, fix A2 part 3)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  describe('DEPENDENCY_UNMET', () => {
+    it('persists a structured status_reason on the blocked consumer, leaves the terminal producer alone, and still emits the stage-completion event', () => {
+      setupDependsOnRunDir(runDir, 'DEP-UNMET-1')
+      const r = runExecutionStage(runDir)
+      expect(r.status).toBe(0)
+      expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+      const task = readTask(runDir)
+      const consumer = task.scenarios.find((s) => s.id === 'scenario-02')
+      expect(consumer.status).toBe('blocked')
+      expect(consumer.status_reason).toEqual({
+        code: 'DEPENDENCY_UNMET',
+        detail: { from: 'scenario-01', to: 'scenario-02', type: 'requires_pass', producerStatus: 'fail' },
+      })
+
+      // TERMINAL_STATE (the producer itself, terminal-failed) is never persisted as
+      // blocked — a done unit is not blocked, and keeps its own terminal status.
+      const producer = task.scenarios.find((s) => s.id === 'scenario-01')
+      expect(producer.status).toBe('fail')
+      expect(producer.status_reason).toBeUndefined()
+
+      // v1 has no per-unit progress machinery for this — task.json only.
+      expect(() => readFileSync(join(runDir, 'test_progress.md'), 'utf8')).toThrow()
+
+      // Stage completion event still fires (controller resolution #7: persist THEN complete).
+      const events = readEventsFile(runDir)
+      expect(events.find((e) => e.kind === 'end' && e.stage === 'execution')).toBeTruthy()
+    })
+
+    it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', () => {
+      setupDependsOnRunDir(runDir, 'DEP-UNMET-RESUME')
+      const first = runExecutionStage(runDir)
+      expect(first.status).toBe(0)
+      expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+      const blockedTask = readTask(runDir)
+      expect(blockedTask.scenarios.find((s) => s.id === 'scenario-02').status_reason?.code).toBe('DEPENDENCY_UNMET')
+
+      // Simulate the dependency resolving out of band — flip ONLY the producer's status,
+      // keep the consumer's persisted blocked state exactly as round 1 left it. Also
+      // reopen the execution stage itself (round 1's `selected.length === 0` completion
+      // path — see runExecution — marks it 'completed' the moment nothing is eligible;
+      // reopening it is an orchestrator-level concern outside this fix's scope, so the
+      // test drives it directly here, exactly like this suite already does for a
+      // 'skipped' stage via shouldRetrySkipped/liftSkippedToPending elsewhere).
+      const resumedTask = {
+        ...blockedTask,
+        stages: { ...blockedTask.stages, execution: { ...blockedTask.stages.execution, status: 'in_progress' } },
+        scenarios: blockedTask.scenarios.map((s) => (
+          s.id === 'scenario-01' ? { ...s, status: 'pass', steps_pass: 1 } : s
+        )),
+      }
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(resumedTask))
+
+      const second = runExecutionStage(runDir)
+      expect(second.status).toBe(0)
+      expect(second.stdout).toMatch(/SPAWN_MANIFEST/)
+      const manifest = manifestFromStdout(second.stdout)
+      expect(dispatchedScenarioId(manifest)).toBe('scenario-02')
+
+      const dispatchedTask = readTask(runDir)
+      const consumer = dispatchedTask.scenarios.find((s) => s.id === 'scenario-02')
+      expect(consumer.status).toBe('pending')
+      expect(consumer.status_reason).toBeUndefined()
+    })
+  })
+
+  describe('RETRY_EXHAUSTED', () => {
+    it('persists a RETRY_EXHAUSTED status_reason and is NOT re-dispatched on a later resume (attempt cap re-enforced identically)', () => {
+      setupSoloRunDir(runDir, 'RETRY-EXH-1')
+      writeStartEvents(runDir, 'scenario-01', 3)
+
+      const first = runExecutionStage(runDir)
+      expect(first.status).toBe(0)
+      expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+      const blockedTask = readTask(runDir)
+      const unit = blockedTask.scenarios.find((s) => s.id === 'scenario-01')
+      expect(unit.status).toBe('blocked')
+      expect(unit.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
+
+      // Resume: reopen the execution stage (see the DEPENDENCY_UNMET resume test above
+      // for why) so selection genuinely re-runs. statusForScheduling reports the unit
+      // back to 'pending' for re-evaluation (not terminal for scheduling), but
+      // events.jsonl still shows the SAME 3 real dispatches, so the identical cap
+      // re-triggers — it is never actually redispatched (controller resolution #5).
+      const reopenedTask = readTask(runDir)
+      reopenedTask.stages.execution.status = 'in_progress'
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(reopenedTask))
+
+      const second = runExecutionStage(runDir)
+      expect(second.status).toBe(0)
+      expect(second.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+      const stillBlocked = readTask(runDir).scenarios.find((s) => s.id === 'scenario-01')
+      expect(stillBlocked.status).toBe('blocked')
+      expect(stillBlocked.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
+    })
+  })
+})
+
+// ── v2 (coverage-contract, sharded canonical progress store) ────────────────────────
+const V2_PRODUCER = 'scenario-01--Library-Report--authoring'
+const V2_CONSUMER = 'scenario-01--Library-Report--consumption'
+
+function v2DependencyManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Requires-pass chain', priority: 'P1' }],
+    execution_units: [
+      { id: V2_PRODUCER, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: V2_CONSUMER, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [],
+    dependencies: [{ from: V2_PRODUCER, to: V2_CONSUMER, type: 'requires_pass' }],
+  }
+}
+
+async function setupV2Sharded(runDir, runId) {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v2DependencyManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  // Only the producer is seeded — task.json's terminal status for it wins over the fresh
+  // scaffold's Pending glyph (reconcileScenariosWithTask); the consumer is left for
+  // materializeAndQuarantine to seed fresh as pending from the manifest.
+  t.scenarios = [{ id: V2_PRODUCER, status: 'fail', steps_total: 1, steps_pass: 0 }]
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+function readShardForUnit(runDir, unitId) {
+  const manifest = JSON.parse(readFileSync(join(runDir, 'test_progress', 'manifest.json'), 'utf8'))
+  const shardId = manifest.shards.find((s) => s.unit_ids.includes(unitId)).id
+  return readFileSync(join(runDir, 'test_progress', 'shards', `${shardId}.md`), 'utf8')
+}
+
+describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-v2-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('persists DEPENDENCY_UNMET into both task.json and the consumer unit\'s own shard, via the runtime-actor mutation path', async () => {
+    await setupV2Sharded(runDir, 'V2-DEP-UNMET-1')
+    const r = runExecutionStage(runDir)
+    expect(r.status).toBe(0)
+    expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+    const task = readTask(runDir)
+    const consumer = task.scenarios.find((s) => s.id === V2_CONSUMER)
+    expect(consumer.status).toBe('blocked')
+    expect(consumer.status_reason.code).toBe('DEPENDENCY_UNMET')
+    expect(consumer.status_reason.detail).toMatchObject({ from: V2_PRODUCER, to: V2_CONSUMER, type: 'requires_pass' })
+
+    const shard = readShardForUnit(runDir, V2_CONSUMER)
+    expect(shard).toMatch(/\*\*Status:\*\* 🚫 Blocked/)
+    expect(shard).toContain('"code":"DEPENDENCY_UNMET"')
+  })
+
+  it('SETUP_BLOCKED persists with the specific failing check named in status_reason', async () => {
+    await setupV2Sharded(runDir, 'V2-SETUP-BLOCKED-1')
+    // Give the CONSUMER its own setup-blocking journal entry (independent of the
+    // requires_pass edge — isolates setup-blocking from typed-dependency eligibility by
+    // ALSO flipping the producer to 'pass' so the dependency edge itself is satisfied).
+    const passedProducerTask = readTask(runDir)
+    passedProducerTask.scenarios = passedProducerTask.scenarios.map((s) => (
+      s.id === V2_PRODUCER ? { ...s, status: 'pass', steps_pass: 1 } : s
+    ))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(passedProducerTask))
+
+    mkdirSync(join(runDir, 'scenarios', V2_CONSUMER), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', V2_CONSUMER, 'check_journal.json'), JSON.stringify([
+      { kind: 'setup', check_id: 'setup-chk-1', status: 'fail' },
+    ]))
+
+    const r = runExecutionStage(runDir)
+    expect(r.status).toBe(0)
+    expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+    const task = readTask(runDir)
+    const consumer = task.scenarios.find((s) => s.id === V2_CONSUMER)
+    expect(consumer.status).toBe('blocked')
+    expect(consumer.status_reason).toEqual({
+      code: 'SETUP_BLOCKED',
+      detail: { unitId: V2_CONSUMER, check_id: 'setup-chk-1', status: 'fail' },
+    })
+  })
+})
+
+// ── persistBlockedReasons — allowlist (controller resolution #1) ───────────────────
+// Direct, I/O-free coverage of the allowlist itself: FILTERED_OUT can never reach disk
+// through this function, however it ends up in a `blocked` map — documenting the
+// exclusion by name rather than relying on today's happenstance that runExecution's own
+// `evaluate` never passes `filters` to evaluateUnitEligibility (scenarioFilter narrows
+// the candidate array upstream of selection instead, see runStage.mjs).
+describe('persistBlockedReasons — allowlist (controller resolution #1)', () => {
+  it('SCHEDULING_BLOCK_CODES names exactly the three re-entrant, persistable codes', () => {
+    expect([...SCHEDULING_BLOCK_CODES].sort()).toEqual(['DEPENDENCY_UNMET', 'RETRY_EXHAUSTED', 'SETUP_BLOCKED'])
+  })
+
+  it('never persists FILTERED_OUT — request-level scoping, not run-level state', async () => {
+    const task = { scenarios: [{ id: 'scenario-09', status: 'pending' }] }
+    const blocked = new Map([['scenario-09', { code: 'FILTERED_OUT', detail: { filter: 'scenario-01' } }]])
+    const updated = await persistBlockedReasons({ task, runDir: '/nonexistent', blocked, coverageManifest: null })
+    expect(updated.scenarios[0].status).toBe('pending')
+    expect(updated.scenarios[0].status_reason).toBeUndefined()
+  })
+
+  it('never persists TERMINAL_STATE — a done unit is not blocked', async () => {
+    const task = { scenarios: [{ id: 'scenario-10', status: 'pass' }] }
+    const blocked = new Map([['scenario-10', { code: 'TERMINAL_STATE', detail: { status: 'pass' } }]])
+    const updated = await persistBlockedReasons({ task, runDir: '/nonexistent', blocked, coverageManifest: null })
+    expect(updated.scenarios[0].status).toBe('pass')
+    expect(updated.scenarios[0].status_reason).toBeUndefined()
+  })
+
+  it('is a no-op (returns the same task) when nothing in the blocked map is persistable', async () => {
+    const task = { scenarios: [{ id: 'scenario-11', status: 'pending' }] }
+    const blocked = new Map([['scenario-11', { code: 'FILTERED_OUT', detail: {} }]])
+    const updated = await persistBlockedReasons({ task, runDir: '/nonexistent', blocked, coverageManifest: null })
+    expect(updated).toBe(task)
+  })
+})
+
+// ── isSchedulingBlocked / statusForScheduling — re-entry primitives ─────────────────
+describe('isSchedulingBlocked / statusForScheduling (controller resolution #4)', () => {
+  it('is true only for a blocked status carrying a structured, re-entrant status_reason', () => {
+    expect(isSchedulingBlocked({ status: 'blocked', status_reason: { code: 'DEPENDENCY_UNMET', detail: {} } })).toBe(true)
+    expect(isSchedulingBlocked({ status: 'blocked', status_reason: { code: 'SETUP_BLOCKED', detail: {} } })).toBe(true)
+    expect(isSchedulingBlocked({ status: 'blocked', status_reason: { code: 'RETRY_EXHAUSTED', detail: {} } })).toBe(true)
+  })
+
+  it('is false for a real dispatch-outcome blocked scenario (string reason, or no reason at all)', () => {
+    expect(isSchedulingBlocked({ status: 'blocked', status_reason: 'missing status' })).toBe(false)
+    expect(isSchedulingBlocked({ status: 'blocked' })).toBe(false)
+  })
+
+  it('is false for any non-blocked status, regardless of status_reason shape', () => {
+    expect(isSchedulingBlocked({ status: 'pass' })).toBe(false)
+    expect(isSchedulingBlocked({ status: 'pending' })).toBe(false)
+  })
+
+  it('statusForScheduling reports pending for a scheduling-blocked unit, and passes every other status through unchanged', () => {
+    expect(statusForScheduling({ status: 'blocked', status_reason: { code: 'DEPENDENCY_UNMET', detail: {} } })).toBe('pending')
+    expect(statusForScheduling({ status: 'blocked', status_reason: 'missing status' })).toBe('blocked')
+    expect(statusForScheduling({ status: 'pass' })).toBe('pass')
+    expect(statusForScheduling({ status: 'pending' })).toBe('pending')
+  })
+})
+
+// ── Final report renders the structured reason verbatim (controller resolution #6) ──
+describe('runStage — final_report — blocked units with a persisted structured reason (Task 5)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-fr-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function setupReadyForFinalReport(dir, runId) {
+    const t = defaultTask(runId, '/plan.md', null, {})
+    for (const k of Object.keys(t.stages)) t.stages[k].status = 'completed'
+    t.stages.final_report.status = 'pending'
+    t.scenarios = [
+      { id: 'scenario-01', title: 'A', priority: 'P1', status: 'pass', steps_total: 2, steps_pass: 2 },
+      // Blocked at stage-completion by THIS fix — a structured reason, no result.json.
+      {
+        id: 'scenario-02', title: 'B', priority: 'P2', status: 'blocked', steps_total: 1, steps_pass: 0,
+        status_reason: { code: 'DEPENDENCY_UNMET', detail: { from: 'scenario-01', to: 'scenario-02', type: 'requires_pass', producerStatus: 'pass' } },
+      },
+      // A genuinely absent result with NO persisted reason — keeps today's synthesis.
+      { id: 'scenario-03', title: 'C', priority: 'P3', status: 'pending', steps_total: 1, steps_pass: 0 },
+    ]
+    writeFileSync(join(dir, 'task.json'), JSON.stringify(t))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/runs/strategy/test-1' }))
+    mkdirSync(join(dir, 'context'), { recursive: true })
+    writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+    writeFileSync(join(dir, 'lessons_learned.md'), '# lessons')
+    mkdirSync(join(dir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(dir, 'scenarios', 'scenario-01', 'result.json'),
+      JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 2, steps_pass: 2 }))
+  }
+
+  function readFinalReportPrompt(dir) {
+    const manifestPath = join(dir, 'spawn_manifest_final_report.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+  }
+
+  it('renders scenario-02\'s structured status_reason verbatim, and keeps the generic synthesis for scenario-03 (no persisted reason)', () => {
+    setupReadyForFinalReport(runDir, 'FR-BLOCKED-1')
+    const r = spawnSync(NODE, [RUNSTAGE, 'final_report', runDir], {
+      env: { ...process.env, RUN_ID: 'FR-BLOCKED-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+    const prompt = readFinalReportPrompt(runDir)
+
+    expect(prompt).toMatch(/Total:\s*3/)
+    expect(prompt).toMatch(/Pass:\s*1/)
+    expect(prompt).toMatch(/Blocked:\s*2/)
+
+    // scenario-02: verbatim structured reason, NOT the generic synthesis text.
+    expect(prompt).toContain('scenario-02')
+    expect(prompt).toContain('"code":"DEPENDENCY_UNMET"')
+
+    // scenario-03: still the pre-existing generic synthesis (no reason was ever persisted).
+    expect(prompt).toContain('scenario-03')
+    expect(prompt.toLowerCase()).toContain('no result.json')
+  })
+})

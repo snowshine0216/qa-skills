@@ -160,4 +160,37 @@ describe('runExecution — D3 events', () => {
     expect(progressEvents[0].id).toBeTruthy()
     expect(progressEvents[0].resume_count).toBeGreaterThanOrEqual(1)
   })
+
+  // Task 5 (fix A2, part 3): the interim-end completion path (selected.length === 0
+  // while a pending unit remains) must persist a machine-readable reason into
+  // task.json AND still emit the stage's 'end' event — this file's own real
+  // test_progress.md (hasProgress=true) drives the FULL reconcile + rebuilt-scenarios
+  // path, which is a materially different route through runExecution than the
+  // LEGACY_RESUME_NO_TEST_PROGRESS fixtures runStageBlockedPersistence.test.mjs covers.
+  it('D3 + Task 5: a retry-exhausted only-scenario persists RETRY_EXHAUSTED into task.json and still emits the execution end event', () => {
+    setupExecutionRun(runDir)
+    // 3 prior real dispatches, no result ever produced — exhausts MAX_SPAWN_ATTEMPTS.
+    const startEvents = [1, 2, 3].map((attempt) => JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', attempt, id: 'scenario-01', scenario_id: 'scenario-01',
+      timestamp: new Date().toISOString(),
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), startEvents.join('\n') + '\n')
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    const unit = task.scenarios.find((s) => s.id === 'scenario-01')
+    expect(unit.status).toBe('blocked')
+    expect(unit.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
+
+    // Stage completion event still fires (controller resolution #7: persist THEN complete).
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map((l) => JSON.parse(l))
+    expect(events.find((e) => e.kind === 'end' && e.stage === 'execution')).toBeTruthy()
+    expect(task.stages.execution.status).toBe('completed')
+  })
 })

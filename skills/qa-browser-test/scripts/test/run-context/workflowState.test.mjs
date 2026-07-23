@@ -265,6 +265,37 @@ describe('workflowState', () => {
         expect(withScenarios.scenarios[0].status).toBe('pending')
       })
     })
+
+    // Task 5 (fix A2, part 3): 'blocked' + a structured status_reason — persisted by
+    // runExecution's stage-completion path (coverage-contract/eligibility.mjs's
+    // evaluateUnitEligibility) when a pending unit is still not eligible to dispatch.
+    // No dedicated enum validation exists on this function (it never has — status is
+    // spread straight through), so this pins the CONTRACT the doc comment at the top of
+    // this module now documents, not a new runtime check.
+    describe('status: \'blocked\' with a structured status_reason (fix A2, part 3)', () => {
+      it('accepts a structured { code, detail } status_reason exactly like any other details field', () => {
+        const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+        const withScenarios = { ...task, scenarios: [{ id: 'scenario-02', status: 'pending' }] }
+        const reason = { code: 'DEPENDENCY_UNMET', detail: { from: 'scenario-01', to: 'scenario-02', type: 'requires_pass', producerStatus: 'fail' } }
+        const updated = updateScenarioStatus(withScenarios, 'scenario-02', 'blocked', { status_reason: reason })
+        expect(updated.scenarios[0].status).toBe('blocked')
+        expect(updated.scenarios[0].status_reason).toEqual(reason)
+      })
+
+      it('clears a previously-persisted status_reason by passing status_reason: undefined (re-entry — the value is dropped entirely once serialized)', () => {
+        const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+        const withScenarios = {
+          ...task,
+          scenarios: [{ id: 'scenario-02', status: 'blocked', status_reason: { code: 'DEPENDENCY_UNMET', detail: {} } }],
+        }
+        const updated = updateScenarioStatus(withScenarios, 'scenario-02', 'pending', { status_reason: undefined })
+        expect(updated.scenarios[0].status).toBe('pending')
+        expect(updated.scenarios[0].status_reason).toBeUndefined()
+        // The key is truly gone once written to disk (JSON.stringify drops `undefined`),
+        // not merely set to the literal value `undefined` in memory.
+        expect(JSON.parse(JSON.stringify(updated.scenarios[0]))).not.toHaveProperty('status_reason')
+      })
+    })
   })
 
   describe('isRunCompleted', () => {

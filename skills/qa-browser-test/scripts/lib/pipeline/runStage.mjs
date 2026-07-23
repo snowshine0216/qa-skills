@@ -1912,6 +1912,80 @@ async function findJustCompletedZeroFindingsScenario(task, runDir) {
   return null
 }
 
+// Task 5 (fix A2, part 3): the ONLY blocked reasons this stage ever persists to disk —
+// a done unit is not blocked (TERMINAL_STATE), and a scope filter is request-level
+// scoping, not run-level state (FILTERED_OUT must never leak into task.json/progress —
+// the v0.15.47.2 scoped-resume fallback deliberately continues into a globally-runnable
+// pending batch, and marking those units "blocked" would corrupt that fallback). Exported
+// so a focused test can pin the exclusion by name without needing a live scenario that
+// actually produces a FILTERED_OUT reason (runExecution's own `evaluate` never passes
+// `filters` to evaluateUnitEligibility today — scenarioFilter narrows the candidate array
+// itself, upstream of selection — so this allowlist is the only thing standing between a
+// future filters-wiring change and a corrupted scoped-resume fallback).
+export const SCHEDULING_BLOCK_CODES = new Set(['DEPENDENCY_UNMET', 'SETUP_BLOCKED', 'RETRY_EXHAUSTED'])
+
+// Pure: true when `scenario.status === 'blocked'` was written by THIS stage's own
+// scheduling gate (a structured `{ code, detail }` status_reason carrying one of the
+// three re-entrant codes above) rather than by a real dispatch outcome (a subagent's own
+// result.json — see scenario-execution/scenarioStatus.mjs — whose status_reason, when
+// present at all, is always a bare string). Distinguishing the two matters because a
+// scheduling-blocked unit must re-open the moment its blocking condition clears, while a
+// dispatch-blocked unit is genuinely terminal.
+export function isSchedulingBlocked(scenario) {
+  return scenario.status === 'blocked'
+    && scenario.status_reason != null
+    && typeof scenario.status_reason === 'object'
+    && SCHEDULING_BLOCK_CODES.has(scenario.status_reason.code)
+}
+
+// Pure: the status `evaluateUnitEligibility` should see for scheduling purposes.
+// Re-entry (controller resolution #4): a scheduling-blocked unit is NOT terminal — it
+// reports back into 'pending' here so the very same eligibility check that blocked it
+// last time re-runs against current conditions. A RETRY_EXHAUSTED unit reopens the same
+// way, but attemptCount (sourced from events.jsonl, never from this status) still holds
+// it at the cap, so it is re-evaluated and re-blocked with the identical reason rather
+// than ever actually redispatching (controller resolution #5).
+export function statusForScheduling(scenario) {
+  return isSchedulingBlocked(scenario) ? 'pending' : scenario.status
+}
+
+// I/O: persist WHY each still-pending unit didn't run before the execution stage
+// completes with none selected — task.scenarios always; the v2 sharded progress store
+// too, through the single-writer runtime-actor mutation path (mutateProgressUnit),
+// when one exists. v1 runs (coverageManifest null) update task.json only — v1's
+// monolithic progress doc has no per-unit status machinery for this, so it stays
+// untouched, exactly like every other v1 write in this stage. A v2 run with no canonical
+// (sharded) progress store yet (LEGACY_RESUME_NO_TEST_PROGRESS) also skips the progress
+// write — there is nothing to mutate. Exported for the same reason as
+// SCHEDULING_BLOCK_CODES above — a focused test on the allowlist itself, independent of
+// driving a whole execution stage through a live scenario shaped to trigger it.
+export async function persistBlockedReasons({ task, runDir, blocked, coverageManifest }) {
+  const persistable = [...blocked.entries()].filter(([, reason]) => SCHEDULING_BLOCK_CODES.has(reason?.code))
+  if (persistable.length === 0) return task
+
+  const updatedTask = persistable.reduce(
+    (acc, [unitId, reason]) => updateScenarioStatus(
+      acc, unitId, 'blocked', { status_reason: reason },
+      coverageManifest ? { manifest: coverageManifest } : {},
+    ),
+    task,
+  )
+
+  if (coverageManifest) {
+    const progress = await readProgressOrNull(runDir)
+    if (progress?.format === 'sharded') {
+      const { updateUnitStatus } = await import('../progress-tracking/progressMdWriter.mjs')
+      const { mutateProgressUnit } = await import('../progress-tracking/progressStore.mjs')
+      for (const [unitId, reason] of persistable) {
+        await mutateProgressUnit(runDir, unitId, 'runtime', (block) =>
+          updateUnitStatus(block, 'blocked', JSON.stringify(reason)))
+      }
+    }
+  }
+
+  return updatedTask
+}
+
 async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
@@ -2230,7 +2304,10 @@ async function runExecution(state, opts) {
   // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
   // scenario ever having run. Computed once here and threaded through the manifest builders.
   const generationFor = (id) => attemptCount(id) + 1
-  const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, s.status]))
+  // Task 5 (fix A2, part 3): a unit this stage itself marked 'blocked' as a scheduling
+  // snapshot (see statusForScheduling) reports back as 'pending' here so it is
+  // re-evaluated fresh every resume instead of reading as permanently TERMINAL_STATE.
+  const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, statusForScheduling(s)]))
   const scopeHasPending = requestedTestable.some(
     (scenario) => ['pending', 'error'].includes(statusById.get(scenario.id)),
   )
@@ -2315,17 +2392,31 @@ async function runExecution(state, opts) {
     })
   }
 
+  // selectEligibleUnits (coverage-contract/eligibility.mjs) never stops scanning early
+  // when nothing has been selected yet (its cutoff is `selected.length >= limit`, and
+  // that never trips at 0) — so whenever `selected` comes back empty, `blockedByUnit`
+  // already carries every candidate's reason, not just a prefix. That is exactly the
+  // "evaluate ALL remaining pending candidates" Task 5 asks for, with no second pass.
   const selectFrom = (candidates) =>
-    selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 }).selected
+    selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 })
 
-  let selected = selectFrom(testable)
+  let selectResult = selectFrom(testable)
+  let selected = selectResult.selected
   if (selected.length === 0 && opts.scenarioFilter && testable !== allTestable) {
     console.log('[execution] requested scenario scope has no runnable units; resuming with the next pending batch')
     testable = allTestable
-    selected = selectFrom(testable)
+    selectResult = selectFrom(testable)
+    selected = selectResult.selected
   }
 
   if (selected.length === 0) {
+    // Fix A2 (Task 5): persist WHY every remaining pending unit didn't run — into
+    // task.scenarios and (v2) the sharded progress store — BEFORE completing the stage,
+    // so a later resume or the final report can read machine-readable reasons instead of
+    // re-deriving "no result.json produced" from nothing.
+    const taskWithBlockedReasons = await persistBlockedReasons({
+      task: stagedTask, runDir: opts.runDir, blocked: selectResult.blocked, coverageManifest,
+    })
     // Plan-D end-of-run wiring: if the persistence probe ran, persist the prefix-scoped
     // scratch GC commands for the live orchestrator to execute. Idempotent + prefix-scoped
     // (can never touch lane sessions or the canonical object). No-op when the probe was off.
@@ -2334,9 +2425,22 @@ async function runExecution(state, opts) {
       await writeJson(join(opts.runDir, 'scratch_gc.json'), { generated_at: nowIso(), commands: gc.commands })
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:scratch-gc', { commandCount: gc.commands.length }))
     }
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithBlockedReasons, stagedRun, 'execution', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }
+
+  // Fix A2 (Task 5) re-entry: a unit about to dispatch this round may still carry a
+  // PRIOR round's scheduling-blocked status (a run whose progress store already rebuilt
+  // task.scenarios fresh this resume — see the `hasProgress` branch above — has nothing
+  // left to clear here; this is a no-op for that case). Clear the stale 'blocked' status
+  // and its structured status_reason now rather than let them linger under a unit that
+  // is, this very round, actually being dispatched.
+  const dispatchTask = selected.reduce((acc, s) => {
+    const current = (acc.scenarios || []).find((sc) => sc.id === s.id)
+    if (!current || !isSchedulingBlocked(current)) return acc
+    return updateScenarioStatus(acc, s.id, 'pending', { status_reason: undefined },
+      coverageManifest ? { manifest: coverageManifest } : {})
+  }, stagedTask)
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -2461,7 +2565,7 @@ async function runExecution(state, opts) {
   // having never run. The attempt is booked by `mark-scenario-dispatched --attempt
   // <request.generation>` after the spawn actually happens; runStageMarkDispatched.mjs is
   // the sole writer of scenario_start.
-  await saveState({ ...state, task: stagedTask, run: stagedRun })
+  await saveState({ ...state, task: dispatchTask, run: stagedRun })
   throw spawnSignal(manifestPath)
 }
 
@@ -2565,16 +2669,29 @@ async function runFinalReport(state, opts) {
   const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   const resultIds = new Set(scenarioResults.map(r => r.scenario_id))
   const plannedScenarios = resolvePlannedScenarios({ manifest: coverageManifest, taskScenarios: task.scenarios || [] })
+  // Fix A2 (Task 5): a unit the execution stage itself already persisted 'blocked' for,
+  // with a structured (machine-readable) status_reason, renders that reason verbatim
+  // instead of the generic synthesis below — units with a genuinely absent result and no
+  // persisted reason keep today's "no result.json produced" synthesis unchanged.
   const missingResultScenarios = plannedScenarios
     .filter(s => !resultIds.has(s.id))
-    .map(s => ({
-      scenario_id: s.id,
-      status: 'blocked',
-      status_reason: 'no result.json produced',
-      steps_pass: 0,
-      steps_total: s.steps_total ?? 0,
-      observations: ['Scenario produced no result.json (executor crash, retry-cap exhausted, or stranded dependency) — counted as blocked.'],
-    }))
+    .map(s => (isSchedulingBlocked(s)
+      ? {
+          scenario_id: s.id,
+          status: 'blocked',
+          status_reason: s.status_reason,
+          steps_pass: 0,
+          steps_total: s.steps_total ?? 0,
+          observations: [`Scenario blocked before dispatch: ${JSON.stringify(s.status_reason)}`],
+        }
+      : {
+          scenario_id: s.id,
+          status: 'blocked',
+          status_reason: 'no result.json produced',
+          steps_pass: 0,
+          steps_total: s.steps_total ?? 0,
+          observations: ['Scenario produced no result.json (executor crash, retry-cap exhausted, or stranded dependency) — counted as blocked.'],
+        }))
   const allScenarioResults = [...scenarioResults, ...missingResultScenarios]
   // D3: coerce a missing / off-enum status to 'blocked' (never silently 'pass').
   const counts = allScenarioResults.reduce((acc, r) => {
