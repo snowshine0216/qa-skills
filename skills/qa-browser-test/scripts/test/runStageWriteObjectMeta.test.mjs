@@ -164,6 +164,37 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(r.stderr).toMatch(/RESULT_INVALID/)
   })
 
+  // Review follow-up (fix A4 review): handleCommitUnit's exit-code mapping only checked
+  // RESULT_INVALID — the four component-aware rejection codes from checkComponentAwareResult
+  // (atomicUnitCommit.mjs) fell through to the generic `throw err` and crashed the CLI with
+  // exit 1 (an uncaught-exception exit), not the actionable exit 3 every other commit-time
+  // validation failure gets. Proven here via the same subprocess-probe pattern as the
+  // RESULT_INVALID case above, for the evidence-invalid code specifically.
+  it('returns exit 3 (not 1) with OBJECT_COMPONENT_EVIDENCE_INVALID on stderr for bad component evidence', async () => {
+    await seed(runDir)
+    writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({
+      object_name: 'QA-Foo',
+      components: [{
+        component_id: 'panel',
+        status: 'ready',
+        verification: {
+          component_id: 'panel',
+          verified_field: 'title',
+          observed_value: 'Foo',
+          verified_at: 'not-a-timestamp',
+          status: 'ready',
+          evidence_ref: 'objects/QA-Foo/screenshots/001-panel.png',
+        },
+      }],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const cli = makeFakeSyncFindings(runDir)
+    const r = run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+    expect(r.status).toBe(3)
+    expect(r.stderr).toMatch(/OBJECT_COMPONENT_EVIDENCE_INVALID/)
+  })
+
   it('exits 2 with deprecation message when --findings-count is passed', async () => {
     await seed(runDir)
     const r = run([runDir, 'QA-Foo', '--findings-count', '5'])

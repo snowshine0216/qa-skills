@@ -4,6 +4,28 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
 import { assertSafeUnitName, unitMetaPath, scenarioContainerDir, objectContainerDir } from './unitContainer.mjs'
+import {
+  OBJECT_RESULT_COMPONENTS_EMPTY,
+  OBJECT_COMPONENT_STATUS_CONFLICT,
+  OBJECT_RESULT_STATUS_CONFLICT,
+  OBJECT_COMPONENT_EVIDENCE_INVALID,
+} from '../object-provisioning/objectsErrors.mjs'
+
+// Review follow-up (fix A4 review): commitUnit rejects a bad result.json BEFORE any write in
+// all five of these cases — the legacy RESULT_INVALID (missing/invalid top-level status) and
+// the four component-aware evidence codes atomicUnitCommit.mjs's checkComponentAwareResult can
+// raise. Every one of them is an actionable, pre-write commit rejection and must map to the
+// same exit 3 — a Set (not four near-identical `else if` branches) so a fifth future code is
+// one line to add, not a forgotten conditional that silently falls through to the generic
+// `throw err` below (exit 1, indistinguishable from an unhandled crash — exactly the gap this
+// fixes; see runStageWriteObjectMeta.test.mjs).
+const COMMIT_REJECTION_EXIT_3_CODES = new Set([
+  'RESULT_INVALID',
+  OBJECT_COMPONENT_EVIDENCE_INVALID,
+  OBJECT_RESULT_COMPONENTS_EMPTY,
+  OBJECT_RESULT_STATUS_CONFLICT,
+  OBJECT_COMPONENT_STATUS_CONFLICT,
+])
 
 // Pure: a dispatch generation is a positive integer. Returns { ok:true, value } or
 // { ok:false, reason }. Deliberately does NOT coerce (#374): the old `Number(x) || 1`
@@ -140,7 +162,7 @@ export async function handleCommitUnit(opts) {
       parallel: opts.parallel ?? false,
     })
   } catch (err) {
-    if (err.code === 'RESULT_INVALID') { console.error(err.message); process.exit(3) }
+    if (COMMIT_REJECTION_EXIT_3_CODES.has(err.code)) { console.error(err.message); process.exit(3) }
     throw err
   }
   console.log(`[meta] committed ${idArg} (${opts.stage === 'write-object-meta' ? 'object' : 'scenario'})`)

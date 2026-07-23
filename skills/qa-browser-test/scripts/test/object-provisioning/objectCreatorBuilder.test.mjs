@@ -184,4 +184,17 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     expect(task).toMatch(/advisory only/i)
     expect(task).toMatch(/"components":/)
   })
+
+  // Review follow-up (fix A4 review, finding 5): the matrix section's `verified_at` instruction
+  // said "ISO-8601" without the "calendar-valid" qualifier the single-object contract already
+  // carries (buildObjectCreatorPrompt, "record a calendar-valid ISO-8601 `verified_at`
+  // timestamp") — componentReadiness.mjs's validateComponentRecord rejects calendar-invalid
+  // timestamps (e.g. "2026-02-30") even though they match the ISO-8601 REGEX, so "ISO-8601"
+  // alone understates the requirement.
+  it('qualifies verified_at as calendar-valid ISO-8601 (matching the single-object contract)', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
+    const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
+    expect(req.openclaw.args.task).toMatch(/verified_at.*calendar-valid ISO-8601/i)
+  })
 })

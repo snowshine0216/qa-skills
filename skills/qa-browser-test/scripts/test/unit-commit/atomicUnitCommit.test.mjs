@@ -973,6 +973,198 @@ describe('commitUnit — component-aware object result (checklist 2, Task 2)', (
   })
 })
 
+// ── Review follow-up (fix A4 review, finding 3) — matrix (sub-object-v1 page) results are
+// shaped `{ page_id, status, objects: [{ id, status, components?, errors }], ... }`.
+// checkComponentAwareResult previously only ever inspected TOP-LEVEL `result.components`, so a
+// page result's per-object `objects[].components[]` never got validated — a page could commit
+// with bad/empty per-object component evidence, or a per-object status that contradicts its own
+// components, and nothing would catch it. These tests seed NO objects_to_create manifest (the
+// "MISSING manifest: commit succeeds" shape already proven above) so the assertions are scoped
+// purely to the pre-write validation gate this fix adds, not to manifest-entry wiring (out of
+// scope for this task — matrixStatusTransform/reconciler.mjs is Task 4's file).
+describe('commitUnit — matrix (sub-object-v1 page) objects[].components validated (fix A4 review, finding 3)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function seedPageResult(dir, pageId, body) {
+    const containerDir = join(dir, 'objects', pageId)
+    mkdirSync(containerDir, { recursive: true })
+    writeFileSync(join(containerDir, 'result.json'), JSON.stringify(body))
+    return containerDir
+  }
+
+  it('accepts a valid matrix result — components-carrying AND legacy (no-components) objects side by side', async () => {
+    seedPageResult(runDir, 'PAGE-Valid', {
+      page_id: 'PAGE-Valid',
+      status: 'created',
+      objects: [
+        { id: 'obj1', status: 'created', components: [componentEntry('panel', 'ready')], errors: [] },
+        { id: 'obj2', status: 'created', errors: [] }, // no components key → legacy-valid, untouched
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'PAGE-Valid', attempt: 1 })).resolves.toBeDefined()
+
+    const events = await readEvents(runDir)
+    const endEv = events.find(e => e.kind === 'object_end' && e.id === 'PAGE-Valid')
+    expect(endEv.status).toBe('created')
+  })
+
+  it('rejects invalid component verification evidence inside objects[].components — OBJECT_COMPONENT_EVIDENCE_INVALID, byte-stable', async () => {
+    const containerDir = seedPageResult(runDir, 'PAGE-BadEvidence', {
+      page_id: 'PAGE-BadEvidence',
+      status: 'partial',
+      objects: [
+        { id: 'obj1', status: 'created', components: [componentEntry('panel', 'ready', { verified_at: 'not-a-timestamp' })], errors: [] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    const resultBefore = readFileSync(join(containerDir, 'result.json'), 'utf8')
+    const entriesBefore = readdirSync(containerDir).sort()
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'PAGE-BadEvidence', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_COMPONENT_EVIDENCE_INVALID')
+    expect(readFileSync(join(containerDir, 'result.json'), 'utf8')).toBe(resultBefore)
+    expect(readdirSync(containerDir).sort()).toEqual(entriesBefore)
+    expect(existsSync(join(containerDir, 'meta.json'))).toBe(false)
+    const events = await readEvents(runDir)
+    expect(events.filter(e => e.kind === 'object_end' && e.id === 'PAGE-BadEvidence')).toHaveLength(0)
+  })
+
+  it('rejects an empty objects[].components on one object — OBJECT_RESULT_COMPONENTS_EMPTY naming the object id', async () => {
+    seedPageResult(runDir, 'PAGE-EmptyComponents', {
+      page_id: 'PAGE-EmptyComponents',
+      status: 'partial',
+      objects: [
+        { id: 'obj-empty', status: 'created', components: [], errors: [] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'PAGE-EmptyComponents', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_RESULT_COMPONENTS_EMPTY')
+    expect(err.message).toMatch(/obj-empty/)
+  })
+
+  it('rejects an object-level status that conflicts with its derived component status — OBJECT_RESULT_STATUS_CONFLICT naming the object id', async () => {
+    seedPageResult(runDir, 'PAGE-StatusConflict', {
+      page_id: 'PAGE-StatusConflict',
+      status: 'partial',
+      objects: [
+        {
+          id: 'obj-conflict',
+          status: 'created', // claims fully created, but one component below failed → derives 'partial'
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+          errors: [],
+        },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'PAGE-StatusConflict', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_RESULT_STATUS_CONFLICT')
+    expect(err.message).toMatch(/obj-conflict/)
+  })
+
+  it('rejects a component whose own status disagrees with its verification.status inside objects[] — OBJECT_COMPONENT_STATUS_CONFLICT', async () => {
+    seedPageResult(runDir, 'PAGE-CompConflict', {
+      page_id: 'PAGE-CompConflict',
+      status: 'partial',
+      objects: [
+        { id: 'obj-compconflict', status: 'created', components: [componentEntry('panel', 'ready', { status: 'failed' })], errors: [] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'PAGE-CompConflict', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_COMPONENT_STATUS_CONFLICT')
+  })
+
+  it('one bad record on the SECOND object of a multi-object page still rejects pre-write', async () => {
+    const containerDir = seedPageResult(runDir, 'PAGE-SecondBad', {
+      page_id: 'PAGE-SecondBad',
+      status: 'partial',
+      objects: [
+        { id: 'obj-good', status: 'created', components: [componentEntry('panel', 'ready')], errors: [] },
+        { id: 'obj-bad', status: 'created', components: [], errors: [] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    const resultBefore = readFileSync(join(containerDir, 'result.json'), 'utf8')
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'PAGE-SecondBad', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_RESULT_COMPONENTS_EMPTY')
+    expect(err.message).toMatch(/obj-bad/)
+    expect(readFileSync(join(containerDir, 'result.json'), 'utf8')).toBe(resultBefore)
+  })
+})
+
+// ── Review follow-up (fix A4 review) — the fenced attempt-promotion copyFile must never
+// land a bad-evidence result onto canonical BEFORE checkComponentAwareResult runs. Before
+// this fix, commitUnitLocked copied attempts/<gen>/result.json → canonical unconditionally,
+// then validated the (now-canonical) copy — so a parallel-lane bad-evidence result mutated the
+// canonical file an instant before rejection, visible to any other lane reading canonical in
+// that window. The fix reads + validates the attempt's result BEFORE copying; a rejection must
+// leave canonical exactly as it was (here: absent — nothing has ever promoted yet).
+describe('commitUnit — attempt-promotion validates BEFORE the canonical copyFile (fix A4 review)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function seedObjectAttempt(dir, name, gen, resultBody) {
+    const attemptDir = join(dir, 'objects', name, 'attempts', String(gen))
+    mkdirSync(attemptDir, { recursive: true })
+    writeFileSync(join(attemptDir, 'result.json'), JSON.stringify(resultBody))
+  }
+
+  it('rejects bad component evidence in a promotable attempt WITHOUT copying it to canonical result.json', async () => {
+    seedObjectAttempt(runDir, 'QA-AttemptBadEvidence', 1, {
+      object_name: 'QA-AttemptBadEvidence',
+      components: [componentEntry('panel', 'ready', { verified_at: 'not-a-timestamp' })],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    const canonicalPath = join(runDir, 'objects', 'QA-AttemptBadEvidence', 'result.json')
+    expect(existsSync(canonicalPath)).toBe(false)
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-AttemptBadEvidence', generation: 1, attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_COMPONENT_EVIDENCE_INVALID')
+    // The critical assertion: canonical result.json must remain ABSENT — proof the promoting
+    // copyFile never ran for a rejected attempt.
+    expect(existsSync(canonicalPath)).toBe(false)
+  })
+
+  it('still promotes a VALID component-aware attempt to canonical result.json', async () => {
+    seedObjectAttempt(runDir, 'QA-AttemptGoodEvidence', 1, {
+      object_name: 'QA-AttemptGoodEvidence',
+      components: [componentEntry('panel', 'ready')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    const canonicalPath = join(runDir, 'objects', 'QA-AttemptGoodEvidence', 'result.json')
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-AttemptGoodEvidence', generation: 1, attempt: 1 })
+
+    expect(existsSync(canonicalPath)).toBe(true)
+    const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
+    expect(canonical.object_name).toBe('QA-AttemptGoodEvidence')
+  })
+})
+
 describe('commitUnit — findingsSync failure logging', () => {
   let runDir
   beforeEach(() => { runDir = makeRunDir() })

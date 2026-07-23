@@ -70,6 +70,21 @@ function eventExists(events, kind, id) {
 
 // Pure: build the transform for a sub-object-v1 (matrix) manifest — folds
 // per-page object_creation results into per-object status updates.
+//
+// Checklist 2 / Task 2 review (fix A4, finding 4) — SEAM for Task 4 ("Reconciler transforms
+// become component-aware"): this transform reads ONLY `objResult.status`/`objResult.errors` —
+// it never looks at `objResult.components` at all, even though atomicUnitCommit.mjs's
+// checkComponentAwareResult (same checklist, Task 2) now validates per-object `components[]` on
+// this exact matrix shape before commit. Two concrete gaps Task 4 must close here:
+//   (a) `objResult.components` is silently DROPPED — the manifest entry this function writes
+//       never gets a `components` field, even when the per-page result carried fully-validated
+//       component evidence for that object (contrast atomicUnitCommit.mjs's own manifest write,
+//       which DOES pass `components` through for the flat/single-object shape).
+//   (b) there is no component-aware status derivation here at all — a component-aware object
+//       result that (validly, per the Task 2 schema) OMITS its own top-level `status` falls
+//       through to this function's `isValidStatus(...) ? ... : 'created'` fallback, which
+//       defaults an unrecognized/absent status to 'created' (not even 'partial' — see the
+//       legacy transform's note below for the sibling behavior on the non-matrix path).
 function matrixStatusTransform(objectResults) {
   return (current) => {
     let next = current
@@ -117,6 +132,22 @@ function needsLegacyStatusUpdate({ objectResults, standaloneResults, events }) {
 // standalone_files) — folds object results, standalone file presence, and
 // in-flight object_start events (no matching completion yet) into status
 // updates.
+//
+// Checklist 2 / Task 2 review (fix A4, finding 4) — SEAM for Task 4 ("Reconciler transforms
+// become component-aware"): `isValidStatus(result.status) ? result.status : 'partial'` below
+// reads ONLY the legacy top-level `result.status`. A component-aware result (`result.components`
+// is an array — validated pre-commit by atomicUnitCommit.mjs's checkComponentAwareResult, same
+// checklist Task 2) is explicitly ALLOWED to omit that top-level `status` entirely — its status
+// is meant to be DERIVED from `components[]` instead (deriveObjectStatus,
+// componentReadiness.mjs). Today this function has no notion of that: an omitted top-level
+// status is indistinguishable from a garbage one and always falls back to 'partial' here — so a
+// component-aware object whose commit-time-derived status was 'created' (every component ready)
+// gets silently downgraded back to 'partial' by THIS SAME reconcile pass, which
+// commitUnitLocked calls at the end of every commit (see atomicUnitCommit.mjs). Task 4 must
+// read `result.components` here (when present) and call deriveObjectStatus itself before
+// falling back to 'partial', mirroring what checkComponentAwareResult already does at commit
+// time. (This has no effect on a result that also supplies an AGREEING top-level `status` — the
+// two paths coincide whenever the creator writes both.)
 function legacyStatusTransform({ objectResults, standaloneResults, events }) {
   const completedObjectIds = new Set([
     ...objectResults.map((r) => r.name),

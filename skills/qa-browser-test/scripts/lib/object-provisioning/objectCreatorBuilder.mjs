@@ -225,7 +225,7 @@ ${screenshotBlock()}
 For each object above, after building it, do NOT trust cached IDs/locations alone: re-open or
 re-read the object LIVE, read the actual field you are verifying from what is rendered, capture a
 screenshot as \`evidence_ref\`, and record a verification \`{ component_id, verified_field,
-observed_value, verified_at (ISO-8601), status: "ready" | "failed", evidence_ref }\`. Cached
+observed_value, verified_at (calendar-valid ISO-8601), status: "ready" | "failed", evidence_ref }\`. Cached
 values recorded WITHOUT this live re-check are advisory only — they do NOT count toward
 readiness and must never be reported inside an object's \`components[]\`.
 
