@@ -20,11 +20,21 @@
 // calls with nothing new on disk produce a byte-identical prepared_batch.json, and
 // `generationFor` (attemptCount-from-events + 1) never bumps: no scenario_start event was
 // ever written by this path.
+//
+// Finding 2 (reconcile parity): reconcileProgress (progress-tracking/progressReconciler.mjs)
+// runs SECOND — the SAME second reconcile runExecution itself performs (~runStage.mjs:2337,
+// unconditionally whenever progress exists) before it ever derives scenarios/builds prompts.
+// Skipping it left a v2 checks-model unit's per-check projected-status glyph (only ever
+// written by updateCheckBoxById, inside reconcileProgress) possibly stale in prep's stored
+// prompt — divergent from what a fresh runExecution/dispatch-batch rebuild would embed for
+// the identical on-disk state. Like reconcileFromDisk, it never appends an event and never
+// spends an attempt (it only rewrites test_progress.md/its shards).
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
 import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
+import { reconcileProgress } from '../progress-tracking/progressReconciler.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { buildExecutionPlan, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
@@ -83,17 +93,23 @@ export async function prepBatch({ runDir }) {
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
-  const testProgressText = await readProgressTextOrNull(runDir)
 
-  // Fix A2 parity (runExecution, Task 3): fail closed on a v2 identity signal without a
-  // readable frozen manifest — never silently fall through to the legacy depends_on arm.
+  // Finding 2 parity: mirror runExecution's SECOND reconcile precisely, in the same order
+  // (reconcileFromDisk above, THEN reconcileProgress here). The v2-identity guard reads the
+  // PRE-reconcile progress text — same as runExecution's Fix A2 (Task 3) — because
+  // reconcileProgress is itself a write and must never run before this fail-closed check.
+  const progressBeforeReconcile = await readProgressTextOrNull(runDir)
   const scenarioIdsForV2Guard = (task.scenarios || []).map((s) => s.id)
-  if (hasV2Signal({ progressText: testProgressText, scenarioIds: scenarioIdsForV2Guard })) {
+  if (hasV2Signal({ progressText: progressBeforeReconcile, scenarioIds: scenarioIdsForV2Guard })) {
     assertV2ManifestPresence({
-      progressText: testProgressText, scenarioIds: scenarioIdsForV2Guard,
+      progressText: progressBeforeReconcile, scenarioIds: scenarioIdsForV2Guard,
       manifest: coverageManifest, hint: `runDir=${runDir}`,
     })
   }
+  if (progressBeforeReconcile !== null) {
+    await reconcileProgress(runDir)
+  }
+  const testProgressText = await readProgressTextOrNull(runDir)
 
   const scenarios = deriveScenarios({ task, testProgressText })
   const { testable } = buildExecutionPlan(scenarios)

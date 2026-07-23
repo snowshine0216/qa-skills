@@ -119,6 +119,43 @@ async function setupV2(runDir, runId = 'PB-V2') {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
 }
 
+// Finding 2 (reconcile parity) fixture — a v2 unit that carries one real check (unlike
+// setupV2's checks:[]) so its scaffold-seeded `**Checks:**` line ("- [ ] `check-id` ...")
+// is an observable target for reconcileProgress's updateCheckBoxById. Same shape as
+// atomicUnitCommitCheckCli.smoke.test.mjs's makeRunDir fixture manifest.
+const U_CHECK = 'scenario-01--Library-Report--authoring'
+
+function makeV2CheckManifest() {
+  return {
+    coverage_contract_version: 2,
+    content_hash: 'fixture-manifest-hash-check',
+    source_scenarios: [{ id: 'scenario-01', title: 'Alpha', priority: 'P1' }],
+    execution_units: [
+      { id: U_CHECK, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [
+      { check_id: 'check-date', unit_id: U_CHECK, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+    ],
+    dependencies: [],
+  }
+}
+
+async function setupV2WithCheck(runDir, runId = 'PB-V2-CHECK') {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeV2CheckManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  t.scenarios = []
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
 // Env isolation: prepBatch reads QA_BROWSER_LANES/QA_BROWSER_PARALLEL/QA_LANE_<k>_USER/PASS
 // straight from process.env (in-process, no subprocess) — save/restore around each test so
 // no test leaks lane config into the next, and so an ambient .env (loaded via lib/env.mjs's
@@ -246,6 +283,43 @@ describe('prepBatch — no side effects on events.jsonl', () => {
   })
 })
 
+// Finding 1 (test-coverage gap): a fresh committed result.json with NO pre-existing
+// events.jsonl at all must fold in through reconcileFromDisk's own append (exactly one
+// `scenario_end`/`reconciled: true`) and nothing else — prepBatch itself must never append
+// a scenario_start/spawn event or otherwise charge an attempt for a unit it only reconciled.
+describe('prepBatch — folding a fresh result.json with no prior events.jsonl', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-fold-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('appends exactly one reconciled scenario_end and never a scenario_start/spawn; second call is a no-op', async () => {
+    setupNoProgress(runDir)
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
+      JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+
+    await prepBatch({ runDir })
+
+    const rawAfterFirst = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const events = rawAfterFirst.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    expect(events).toHaveLength(1)
+    expect(events[0].kind).toBe('scenario_end')
+    expect(events[0].reconciled).toBe(true)
+    expect(events.some((e) => e.kind === 'scenario_start')).toBe(false)
+    expect(events.some((e) => e.kind === 'spawn')).toBe(false)
+
+    const attemptCount = events.filter(
+      (e) => e.kind === 'scenario_start' && e.scenario_id === 'scenario-01',
+    ).length
+    expect(attemptCount).toBe(0)
+
+    await prepBatch({ runDir })
+    const rawAfterSecond = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    expect(rawAfterSecond).toBe(rawAfterFirst)
+  })
+})
+
 describe('prepBatch — idempotent + generation-stable', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-idem-')) })
@@ -321,6 +395,47 @@ describe('prepBatch — manifest_content_hash from the frozen v2 coverage manife
     const { record } = await prepBatch({ runDir })
     expect(record.manifest_content_hash).toBe('fixture-manifest-hash-abc123')
     expect(record.requests.map((r) => r.unit_id)).toEqual([U_LIB])
+  })
+})
+
+// Finding 2 — reconcile parity: prepBatch must run the SAME second reconcile
+// (reconcileProgress) runExecution runs before deriving scenarios/building prompts, so a
+// v2 checks-model unit's per-check projected-status glyph (only ever written by
+// updateCheckBoxById, INSIDE reconcileProgress) is never stale in a stored dispatch prompt.
+// A full sharded-progress + check-journal-driven prompt-text assertion would need a much
+// larger fixture than the structural proof below, which is disproportionate for this gap —
+// so, per the finding's own fallback, this proves the parity structurally: an uncommitted
+// check result's glyph in test_progress (the sharded store's owning shard) is observably
+// updated by prepBatch — something reconcileFromDisk alone (called first, and asserted
+// elsewhere never to touch test_progress.md/its shards) could never do.
+describe('prepBatch — reconcile parity (Finding 2): runs reconcileProgress before deriving scenarios', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-reconcile-progress-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('an uncommitted check result\'s glyph in test_progress is no longer stale-pending after prepBatch', async () => {
+    await setupV2WithCheck(runDir)
+
+    // Locate the shard the unit landed in and confirm its Checks-section glyph starts
+    // pending — the scaffold's own `- [ ] ` — before anything has reconciled it.
+    const manifestBefore = JSON.parse(readFileSync(join(runDir, 'test_progress', 'manifest.json'), 'utf8'))
+    const shardId = manifestBefore.shards.find((s) => s.unit_ids.includes(U_CHECK)).id
+    const shardPath = join(runDir, 'test_progress', 'shards', `${shardId}.md`)
+    expect(readFileSync(shardPath, 'utf8')).toMatch(/- \[ \] `check-date`/)
+
+    // A result.json exists (the on-disk shape a real check commit leaves) carrying the
+    // check already resolved to pass. reconcileFromDisk (unit-commit/reconciler.mjs) never
+    // reads `check_results` or touches test_progress.md/its shards at all — only
+    // reconcileProgress (via loadUnitProjections -> updateCheckBoxById) can flip this glyph.
+    mkdirSync(join(runDir, 'scenarios', U_CHECK), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', U_CHECK, 'result.json'), JSON.stringify({
+      scenario_id: U_CHECK, status: 'pass', steps_total: 0, steps_pass: 0,
+      check_results: [{ check_id: 'check-date', status: 'pass' }],
+    }))
+
+    await prepBatch({ runDir })
+
+    expect(readFileSync(shardPath, 'utf8')).toMatch(/- \[x\] `check-date`/)
   })
 })
 
