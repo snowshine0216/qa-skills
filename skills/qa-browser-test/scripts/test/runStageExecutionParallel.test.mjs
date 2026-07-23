@@ -180,6 +180,55 @@ describe('runExecution — parallel lane batching (default 5)', () => {
   })
 })
 
+// ── Task 4 (fix A2, part 2) — parallel batch selection now routes through the shared
+// selectEligibleUnits (coverage-contract/eligibility.mjs) instead of selectUnblockedBatch
+// directly. This pins that the refactor preserves the exact same ordered
+// skip-and-continue window: a dependency-blocked candidate mid-list does not stop the
+// scan, and the batch still fills up to the lane count from the candidates after it.
+describe('runExecution — parallel batch selection skips a dependency-blocked candidate without stopping the scan (Task 4 fix A2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-dep-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  // No test_progress.md — the LEGACY_RESUME path preserves task.json's scenario fields
+  // (including `depends_on`) as-is, so a v1 array depends_on gate actually engages.
+  function setupMixedDependsOn(dir, runId = 'PAR-DEP-1') {
+    mkdirSync(join(dir, 'context'), { recursive: true })
+    writeFileSync(join(dir, 'context', 'qa_plan_input.md'), 'decoy')
+    writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+    writeFileSync(join(dir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+
+    const base = defaultTask(runId, '/plan.md', null, {})
+    for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+      base.stages[k].status = 'completed'
+    }
+    writeFileSync(join(dir, 'task.json'), JSON.stringify({
+      ...base,
+      status: 'in_progress',
+      scenarios: [
+        { id: 'scenario-01', title: 'Alpha', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0 },
+        // Depends on scenario-01 reaching 'pass' — scenario-01 is still 'pending', so this
+        // stays unmet. The batch must skip it and keep scanning rather than stopping here.
+        { id: 'scenario-02', title: 'Bravo', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, depends_on: ['scenario-01'] },
+        { id: 'scenario-03', title: 'Charlie', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0 },
+      ],
+    }))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+  }
+
+  it('fills a 2-lane batch with scenario-01 and scenario-03, in order, never dispatching the blocked scenario-02', () => {
+    setupMixedDependsOn(runDir)
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, QA_BROWSER_LANES: '2' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
+    const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.requests.map((req) => req.scenario_id)).toEqual(['scenario-01', 'scenario-03'])
+  })
+})
+
 // ── Task 17 — sharded (v2) parallel result ingestion loses no updates ──────
 //
 // Two independent v2 units in DIFFERENT families (so they land in DIFFERENT

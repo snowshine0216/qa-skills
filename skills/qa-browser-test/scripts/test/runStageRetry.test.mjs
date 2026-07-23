@@ -406,6 +406,68 @@ describe('spawn retry guard', () => {
         rmSync(runDir, { recursive: true, force: true })
       }
     })
+
+    // Task 4 (fix A2, part 2): v1's `depends_on` scenario-pass gate had the SAME serial
+    // bug as the v2 typed-dependency gate — serial's bare `.find()` never consulted it.
+    // Legacy v1 scenarios carry `depends_on` as a plain array of scenario ids requiring a
+    // full PASS (no test_progress.md at all here — the LEGACY_RESUME path preserves
+    // task.json's scenario fields as-is, so a hand-set `depends_on` array actually flows
+    // through to selection). scenario-01 already ran and FAILED (terminal — it stops
+    // offering itself for dispatch), so scenario-02's dependency stays unmet regardless.
+    describe('subprocess: v1 depends_on gate — serial parity (Task 4 fix A2)', () => {
+      function setupDependsOnRunDir(dir, runId) {
+        mkdirSync(join(dir, 'context'), { recursive: true })
+        writeFileSync(join(dir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - First scenario <P1>\n      - Step 1\n        - Expected result\n  - Scenario B\n    - Second scenario <P2>\n      - Step 1\n        - Expected result\n')
+        writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({
+          url: 'https://example.com', user: 'test', project: 'TEST-1', headless: true,
+        }))
+
+        const base = defaultTask(runId)
+        const task = {
+          ...base,
+          status: 'in_progress',
+          stages: {
+            ...base.stages,
+            init: { status: 'completed', started_at: null, completed_at: null },
+            test_plan: { status: 'completed', started_at: null, completed_at: null },
+            review: { status: 'completed', started_at: null, completed_at: null },
+            execution: { status: 'in_progress', started_at: null, completed_at: null },
+          },
+          scenarios: [
+            { id: 'scenario-01', title: 'First scenario', priority: 'P1', status: 'fail', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] },
+            { id: 'scenario-02', title: 'Second scenario', priority: 'P2', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [], depends_on: ['scenario-01'] },
+          ],
+        }
+        writeFileSync(join(dir, 'task.json'), JSON.stringify(task))
+        writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run' }))
+      }
+
+      it('parallel (default lanes) refuses to dispatch the depends_on consumer — established baseline', () => {
+        const runDir = mkdtempSync(join(tmpdir(), 'depends-on-parity-par-'))
+        try {
+          setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-PAR')
+          const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+          expect(result.status).toBe(0)
+          expect(result.stdout || '').not.toMatch(/SPAWN_MANIFEST:/)
+        } finally {
+          rmSync(runDir, { recursive: true, force: true })
+        }
+      })
+
+      it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — this is the Task 4 parity fix', () => {
+        const runDir = mkdtempSync(join(tmpdir(), 'depends-on-parity-serial-'))
+        try {
+          setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-SERIAL')
+          const result = spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+            env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
+          })
+          expect(result.status).toBe(0)
+          expect(result.stdout || '').not.toMatch(/SPAWN_MANIFEST:/)
+        } finally {
+          rmSync(runDir, { recursive: true, force: true })
+        }
+      })
+    })
   })
 
   // #374 Task 3: a retry attempt is charged when a scenario is ACTUALLY DISPATCHED

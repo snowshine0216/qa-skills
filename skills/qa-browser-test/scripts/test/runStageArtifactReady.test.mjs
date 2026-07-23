@@ -254,6 +254,97 @@ describe('runExecution (subprocess, temp dir) — a setup-check failure blocks f
   })
 })
 
+// ── Task 4 (fix A2, part 2) — serial gains the SAME typed-dependency gate parallel
+// already had. Before this fix, runExecution's serial selection was a bare
+// `candidates.find(...)` that never consulted `isUnblocked` at all — only the parallel
+// batch path did. A requires_pass consumer whose producer already reached a TERMINAL
+// non-pass status (so the producer itself is no longer offered for dispatch) exposes the
+// gap cleanly: the old serial `.find()` would still hand out the consumer, because
+// nothing in its predicate ever checked typed dependencies.
+const REQUIRES_PASS_PRODUCER = 'scenario-06--Library-Report--authoring'
+const REQUIRES_PASS_CONSUMER = 'scenario-06--Library-Report--consumption'
+
+function requiresPassManifestFixture() {
+  return {
+    coverage_contract_version: 2,
+    env_build_identity: ENV_BUILD,
+    source_scenarios: [{ id: 'scenario-06', title: 'Requires-pass chain', priority: 'P1' }],
+    execution_units: [
+      { id: REQUIRES_PASS_PRODUCER, source_scenario_id: 'scenario-06', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: REQUIRES_PASS_CONSUMER, source_scenario_id: 'scenario-06', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [
+      { check_id: 'chk-rp-producer-date', source_scenario_id: 'scenario-06', unit_id: REQUIRES_PASS_PRODUCER, dimension: 'metric-data-type', value: 'Date', fixture_name: FIXTURE_NAME, coverage_depth: 'master', status_kind: 'required' },
+      { check_id: 'chk-rp-consumer-date', source_scenario_id: 'scenario-06', unit_id: REQUIRES_PASS_CONSUMER, dimension: 'metric-data-type', value: 'Date', fixture_name: FIXTURE_NAME, coverage_depth: 'secondary', status_kind: 'canary' },
+    ],
+    fixture_groups: [],
+    dependencies: [{ from: REQUIRES_PASS_PRODUCER, to: REQUIRES_PASS_CONSUMER, type: 'requires_pass' }],
+    expected_counts: { source_scenarios: 1, browser_units: 2, unsupported_units: 0, master_units: 1, secondary_units: 1, checks: 2 },
+    warnings: [],
+    content_hash: 'requires-pass-fixture-hash',
+  }
+}
+
+function setupSerialParityRunDir(runDir) {
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+    url: 'https://example.com', user: 'test', project: 'SERIAL-PARITY-1', headless: true,
+  }))
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'decoy')
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(requiresPassManifestFixture()))
+
+  const base = defaultTask('SERIAL-PARITY-1')
+  const task = {
+    ...base,
+    status: 'in_progress',
+    stages: {
+      ...base.stages,
+      init: { status: 'completed', started_at: null, completed_at: null },
+      dependency_classification: { status: 'completed', started_at: null, completed_at: null },
+      profile_collection: { status: 'completed', started_at: null, completed_at: null },
+      test_plan: { status: 'completed', started_at: null, completed_at: null },
+      review: { status: 'completed', started_at: null, completed_at: null },
+      user_plan_approval: { status: 'completed', started_at: null, completed_at: null },
+      object_creation: { status: 'completed', started_at: null, completed_at: null },
+      execution: { status: 'in_progress', started_at: null, completed_at: null },
+    },
+    // The producer already ran and FAILED — a terminal status, so it stops offering
+    // itself for dispatch, but requires_pass demands a full PASS, so the consumer's
+    // dependency stays unmet regardless.
+    scenarios: [
+      { ...scenarioEntry(REQUIRES_PASS_PRODUCER, 'Requires-pass — authoring'), status: 'fail' },
+      scenarioEntry(REQUIRES_PASS_CONSUMER, 'Requires-pass — consumption'),
+    ],
+  }
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+    ...defaultRun('SERIAL-PARITY-1'), strategy_test_run_dir: '/tmp/no-strategy',
+  }))
+}
+
+describe('runExecution (subprocess, temp dir) — serial refuses unit with unmet requires_pass dependency exactly like parallel (Task 4 fix A2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-serial-parity-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('parallel (default lanes) refuses to dispatch the consumer — established baseline', () => {
+    setupSerialParityRunDir(runDir)
+    const r = runExecutionStage(runDir)
+    expect(r.status).toBe(0)
+    expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
+  })
+
+  it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — before this fix, serial\'s bare .find() ignored typed dependencies entirely and dispatched it', () => {
+    setupSerialParityRunDir(runDir)
+    const r = spawnSync(NODE, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
+  })
+})
+
 describe('isUnitEligibleInRun (direct, temp dir) — the same composition runExecution wires live', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-eligible-')) })

@@ -38,7 +38,7 @@ import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-
 // top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
 import { buildStandaloneFileCreatorRequest } from '../object-provisioning/standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from '../object-provisioning/objectCreatorBuilder.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, selectUnblockedBatch, filterByIds, selectNextUnblockedScenario } from '../scenario-execution/scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds } from '../scenario-execution/scenarioRunner.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { derivePhase2PromptOpts, planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
 import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'
@@ -73,6 +73,7 @@ import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
 import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
+import { evaluateUnitEligibility, selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
@@ -2220,7 +2221,6 @@ async function runExecution(state, opts) {
   // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
   // scenario ever having run. Computed once here and threaded through the manifest builders.
   const generationFor = (id) => attemptCount(id) + 1
-  const underAttemptCap = (s) => attemptCount(s.id) < MAX_SPAWN_ATTEMPTS
   const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, s.status]))
   const scopeHasPending = requestedTestable.some(
     (scenario) => ['pending', 'error'].includes(statusById.get(scenario.id)),
@@ -2230,7 +2230,6 @@ async function runExecution(state, opts) {
     console.log('[execution] requested scenario scope is terminal; resuming with the next pending batch')
   }
   const passedSet = new Set((stagedTask.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
-  const isPendingOrError = (s) => statusById.has(s.id) && ['pending', 'error'].includes(statusById.get(s.id))
 
   // F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
   // legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
@@ -2246,9 +2245,19 @@ async function runExecution(state, opts) {
       isScenarioUnblockedFn = isScenarioUnblocked
     }
   }
-  // A scenario can run NOW iff its dependencies are satisfied. Because a scenario only becomes
-  // unblocked once its deps have passed, no two scenarios in one batch depend on each other —
-  // so a parallel batch is always safe to dispatch concurrently.
+  // Setup-blocking closes the OTHER Task 6 watch-item: a unit whose shared setup check
+  // journaled fail/blocked stops being offered further dispatch for its remaining checks,
+  // exactly like isUnitBlockedBySetup documents. computeSetupBlockedUnits reads every v2
+  // unit's journal directly (not just ones with a result.json this round), so a
+  // crashed-mid-run unit is caught too.
+  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(opts.runDir, coverageManifest) : new Map()
+
+  // Fix A2 (Task 4): serial and parallel now share ONE eligibility predicate
+  // (coverage-contract/eligibility.mjs) instead of parallel gating on typed dependencies /
+  // setup-block / matrix chapter-gate while serial's bare `.find()` skipped all of it.
+  // Each selection mode only differs in how its `dependencyView` is projected — the
+  // pending/error, retry-cap, setup-block, and dependency checks themselves are evaluated
+  // identically for every candidate, serial or parallel.
   //
   // Task 7 (coverage-contract v2): a v2 run (coverageManifest present) ALWAYS uses typed-
   // dependency eligibility instead of the legacy `depends_on`-pass-only gate — never only
@@ -2259,34 +2268,33 @@ async function runExecution(state, opts) {
   // `isUnitEligible` already treats "no dependencies target this unit" as eligible, so
   // this is a strict superset of the old behavior for v2, and byte-identical for v1
   // (coverageManifest is null on every v1 run — no manifest file is ever generated).
-  // Setup-blocking (`!setupBlockedByUnit.get(s.id)`) closes the OTHER Task 6 watch-item:
-  // a unit whose shared setup check journaled fail/blocked stops being offered further
-  // dispatch for its remaining checks, exactly like isUnitBlockedBySetup documents.
-  // computeSetupBlockedUnits reads every v2 unit's journal directly (not just ones with a
-  // result.json this round), so a crashed-mid-run unit is caught too.
-  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(opts.runDir, coverageManifest) : new Map()
-  const isUnblocked = matrixModel
-    ? (s) => isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
-    : coverageManifest
-      ? (s) => !setupBlockedByUnit.get(s.id) && isUnitEligible(buildDependencyView(coverageManifest, s.id), statusById, eventsForRetry)
-      : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
-
-  const selectFrom = (candidates) => {
-    if (laneCount > 1) {
-      const isEligible = (s) => isPendingOrError(s) && underAttemptCap(s) && isUnblocked(s)
-      return selectUnblockedBatch(candidates, isEligible, laneCount)
-    }
-    // Serial (byte-identical legacy path): matrix chapter-gate first, then the bare find().
-    let nextScenario
+  //
+  // Matrix mode folds its chapter-gate boolean into a synthetic single-edge
+  // dependencyView so it flows through the SAME isUnitEligible/requires_pass composition
+  // as v1/v2 — a "producer" id that never appears in statusById is never satisfied. v1's
+  // `depends_on` array maps onto the identical requires_pass semantics scheduler.mjs
+  // already owns for typed dependencies — no logic duplication either way.
+  const dependencyViewFor = (s) => {
     if (matrixModel) {
-      const eligible = candidates.filter(underAttemptCap)
-      nextScenario = selectNextUnblockedScenario(eligible, stagedTask.scenarios, matrixModel)
+      const unblocked = isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
+      return { id: s.id, dependencies: unblocked ? [] : [{ from: 'matrix-chapter-gate', to: s.id, type: 'requires_pass' }] }
     }
-    if (nextScenario === undefined) {
-      nextScenario = candidates.find((s) => isPendingOrError(s) && underAttemptCap(s))
-    }
-    return nextScenario ? [nextScenario] : []
+    if (coverageManifest) return buildDependencyView(coverageManifest, s.id)
+    return { id: s.id, dependencies: (s.depends_on || []).map((dep) => ({ from: dep, to: s.id, type: 'requires_pass' })) }
   }
+
+  const evaluate = (s) => evaluateUnitEligibility({
+    scenario: s,
+    dependencyView: dependencyViewFor(s),
+    statusById,
+    events: eventsForRetry,
+    setupBlocked: coverageManifest ? !!setupBlockedByUnit.get(s.id) : false,
+    maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
+    attemptCount: attemptCount(s.id),
+  })
+
+  const selectFrom = (candidates) =>
+    selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 }).selected
 
   let selected = selectFrom(testable)
   if (selected.length === 0 && opts.scenarioFilter && testable !== allTestable) {
