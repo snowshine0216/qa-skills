@@ -92,3 +92,88 @@ describe('parseQaPlan — deeply-nested step regions (Given/When/Then below a ma
     ])
   })
 })
+
+// Task 2 (upstream fixture capability grammar, B1/B2): `Fixture:` / `Provides
+// fixture capabilities:` / `Requires fixture capabilities:` annotation lines
+// must be lifted OUT of steps[] exactly like `Iterates:` — never degrading to
+// a plain {action, expected} step. Fixture:/Provides: lines live in the
+// Pre-Requisites area (plan-level, un-bulleted paragraph text — mirroring how
+// that section is authored today as markdown tables, not bullets) and fold
+// into the plan-level `fixtures` map; a `Requires fixture capabilities:` line
+// under a scenario lifts into that scenario's `requires_capabilities`.
+describe('parseQaPlan — capability annotations are metadata, never steps (Task 2)', () => {
+  const CAPABILITY_PLAN = [
+    'Feature QA Plan — Capability Annotations',
+    '',
+    '## Pre-Requisites',
+    '| fixture | description |',
+    '| --- | --- |',
+    '| FX_ColumnAxis | Library Report with column-axis metrics |',
+    'Fixture: FX_ColumnAxis',
+    'Provides fixture capabilities: column-axis; axis-cardinality=2',
+    '',
+    '- EndToEnd',
+    '    - Column-axis sort',
+    '        - Sort a metric on the column axis <P1>',
+    '            - Requires fixture capabilities: column-axis; axis-cardinality>=2',
+    '            - Open the Advanced Sort editor for the column axis',
+    '                - The sort dialog lists the metric',
+  ].join('\n')
+
+  it('lifts all three annotation forms out of steps[] — none degrade to a plain step', () => {
+    const { scenarios } = parseQaPlan(CAPABILITY_PLAN)
+    expect(scenarios).toHaveLength(1)
+    const actions = scenarios[0].steps.map((s) => s.action)
+    expect(actions).toEqual(['Open the Advanced Sort editor for the column axis'])
+    expect(actions.some((a) => a.includes('Fixture:'))).toBe(false)
+    expect(actions.some((a) => a.includes('Provides fixture capabilities'))).toBe(false)
+    expect(actions.some((a) => a.includes('Requires fixture capabilities'))).toBe(false)
+  })
+
+  it('builds the plan-level fixtures map from Fixture:/Provides: lines', () => {
+    const { fixtures } = parseQaPlan(CAPABILITY_PLAN)
+    expect(fixtures).toEqual({
+      FX_ColumnAxis: {
+        provides: [{ token: 'column-axis' }, { token: 'axis-cardinality', value: 2 }],
+      },
+    })
+  })
+
+  it('populates scenario.requires_capabilities from the Requires fixture capabilities: line', () => {
+    const { scenarios } = parseQaPlan(CAPABILITY_PLAN)
+    expect(scenarios[0].requires_capabilities).toEqual([
+      { token: 'column-axis', op: '=' },
+      { token: 'axis-cardinality', op: '>=', value: 2 },
+    ])
+  })
+
+  it('a Provides line attaches to whichever Fixture: line most recently preceded it', () => {
+    const plan = [
+      'Plan',
+      '## Pre-Requisites',
+      'Fixture: FX_A',
+      'Provides fixture capabilities: alpha',
+      'Fixture: FX_B',
+      'Provides fixture capabilities: beta',
+      '- Category',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    expect(parseQaPlan(plan).fixtures).toEqual({
+      FX_A: { provides: [{ token: 'alpha' }] },
+      FX_B: { provides: [{ token: 'beta' }] },
+    })
+  })
+
+  it('annotation-free plans default fixtures to {} and requires_capabilities to [] (byte-identical to today)', () => {
+    const { scenarios, fixtures } = parseQaPlan(NESTED_PLAN)
+    expect(fixtures).toEqual({})
+    expect(scenarios[0].requires_capabilities).toEqual([])
+  })
+
+  it('defaults fixtures to {} for empty input', () => {
+    expect(parseQaPlan('').fixtures).toEqual({})
+  })
+})

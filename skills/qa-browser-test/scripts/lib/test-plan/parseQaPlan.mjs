@@ -33,7 +33,10 @@
 // per-value executions) is a documented CONSUMER responsibility, NOT implemented here.
 
 import { parseCommonSetup } from './commonSetup.mjs'
-import { parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE } from './planGrammar.mjs'
+import {
+  parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE,
+  parseFixtureLine, parseProvidesLine, parseRequiresLine,
+} from './planGrammar.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
 // LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
@@ -122,10 +125,38 @@ function parseSteps(lines, startIdx) {
   return steps.map(({ action, expected }) => ({ action, expected }))
 }
 
+// Pure: fold `Fixture: NAME` / `Provides fixture capabilities: ...` annotation
+// lines (Task 2, upstream fixture capability grammar) anywhere in the raw plan
+// text into `{ [name]: { provides: [...] } }`. Association rule: a `Fixture:`
+// line (re)establishes the CURRENT fixture name; every `Provides fixture
+// capabilities:` line that follows attaches its capabilities to that name
+// until the next `Fixture:` line reassigns it. Repeating the same name resumes
+// (appends to) its existing entry rather than clobbering earlier declarations.
+// The scan is line-content-driven, not indentation-driven — mirrors
+// parseCommonSetup's own full-text fold — so it never interferes with the
+// category/scenario bullet state machine below, and a plan with no such lines
+// folds to {} (byte-identical to today).
+function parseFixtureCapabilities(planText) {
+  const lines = String(planText || '').split('\n')
+  const { fixtures } = lines.reduce((state, line) => {
+    const fixtureLine = parseFixtureLine(line)
+    if (fixtureLine) {
+      const existing = state.fixtures[fixtureLine.name] || { provides: [] }
+      return { current: fixtureLine.name, fixtures: { ...state.fixtures, [fixtureLine.name]: existing } }
+    }
+    const providesLine = state.current ? parseProvidesLine(line) : null
+    if (!providesLine) return state
+    const existing = state.fixtures[state.current]
+    const updated = { ...existing, provides: [...existing.provides, ...providesLine.capabilities] }
+    return { ...state, fixtures: { ...state.fixtures, [state.current]: updated } }
+  }, { current: null, fixtures: {} })
+  return fixtures
+}
+
 export function parseQaPlan(markdownText) {
   const text = (markdownText || '').trim()
   if (!text) {
-    return { title: '', categories: [], scenarios: [], commonSetup: [] }
+    return { title: '', categories: [], scenarios: [], commonSetup: [], fixtures: {} }
   }
 
   const lines = text.split('\n')
@@ -176,17 +207,30 @@ export function parseQaPlan(markdownText) {
           stepStart += 1
         }
       }
-      // Then a contiguous run of leading level-3 "Iterates:" declaration lines, with
-      // or without a preceding Applies-to line. A malformed Iterates leaf (parses to
-      // null) stops the run and is handed to parseSteps as an ordinary step (lenient).
+      // Then a contiguous run of leading level-3 "Iterates:" and
+      // "Requires fixture capabilities:" declaration lines (Task 2, any order),
+      // with or without a preceding Applies-to line. A malformed Iterates leaf
+      // (parses to null) stops the run and is handed to parseSteps as an
+      // ordinary step (lenient, ADR 0012) — the SAME lift-or-degrade mechanism
+      // capability annotations use, so they never become executable steps.
       const iterates = []
+      const requiresCapabilities = []
       while (stepStart < lines.length && indentLevel(lines[stepStart]) === 3) {
         const leaf = stripBullet(lines[stepStart])
-        if (!ITERATES_RE.test(leaf)) break
-        const parsed = parseIteratesLine(leaf)
-        if (!parsed) break
-        iterates.push(parsed)
-        stepStart += 1
+        if (ITERATES_RE.test(leaf)) {
+          const parsed = parseIteratesLine(leaf)
+          if (!parsed) break
+          iterates.push(parsed)
+          stepStart += 1
+          continue
+        }
+        const requiresLine = parseRequiresLine(leaf)
+        if (requiresLine) {
+          requiresCapabilities.push(...requiresLine.requirements)
+          stepStart += 1
+          continue
+        }
+        break
       }
       const steps = parseSteps(lines, stepStart)
 
@@ -207,11 +251,18 @@ export function parseQaPlan(markdownText) {
         steps,
         matrix,
         iterates,
+        requires_capabilities: requiresCapabilities,
         rawText: rawLines.map((l) => l.trimStart()).join('\n'),
       })
     }
     // levels 3+ are handled inside parseSteps
   }
 
-  return { title: titleLine, categories, scenarios, commonSetup: parseCommonSetup(text) }
+  return {
+    title: titleLine,
+    categories,
+    scenarios,
+    commonSetup: parseCommonSetup(text),
+    fixtures: parseFixtureCapabilities(text),
+  }
 }

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { parseIteratesLine, parseMatrixLine, collectDeclarationDiagnostics } from '../../lib/test-plan/planGrammar.mjs'
+import {
+  parseIteratesLine, parseMatrixLine, collectDeclarationDiagnostics,
+  isCapabilityAnnotationLine, parseFixtureLine, parseProvidesLine, parseRequiresLine,
+} from '../../lib/test-plan/planGrammar.mjs'
 
 describe('parseIteratesLine', () => {
   it('splits dimension and values on the first "=", trimming each value', () => {
@@ -173,5 +176,40 @@ describe('collectDeclarationDiagnostics', () => {
 
   it('returns [] for empty input', () => {
     expect(collectDeclarationDiagnostics('')).toEqual([])
+  })
+})
+
+// Task 2 (upstream fixture capability grammar, B1/B2): planGrammar.mjs must
+// RECOGNIZE the three capability annotation forms and DELEGATE their actual
+// parsing to lib/fixture-capabilities.mjs — never reimplement the grammar.
+// These tests pin that the re-exports are the real thing (not stubs/copies)
+// by exercising the exact behaviors lib/tests/fixture-capabilities.test.mjs
+// pins upstream.
+describe('capability annotation recognition + delegation (Fixture: / Provides: / Requires:)', () => {
+  it('isCapabilityAnnotationLine recognizes all three forms and rejects plain text', () => {
+    expect(isCapabilityAnnotationLine('Fixture: FX_ColumnAxis')).toBe(true)
+    expect(isCapabilityAnnotationLine('Provides fixture capabilities: column-axis')).toBe(true)
+    expect(isCapabilityAnnotationLine('Requires fixture capabilities: column-axis')).toBe(true)
+    expect(isCapabilityAnnotationLine('Open the sort dialog')).toBe(false)
+  })
+
+  it('parseFixtureLine delegates to lib/fixture-capabilities.mjs (tolerates bullet + pipe decoration)', () => {
+    expect(parseFixtureLine('- Fixture: FX_ColumnAxis')).toEqual({ name: 'FX_ColumnAxis' })
+    expect(parseFixtureLine('Not a fixture line')).toBeNull()
+  })
+
+  it('parseProvidesLine delegates flag + numeric axis-cardinality token parsing', () => {
+    expect(parseProvidesLine('Provides fixture capabilities: column-axis; axis-cardinality=2')).toEqual({
+      capabilities: [{ token: 'column-axis' }, { token: 'axis-cardinality', value: 2 }],
+    })
+  })
+
+  it('parseRequiresLine delegates bare-flag and ">=" floor token parsing', () => {
+    expect(parseRequiresLine('Requires fixture capabilities: column-axis; axis-cardinality>=2')).toEqual({
+      requirements: [
+        { token: 'column-axis', op: '=' },
+        { token: 'axis-cardinality', op: '>=', value: 2 },
+      ],
+    })
   })
 })

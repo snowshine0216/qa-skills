@@ -18,6 +18,21 @@ export const APPLIES_TO_RE = /^Applies to:\s*/
 export const ITERATES_RE = /^Iterates:\s*/
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
 
+// Task 2 (upstream fixture capability grammar, B1/B2): `Fixture:` /
+// `Provides fixture capabilities:` / `Requires fixture capabilities:` are a
+// THIRD declaration-line family, alongside Applies-to/Iterates above — same
+// "metadata, never a step" contract. The actual token grammar lives in
+// `lib/fixture-capabilities.mjs` (shared with qa-plan-orchestrator); this
+// module only re-exports it so parseQaPlan.mjs recognizes and routes the
+// three forms without reimplementing their parsing — a single grammar, never
+// two copies that could drift.
+export {
+  isCapabilityAnnotationLine,
+  parseFixtureLine,
+  parseProvidesLine,
+  parseRequiresLine,
+} from '../../../../../lib/fixture-capabilities.mjs'
+
 // Pure: parse "Library-Report/authoring; X/consumption" into [{surface, mode}].
 // The surface is an opaque blob — split only on the single "/", never the "-".
 export function parseMatrixLine(text) {
