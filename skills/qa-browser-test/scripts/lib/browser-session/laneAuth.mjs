@@ -70,11 +70,13 @@ function readLaneAccounts(env, laneNumbers) {
 // account" — that must hold even if the auth server itself trims whitespace or
 // case-folds login IDs. Comparing raw strings would let ' alice ' vs 'alice', or
 // 'Alice' vs 'alice', slip through as "distinct" when they resolve to the same
-// underlying account, landing two lanes on one session. The conservative direction is
-// always MORE serial fallback, never wrongly-parallel, so duplicates are detected on
-// the normalized key. The reported `user` is the normalized form (the shared account
-// identity being flagged); original (untrimmed, case-preserved) strings are what
-// `resolveLaneAccounts` returns in `lanes[].user` for the parallel-mode output.
+// underlying account, landing two lanes on one session. Normalization covers ASCII
+// whitespace/case variance (trim + toLowerCase) — the common MSTR username shape; it does
+// NOT strip invisible Unicode (e.g. U+200B) or apply locale-aware case-folding (e.g. Turkish
+// İ), so the "never wrongly-parallel" guarantee holds for ASCII variance, not absolutely.
+// The reported `user` is the normalized form (the shared account identity being flagged);
+// original (untrimmed, case-preserved) strings are what `resolveLaneAccounts` returns in
+// `lanes[].user` for the parallel-mode output.
 function findDuplicateUsers(laneAccounts) {
   const lanesByNormalizedUser = new Map()
   for (const { lane, user } of laneAccounts) {
