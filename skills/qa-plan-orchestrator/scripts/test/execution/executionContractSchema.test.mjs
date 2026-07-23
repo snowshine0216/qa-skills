@@ -137,4 +137,33 @@ describe('validateExecutionContract', () => {
     expect(failuresOf((c) => { c.campaigns[0].depends_on = ['campaign_ffffffff']; return c })).toMatch(/does not resolve to a campaign/)
     expect(failuresOf((c) => ({ ...c, campaigns: [c.campaigns[0], structuredClone(c.campaigns[0])] }))).toMatch(/duplicates campaign id/)
   })
+
+  // --- Fix round 1 / Finding 1(b): fixture_binding discriminator -------------
+  it('rejects a P0/P1 campaign with an unbound fixture, accepts none_required, rejects an unknown value', () => {
+    expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'unbound'; return c }))
+      .toMatch(/fixture_binding is "unbound" on a P0\/P1 campaign/)
+    expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'none_required'; return c })).toBe('')
+    expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'bogus'; return c }))
+      .toMatch(/fixture_binding must be one of bound\/none_required\/unbound/)
+  })
+
+  // --- Fix round 1 / Finding 3: zero-campaign contract is schema-valid -------
+  it('rejects a contract with zero campaigns as likely parse drift', () => {
+    expect(failuresOf((c) => ({ ...c, campaigns: [] }))).toMatch(/campaigns\[\] is empty.*parse drift/i)
+  })
+
+  // --- Fix round 1 / Minor: schema fail-closed consistency -------------------
+  it('rejects non-array campaigns/knowledge_feedback/checks[].values instead of silently coercing to empty', () => {
+    expect(failuresOf((c) => ({ ...c, campaigns: 'nope' }))).toMatch(/campaigns must be an array/)
+    expect(failuresOf((c) => ({ ...c, knowledge_feedback: 'nope' }))).toMatch(/knowledge_feedback must be an array/)
+    expect(failuresOf((c) => { c.campaigns[0].checks[0].values = 'nope'; return c })).toMatch(/values must be an array/)
+  })
+
+  it('validates id_migrations row shape when present', () => {
+    expect(failuresOf((c) => ({ ...c, id_migrations: [{ from_id: '', to_id: 'campaign_deadbeef', kind: 'campaign', reason: 'r' }] })))
+      .toMatch(/id_migrations\[0\]: from_id is required/)
+    expect(failuresOf((c) => ({ ...c, id_migrations: [{ from_id: 'campaign_aaaaaaaa', to_id: 'campaign_deadbeef', kind: 'nonsense', reason: 'r' }] })))
+      .toMatch(/id_migrations\[0\]: kind must be one of campaign\/check/)
+    expect(failuresOf((c) => ({ ...c, id_migrations: 'nope' }))).toMatch(/id_migrations must be an array/)
+  })
 })

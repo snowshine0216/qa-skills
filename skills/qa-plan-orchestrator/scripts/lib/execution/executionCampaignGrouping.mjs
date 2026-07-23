@@ -67,33 +67,65 @@ export function deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScena
   }
 }
 
-const successorOf = (meta, metas) => metas.find((candidate) => candidate.dependsOn === meta.title)
+// Deterministic successor list: every meta whose dependsOn resolves to
+// `meta.title`, sorted by title so which one continues the primary chain
+// never depends on input array order (a real fix, not just a fallback: two
+// scenarios depending on the same target used to pick whichever happened to
+// come first in the input array).
+const successorsOf = (meta, metas) => metas
+  .filter((candidate) => candidate.dependsOn === meta.title)
+  .sort((a, b) => a.title.localeCompare(b.title))
 
-// Pure: follow successor edges from a chain head (visited set guards cycles).
-function chainFrom(head, metas) {
+// Pure: grow one linear chain from `head`. Every fan-out successor beyond the
+// deterministically-chosen primary (`extra`) is queued as its OWN unit,
+// anchored to the branch point's title (`dependsOnTitle`) — never dropped
+// into a depends_on-less single. `visited` and `queue` are shared across the
+// whole traversal (see partitionJourneys) so every meta is claimed exactly once.
+function growChain(head, metas, visited, queue) {
   const chain = [head]
-  const visited = new Set([head.title])
-  for (let next = successorOf(chain[chain.length - 1], metas); next && !visited.has(next.title);
-    next = successorOf(chain[chain.length - 1], metas)) {
-    chain.push(next)
-    visited.add(next.title)
+  visited.add(head.title)
+  let current = head
+  for (;;) {
+    const successors = successorsOf(current, metas).filter((m) => !visited.has(m.title))
+    if (successors.length === 0) break
+    const [primary, ...extra] = successors
+    for (const branch of extra) queue.push({ head: branch, dependsOnTitle: current.title })
+    chain.push(primary)
+    visited.add(primary.title)
+    current = primary
   }
   return chain
 }
 
-// Pure: split metas into cross-scenario journeys (depends_on chains, length >= 2,
-// each grown only from its own head) and standalone singles. Metas trapped in a
-// dependency cycle (no head) fall back to singles rather than vanishing.
+// Pure: partition metas into dependency-ordered UNITS (`{ chain, dependsOnTitle }`,
+// chain.length >= 1 — a real multi-leg journey, or a lone fan-out dependent
+// anchored to its predecessor's title) and independent SINGLES (no depends_on
+// edge at all, eligible for state-compatible batching). Every meta has AT MOST
+// one predecessor (depends_on is single-valued), so a node is reachable from
+// exactly one place in the graph — the queue-based traversal below visits each
+// meta exactly once regardless of input order or which head is processed
+// first, making the whole partition deterministic under reordering. Metas
+// trapped in a dependency cycle (no head reaches them) fall back to
+// independent singles rather than vanishing.
 export function partitionJourneys(metas) {
   const byTitle = new Set(metas.map((m) => m.title))
-  const heads = metas.filter((m) => !m.dependsOn || !byTitle.has(m.dependsOn))
-  const chains = heads.map((head) => chainFrom(head, metas))
-  const covered = new Set(chains.flat().map((m) => m.title))
+  const heads = [...metas]
+    .filter((m) => !m.dependsOn || !byTitle.has(m.dependsOn))
+    .sort((a, b) => a.title.localeCompare(b.title))
+  const visited = new Set()
+  const queue = heads.map((head) => ({ head, dependsOnTitle: null }))
+  const units = []
+  while (queue.length > 0) {
+    const { head, dependsOnTitle } = queue.shift()
+    if (visited.has(head.title)) continue
+    units.push({ chain: growChain(head, metas, visited, queue), dependsOnTitle })
+  }
+  const orphans = metas.filter((m) => !visited.has(m.title))
   return {
-    journeys: chains.filter((chain) => chain.length > 1),
+    orderedUnits: units.filter((u) => u.chain.length > 1 || u.dependsOnTitle),
     singles: [
-      ...chains.filter((chain) => chain.length === 1).map((chain) => chain[0]),
-      ...metas.filter((m) => !covered.has(m.title)),
+      ...units.filter((u) => u.chain.length === 1 && !u.dependsOnTitle).map((u) => u.chain[0]),
+      ...orphans,
     ],
   }
 }

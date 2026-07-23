@@ -50,6 +50,17 @@ function buildChecks(metas) {
   })
 }
 
+// Fail-closed discriminator between "no fixture required" and "not yet
+// bound": a fixture name always wins; absent that, `fixturesRequired === false`
+// (the plan genuinely declares no fixtures, e.g. Form B) is the ONLY signal
+// that legitimizes `none_required` — an undetermined or true signal with no
+// resolved fixture name means the fixture is still `unbound` (the schema
+// fail-closes a P0/P1 campaign carrying that state).
+function fixtureBindingFor(fixture, fixturesRequired) {
+  if (fixture) return 'bound'
+  return fixturesRequired === false ? 'none_required' : 'unbound'
+}
+
 // One campaign from one state-compatible group (or one journey leg).
 function buildCampaign(metas, ctx, journeyPriority = null) {
   const titles = metas.map((m) => m.title)
@@ -65,6 +76,7 @@ function buildCampaign(metas, ctx, journeyPriority = null) {
     priority,
     risk_refs: uniqSorted(metas.flatMap((m) => m.riskRefs)),
     fixture,
+    fixture_binding: fixtureBindingFor(fixture, ctx.fixturesRequired),
     setup_ref: setupRef,
     route,
     status: GATED_ROUTES.includes(route) ? 'manual_required' : 'pending',
@@ -83,14 +95,31 @@ function buildCampaign(metas, ctx, journeyPriority = null) {
   }
 }
 
-// A journey chain becomes ORDERED multi-leg campaigns sharing the chain's
-// priority — leg N depends on leg N-1's campaign; masters are per-leg, never
-// substituted across surfaces.
-function journeyUnit(legs, ctx) {
-  const priority = highestPriority(legs.map((m) => m.priority))
-  const built = legs.map((leg) => buildCampaign([leg], ctx, priority))
+// An ordered unit (a real multi-leg journey, or a lone fan-out dependent
+// anchored to an external predecessor) becomes ORDERED per-leg campaigns
+// sharing the chain's priority — leg N depends on leg N-1; masters are
+// per-leg, never substituted across surfaces. `dependsOnTitle` (when set) is
+// resolved to a real campaign id in a later pass (resolveExternalDependencies),
+// since a fan-out dependent's predecessor may be a leg some OTHER unit owns.
+function buildOrderedUnit(unit, ctx) {
+  const priority = highestPriority(unit.chain.map((m) => m.priority))
+  const built = unit.chain.map((leg) => buildCampaign([leg], ctx, priority))
   const linked = built.map((campaign, i) => (i === 0 ? campaign : { ...campaign, depends_on: [built[i - 1].id] }))
-  return { rank: PRIORITY_RANK[priority], headId: linked[0].id, campaigns: linked }
+  return { rank: PRIORITY_RANK[priority], dependsOnTitle: unit.dependsOnTitle, campaigns: linked }
+}
+
+// Pure: patch leg-0's depends_on for units anchored to an external fan-out
+// predecessor. Every leg campaign carries scenario_titles === [that leg's
+// title] (buildCampaign always gets a single-meta array here), so titles
+// resolve to campaign ids 1:1 across every built unit.
+function resolveExternalDependencies(orderedUnits) {
+  const idByTitle = new Map(orderedUnits.flatMap((u) => u.campaigns.map((c) => [c.scenario_titles[0], c.id])))
+  return orderedUnits.map((u) => {
+    const predecessorId = u.dependsOnTitle ? idByTitle.get(u.dependsOnTitle) : null
+    if (!predecessorId) return u
+    const [head, ...rest] = u.campaigns
+    return { ...u, campaigns: [{ ...head, depends_on: [predecessorId] }, ...rest] }
+  })
 }
 
 const singleUnit = (group, ctx) => {
@@ -126,12 +155,13 @@ function indexFixturesByScenario(fixtures) {
 export function buildExecutionContract({
   featureId, planSha256 = null, scenarios = [], riskVectors = [], idMigrations = [],
   deferredCoverage = [], evidenceNamedCoordinates = [], fixtures = [], manualGates = {},
-  selection = {}, previous = null,
+  selection = {}, previous = null, fixturesRequired = false,
 } = {}) {
   const riskById = indexRisksById(riskVectors)
   const changedSurfaces = uniqSorted([...riskById.values()].filter((r) => (r.change_ids ?? []).length > 0).flatMap((r) => r.coordinates))
   const ctx = {
     featureId,
+    fixturesRequired,
     selectionEvidence: {
       evidenceNamed: evidenceNamedCoordinates,
       changedSurfaces,
@@ -142,9 +172,10 @@ export function buildExecutionContract({
   const migrate = new Map((Array.isArray(idMigrations) ? idMigrations : []).map((m) => [trimmed(m.from_id), trimmed(m.to_id)]))
   const fixtureByScenario = indexFixturesByScenario(fixtures)
   const metas = scenarios.map((scenario) => deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario }))
-  const { journeys, singles } = partitionJourneys(metas)
+  const { orderedUnits, singles } = partitionJourneys(metas)
   const units = [
-    ...journeys.map((legs) => journeyUnit(legs, ctx)),
+    ...resolveExternalDependencies(orderedUnits.map((unit) => buildOrderedUnit(unit, ctx)))
+      .map((u) => ({ rank: u.rank, headId: u.campaigns[0].id, campaigns: u.campaigns })),
     ...groupStateCompatible(singles).map((group) => singleUnit(group, ctx)),
   ]
   const campaigns = orderAndStamp(units)

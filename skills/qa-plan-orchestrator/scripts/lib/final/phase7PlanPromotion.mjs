@@ -70,12 +70,17 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
 // Task 6: every promotion-refusal rule (GitHub-evidence block, frozen-inventory
 // value-equivalence gate, schema validation of the built contract) runs BEFORE
 // the archive/write, so a refused promotion leaves the run dir untouched.
-// Legacy runs (no risk_vectors[]) skip the sidecar entirely.
-export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview }) {
+// Legacy runs (no risk_vectors[]) skip the sidecar entirely. Finding 1(a): the
+// fixture manifest the contract builder needs is resolved against `sourcePath`
+// (the pre-promotion draft, already on disk) HERE, before any write, so the
+// primary first-run path binds real fixtures instead of shipping fixture:null
+// (objects_to_create.json didn't exist yet). `classifyFn` is test injection
+// only — production always uses the real qa-dep-classifier dispatch.
+export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview, classifyFn }) {
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
   const finalContent = await assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath })
-  const executionContract = await prepareExecutionContract({ featureId, runDir, planText: finalContent })
+  const executionContract = await prepareExecutionContract({ featureId, runDir, planText: finalContent, sourcePath, classifyFn })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {

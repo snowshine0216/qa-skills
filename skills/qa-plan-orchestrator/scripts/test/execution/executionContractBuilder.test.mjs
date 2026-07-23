@@ -358,3 +358,75 @@ describe('buildExecutionContract — deferred coverage and feedback probes', () 
     expect(reordered.knowledge_feedback).toEqual(contract.knowledge_feedback)
   })
 })
+
+// --- Fix round 1 / Finding 2: fan-out depends_on -----------------------------
+// Two scenarios depending on the SAME target used to admit only the first one
+// found in input order into a chain; the second silently lost its ordering
+// (depends_on: []). Every non-chained dependent must now get its own campaign
+// carrying depends_on -> the shared predecessor's campaign id, and the whole
+// partition must be deterministic under scenario reorder.
+describe('buildExecutionContract — fan-out dependents', () => {
+  const legA = scenario({ risk_refs: [sortRiskId], matrix: [{ surface: 'Developer-Report', mode: 'authoring' }], route: 'workstation_native_editor' })
+  const dependentB1 = scenario({
+    id: 'scenario-02',
+    title: 'Saved sort persists into Library consumption',
+    depends_on: 'Toggle hierarchical sort and apply',
+    risk_refs: [sortRiskId],
+    matrix: [{ surface: 'Library-Report', mode: 'consumption' }],
+    steps: [{ action: 'Open the report in Library', expected: 'Saved sort order persists' }],
+  })
+  const dependentB2 = scenario({
+    id: 'scenario-03',
+    title: 'Saved sort persists into Dashboard consumption',
+    depends_on: 'Toggle hierarchical sort and apply',
+    risk_refs: [sortRiskId],
+    matrix: [{ surface: 'Library-Dashboard', mode: 'consumption' }],
+    steps: [{ action: 'Open the dashboard in Library', expected: 'Saved sort order still persists' }],
+  })
+
+  it('gives every non-chained dependent its own campaign, each carrying depends_on to the shared predecessor', () => {
+    const contract = buildExecutionContract(baseInputs({ scenarios: [legA, dependentB1, dependentB2], evidenceNamedCoordinates: [] }))
+    expect(contract.campaigns).toHaveLength(3)
+    const head = contract.campaigns.find((c) => c.scenario_titles[0] === 'Toggle hierarchical sort and apply')
+    const dep1 = contract.campaigns.find((c) => c.scenario_titles[0] === dependentB1.title)
+    const dep2 = contract.campaigns.find((c) => c.scenario_titles[0] === dependentB2.title)
+    expect(head).toBeTruthy()
+    expect(dep1.depends_on).toEqual([head.id])
+    expect(dep2.depends_on).toEqual([head.id])
+    expect(dep1.must_run_in_order).toBe(true)
+    expect(dep2.must_run_in_order).toBe(true)
+  })
+
+  it('produces a byte-identical contract regardless of scenario input order (reorder determinism)', () => {
+    const forward = buildExecutionContract(baseInputs({ scenarios: [legA, dependentB1, dependentB2], evidenceNamedCoordinates: [] }))
+    const reversed = buildExecutionContract(baseInputs({ scenarios: [dependentB2, dependentB1, legA], evidenceNamedCoordinates: [] }))
+    expect(reversed).toEqual(forward)
+  })
+})
+
+// --- Fix round 1 / Finding 1(b): fixture_binding discriminator ---------------
+describe('buildExecutionContract — fixture_binding discriminator', () => {
+  const fixtureRow = { name: 'RPT_ADV_SORT', kind: 'strategy_object', scenarios: ['Toggle hierarchical sort and apply'] }
+
+  it('marks a campaign bound when a fixture resolves to its scenario', () => {
+    const contract = buildExecutionContract(baseInputs({ fixtures: [fixtureRow], fixturesRequired: true }))
+    expect(contract.campaigns[0].fixture).toBe('RPT_ADV_SORT')
+    expect(contract.campaigns[0].fixture_binding).toBe('bound')
+  })
+
+  it('marks none_required when the plan genuinely needs no fixtures', () => {
+    const contract = buildExecutionContract(baseInputs({ fixtures: [], fixturesRequired: false }))
+    expect(contract.campaigns[0].fixture).toBeNull()
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+  })
+
+  it('marks unbound (fail-closed) when fixtures are declared plan-wide but this scenario has no resolved match', () => {
+    const contract = buildExecutionContract(baseInputs({ fixtures: [], fixturesRequired: true }))
+    expect(contract.campaigns[0].fixture_binding).toBe('unbound')
+  })
+
+  it('defaults to none_required when fixturesRequired is omitted (pure-builder callers unrelated to fixtures)', () => {
+    const contract = buildExecutionContract(baseInputs())
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+  })
+})

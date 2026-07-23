@@ -25,6 +25,7 @@ import { isFinalizationBlockedByGithubEvidence } from '../risk/evidenceStateCont
 import { loadCoverageSpine } from '../spine/coverageLedgerMapping.mjs'
 import { buildFrozenEvidenceResolver, evaluateSpineFixtureGate } from '../postValidate/fixtureFeasibilityGate.mjs'
 import { normalizeObjectsManifest } from './fixtureFeasibilityContract.mjs'
+import { emitObjectsManifest } from '../objectsManifestEmitter.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
@@ -87,11 +88,36 @@ async function assertEquivalenceResolved(runDir, featureId) {
   }
 }
 
+// Reasons emitObjectsManifest returns when the PLAN ITSELF (not a classifier
+// failure) says no fixtures are needed — the only signal that legitimizes a
+// campaign's fixture_binding: 'none_required' rather than 'unbound'.
+const NO_FIXTURES_NEEDED_RE = /no (additional )?fixtures required|no Pre-Requisites section/i
+
+// Finding 1(a): resolve the SAME fixture manifest writeFinalizationCompanions
+// eventually writes, but BUILD it here — in memory, before the plan/sidecar
+// are written — so the contract builder sees real fixture bindings on the
+// primary first-run path instead of a not-yet-emitted objects_to_create.json.
+// Reuses emitObjectsManifest's own idempotency (existsSync-guarded): a resumed
+// run (or a companion emission later in the same run) never re-dispatches.
+// Returns fixturesRequired as a tri-state: true (Form A, fixtures declared),
+// false (plan genuinely needs none — the ONLY state that licenses
+// none_required), or null (ambiguous — a classifier failure — which fails
+// closed to 'unbound' for any campaign lacking a resolved fixture name).
+async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn }) {
+  const objectsPath = join(runDir, 'objects_to_create.json')
+  if (!sourcePath) return { manifest: await readJson(objectsPath, null), fixturesRequired: null }
+  const result = await emitObjectsManifest({ planPath: sourcePath, outputPath: objectsPath, featureId, classifyFn })
+  const fixturesRequired = result.written ? true : (NO_FIXTURES_NEEDED_RE.test(result.reason ?? '') ? false : null)
+  return { manifest: await readJson(objectsPath, null), fixturesRequired }
+}
+
 // Build + validate the contract from the EXACT final-plan bytes about to be
 // written. Returns null when the run is legacy-inert (no risk_vectors[]);
 // throws on any refusal rule. Nothing is written here — the caller writes the
-// plan first, then persists via writeExecutionContractSidecar.
-export async function prepareExecutionContract({ featureId, runDir, planText }) {
+// plan first, then persists via writeExecutionContractSidecar. `sourcePath`
+// (the pre-promotion draft, already on disk) and `classifyFn` (test injection)
+// drive the fixture-manifest resolution below — see resolveObjectsManifest.
+export async function prepareExecutionContract({ featureId, runDir, planText, sourcePath, classifyFn }) {
   const ledgerJson = await readJson(join(runDir, 'context', `coverage_ledger_${featureId}.json`), null)
   const parsed = parseRiskLedgerJson(ledgerJson || {})
   const previous = await readExistingSidecar(join(runDir, EXECUTION_CONTRACT_FILENAME), parsed.riskVectors !== null)
@@ -100,7 +126,8 @@ export async function prepareExecutionContract({ featureId, runDir, planText }) 
   await assertGithubEvidenceUsable(runDir, featureId)
   await assertEquivalenceResolved(runDir, featureId)
 
-  const manifest = normalizeObjectsManifest(await readJson(join(runDir, 'objects_to_create.json'), null))
+  const { manifest: rawManifest, fixturesRequired } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
+  const manifest = normalizeObjectsManifest(rawManifest)
   const manualGates = await readJson(join(runDir, 'context', `execution_gate_assignments_${featureId}.json`), {})
   const contract = buildExecutionContract({
     featureId,
@@ -111,6 +138,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText }) 
     deferredCoverage: parseDeferredCoverage(ledgerJson),
     evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,
     fixtures: manifest?.strategy_objects ?? [],
+    fixturesRequired,
     manualGates: manualGates ?? {},
     previous,
   })

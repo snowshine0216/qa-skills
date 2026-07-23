@@ -16,6 +16,8 @@ export const CANARY_KINDS = Object.freeze(['mandatory', 'budget', 'diagnostic'])
 export const CANARY_UNLOCKS = Object.freeze(['master_pass', 'always'])
 export const RESET_KINDS = Object.freeze(['none', 'restore_fixture', 'recreate_fixture', 'fresh_session', 'manual'])
 export const GATED_ROUTES = Object.freeze(['manual', 'workstation_native_editor', 'mobile'])
+export const FIXTURE_BINDINGS = Object.freeze(['bound', 'none_required', 'unbound'])
+export const ID_MIGRATION_KINDS = Object.freeze(['campaign', 'check'])
 export const PROBE_EVIDENCE_ALLOWLIST = Object.freeze(['surface', 'route', 'result_status', 'relative_result_ref', 'environment_alias', 'environment_hash', 'build', 'observed_at'])
 export const PROBE_TARGETS = Object.freeze(['strategy-object-inventory', 'strategy-knowledge'])
 export const DEFERRED_REQUIRED_FIELDS = Object.freeze(['risk_id', 'estimated_cost', 'reason', 'approval_role', 'approved_by'])
@@ -49,7 +51,11 @@ function checkFailures(check, label, fail) {
   if (!nonEmpty(check?.oracle)) fail(`${label}: oracle is empty — every check needs an observable oracle`)
   if (!nonEmpty(check?.action_kind)) fail(`${label}: action_kind is required`)
   if (!nonEmpty(check?.oracle_kind)) fail(`${label}: oracle_kind is required`)
-  for (const [i, v] of (Array.isArray(check?.values) ? check.values : []).entries()) {
+  if (!Array.isArray(check?.values)) {
+    fail(`${label}: values must be an array`)
+    return
+  }
+  for (const [i, v] of check.values.entries()) {
     if (!nonEmpty(v?.dimension) || !nonEmpty(v?.executed) || !Array.isArray(v?.claims)) {
       fail(`${label}: values[${i}] must carry {dimension, executed, claims[]} — the FIRST Iterates value is executed, the rest are claims`)
     }
@@ -99,6 +105,11 @@ function campaignFailures(campaign, index, campaignIds, fail) {
   if (!RISK_PRIORITIES.includes(campaign?.priority)) fail(`${label}: priority must be one of ${RISK_PRIORITIES.join('/')}`)
   if (!EXECUTION_ROUTES.includes(campaign?.route)) fail(`${label}: route "${campaign?.route}" is not one of ${EXECUTION_ROUTES.join('/')} — a P0/P1 campaign without a feasible route cannot be promoted`)
   if (!CAMPAIGN_STATUSES.includes(campaign?.status)) fail(`${label}: status "${campaign?.status}" is not one of ${CAMPAIGN_STATUSES.join('/')}`)
+  if (!FIXTURE_BINDINGS.includes(campaign?.fixture_binding)) {
+    fail(`${label}: fixture_binding must be one of ${FIXTURE_BINDINGS.join('/')}`)
+  } else if (isP01(campaign.priority) && campaign.fixture_binding === 'unbound') {
+    fail(`${label}: fixture_binding is "unbound" on a P0/P1 campaign — the fixture must be bound to a real name or declared none_required before promotion (parse-drift/not-yet-classified fixtures fail closed)`)
+  }
   stateContractFailures(campaign, label, fail)
   masterAndCanaryFailures(campaign, label, fail)
   for (const dep of Array.isArray(campaign?.depends_on) ? campaign.depends_on : []) {
@@ -109,8 +120,11 @@ function campaignFailures(campaign, index, campaignIds, fail) {
   checks.forEach((check, i) => checkFailures(check, `${label} checks[${i}]`, fail))
 }
 
-function manualGateFailures(contract, fail) {
-  const byId = new Map((contract.campaigns ?? []).map((c) => [c?.id, c]))
+// `campaigns` is the ALREADY schema-resolved array (see arrayOrFail below) —
+// never re-reads contract.campaigns raw, so a non-array value can't crash
+// this pass after already being reported as its own failure.
+function manualGateFailures(contract, campaigns, fail) {
+  const byId = new Map(campaigns.map((c) => [c?.id, c]))
   for (const [i, gate] of (Array.isArray(contract.manual_gates) ? contract.manual_gates : []).entries()) {
     const campaign = byId.get(gate?.campaign_id)
     if (!campaign) fail(`manual_gates[${i}]: campaign_id "${gate?.campaign_id}" does not resolve`)
@@ -120,9 +134,29 @@ function manualGateFailures(contract, fail) {
     }
   }
   const gated = new Set((contract.manual_gates ?? []).map((g) => g?.campaign_id))
-  for (const campaign of (contract.campaigns ?? []).filter((c) => GATED_ROUTES.includes(c?.route) && !gated.has(c?.id))) {
+  for (const campaign of campaigns.filter((c) => GATED_ROUTES.includes(c?.route) && !gated.has(c?.id))) {
     fail(`${campaign.display_id ?? campaign.id}: route "${campaign.route}" requires an explicit manual_gates[] entry`)
   }
+}
+
+// Fail-closed array read: absent is empty (no complaint — callers decide
+// whether empty itself is a failure); present-but-not-an-array is a distinct,
+// explicit failure rather than a silent coercion to [].
+function arrayOrFail(value, label, fail) {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) { fail(`${label} must be an array`); return [] }
+  return value
+}
+
+function idMigrationFailures(contract, fail) {
+  const rows = arrayOrFail(contract.id_migrations, 'id_migrations', fail)
+  rows.forEach((row, i) => {
+    const label = `id_migrations[${i}]`
+    if (!nonEmpty(row?.from_id)) fail(`${label}: from_id is required`)
+    if (!nonEmpty(row?.to_id)) fail(`${label}: to_id is required`)
+    if (!ID_MIGRATION_KINDS.includes(row?.kind)) fail(`${label}: kind must be one of ${ID_MIGRATION_KINDS.join('/')}`)
+    if (!nonEmpty(row?.reason)) fail(`${label}: reason is required`)
+  })
 }
 
 function envelopeFailures(contract, fail) {
@@ -148,8 +182,11 @@ export function validateExecutionContract(contract) {
   const failures = []
   const fail = (message) => failures.push(message)
   envelopeFailures(contract, fail)
-  ;(Array.isArray(contract.knowledge_feedback) ? contract.knowledge_feedback : []).forEach((probe, i) => probeFailures(probe, i, fail))
-  const campaigns = Array.isArray(contract.campaigns) ? contract.campaigns : []
+  arrayOrFail(contract.knowledge_feedback, 'knowledge_feedback', fail).forEach((probe, i) => probeFailures(probe, i, fail))
+  const campaigns = arrayOrFail(contract.campaigns, 'campaigns', fail)
+  if (campaigns.length === 0) {
+    fail('campaigns[] is empty — zero parsed scenarios/campaigns is likely parse drift (a plan that failed to parse), not a legitimate empty result; refusing to promote')
+  }
   const campaignIds = new Set(campaigns.map((c) => c?.id))
   const seen = new Set()
   campaigns.forEach((campaign, index) => {
@@ -157,6 +194,7 @@ export function validateExecutionContract(contract) {
     seen.add(campaign?.id)
     campaignFailures(campaign, index, campaignIds, fail)
   })
-  manualGateFailures(contract, fail)
+  manualGateFailures(contract, campaigns, fail)
+  idMigrationFailures(contract, fail)
   return { ok: failures.length === 0, failures }
 }
