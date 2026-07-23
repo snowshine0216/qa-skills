@@ -2224,10 +2224,29 @@ async function runExecution(state, opts) {
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
-    const rebuiltScenarios = reconciled.map(s => {
+    // Regression fix (executed re-review of 941dd735+b5c9cff5): this literal used to omit
+    // `status_reason` entirely, so a scheduling-blocked unit (DEPENDENCY_UNMET/SETUP_BLOCKED
+    // — see isSchedulingBlocked/SCHEDULING_BLOCK_CODES above) with no result.json silently
+    // lost its structured reason on every resume that reaches this branch (any v2 run,
+    // sharded or monolith). Once dropped, isSchedulingBlocked no longer recognized the
+    // unit, statusForScheduling reported the literal terminal 'blocked', and a later resume
+    // could never re-select it — the reopened round re-completed the stage dispatching
+    // nothing, and persistBlockedReasons never got a chance to re-add the lost reason
+    // (nothing re-evaluates a unit selectEligibleUnits never even sees as a candidate).
+    //
+    // Carried forward the same conditional way steps_pass/lessons_captured/screenshots
+    // already are — only for a unit this rebuild still finds terminal (`isTerminal`) whose
+    // PRIOR round's entry was itself scheduling-blocked (`isSchedulingBlocked(existing)`).
+    // Guarded by `!hasOwnResult` (a real result.json on disk for this unit) so a unit that
+    // actually dispatched and produced a result never carries a stale reason forward — its
+    // status_reason (if any) re-derives from the result each round via the consume-loop's
+    // own `updateScenarioStatus` call further down, unchanged.
+    const rebuiltScenarios = await Promise.all(reconciled.map(async s => {
       const mappedStatus = s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status
       const existing = taskById.get(s.id)
       const isTerminal = existing && mappedStatus !== 'pending'
+      const hasOwnResult = await fileExists(unitResultPath(scenarioContainerDir(opts.runDir, s.id)))
+      const carriesSchedulingBlockReason = isTerminal && !hasOwnResult && isSchedulingBlocked(existing)
       return {
         id: s.id,
         title: s.title,
@@ -2237,8 +2256,9 @@ async function runExecution(state, opts) {
         steps_pass: isTerminal ? (existing.steps_pass ?? 0) : 0,
         lessons_captured: isTerminal ? (existing.lessons_captured ?? 0) : 0,
         screenshots: isTerminal ? (existing.screenshots ?? []) : [],
+        ...(carriesSchedulingBlockReason ? { status_reason: existing.status_reason } : {}),
       }
-    })
+    }))
 
     // Fix A1 (Task 2): v1 (coverageManifest === null) stays byte-identical —
     // `updatedTask.scenarios` is exactly `rebuiltScenarios`, same as before this fix.

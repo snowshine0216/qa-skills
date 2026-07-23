@@ -345,6 +345,79 @@ describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', (
       detail: { unitId: V2_CONSUMER, check_id: 'setup-chk-1', status: 'fail' },
     })
   })
+
+  // ── Regression (executed re-review of 941dd735+b5c9cff5): the `hasProgress` branch's
+  // `rebuiltScenarios` literal never carried `status_reason` forward, so a scheduling-
+  // blocked unit (no result.json — nothing else re-derives the reason) lost its
+  // DEPENDENCY_UNMET/SETUP_BLOCKED reason on every resume that goes through this branch
+  // (any v2 run, sharded or monolith). Once dropped, `isSchedulingBlocked` no longer
+  // recognized the unit, `statusForScheduling` reported the literal (terminal) 'blocked',
+  // and the reopened round re-completed the stage dispatching nothing at all — a v2 run
+  // could never redispatch a scheduling-blocked unit past round 1.
+  it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', async () => {
+    await setupV2Sharded(runDir, 'V2-DEP-UNMET-RESUME')
+    const first = runExecutionStage(runDir)
+    expect(first.status).toBe(0)
+    expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+    const blockedTask = readTask(runDir)
+    expect(blockedTask.scenarios.find((s) => s.id === V2_CONSUMER).status_reason?.code).toBe('DEPENDENCY_UNMET')
+    expect(blockedTask.stages.execution.status).toBe('completed')
+
+    // Flip ONLY the producer's status out of band — same technique as the v1 resume test
+    // above. The execution stage is left EXACTLY as round 1 completed it ('completed');
+    // the completed-guard's hasReopenableBlockedUnit is the thing that must reopen it.
+    const resumedTask = {
+      ...blockedTask,
+      scenarios: blockedTask.scenarios.map((s) => (
+        s.id === V2_PRODUCER ? { ...s, status: 'pass', steps_pass: 1 } : s
+      )),
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(resumedTask))
+
+    const second = runExecutionStage(runDir)
+    expect(second.status).toBe(0)
+    // THE bug: before the fix, the hasProgress rebuild drops status_reason, the consumer
+    // reads back as plain terminal 'blocked', and nothing ever dispatches.
+    expect(second.stdout).toMatch(/SPAWN_MANIFEST/)
+    const manifest = manifestFromStdout(second.stdout)
+    expect(dispatchedScenarioId(manifest)).toBe(V2_CONSUMER)
+
+    const dispatchedTask = readTask(runDir)
+    expect(dispatchedTask.stages.execution.status).toBe('in_progress')
+    const consumer = dispatchedTask.scenarios.find((s) => s.id === V2_CONSUMER)
+    expect(consumer.status).toBe('pending')
+    expect(consumer.status_reason).toBeUndefined()
+  })
+
+  it('three-round idempotence: a still-unmet dependency survives the hasProgress rebuild without dropping the reason or accumulating drift', async () => {
+    await setupV2Sharded(runDir, 'V2-DEP-UNMET-3ROUND')
+    const first = runExecutionStage(runDir)
+    expect(first.status).toBe(0)
+    const round1Task = readTask(runDir)
+    expect(round1Task.stages.execution.status).toBe('completed')
+    const round1Consumer = round1Task.scenarios.find((s) => s.id === V2_CONSUMER)
+    expect(round1Consumer.status_reason?.code).toBe('DEPENDENCY_UNMET')
+
+    // Round 2: producer STILL 'fail' — no task.json edit at all. The reason must survive
+    // the hasProgress rebuild (not be silently dropped), and the stage must re-complete
+    // without dispatching anything.
+    const second = runExecutionStage(runDir)
+    expect(second.status).toBe(0)
+    expect(second.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+    const round2Task = readTask(runDir)
+    expect(round2Task.stages.execution.status).toBe('completed')
+    const round2Consumer = round2Task.scenarios.find((s) => s.id === V2_CONSUMER)
+    expect(round2Consumer.status).toBe('blocked')
+    expect(round2Consumer.status_reason).toEqual(round1Consumer.status_reason)
+
+    // Round 3: identical invocation again — no accumulation, content-stable task.json.
+    const third = runExecutionStage(runDir)
+    expect(third.status).toBe(0)
+    expect(third.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+    const round3Task = readTask(runDir)
+    expect(round3Task.stages.execution.status).toBe('completed')
+    expect(round3Task.scenarios).toEqual(round2Task.scenarios)
+  })
 })
 
 // ── v2 (coverage-contract, LEGACY monolith progress store — review finding #2) ─────
@@ -452,6 +525,54 @@ describe('runExecution — v2 LEGACY monolith progress store (review finding #2)
     const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
     expect(md).toMatch(new RegExp(`${V2M_CONSUMER}[\\s\\S]*?\\*\\*Status:\\*\\* 🚫 Blocked`))
     expect(md).toContain('"code":"DEPENDENCY_UNMET"')
+  })
+
+  // Regression (executed re-review of 941dd735+b5c9cff5): same rebuiltScenarios drop as
+  // the v2-sharded resume test above, but through the monolith `hasProgress` route —
+  // a materially different code path (no `materializeAndQuarantine`/shard I/O; the
+  // monolith's own reconcile + `progressMdWriter` patch). Both routes go through the SAME
+  // `rebuiltScenarios` literal in `runStage.mjs`, so both were broken by the same line.
+  it('resume: once the producer passes, the previously-blocked consumer dispatches, its status_reason clears, and test_progress.md\'s unit line updates (no stale Blocked divergence)', () => {
+    setupV2Monolith(runDir, 'V2MONO-DEP-UNMET-RESUME')
+    const first = runExecutionStage(runDir)
+    expect(first.status).toBe(0)
+    expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+    const blockedTask = readTask(runDir)
+    expect(blockedTask.scenarios.find((s) => s.id === V2M_CONSUMER).status_reason?.code).toBe('DEPENDENCY_UNMET')
+    expect(blockedTask.stages.execution.status).toBe('completed')
+    const blockedMd = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+    expect(blockedMd).toMatch(new RegExp(`${V2M_CONSUMER}[\\s\\S]*?\\*\\*Status:\\*\\* 🚫 Blocked`))
+
+    // Flip ONLY the producer's status out of band — execution stage left exactly as
+    // round 1 completed it; hasReopenableBlockedUnit is the thing that must reopen it.
+    const resumedTask = {
+      ...blockedTask,
+      scenarios: blockedTask.scenarios.map((s) => (
+        s.id === V2M_PRODUCER ? { ...s, status: 'pass', steps_pass: 1 } : s
+      )),
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(resumedTask))
+
+    const second = runExecutionStage(runDir)
+    expect(second.status).toBe(0)
+    // THE bug: before the fix, the monolith hasProgress rebuild drops status_reason the
+    // same way the sharded route does, so the consumer reads back as terminal 'blocked'
+    // and nothing ever dispatches — test_progress.md diverges from task.json forever.
+    expect(second.stdout).toMatch(/SPAWN_MANIFEST/)
+    const manifest = manifestFromStdout(second.stdout)
+    expect(dispatchedScenarioId(manifest)).toBe(V2M_CONSUMER)
+
+    const dispatchedTask = readTask(runDir)
+    expect(dispatchedTask.stages.execution.status).toBe('in_progress')
+    const consumer = dispatchedTask.scenarios.find((s) => s.id === V2M_CONSUMER)
+    expect(consumer.status).toBe('pending')
+    expect(consumer.status_reason).toBeUndefined()
+
+    // test_progress.md's unit line must move off the stale 🚫 Blocked glyph too — this is
+    // the "monolith md diverges again" symptom named in the bug report.
+    const dispatchedMd = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+    const consumerSection = dispatchedMd.slice(dispatchedMd.indexOf(`unit: ${V2M_CONSUMER}`))
+    expect(consumerSection).not.toMatch(/\*\*Status:\*\* 🚫 Blocked/)
   })
 })
 
