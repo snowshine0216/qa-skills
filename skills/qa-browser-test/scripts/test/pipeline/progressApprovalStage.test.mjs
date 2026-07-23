@@ -9,12 +9,12 @@
 // already validated (manifest(), PLAN_MD, 3 shards for 5 units).
 
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, readdirSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, readdirSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
-import { loadState, finishStageWithEvent, saveState } from '../../lib/run-context/workflowState.mjs'
+import { loadState, finishStageWithEvent, saveState, defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { extractUnitBlocks } from '../../lib/progress-tracking/progressFragment.mjs'
 import { runProgressPlanningStage } from '../../lib/pipeline/progressPlanningStage.mjs'
@@ -24,7 +24,7 @@ import { rewriteRequestFromEvent } from '../../lib/unit-commit/rewriteRequestEve
 import { localApplicableRubrics, headerApplicableRubrics } from '../../lib/review/reviewRubrics.mjs'
 import {
   runProgressApprovalStage, computeFeedbackScopeRequestId, classifyFeedbackScopeResult,
-  USER_FEEDBACK_SCOPE_STALE, USER_FEEDBACK_HEADER_SOURCE_REQUIRED,
+  USER_FEEDBACK_SCOPE_STALE, USER_FEEDBACK_HEADER_SOURCE_REQUIRED, unlinkIfExists,
 } from '../../lib/pipeline/progressApprovalStage.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -816,6 +816,132 @@ describe('runProgressApprovalStage — header_source block resumability (Importa
     const savedState = await loadFreshState(runDir)
     expect(savedState.task.stages.user_plan_approval.status).toBe('in_progress')
     expect(savedState.task.user_plan_approved_snapshot_sha256).toBeUndefined()
+  })
+})
+
+// ── P1 review finding — operator control-file unlinks must fail closed ──────
+//
+// Six sites in this module (`unlink(...).catch(() => {})`) used to swallow
+// EVERY unlink failure, not just the benign "already gone" (ENOENT) case —
+// mirrors the exact bug runStage.mjs's handleReviewExhausted was already
+// fixed for (search "P1 #374"). A silently-swallowed EACCES/EBUSY would let
+// the stage sail on to `completeApproval` (or routeUserFeedbackToShards /
+// dispatchFeedbackScopeManifest) with the stale control file still sitting
+// on disk, ready to be silently re-consumed on a later resume, with nothing
+// reported anywhere.
+//
+// Every one of the six sites is exercised through the SAME shared helper,
+// `unlinkIfExists` — so that is the precise seam this suite proves against,
+// with a real filesystem non-ENOENT error (directory-in-place, same
+// technique as lib/tests/json-io.test.mjs's AC-H-5 tests) rather than a
+// mock. An end-to-end fixture (drive runProgressApprovalStage against a
+// read-only runDir) was deliberately NOT used: every code path reachable
+// after any of the six sites needs to create ANOTHER fresh file directly
+// under runDir on the way out (not least unit-commit/commitLock.mjs's
+// exclusive `.commit.lock`), so a read-only runDir throws regardless of
+// whether unlinkIfExists itself is fixed or still swallowing — it cannot
+// distinguish "the unlink failed and correctly propagated" from "the unlink
+// was swallowed but a later write failed instead," which would make it a
+// false-positive-passing regression guard. Testing the extracted helper
+// directly is the one place this fix is actually observable in isolation.
+describe('unlinkIfExists — operator control-file unlinks fail closed (P1)', () => {
+  const dirs2 = []
+  afterEach(() => { while (dirs2.length > 0) rmSync(dirs2.pop(), { recursive: true, force: true }) })
+
+  it('rethrows a non-ENOENT unlink failure instead of swallowing it (directory-in-place → EISDIR/EPERM)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'unlink-if-exists-'))
+    dirs2.push(dir)
+    const target = join(dir, 'approval_result.json')
+    // A non-empty directory at the target path: unlink(2) on it fails with a
+    // real, non-ENOENT error (EISDIR on Linux, EPERM on macOS) — never the
+    // benign "already gone" case unlinkIfExists is allowed to tolerate.
+    mkdirSync(target)
+    writeFileSync(join(target, 'keepme'), 'x')
+
+    let caught = null
+    try {
+      await unlinkIfExists(target)
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeTruthy()
+    expect(caught.code).not.toBe('ENOENT')
+    // The directory (and its contents) must survive — proof nothing silently
+    // removed it out from under the failure.
+    expect(existsSync(target)).toBe(true)
+    expect(existsSync(join(target, 'keepme'))).toBe(true)
+  })
+
+  it('tolerates ENOENT — resolves without throwing when the path is already gone', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'unlink-if-exists-'))
+    dirs2.push(dir)
+    const target = join(dir, 'already-gone.json')
+    await expect(unlinkIfExists(target)).resolves.toBeUndefined()
+  })
+
+  it('deletes an existing plain file (happy path)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'unlink-if-exists-'))
+    dirs2.push(dir)
+    const target = join(dir, 'result.json')
+    writeFileSync(target, JSON.stringify({ approved: true }))
+    await unlinkIfExists(target)
+    expect(existsSync(target)).toBe(false)
+  })
+})
+
+// Companion smoke test: confirms unlinkIfExists is actually wired into a
+// real call site and that a downstream disk fault never masquerades as a
+// silent success — the stage throws rather than reporting `completed: true`
+// with the control file left dangling. Does not attempt to prove the
+// failure originates specifically at the unlink call (see the isolation
+// note above) — that precise claim is what the unlinkIfExists suite proves.
+describe('runProgressApprovalStage — a disk fault during result consumption never silently completes (P1 smoke test)', () => {
+  const LEGACY_PLAN_MD = '# Test Progress\n\n## Scenarios\n\n### scenario-01 — Login (P1)\n**Status:** ⏳ Pending\n'
+
+  function makeLegacyApprovalTask(runId) {
+    const base = defaultTask(runId, '', 'https://example.com', 'testuser')
+    return {
+      ...base,
+      status: 'in_progress',
+      user_plan_approval_iteration: 0,
+      flags: { headless: true, skip_confirm: false },
+      stages: {
+        ...base.stages,
+        init: { status: 'completed', started_at: null, completed_at: null },
+        knowledge_retrieval: { status: 'completed', started_at: null, completed_at: null },
+        dependency_classification: { status: 'completed', started_at: null, completed_at: null },
+        test_plan: { status: 'completed', started_at: null, completed_at: null },
+        review: { status: 'completed', started_at: null, completed_at: null },
+        user_plan_approval: { status: 'in_progress', started_at: null, completed_at: null },
+      },
+    }
+  }
+
+  function seedLegacyApprovalRun(runId) {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'test_progress.md'), LEGACY_PLAN_MD)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeLegacyApprovalTask(runId)))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: STRATEGY_TEST_RUN_DIR }))
+    writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({ approved: true }))
+    return runDir
+  }
+
+  it('a read-only runDir causes runApproval to reject, never to resolve with completed:true', async () => {
+    const runDir = seedLegacyApprovalRun('LEGACY-UNLINK-EACCES')
+    const approvalPath = APPROVAL_RESULT_PATH(runDir)
+    chmodSync(runDir, 0o555)
+    try {
+      await expect(runApproval(runDir)).rejects.toThrow()
+    } finally {
+      chmodSync(runDir, 0o755)
+    }
+
+    // Never silently swallowed-and-continued: the control file is still on
+    // disk and the stage was never marked completed.
+    expect(existsSync(approvalPath)).toBe(true)
+    const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(savedTask.stages.user_plan_approval.status).not.toBe('completed')
+    expect(savedTask.user_plan_approved_snapshot_sha256).toBeUndefined()
   })
 })
 

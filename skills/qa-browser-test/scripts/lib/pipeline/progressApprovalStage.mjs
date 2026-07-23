@@ -107,6 +107,27 @@ import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent 
 // counted by the shared origin-scoped helpers.
 const USER_FEEDBACK_ORIGIN = 'user'
 
+// I/O: unlink an operator control file (approval/block/manifest/result round-
+// trip artifacts), tolerating only the benign case — the file is already
+// gone (ENOENT), e.g. a re-entry that already consumed it. Any other failure
+// (EACCES, EBUSY, EPERM, EISDIR, ...) propagates instead of being swallowed —
+// mirrors runStage.mjs's handleReviewExhausted cleanup (search "P1 #374"),
+// this module's own established fix for the identical blanket-catch bug.
+// A silently-swallowed non-ENOENT failure here would leave the control file
+// on disk to be re-consumed on the next resume with nothing reported
+// anywhere. Exported so the propagation behavior can be unit-tested directly
+// (progressApprovalStage.test.mjs) — every downstream step reachable AFTER
+// any of this module's six call sites (completeApproval, routeUserFeedbackToShards,
+// dispatchFeedbackScopeManifest, ...) itself needs to create fresh files
+// under runDir (not least unit-commit/commitLock.mjs's exclusive `.commit.lock`),
+// so an end-to-end fixture cannot isolate "the unlink itself failed" from "some
+// later write also failed" — the helper is the one seam precise enough to prove.
+export async function unlinkIfExists(path) {
+  await unlink(path).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+}
+
 export const USER_FEEDBACK_SCOPE_STALE = 'USER_FEEDBACK_SCOPE_STALE'
 export const USER_FEEDBACK_HEADER_SOURCE_REQUIRED = 'USER_FEEDBACK_HEADER_SOURCE_REQUIRED'
 
@@ -234,7 +255,7 @@ async function runLegacyApproval(state, opts) {
     const result = await readJson(approvalPath, null)
 
     if (result) {
-      await unlink(approvalPath).catch(() => {})
+      await unlinkIfExists(approvalPath)
 
       if (result.approved) {
         return await completeApproval(state, opts)
@@ -491,7 +512,7 @@ async function assertNoActiveHeaderSourceBlock(runDir) {
   }
   // Digest changed — header/source inputs were updated and a fresh cycle
   // already succeeded. Clear the now-stale block.
-  await unlink(blockPath).catch(() => {})
+  await unlinkIfExists(blockPath)
 }
 
 // Pure (Important 3 fix): validate a `user_feedback_scope_result.json`'s
@@ -568,8 +589,8 @@ async function consumeFeedbackScopeResult(state, opts, progress, scopeResult) {
   }
 
   // Valid — consume both files before acting.
-  await unlink(manifestPath).catch(() => {})
-  await unlink(feedbackScopeResultPath(runDir)).catch(() => {})
+  await unlinkIfExists(manifestPath)
+  await unlinkIfExists(feedbackScopeResultPath(runDir))
 
   if (scopeResult.scope === 'header_source') {
     return await blockOnHeaderSourceFeedback(runDir, dispatchedManifest.feedback, currentSnapshot.sha256)
@@ -629,11 +650,11 @@ async function consumeApprovalResult(state, opts, progress, result) {
       return await dispatchApprovalManifest(state, opts, { begin: false })
     }
 
-    await unlink(approvalResultPath).catch(() => {})
+    await unlinkIfExists(approvalResultPath)
     return await completeApproval(state, opts)
   }
 
-  await unlink(approvalResultPath).catch(() => {})
+  await unlinkIfExists(approvalResultPath)
 
   const feedback = result.feedback || ''
   const unitIds = Array.isArray(result.affected_unit_ids)

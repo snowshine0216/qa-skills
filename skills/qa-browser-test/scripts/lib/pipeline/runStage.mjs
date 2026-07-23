@@ -1948,6 +1948,20 @@ async function runExecution(state, opts) {
   // Idempotency: appendEvent dedupes via key; updateProgressFile and the pure
   // updateScenarioStepBoxes/updateStatusSummary transforms overwrite specific
   // patterns deterministically.
+  //
+  // Perf: resolveProgressPath (and the readProgress it wraps) resolves the run's
+  // progress-artifact FORMAT/legacyPath — invariant for the whole run, never a
+  // function of which scenario is being consumed. Hoisted out of the loop below
+  // (was previously called once per scenario): on a legacy run that was a full
+  // monolith read+parse per scenario; on a sharded run it re-ran the entire
+  // validateCanonicalProgress (every shard read + every unit re-render + edit-policy
+  // diff) per scenario — O(n²) in unit count for an n-unit run. Computed once and
+  // reused below; the per-unit mutateProgressUnit / readProgress(...).assembledText
+  // calls inside the loop remain per-scenario because they depend on that
+  // scenario's own just-written content. Named distinctly from the unrelated,
+  // later `resolveProgressPath` call after the loop (Task 17 site) to avoid any
+  // confusion between the two independent resolutions.
+  const consumeLoopProgressPath = await resolveProgressPath(opts.runDir)
   for (const scenario of updatedTask.scenarios) {
     const containerDir = scenarioContainerDir(opts.runDir, scenario.id)
     const resultPath = unitResultPath(containerDir)
@@ -2003,9 +2017,8 @@ async function runExecution(state, opts) {
       fallback_used: fallbackUsed,
     }))
 
-    const progressPath = await resolveProgressPath(opts.runDir)
-    if (await fileExists(progressPath)) {
-      await updateProgressFile(progressPath, {
+    if (await fileExists(consumeLoopProgressPath)) {
+      await updateProgressFile(consumeLoopProgressPath, {
         id: scenario.id,
         title: scenario.title,
         priority: scenario.priority,
@@ -2023,12 +2036,12 @@ async function runExecution(state, opts) {
     // 'runtime') — never a whole-file write, and no Status Summary write
     // (assembly derives it fresh from live per-unit statuses on every read;
     // plan-shared-context.md: "summaries and aggregate snapshots are
-    // derived"). `progressPath` is undefined exactly when readProgress
-    // succeeded with the sharded format (resolveProgressPath's own doc
-    // comment) — never when progress is genuinely missing (PROGRESS_MISSING
-    // always carries a real, if nonexistent, legacyPath) — so the sharded
-    // branch below never misfires on a not-yet-initialized run.
-    if (await fileExists(progressPath)) {
+    // derived"). `consumeLoopProgressPath` is undefined exactly when
+    // readProgress succeeded with the sharded format (resolveProgressPath's
+    // own doc comment) — never when progress is genuinely missing
+    // (PROGRESS_MISSING always carries a real, if nonexistent, legacyPath) —
+    // so the sharded branch below never misfires on a not-yet-initialized run.
+    if (await fileExists(consumeLoopProgressPath)) {
       const { updateScenarioStepBoxes, updateStatusSummary } = await import('../progress-tracking/progressMdWriter.mjs')
       const { assembledText: progressMd } = await readProgress(opts.runDir)
       const ticked = updateScenarioStepBoxes(progressMd, scenario.id, {
@@ -2052,7 +2065,7 @@ async function runExecution(state, opts) {
         blocked: counts.blocked,
         pending: counts.pending,
       }))
-    } else if (progressPath === undefined) {
+    } else if (consumeLoopProgressPath === undefined) {
       const { updateUnitStatus, tickUnitSetupSteps } = await import('../progress-tracking/progressMdWriter.mjs')
       await mutateProgressUnit(opts.runDir, scenario.id, 'runtime', (block) =>
         tickUnitSetupSteps(updateUnitStatus(block, resolvedStatus), {

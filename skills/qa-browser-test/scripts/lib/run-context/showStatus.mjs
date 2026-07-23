@@ -310,8 +310,15 @@ async function main() {
 
   // Best-effort, like every other optional sidecar this module reads (see
   // loadCoverageSummary above) — a missing or unreadable objects manifest degrades to
-  // no Objects section rather than crashing the Status CLI.
-  const manifest = await readObjectsManifest(runDir).catch(() => null)
+  // no Objects section rather than crashing the Status CLI. Unlike reproReportBuilder.mjs
+  // (a build artifact, which must fail closed on OBJECTS_LAYOUT_AMBIGUOUS/
+  // OBJECTS_MIGRATION_REQUIRED/corrupt-store), this is a read-only display path — the
+  // degrade-to-null behavior is intentional and stays. The one gap: a genuine fail-closed
+  // condition used to vanish with zero trace. Log it so it is at least visible on the CLI.
+  const manifest = await readObjectsManifest(runDir).catch((err) => {
+    console.warn(`Objects: unavailable (${err.code ?? err.message})`)
+    return null
+  })
   if (manifest) {
     const objectMetas = loadObjectMetas(runDir, manifest)
     console.log('\nObjects:')

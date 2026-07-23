@@ -224,7 +224,16 @@ export async function runReproReport({ runId, runDir }) {
   // throw on the dispatch path cannot occur.
   const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
   const parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
-  const objects = await readObjectsManifest(runDir).catch(() => null) ?? { strategy_objects: [], standalone_files: [] }
+  // readObjectsManifest here is the object-provisioning FACADE (never the
+  // repository's throwing version) — it already converts the benign
+  // OBJECTS_MISSING case to `null` and propagates every other error
+  // unchanged (OBJECTS_LAYOUT_AMBIGUOUS, OBJECTS_MIGRATION_REQUIRED,
+  // corrupt-store, ...) untouched. An outer `.catch(() => null)` here would
+  // swallow those fail-closed conditions too, turning a corrupted/ambiguous
+  // objects store into a silent zero-objects report instead of a build
+  // failure — so there is no catch: only the facade's own null (missing) is
+  // handled, via the `??` default below.
+  const objects = (await readObjectsManifest(runDir)) ?? { strategy_objects: [], standalone_files: [] }
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
 
   const resultsById = new Map()
