@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
+import { buildSpineResolverPrompt } from '../../lib/spine/spineResolverInputs.mjs'
+
+const REF = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'references')
 
 // Focused pin of the physical-home import surface (spineResolverInputs.test.mjs
 // already exercises full prompt-assembly behavior via buildSpineResolverPrompt).
@@ -28,5 +34,40 @@ describe('spineResolverPromptBlocks (leaf module)', () => {
     expect(capabilityBlock({ capabilityMatrixPaths: ['p.md'], capabilitySlug: null })).toEqual([])
     const block = capabilityBlock({ capabilityMatrixPaths: ['p.md'], capabilitySlug: 'advanced-sort' })
     expect(block.join(' ')).toMatch(/capability:advanced-sort#<stanza-id>/)
+  })
+})
+
+// Task 3: the conditional mode-state bank + Workstation route modeling.
+describe('modeStateBankBlock (Task 3)', () => {
+  const text = modeStateBankBlock().join('\n')
+
+  it('instructs consulting the bank for EVERY feature but emitting only applicable state risks', () => {
+    expect(text).toMatch(/mode-state bank/i)
+    expect(text).toMatch(/even when no defect or PR names the state/i)
+    expect(text).toMatch(/applies_when/)
+  })
+
+  it('teaches the two capability-specific Workstation routes', () => {
+    expect(text).toContain('workstation_via_webstation')
+    expect(text).toContain('workstation_native_editor')
+    expect(text).toMatch(/parity/i)
+  })
+
+  it('is wired into buildSpineResolverPrompt', () => {
+    const prompt = buildSpineResolverPrompt({ featureId: 'X1', runDir: '/run', decision: {} })
+    expect(prompt).toContain('workstation_via_webstation')
+    expect(prompt).toMatch(/mode-state bank/i)
+  })
+})
+
+describe('interrogation-taxonomy conditional mode-state bank (Task 3)', () => {
+  const taxonomy = readFileSync(join(REF, 'interrogation-taxonomy.md'), 'utf8')
+
+  it('carries all six bank entries with applies_when predicates', () => {
+    expect(taxonomy).toMatch(/## Conditional mode-state bank/)
+    expect(taxonomy).toContain('applies_when')
+    for (const entry of ['outline', 'subtotal-visibility', 'empty-container', 'search-active', 'view-mode-toggle', 'navigate-into-child-and-back']) {
+      expect(taxonomy, entry).toContain(entry)
+    }
   })
 })

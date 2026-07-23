@@ -98,6 +98,27 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   for unresolved rows; an inline `dimensions[].status` alone never satisfies this.
 - Output ONLY the JSON file body via Write. No commentary, no fences.
 
+# Conditional mode-state bank (Task 3)
+
+`references/interrogation-taxonomy.md` carries a `## Conditional mode-state bank` section
+(`outline`, `subtotal-visibility`, `empty-container`, `search-active`, `view-mode-toggle`,
+`navigate-into-child-and-back`, each with an `applies_when` predicate). Consult the bank for
+EVERY feature — even when no defect or PR names the state — but emit a state
+dimension/interaction ONLY when the entry's `applies_when` matches the feature's evidence.
+An entry that does not apply is omitted, never padded in: this is conditional taxonomy
+input, not unconditional checklist expansion.
+
+# Workstation route modeling (Task 3)
+
+Workstation routes are capability-specific, never global:
+
+- `workstation_via_webstation` — browser-verifiable, ONLY when that capability has
+  confirmed WebStation parity evidence.
+- `workstation_native_editor` — Report Editor, Dashboard Editor, or native-shell-only
+  behavior without parity.
+
+Cross-surface journeys may combine native authoring with Library/WebStation consumption.
+
 # Taxonomy dispositions (item 002)
 
 Emit a top-level `taxonomy_dispositions[]` array. Emit ONE row for EVERY

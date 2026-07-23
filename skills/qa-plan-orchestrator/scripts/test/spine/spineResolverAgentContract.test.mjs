@@ -38,4 +38,17 @@ describe('qa-spine-resolver contract (criteria 10/11/12)', () => {
   it('is byte-identical to the .claude mirror', () => {
     expect(readFileSync(CLAUDE, 'utf8')).toBe(gh)
   })
+
+  // Task 3: mode-state bank consultation + Workstation route modeling.
+  it('teaches the conditional mode-state bank consultation rule', () => {
+    expect(gh).toMatch(/mode-state bank/i)
+    expect(gh).toMatch(/even when no defect or PR names the state/i)
+    expect(gh).toMatch(/applies_when/)
+  })
+
+  it('models Workstation routes per capability (parity-gated webstation vs native editor)', () => {
+    expect(gh).toContain('workstation_via_webstation')
+    expect(gh).toContain('workstation_native_editor')
+    expect(gh).toMatch(/parity/i)
+  })
 })

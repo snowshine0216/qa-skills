@@ -28,7 +28,7 @@ import {
   resolveCapabilitySlug,
   resolveCapabilityMatrixPaths,
 } from '../capability/capabilitySlugResolution.mjs'
-import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock } from './spineResolverPromptBlocks.mjs'
+import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock } from './spineResolverPromptBlocks.mjs'
 
 // Re-exported for the existing consumers that import it from here. The
 // definition moved to the cycle-free leaf module so capabilityProvenance can
@@ -92,6 +92,8 @@ export function buildSpineResolverPrompt({ featureId, runDir, decision, capabili
     ...capabilityBlock({ capabilityMatrixPaths, capabilitySlug }),
     `  - ${join(getSkillRoot(), 'references', 'surface-coordinates.md')} (Surface-coordinate registry — select {token, modes, def} verbatim)`,
     `  - ${join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')} (backstop axes/values)`,
+    '',
+    ...modeStateBankBlock(),
     '',
     ...siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot }),
     '',

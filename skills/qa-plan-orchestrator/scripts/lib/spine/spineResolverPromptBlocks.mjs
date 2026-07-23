@@ -42,6 +42,21 @@ export function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot
   ]
 }
 
+// Pure (Task 3): the conditional mode-state bank + Workstation route block.
+// The bank lives in references/interrogation-taxonomy.md ("## Conditional
+// mode-state bank"); the resolver consults it for EVERY feature — the
+// diagnosis-baseline misses were interaction-shaped states nobody named —
+// but emits only the entries whose applies_when predicate matches the
+// feature's evidence (conditional taxonomy input, never unconditional
+// checklist expansion).
+export function modeStateBankBlock() {
+  return [
+    'Conditional mode-state bank (references/interrogation-taxonomy.md, "## Conditional mode-state bank" section):',
+    '  - Consult the bank for EVERY feature — even when no defect or PR names the state. Emit a state risk dimension/interaction ONLY when the entry\'s `applies_when` predicate matches the feature evidence; an entry that does not apply is omitted, never padded in.',
+    '  - Workstation route modeling is capability-specific, never global: model a capability as `workstation_via_webstation` (browser-verifiable) ONLY when that behavior has confirmed WebStation parity evidence; use `workstation_native_editor` for Report Editor, Dashboard Editor, or native-shell-only behavior without parity. Cross-surface journeys may combine native authoring with Library/WebStation consumption.',
+  ]
+}
+
 // Pure (Item 4.5): the capability-citation contract block. Every dimension
 // lifted from the article MUST carry `capability:<slug>#<stanza-id>` in `source`
 // (platform entries: `provenance`), its id must be the stanza id or a per-axis

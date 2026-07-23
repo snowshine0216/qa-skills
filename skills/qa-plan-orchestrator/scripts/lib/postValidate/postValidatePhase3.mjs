@@ -23,6 +23,7 @@ import { assertValidation } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { validateDeepResearchArtifacts } from './deepResearchArtifacts.mjs'
 import { countLedgerRows, loadCoverageSpineOrThrow, toLedgerCandidate } from '../spine/coverageLedgerMapping.mjs'
+import { assertPhase3RiskVectors } from './phase3RiskGate.mjs'
 
 // preparePhase3Artifacts seeds the ledger with analog-gate candidates as a
 // starting scaffold. In orchestrator mode (SPAWN_BRIDGE=orchestrator) runPhase
@@ -75,6 +76,11 @@ export async function postValidatePhase3(featureId, runDir, state) {
   // retrieved (empty slug list).
   const wikiSlugs = Array.isArray(state.run?.wiki_knowledge_slugs) ? state.run.wiki_knowledge_slugs : []
   assertValidation(validatePriorKnowledgeApplied(content, wikiSlugs), 'prior knowledge applied')
+  // Task 3 risk gate (blocking): risk_vectors[] in the ledger JSON must align with
+  // the Markdown risk sections and resolve against the run's frozen evidence
+  // inventory; live github traceability change rows make it mandatory. Legacy runs
+  // (no risk machinery, no change rows) pass through untouched.
+  await assertPhase3RiskVectors(featureId, runDir, content)
   const researchValidation = await validateDeepResearchArtifacts(featureId, runDir, state.task)
   if (!researchValidation.ok) {
     throw new Error(researchValidation.failures.join('; '))
