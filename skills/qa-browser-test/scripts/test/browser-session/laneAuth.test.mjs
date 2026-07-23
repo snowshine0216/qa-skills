@@ -2,6 +2,24 @@
 import { describe, it, expect } from 'vitest'
 import { resolveLaneAccounts, formatLaneFallbackWarning } from '../../lib/browser-session/laneAuth.mjs'
 
+describe('resolveLaneAccounts — invalid laneCount fails loud', () => {
+  const invalidValues = [0, -1, 2.5, 7, '3', undefined]
+
+  for (const value of invalidValues) {
+    it(`throws a LANE_COUNT_INVALID error naming the received value for laneCount=${String(value)}`, () => {
+      let thrown
+      try {
+        resolveLaneAccounts({}, value)
+      } catch (err) {
+        thrown = err
+      }
+      expect(thrown).toBeInstanceOf(Error)
+      expect(thrown.code).toBe('LANE_COUNT_INVALID')
+      expect(thrown.message).toContain(String(value))
+    })
+  }
+})
+
 describe('resolveLaneAccounts', () => {
   it('laneCount === 1 -> serial, no lane accounts needed', () => {
     const result = resolveLaneAccounts({}, 1)
@@ -88,6 +106,39 @@ describe('resolveLaneAccounts', () => {
     expect(result.reason.detail).toEqual([{ user: 'alice', lanes: [1, 2] }])
   })
 
+  it('duplicate detection is whitespace-normalized — " alice " vs "alice" collide', () => {
+    const env = {
+      QA_LANE_1_USER: ' alice ', QA_LANE_1_PASS: 'secret1',
+      QA_LANE_2_USER: 'alice', QA_LANE_2_PASS: 'secret2',
+      QA_LANE_3_USER: 'carol', QA_LANE_3_PASS: 'secret3',
+    }
+    const result = resolveLaneAccounts(env, 3)
+    expect(result.mode).toBe('serial-fallback')
+    expect(result.reason.code).toBe('LANE_ACCOUNTS_DUPLICATE')
+    expect(result.reason.detail).toEqual([{ user: 'alice', lanes: [1, 2] }])
+  })
+
+  it('duplicate detection is case-normalized — "Alice" vs "alice" collide', () => {
+    const env = {
+      QA_LANE_1_USER: 'Alice', QA_LANE_1_PASS: 'secret1',
+      QA_LANE_2_USER: 'alice', QA_LANE_2_PASS: 'secret2',
+    }
+    const result = resolveLaneAccounts(env, 2)
+    expect(result.mode).toBe('serial-fallback')
+    expect(result.reason.code).toBe('LANE_ACCOUNTS_DUPLICATE')
+    expect(result.reason.detail).toEqual([{ user: 'alice', lanes: [1, 2] }])
+  })
+
+  it('genuinely distinct users (still distinct after normalization) stay parallel', () => {
+    const env = {
+      QA_LANE_1_USER: 'alice', QA_LANE_1_PASS: 'secret1',
+      QA_LANE_2_USER: 'alicebob', QA_LANE_2_PASS: 'secret2',
+    }
+    const result = resolveLaneAccounts(env, 2)
+    expect(result.mode).toBe('parallel')
+    expect(result.lanes.map((l) => l.user)).toEqual(['alice', 'alicebob'])
+  })
+
   it('result contains no password values (sentinel password never serialized)', () => {
     const SENTINEL = 'sentinel-pw-9f3e7c'
     const env = {
@@ -109,6 +160,20 @@ describe('resolveLaneAccounts', () => {
     const result = resolveLaneAccounts(env, 2)
     expect(result.mode).toBe('serial-fallback')
     expect(JSON.stringify(result)).not.toContain(SENTINEL)
+  })
+
+  it('sentinel passwords never serialized on the duplicate-fallback path', () => {
+    const SENTINEL_1 = 'sentinel-pw-dup-1'
+    const SENTINEL_2 = 'sentinel-pw-dup-2'
+    const env = {
+      QA_LANE_1_USER: 'alice', QA_LANE_1_PASS: SENTINEL_1,
+      QA_LANE_2_USER: 'alice', QA_LANE_2_PASS: SENTINEL_2,
+    }
+    const result = resolveLaneAccounts(env, 2)
+    expect(result.mode).toBe('serial-fallback')
+    expect(result.reason.code).toBe('LANE_ACCOUNTS_DUPLICATE')
+    expect(JSON.stringify(result)).not.toContain(SENTINEL_1)
+    expect(JSON.stringify(result)).not.toContain(SENTINEL_2)
   })
 })
 

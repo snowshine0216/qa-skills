@@ -16,10 +16,29 @@
 // returned; the value is read by the I/O layer at auth time (Task 5).
 
 import { laneCredEnvVars } from './lanePreflight.mjs'
+import { MAX_LANES } from './sessionName.mjs'
 
 // Pure: true when a value is unset, null, or blank (whitespace-only) — all count as missing.
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
+}
+
+// Pure: laneCount must be an integer in [1, MAX_LANES] — resolveLaneCount() (see
+// envParser.mjs) already guarantees this range, so any other value reaching here is a
+// caller bug, not a runtime condition to coerce/clamp around. Fail loud rather than
+// silently guessing a lane count, since a wrong guess could silently corrupt the
+// parallel/serial decision below.
+function assertValidLaneCount(laneCount) {
+  const isValidInt = typeof laneCount === 'number' && Number.isInteger(laneCount) &&
+    laneCount >= 1 && laneCount <= MAX_LANES
+  if (isValidInt) return
+  const err = new Error(
+    `resolveLaneAccounts: invalid laneCount ${String(laneCount)} (typeof ${typeof laneCount}) — ` +
+    `must be an integer in [1, ${MAX_LANES}]. resolveLaneCount() guarantees this range; ` +
+    `any other value is a caller bug.`
+  )
+  err.code = 'LANE_COUNT_INVALID'
+  throw err
 }
 
 // Pure: for each requested lane, collect the env var NAMES (never values) of any missing
@@ -43,14 +62,26 @@ function readLaneAccounts(env, laneNumbers) {
   })
 }
 
-// Pure: group resolved lane accounts by user, returning only the users that collide
-// across 2+ lanes, each as { user, lanes: [lane, ...] } ordered by first occurrence.
+// Pure: group resolved lane accounts by NORMALIZED username (trim + lowercase), returning
+// only the users that collide across 2+ lanes, each as { user, lanes: [lane, ...] }
+// ordered by first occurrence.
+//
+// Why normalize: the contract invariant is "never run parallel lanes on a shared
+// account" — that must hold even if the auth server itself trims whitespace or
+// case-folds login IDs. Comparing raw strings would let ' alice ' vs 'alice', or
+// 'Alice' vs 'alice', slip through as "distinct" when they resolve to the same
+// underlying account, landing two lanes on one session. The conservative direction is
+// always MORE serial fallback, never wrongly-parallel, so duplicates are detected on
+// the normalized key. The reported `user` is the normalized form (the shared account
+// identity being flagged); original (untrimmed, case-preserved) strings are what
+// `resolveLaneAccounts` returns in `lanes[].user` for the parallel-mode output.
 function findDuplicateUsers(laneAccounts) {
-  const lanesByUser = new Map()
+  const lanesByNormalizedUser = new Map()
   for (const { lane, user } of laneAccounts) {
-    lanesByUser.set(user, [...(lanesByUser.get(user) ?? []), lane])
+    const key = String(user).trim().toLowerCase()
+    lanesByNormalizedUser.set(key, [...(lanesByNormalizedUser.get(key) ?? []), lane])
   }
-  return [...lanesByUser.entries()]
+  return [...lanesByNormalizedUser.entries()]
     .filter(([, lanes]) => lanes.length > 1)
     .map(([user, lanes]) => ({ user, lanes }))
 }
@@ -69,13 +100,21 @@ function findDuplicateUsers(laneAccounts) {
  *   Serial (laneCount === 1) never needs lane accounts. A fallback is always LOUD: the
  *   reason names the exact missing var(s) or the colliding lane/user pairs — never a
  *   silent same-account degrade. Parallel lanes never share an account.
+ * @throws {Error} with `err.code === 'LANE_COUNT_INVALID'` if laneCount is not an
+ *   integer in [1, MAX_LANES] — resolveLaneCount() guarantees that range, so any other
+ *   value reaching here is a caller bug and must fail loud rather than being coerced.
  */
 export function resolveLaneAccounts(envLike, laneCount) {
+  assertValidLaneCount(laneCount)
   if (laneCount === 1) return { mode: 'serial' }
 
   const env = envLike ?? {}
   const laneNumbers = Array.from({ length: laneCount }, (_, i) => i + 1)
 
+  // Contract: MISSING is checked before DUPLICATE, intentionally — an incomplete lane
+  // (blank/unset user or pass) can't be meaningfully compared for duplicates, so
+  // completeness must be established first; this ordering is a stable precedence, not
+  // an implementation accident.
   const missing = collectMissingVars(env, laneNumbers)
   if (missing.length > 0) {
     return { mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_MISSING', detail: missing } }
