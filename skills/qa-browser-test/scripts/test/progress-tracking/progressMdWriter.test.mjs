@@ -193,6 +193,14 @@ describe('updateStatusSummary', () => {
     const out = updateStatusSummary(md, { total: 31, completed: 23, failed: 3, blocked: 5, pending: 0 })
     expect(out.match(/^- Blocked: /m)).toBeTruthy()
   })
+
+  it('inserts a distinct No Result count when supplied', () => {
+    const out = updateStatusSummary(md, {
+      total: 31, completed: 23, failed: 2, blocked: 4, noResult: 1, pending: 1,
+    })
+    expect(out).toMatch(/^- No Result: 1$/m)
+    expect(out).toMatch(/^- Pending: 1$/m)
+  })
 })
 
 describe('hasNonPendingStepBox', () => {

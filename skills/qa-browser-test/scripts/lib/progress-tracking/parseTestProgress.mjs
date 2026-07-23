@@ -53,6 +53,7 @@ const STATUS_GLYPHS = [
   { re: /^⚠️?\s*Degraded/i, status: 'degraded' },
   { re: /^🟡️?\s*Partial/i, status: 'degraded' },
   { re: /^📝️?\s*Reference/i, status: 'reference' },
+  { re: /^⚪️?\s*No Result/i, status: 'no-result' },
 ]
 
 // A fenced block's contents are sample text, not document structure. An Expected:
@@ -114,7 +115,7 @@ function parseStatusLine(body) {
   return null
 }
 
-const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, ⛔/🚧 Blocked, ⏭️ Skipped, ⚠️ Degraded, 🟡 Partial, 📝 Reference'
+const STATUS_VOCABULARY = '⏳ Pending, 🔄 In Progress, ✅ Pass, ❌ Fail, ⛔/🚧 Blocked, ⏭️ Skipped, ⚠️ Degraded, 🟡 Partial, 📝 Reference, ⚪ No Result'
 
 // An unrecognized Status is a defect in the document, not a pending scenario.
 // Defaulting it to 'pending' hands the scenario back to a browser lane and re-runs
@@ -398,7 +399,7 @@ export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = 
   }
 }
 
-const TERMINAL = new Set(['pass', 'fail', 'blocked', 'skipped', 'degraded'])
+const TERMINAL = new Set(['pass', 'fail', 'blocked', 'skipped', 'degraded', 'no-result'])
 
 // Pure: combine the freshly-parsed scenarios with the persisted task.scenarios
 // so terminal statuses survive re-parse. Returns a new array sorted by parsed order;

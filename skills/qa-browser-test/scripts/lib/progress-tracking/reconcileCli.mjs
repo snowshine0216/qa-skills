@@ -22,6 +22,6 @@ if (result.counts) {
   if (c.pass !== undefined) {
     console.log(`[reconcile] counts: pass=${c.pass} fail=${c.fail} blocked=${c.blocked} pending=${c.pending}`)
   } else {
-    console.log(`[reconcile] counts: total=${c.total} completed=${c.completed} failed=${c.failed} blocked=${c.blocked} skipped=${c.skipped} pending=${c.pending}`)
+    console.log(`[reconcile] counts: total=${c.total} completed=${c.completed} failed=${c.failed} blocked=${c.blocked} no-result=${c.no_result} skipped=${c.skipped} pending=${c.pending}`)
   }
 }

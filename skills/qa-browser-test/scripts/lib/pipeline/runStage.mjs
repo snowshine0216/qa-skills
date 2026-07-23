@@ -63,7 +63,6 @@ import { incompleteObjectsAtHandoff, readObjectsManifest, updateObjectStatus } f
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
 import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
-import { mutateProgressUnit } from '../progress-tracking/progressStore.mjs'
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
@@ -1876,8 +1875,14 @@ async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
 
+  const progressBeforeReconcile = await readProgressTextOrNull(opts.runDir)
+  if (progressBeforeReconcile !== null) {
+    const { reconcileProgress } = await import('../progress-tracking/progressReconciler.mjs')
+    await reconcileProgress(opts.runDir)
+  }
   const testProgressText = await readProgressTextOrNull(opts.runDir)
   const hasProgress = testProgressText !== null
+  const hasStructuredScenarios = /(?:^|\n)## Scenarios\s*(?:\n|$)/.test(testProgressText || '')
   const hasResultFiles = await hasAnyScenarioResult(opts.runDir)
 
   if (!hasProgress) {
@@ -1942,12 +1947,9 @@ async function runExecution(state, opts) {
   const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
 
   // Consume any completed scenario results (from prior subagent runs).
-  // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
-  // the scenario status from pending → pass/fail/blocked. We still need to walk the
-  // scenarios list to (a) emit the scenario_end event, (b) sync test_progress.md.
-  // Idempotency: appendEvent dedupes via key; updateProgressFile and the pure
-  // updateScenarioStepBoxes/updateStatusSummary transforms overwrite specific
-  // patterns deterministically.
+  // The progress reconciler above has already projected every on-disk result into
+  // structured v1/v2 progress. This loop still folds result detail into task.json,
+  // emits scenario_end, and supports the pre-structured append-log format.
   //
   // Perf: resolveProgressPath (and the readProgress it wraps) resolves the run's
   // progress-artifact FORMAT/legacyPath — invariant for the whole run, never a
@@ -1956,9 +1958,9 @@ async function runExecution(state, opts) {
   // monolith read+parse per scenario; on a sharded run it re-ran the entire
   // validateCanonicalProgress (every shard read + every unit re-render + edit-policy
   // diff) per scenario — O(n²) in unit count for an n-unit run. Computed once and
-  // reused below; the per-unit mutateProgressUnit / readProgress(...).assembledText
-  // calls inside the loop remain per-scenario because they depend on that
-  // scenario's own just-written content. Named distinctly from the unrelated,
+  // reused below; legacy v1 monolith reads inside the loop remain per-scenario
+  // because they depend on that scenario's own just-written content. Named
+  // distinctly from the unrelated,
   // later `resolveProgressPath` call after the loop (Task 17 site) to avoid any
   // confusion between the two independent resolutions.
   const consumeLoopProgressPath = await resolveProgressPath(opts.runDir)
@@ -2017,7 +2019,7 @@ async function runExecution(state, opts) {
       fallback_used: fallbackUsed,
     }))
 
-    if (await fileExists(consumeLoopProgressPath)) {
+    if (await fileExists(consumeLoopProgressPath) && !hasStructuredScenarios) {
       await updateProgressFile(consumeLoopProgressPath, {
         id: scenario.id,
         title: scenario.title,
@@ -2029,22 +2031,21 @@ async function runExecution(state, opts) {
       })
     }
 
-    // Step-level checkboxes / unit status: a legacy monolith gets its existing
-    // PURE-transform treatment (unchanged since Task 12); a canonical
-    // (sharded) run instead mutates ONLY the owning unit's shard through the
-    // single-writer repository (progressStore's mutateProgressUnit, actor
-    // 'runtime') — never a whole-file write, and no Status Summary write
-    // (assembly derives it fresh from live per-unit statuses on every read;
-    // plan-shared-context.md: "summaries and aggregate snapshots are
-    // derived"). `consumeLoopProgressPath` is undefined exactly when
-    // readProgress succeeded with the sharded format (resolveProgressPath's
-    // own doc comment) — never when progress is genuinely missing
-    // (PROGRESS_MISSING always carries a real, if nonexistent, legacyPath) —
-    // so the sharded branch below never misfires on a not-yet-initialized run.
-    if (await fileExists(consumeLoopProgressPath)) {
-      const { updateScenarioStepBoxes, updateStatusSummary } = await import('../progress-tracking/progressMdWriter.mjs')
+    // Structured v2 progress was reconciled once, from result.json ground truth,
+    // before this loop. Keep the legacy v1 in-place path here; generic pre-structured
+    // logs were handled by updateProgressFile just above.
+    if (await fileExists(consumeLoopProgressPath) && !coverageManifest) {
+      const {
+        updateScenarioStepBoxes, updateScenarioStatus: updateProgressStatus,
+        updateStatusSummary, UNIT_STATUS_LABEL,
+      } = await import('../progress-tracking/progressMdWriter.mjs')
+      const { resultComponentReason, statusText } = await import('../progress-tracking/progressGroundTruth.mjs')
       const { assembledText: progressMd } = await readProgress(opts.runDir)
-      const ticked = updateScenarioStepBoxes(progressMd, scenario.id, {
+      const statusUpdated = updateProgressStatus(
+        progressMd, scenario.id,
+        statusText(UNIT_STATUS_LABEL[resolvedStatus], resultComponentReason(result)),
+      )
+      const ticked = updateScenarioStepBoxes(statusUpdated, scenario.id, {
         status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
         stepsPass: result.steps_pass ?? 0,
@@ -2065,13 +2066,6 @@ async function runExecution(state, opts) {
         blocked: counts.blocked,
         pending: counts.pending,
       }))
-    } else if (consumeLoopProgressPath === undefined) {
-      const { updateUnitStatus, tickUnitSetupSteps } = await import('../progress-tracking/progressMdWriter.mjs')
-      await mutateProgressUnit(opts.runDir, scenario.id, 'runtime', (block) =>
-        tickUnitSetupSteps(updateUnitStatus(block, resolvedStatus), {
-          status: resolvedStatus,
-          stepsPass: result.steps_pass ?? 0,
-        }))
     }
 
     // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's
@@ -2126,7 +2120,7 @@ async function runExecution(state, opts) {
   // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
   const eventsForRetry = await readEvents(opts.runDir)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
-  const testable = opts.scenarioFilter
+  const requestedTestable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
     : allTestable
 
@@ -2143,6 +2137,13 @@ async function runExecution(state, opts) {
   const generationFor = (id) => attemptCount(id) + 1
   const underAttemptCap = (s) => attemptCount(s.id) < MAX_SPAWN_ATTEMPTS
   const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, s.status]))
+  const scopeHasPending = requestedTestable.some(
+    (scenario) => ['pending', 'error'].includes(statusById.get(scenario.id)),
+  )
+  let testable = opts.scenarioFilter && scopeHasPending ? requestedTestable : allTestable
+  if (opts.scenarioFilter && !scopeHasPending) {
+    console.log('[execution] requested scenario scope is terminal; resuming with the next pending batch')
+  }
   const passedSet = new Set((stagedTask.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
   const isPendingOrError = (s) => statusById.has(s.id) && ['pending', 'error'].includes(statusById.get(s.id))
 
@@ -2185,21 +2186,28 @@ async function runExecution(state, opts) {
       ? (s) => !setupBlockedByUnit.get(s.id) && isUnitEligible(buildDependencyView(coverageManifest, s.id), statusById, eventsForRetry)
       : (s) => (s.depends_on || []).every((dep) => statusById.get(dep) === 'pass')
 
-  let selected
-  if (laneCount > 1) {
-    const isEligible = (s) => isPendingOrError(s) && underAttemptCap(s) && isUnblocked(s)
-    selected = selectUnblockedBatch(testable, isEligible, laneCount)
-  } else {
+  const selectFrom = (candidates) => {
+    if (laneCount > 1) {
+      const isEligible = (s) => isPendingOrError(s) && underAttemptCap(s) && isUnblocked(s)
+      return selectUnblockedBatch(candidates, isEligible, laneCount)
+    }
     // Serial (byte-identical legacy path): matrix chapter-gate first, then the bare find().
     let nextScenario
     if (matrixModel) {
-      const eligible = testable.filter(underAttemptCap)
+      const eligible = candidates.filter(underAttemptCap)
       nextScenario = selectNextUnblockedScenario(eligible, stagedTask.scenarios, matrixModel)
     }
     if (nextScenario === undefined) {
-      nextScenario = testable.find((s) => isPendingOrError(s) && underAttemptCap(s))
+      nextScenario = candidates.find((s) => isPendingOrError(s) && underAttemptCap(s))
     }
-    selected = nextScenario ? [nextScenario] : []
+    return nextScenario ? [nextScenario] : []
+  }
+
+  let selected = selectFrom(testable)
+  if (selected.length === 0 && opts.scenarioFilter && testable !== allTestable) {
+    console.log('[execution] requested scenario scope has no runnable units; resuming with the next pending batch')
+    testable = allTestable
+    selected = selectFrom(testable)
   }
 
   if (selected.length === 0) {

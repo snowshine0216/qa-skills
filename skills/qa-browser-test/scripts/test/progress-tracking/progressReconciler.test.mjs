@@ -412,17 +412,17 @@ describe('reconcileProgress — sharded (canonical) runs', () => {
     expect(libShard).toMatch(/\*\*Status:\*\* 🚫 Blocked/)
   })
 
-  it('resolves a fallback-flagged unit to degraded (from meta.json, never a legal result.status value) — same rule the live dispatch path uses', async () => {
+  it('keeps result.json as verdict ground truth when meta.json records fallback diagnostics', async () => {
     runDir = await makeShardedRun()
     writeUnitResult(runDir, U_LIB, { status: 'pass', steps_pass: 1 })
     mkdirSync(join(runDir, 'scenarios', U_LIB), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', U_LIB, 'meta.json'), JSON.stringify({ fallback_used: true }))
 
     const summary = await reconcileProgress(runDir)
-    expect(summary.counts.failed).toBe(1) // degraded folds into the 'failed' category
-    expect(summary.counts.completed).toBe(0)
+    expect(summary.counts.failed).toBe(0)
+    expect(summary.counts.completed).toBe(1)
     const libShard = readShard(runDir, shardIdOwning(runDir, U_LIB))
-    expect(libShard).toMatch(/\*\*Status:\*\* ⚠️ Degraded/)
+    expect(libShard).toMatch(/\*\*Status:\*\* ✅ Pass/)
   })
 
   it('derives counts spanning the full pass/fail/blocked/degraded/skipped/pending taxonomy', async () => {
@@ -434,7 +434,9 @@ describe('reconcileProgress — sharded (canonical) runs', () => {
 
     const summary = await reconcileProgress(runDir)
     expect(summary.scenariosUpdated).toBe(2) // 1 freshly reconciled + 1 already-skipped counted
-    expect(summary.counts).toEqual({ total: 2, completed: 1, failed: 0, blocked: 0, skipped: 1, pending: 0 })
+    expect(summary.counts).toEqual({
+      total: 2, completed: 1, failed: 0, blocked: 0, no_result: 0, skipped: 1, pending: 0,
+    })
   })
 
   it('repeated reconcile is byte-stable — a second pass rewrites nothing', async () => {

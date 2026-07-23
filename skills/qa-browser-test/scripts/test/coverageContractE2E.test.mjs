@@ -903,7 +903,9 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
     // Reconcile: the repository read derives the summary from live statuses —
     // never from a persisted block.
     const progress = await readProgress(runDir)
-    expect(progress.parsed.status_summary).toEqual({ total: 5, completed: 1, failed: 0, blocked: 0, skipped: 0, pending: 4 })
+    expect(progress.parsed.status_summary).toEqual({
+      total: 5, completed: 1, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 4,
+    })
     expect(progress.assembledText).toContain('## Status Summary\n- Total: 5\n- Completed: 1')
     const unit = progress.parsed.scenarios.find((s) => s.id === T18_LIB_1)
     expect(unit.checks.find((c) => c.check_id === 'chk-001a').status).toBe('pass')
