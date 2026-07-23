@@ -79,3 +79,74 @@ describe('value equivalence', () => {
     expect(p2.equivalence_status).toBe('unverified')
   })
 })
+
+// Finding 1 (review round 1): the frozen-inventory evidence resolver
+// (`evidenceResolver` in valueEquivalence.mjs) accepts Set/Map/array/function/
+// has-object inventories, but the verbatim Step-1 suite above never supplies
+// one. These focused cases exercise the injection point itself — the exact
+// place documented in the module header note — for the Set and function
+// forms, both when ids resolve (collapse accepted) and when they don't
+// (P1 throws / P2 records unverified).
+describe('evidenceResolver — frozen-inventory injection at the pure boundary', () => {
+  const twoMemberDimension = {
+    id: 'inventory-check',
+    values: [
+      { value: 'Alpha', class_id: 'group', authorable: true, observability: { status: 'verified' } },
+      { value: 'Beta', class_id: 'group', authorable: true, observability: { status: 'verified' } },
+    ],
+  }
+
+  const decisionsFor = (priority) => ({
+    priority,
+    representatives: { group: 'Alpha' },
+    collapse_evidence: { group: { evidence_ids: ['eng-42'], supports: 'shared-path' } },
+    promotions: {},
+    boundary_canaries: {},
+  })
+
+  it('resolves collapse evidence against a supplied Set inventory and accepts the collapse (P1)', () => {
+    const inventory = new Set(['eng-42'])
+    const result = partitionDimension(twoMemberDimension, decisionsFor('P1'), inventory)
+    expect(result.equivalence_status).toBe('verified')
+    expect(result.values.find(({ value }) => value === 'Beta')).toMatchObject({
+      role: 'collapsed',
+      collapsed_into: 'Alpha',
+      equivalence_status: 'verified',
+    })
+  })
+
+  it('throws when a P1 collapse cites an id absent from the Set inventory', () => {
+    const inventory = new Set(['some-other-id'])
+    expect(() => partitionDimension(twoMemberDimension, decisionsFor('P1'), inventory))
+      .toThrow(/unresolved|collapse evidence/i)
+  })
+
+  it('records unverified (no throw) when a P2 collapse cites an id absent from the Set inventory', () => {
+    const inventory = new Set(['some-other-id'])
+    const result = partitionDimension(twoMemberDimension, decisionsFor('P2'), inventory)
+    expect(result.equivalence_status).toBe('unverified')
+    expect(result.values.find(({ value }) => value === 'Beta')).toMatchObject({
+      role: 'collapsed',
+      equivalence_status: 'unverified',
+    })
+  })
+
+  it('resolves collapse evidence against a supplied function inventory and accepts the collapse (P1)', () => {
+    const known = new Set(['eng-42'])
+    const inventoryFn = (id) => known.has(id)
+    const result = partitionDimension(twoMemberDimension, decisionsFor('P1'), inventoryFn)
+    expect(result.equivalence_status).toBe('verified')
+  })
+
+  it('throws when a P1 collapse is unresolvable against a function inventory', () => {
+    const inventoryFn = () => false
+    expect(() => partitionDimension(twoMemberDimension, decisionsFor('P1'), inventoryFn))
+      .toThrow(/unresolved|collapse evidence/i)
+  })
+
+  it('records unverified (no throw) when a P2 collapse is unresolvable against a function inventory', () => {
+    const inventoryFn = () => false
+    const result = partitionDimension(twoMemberDimension, decisionsFor('P2'), inventoryFn)
+    expect(result.equivalence_status).toBe('unverified')
+  })
+})

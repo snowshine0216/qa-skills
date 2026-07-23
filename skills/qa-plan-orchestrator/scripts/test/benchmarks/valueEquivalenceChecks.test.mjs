@@ -123,3 +123,33 @@ describe('evaluateValueEquivalence aggregation', () => {
     expect(result.directChecks[0].perTrial[0].missing.length).toBeGreaterThan(0)
   })
 })
+
+// Minor 3 (review round 1): a degenerate config (zero trial snapshots, or a
+// missing dimension prefix) must read as "not evaluated" (null -> n/a + FAIL
+// in reportFormat.mjs), never as [] (zero violations -> reads as PASS). This
+// matches every other row's fail-closed invariant.
+describe('evaluateValueEquivalence fail-closed on degenerate configs (Minor 3)', () => {
+  it('returns null unauthorableUnits (not []) when zero trial snapshots were evaluated', () => {
+    const result = evaluateValueEquivalence({
+      trials: [],
+      config: { data_type_dimension_prefix: 'metric-data-type', library_unauthorable_values: ['Long'] },
+    })
+    expect(result.unauthorableUnits).toBe(null)
+  })
+
+  it('returns null unauthorableUnits (not []) when the dimension prefix is not configured', () => {
+    const result = evaluateValueEquivalence({
+      trials: [{ id: 'trial-1', scenarios: parsed.scenarios }],
+      config: { library_unauthorable_values: ['Long'] },
+    })
+    expect(result.unauthorableUnits).toBe(null)
+  })
+
+  it('still returns [] (evaluated, zero violations) when trials and prefix are both present', () => {
+    const result = evaluateValueEquivalence({
+      trials: [{ id: 'trial-1', scenarios: parsed.scenarios }],
+      config: { data_type_dimension_prefix: 'metric-data-type', library_unauthorable_values: ['Nonexistent'] },
+    })
+    expect(result.unauthorableUnits).toEqual([])
+  })
+})

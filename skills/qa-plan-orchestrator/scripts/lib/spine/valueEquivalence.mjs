@@ -9,7 +9,15 @@
 // finalization); unresolved P2/P3 runs one representative plus one applicable
 // boundary canary and records `equivalence_status: 'unverified'`. Collapsed values
 // are non-executable claims, never blocked units.
-import { classifyOracleKind } from '../risk/semanticId.mjs'
+//
+// INJECTION POINT: the frozen evidence inventory is a pure-boundary parameter
+// (`partitionDimension`'s third argument, or `decisions.evidence_inventory`) —
+// this module never sources it itself. Callers that skip it get bare id-shape
+// checking only, which can never prove collapse. The finalization gates MUST
+// pass the run's frozen evidence inventory here: Task 5's postValidatePhase5a
+// fixture gate and Task 6's phase7 promotion (`scripts/lib/final/phase7PlanPromotion.mjs`)
+// are where that wiring belongs — see `references/phase4b-contract.md`
+// "Value Equivalence Enforcement" for the normative statement.
 
 export const VALUE_ROLES = Object.freeze(['representative', 'promoted', 'collapsed'])
 export const PROMOTION_REASON_CODES = Object.freeze(['R1', 'R2', 'R3', 'R4'])
@@ -36,12 +44,6 @@ const classOf = (v) => v?.class_id ?? v?.value
 const isAuthorable = (v) => v.authorable === true || v.feasibility?.status === 'verified'
 const hasVerifiedObservability = (v) => v.observability?.status === 'verified'
 const isEligibleRepresentative = (v) => isAuthorable(v) && hasVerifiedObservability(v)
-
-// Typed-observability enrichment (reuses the Task-3 oracle-kind classifier):
-// when the contract carries oracle text but no kind, classify it deterministically.
-const withOracleKind = (observability) => (observability && observability.oracle && !observability.oracle_kind
-  ? { ...observability, oracle_kind: classifyOracleKind(observability.oracle) }
-  : observability)
 
 function assertGroundedPromotion(value, promo, resolves) {
   const reasons = promo?.promotion_reasons ?? []
@@ -81,7 +83,7 @@ function classPlan({ classId, members, decisions, resolves, sampling, dimensionI
 
 // Shape one input value into the exact per-value contract for its planned role.
 function shapeValue(v, plan, decisions) {
-  const base = { ...v, observability: withOracleKind(v.observability), promotion_reasons: [], collapsed_into: null, covered_by_class: null, boundaries: v.boundaries ?? [] }
+  const base = { ...v, promotion_reasons: [], collapsed_into: null, covered_by_class: null, boundaries: v.boundaries ?? [] }
   const promo = decisions.promotions?.[v.value]
   if (promo) {
     return { ...base, role: 'promoted', reason: promo.reason ?? 'promoted by resolver decision', evidence_ids: [...(promo.evidence_refs ?? promo.evidence_ids ?? [])], equivalence_status: 'verified', promotion_reasons: [...promo.promotion_reasons], boundaries: [...(promo.boundaries ?? base.boundaries)] }

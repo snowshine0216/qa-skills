@@ -77,10 +77,13 @@ function bestText(scenarios, concepts) {
 export function evaluateValueEquivalence({ trials = [], config = {} }) {
   const prefix = config.data_type_dimension_prefix ?? null
   const perTrialMax = prefix ? trials.map((t) => maxExecutedValuesPerAxis(t.scenarios, prefix)) : []
-  const unauthorableUnits = prefix
+  // Fail-closed: no prefix configured, or zero trial snapshots to evaluate,
+  // means this gate was never actually run — null (-> n/a + FAIL in
+  // reportFormat.mjs), never [] (which reads as "evaluated, zero violations").
+  const unauthorableUnits = prefix && trials.length > 0
     ? trials.flatMap((t) => unauthorableExecutedUnits(t.scenarios, prefix, config.library_unauthorable_values)
       .map((row) => ({ trial: t.id, ...row })))
-    : []
+    : null
   const amplifications = trials
     .map((t) => recomputedAmplification(t.scenarios))
     .filter((amp) => amp !== null)

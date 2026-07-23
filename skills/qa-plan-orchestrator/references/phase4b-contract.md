@@ -37,6 +37,38 @@ Every scenario's `- Applies to: <Surface-coordinate>/<mode>; …` first leaf lin
 
 If the Phase 4a draft contains a `## Common Setup` section (`### CS-1`, `### CS-2`, … immediately after `## Pre-Requisites` — grammar defined in `phase4a-contract.md`), copy it into the Phase 4b draft verbatim, in the same position. Do not merge, rename, renumber, or empty a `CS-N` entry — an empty CS block (a `### CS-N` heading with zero indented steps) is FORBIDDEN and silently drops every scenario step that references it. Preserve every `From Common Setup CS-N …` reference in scenario steps unchanged unless a scenario rename requires updating the reference alongside it.
 
+## Value Equivalence Enforcement
+
+The `Iterates:` line preserved verbatim under [Output Shape](#output-shape) carries the
+Task 4B value-equivalence contract (`scripts/lib/spine/valueEquivalence.mjs`); Phase 4b's
+job is to preserve that line unchanged, never to re-derive or re-resolve the equivalence
+decisions behind it. Two enforcement facts govern what "preserved" must mean downstream:
+
+- **P0/P1 unresolved equivalence blocks finalization.** A dimension whose collapse
+  evidence does not resolve against the frozen evidence inventory is not "verified" —
+  the finalization gates (Phase 5a acceptance and Phase 7 plan promotion, i.e.
+  `scripts/lib/postValidate/postValidatePhase5a.mjs`'s fixture gate and
+  `scripts/lib/final/phase7PlanPromotion.mjs`) MUST run the priority-aware check
+  (`partitionDimension`, or an equivalent re-derivation) with that run's frozen evidence
+  inventory before accepting or promoting a plan whose spine carries P0/P1 value-role
+  metadata. Bare id-shape checking with no inventory is insufficient — free-text
+  citations can never prove collapse. `P2`/`P3` unresolved equivalence instead executes
+  one representative plus one applicable boundary canary and records
+  `equivalence_status: unverified` on the affected values and dimension; that is the
+  expected, non-blocking terminal state for lower-priority classes, not a defect to
+  re-resolve at grouping time.
+
+- **Executed-value projection is a drafting convention, not `Iterates:` grammar.** On an
+  `Iterates:` line drafted from a representative (e.g. `- Iterates: metric-data-type =
+  Integer; Long`), the FIRST value is the one the scenario actually executes; every
+  remaining value is a collapsed member's VISIBLE EQUIVALENCE CLAIM riding that line —
+  not an additional executed unit. Phase 4b must not reorder, truncate, or otherwise
+  disturb the value order on a preserved `Iterates:` line, since reordering silently
+  changes which value counts as "executed" under this convention. Tasks 6-7's v3
+  scheduler consumes this same first-value-executed projection when computing
+  schedulable units and realized amplification — a plan that reorders the line without
+  updating the scheduler's assumption would silently misreport what actually ran.
+
 ## Canonical Top Layer
 
 Every canonical layer below MUST appear as a top-level `- <Label>` node in the Phase 4b draft. Omitting a layer (the most-common one omitted is `Compatibility`) is a hard validator failure — emit either a stub scenario or an explicit `Out of Scope / Assumptions` rationale, never silently drop the layer.

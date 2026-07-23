@@ -40,7 +40,7 @@ function valueEquivalenceLines(result, featureKeys) {
     if (!ve) return []
     return [
       ...(ve.maxExecutedValuesPerAxis !== null ? [`  ${key}: max executed data-type values per axis = ${ve.maxExecutedValuesPerAxis}`] : []),
-      ...ve.unauthorableUnits.map((u) => `  ${key} ${u.trial}: unauthorable executed unit ${u.axis} = ${u.value} ("${u.scenario}")`),
+      ...(ve.unauthorableUnits ?? []).map((u) => `  ${key} ${u.trial}: unauthorable executed unit ${u.axis} = ${u.value} ("${u.scenario}")`),
       ...(ve.recomputedInitialAmplification !== null ? [`  ${key}: recomputed initial amplification = ${ve.recomputedInitialAmplification}`] : []),
       ...ve.directChecks.flatMap((check) => check.perTrial.map((t) =>
         `  ${key} ${t.trial} [${check.id}]: ${t.covered ? `covered by "${t.by}"` : `NOT covered -> missing ${t.missing.join(', ')}`}`)),
