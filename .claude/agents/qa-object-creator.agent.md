@@ -32,8 +32,14 @@ The orchestrator supplies the absolute paths via two env vars on your subagent p
 2. Follow the creation steps provided in the task.
 3. Take screenshots at key steps:
    `playwright-cli screenshot --filename="$QA_BROWSER_SCREENSHOT_DIR/NNN-slug.png"`.
-4. Verify the object was created.
-5. Record the object's location/ID for downstream scenarios.
+4. Live-verify each component you can verify: re-open or re-read the created artifact LIVE
+   (never a value you cached during creation), read the actual field, and record a verification
+   `{ component_id, verified_field, observed_value, verified_at, status, evidence_ref }` (see
+   Result Format below). Cached IDs/locations without this live re-check are advisory only —
+   they never count toward readiness.
+5. If the object has more than one verifiable component, verify each and emit `components[]`.
+   For a single-component object, the legacy `status`+`location` contract below remains the
+   documented fallback.
 
 If creation partially fails (e.g., container created but components failed):
 - Take a screenshot of the failing area.
@@ -46,7 +52,40 @@ If creation fully fails:
 
 ## Result Format
 
-Write `result.json` (path supplied as the `output_file` arg). Required fields:
+Write `result.json` (path supplied as the `output_file` arg).
+
+For an object with multiple verifiable components, write a component-aware result — one
+`components[]` entry per LIVE-verified component (re-open/re-read the artifact; never report a
+cached value as `ready`):
+
+```json
+{
+  "object_name": "$QA_BROWSER_UNIT_ID",
+  "components": [
+    {
+      "component_id": "<component>",
+      "status": "ready" | "failed",
+      "verification": {
+        "component_id": "<component>",
+        "verified_field": "<field you actually read>",
+        "observed_value": "<what you observed>",
+        "verified_at": "<ISO-8601>",
+        "status": "ready" | "failed",
+        "evidence_ref": "objects/<unit>/screenshots/NNN-<slug>.png"
+      }
+    }
+  ],
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+```
+
+A component's own `status` must equal its `verification.status`. Cached IDs, locations, and
+row/column counts recorded WITHOUT this live re-verification are advisory only — never report
+them as `components[]`.
+
+For a SINGLE-component object, the legacy contract remains the documented fallback — required
+fields:
 
 ```json
 {
@@ -88,5 +127,8 @@ When your task says "build ONE page of a single test-bench dashboard", you are i
 4. Skip objects already marked `created:true` (resume).
 5. SAVE the dashboard after the page is built.
 6. Write the per-page `result.json` listing every object's outcome (`{ page_id, status,
-   objects: [{ id, status, errors }], started_at, completed_at }`). Page status is `partial`
-   if any object failed; failed objects keep `created:false`.
+   objects: [{ id, status, components?, errors }], started_at, completed_at }`). Page status is
+   `partial` if any object failed. Per object, live-verify components the same way as the
+   single-object contract above (re-open/re-read the object LIVE; cached values are advisory
+   only) and emit `components[]`; an object with a single component may omit `components[]` and
+   use `status` alone (legacy fallback). Failed objects keep `created:false`.

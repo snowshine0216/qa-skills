@@ -20,6 +20,83 @@ import { appendCheckEvent, isUnitBlockedBySetup } from '../coverage-contract/che
 import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
 import { isV2UnitId } from '../coverage-contract/executionUnitId.mjs'
 import { assertManifestReadable } from '../coverage-contract/v2ManifestGuard.mjs'
+import { validateComponentRecord, deriveObjectStatus } from '../object-provisioning/componentReadiness.mjs'
+import {
+  OBJECT_RESULT_COMPONENTS_EMPTY,
+  OBJECT_COMPONENT_STATUS_CONFLICT,
+  OBJECT_RESULT_STATUS_CONFLICT,
+  OBJECT_COMPONENT_EVIDENCE_INVALID,
+} from '../object-provisioning/objectsErrors.mjs'
+
+const COMPONENT_LEVEL_STATUSES = ['ready', 'failed']
+
+// Checklist 2 / Task 2 (fix A4): pure — decide whether a component-aware object result
+// (`result.components` is an array) is admissible BEFORE any canonical write, and what
+// object-level status it derives to. Never throws; returns `{ ok:true, status }` or
+// `{ ok:false, code, message }` for the caller to raise as a stable-`.code` Error — same
+// code-identity pattern as objectsErrors.mjs. Checked in this order: empty components[]
+// first (a component-aware result must verify at least one component), then every
+// component's OWN verification record (validateComponentRecord — malformed evidence must
+// never reach commit), then each component's wrapper `status` against its own
+// `verification.status` (must agree, and must be 'ready'/'failed' — 'unverified' is
+// legacy/adapter-only semantics, never a fresh creator result), then — only once every
+// component is individually sound — the top-level `status` (if present) against the
+// status `deriveObjectStatus` derives from the (now-trusted) components.
+function checkComponentAwareResult(result) {
+  const components = result.components
+  if (components.length === 0) {
+    return {
+      ok: false,
+      code: OBJECT_RESULT_COMPONENTS_EMPTY,
+      message: 'components[] is present but empty — a component-aware result must verify at least one component',
+    }
+  }
+
+  const evidenceErrors = components.flatMap((c, index) => {
+    const check = validateComponentRecord(c?.verification)
+    return check.ok ? [] : [{ index, component_id: c?.component_id, errors: check.errors }]
+  })
+  if (evidenceErrors.length > 0) {
+    return {
+      ok: false,
+      code: OBJECT_COMPONENT_EVIDENCE_INVALID,
+      message: `invalid component verification evidence: ${JSON.stringify(evidenceErrors)}`,
+    }
+  }
+
+  const conflicted = components.find((c) =>
+    !COMPONENT_LEVEL_STATUSES.includes(c?.status) || c.status !== c.verification.status)
+  if (conflicted) {
+    return {
+      ok: false,
+      code: OBJECT_COMPONENT_STATUS_CONFLICT,
+      message: `component "${conflicted?.component_id}" status "${conflicted?.status}" must equal its `
+        + `verification.status "${conflicted?.verification?.status}" (and be "ready" or "failed")`,
+    }
+  }
+
+  const derived = deriveObjectStatus(components.map((c) => c.verification))
+  if (result.status !== undefined && result.status !== derived.status) {
+    return {
+      ok: false,
+      code: OBJECT_RESULT_STATUS_CONFLICT,
+      message: `result.status "${result.status}" conflicts with the status derived from `
+        + `components[] ("${derived.status}")`,
+    }
+  }
+
+  return { ok: true, status: derived.status }
+}
+
+// Effect boundary: raise `check`'s rejection as an Error carrying its stable `.code` — the
+// same shape RESULT_INVALID/V2_MANIFEST_REQUIRED already use, so every caller (CLI, tests)
+// dispatches on `err.code` alone.
+function throwIfRejected(check) {
+  if (check.ok) return
+  const err = new Error(`${check.code}: ${check.message}`)
+  err.code = check.code
+  throw err
+}
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
   return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
@@ -100,9 +177,15 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
 
   const result = await readJson(unitResultPath(containerDir), null)
   const SCENARIO_STATUSES = ['pass', 'fail', 'blocked']
+  // Checklist 2 / Task 2 (fix A4): a component-aware object result (`components` is an
+  // array) may omit the legacy top-level `status` entirely — it is derived from the
+  // components instead — so `isResultValid` accepts EITHER a valid legacy status OR the
+  // presence of a components array here; `checkComponentAwareResult` below is what
+  // actually validates that array's contents (including rejecting it if empty).
+  const hasComponents = kind === 'object' && Array.isArray(result?.components)
   const isResultValid = result && (
     kind === 'object'
-      ? isValidStatus(result.status)
+      ? (isValidStatus(result.status) || hasComponents)
       : SCENARIO_STATUSES.includes(result.status)
   )
   if (!isResultValid) {
@@ -110,6 +193,14 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     err.code = 'RESULT_INVALID'
     throw err
   }
+
+  // Validated BEFORE any of this function's own writes (mkdir above is idempotent on an
+  // already-existing container; nothing else has written yet) — same guard-placement
+  // discipline as the v2-manifest guard above: a rejection here leaves the run dir
+  // byte-stable (no manifest, meta, event, or usage write for this commit attempt).
+  const componentCheck = hasComponents ? checkComponentAwareResult(result) : null
+  if (componentCheck) throwIfRejected(componentCheck)
+  const objectStatus = kind === 'object' ? (hasComponents ? componentCheck.status : result.status) : undefined
 
   const rawErrors = result.errors ?? []
   const canonicalErrors = normalizeErrors(rawErrors)
@@ -158,11 +249,14 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     // manifest → null (skip, unchanged contract); a legacy monolith throws
     // OBJECTS_MIGRATION_REQUIRED and propagates as this commit's failure.
     await updateObjectStatusLocked(runDir, (manifest) => updateEntryStatus(manifest, unitId, {
-      status: result.status,
+      status: objectStatus,
       errors: canonicalErrors,
       result_path: `objects/${unitId}/result.json`,
       last_attempt_at: result.completed_at ?? nowIso(),
       attempts: attempt,
+      // Task 2 pass-through only — Task 4 formalizes derivation storage inside
+      // objectsManifest.mjs itself; this task just carries components[] onto the entry.
+      ...(hasComponents ? { components: result.components } : {}),
     }))
   }
 
@@ -234,7 +328,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
 
   const ts = nowIso()
   if (kind === 'object') {
-    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: result.status, timestamp: ts }, { locked: true })
+    await appendObjectEndEvent(runDir, { stage: 'object_creation', attempt, object_name: unitId, status: objectStatus, timestamp: ts }, { locked: true })
     try {
       const sync = await maybeRecordToInventory({ runDir, unitId, result, repoRoot: resolveRepoRoot() })
       if (!sync.recorded && sync.reason && sync.reason !== 'disabled' && sync.reason !== 'not-created') {

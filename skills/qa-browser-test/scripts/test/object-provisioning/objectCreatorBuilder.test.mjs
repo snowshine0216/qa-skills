@@ -99,6 +99,47 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
   })
 })
 
+// Checklist 2 / Task 2 (fix A4) — the creator prompt must instruct LIVE per-component
+// verification (re-open/re-read the created artifact) and emit the component-aware
+// `components[]` contract, while explicitly labeling cached values without such
+// verification as advisory-only, and keeping the legacy single-component contract
+// documented as the fallback.
+describe('buildObjectCreatorPrompt — component verification contract (checklist 2, Task 2)', () => {
+  it('instructs live re-verification (re-open/re-read, never a cached value) after creation', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/## Component Verification/)
+    expect(prompt).toMatch(/re-open|re-read/i)
+    expect(prompt).toMatch(/live/i)
+  })
+
+  it('names every field of the Task-1 verification record', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/verified_field/)
+    expect(prompt).toMatch(/observed_value/)
+    expect(prompt).toMatch(/verified_at/)
+    expect(prompt).toMatch(/evidence_ref/)
+  })
+
+  it('emits the components[] result contract with a nested verification record', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/"components":/)
+    expect(prompt).toMatch(/"verification":/)
+    expect(prompt).toMatch(/"component_id":/)
+  })
+
+  it('states cached IDs/locations without live re-verification are advisory only', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/advisory only/i)
+  })
+
+  it('keeps the legacy single-component result contract documented as the fallback', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/single-component/i)
+    expect(prompt).toMatch(/"status": "created"/)
+    expect(prompt).toMatch(/"location":/)
+  })
+})
+
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join as pjoin } from 'node:path'
@@ -129,5 +170,18 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const model = matrixModel()
     const unit = pageBuildUnits(model)[0]
     expect(() => buildPageBuilderRequest(unit, model, '/run', 0, {})).toThrow(/strategyTestRunDir/)
+  })
+
+  // Checklist 2 / Task 2 (fix A4): the matrix per-page prompt gets the same live-verification
+  // extension per object entry as the single-object contract above.
+  it('extends the per-object contract with the same live-verification instructions', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
+    const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
+    const task = req.openclaw.args.task
+    expect(task).toMatch(/## Component Verification/)
+    expect(task).toMatch(/re-open|re-read/i)
+    expect(task).toMatch(/advisory only/i)
+    expect(task).toMatch(/"components":/)
   })
 })

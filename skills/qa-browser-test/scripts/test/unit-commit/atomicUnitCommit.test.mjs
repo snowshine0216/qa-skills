@@ -804,6 +804,175 @@ describe('commitUnit — findingsSynced fallback (F8)', () => {
   })
 })
 
+// ── Checklist 2 / Task 2 (fix A4) — component-aware creator result contract,
+// validated BEFORE canonical commit. `components[]` entries carry a wrapper
+// `{ component_id, status, verification }`; `verification` is the Task-1
+// record (componentReadiness.mjs) that `validateComponentRecord` structurally
+// validates and `deriveObjectStatus` derives the object's status from.
+function componentEntry(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+describe('commitUnit — component-aware object result (checklist 2, Task 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('derives status "partial" from mixed ready/failed components and stores components on the manifest entry', async () => {
+    await seedObject(runDir, 'QA-Mixed', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-Mixed/result.json'), JSON.stringify({
+      object_name: 'QA-Mixed',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Mixed', attempt: 1 })
+
+    const manifest = await repoReadObjectsManifest(runDir)
+    const entry = manifest.strategy_objects.find(o => o.name === 'QA-Mixed')
+    expect(entry.status).toBe('partial')
+    expect(entry.components).toHaveLength(2)
+    expect(entry.components.map(c => c.component_id)).toEqual(['panel', 'grid'])
+
+    const events = await readEvents(runDir)
+    const endEv = events.find(e => e.kind === 'object_end' && e.id === 'QA-Mixed')
+    expect(endEv.status).toBe('partial')
+  })
+
+  // NOTE: top-level `status: 'created'` is included here (agreeing with the derivation)
+  // rather than omitted. reconcileFromDisk (called at the end of commitUnitLocked, NOT a
+  // Task 2 file — Task 4 owns making it component-aware) still re-derives status from the
+  // raw top-level `result.status` with a 'partial' fallback on missing/invalid status; an
+  // omitted top-level status would have this test's correctly-derived 'created' immediately
+  // overwritten by that not-yet-component-aware reconcile pass. Task 2's own contract (commit
+  // validates + derives BEFORE any write) is exercised regardless of what the reconciler does
+  // afterward — see the "mixed → partial" test above, whose expected value happens to already
+  // match the reconciler's own fallback default.
+  it('derives status "created" when every component is ready (top-level status supplied and agreeing)', async () => {
+    await seedObject(runDir, 'QA-AllReady', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-AllReady/result.json'), JSON.stringify({
+      object_name: 'QA-AllReady',
+      status: 'created',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'ready')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-AllReady', attempt: 1 })
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.strategy_objects.find(o => o.name === 'QA-AllReady').status).toBe('created')
+  })
+
+  it('rejects an invalid component verification record atomically — OBJECT_COMPONENT_EVIDENCE_INVALID, byte-stable run dir', async () => {
+    await seedObject(runDir, 'QA-BadEvidence', 'partial')
+    const containerDir = join(runDir, 'objects', 'QA-BadEvidence')
+    writeFileSync(join(containerDir, 'result.json'), JSON.stringify({
+      object_name: 'QA-BadEvidence',
+      components: [componentEntry('panel', 'ready', { verified_at: 'not-a-timestamp' })],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const resultBefore = readFileSync(join(containerDir, 'result.json'), 'utf8')
+    const entriesBefore = readdirSync(containerDir).sort()
+    const manifestBefore = await repoReadObjectsManifest(runDir)
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-BadEvidence', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECT_COMPONENT_EVIDENCE_INVALID')
+    expect(readFileSync(join(containerDir, 'result.json'), 'utf8')).toBe(resultBefore)
+    expect(readdirSync(containerDir).sort()).toEqual(entriesBefore)
+    expect(existsSync(join(containerDir, 'meta.json'))).toBe(false)
+    const events = await readEvents(runDir)
+    expect(events.filter(e => e.kind === 'object_end' && e.id === 'QA-BadEvidence')).toHaveLength(0)
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
+    expect(await repoReadObjectsManifest(runDir)).toEqual(manifestBefore)
+  })
+
+  it('rejects components: [] with OBJECT_RESULT_COMPONENTS_EMPTY', async () => {
+    await seedObject(runDir, 'QA-EmptyComponents', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-EmptyComponents/result.json'), JSON.stringify({
+      object_name: 'QA-EmptyComponents',
+      components: [],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-EmptyComponents', attempt: 1 }).catch((e) => e)
+    expect(err.code).toBe('OBJECT_RESULT_COMPONENTS_EMPTY')
+  })
+
+  it('rejects a top-level status that conflicts with the derived component status — OBJECT_RESULT_STATUS_CONFLICT', async () => {
+    await seedObject(runDir, 'QA-StatusConflict', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-StatusConflict/result.json'), JSON.stringify({
+      object_name: 'QA-StatusConflict',
+      status: 'created', // claims fully created, but one component below failed
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-StatusConflict', attempt: 1 }).catch((e) => e)
+    expect(err.code).toBe('OBJECT_RESULT_STATUS_CONFLICT')
+  })
+
+  it('accepts a top-level status that AGREES with the derived component status', async () => {
+    await seedObject(runDir, 'QA-StatusAgree', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-StatusAgree/result.json'), JSON.stringify({
+      object_name: 'QA-StatusAgree',
+      status: 'partial',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-StatusAgree', attempt: 1 })).resolves.toBeDefined()
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.strategy_objects.find(o => o.name === 'QA-StatusAgree').status).toBe('partial')
+  })
+
+  it('rejects a component whose own status disagrees with its verification.status — OBJECT_COMPONENT_STATUS_CONFLICT', async () => {
+    await seedObject(runDir, 'QA-CompConflict', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-CompConflict/result.json'), JSON.stringify({
+      object_name: 'QA-CompConflict',
+      components: [componentEntry('panel', 'ready', { status: 'failed' })],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-CompConflict', attempt: 1 }).catch((e) => e)
+    expect(err.code).toBe('OBJECT_COMPONENT_STATUS_CONFLICT')
+  })
+
+  it('rejects a component-level status of "unverified" — not allowed on fresh creator results — OBJECT_COMPONENT_STATUS_CONFLICT', async () => {
+    await seedObject(runDir, 'QA-Unverified', 'partial')
+    writeFileSync(join(runDir, 'objects/QA-Unverified/result.json'), JSON.stringify({
+      object_name: 'QA-Unverified',
+      components: [componentEntry('panel', 'unverified')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-Unverified', attempt: 1 }).catch((e) => e)
+    expect(err.code).toBe('OBJECT_COMPONENT_STATUS_CONFLICT')
+  })
+
+  it('regression pin: a legacy result with no components key commits exactly as before', async () => {
+    await seedObject(runDir, 'QA-LegacyPin', 'created')
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-LegacyPin', attempt: 1 })
+    const manifest = await repoReadObjectsManifest(runDir)
+    const entry = manifest.strategy_objects.find(o => o.name === 'QA-LegacyPin')
+    expect(entry.status).toBe('created')
+    expect(entry.components).toBeUndefined()
+  })
+})
+
 describe('commitUnit — findingsSync failure logging', () => {
   let runDir
   beforeEach(() => { runDir = makeRunDir() })

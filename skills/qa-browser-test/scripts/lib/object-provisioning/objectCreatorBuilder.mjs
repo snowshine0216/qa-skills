@@ -46,9 +46,63 @@ ${envJson}
 
 ${screenshotBlock()}
 
+## Component Verification (live evidence required)
+
+After creating the object, do NOT trust cached IDs, locations, or row/column counts alone —
+for each verifiable component:
+
+1. Re-open or re-read the created artifact LIVE in the application (never a value you cached during creation).
+2. Read the actual field you are verifying directly from what is rendered (a title, a row count, a column header, etc.).
+3. Capture a screenshot as \`evidence_ref\` and record a calendar-valid ISO-8601 \`verified_at\` timestamp.
+4. Record the verification:
+
+\`\`\`json
+{
+  "component_id": "<component>",
+  "verified_field": "<field name you read>",
+  "observed_value": "<what you actually observed>",
+  "verified_at": "<ISO-8601, e.g. 2026-05-04T00:01:30Z>",
+  "status": "ready" | "failed",
+  "evidence_ref": "objects/${obj.name}/screenshots/NNN-<slug>.png"
+}
+\`\`\`
+
+Cached IDs, locations, and row/column counts recorded WITHOUT this live re-verification step are
+advisory only — they do NOT count toward object readiness and must never be reported inside
+\`components[]\`.
+
 ## Result format
 
-On success, write JSON like:
+For an object with multiple verifiable components, write a \`components[]\` array — one entry per
+component you LIVE-verified above:
+
+\`\`\`json
+{
+  "object_name": "${obj.name}",
+  "components": [
+    {
+      "component_id": "<component>",
+      "status": "ready",
+      "verification": {
+        "component_id": "<component>",
+        "verified_field": "<field name you read>",
+        "observed_value": "<what you actually observed>",
+        "verified_at": "<ISO-8601>",
+        "status": "ready",
+        "evidence_ref": "objects/${obj.name}/screenshots/NNN-<slug>.png"
+      }
+    }
+  ],
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+\`\`\`
+
+Each component's own \`status\` MUST equal its \`verification.status\` (both \`"ready"\` or both
+\`"failed"\`) — never report a component \`ready\` without matching live evidence.
+
+For a SINGLE-component object, the legacy contract below remains the documented fallback — write
+it exactly as before:
 
 \`\`\`json
 {
@@ -166,16 +220,46 @@ After all objects on this page are built, SAVE the dashboard.
 
 ${screenshotBlock()}
 
+## Component Verification (live evidence required, per object)
+
+For each object above, after building it, do NOT trust cached IDs/locations alone: re-open or
+re-read the object LIVE, read the actual field you are verifying from what is rendered, capture a
+screenshot as \`evidence_ref\`, and record a verification \`{ component_id, verified_field,
+observed_value, verified_at (ISO-8601), status: "ready" | "failed", evidence_ref }\`. Cached
+values recorded WITHOUT this live re-check are advisory only — they do NOT count toward
+readiness and must never be reported inside an object's \`components[]\`.
+
 ## Result format
 
-Write JSON listing each object's outcome:
+Write JSON listing each object's outcome. For an object with multiple verifiable components,
+give it a \`components[]\` array (same shape as the single-object contract); each component's own
+\`status\` must equal its \`verification.status\`. An object with a single component may omit
+\`components[]\` and use \`status\` alone (legacy fallback):
 
 \`\`\`json
 {
   "page_id": "${pageUnit.pageId}",
   "status": "created" | "partial" | "failed",
   "objects": [
-    { "id": "<object id>", "status": "created" | "partial" | "failed", "errors": [] }
+    {
+      "id": "<object id>",
+      "status": "created" | "partial" | "failed",
+      "components": [
+        {
+          "component_id": "<component>",
+          "status": "ready",
+          "verification": {
+            "component_id": "<component>",
+            "verified_field": "<field name you read>",
+            "observed_value": "<what you actually observed>",
+            "verified_at": "<ISO-8601>",
+            "status": "ready",
+            "evidence_ref": "objects/${pageUnit.pageId}/screenshots/NNN-<slug>.png"
+          }
+        }
+      ],
+      "errors": []
+    }
   ],
   "started_at": "<ISO-8601>",
   "completed_at": "<ISO-8601>"

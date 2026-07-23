@@ -54,3 +54,34 @@ export const OBJECT_IDENTITY_NOT_FOUND = 'OBJECT_IDENTITY_NOT_FOUND'
 // objects_to_create/ directory (see run-artifacts/migrateObjectsArtifact.mjs,
 // Task 9) before updateObjectsManifest can transform it again.
 export const OBJECTS_MIGRATION_REQUIRED = 'OBJECTS_MIGRATION_REQUIRED'
+
+// Checklist 2 / Task 2 (fix A4): a component-aware object creator result
+// (result.components is an array) carries it EMPTY. Explicit-but-empty is not
+// the same as omitted (the legacy, non-component path) — a component-aware
+// result must live-verify at least one component, or a creator that cannot
+// verify anything simply omits the `components` key and reports legacy-style.
+export const OBJECT_RESULT_COMPONENTS_EMPTY = 'OBJECT_RESULT_COMPONENTS_EMPTY'
+
+// One `components[].status` ('ready'|'failed' only at this level) disagrees
+// with its own `verification.status` (the Task-1 record) — the two must
+// always agree. Also fires when the component-level status is anything other
+// than 'ready'/'failed' (e.g. 'unverified'): that value is legacy/adapter
+// semantics (Task 3), never a fresh creator result — a creator that did not
+// verify a component simply omits it rather than asserting a status its own
+// evidence does not back.
+export const OBJECT_COMPONENT_STATUS_CONFLICT = 'OBJECT_COMPONENT_STATUS_CONFLICT'
+
+// A component-aware result's top-level `status` is present ALONGSIDE a
+// non-empty `components[]` and disagrees with the status `deriveObjectStatus`
+// would derive from those components. Top-level `status` is otherwise
+// IGNORED for commit purposes once components are present — this code fires
+// only on an explicit, irreconcilable disagreement, never a silent override.
+export const OBJECT_RESULT_STATUS_CONFLICT = 'OBJECT_RESULT_STATUS_CONFLICT'
+
+// At least one `components[].verification` record failed
+// validateComponentRecord (componentReadiness.mjs) — structurally invalid
+// evidence must never reach canonical commit. Rejected atomically, before any
+// write: no manifest, meta.json, events.jsonl, or usage write happens for
+// this commit attempt; result.json is left exactly as the creator wrote it,
+// for diagnosis.
+export const OBJECT_COMPONENT_EVIDENCE_INVALID = 'OBJECT_COMPONENT_EVIDENCE_INVALID'
