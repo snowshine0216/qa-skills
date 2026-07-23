@@ -63,6 +63,50 @@ describe('buildReviewPrompt — coverage-contract v2 ground truth', () => {
     expect(out).not.toContain('Ground Truth')
     expect(out).not.toContain('Coverage Execution Manifest')
   })
+
+  // Fix (review findings, same defect class as Task 8): formatManifestGroundTruth
+  // unconditionally rendered `${c.dimension} = ${c.value}` for every check, which for a
+  // schema-2 ACCEPTANCE check (action/expected, no dimension/value at all) produced
+  // literally `undefined = undefined` in the qa-test-reviewer ground-truth prompt.
+  it('renders an acceptance check as action → expected, never "undefined = undefined"', () => {
+    const manifestWithAcceptance = {
+      content_hash: 'deadbeef',
+      execution_units: [
+        { id: 'scenario-05--Library-Report--authoring', source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      ],
+      checks: [
+        { check_id: 'acc-1', unit_id: 'scenario-05--Library-Report--authoring', check_kind: 'acceptance', action: 'Save the report', expected: 'Report saves without error', fixture_name: 'QA-Authoring-Report' },
+      ],
+    }
+    const out = buildReviewPrompt({
+      testPlanText: '<!-- coverage_contract_version: 2 -->',
+      strategyTestRunDir: '/runs/abc',
+      manifest: manifestWithAcceptance,
+    })
+    expect(out).toContain('Save the report → Report saves without error')
+    expect(out).not.toContain('undefined')
+  })
+
+  // The pre-existing null-dimension parity canary (an ITERATION check with
+  // dimension/value both null) must keep rendering literally "null = null" —
+  // never be mistaken for an acceptance check or reformatted.
+  it('keeps rendering the null-dimension parity canary as literal "null = null" (iteration check_kind, unchanged)', () => {
+    const manifestWithCanary = {
+      content_hash: 'deadbeef',
+      execution_units: [
+        { id: 'scenario-06--Library-Report--consumption', source_scenario_id: 'scenario-06', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+      ],
+      checks: [
+        { check_id: 'canary-1', unit_id: 'scenario-06--Library-Report--consumption', check_kind: 'iteration', dimension: null, value: null },
+      ],
+    }
+    const out = buildReviewPrompt({
+      testPlanText: '<!-- coverage_contract_version: 2 -->',
+      strategyTestRunDir: '/runs/abc',
+      manifest: manifestWithCanary,
+    })
+    expect(out).toContain('null = null')
+  })
 })
 
 // ── Task 14: structured per-target (local shard / header) v2 review requests ────

@@ -242,6 +242,36 @@ describe('buildJoinRecord — coverage-contract v2 evidence (Task 8)', () => {
     })
     expect(rec.checks).toEqual([])
   })
+
+  // Fix (review findings, same defect class as Task 8): buildCoverageEvidence dropped
+  // check_kind/action/expected for an ACCEPTANCE check_result, leaving it
+  // indistinguishable from the null-dimension parity canary (both end up
+  // {dimension: null, value: null, ...}). Carry check_kind/action/expected through
+  // instead, distinctly shaped from an iteration entry.
+  it('carries check_kind/action/expected through for an acceptance check_result, distinguishing it from the null-dimension parity canary', () => {
+    const parsed = {
+      id: 'scenario-05--Library-Report--authoring', title: 'Zero-iteration authoring', priority: 'P1',
+      uses: [], steps: [{ action: 'Open for authoring' }], expected: 'authoring succeeds',
+    }
+    const checkResults = [
+      {
+        check_id: 'acc-1', unit_id: 'scenario-05--Library-Report--authoring', check_kind: 'acceptance',
+        dimension: null, value: null, action: 'Save the report', expected: 'Report saves without error',
+        status: 'fail', coverage_depth: 'master', evidence: 'save button disabled',
+      },
+    ]
+    const rec = buildJoinRecord({
+      scenarioId: 'scenario-05--Library-Report--authoring', status: 'fail', parsedScenario: parsed,
+      result: {
+        scenario_id: 'scenario-05--Library-Report--authoring', status: 'fail', steps_total: 1, steps_pass: 0,
+        observations: [], errors: [], check_results: checkResults,
+      },
+      objects: OBJECTS_FIXTURE, env: ENV_FIXTURE, attemptsDirs: [],
+    })
+    expect(rec.checks).toEqual([
+      { check_kind: 'acceptance', action: 'Save the report', expected: 'Report saves without error', status: 'fail', coverage_depth: 'master', evidence: 'save button disabled' },
+    ])
+  })
 })
 
 describe('buildSidecar — propagates per-check evidence (Task 8)', () => {

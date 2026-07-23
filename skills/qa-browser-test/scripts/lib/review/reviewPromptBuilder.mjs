@@ -4,6 +4,19 @@ import { reviewInputFingerprint } from './shardReviewResult.mjs'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { isSubObjectV1, parseMatrix } from '../test-plan/subObjectV1.mjs'
 
+// Pure: one ground-truth check line, dispatched on `check_kind` (same defect class as
+// fix A3 part 3 / Task 8 — see progressScaffold.mjs's formatCheckLine for the reference
+// pattern). An ACCEPTANCE check (action/expected, no dimension/value) renders
+// `<action> → <expected>`; every other check — an ITERATION check (dimension/value),
+// including the pre-existing null-dimension parity canary, AND a legacy (schema-1)
+// check with no `check_kind` field at all — renders exactly as before:
+// `<dimension> = <value>`. Never branch on dimension/value being null/undefined
+// directly: the null-dimension canary must keep rendering literally "null = null".
+function formatCheckLine(c) {
+  const body = c.check_kind === 'acceptance' ? `${c.action} → ${c.expected}` : `${c.dimension} = ${c.value}`
+  return `- \`${c.check_id}\` on \`${c.unit_id}\`: ${body} (fixture: ${c.fixture_name ?? 'none'})`
+}
+
 // Pure: render the frozen coverage_execution_manifest as ground truth for the
 // reviewer (Task 5 / ADR 0024 decision 10). Structural presence is already proven by
 // the deterministic gate before this prompt is ever built — this block exists so the
@@ -15,7 +28,7 @@ function formatManifestGroundTruth(manifest) {
     .map((u) => `- \`${u.id}\` (${u.coverage_depth ?? u.kind}) — source ${u.source_scenario_id}, ${u.surface}/${u.mode}`)
     .join('\n') || '(none)'
   const checks = (manifest.checks || [])
-    .map((c) => `- \`${c.check_id}\` on \`${c.unit_id}\`: ${c.dimension} = ${c.value} (fixture: ${c.fixture_name ?? 'none'})`)
+    .map(formatCheckLine)
     .join('\n') || '(none)'
   return `## Coverage Execution Manifest (Ground Truth, content_hash ${manifest.content_hash ?? '(unfrozen)'})
 

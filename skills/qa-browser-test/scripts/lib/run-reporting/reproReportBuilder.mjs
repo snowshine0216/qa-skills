@@ -79,14 +79,35 @@ function whereBroke(errors) {
 // already embedded on `result` by extendResultWithChecks). A v1 result carries no
 // check_results field at all, so this returns [] and the sidecar's `checks` field is
 // simply absent-in-substance for a v1 scenario — no crash, no fabricated coverage.
+//
+// Fix (review findings, same defect class as Task 8): dispatch on `check_kind`, same
+// pattern as progressScaffold.mjs's formatCheckLine / finalReportBuilder.mjs's
+// formatCoverageEvidenceSection. Previously every entry (iteration or acceptance) was
+// squashed into the same {dimension, value, status, coverage_depth, evidence} shape —
+// an ACCEPTANCE check_result (dimension/value always null, action/expected the real
+// oracle) came out {dimension: null, value: null, ...}, indistinguishable from the
+// pre-existing null-dimension parity canary. An ACCEPTANCE entry now carries
+// check_kind/action/expected instead of dimension/value; an ITERATION entry (including
+// the canary) renders exactly as before, byte-for-byte.
 function buildCoverageEvidence(checkResults) {
-  return (checkResults || []).map((c) => ({
-    dimension: c.dimension ?? null,
-    value: c.value ?? null,
-    status: c.status,
-    coverage_depth: c.coverage_depth ?? null,
-    evidence: c.evidence ?? null,
-  }))
+  return (checkResults || []).map((c) =>
+    c.check_kind === 'acceptance'
+      ? {
+          check_kind: c.check_kind,
+          action: c.action ?? null,
+          expected: c.expected ?? null,
+          status: c.status,
+          coverage_depth: c.coverage_depth ?? null,
+          evidence: c.evidence ?? null,
+        }
+      : {
+          dimension: c.dimension ?? null,
+          value: c.value ?? null,
+          status: c.status,
+          coverage_depth: c.coverage_depth ?? null,
+          evidence: c.evidence ?? null,
+        }
+  )
 }
 
 export function buildJoinRecord({ scenarioId, status, parsedScenario, result, objects, env, attemptsDirs }) {
