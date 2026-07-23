@@ -4,7 +4,7 @@
 // and scripts/test/runPhaseCli.smoke.test.mjs / cliMatrix.runPhase.test.mjs
 // for the subprocess-level coverage this still needs to go through
 // runPhase.mjs's CLI dispatcher.
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileExists } from '../../../../../lib/json-io.mjs'
@@ -14,13 +14,14 @@ import { classifyReportState } from '../workflowState/draftDiscovery.mjs'
 import { isActiveStatus } from '../workflowState/phaseOrder.mjs'
 import { applyRequestModel } from '../workflowState/requestModel.mjs'
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
-import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
+import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { applyFigmaUrlSeed } from '../workflowState/workflowStateDefaults.mjs'
 import { updateRequestFulfillmentForPhase } from '../workflowState/requestFulfillmentTracking.mjs'
-import { buildRuntimeSetup } from '../runtimeSetup/runtimeEnv.mjs'
+import { buildRuntimeSetup, resolveRequestedSources } from '../runtimeSetup/runtimeEnv.mjs'
 import { isKnowledgePromoteEnabled } from '../knowledge/knowledgePromoteEnv.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
 import { copyFixtures, loadManifest, validateManifest } from '../eval/evalFixtures.mjs'
+import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
 import { retrieveWikiKnowledge } from './wikiKnowledgeRetrieval.mjs'
@@ -103,9 +104,10 @@ export async function runPhase0(featureId, runDir) {
   const { task, run } = state
   prepareTaskForPhase0(task, featureId)
 
-  const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families).length > 0
-    ? normalizeRequestedSourceFamilies(task.requested_source_families)
-    : ['jira']
+  // Task 2 (GitHub default-on): resolveRequestedSources guarantees 'github' is present
+  // alongside whatever else task.json names — GitHub change-impact evidence is now a
+  // default source, not an opt-in family a caller had to request explicitly.
+  const requestedSources = resolveRequestedSources({ requested: task.requested_source_families })
 
   // Catalog refresh + draft promotion BEFORE wiki retrieval, so this run reads a
   // freshly reindexed and promoted knowledge base. Replaces the former Phase 4.5
@@ -152,6 +154,20 @@ function prepareTaskForPhase0(task, featureId) {
   }
 }
 
+// Task 2 (change-impact evidence): emits the Phase 0 slice of evidence_state_<KEY>.json
+// — a tool/auth-reachability classification per requested source family (real content
+// classification, e.g. legitimately_empty vs pre_implementation vs unavailable from an
+// actual GitHub search, happens later in Phase 1 / on --refine and is not this file's
+// job). I/O edge: buildEvidenceStateDocument does the pure shaping.
+async function writeEvidenceStateArtifact({ contextDir, featureId, generatedAt, setupEntries }) {
+  const document = buildEvidenceStateDocument({ featureId, generatedAt, setupEntries })
+  await writeFile(
+    join(contextDir, `evidence_state_${featureId}.json`),
+    `${JSON.stringify(document, null, 2)}\n`,
+    'utf8'
+  )
+}
+
 // Runtime setup + request-fulfillment bookkeeping + persistence. Split out
 // of runPhase0 (batch-8) purely to bring it under the 50-line function
 // limit. Returns the runtimeSetup result so the caller can gate on `.ok`.
@@ -181,6 +197,9 @@ async function finalizeRuntimeSetup({ featureId, runDir, state, requestedSources
   task.requested_source_families = requestedSources
   task.overall_status = runtimeSetup.ok ? 'in_progress' : 'blocked'
   run.runtime_setup_generated_at = new Date().toISOString()
+  await writeEvidenceStateArtifact({
+    contextDir, featureId, generatedAt: run.runtime_setup_generated_at, setupEntries: runtimeSetup.setup_entries,
+  })
   await writePhase0RequestArtifacts(featureId, runDir, task, run)
   await updateRequestFulfillmentForPhase(state, 'phase0', [])
 

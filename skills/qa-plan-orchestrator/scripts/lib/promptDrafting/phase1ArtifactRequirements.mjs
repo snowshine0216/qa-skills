@@ -104,10 +104,43 @@ function buildConfluencePhase1ArtifactRequirements(featureId, runDir) {
    — After writing both files, verify each exists before returning.`
 }
 
-// Pure: phase-1 artifact requirements for the github source family.
+// Pure: phase-1 artifact requirements for the github source family (Task 2 — change
+// impact is now a first-class evidence source, not a two-line stub). The GitHub
+// evidence agent must run an exact-key search (never a fuzzy/keyword search) across
+// every place the Jira key or a linked child-defect key could appear, then read the
+// matched diffs for the specific risk shapes that make a code change QA-relevant.
 function buildGithubPhase1ArtifactRequirements(featureId, runDir) {
   const ctx = (name) => `${runDir}/context/${name}`
-  return `Required: ${ctx(`github_diff_${featureId}.md`)} and ${ctx(`github_traceability_${featureId}.md`)}`
+  return `Required artifacts (write BOTH):
+
+1. Diff summary: ${ctx(`github_diff_${featureId}.md`)}
+   — Search for the EXACT Jira key "${featureId}" (not a fuzzy or keyword search) across pull request titles, pull request bodies, commit messages, and the titles/bodies of any linked child-defect keys pulled from the Jira artifacts (jira_related_issues_${featureId}.md). A match on a linked child-defect key counts as a match for this feature.
+   — For every matched PR/commit, summarize the diff: files touched, and a plain-language description of what changed.
+   — Inspect each matched diff specifically for: changed conditions (altered if/guard logic), count thresholds (off-by-one or boundary constants), state restoration (does a value get reset/restored on undo, reopen, or navigation-back), feature flags (gated behavior that only activates under a flag), platform branches (web vs desktop vs mobile code paths that diverge), and shared package consumers (other modules/components that import the changed code and could regress).
+   — After writing, verify the file exists before returning.
+
+2. Traceability table: ${ctx(`github_traceability_${featureId}.md`)}
+   — One row per matched change. Output schema:
+
+       ## GitHub Traceability
+
+       | change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |
+       | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+       | PR-1234 | pull_request | grid sort control | sort direction toggle now short-circuits on empty selection | shared-grid-package, shared-editor-package | selection cleared -> reopened restores prior sort | 0 vs 1 vs 2+ selected columns | primary surface, secondary surface | Assert reopened grid shows the pre-close sort direction |
+
+       Rules:
+       - \`change_id\` is the PR number/commit SHA (short form) exactly as it appears in GitHub.
+       - \`source\` is exactly one of \`pull_request\` or \`commit\`.
+       - \`changed_condition\`, \`state_transition\`, and \`boundary\` are only populated when the diff itself shows that shape — leave the cell empty (\`—\`) rather than inventing one.
+       - \`shared_consumers\` lists every other package/module that imports the changed code, from the diff or from a grep of the repo; \`—\` when the change is fully local.
+       - Every row MUST connect back to a Jira key or linked child-defect key found in the diff/commit/PR text — never a change discovered by browsing history unrelated to this feature.
+
+   — Evidence-state distinction (this determines the \`status\` field this run writes to evidence_state_${featureId}.json — see the phase 0 runtime-setup output for the tool-availability baseline):
+       - \`legitimately_empty\`: the exact-key search executed successfully (GitHub was reachable, auth worked) and found zero matching PRs/commits/child-defect references. This is a valid, reportable result — write it plainly, do not treat it as a failure.
+       - \`pre_implementation\`: the Jira issue is not yet implemented (e.g. still in a pre-development status, or its linked child defects are unresolved) — code for this feature may not exist yet. State this explicitly so \`--refine\` knows to re-run the search once implementation lands.
+       - \`unavailable\`: the search itself could not run — GitHub auth/network/tool failure, rate limiting, or any error mid-fetch. NEVER report this as \`legitimately_empty\`; an inability to look is not evidence that nothing changed. State the failure reason plainly.
+   — If the search found zero matches, still write both files: the diff summary states "legitimately_empty" or "pre_implementation" (per the distinction above) with the reason, and the traceability table has a header only, followed by the single line \`_no matching changes found_\`.
+   — After writing, verify the file exists before returning.`
 }
 
 // Pure: phase-1 artifact requirements for the figma source family (provisional and
