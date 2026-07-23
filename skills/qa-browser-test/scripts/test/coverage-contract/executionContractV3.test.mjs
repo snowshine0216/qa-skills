@@ -134,6 +134,40 @@ describe('consumeExecutionContract', () => {
   })
 })
 
+// ── cross-skill schema pin: canary field shapes can't drift silently (Minor 3) ─
+//
+// Every other consumeExecutionContract test above already runs its fixture through
+// the REAL producer validateExecutionContract (lazily imported inside
+// consumeExecutionContract) — but none of those fixtures ever carried a canary, so a
+// drift in canary field shapes (surface/kind/unlock_when) would never surface. This
+// imports the producer validator directly (the cross-skill import precedent this
+// module's own consumeExecutionContract already established) and runs a
+// canary-bearing fixture — mandatory + budget + diagnostic — through it.
+describe('cross-skill schema pin — canary field shapes (Minor 3)', () => {
+  it('a canary-bearing contract fixture (mandatory + budget + diagnostic canaries) validates clean through the REAL producer validateExecutionContract', async () => {
+    const { validateExecutionContract } = await import('../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs')
+    const c = campaign(1, {
+      canaries: [
+        mandatoryCanary('WebStation-Report'),
+        budgetCanary('Library-Dashboard'),
+        diagnosticCanary('Mobile-Report'),
+      ],
+    })
+    const { ok, failures } = validateExecutionContract(contractFixture([c]))
+    expect(failures).toEqual([])
+    expect(ok).toBe(true)
+  })
+
+  it('a mandatory canary that unlocks on anything other than master_pass fails the REAL producer validator — the consumer must never build one', async () => {
+    const { validateExecutionContract } = await import('../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs')
+    const brokenMandatory = { ...mandatoryCanary('WebStation-Report'), unlock_when: 'always' }
+    const c = campaign(1, { canaries: [brokenMandatory] })
+    const { ok, failures } = validateExecutionContract(contractFixture([c]))
+    expect(ok).toBe(false)
+    expect(failures.some((f) => /mandatory and must unlock on master_pass only/.test(f))).toBe(true)
+  })
+})
+
 // ── view: one evidence-first master per campaign, semantic IDs, statuses ──────
 
 describe('buildV3ExecutionView — masters', () => {

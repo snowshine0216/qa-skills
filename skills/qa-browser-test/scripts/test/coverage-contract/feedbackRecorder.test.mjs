@@ -76,6 +76,43 @@ describe('deriveProbeOutcome ladder', () => {
     const outcome = deriveProbeOutcome([failureAttempt(), failureAttempt({ clean_session: false })])
     expect(outcome.status).toBe('unverified')
   })
+
+  // Minor 1 (Task 7 Fix Round 1): the plan constraint reads "unsupported requires
+  // authoritative evidence OR two reproducible clean-session failures" — only the
+  // two-clean-failures branch existed. A SINGLE failure carrying a clean
+  // (relative, non-traversing, non-URL, non-screenshot, redaction/secret-scan-clean)
+  // authoritative_evidence_ref is now enough on its own.
+  it('a single failure carrying a clean authoritative_evidence_ref becomes unsupported without a second failure', () => {
+    const outcome = deriveProbeOutcome([
+      failureAttempt({ authoritative_evidence_ref: 'scenarios/unit-1/product-limitation-evidence.json' }),
+    ])
+    expect(outcome.status).toBe('unsupported')
+    expect(outcome.diagnosis).toBe('metric editor rejects BigDecimal on this surface')
+  })
+
+  it('an authoritative_evidence_ref that is absolute, traversing, a URL, or a screenshot is never trusted — falls back to the unverified/two-clean-failure ladder', () => {
+    const dirtyRefs = [
+      '/etc/passwd',
+      '../../outside-run-dir/evidence.json',
+      'https://example.com/evidence.json',
+      'scenarios/unit-1/screenshots/evidence.png',
+    ]
+    for (const ref of dirtyRefs) {
+      const outcome = deriveProbeOutcome([failureAttempt({ authoritative_evidence_ref: ref })])
+      expect(outcome.status).toBe('unverified')
+    }
+  })
+
+  it('an authoritative_evidence_ref carrying a secret/credential is never trusted', () => {
+    const outcome = deriveProbeOutcome([
+      failureAttempt({ authoritative_evidence_ref: 'Bearer abc.def' }),
+    ])
+    expect(outcome.status).toBe('unverified')
+  })
+
+  it('without an authoritative_evidence_ref, existing behavior is unchanged: a single failure stays unverified', () => {
+    expect(deriveProbeOutcome([failureAttempt({ authoritative_evidence_ref: undefined })]).status).toBe('unverified')
+  })
 })
 
 // ── allowlist + redaction sanitization (fail-closed) ─────────────────────────

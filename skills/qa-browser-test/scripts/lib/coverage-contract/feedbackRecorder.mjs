@@ -82,7 +82,25 @@ export function sanitizeFeedbackRecord(record) {
   return { ok: true, failures: [], record: Object.fromEntries(FEEDBACK_ALLOWED_FIELDS.map((k) => [k, record[k]])) }
 }
 
+// Pure: is this ref usable as authoritative unsupported-ladder evidence? Same
+// bar as result_ref (relative, non-traversing, never a URL/screenshot) PLUS
+// the same redaction/secret-scan gate every allowlisted feedback field passes
+// — a ref that would itself need redacting can never confirm a limitation.
+function isCleanEvidenceRef(ref) {
+  if (typeof ref !== 'string' || ref.trim() === '') return false
+  if (resultRefFailures(ref).length > 0) return false
+  if (containsSecret(ref)) return false
+  if (redactEvidence(ref) !== ref) return false
+  return true
+}
+
 // Pure: the verified/unverified/unsupported ladder over real run attempts.
+// `unsupported` is reachable two ways (plan-constraints "Fixture observability
+// and knowledge provenance": "unsupported requires authoritative evidence OR
+// two reproducible clean-session failures"): a SINGLE failure carrying a clean
+// authoritative_evidence_ref, OR two reproducible clean-session failures
+// sharing one diagnosis. Neither path fabricates evidence — the ref/diagnosis
+// must already be present on a real attempt.
 export function deriveProbeOutcome(attempts) {
   const list = (attempts ?? []).filter(Boolean)
   const success = list.find((a) => a.outcome === 'success')
@@ -93,7 +111,11 @@ export function deriveProbeOutcome(attempts) {
       diagnosis: null,
     }
   }
-  const cleanFailures = list.filter((a) => a.outcome === 'failure' && a.clean_session === true
+  const failures = list.filter((a) => a.outcome === 'failure')
+  const authoritative = failures.find((a) => isCleanEvidenceRef(a.authoritative_evidence_ref))
+  if (authoritative) return { status: 'unsupported', scope: null, diagnosis: authoritative.diagnosis ?? null }
+
+  const cleanFailures = failures.filter((a) => a.clean_session === true
     && typeof a.diagnosis === 'string' && a.diagnosis.trim() !== '')
   const byDiagnosis = new Map()
   for (const a of cleanFailures) byDiagnosis.set(a.diagnosis, (byDiagnosis.get(a.diagnosis) ?? 0) + 1)

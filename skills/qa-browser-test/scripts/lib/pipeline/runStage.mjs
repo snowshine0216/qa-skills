@@ -66,7 +66,7 @@ import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
-import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest } from '../coverage-contract/executionContractV3.mjs'
+import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest, V3_ENFORCE_DISPATCH_GATE_MESSAGE } from '../coverage-contract/executionContractV3.mjs'
 import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
@@ -990,6 +990,20 @@ async function runTestPlan(state, opts) {
   // resume/rewrite pass). No separate v2-detection code path is introduced.
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
+
+  // Task 7 Fix Round 1 — Finding 1: the enforce-mode DESIGNED gate. A
+  // coverage_contract_version 3 manifest can ONLY come back from
+  // generateCoverageExecutionManifest when mode is enforce with a valid,
+  // digest-matching sidecar (shadow returns the legacy v1/v2 result and
+  // writes the v3 shape to a separate comparison sidecar — see that
+  // function's own branch). Live v3 dispatch is a follow-up increment: stop
+  // HERE, before the v2-only progress-store machinery below ever sees this
+  // manifest and throws its misleading "no coverage-contract v2 manifest
+  // available" error. The v3 manifest stays frozen on disk (already written
+  // above) and no progress store is initialized.
+  if (coverageManifest?.coverage_contract_version === 3) {
+    throw new Error(V3_ENFORCE_DISPATCH_GATE_MESSAGE)
+  }
 
   // Coverage-contract v2 (Task 13, Increment 3 — "Build bounded shard context
   // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/

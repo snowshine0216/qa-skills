@@ -19,6 +19,21 @@ import { freezeManifest } from './manifestFreeze.mjs'
 
 export const ROLLOUT_MODES = Object.freeze(['off', 'shadow', 'enforce'])
 
+// Task 7 Fix Round 1 — Finding 1: the enforce-mode DESIGNED boundary. Enforce
+// today validates the sidecar, verifies the plan digest, and freezes the v3
+// manifest — but live v3 dispatch (scheduling the frozen units through the
+// browser-test run loop) is a follow-up increment, not yet wired. Without an
+// explicit gate here, runTestPlan would hand the v3 manifest to the v2-only
+// progress-store machinery, which throws a misleading v2-shaped error
+// ("no coverage-contract v2 manifest available") that looks like a bug in the
+// manifest rather than a known, designed boundary. This message is the
+// single source of truth for that boundary — imported by both the runStage
+// call site and its pinning test so the two can never drift.
+export const V3_ENFORCE_DISPATCH_GATE_MESSAGE =
+  'coverage-contract v3 enforce dispatch is not yet implemented — the v3 manifest ' +
+  'was generated and validated; live dispatch lands behind the browser-test ' +
+  'maintainer\'s shadow→enforce approval; run in shadow mode meanwhile'
+
 function rejected(message, code) {
   const err = new Error(message)
   err.code = code

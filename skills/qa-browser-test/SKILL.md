@@ -109,40 +109,13 @@ When the planner ships a `qa_execution_contract.json` sidecar next to `qa_plan_f
 (schema v1, `browser_coverage_contract_version: 3`), Stage 1 copies it into `context/` and
 the rollout gate decides how it is consumed.
 
-- **Rollout mode** — `QA_EXECUTION_CONTRACT_MODE` = `off` (default) | `shadow` | `enforce`.
-  `off` ignores the sidecar entirely (legacy v1/v2 execution — this is also the ROLLBACK
-  position: flipping back to `off` never deletes artifacts). `shadow` validates and builds
-  the v3 manifest as `coverage_contract_shadow.json` for comparison but executes legacy.
-  `enforce` executes v3: the sidecar is the sole source of `coverage_execution_manifest.json`
-  (`coverage_contract_version: 3`). An unknown mode value throws — never silently maps to off.
-- **Fail-closed rules** — a MISSING sidecar on an old plan falls back to legacy v1/v2 in
-  every mode. A PRESENT sidecar that fails producer schema validation (imported cross-skill
-  from `qa-plan-orchestrator/.../executionContractSchema.mjs`) or whose `plan_sha256` does
-  not match the exact plan bytes throws in shadow AND enforce — never partially interpreted.
-- **Scheduling** — one evidence-first master unit per campaign (the contract's recorded
-  coordinate — never every authoring surface); P0/P1 campaigns before P2/P3 (P2/P3 starts
-  only when every runnable P0/P1 unit is terminal); mandatory canaries unlock only on master
-  pass; a failed master blocks dependents and non-diagnostic canaries (declared diagnostics
-  activate instead) but never independent P0/P1 work; fixture failure blocks that fixture's
-  consumers; reset failure blocks campaigns sharing contaminated state; auth/environment/
-  build-health failure pauses the run; batching is state-compatible only (mutating campaigns
-  run isolated). Journey legs stay ordered via `depends_on`.
-- **Status vocabulary (exact)** — `pending` runnable/undispatched; `running`; `pass`; `fail`;
-  `conditional` inactive canary; `deferred` approved trim; `manual_required` non-browser
-  required evidence; `blocked` missing prerequisite; `unsupported` evidence-confirmed scope;
-  `cancelled`. One append-only unit journal owns ALL tallies (`aggregateV3Run` derives them);
-  conditional/deferred/blocked never block completion — pending/running/manual_required do.
-- **Amplification gates** — initial = (schedulable masters + mandatory canaries) / unique
-  executable checks, <= 1.5; realized (conditional/diagnostic canaries count only when
-  activated) <= 2.0; P0/P1 fixture-block rate exactly 0%; total fixture-block rate <= 5%.
-- **Knowledge feedback** — terminal campaign states persist `knowledge_feedback_results.json`
-  atomically with allowlisted fields only (`probe_id status observed_at surface route
-  environment_alias build result_ref inventory_recorded`); relative `result_ref` only; secret
-  scan + redaction check reject records (visibly) carrying credentials, authenticated URLs,
-  raw HTTP bodies, screenshots, or unrestricted error text. Ladder: one success verifies only
-  the recorded surface/route/environment/build; one failure stays `unverified`; `unsupported`
-  needs two clean-session failures with the same diagnosed limitation. Only a successful
-  capability-bearing object flows to the inventory hook — no fake objects, ever.
+- **Rollout mode** — `QA_EXECUTION_CONTRACT_MODE` = `off` (default) | `shadow` | `enforce`. `off` ignores the sidecar entirely (ROLLBACK: flipping back to `off` never deletes artifacts). **`shadow` is the ACTIVE Milestone-B mode**: validates the sidecar, freezes the v3 manifest as `coverage_contract_shadow.json` for offline comparison, and executes legacy v1/v2. An unknown mode value throws — never silently maps to off.
+- **`enforce` today (staging honesty)** — validates + digest-checks + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 3`), then STOPS at a designed gate (`V3_ENFORCE_DISPATCH_GATE_MESSAGE`) before the v2-only progress-store machinery sees it. Live v3 dispatch is a follow-up increment gated on the browser-test maintainer's explicit shadow→enforce approval — run in `shadow` meanwhile. That increment wires up an ALREADY implemented, pure-unit-tested toolkit under `coverage-contract/` (campaignScheduler / checkJournal / statusAggregate / amplificationMetrics / feedbackRecorder `.mjs`): `selectRunnableUnits`, `propagationEventsForFailure`, `activationEventsAfterMasterPass`, `appendUnitEvent`, `aggregateV3Run`, `computeAmplificationMetrics`, `buildFeedbackResults`, `writeFeedbackResults`.
+- **Fail-closed** — a MISSING sidecar on an old plan falls back to legacy v1/v2 in every mode; a PRESENT sidecar that fails producer schema validation (cross-skill import from `qa-plan-orchestrator/.../executionContractSchema.mjs`) or digest-mismatches throws in shadow AND enforce — never partially interpreted.
+- **Scheduling (design)** — one evidence-first master unit per campaign at its recorded coordinate (never every authoring surface); P0/P1 before P2/P3; mandatory canaries unlock only on master pass; a failed master blocks dependents/non-diagnostic canaries (declared diagnostics activate instead) but never independent P0/P1 work; fixture failure blocks that fixture's consumers; reset failure blocks campaigns sharing contaminated state; auth/environment/build-health failure pauses the run; batching is state-compatible only. Journey legs stay ordered via `depends_on`.
+- **Status vocabulary (exact)** — `pending`/`running`/`pass`/`fail`/`conditional`/`deferred`/`manual_required`/`blocked`/`unsupported`/`cancelled`. One append-only unit journal owns ALL tallies (`aggregateV3Run` derives them); conditional/deferred/blocked never block completion — pending/running/manual_required do.
+- **Amplification gates** — initial = (schedulable masters + mandatory canaries) / unique executable checks, <= 1.5; realized <= 2.0; P0/P1 fixture-block rate exactly 0%; total fixture-block rate <= 5%.
+- **Knowledge feedback** — terminal campaign states persist `knowledge_feedback_results.json` atomically, allowlisted fields only; secret scan + redaction check reject (visibly) credentials, authenticated URLs, raw bodies, screenshots, or unrestricted error text. Ladder: success verifies only the recorded scope; one failure stays `unverified`; `unsupported` needs a clean authoritative evidence ref on one failure OR two clean-session failures sharing one diagnosis. Only a successful capability-bearing object reaches the inventory hook — no fake objects, ever.
 
 ## Canonical Run Artifacts & Migration (ADR 0027)
 
