@@ -62,6 +62,12 @@ Batch orchestration:
                                    prompts/scratch dirs/lane plan and write
                                    <runDir>/batches/prepared_batch.json (no options; never
                                    spends an attempt or appends an event — safe to re-run).
+  dispatch-batch <runDir>          Revalidate a prepared batch (manifest hash, prompt
+                                   hashes, paths, eligibility, lane auth) and, only if
+                                   everything passes, book scenario_start/spawn events and
+                                   write the launch manifest (no options; idempotent — a
+                                   repeated call on an already-dispatched batch books zero
+                                   new events).
 
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
@@ -217,6 +223,32 @@ if [[ "${1:-}" == "prep-batch" ]]; then
     exit 1
   fi
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" prep-batch "${PREP_BATCH_RUN_DIR}"
+  exit $?
+fi
+
+# The attempt-spending boundary (Task 7, checklist 3, A5/A6): revalidates a prepared batch
+# (manifest hash, prompt hashes, paths, eligibility, lane auth) and, only if EVERY request
+# passes EVERY check, books scenario_start/spawn events and writes the launch manifest.
+# Standalone verb (mirrors prep-batch/ensure-lanes-authed above) — idempotent: a repeated
+# call on an already-dispatched batch books zero new events and reports each request as
+# already_dispatched.
+if [[ "${1:-}" == "dispatch-batch" ]]; then
+  DISPATCH_BATCH_RUN_DIR="${2:-}"
+  if [[ -z "${DISPATCH_BATCH_RUN_DIR}" ]]; then
+    printf 'Error: dispatch-batch requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: dispatch-batch takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${DISPATCH_BATCH_RUN_DIR}" ]]; then
+    log_error "No run found at ${DISPATCH_BATCH_RUN_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" dispatch-batch "${DISPATCH_BATCH_RUN_DIR}"
   exit $?
 fi
 

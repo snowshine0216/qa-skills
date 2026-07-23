@@ -3153,6 +3153,15 @@ async function main() {
     await runPrepBatchCli(opts)
     return
   }
+  if (opts.stage === 'dispatch-batch') {
+    // The attempt-spending boundary verb (Task 7, checklist 3, A5/A6) — bypasses the
+    // task.json/run.json stage-handler dance entirely (like prep-batch/ensure-lanes-authed
+    // above): dispatchBatch.mjs does its own revalidate-then-book I/O and is the ONLY place
+    // a prepared batch turns into real scenario_start/spawn events.
+    const { runDispatchBatchCli } = await import('../batch/dispatchBatch.mjs')
+    await runDispatchBatchCli(opts)
+    return
+  }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {
