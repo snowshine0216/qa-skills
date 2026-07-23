@@ -143,19 +143,10 @@ export function componentReady(entry, componentId) {
   return match ? isReadyComponent(match?.verification ?? match) : false
 }
 
-/**
- * Pure: does `entry` (an objects_to_create manifest row) carry a validated 'failed'
- * component in its authoritative components[]? Checklist 2, Task 6 (fix A4) — this is
- * the single "is this object a retry candidate" predicate, shared by the legacy pending
- * filter (runStage.mjs's isPending) and the retry-scoped prompt builders
- * (objectCreatorBuilder.mjs) so both agree on exactly the same signal. Unwraps
- * `c.verification ?? c` the same way deriveStatusFromComponents does, so this works for
- * both the commit-time wrapper shape (`{component_id, status, verification}`) and a bare
- * verification record. Only a STRUCTURALLY VALID 'failed' record counts — malformed
- * evidence is already rejected at commit time (atomicUnitCommit.mjs), so this never has
- * to defend against it in production, but a hand-built fixture must not be mistaken for
- * a real retry candidate either.
- */
+// Pure: the single "is this object a retry candidate" predicate (Task 6) — shared by
+// runStage's isPending and the retry-scoped prompt builders. Unwraps `c.verification ?? c`
+// (wrapper or bare record); only a STRUCTURALLY VALID 'failed' record counts, so a
+// hand-built fixture can't masquerade as a real retry candidate.
 export function hasFailedComponent(entry) {
   const components = Array.isArray(entry?.components) ? entry.components : []
   return components.some((c) => {
