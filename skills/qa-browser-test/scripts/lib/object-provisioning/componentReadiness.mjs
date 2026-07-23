@@ -1,69 +1,46 @@
 // Task 1 (checklist 2, fix A4) — pure component-granular verification schema and
-// derivation. Checklist 1 (A1-A3) landed object-level trust; this goes one level
-// deeper: an entry can be `created: true` / `status: 'created'` at the OBJECT level
-// while still being wrong at the COMPONENT level — the exact failure at
-// report-authoring.md:59, where a Stage-5 record claims '86 rows' and locale-bound
-// ASCII col-ids that are both dead the moment the report editor is reopened live (the
-// grid actually holds 10000 rows; the col-ids are percent-encoded CJK in zh-CN). A
-// verification record is the ONLY thing this module treats as authoritative: exact
-// component, field, and observed value a subagent captured LIVE, when, and where the
-// evidence lives (`evidence_ref`). Every cached top-level entry field — `location`,
-// `object_id`, `grid_col_ids`, a row/column count, a bare file path — is advisory-only
-// until a verification record backs it; `classifyAdvisoryClaims` names those unbacked
-// claims for reporting, never for gating. Pure, no I/O throughout.
+// derivation: an entry can be object-level `created: true` yet wrong at the
+// COMPONENT level (report-authoring.md:59 — a Stage-5 record claims '86 rows'
+// against a live 10000-row grid). A verification record (component, field,
+// observed value, when/where the evidence lives) is the ONLY thing this module
+// treats as authoritative; every other cached entry field is advisory-only. Pure.
 
 const VALID_STATUSES = ['ready', 'failed', 'unverified']
 const READY = 'ready'
 
-// Loose but strict-enough ISO-8601 timestamp check: a calendar date, a time with
-// seconds, and either a literal 'Z' or a numeric UTC offset — matches the
-// `last_attempt_at` / `captured_at` shape already used throughout the real objects
-// manifests (e.g. '2026-05-28T01:18:00Z'). Rejects slash-delimited dates
-// ('2026/07/23'), bare epoch numbers, invalid calendar dates (2026-02-30),
-// invalid hours (24:00:00), and anything Date.parse itself cannot resolve.
-const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
+// Loose but strict-enough ISO-8601 timestamp check: calendar date, time with
+// seconds, optional fraction, either 'Z' or a numeric UTC offset. Calendar
+// validity is checked against the regex capture groups' integer ranges directly —
+// NOT via a Date round-trip, which is a tautology for ±hh:mm-offset inputs (both
+// sides normalize identically, so e.g. '2026-02-30+08:00' would always be
+// wrongly accepted regardless of the comparison logic used).
+const ISO_8601_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/
 
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+}
+
+function daysInMonth(year, month) {
+  const DAYS_BY_MONTH = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return DAYS_BY_MONTH[month - 1]
+}
+
+// Leap seconds (:60) are intentionally rejected — no UTC leap-second table here.
 function isIsoTimestamp(value) {
-  if (typeof value !== 'string' || !ISO_8601_RE.test(value)) return false
-  if (Number.isNaN(Date.parse(value))) return false
-
-  // Validate calendar date: reject rolled-over dates like 2026-02-30 or 24:00:00
-  // by re-parsing the ISO string and checking that the literal calendar components
-  // match (Date.parse coerces 2026-02-30 -> 2026-03-02 and 24:00:00 -> next day 00:00).
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/)
+  if (typeof value !== 'string') return false
+  const match = value.match(ISO_8601_RE)
   if (!match) return false
 
-  const [, year, month, day, hour, minute] = match
-  const parsed = new Date(value)
-  const utcYear = parsed.getUTCFullYear().toString().padStart(4, '0')
-  const utcMonth = (parsed.getUTCMonth() + 1).toString().padStart(2, '0')
-  const utcDay = parsed.getUTCDate().toString().padStart(2, '0')
-  const utcHour = parsed.getUTCHours().toString().padStart(2, '0')
-  const utcMin = parsed.getUTCMinutes().toString().padStart(2, '0')
+  const [, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr, offsetSign, offsetHourStr, offsetMinStr] = match
+  const [year, month, day, hour, minute, second] = [yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr].map(Number)
 
-  // For 'Z' suffix, compare directly against UTC components
-  // For ±hh:mm offset, convert the literal components to UTC and compare
-  if (value.endsWith('Z')) {
-    return year === utcYear && month === utcMonth && day === utcDay && hour === utcHour && minute === utcMin
-  }
+  if (month < 1 || month > 12) return false
+  if (day < 1 || day > daysInMonth(year, month)) return false
+  if (hour > 23 || minute > 59 || second > 59) return false
+  if (offsetSign === undefined) return true
 
-  // Handle ±hh:mm offset: extract offset, adjust input components to UTC, compare
-  const offsetMatch = value.match(/([+-])(\d{2}):(\d{2})$/)
-  if (offsetMatch) {
-    const [, sign, offsetHour, offsetMin] = offsetMatch
-    const offsetMinutes = parseInt(offsetHour, 10) * 60 + parseInt(offsetMin, 10)
-    const direction = sign === '-' ? 1 : -1 // Negate because offset is the difference from UTC
-    let inputDate = new Date(`${year}-${month}-${day}T${hour}:${minute}:${match[6]}Z`)
-    inputDate.setUTCMinutes(inputDate.getUTCMinutes() + direction * offsetMinutes)
-    const adjYear = inputDate.getUTCFullYear().toString().padStart(4, '0')
-    const adjMonth = (inputDate.getUTCMonth() + 1).toString().padStart(2, '0')
-    const adjDay = inputDate.getUTCDate().toString().padStart(2, '0')
-    const adjHour = inputDate.getUTCHours().toString().padStart(2, '0')
-    const adjMin = inputDate.getUTCMinutes().toString().padStart(2, '0')
-    return adjYear === utcYear && adjMonth === utcMonth && adjDay === utcDay && adjHour === utcHour && adjMin === utcMin
-  }
-
-  return false
+  return Number(offsetHourStr) <= 23 && Number(offsetMinStr) <= 59
 }
 
 function isBlank(value) {
@@ -77,12 +54,9 @@ function requireNonBlank(record, field, errors) {
 }
 
 /**
- * Pure: structural validation of one component verification record
- * `{ component_id, verified_field, observed_value, verified_at, status, evidence_ref }`.
- * Returns `{ ok: true }` or `{ ok: false, errors: [{ field, code, message }] }` — never
- * throws, so a caller can validate a whole `entry.components[]` array in one pass and
- * report every violation, not just the first (same `{ ok, ...findings }` reporting
- * shape as coverage-contract/coverageValidator.mjs's `validateProjection`).
+ * Pure: structural validation of one component verification record. Returns
+ * `{ ok: true }` or `{ ok: false, errors: [{ field, code, message }] }` — never
+ * throws (same `{ ok, ... }` shape as coverage-contract/coverageValidator.mjs).
  */
 export function validateComponentRecord(record) {
   const errors = []
@@ -122,26 +96,17 @@ export function validateComponentRecord(record) {
   return errors.length === 0 ? { ok: true } : { ok: false, errors }
 }
 
-// Pure: a component record counts as authoritative "ready" evidence only when it is
-// BOTH structurally valid AND status === 'ready' — an unvalidated or malformed record
-// (bad timestamp, missing evidence_ref, etc.) can never satisfy readiness no matter what
-// its `status` field claims.
+// Pure: "ready" evidence requires BOTH valid AND status === 'ready' — malformed records never count.
 function isReadyComponent(record) {
   return record?.status === READY && validateComponentRecord(record).ok
 }
 
 /**
- * Pure: derive an object-level status from its component verification records.
- * - every component ready     -> 'created'
- * - some but not all ready    -> 'partial'
- * - no component ready, at least one verified+failed -> 'failed' (no reason)
- * - no component ready, all validated components are unverified -> 'failed' with reason 'NO_COMPONENTS_VERIFIED'
- *   (distinguishable from genuinely-failed via reason)
- * - empty or absent array     -> 'failed', with a reason — a component-aware result
- *   must verify at least one component, so "no components at all" is a distinct claim
- *   from "components exist but none passed".
- *
- * Note: 'unverified' components never count as ready (unverified is not verified).
+ * Pure: derive object-level status from component verification records.
+ * All ready -> 'created'; some ready -> 'partial'; no ready but a validated
+ * 'failed' exists -> 'failed' (no reason); no ready/failed but validated
+ * 'unverified' exists, or the array is empty/absent -> 'failed' with reason
+ * 'NO_COMPONENTS_VERIFIED' (distinguishes "unverified" from a genuine failure).
  */
 export function deriveObjectStatus(components) {
   const list = Array.isArray(components) ? components : []
@@ -153,29 +118,20 @@ export function deriveObjectStatus(components) {
   if (readyCount === list.length) return { status: 'created' }
   if (readyCount > 0) return { status: 'partial' }
 
-  // No ready components; check if any validated component is failed
   const validatedComponents = list.filter((c) => validateComponentRecord(c).ok)
-  const hasAnyValidatedFailed = validatedComponents.some((c) => c.status === 'failed')
-  if (hasAnyValidatedFailed) {
-    // At least one genuine failure exists
+  if (validatedComponents.some((c) => c.status === 'failed')) {
     return { status: 'failed' }
   }
-
-  // No ready, no failures; if all validated are unverified, signal that
-  const hasAnyValidatedUnverified = validatedComponents.some((c) => c.status === 'unverified')
-  if (hasAnyValidatedUnverified) {
+  if (validatedComponents.some((c) => c.status === 'unverified')) {
     return { status: 'failed', reason: 'NO_COMPONENTS_VERIFIED' }
   }
 
-  // All components are malformed/invalid
   return { status: 'failed' }
 }
 
 /**
- * Pure: is ONE named component ready, strictly over `entry.components[]` authoritative
- * records? Never consults `entry.created`, `entry.location`, `entry.status`, or any
- * other cached/top-level field — those are exactly the advisory claims
- * `classifyAdvisoryClaims` below reports on, never a readiness source.
+ * Pure: is ONE named component ready, strictly over `entry.components[]`? Never
+ * consults `entry.created`/`entry.location`/`entry.status` (advisory-only fields).
  */
 export function componentReady(entry, componentId) {
   const components = Array.isArray(entry?.components) ? entry.components : []
@@ -189,20 +145,11 @@ function claim(field, value) {
   return { field, value, reason: ADVISORY_REASON }
 }
 
-// Cached scalar/reference fields real manifests carry that name a location or identity
-// without any structured live-evidence backing (legacy.json's `location`, e.g.
-// '/MicroStrategyLibrary/app/.../14F2...' — a REST-resolved path cached at creation
-// time, never reconfirmed at read time).
+// Cached fields real manifests carry with no live-evidence backing: location/identity
+// references, numeric grid/table-scale claims ("86 rows" vs. 10000-live-rows), and
+// fields asserting a FILE PATH exists (never that its content was read back live).
 const CACHED_REFERENCE_FIELDS = ['location', 'object_id', 'grid_col_ids']
-
-// Cached numeric claims about grid/table scale — the exact "86 rows" vs. 10000-live-rows
-// failure class documented at report-authoring.md:59.
 const CACHED_COUNT_FIELDS = ['row_count', 'rows']
-
-// Fields that only assert a FILE PATH exists, never that its content was read back live
-// (`result_path` points at a per-object result.json) — presence of the path is not
-// evidence of what the file currently says. Note: top-level `screenshot` is not used;
-// only `errors[].screenshot` is supported (via scanFileClaims).
 const TOP_LEVEL_FILE_FIELDS = ['result_path']
 
 function scanReferenceClaims(entry) {
@@ -227,10 +174,9 @@ function scanFileClaims(entry) {
   return [...topLevel, ...nestedScreenshots]
 }
 
-// Pure: names of the fields a valid component verification record (status 'ready' or
-// 'failed') already backs — a field the object HAS live evidence for (even if negative)
-// is no longer merely an advisory cache claim. A failed record shows live evidence of
-// a contradiction, just as a ready record shows affirmation.
+// Pure: fields a valid 'ready' or 'failed' record already backs — a failed record
+// is live evidence of a contradiction, just as ready is affirmation, so both remove
+// a field from the advisory list.
 function verifiedFieldNames(entry) {
   const components = Array.isArray(entry?.components) ? entry.components : []
   return new Set(
@@ -241,22 +187,13 @@ function verifiedFieldNames(entry) {
 }
 
 /**
- * Pure: classify every cached, un-backed claim on a manifest entry for REPORTING only
- * (never for gating — `componentReady`/`deriveObjectStatus` above never call this).
- * Scans both the well-known top-level cache fields (`location`, `object_id`,
- * `grid_col_ids`, `row_count`/`rows`, `result_path`) and the free-text-adjacent
- * `errors[].screenshot` path real legacy.json entries carry. A field already backed by
- * a valid component verification record with status 'ready' or 'failed' (matching
- * `verified_field` name) is excluded — it now has live evidence (affirmation or
- * contradiction) and is no longer merely advisory.
+ * Pure: classify every cached, un-backed claim on a manifest entry for REPORTING
+ * only (never for gating). A field already backed by a valid 'ready'/'failed'
+ * component record (matching `verified_field`) is excluded — it has live evidence.
  */
 export function classifyAdvisoryClaims(entry) {
   if (!entry || typeof entry !== 'object') return []
   const verified = verifiedFieldNames(entry)
-  const claims = [
-    ...scanReferenceClaims(entry),
-    ...scanCountClaims(entry),
-    ...scanFileClaims(entry),
-  ]
+  const claims = [...scanReferenceClaims(entry), ...scanCountClaims(entry), ...scanFileClaims(entry)]
   return claims.filter((c) => !verified.has(c.field))
 }

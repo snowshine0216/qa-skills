@@ -162,6 +162,54 @@ describe('validateComponentRecord — ISO-8601 timestamp rejection', () => {
   })
 })
 
+// A Date-round-trip approach is a mathematical tautology for ±hh:mm-offset inputs:
+// both sides of the comparison undergo identical Date rollover normalization, so a
+// calendar-invalid offset timestamp is ALWAYS accepted no matter what. Calendar
+// validity must be checked directly against the regex capture groups' integer
+// ranges, with no Date re-parsing involved at all.
+describe('validateComponentRecord — calendar-range validation with an offset (no Date rollover)', () => {
+  it('rejects 2026-02-30 (Feb 30 does not exist) even with a +08:00 offset', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-02-30T00:00:00+08:00' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects hour 24 even with a +08:00 offset', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-05-28T24:00:00+08:00' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects an out-of-range offset of +24:00', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-07-23T10:00:00+24:00' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('accepts Feb 29 on a leap year (2028, divisible by 4)', () => {
+    expect(validateComponentRecord(validRecord({ verified_at: '2028-02-29T00:00:00Z' })).ok).toBe(true)
+  })
+
+  it('rejects Feb 29 on a non-leap year (2026, not divisible by 4)', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-02-29T00:00:00Z' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('accepts Feb 29 on a century leap year (2000, divisible by 400)', () => {
+    expect(validateComponentRecord(validRecord({ verified_at: '2000-02-29T00:00:00Z' })).ok).toBe(true)
+  })
+
+  it('rejects Feb 29 on a century non-leap year (1900, divisible by 100 but not 400)', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '1900-02-29T00:00:00Z' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('still accepts a valid +08:00 offset timestamp', () => {
+    expect(validateComponentRecord(validRecord({ verified_at: '2026-05-28T09:18:00+08:00' })).ok).toBe(true)
+  })
+
+  it('still accepts a valid +00:00 offset timestamp', () => {
+    expect(validateComponentRecord(validRecord({ verified_at: '2026-05-28T01:18:00+00:00' })).ok).toBe(true)
+  })
+})
+
 describe('deriveObjectStatus — truth table', () => {
   const ready = (overrides = {}) => validRecord(overrides)
   const failed = (overrides = {}) => validRecord({ status: 'failed', observed_value: undefined, ...overrides })
