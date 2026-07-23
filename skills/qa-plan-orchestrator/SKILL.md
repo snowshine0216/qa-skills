@@ -103,6 +103,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 ├── task.json                         ← workflow state
 ├── run.json                          ← run metadata
 ├── qa_plan_final.md                  ← promoted final plan (canonical)
+├── qa_execution_contract.json        ← machine-owned execution contract sidecar (risk-machinery runs only — see "Execution Contract Sidecar")
 ├── qa_plan_final.xmindmark           ← XMindMark companion: paste into https://markxmind.js.org/ to render as XMind
 ├── context/                          ← evidence and review artifacts
 │   ├── jira_issue_BCIN-1234.md
@@ -133,6 +134,44 @@ output/qa-plan-orchestrator/BCIN-1234/
 - Source Draft path
 
 Empty fields are omitted entirely (no "N/A" rows).
+
+## Execution Contract Sidecar (`qa_execution_contract.json`, v1)
+
+Phase 7 emits a machine-owned execution contract atomically next to `qa_plan_final.md`
+so the browser consumer never re-infers fixture, check, priority, or scheduling
+semantics from the Markdown (source: `scripts/lib/execution/executionContractBuilder.mjs`
++ `executionContractSchema.mjs` + `executionContractEmission.mjs`, wired in
+`scripts/lib/final/phase7PlanPromotion.mjs`).
+
+- **Version fields are distinct**: `execution_contract_schema_version: 1` (sidecar shape)
+  and `browser_coverage_contract_version: 3` (consumer contract). An unknown schema
+  version fails closed — nothing else in the document is interpreted.
+- **When emitted**: only for runs whose coverage ledger carries `risk_vectors[]`
+  (the risk machinery). Legacy runs promote exactly as before and write NO sidecar —
+  an old plan without the sidecar remains coverage-contract v1/v2.
+- **What it carries**: `plan_sha256` of the exact promoted plan bytes; `campaigns[]`
+  (one evidence-selected master per campaign with recorded selected/rejected reasons,
+  mandatory `master_pass`-unlocked canaries for P0/P1, `required_initial_state` /
+  `state_mutations` / `reset_strategy` / `idempotent` / `depends_on` /
+  `must_run_in_order`, and checks whose `Iterates:` values follow the
+  first-value-executed projection); `knowledge_feedback[]` typed capture probes
+  (sanitized allowlist — capture instructions only, never inferred facts);
+  `manual_gates[]` (route-specific, owner + evidence schema); approved
+  `deferred_coverage[]`; `id_migrations[]` after real semantic change.
+- **Phase 7 refuses promotion** (nothing is written, plan included) when: Jira names
+  implementation changes while GitHub evidence is `unavailable`; a P0/P1
+  value-equivalence/feasibility/observability gate fails against the run's frozen
+  evidence inventory; any check has an empty action/oracle or a campaign has zero
+  checks; a state-mutating campaign lacks a real reset contract; a P0/P1 gated-route
+  campaign lacks a manual-gate owner + evidence schema (optional assignments file:
+  `context/execution_gate_assignments_<KEY>.json`, `{ "<route>": { "owner", "evidence_schema" } }`);
+  or an unapproved P2/P3 deferral exists. A sidecar that already exists but is
+  invalid — or exists on a run without risk machinery — is a hard error, never a
+  legacy-fallback signal.
+- **Consumer modes (preview — Task 7 owns the consumer)**: rollout is
+  `off | shadow | enforce`. `shadow` builds/compares v3 while executing legacy;
+  a present but invalid, unsupported, or digest-mismatched sidecar fails closed;
+  rollback flips the mode to `off` without deleting artifacts.
 
 ## Pre-Requisites Contract
 
