@@ -69,7 +69,11 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
 // then emits the qa_execution_contract.json sidecar atomically beside it.
 // Task 6: every promotion-refusal rule (GitHub-evidence block, frozen-inventory
 // value-equivalence gate, schema validation of the built contract) runs BEFORE
-// the archive/write, so a refused promotion leaves the run dir untouched.
+// the archive/write, so a refused promotion writes neither qa_plan_final.md nor
+// the sidecar. That said, `resolveObjectsManifest` (called from
+// prepareExecutionContract, below) can already have written objects_to_create.json
+// to disk before schema validation gets a chance to refuse — a refusal leaves
+// the plan and sidecar untouched, but NOT necessarily the whole run dir.
 // Legacy runs (no risk_vectors[]) skip the sidecar entirely. Finding 1(a): the
 // fixture manifest the contract builder needs is resolved against `sourcePath`
 // (the pre-promotion draft, already on disk) HERE, before any write, so the

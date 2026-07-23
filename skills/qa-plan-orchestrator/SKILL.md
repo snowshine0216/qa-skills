@@ -158,7 +158,9 @@ semantics from the Markdown (source: `scripts/lib/execution/executionContractBui
   (sanitized allowlist — capture instructions only, never inferred facts);
   `manual_gates[]` (route-specific, owner + evidence schema); approved
   `deferred_coverage[]`; `id_migrations[]` after real semantic change.
-- **Phase 7 refuses promotion** (nothing is written, plan included) when: Jira names
+- **Phase 7 refuses promotion** (writes neither `qa_plan_final.md` nor the
+  sidecar — though `objects_to_create.json` may already have been resolved to
+  disk by the fixture-manifest step before schema validation refuses) when: Jira names
   implementation changes while GitHub evidence is `unavailable`; a P0/P1
   value-equivalence/feasibility/observability gate fails against the run's frozen
   evidence inventory; any check has an empty action/oracle or a campaign has zero
@@ -267,7 +269,11 @@ tests plus module headers under `scripts/lib/risk/`, `scripts/lib/spine/`, and
   one failure stays `unverified`; `unsupported` needs authoritative evidence or two
   reproducible clean-session failures with the same diagnosis. Facts expire:
   outside the recorded release train or after 90 days they downgrade to
-  `unverified` pending confirmation.
+  `unverified` pending confirmation. A probe's `evidence_required` entries are
+  capture labels, not an enforced schema — the persisted record's actual fields
+  are the consumer's own sanitized allowlist (`status`, `result_ref`,
+  `environment_alias`, ...); reconciling the two vocabularies is tracked as a
+  named follow-up in `benchmarks/defect-recall/MILESTONES.md`.
 - **Milestone authorities.** Milestone A (planner quality) exits via the planner
   maintainer plus a blind score by an independent QA architect; Milestone B
   (execution contract) exits only on the browser-test maintainer's explicit

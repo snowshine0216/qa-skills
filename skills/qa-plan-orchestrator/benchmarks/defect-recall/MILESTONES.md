@@ -112,3 +112,17 @@ scoring may the holdout teach the system.
 **Sequencing:** Milestone C may land after v3 enforcement and cannot block or
 roll back Milestone A. Failure in B or C never rolls back A. Rollback of B is
 `QA_EXECUTION_CONTRACT_MODE=off` — sidecars and run artifacts are never deleted.
+
+## Named Follow-Ups
+
+Distinct from the Required Approvals register above: these are known, named
+implementation gaps recorded here so they stay tracked rather than lost. None
+of them gate merging this change, except F3, which gates the Milestone-A
+holdout replay specifically.
+
+| # | Type | Follow-up | Owner / Increment |
+| --- | --- | --- | --- |
+| F1 | Enforce-wiring increment | Wire `planObservableSubstitution` (`scripts/lib/execution/observabilityContract.mjs`) into the live execution-contract call path. It is already exported and unit-tested (plans representative substitution before manual escalation for a P0/P1 typed-observability block) but is currently unwired — nothing in the phase-7 pipeline calls it yet. | Execution-contract implementer (Task 6/7 owner) — next enforce-wiring increment. |
+| F2 | Enforce-wiring increment | Reconcile probe-evidence vocabulary across the phase-6→7 producer/consumer seam. Producer-side `PROBE_EVIDENCE_ALLOWLIST` (`scripts/lib/execution/executionContractSchema.mjs`) names `result_status` / `relative_result_ref` / `environment_hash`; consumer-side `FEEDBACK_ALLOWED_FIELDS` (`skills/qa-browser-test/scripts/lib/coverage-contract/feedbackRecorder.mjs`) names `status` / `result_ref` and has no `environment_hash` counterpart; `buildFeedbackResults` never reads a probe's `evidence_required` at all. Until the vocabularies are reconciled, a knowledge_feedback probe's `evidence_required` is a capture LABEL only — capture stays fail-closed via the consumer's own fixed allowlist (`FEEDBACK_ALLOWED_FIELDS` / `sanitizeFeedbackRecord`), never via the probe's declared field list. | Execution-contract implementer + browser-test maintainer (joint) — next enforce-wiring increment. |
+| F3 | Pre-replay (BLOCKS Milestone-A holdout replay, NOT this merge) | Make the benchmark contamination scan (`benchmarks/defect-recall/lib/contamination.mjs::scanSealedKeys`, currently exact case-sensitive `text.includes(token)`) case-insensitive, then re-confirm the three contaminated knowledge articles listed above are excluded from the BCED-4819 holdout replay inputs — both must land before the live replay runs, per Milestone A above. | Milestone-A replay preparer (independent QA architect track, A1) — blocks the holdout replay only, not this change. |
+| F4 | Deviations record (informational — no action owner) | (i) The 15% value-dimension cap (`scripts/lib/phaseDescriptions/phase4aEvidenceSections.mjs`, `phase4aScenarioSections.mjs`) is reviewer- and benchmark-enforced (Phase 5a/5b review rubric + `npm run eval:defect-recall`), not a production mechanical gate — no runtime code path rejects a draft for exceeding it. (ii) P2/P3 boundary-canary sampling (`scripts/lib/spine/valueEquivalence.mjs::classPlan`) can silently sample without a canary when none is derivable from `decisions.boundary_canaries` — `canary` resolves to `null` and the class still samples; tracked as a warning-field follow-up, not fixed in this change. (iii) `DEFECT_RECALL_CORPUS_GATE` env-gating (`benchmarks/defect-recall/README.md`) is the deliberate red-on-purpose corpus-gate placement, not an oversight. | N/A — recorded for the record, not an approval or increment. |
