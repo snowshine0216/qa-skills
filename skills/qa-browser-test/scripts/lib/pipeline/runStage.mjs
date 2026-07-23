@@ -74,6 +74,7 @@ import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hash
 import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
+import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 
@@ -1906,6 +1907,30 @@ async function runExecution(state, opts) {
   if (task.stages.execution.status === 'completed') return state
 
   const progressBeforeReconcile = await readProgressTextOrNull(opts.runDir)
+
+  // Fix A2 (Task 3): fail closed BEFORE any v2 mutation — reconcileProgress
+  // (the very next line) is itself a write, and everything after it builds
+  // task.json off what it wrote. A v2 identity signal (the coverage_contract_
+  // version: 2 marker, or a v2-shaped scenario id already tracked in
+  // task.json) without a readable frozen coverage_execution_manifest.json
+  // used to fall through to the legacy `depends_on`-array eligibility arm
+  // below and crash with `TypeError: .every is not a function` (a v2 unit's
+  // depends_on is a descriptive STRING, parsed from the **Depends on:** line,
+  // not the array `.every()` expects) — or silently mis-track a v2 run as v1.
+  // No-op for every true-v1 run (hasV2Signal is false: no marker, no v2-shaped
+  // id anywhere) WITHOUT reading the manifest file at all, so v1 dispatch
+  // stays byte-identical and adds no new I/O.
+  const scenarioIdsForV2Guard = (task.scenarios || []).map((s) => s.id)
+  if (hasV2Signal({ progressText: progressBeforeReconcile, scenarioIds: scenarioIdsForV2Guard })) {
+    const manifestForV2Guard = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertV2ManifestPresence({
+      progressText: progressBeforeReconcile,
+      scenarioIds: scenarioIdsForV2Guard,
+      manifest: manifestForV2Guard,
+      hint: `runDir=${opts.runDir}`,
+    })
+  }
+
   if (progressBeforeReconcile !== null) {
     const { reconcileProgress } = await import('../progress-tracking/progressReconciler.mjs')
     await reconcileProgress(opts.runDir)

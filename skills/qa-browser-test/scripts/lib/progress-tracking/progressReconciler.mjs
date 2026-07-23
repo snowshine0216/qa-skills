@@ -17,6 +17,7 @@
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import {
   updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox,
   updateCheckBoxById,
@@ -25,6 +26,7 @@ import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
 import { readProgress, writeLegacyProgress } from './progressRepository.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { reconcileSharded, reconcileV2Monolith } from './progressReconcileV2.mjs'
+import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 
 // Fresh `/gm` variant of the parser's SID matcher so counting matches what the
 // parser keys on (incl. the `$` end-anchor — won't count `<!-- sid: ... --> EXTRA`).
@@ -83,6 +85,24 @@ export async function reconcileProgress(runDir) {
   if (format === 'sharded') return reconcileSharded(runDir, parsed)
   if (/coverage_contract_version:\s*2\b/.test(md)) {
     return reconcileV2Monolith(runDir, md, parsed)
+  }
+
+  // Fix A2 (Task 3): fail closed before falling through to the v1 legacy loop
+  // below. Reaching this point means the document carried neither the sharded
+  // format nor the v2 marker — the ordinary v1 case. But a document whose
+  // `coverage_contract_version: 2` marker line was lost (hand edit, partial
+  // migration, truncation) while its section headers are still v2-shaped
+  // (`scenario-NN--surface--mode`) would otherwise silently misread as v1: the
+  // v1 loop below only ever scans `scenario_result_scenario-NN.json` files,
+  // which a v2 unit's result (scenarios/<unitId>/result.json) never matches,
+  // so it would find nothing and quietly "succeed" having reconciled zero
+  // results. hasV2Signal's raw-header sniff (independent of which branch
+  // parseTestProgress took for this text) catches that drift; a genuine v1
+  // document never has a v2-shaped header, so this never fires for the v1
+  // path proper — the existing v1 loop stays byte-identical.
+  if (hasV2Signal({ progressText: md, scenarioIds: (parsed?.scenarios || []).map((s) => s.id) })) {
+    const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertV2ManifestPresence({ progressText: md, manifest, hint: `runDir=${runDir}` })
   }
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,

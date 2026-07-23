@@ -516,3 +516,107 @@ describe('reconcileChecksById', () => {
     expect(twice).toBe(once)
   })
 })
+
+// ── Task 3 (fix A2, part 1) — fail closed on v2 identity drift, no manifest ─
+//
+// Scope note: this guard is placed AFTER the `format === 'sharded'` and v2
+// marker (`coverage_contract_version: 2`) checks have both already had a
+// chance to return — it never fires for either of those, so it does not
+// touch the existing, currently-green "v2 marker present, no manifest yet"
+// transitional-monolith tests in progressReconcilerV2Monolith.test.mjs (that
+// shape is a legitimately-supported pre-canonical-migration flow, not the
+// hole this task closes). What it DOES catch: a document whose v2 marker
+// line was lost (hand edit, partial migration, truncation) while its section
+// headers are still v2-shaped (`scenario-NN--surface--mode`) — reaching this
+// point means neither of the two earlier checks recognized it as v2, so
+// without this guard it would silently fall into the v1 loop below, which
+// only scans `scenario_result_scenario-NN.json` files (a v2 unit's result
+// never matches that name) and would quietly "succeed" having reconciled
+// nothing.
+describe('reconcileProgress — fails closed on v2-shaped ids with no marker and no manifest', () => {
+  it('rejects with a typed V2_MANIFEST_REQUIRED error, leaving test_progress.md byte-unchanged', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-drift-'))
+    try {
+      const md = [
+        '# Test Progress — DRIFT-1',
+        '',
+        '## Status Summary',
+        '- Total: 1',
+        '- Completed: 0',
+        '- Failed: 0',
+        '- Pending: 1',
+        '',
+        '## Scenarios',
+        '',
+        '### scenario-04--Library-Report--authoring — Title',
+        '**Status:** ⏳ Pending',
+        '**Steps:**',
+        '1. [ ] do the thing',
+        '',
+      ].join('\n')
+      writeFileSync(join(runDir, 'test_progress.md'), md)
+      // Deliberately: no `<!-- coverage_contract_version: 2 -->` marker, and no
+      // coverage_execution_manifest.json.
+
+      const before = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+
+      const err = await reconcileProgress(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      expect(err.message).toMatch(/V2_MANIFEST_REQUIRED/)
+      expect(err.message).toMatch(/regenerat/i)
+
+      expect(readFileSync(join(runDir, 'test_progress.md'), 'utf8')).toBe(before)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('succeeds once a readable coverage_execution_manifest.json is restored alongside the same drifted document', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-drift-fixed-'))
+    try {
+      const md = [
+        '# Test Progress — DRIFT-2',
+        '',
+        '## Status Summary',
+        '- Total: 1',
+        '- Completed: 0',
+        '- Failed: 0',
+        '- Pending: 1',
+        '',
+        '## Scenarios',
+        '',
+        '### scenario-04--Library-Report--authoring — Title',
+        '**Status:** ⏳ Pending',
+        '**Steps:**',
+        '1. [ ] do the thing',
+        '',
+      ].join('\n')
+      writeFileSync(join(runDir, 'test_progress.md'), md)
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 2,
+        source_scenarios: [{ id: 'scenario-04', title: 'Title', priority: 'P1' }],
+        execution_units: [{ id: 'scenario-04--Library-Report--authoring', source_scenario_id: 'scenario-04', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' }],
+        checks: [], dependencies: [],
+      }))
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('never fires for a true v1 document (plain scenario-NN headers, no marker) even with no manifest', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-v1-unaffected-'))
+    try {
+      writeFileSync(join(runDir, 'test_progress.md'),
+        '# Test Progress\n\n## Status Summary\n- Total: 1\n- Completed: 0\n- Failed: 0\n- Pending: 1\n\n'
+        + '## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] do\n')
+      // No coverage_execution_manifest.json — a true v1 run never has one.
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

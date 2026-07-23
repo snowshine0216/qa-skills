@@ -183,7 +183,10 @@ function parseStepsBlock(body) {
 // code path from the v1 branch above — SECTION_KEYS and the v1 loop in
 // parseTestProgress are never touched by it.
 
-const V2_MARKER_RE = /coverage_contract_version:\s*2\b/
+// Exported (fix A2, Task 3) so the fail-closed v2-manifest guard (runStage.mjs's
+// runExecution entry, progressReconciler.mjs's reconcile entry) can detect the same
+// v2 signal this parser detects, without duplicating the marker pattern.
+export const V2_MARKER_RE = /coverage_contract_version:\s*2\b/
 // Unit-keyed heading: `### <execution_unit_id> — <title>`. Unlike the v1
 // HEADER_RE (which anchors on `scenario-\d+` specifically), the v2 unit id is
 // `<source-id>--<Surface>--<mode>` (executionUnitId.mjs) — a single
@@ -199,8 +202,9 @@ const CHECK_GLYPH_STATUS = { ' ': 'pending', x: 'pass', X: 'pass', '!': 'fail', 
  * Pure: does this document declare coverage-contract v2? Detected from the
  * document content alone (never from caller-supplied options) so a v1 file
  * that happens to mention "checks" in prose never accidentally activates v2.
+ * Exported (fix A2, Task 3) for the same reason V2_MARKER_RE is.
  */
-function isV2Document(text) {
+export function isV2Document(text) {
   return V2_MARKER_RE.test(text)
 }
 

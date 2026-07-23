@@ -48,3 +48,124 @@ describe('runExecution — legacy resume without test_progress.md', () => {
     expect(manifest.requests[0].openclaw.args.task).toContain('B')
   })
 })
+
+// ── Task 3 (fix A2, part 1) — fail closed on v2 identity without a frozen ───
+// coverage_execution_manifest.json, checked at runExecution's entry — BEFORE
+// reconcileProgress (the first v2 mutation) or any execution-stage-specific
+// task.json rebuild ever runs. See lib/coverage-contract/v2ManifestGuard.mjs.
+//
+// task.json byte-for-byte equality is NOT asserted here: the ambient
+// pre-stage `reconcileFromDisk` step (lib/unit-commit/reconciler.mjs) runs
+// for every stage invocation regardless of this guard (and regardless of
+// v1/v2) and unconditionally rewrites task.json with a fresh `updated_at` and
+// re-pretty-printed formatting whenever the file exists — a pre-existing
+// behavior wholly orthogonal to this fix. What this guard actually owns is
+// asserted instead: the `scenarios` array content is unchanged (no
+// execution-stage materialization/rebuild ran), and test_progress.md — which
+// IS byte-identical, since the guard fires before reconcileProgress ever
+// touches it — never changes.
+function baseCompletedTask(runId, scenarios) {
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  t.scenarios = scenarios
+  return t
+}
+
+function writeCommonGuardRunFiles(runDir, runId) {
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+}
+
+describe('runExecution — fails closed on v2 identity without a frozen manifest (fix A2, Task 3)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-v2guard-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when test_progress.md carries the v2 marker and coverage_execution_manifest.json is absent', () => {
+    const runId = 'V2G-1'
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
+    writeCommonGuardRunFiles(runDir, runId)
+    const progressMd = `# Test Progress — ${runId}
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 1
+- Completed: 0
+- Failed: 0
+- Pending: 1
+
+## Scenarios
+
+### scenario-04--Library-Report--authoring — Title
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the fixture
+
+**Checks:**
+(none)
+`
+    writeFileSync(join(runDir, 'test_progress.md'), progressMd)
+    // Deliberately: no coverage_execution_manifest.json.
+
+    const taskBefore = readFileSync(join(runDir, 'task.json'), 'utf8')
+    const progressBefore = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
+    expect(r.stderr).toMatch(/regenerat/i)
+
+    expect(readFileSync(join(runDir, 'test_progress.md'), 'utf8')).toBe(progressBefore)
+    const scenariosBefore = JSON.parse(taskBefore).scenarios
+    const scenariosAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).scenarios
+    expect(scenariosAfter).toEqual(scenariosBefore)
+  })
+
+  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when a v2-shaped scenario id is already tracked in task.json — even with no test_progress.md at all', () => {
+    const runId = 'V2G-2'
+    const scenarios = [
+      { id: 'scenario-04--Library-Report--authoring', title: 'A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, steps: [{ action: 'x' }] },
+    ]
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, scenarios)))
+    writeCommonGuardRunFiles(runDir, runId)
+    // Deliberately: no test_progress.md, no coverage_execution_manifest.json — the
+    // only v2 signal here is the v2-shaped id already tracked in task.json.
+
+    const taskBefore = readFileSync(join(runDir, 'task.json'), 'utf8')
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
+
+    const scenariosBefore = JSON.parse(taskBefore).scenarios
+    const scenariosAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).scenarios
+    expect(scenariosAfter).toEqual(scenariosBefore)
+  })
+
+  it('does NOT throw for a true v1 run (plain scenario-NN ids, no marker) — the existing legacy-resume test above stays green', () => {
+    // Regression pin, restated explicitly here alongside the new v2 guard tests:
+    // hasV2Signal must be false for the exact fixture setupLegacyRun builds, so
+    // buildTypedDependencies/the v2 guard are never reached for a v1 run.
+    setupLegacyRun(runDir, 'V2G-3')
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'V2G-3' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.stderr).not.toMatch(/V2_MANIFEST_REQUIRED/)
+    expect(r.stderr).toMatch(/LEGACY_RESUME_NO_TEST_PROGRESS/)
+    expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
+  })
+})
