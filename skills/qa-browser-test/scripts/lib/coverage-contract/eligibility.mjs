@@ -43,8 +43,35 @@ function retryExhaustedReason(attempts, cap) {
   return { code: 'RETRY_EXHAUSTED', detail: { attempts, cap } }
 }
 
-function setupBlockedReason(unitId) {
-  return { code: 'SETUP_BLOCKED', detail: { unitId } }
+// Review finding #1 on Task 4: SETUP_BLOCKED used to name only the unit id, discarding
+// WHICH check journaled the setup fail/blocked — the caller (runStage.mjs's
+// computeSetupBlockedUnits, via findBlockingSetupCheck below) now resolves the actual
+// journal entry and passes it through as `setupBlocked`; `?.` tolerates a bare truthy
+// value (e.g. legacy `true`) by reporting null/null rather than throwing.
+function setupBlockedReason(unitId, setupBlocked) {
+  return {
+    code: 'SETUP_BLOCKED',
+    detail: { unitId, check_id: setupBlocked?.check_id ?? null, status: setupBlocked?.status ?? null },
+  }
+}
+
+// Pure: which journal entry (if any) explains a unit's setup-block — the failing/blocked
+// 'setup'-kind check checkJournal.mjs's isUnitBlockedBySetup only ever booleanizes.
+// Truthiness-equivalent to isUnitBlockedBySetup(journal) (same `.some()` predicate,
+// scanned over the SAME raw journal — not just the latest event per check_id, matching
+// isUnitBlockedBySetup's own "once blocked, always blocked" semantics: a later PASS for
+// the same check_id does not erase an earlier blocking entry). When several entries would
+// trip the boolean, the MOST RECENT one (last in journal order) is reported — the latest
+// evidence of why dispatch is still refused. Callers (runStage.mjs's
+// computeSetupBlockedUnits) do the journal I/O; this function is a pure derivation over
+// already-read entries.
+export function findBlockingSetupCheck(journal) {
+  const list = Array.isArray(journal) ? journal : []
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const e = list[i]
+    if (e.kind === 'setup' && (e.status === 'fail' || e.status === 'blocked')) return e
+  }
+  return null
 }
 
 function dependencyUnmetReason(dep, statusById) {
@@ -71,7 +98,10 @@ function dependencyUnmetReason(dep, statusById) {
 // gate applies (v2 typed dependencies, v1 `depends_on`-as-requires_pass, or a matrix
 // chapter-gate folded into a synthetic single edge) into this one shape before calling.
 // `setupBlocked` and `attemptCount` are already resolved for THIS scenario by the caller
-// (they differ per-unit, unlike `statusById`/`events` which are run-wide).
+// (they differ per-unit, unlike `statusById`/`events` which are run-wide). `setupBlocked`
+// is falsy when the unit is not setup-blocked, or the `{ check_id, status }` of the
+// blocking journal entry (findBlockingSetupCheck, above) when it is — SETUP_BLOCKED's
+// detail names that check, not just the unit id (review finding #1 on Task 4).
 export function evaluateUnitEligibility({
   scenario, dependencyView, statusById, events, setupBlocked, filters, maxSpawnAttempts, attemptCount,
 }) {
@@ -90,7 +120,7 @@ export function evaluateUnitEligibility({
   }
 
   if (setupBlocked) {
-    return { eligible: false, reason: setupBlockedReason(scenario.id) }
+    return { eligible: false, reason: setupBlockedReason(scenario.id, setupBlocked) }
   }
 
   const unmet = findUnmetDependency(dependencyView, statusById, events)

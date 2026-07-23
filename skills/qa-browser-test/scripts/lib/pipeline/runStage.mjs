@@ -71,9 +71,8 @@ import { freezeManifest, carryForwardResults } from '../coverage-contract/manife
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
 import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_SHARD } from '../coverage-contract/gateRouter.mjs'
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
-import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
-import { evaluateUnitEligibility, selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
+import { evaluateUnitEligibility, selectEligibleUnits, findBlockingSetupCheck } from '../coverage-contract/eligibility.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
@@ -892,12 +891,22 @@ async function emitExpansionForTerminalFailures(runDir, manifest, unitId, journa
 // "a setup failure genuinely blocks sibling checks in the same unit" (Task 6 watch-item —
 // previously nothing but a CLI printer read isUnitBlockedBySetup). A v1 unit or a v2 unit
 // with no journal yet defaults to an empty journal, i.e. not blocked.
+//
+// Review finding #1 on Task 4: this used to store a bare boolean per unit (isUnitBlockedBySetup's
+// return value directly), so evaluateUnitEligibility's SETUP_BLOCKED reason could only ever
+// name the unit, never WHICH check failed. Now resolves the actual blocking journal entry
+// (eligibility.mjs's findBlockingSetupCheck — truthiness-equivalent to isUnitBlockedBySetup,
+// so this widening changes no dispatch DECISION, only what gets reported) and stores
+// `{ blocked: true, check_id, status }` for a blocked unit, `{ blocked: false }` otherwise.
 async function computeSetupBlockedUnits(runDir, manifest) {
   const unitIds = (manifest.execution_units || []).filter((u) => u.kind === 'browser').map((u) => u.id)
   const blocked = new Map()
   for (const unitId of unitIds) {
     const journal = await readJson(unitCheckJournalPath(scenarioContainerDir(runDir, unitId)), [])
-    blocked.set(unitId, isUnitBlockedBySetup(journal))
+    const blockingCheck = findBlockingSetupCheck(journal)
+    blocked.set(unitId, blockingCheck
+      ? { blocked: true, check_id: blockingCheck.check_id, status: blockingCheck.status }
+      : { blocked: false })
   }
   return blocked
 }
@@ -2277,21 +2286,34 @@ async function runExecution(state, opts) {
   const dependencyViewFor = (s) => {
     if (matrixModel) {
       const unblocked = isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
+      // Sentinel producer id — NEVER a real unit id, by construction of both id grammars
+      // in this codebase (v2: `<source>--<surface>--<mode>`; matrix: `c<chapter>p<page>-
+      // <op>`, scenariosFromMatrix above). It exists only so the chapter-gate boolean can
+      // flow through the same requires_pass/isUnitEligible composition as v1/v2 edges: a
+      // producer id absent from statusById is never "passed". Must never collide with a
+      // real unit-id grammar — do not reuse this literal string elsewhere.
       return { id: s.id, dependencies: unblocked ? [] : [{ from: 'matrix-chapter-gate', to: s.id, type: 'requires_pass' }] }
     }
     if (coverageManifest) return buildDependencyView(coverageManifest, s.id)
     return { id: s.id, dependencies: (s.depends_on || []).map((dep) => ({ from: dep, to: s.id, type: 'requires_pass' })) }
   }
 
-  const evaluate = (s) => evaluateUnitEligibility({
-    scenario: s,
-    dependencyView: dependencyViewFor(s),
-    statusById,
-    events: eventsForRetry,
-    setupBlocked: coverageManifest ? !!setupBlockedByUnit.get(s.id) : false,
-    maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
-    attemptCount: attemptCount(s.id),
-  })
+  // Review finding #1 on Task 4: `setupBlockedByUnit` now maps to `{ blocked, check_id?,
+  // status? }` (see computeSetupBlockedUnits) rather than a bare boolean — pass the whole
+  // blocking-entry object through when blocked so evaluateUnitEligibility's SETUP_BLOCKED
+  // reason can name the failing check, or `null` (falsy) otherwise/for v1.
+  const evaluate = (s) => {
+    const setupBlockEntry = coverageManifest ? setupBlockedByUnit.get(s.id) : null
+    return evaluateUnitEligibility({
+      scenario: s,
+      dependencyView: dependencyViewFor(s),
+      statusById,
+      events: eventsForRetry,
+      setupBlocked: setupBlockEntry?.blocked ? setupBlockEntry : null,
+      maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
+      attemptCount: attemptCount(s.id),
+    })
+  }
 
   const selectFrom = (candidates) =>
     selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 }).selected

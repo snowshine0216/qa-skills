@@ -4,8 +4,13 @@
 // selectEligibleUnits mirrors selectUnblockedBatch's ordered take-first-`limit` window
 // contract while also recording WHY each evaluated-but-skipped candidate was blocked.
 import { describe, it, expect } from 'vitest'
-import { evaluateUnitEligibility, selectEligibleUnits } from '../../lib/coverage-contract/eligibility.mjs'
+import { evaluateUnitEligibility, selectEligibleUnits, findBlockingSetupCheck } from '../../lib/coverage-contract/eligibility.mjs'
 import { computeScratchFingerprint } from '../../lib/coverage-contract/scratchLifecycle.mjs'
+
+// A realistic `setupBlocked` value as computeSetupBlockedUnits (runStage.mjs) now derives
+// it from a unit's check journal — the failing/blocked setup entry itself, not just a
+// boolean (review finding #1 on Task 4: SETUP_BLOCKED must name the failing check).
+const SETUP_BLOCKED_STUB = { check_id: 'unit-a::setup', status: 'fail' }
 
 function scenario(id, overrides = {}) {
   return { id, ...overrides }
@@ -77,11 +82,21 @@ describe('evaluateUnitEligibility — one gate per reason code', () => {
     expect(evaluateUnitEligibility(args).eligible).toBe(true)
   })
 
-  it('SETUP_BLOCKED: a setup-check failure names the blocked unit', () => {
-    const args = baseArgs({ setupBlocked: true })
+  it('SETUP_BLOCKED: a setup-check failure names the blocked unit AND the failing check id/status (review finding #1)', () => {
+    const args = baseArgs({ setupBlocked: SETUP_BLOCKED_STUB })
     expect(evaluateUnitEligibility(args)).toEqual({
       eligible: false,
-      reason: { code: 'SETUP_BLOCKED', detail: { unitId: 'unit-a' } },
+      reason: {
+        code: 'SETUP_BLOCKED',
+        detail: { unitId: 'unit-a', check_id: 'unit-a::setup', status: 'fail' },
+      },
+    })
+  })
+
+  it('SETUP_BLOCKED: a setup-check journaled "blocked" (not "fail") reports that status too', () => {
+    const args = baseArgs({ setupBlocked: { check_id: 'unit-a::setup', status: 'blocked' } })
+    expect(evaluateUnitEligibility(args).reason.detail).toEqual({
+      unitId: 'unit-a', check_id: 'unit-a::setup', status: 'blocked',
     })
   })
 
@@ -165,7 +180,7 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
       filters: 'unit-b',
       attemptCount: 5,
       maxSpawnAttempts: 3,
-      setupBlocked: true,
+      setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('TERMINAL_STATE')
@@ -176,7 +191,7 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
       filters: 'unit-b',
       attemptCount: 5,
       maxSpawnAttempts: 3,
-      setupBlocked: true,
+      setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('FILTERED_OUT')
@@ -186,7 +201,7 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
     const args = baseArgs({
       attemptCount: 5,
       maxSpawnAttempts: 3,
-      setupBlocked: true,
+      setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('RETRY_EXHAUSTED')
@@ -194,10 +209,59 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
 
   it('setup-blocked wins over dependency-unmet', () => {
     const args = baseArgs({
-      setupBlocked: true,
+      setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('SETUP_BLOCKED')
+  })
+})
+
+// Review finding #1 on Task 4: computeSetupBlockedUnits (runStage.mjs) used to reduce a
+// unit's check journal to a bare boolean via checkJournal.mjs's isUnitBlockedBySetup,
+// discarding WHICH check failed. findBlockingSetupCheck is the pure derivation that lets
+// the runStage.mjs boundary report the actual failing/blocked 'setup'-kind entry instead —
+// same truthiness as isUnitBlockedBySetup (a journal is "blocked" iff this returns non-null),
+// but never throws away the check id/status.
+describe('findBlockingSetupCheck — names the setup entry isUnitBlockedBySetup only booleanized', () => {
+  it('returns null for an empty or missing journal', () => {
+    expect(findBlockingSetupCheck([])).toBe(null)
+    expect(findBlockingSetupCheck(undefined)).toBe(null)
+  })
+
+  it('returns null when the only setup entry passed (no fail/blocked to report)', () => {
+    const journal = [{ check_id: 'unit-setup', kind: 'setup', status: 'pass', attempt: 1, generation: 1 }]
+    expect(findBlockingSetupCheck(journal)).toBe(null)
+  })
+
+  it('returns null when only a value-kind check failed — value failures never block', () => {
+    const journal = [{ check_id: 'value-1', kind: 'value', status: 'fail', attempt: 1, generation: 1 }]
+    expect(findBlockingSetupCheck(journal)).toBe(null)
+  })
+
+  it('returns the failing setup entry (check_id + status) when one exists', () => {
+    const entry = { check_id: 'unit-setup', kind: 'setup', status: 'fail', attempt: 1, generation: 1 }
+    expect(findBlockingSetupCheck([entry])).toEqual(entry)
+  })
+
+  it('a setup entry journaled "blocked" (not just "fail") is reported too', () => {
+    const entry = { check_id: 'unit-setup', kind: 'setup', status: 'blocked', attempt: 1, generation: 1 }
+    expect(findBlockingSetupCheck([entry])).toEqual(entry)
+  })
+
+  it('reports the MOST RECENT blocking setup entry when several exist (e.g. a retried setup check)', () => {
+    const stale = { check_id: 'unit-setup', kind: 'setup', status: 'fail', attempt: 1, generation: 1 }
+    const latest = { check_id: 'unit-setup', kind: 'setup', status: 'blocked', attempt: 2, generation: 2 }
+    expect(findBlockingSetupCheck([stale, latest])).toEqual(latest)
+  })
+
+  it('a later setup PASS does not erase an EARLIER blocking entry — isUnitBlockedBySetup scans the whole journal', () => {
+    // Mirrors isUnitBlockedBySetup's own `.some()` semantics (checkJournal.mjs): it is
+    // computed over the RAW full journal, not "only the latest event per check_id" — so
+    // findBlockingSetupCheck must report a match even when a later entry for the SAME
+    // check_id passed, to stay truthiness-equivalent with isUnitBlockedBySetup.
+    const failed = { check_id: 'unit-setup', kind: 'setup', status: 'fail', attempt: 1, generation: 1 }
+    const passed = { check_id: 'unit-setup', kind: 'setup', status: 'pass', attempt: 2, generation: 2 }
+    expect(findBlockingSetupCheck([failed, passed])).toEqual(failed)
   })
 })
 
