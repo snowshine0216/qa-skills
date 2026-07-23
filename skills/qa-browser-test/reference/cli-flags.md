@@ -81,6 +81,16 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 |------------|-------------|
 | `migrate-run-artifacts <runDir>` | Idempotently migrate a run's legacy monolithic artifacts (`objects_to_create.json`, v2 `test_progress.md`) into the canonical sharded directories (`objects_to_create/`, `test_progress/`). Takes a literal run-dir path (not a RUN_ID). Exact source bytes are archived under `archive/` only after full verification; evidence lands in `archive/run-artifact-migration.json`. Deliberately takes **no options** — re-running is already safe, and a conflicting pre-existing archive is a fail-closed refusal that must never be bypassable, so there is no `--force`. A v1 progress monolith is reported `absent` and left untouched (v1 stays monolithic). |
 
+## Batch Orchestration Verbs
+
+Alternative to the per-unit `mark-scenario-dispatched` → spawn → `write-meta` pattern (see SKILL.md's **Post-Dispatch Verification (Stage 6)**) — drives a whole batch's attempt-spend and commit decisions through one call each. All three take a literal run-dir path and **no options**.
+
+| Invocation | Description |
+|------------|-------------|
+| `prep-batch <runDir>` | Deterministically select the next eligible batch and write `<runDir>/batches/prepared_batch.json` (prompts, scratch dirs, lane plan). Spends no attempt, appends no event — safe to re-run; unchanged state re-prepares a byte-identical record. |
+| `dispatch-batch <runDir>` | Revalidate the prepared batch (manifest hash, prompt hashes, paths, eligibility, lane auth) and, only if every request passes, book `scenario_start`/`spawn` events and write the launch manifest. Idempotent — a repeated call on an already-dispatched batch books zero new events. One failing request aborts the whole round (validate-all-then-book). |
+| `commit-batch <runDir>` | Fold every DISPATCHED request's result back into canonical state, best-effort and independently — one unit's bad/missing result never blocks or rolls back another. Prints `{ batch_hash, outcomes: [{ unit_id, outcome, detail? }] }` where `outcome` is one of `committed`, `already_committed`, `missing_result`, `invalid_result`, `stale_generation`. Requires the batch to have been dispatched at least once (a prepared-but-never-dispatched batch is a typed error). Exit `0` iff every outcome is `committed`/`already_committed`; `1` if some unit is still unresolved (retry-safe — re-run once fixed); `2` on a batch-level failure. |
+
 ## Profile Flags (all optional)
 
 | Flag | Description | Repeatable |

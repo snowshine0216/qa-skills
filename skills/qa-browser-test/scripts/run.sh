@@ -68,6 +68,12 @@ Batch orchestration:
                                    write the launch manifest (no options; idempotent — a
                                    repeated call on an already-dispatched batch books zero
                                    new events).
+  commit-batch <runDir>            Best-effort commit every request in a DISPATCHED
+                                   prepared batch, independently (no options; retry-safe —
+                                   a unit's failure never stops or rolls back any other,
+                                   and a repeated call never re-commits an already-committed
+                                   unit). Prints `{ batch_hash, outcomes }`; exits 0 only if
+                                   every outcome is committed/already_committed.
 
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
@@ -249,6 +255,31 @@ if [[ "${1:-}" == "dispatch-batch" ]]; then
     exit 1
   fi
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" dispatch-batch "${DISPATCH_BATCH_RUN_DIR}"
+  exit $?
+fi
+
+# Best-effort typed-commit verb (Task 8, checklist 3, A7) — the THIRD and final step in the
+# prep-batch -> dispatch-batch -> commit-batch lifecycle. Standalone verb (mirrors
+# dispatch-batch/prep-batch above) — every request in the dispatched batch is committed
+# independently; one unit's failure never stops or rolls back any other, and a repeated
+# call never re-commits an already-committed unit.
+if [[ "${1:-}" == "commit-batch" ]]; then
+  COMMIT_BATCH_RUN_DIR="${2:-}"
+  if [[ -z "${COMMIT_BATCH_RUN_DIR}" ]]; then
+    printf 'Error: commit-batch requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: commit-batch takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${COMMIT_BATCH_RUN_DIR}" ]]; then
+    log_error "No run found at ${COMMIT_BATCH_RUN_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" commit-batch "${COMMIT_BATCH_RUN_DIR}"
   exit $?
 fi
 

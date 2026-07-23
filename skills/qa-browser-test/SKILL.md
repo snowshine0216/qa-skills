@@ -540,6 +540,16 @@ When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`,
 5. **On a lane timeout/hang:** `closeAndVerifyGone({ session })` (close + verify via `list`, never `kill-all`), then redispatch that scenario into a fresh `generation` on a free lane. **Auto-reset idle-lapse blocks:** for any returned scenario where `isLoginPageBlock(result)` is true, RESET and re-queue it into a fresh `generation` rather than reporting it — a lapsed-lane login bounce is an idle artifact, never a product BLOCKED verdict.
 6. **`--resume`** once the batch is committed; Stage 6 emits the next batch of unblocked scenarios until none remain. The serial path (`QA_BROWSER_LANES=1`) emits one `spawn_manifest_exec_<id>.json` per resume, unchanged.
 
+### Batch Orchestration Verbs (`prep-batch` / `dispatch-batch` / `commit-batch`)
+
+The **three-step per-unit commit pattern** documented above under **Post-Dispatch Verification (Stage 6)** remains the mechanism for dispatching and committing a **single** unit, and is what these three verbs build on internally. This trio is an alternative, higher-level path driving an **entire batch's** attempt-spend and commit decisions through one CLI call each — see `reference/cli-flags.md`'s **Batch Orchestration Verbs** table for the full per-verb contract.
+
+1. `prep-batch <runDir>` — selects the next eligible batch and writes `<runDir>/batches/prepared_batch.json`; spends no attempt, appends no event, safe to re-run.
+2. `dispatch-batch <runDir>` — revalidates the prepared batch end-to-end and, only if every request passes, books the real attempt-spend (`scenario_start`/`spawn` events) and writes the launch manifest. Validate-all-then-book — one bad request aborts the whole round.
+3. `commit-batch <runDir>` — folds every DISPATCHED request's result back into canonical state **best-effort and independently**; one unit's bad/missing result never stops or rolls back another. Requires the batch to have been dispatched at least once (typed error otherwise).
+
+`commit-batch` reports `{ batch_hash, outcomes: [{ unit_id, outcome, detail? }] }`, `outcome` one of `committed` / `already_committed` / `missing_result` / `invalid_result` / `stale_generation`. Exit `0` **iff** every outcome is `committed`/`already_committed`; `1` if some unit is still unresolved (retry-safe — re-run once fixed); `2` on a batch-level failure.
+
 ### Stage 6 Preflight Warm-Up
 
 Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/browser-session/sessionBootstrap.mjs`.

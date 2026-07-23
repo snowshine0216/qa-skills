@@ -154,3 +154,46 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
     expect(spawnStep).toMatch(/duplicate_target/)
   })
 })
+
+// Task 8 (checklist 3, batch orchestration ergonomics, fix A7): SKILL.md must document the
+// prep-batch -> dispatch-batch -> commit-batch lifecycle and its five typed commit
+// outcomes, and must say the single-unit three-step pattern (mark-scenario-dispatched ->
+// spawn -> write-meta) remains unchanged rather than being replaced by it.
+describe('SKILL.md batch lifecycle (Task 8, checklist 3)', () => {
+  const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
+  it('documents all three batch verbs', () => {
+    expect(md).toMatch(/`prep-batch <runDir>`/)
+    expect(md).toMatch(/`dispatch-batch <runDir>`/)
+    expect(md).toMatch(/`commit-batch <runDir>`/)
+  })
+
+  it('documents the five typed commit-batch outcomes', () => {
+    for (const outcome of ['committed', 'already_committed', 'missing_result', 'invalid_result', 'stale_generation']) {
+      expect(md).toMatch(new RegExp(`\`${outcome}\``))
+    }
+  })
+
+  it('says the single-unit three-step pattern remains for single units', () => {
+    expect(md).toMatch(/three-step per-unit commit pattern\*\* documented above/i)
+    expect(md).toMatch(/remains the mechanism for dispatching and committing a \*\*single\*\* unit/i)
+  })
+
+  it('documents commit-batch exit codes', () => {
+    expect(md).toMatch(/best-effort/i)
+    expect(md).toMatch(/never stops or rolls back/i)
+  })
+})
+
+describe('cli-flags.md batch orchestration verbs (Task 8, checklist 3)', () => {
+  const flags = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/reference/cli-flags.md'), 'utf8')
+
+  it('documents all three batch verbs and the five typed outcomes', () => {
+    expect(flags).toMatch(/`prep-batch <runDir>`/)
+    expect(flags).toMatch(/`dispatch-batch <runDir>`/)
+    expect(flags).toMatch(/`commit-batch <runDir>`/)
+    for (const outcome of ['committed', 'already_committed', 'missing_result', 'invalid_result', 'stale_generation']) {
+      expect(flags).toMatch(new RegExp(outcome))
+    }
+  })
+})

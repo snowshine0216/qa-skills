@@ -3162,6 +3162,15 @@ async function main() {
     await runDispatchBatchCli(opts)
     return
   }
+  if (opts.stage === 'commit-batch') {
+    // The best-effort typed-commit verb (Task 8, checklist 3, A7) — bypasses the
+    // task.json/run.json stage-handler dance entirely (like prep-batch/dispatch-batch
+    // above): commitBatch.mjs does its own per-unit commit I/O, independently, and is the
+    // THIRD (final) step in the prep-batch -> dispatch-batch -> commit-batch lifecycle.
+    const { runCommitBatchCli } = await import('../batch/commitBatch.mjs')
+    await runCommitBatchCli(opts)
+    return
+  }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {
