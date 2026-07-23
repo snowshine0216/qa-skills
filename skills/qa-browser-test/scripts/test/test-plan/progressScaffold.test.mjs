@@ -203,3 +203,97 @@ describe('renderUnitScaffold', () => {
     expect(renderUnitScaffold.length).toBe(2)
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — render schema-2 ACCEPTANCE checks (check_kind:
+// 'acceptance', action/expected, no dimension/value) distinctly from ITERATION
+// checks. Reproduces the defect the Task 7 reviewer flagged: formatChecksList's
+// single `${c.dimension} = ${c.value}` template rendered an acceptance check as
+// literally "`<sha>` undefined = undefined" because acceptance checks carry no
+// dimension/value property at all.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('renderUnitScaffold — acceptance checks (Task 8)', () => {
+  const ACCEPTANCE_UNIT_ID = 'scenario-05--Library-Report--authoring'
+  const SECONDARY_UNIT_ID = 'scenario-05--Library-Report--consumption'
+
+  function acceptanceManifest() {
+    return {
+      source_scenarios: [{ id: 'scenario-05', title: 'Prompted dossier import', priority: 'P1' }],
+      execution_units: [
+        { id: ACCEPTANCE_UNIT_ID, source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: SECONDARY_UNIT_ID, source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+      ],
+      checks: [
+        {
+          check_id: 'acc-1', check_kind: 'acceptance', unit_id: ACCEPTANCE_UNIT_ID,
+          action: 'Click Run', expected: 'The dossier renders the filtered grid', fixture_name: null,
+        },
+        {
+          check_id: 'acc-2', check_kind: 'acceptance', unit_id: ACCEPTANCE_UNIT_ID,
+          action: 'Select "Books" from the category prompt', expected: 'The grid filters to Books rows only',
+          fixture_name: 'QA-Prompted-Dossier',
+        },
+        // The pre-existing null-dimension parity-canary ITERATION check that coexists on
+        // a zero-iteration scenario's SECONDARY unit (buildSecondaryCandidates' member
+        // fallback) — must render EXACTLY as it did before this task (byte-stable).
+        { check_id: 'iter-null', check_kind: 'iteration', unit_id: SECONDARY_UNIT_ID, dimension: null, value: null, fixture_name: null },
+        {
+          check_id: 'acc-3', check_kind: 'acceptance', unit_id: SECONDARY_UNIT_ID,
+          action: 'Click Run', expected: 'The dossier renders the filtered grid', fixture_name: null,
+        },
+      ],
+      dependencies: [],
+      expected_counts: { source_scenarios: 1, browser_units: 2, unsupported_units: 0, checks: 4 },
+      content_hash: 'test-hash',
+    }
+  }
+
+  it('renders an acceptance check as `<check_id>` action → expected — never "undefined = undefined"', () => {
+    const manifest = acceptanceManifest()
+    const unit = manifest.execution_units[0]
+    const text = renderUnitScaffold(unit, manifest)
+    expect(text).toContain('- [ ] `acc-1` Click Run → The dossier renders the filtered grid')
+    expect(text).not.toContain('undefined')
+  })
+
+  it('appends the fixture suffix on an acceptance check exactly like an iteration check', () => {
+    const manifest = acceptanceManifest()
+    const unit = manifest.execution_units[0]
+    const text = renderUnitScaffold(unit, manifest)
+    expect(text).toContain('- [ ] `acc-2` Select "Books" from the category prompt → The grid filters to Books rows only (fixture: QA-Prompted-Dossier)')
+  })
+
+  it('renders the coexisting null-dimension parity-canary ITERATION check byte-stable — literally "null = null", never reformatted as an acceptance line', () => {
+    const manifest = acceptanceManifest()
+    const secondaryUnit = manifest.execution_units[1]
+    const text = renderUnitScaffold(secondaryUnit, manifest)
+    expect(text).toContain('- [ ] `iter-null` null = null')
+  })
+
+  it('renders BOTH the iteration parity canary and an acceptance check on the same (secondary) unit, each in its own kind\'s format', () => {
+    const manifest = acceptanceManifest()
+    const secondaryUnit = manifest.execution_units[1]
+    const text = renderUnitScaffold(secondaryUnit, manifest)
+    expect(text).toContain('- [ ] `iter-null` null = null')
+    expect(text).toContain('- [ ] `acc-3` Click Run → The dossier renders the filtered grid')
+  })
+
+  it('round-trips through the fragment grammar exactly like an iteration-only unit', () => {
+    const manifest = acceptanceManifest()
+    for (const u of manifest.execution_units) {
+      const text = renderUnitScaffold(u, manifest)
+      expect(validateUnitBlock(text, u.id)).toBe(true)
+    }
+  })
+
+  it('a legacy (schema-1) iteration check with NO check_kind field at all still renders the dimension/value line, unchanged', () => {
+    const manifest = {
+      source_scenarios: [{ id: 'scenario-04', title: 'Metric data type formatting', priority: 'P1' }],
+      execution_units: [{ id: 'scenario-04--Library-Report--authoring', source_scenario_id: 'scenario-04', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' }],
+      checks: [{ check_id: 'chk-legacy', unit_id: 'scenario-04--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' }],
+      dependencies: [], expected_counts: {}, content_hash: 'h',
+    }
+    const text = renderUnitScaffold(manifest.execution_units[0], manifest)
+    expect(text).toContain('- [ ] `chk-legacy` metric-data-type = Date (fixture: QA-MetricType-Report)')
+  })
+})

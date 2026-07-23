@@ -178,6 +178,75 @@ describe('pendingRequiredCheckIds', () => {
   })
 })
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — toCheckResult/deriveCheckResults carry check_kind,
+// action, expected for an ACCEPTANCE check; dimension/value stay (and are the
+// only oracle fields) for an ITERATION check. Journal/mark-check wire format is
+// untouched — this is purely about what deriveCheckResults projects INTO
+// result.json's check_results[], never how a check is journaled.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('deriveCheckResults — acceptance checks (Task 8)', () => {
+  const ACCEPTANCE_MANIFEST = {
+    coverage_contract_version: 2,
+    env_build_identity: { env: 'test-env', build: '11.6.0700' },
+    checks: [
+      {
+        check_id: 'acc-click-run', check_kind: 'acceptance', source_scenario_id: 'scenario-05',
+        unit_id: 'scenario-05--Library-Report--authoring', action: 'Click Run',
+        expected: 'The dossier renders the filtered grid', fixture_name: 'QA-Prompted-Dossier',
+        coverage_depth: 'master', status_kind: 'required',
+      },
+      {
+        check_id: 'iter-date', check_kind: 'iteration', source_scenario_id: 'scenario-01',
+        unit_id: 'scenario-01--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date',
+        fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required',
+      },
+    ],
+  }
+
+  it('carries check_kind, action, expected on an acceptance check_result entry', () => {
+    const results = deriveCheckResults([], ACCEPTANCE_MANIFEST)
+    const acc = results.find((r) => r.check_id === 'acc-click-run')
+    expect(acc.check_kind).toBe('acceptance')
+    expect(acc.action).toBe('Click Run')
+    expect(acc.expected).toBe('The dossier renders the filtered grid')
+  })
+
+  it('an acceptance check_result carries the same fixture/coverage_depth/status_kind fingerprint fields as an iteration one', () => {
+    const results = deriveCheckResults([], ACCEPTANCE_MANIFEST)
+    const acc = results.find((r) => r.check_id === 'acc-click-run')
+    expect(acc.fixture_name).toBe('QA-Prompted-Dossier')
+    expect(acc.coverage_depth).toBe('master')
+    expect(acc.status_kind).toBe('required')
+    expect(acc.status).toBe('pending')
+  })
+
+  it('an iteration check_result keeps carrying check_kind, dimension, value — untouched by the acceptance addition', () => {
+    const results = deriveCheckResults([], ACCEPTANCE_MANIFEST)
+    const iter = results.find((r) => r.check_id === 'iter-date')
+    expect(iter.check_kind).toBe('iteration')
+    expect(iter.dimension).toBe('metric-data-type')
+    expect(iter.value).toBe('Date')
+  })
+
+  it('a legacy (schema-1) check with no check_kind field at all reports check_kind: null, never crashes', () => {
+    const legacyManifest = {
+      coverage_contract_version: 2,
+      checks: [{ check_id: 'chk-legacy', unit_id: 'u1', dimension: 'd', value: 'v', fixture_name: null }],
+    }
+    const results = deriveCheckResults([], legacyManifest)
+    expect(results[0].check_kind).toBeNull()
+    expect(results[0].dimension).toBe('d')
+  })
+
+  it('reports the terminal status for a journaled acceptance check, same as an iteration check', () => {
+    let journal = appendCheckEvent([], { check_id: 'acc-click-run', status: 'pending', attempt: 1, generation: 1 })
+    journal = appendCheckEvent(journal, { check_id: 'acc-click-run', status: 'fail', attempt: 1, generation: 1, evidence: EVIDENCE })
+    const results = deriveCheckResults(journal, ACCEPTANCE_MANIFEST)
+    expect(results.find((r) => r.check_id === 'acc-click-run').status).toBe('fail')
+  })
+})
+
 describe('canCarryForwardCheck', () => {
   const prevPass = {
     check_id: 'check-date', status: 'pass', fixture_name: 'QA-MetricType-Report',
@@ -212,5 +281,18 @@ describe('canCarryForwardCheck', () => {
   it('false when prev or cur is missing', () => {
     expect(canCarryForwardCheck(null, { check_id: 'x' })).toBe(false)
     expect(canCarryForwardCheck(prevPass, null)).toBe(false)
+  })
+
+  // Task 8 (fix A3 part 3): canCarryForwardCheck reads only check_id/fixture_name/
+  // env_build_identity/contract_version — never dimension/value/action/expected — so
+  // an acceptance-shaped {prev, cur} pair carries forward on the identical fingerprint
+  // fields exactly like an iteration one, with no code change required.
+  it('true for an acceptance-shaped prev/cur pair when check_id/fixture/env-build/contract fingerprints all match', () => {
+    const prevAcceptance = {
+      check_id: 'acc-click-run', status: 'pass', fixture_name: 'QA-Prompted-Dossier',
+      env_build_identity: { env: 'test-env', build: '11.6.0700' }, contract_version: 2,
+    }
+    const cur = { check_id: 'acc-click-run', fixture_name: 'QA-Prompted-Dossier', env_build_identity: { env: 'test-env', build: '11.6.0700' }, contract_version: 2 }
+    expect(canCarryForwardCheck(prevAcceptance, cur)).toBe(true)
   })
 })

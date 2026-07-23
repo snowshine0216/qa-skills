@@ -42,18 +42,39 @@ Render \`pass_with_parity\` and \`partial\` distinctly from a bare \`pass\` wher
 `
 }
 
-// Pure: coverage-contract v2 (Task 8) — one evidence pointer per (dimension, value),
-// sorted for a stable diff. `checkResults` is the run's flattened check_results[]
-// (checkResult.mjs's deriveCheckResults); entries with no dimension/value (e.g. a v1
-// scenario with no check_results at all) are dropped, not rendered.
+// Pure: one evidence row for an ITERATION check_result (dimension, value).
+function formatDimensionEvidenceRow(c) {
+  return `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
+}
+
+// Pure: one evidence row for an ACCEPTANCE check_result (action/expected, no dimension/
+// value) — fix A3 part 3, Task 8.
+function formatAcceptanceEvidenceRow(c) {
+  return `- ${c.action} → ${c.expected} — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
+}
+
+// Pure: coverage-contract v2 (Task 8) — one evidence pointer per check, sorted within
+// its own kind for a stable diff. `checkResults` is the run's flattened check_results[]
+// (checkResult.mjs's deriveCheckResults). Distinguish what to render/drop by
+// `check_kind`, never by null-ness: an ACCEPTANCE check_result (dimension/value are
+// null, action/expected are the oracle) renders as its own `action → expected` row;
+// the pre-existing null-dimension parity-canary ITERATION check (dimension/value both
+// null — buildSecondaryCandidates' member fallback for a zero-iteration scenario) has
+// no (dimension, value) coordinate worth rendering and stays dropped, exactly as
+// before this task; every other ITERATION check_result renders its (dimension, value)
+// row unchanged.
 function formatCoverageEvidenceSection(checkResults) {
-  const withCoords = (checkResults || []).filter((c) => c.dimension != null && c.value != null)
-  if (withCoords.length === 0) return ''
-  const sorted = [...withCoords].sort((a, b) =>
+  const all = checkResults || []
+  const acceptanceRows = all.filter((c) => c.check_kind === 'acceptance')
+  const dimensionRows = all.filter((c) => c.check_kind !== 'acceptance' && c.dimension != null && c.value != null)
+  if (acceptanceRows.length === 0 && dimensionRows.length === 0) return ''
+
+  const sortedDimension = [...dimensionRows].sort((a, b) =>
     String(a.dimension).localeCompare(String(b.dimension)) || String(a.value).localeCompare(String(b.value)))
-  const rows = sorted
-    .map((c) => `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`)
-    .join('\n')
+  const sortedAcceptance = [...acceptanceRows].sort((a, b) =>
+    String(a.action).localeCompare(String(b.action)) || String(a.expected).localeCompare(String(b.expected)))
+
+  const rows = [...sortedDimension.map(formatDimensionEvidenceRow), ...sortedAcceptance.map(formatAcceptanceEvidenceRow)].join('\n')
   return `
 
 ## Coverage Evidence by (dimension, value)

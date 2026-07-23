@@ -251,6 +251,107 @@ describe('activateAfterFailure', () => {
   })
 })
 
+// ── Task 8 (fix A3 part 3): acceptance checks never trigger expansion ───────
+
+// Same manifest shape as manifestForExpansion(), plus two ACCEPTANCE checks (one
+// on a master-depth unit, one on a secondary-depth unit) that structurally alias
+// onto real fixture-group/dimension-value slots — proving the exclusion is an
+// EXPLICIT check_kind guard, not an accident of acceptance checks never colliding
+// with a fixture group or a conditional dimension/value pair.
+function manifestForExpansionWithAcceptance() {
+  const base = manifestForExpansion()
+  return {
+    ...base,
+    checks: [
+      ...base.checks,
+      {
+        check_id: 'acceptance-master', check_kind: 'acceptance', source_scenario_id: 'scenario-01',
+        unit_id: 'scenario-01--Library-Report--authoring', action: 'Click Run', expected: 'It renders',
+        fixture_name: 'QA-Fixture', coverage_depth: 'master', status_kind: 'required',
+      },
+      {
+        check_id: 'acceptance-secondary', check_kind: 'acceptance', source_scenario_id: 'scenario-01',
+        unit_id: 'scenario-01--Workstation-Report--consumption', action: 'Click Run', expected: 'It renders',
+        fixture_name: 'QA-Fixture', coverage_depth: 'secondary', status_kind: 'required',
+      },
+    ],
+  }
+}
+
+describe('activateAfterFailure — acceptance checks never expand (Task 8)', () => {
+  it('a failing MASTER-depth acceptance check triggers ZERO checks_activated', () => {
+    const manifest = manifestForExpansionWithAcceptance()
+    expect(activateAfterFailure(manifest, { check_id: 'acceptance-master', status: 'fail' })).toEqual([])
+  })
+
+  it('a failing SECONDARY-depth acceptance check triggers ZERO checks_activated', () => {
+    const manifest = manifestForExpansionWithAcceptance()
+    expect(activateAfterFailure(manifest, { check_id: 'acceptance-secondary', status: 'fail' })).toEqual([])
+  })
+
+  it('a FLAKY acceptance check also triggers ZERO checks_activated', () => {
+    const manifest = manifestForExpansionWithAcceptance()
+    expect(activateAfterFailure(manifest, { check_id: 'acceptance-secondary', status: 'flaky' })).toEqual([])
+  })
+
+  it('a sibling ITERATION check on the same manifest still expands normally — the guard is scoped to check_kind, not to the whole manifest', () => {
+    const manifest = manifestForExpansionWithAcceptance()
+    const activated = activateAfterFailure(manifest, { check_id: 'master-date', status: 'fail' })
+    expect(activated).toEqual(['secondary-diagnostic-date'])
+  })
+
+  it('a legacy (schema-1) check with no check_kind field at all is treated as iteration — expansion behavior unchanged', () => {
+    const manifest = manifestForExpansion() // no check_kind field anywhere, pre-Task-8 shape
+    const activated = activateAfterFailure(manifest, { check_id: 'secondary-canary', status: 'fail' })
+    expect(activated.sort()).toEqual(['secondary-conditional-1', 'secondary-conditional-2'])
+  })
+
+  // The exclusion must be an EXPLICIT check_kind guard, not an accident of acceptance
+  // checks always being status_kind:'required' (buildAcceptanceChecks) and never listed
+  // in a fixture_groups entry — a hypothetically malformed acceptance check that DOES
+  // carry status_kind:'conditional' and IS listed in a fixture group's
+  // conditionalCheckIds must still never be produced as an activation target.
+  it('an acceptance check is excluded from activateMasterFailure\'s candidate matches even if it coincidentally matches dimension/value/status_kind', () => {
+    const base = manifestForExpansion()
+    const manifest = {
+      ...base,
+      checks: [
+        ...base.checks,
+        {
+          check_id: 'acceptance-lookalike', check_kind: 'acceptance', source_scenario_id: 'scenario-01',
+          unit_id: 'scenario-01--iOS-Dashboard--consumption', dimension: 'metric-data-type', value: 'Date',
+          fixture_name: 'QA-Fixture-iOS', coverage_depth: 'secondary', status_kind: 'conditional',
+        },
+      ],
+    }
+    const activated = activateAfterFailure(manifest, { check_id: 'master-date', status: 'fail' })
+    expect(activated).not.toContain('acceptance-lookalike')
+    expect(activated).toEqual(['secondary-diagnostic-date'])
+  })
+
+  it('an acceptance check is excluded from activateSecondaryFailure\'s group expansion even if its check_id IS listed in the group\'s conditionalCheckIds', () => {
+    const base = manifestForExpansion()
+    const manifest = {
+      ...base,
+      checks: [
+        ...base.checks,
+        {
+          check_id: 'acceptance-in-group', check_kind: 'acceptance', source_scenario_id: 'scenario-01',
+          unit_id: 'scenario-01--Workstation-Report--consumption', action: 'Click Run', expected: 'It renders',
+          fixture_name: 'QA-Fixture', coverage_depth: 'secondary', status_kind: 'conditional',
+        },
+      ],
+      fixture_groups: [
+        { ...base.fixture_groups[0], conditionalCheckIds: [...base.fixture_groups[0].conditionalCheckIds, 'acceptance-in-group'] },
+        base.fixture_groups[1],
+      ],
+    }
+    const activated = activateAfterFailure(manifest, { check_id: 'secondary-canary', status: 'fail' })
+    expect(activated).not.toContain('acceptance-in-group')
+    expect(activated.sort()).toEqual(['secondary-conditional-1', 'secondary-conditional-2'])
+  })
+})
+
 // ── Bonus: isCheckTerminal — explicit MAX_SPAWN_ATTEMPTS wiring (Task 6 watch-item) ──
 
 describe('isCheckTerminal — retry classification with an EXPLICIT dispatch cap', () => {

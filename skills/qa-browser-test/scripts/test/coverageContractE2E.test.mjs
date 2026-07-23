@@ -32,6 +32,7 @@ import { validateProjection } from '../lib/coverage-contract/coverageValidator.m
 import { activateAfterFailure } from '../lib/coverage-contract/scheduler.mjs'
 import { aggregateStatus } from '../lib/coverage-contract/statusAggregate.mjs'
 import { deriveCheckResults } from '../lib/coverage-contract/checkResult.mjs'
+import { buildFinalReportPrompt } from '../lib/run-reporting/finalReportBuilder.mjs'
 import { latestEventForCheck } from '../lib/coverage-contract/checkJournal.mjs'
 import { planCheckResume, firstIncompleteCheck } from '../lib/scenario-execution/scenarioRunner.mjs'
 import { commitCheck } from '../lib/unit-commit/atomicUnitCommit.mjs'
@@ -362,6 +363,161 @@ describe('coverage-contract v2 — journal, resume, and failure-triggered expans
       const agg = aggregateStatus(scoped, results, null)
       expect(agg.status).toBe('fail')
     })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — zero-iteration v2 plan: the full chain (parse -> build
+// -> freeze -> scaffold render -> journal a pass+fail acceptance check -> derive
+// results -> final report) for a source scenario with NO Iterates: declaration.
+// Its two browser units carry ONLY acceptance checks (check_kind: 'acceptance',
+// action/expected) except the SECONDARY unit, which also coexists with the
+// pre-existing null-dimension parity-canary ITERATION check (buildSecondaryCandidates'
+// member fallback, frozen buildManifestBody behavior, orthogonal to Task 7/8).
+// Directly composes buildManifest/freezeManifest/buildTestPlanPromptV2 (same pattern
+// as the "inline e2e chain" describe block above) rather than routing through
+// isCoverageContractV2/generateCoverageExecutionManifest — that gate answers a
+// DIFFERENT question (whether ANY scenario in a whole plan file iterates, deciding
+// v1-vs-v2 for the pipeline as a whole) and is orthogonal to what this task threads
+// through the tagged check union itself.
+// ─────────────────────────────────────────────────────────────────────────────
+const ZERO_ITERATION_PLAN_MD = `Prompted Dossier QA Plan
+- Import
+    - Dossier import
+        - <P1> Prompted dossier import
+            - Applies to: Library-Report/authoring; Library-Report/consumption
+            - Given a Library report bound to the fixture
+                - When the user clicks Run
+                    - Then the dossier renders the filtered grid
+`
+
+describe('coverage-contract v2 — zero-iteration acceptance-check chain (Task 8)', () => {
+  const MASTER_UNIT = unitId('scenario-01', 'Library-Report', 'authoring')
+  const SECONDARY_UNIT = unitId('scenario-01', 'Library-Report', 'consumption')
+
+  let runDir
+  let parsedPlan
+  let manifest
+  let masterAcceptanceCheck
+  let secondaryAcceptanceCheck
+  let nullCanaryCheck
+  let parsedProjection
+
+  beforeAll(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-v2-acceptance-e2e-'))
+
+    // 1) source parse — real parseQaPlan on a zero-iteration scenario.
+    parsedPlan = parseQaPlan(ZERO_ITERATION_PLAN_MD)
+
+    // 2) Stage-2 fixture coverage — no Iterates declared, so completeness/dangling
+    // checks are trivially satisfied with no bindings at all (unbound acceptance
+    // checks are legal — acceptanceChecks.mjs's resolveAcceptanceFixture).
+    const coverage = validateFixtureCoverage(parsedPlan, { acceptance_fixture_bindings: [] })
+    expect(coverage.ok).toBe(true)
+
+    // 3) immutable manifest (real buildManifest + freezeManifest)
+    manifest = freezeManifest(buildManifest({
+      parsedPlan, objectsToCreate: { acceptance_fixture_bindings: [] },
+      envBuildIdentity: ENV_BUILD_IDENTITY, policy: {}, contractVersion: 2,
+    }))
+    // commitCheck's v2-unitId guard (assertManifestReadable) requires a readable
+    // frozen manifest on disk before it will accept any check event.
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
+
+    masterAcceptanceCheck = manifest.checks.find((c) => c.unit_id === MASTER_UNIT && c.check_kind === 'acceptance')
+    secondaryAcceptanceCheck = manifest.checks.find((c) => c.unit_id === SECONDARY_UNIT && c.check_kind === 'acceptance')
+    nullCanaryCheck = manifest.checks.find((c) => c.unit_id === SECONDARY_UNIT && c.check_kind === 'iteration')
+
+    // 4) v2 projection (real buildTestPlanPromptV2 -> extract -> real parseTestProgress)
+    const prompt = buildTestPlanPromptV2(manifest, parsedPlan, { project: 'INLINE-CC-V2-ACC', envs: {} }, {
+      strategyTestRunDir: '/tmp/no-strategy-inline-e2e-acc',
+    })
+    parsedProjection = parseTestProgress(extractV2Markdown(prompt))
+  })
+
+  it('buildManifest emits ONLY acceptance checks on the master unit, plus one coexisting null-dimension parity canary on the secondary unit', () => {
+    expect(manifest.expected_counts.acceptance_checks).toBe(2) // 1 expected-bearing step x 2 browser units
+    expect(masterAcceptanceCheck).toBeDefined()
+    expect(secondaryAcceptanceCheck).toBeDefined()
+    expect(nullCanaryCheck).toBeDefined()
+    expect(manifest.checks.filter((c) => c.unit_id === MASTER_UNIT)).toHaveLength(1) // acceptance only — no iteration check at all
+    expect(manifest.checks.filter((c) => c.unit_id === SECONDARY_UNIT)).toHaveLength(2) // acceptance + iteration canary
+  })
+
+  it('every acceptance check carries action/expected and its unit\'s coverage_depth, never dimension/value', () => {
+    expect(masterAcceptanceCheck.action).toBe('When the user clicks Run')
+    expect(masterAcceptanceCheck.expected).toBe('Then the dossier renders the filtered grid')
+    expect(masterAcceptanceCheck.coverage_depth).toBe('master')
+    expect(masterAcceptanceCheck.dimension).toBeUndefined()
+    expect(masterAcceptanceCheck.value).toBeUndefined()
+  })
+
+  it('the REAL rendered v2 projection shows the acceptance line as action → expected, never "undefined = undefined" — reproduces and fixes the Task 7 reviewer-flagged defect', () => {
+    const prompt = buildTestPlanPromptV2(manifest, parsedPlan, { project: 'INLINE-CC-V2-ACC', envs: {} }, {
+      strategyTestRunDir: '/tmp/no-strategy-inline-e2e-acc',
+    })
+    expect(prompt).toContain(`\`${masterAcceptanceCheck.check_id}\` When the user clicks Run → Then the dossier renders the filtered grid`)
+    expect(prompt).not.toContain('undefined = undefined')
+    // The coexisting null-dimension parity canary keeps its pre-existing byte-stable
+    // rendering — never reformatted as an acceptance line.
+    expect(prompt).toContain(`\`${nullCanaryCheck.check_id}\` null = null`)
+  })
+
+  it('validateProjection: the real (unmodified) v2 projection matches the manifest exactly — ok:true, including every acceptance check', () => {
+    const gate = validateProjection(manifest, parsedProjection, parsedPlan)
+    expect(gate).toEqual({ ok: true, violations: [] })
+  })
+
+  it('journals a FAIL on the master acceptance check and a PASS on the secondary acceptance check via the real commit boundary', async () => {
+    await commitCheck({
+      runDir, kind: 'scenario', unitId: MASTER_UNIT, checkId: masterAcceptanceCheck.check_id,
+      status: 'fail', checkKind: 'value', attempt: 1, generation: 1,
+      evidence: { error: 'Run did not filter the grid' },
+    })
+    await commitCheck({
+      runDir, kind: 'scenario', unitId: SECONDARY_UNIT, checkId: secondaryAcceptanceCheck.check_id,
+      status: 'pass', checkKind: 'value', attempt: 1, generation: 1,
+      evidence: { snapshot: 'grid filtered as expected' },
+    })
+
+    const masterJournal = JSON.parse(readFileSync(unitCheckJournalPath(scenarioContainerDir(runDir, MASTER_UNIT)), 'utf8'))
+    const secondaryJournal = JSON.parse(readFileSync(unitCheckJournalPath(scenarioContainerDir(runDir, SECONDARY_UNIT)), 'utf8'))
+    expect(latestEventForCheck(masterJournal, masterAcceptanceCheck.check_id).status).toBe('fail')
+    expect(latestEventForCheck(secondaryJournal, secondaryAcceptanceCheck.check_id).status).toBe('pass')
+
+    // derive results — check_kind/action/expected carried through, dimension/value stay
+    // null for the acceptance entries.
+    const masterResults = deriveCheckResults(masterJournal, { ...manifest, checks: manifest.checks.filter((c) => c.unit_id === MASTER_UNIT) })
+    const secondaryResults = deriveCheckResults(secondaryJournal, { ...manifest, checks: manifest.checks.filter((c) => c.unit_id === SECONDARY_UNIT) })
+    const masterResult = masterResults.find((r) => r.check_id === masterAcceptanceCheck.check_id)
+    const secondaryResult = secondaryResults.find((r) => r.check_id === secondaryAcceptanceCheck.check_id)
+
+    expect(masterResult.status).toBe('fail')
+    expect(masterResult.check_kind).toBe('acceptance')
+    expect(masterResult.action).toBe('When the user clicks Run')
+    expect(secondaryResult.status).toBe('pass')
+    expect(secondaryResult.check_kind).toBe('acceptance')
+
+    // no-expansion on the acceptance failure — the whole point of Task 8's scheduler guard.
+    expect(activateAfterFailure(manifest, { check_id: masterAcceptanceCheck.check_id, status: 'fail' })).toEqual([])
+
+    // final report — both acceptance rows render as action → expected with status;
+    // the coexisting null-dimension canary (never journaled here) stays dropped.
+    const allResults = [...masterResults, ...secondaryResults]
+    const reportPrompt = buildFinalReportPrompt({
+      runId: 'INLINE-CC-V2-ACC', runDir, summary: { total: 2, pass: 1, fail: 1, blocked: 0 },
+      scenarioResults: [], outputFile: join(runDir, 'final_report.md'), strategyTestRunDir: '/tmp/no-strategy-inline-e2e-acc',
+      coverageStatus: aggregateStatus(manifest, allResults, null), checkResults: allResults,
+    })
+    expect(reportPrompt).toContain('## Coverage Evidence by (dimension, value)')
+    expect(reportPrompt).toContain('When the user clicks Run → Then the dossier renders the filtered grid')
+    expect(reportPrompt).toContain('Run did not filter the grid')
+    expect(reportPrompt).toContain('grid filtered as expected')
+    expect(reportPrompt).not.toContain('undefined')
+
+    // The overall run status reflects the acceptance failure — fail, strictly, same
+    // precedence as an iteration-check failure.
+    expect(aggregateStatus(manifest, allResults, null).status).toBe('fail')
   })
 })
 

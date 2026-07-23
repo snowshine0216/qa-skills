@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateProjection } from '../../lib/coverage-contract/coverageValidator.mjs'
+import { resolveManifestSchemaVersion } from '../../lib/coverage-contract/manifestSchemaVersion.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const COVERAGE_VALIDATOR_PATH = join(HERE, '..', '..', 'lib', 'coverage-contract', 'coverageValidator.mjs')
@@ -249,5 +250,155 @@ describe('validateProjection', () => {
     const source = readFileSync(COVERAGE_VALIDATOR_PATH, 'utf8')
     expect(source).not.toMatch(/from\s+['"][^'"]*progressScaffold\.mjs['"]/)
     expect(source).not.toMatch(/from\s+['"][^'"]*progressLayout\.mjs['"]/)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — schema-2 tagged check union: a zero-iteration source
+// scenario's browser units carry ACCEPTANCE checks (check_kind: 'acceptance',
+// action/expected, no dimension/value) alongside — on the SECONDARY unit only —
+// the pre-existing null-dimension parity-canary ITERATION check
+// (buildSecondaryCandidates' member fallback). validateProjection's own
+// check_id-addressed membership logic (missing_check/invented_check/
+// duplicate_check) never inspected dimension/value directly, so it already
+// treats every check_kind uniformly here — these tests pin that down as an
+// explicit, permanent guarantee (not an accident of the current shape).
+// ─────────────────────────────────────────────────────────────────────────────
+describe('validateProjection — schema-2 acceptance checks (Task 8)', () => {
+  const MASTER_UNIT = 'scenario-05--Library-Report--authoring'
+  const SECONDARY_UNIT = 'scenario-05--Library-Report--consumption'
+
+  function acceptanceManifest(overrides = {}) {
+    return {
+      manifest_schema_version: 2,
+      coverage_contract_version: 2,
+      source_scenarios: [{ id: 'scenario-05', title: 'Prompted dossier import', priority: 'P1' }],
+      execution_units: [
+        { id: MASTER_UNIT, source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        { id: SECONDARY_UNIT, source_scenario_id: 'scenario-05', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+      ],
+      checks: [
+        {
+          check_id: 'acc-master-1', check_kind: 'acceptance', source_scenario_id: 'scenario-05', unit_id: MASTER_UNIT,
+          action: 'Click Run', expected: 'The dossier renders the filtered grid', fixture_name: null,
+          coverage_depth: 'master', status_kind: 'required',
+        },
+        {
+          check_id: 'acc-secondary-1', check_kind: 'acceptance', source_scenario_id: 'scenario-05', unit_id: SECONDARY_UNIT,
+          action: 'Click Run', expected: 'The dossier renders the filtered grid', fixture_name: null,
+          coverage_depth: 'secondary', status_kind: 'required',
+        },
+        // Pre-existing (frozen buildManifestBody) null-dimension parity canary — coexists
+        // on the SECONDARY unit only (buildMasterChecks never emits one for a zero-member
+        // master; buildSecondaryCandidates always does, member falling back to null/null).
+        {
+          check_id: 'iter-null-canary', check_kind: 'iteration', source_scenario_id: 'scenario-05', unit_id: SECONDARY_UNIT,
+          dimension: null, value: null, fixture_name: null, coverage_depth: 'secondary', status_kind: 'canary',
+        },
+      ],
+      dependencies: [
+        { from: MASTER_UNIT, to: SECONDARY_UNIT, type: 'requires_artifact' },
+      ],
+      expected_counts: { source_scenarios: 1, browser_units: 2, unsupported_units: 0, master_units: 1, secondary_units: 1, checks: 3, acceptance_checks: 2 },
+      content_hash: 'deadbeef',
+      ...overrides,
+    }
+  }
+
+  function exactMatchAcceptanceProjection() {
+    return {
+      scenarios: [
+        {
+          id: MASTER_UNIT, title: 'Prompted dossier import (Library-Report/authoring)', status: 'pending', coverage_depth: 'master',
+          fixture: '(none)', depends_on: '(none)', uses: [], setup_steps: [{ action: 'Navigate to the fixture', done: false }],
+          checks: [{ check_id: 'acc-master-1', status: 'pending', done: false }], expected: '', notes: '',
+        },
+        {
+          id: SECONDARY_UNIT, title: 'Prompted dossier import (Library-Report/consumption)', status: 'pending', coverage_depth: 'secondary',
+          fixture: '(none)', depends_on: `${MASTER_UNIT} (requires_artifact)`, uses: [], setup_steps: [{ action: 'Open the fixture', done: false }],
+          checks: [
+            { check_id: 'acc-secondary-1', status: 'pending', done: false },
+            { check_id: 'iter-null-canary', status: 'pending', done: false },
+          ],
+          expected: '', notes: '',
+        },
+      ],
+      status_summary: { total: 2, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 2 },
+    }
+  }
+
+  const ACCEPTANCE_SOURCE_PLAN = {
+    title: 'QA Plan',
+    scenarios: [
+      {
+        id: 'scenario-05',
+        title: 'Prompted dossier import',
+        steps: [{ action: 'Click Run', expected: 'The dossier renders the filtered grid' }],
+        iterates: [],
+      },
+    ],
+  }
+
+  it('returns ok:true for an exact-match projection whose master unit carries ONLY an acceptance check (no iteration checks at all)', () => {
+    const result = validateProjection(acceptanceManifest(), exactMatchAcceptanceProjection(), ACCEPTANCE_SOURCE_PLAN)
+    expect(result).toEqual({ ok: true, violations: [] })
+  })
+
+  it('flags a dropped acceptance check on the MASTER unit as missing_check — the same violation kind iteration checks use', () => {
+    const projection = exactMatchAcceptanceProjection()
+    projection.scenarios[0].checks = []
+    const result = validateProjection(acceptanceManifest(), projection, ACCEPTANCE_SOURCE_PLAN)
+    expect(result.ok).toBe(false)
+    expect(result.violations).toContainEqual({
+      kind: 'missing_check',
+      detail: { unit_id: MASTER_UNIT, check_id: 'acc-master-1' },
+    })
+  })
+
+  it('flags an invented acceptance check_id as projection_parity (invented_check)', () => {
+    const projection = exactMatchAcceptanceProjection()
+    projection.scenarios[0].checks.push({ check_id: 'acc-invented', status: 'pending', done: false })
+    const result = validateProjection(acceptanceManifest(), projection, ACCEPTANCE_SOURCE_PLAN)
+    expect(result.ok).toBe(false)
+    expect(result.violations).toContainEqual({
+      kind: 'projection_parity',
+      detail: { reason: 'invented_check', unit_id: MASTER_UNIT, check_id: 'acc-invented' },
+    })
+  })
+
+  it('flags an acceptance check_id duplicated across the whole document as projection_parity (duplicate_check)', () => {
+    const projection = exactMatchAcceptanceProjection()
+    // 'acc-master-1' already appears once on the master unit (processed first); repeating
+    // it on the secondary unit is the SECOND occurrence — duplicate_check reports the
+    // unit where the repeat was found, not the unit that declared it first.
+    projection.scenarios[1].checks.push({ check_id: 'acc-master-1', status: 'pending', done: false })
+    const result = validateProjection(acceptanceManifest(), projection, ACCEPTANCE_SOURCE_PLAN)
+    expect(result.ok).toBe(false)
+    expect(result.violations).toContainEqual({
+      kind: 'projection_parity',
+      detail: { reason: 'duplicate_check', unit_id: SECONDARY_UNIT, check_id: 'acc-master-1' },
+    })
+  })
+
+  it('the coexisting null-dimension parity-canary iteration check on the secondary unit validates exactly like before — dropping it is its own missing_check', () => {
+    const projection = exactMatchAcceptanceProjection()
+    projection.scenarios[1].checks = projection.scenarios[1].checks.filter((c) => c.check_id !== 'iter-null-canary')
+    const result = validateProjection(acceptanceManifest(), projection, ACCEPTANCE_SOURCE_PLAN)
+    expect(result.ok).toBe(false)
+    expect(result.violations).toContainEqual({
+      kind: 'missing_check',
+      detail: { unit_id: SECONDARY_UNIT, check_id: 'iter-null-canary' },
+    })
+  })
+
+  // Schema-1/legacy: a legacy manifest (resolveManifestSchemaVersion -> 1) never carries
+  // check_kind/acceptance checks at all (buildManifestLegacy never calls
+  // buildAcceptanceChecks) — validateProjection has no schema-version branch, so its
+  // behavior for a legacy manifest is untouched by this suite's acceptance-check
+  // assertions above; pinned here via the SAME base fixture/tests already in this file.
+  it('a legacy (schema-1) manifest — no manifest_schema_version, no check_kind anywhere — validates exactly as before this task', () => {
+    expect(resolveManifestSchemaVersion(baseManifest())).toBe(1)
+    const result = validateProjection(baseManifest(), exactMatchProjection(), SOURCE_PLAN)
+    expect(result).toEqual({ ok: true, violations: [] })
   })
 })

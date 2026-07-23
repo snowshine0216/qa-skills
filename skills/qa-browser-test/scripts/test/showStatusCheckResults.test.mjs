@@ -55,6 +55,28 @@ describe('buildStatusJson — per-check status surfacing', () => {
   })
 })
 
+// Task 8 (fix A3 part 3): buildStatusJson's checks[] field is a raw passthrough of
+// checkResultsById[s.id] (whatever check_results.mjs's deriveCheckResults produced) — it
+// never reformats or filters by field shape, so an acceptance-shaped check_result
+// (check_kind/action/expected, no dimension/value) surfaces readably through --json
+// exactly like an iteration-shaped one, with no code change to showStatus.mjs itself.
+const ACCEPTANCE_CHECK_RESULTS = [
+  { check_id: 'acc-click-run', check_kind: 'acceptance', status: 'pass', action: 'Click Run', expected: 'The dossier renders the filtered grid', coverage_depth: 'master' },
+  { check_id: 'iter-date', check_kind: 'iteration', status: 'pending', dimension: 'metric-data-type', value: 'Date', coverage_depth: 'master' },
+]
+
+describe('buildStatusJson — acceptance check_results surface readably (Task 8)', () => {
+  it('passes an acceptance-shaped check_result through checks[] verbatim — check_kind, action, expected all present', () => {
+    const result = buildStatusJson(makeTask(), makeRun(), {}, { 'scenario-01--Library-Report--authoring': ACCEPTANCE_CHECK_RESULTS })
+    const s1 = result.scenarios.find((s) => s.id === 'scenario-01--Library-Report--authoring')
+    expect(s1.checks).toEqual(ACCEPTANCE_CHECK_RESULTS)
+    const acc = s1.checks.find((c) => c.check_id === 'acc-click-run')
+    expect(acc.check_kind).toBe('acceptance')
+    expect(acc.action).toBe('Click Run')
+    expect(acc.expected).toBe('The dossier renders the filtered grid')
+  })
+})
+
 // Fix A1 (Task 2): showStatus's plain-text totals must count manifest browser units for
 // a v2 run, not raw task.scenarios.length — a truncated/stale projection must never
 // undercount, and the drift itself must be surfaced (not silently absorbed).

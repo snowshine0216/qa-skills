@@ -21,13 +21,23 @@ function defaultStatusFor(check) {
 // (manifestFreeze.mjs) already established at manifest-regen scope — check_id, fixture_name,
 // env_build_identity, contract_version — so a committed check_results entry is directly
 // comparable via canCarryForwardCheck below, or via carryForwardResults on a fresh regen.
+//
+// Fix A3 part 3 (Task 8): `check_kind` distinguishes an ITERATION check (dimension/value)
+// from an ACCEPTANCE check (action/expected) — schema-2 only; a schema-1/legacy check
+// carries none of these tagged-union fields at all, so `check_kind` reports null rather
+// than a guessed default. dimension/value/action/expected all pass through verbatim
+// (undefined on the check becomes null here, same `?? null` convention as fixture_name/
+// coverage_depth/status_kind above) — never inferred from one another.
 function toCheckResult(check, event, manifest) {
   return {
     check_id: check.check_id,
     source_scenario_id: check.source_scenario_id,
     unit_id: check.unit_id,
-    dimension: check.dimension,
-    value: check.value,
+    check_kind: check.check_kind ?? null,
+    dimension: check.dimension ?? null,
+    value: check.value ?? null,
+    action: check.action ?? null,
+    expected: check.expected ?? null,
     fixture_name: check.fixture_name ?? null,
     coverage_depth: check.coverage_depth ?? null,
     status_kind: check.status_kind ?? null,

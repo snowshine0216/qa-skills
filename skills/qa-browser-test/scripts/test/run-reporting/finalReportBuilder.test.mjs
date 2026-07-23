@@ -321,3 +321,84 @@ describe('buildFinalReportPrompt — coverage status + evidence (Task 8)', () =>
     expect(prompt).not.toContain('## Coverage Evidence')
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — the evidence section previously dropped every entry
+// with dimension/value == null, which silently ate BOTH the null/null parity-canary
+// row (correctly dropped) AND every acceptance check_result (dimension/value are
+// undefined, not present at all — incorrectly dropped too). Distinguish by
+// check_kind, never by null-ness: acceptance rows render `action → expected`;
+// the null/null parity canary keeps being dropped; totals count both kinds.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('buildFinalReportPrompt — acceptance-check evidence rows (Task 8)', () => {
+  const baseArgs = {
+    runId: 'R1',
+    runDir: '/tmp/runs/R1',
+    summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+    scenarioResults: [],
+    outputFile: '/tmp/runs/R1/final_report.md',
+    strategyTestRunDir: '/tmp/strategy-test/runs/R1',
+  }
+
+  const COVERAGE_STATUS = {
+    status: 'pass_with_parity',
+    counts: {
+      source_scenarios: 1, browser_units: 2, unsupported_units: 0,
+      master_checks: 1, master_pass: 1, parity_canaries: 1, parity_canaries_pass: 1,
+      conditional_total: 0, conditional_activated: 0, conditional_activated_pass: 0,
+      setup_steps_total: 1, setup_steps_done: 1,
+    },
+    review_waived: false,
+  }
+
+  const ACCEPTANCE_RESULTS = [
+    {
+      check_id: 'acc-click-run', check_kind: 'acceptance', unit_id: 'scenario-05--Library-Report--authoring',
+      action: 'Click Run', expected: 'The dossier renders the filtered grid', status: 'pass',
+      coverage_depth: 'master', evidence: 'observed grid rendered',
+    },
+    // The pre-existing null/null parity canary — MUST still be dropped, distinguished
+    // by check_kind (iteration), not by its null dimension/value.
+    {
+      check_id: 'iter-null-canary', check_kind: 'iteration', unit_id: 'scenario-05--Library-Report--consumption',
+      dimension: null, value: null, status: 'pass', coverage_depth: 'secondary', evidence: 'parity ok',
+    },
+  ]
+
+  it('renders an acceptance check_result as "action → expected" with its status and evidence', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: ACCEPTANCE_RESULTS })
+    expect(prompt).toContain('## Coverage Evidence by (dimension, value)')
+    expect(prompt).toContain('Click Run → The dossier renders the filtered grid')
+    expect(prompt).toContain('observed grid rendered')
+  })
+
+  it('still drops the null-dimension parity-canary row — distinguished by check_kind, not null-ness', () => {
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: ACCEPTANCE_RESULTS })
+    expect(prompt).not.toContain('parity ok')
+    expect(prompt).not.toContain('(null, null)')
+  })
+
+  it('renders the section (not omitted) when the ONLY check_results are acceptance-kind, even though every one has dimension/value == null', () => {
+    const onlyAcceptance = [ACCEPTANCE_RESULTS[0]]
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: onlyAcceptance })
+    expect(prompt).toContain('## Coverage Evidence by (dimension, value)')
+  })
+
+  it('omits the section entirely when every check_result is the null-dimension parity canary (nothing left to render)', () => {
+    const onlyCanary = [ACCEPTANCE_RESULTS[1]]
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: onlyCanary })
+    expect(prompt).not.toContain('## Coverage Evidence')
+  })
+
+  it('renders both an iteration (dimension, value) row and an acceptance row together — totals include both kinds', () => {
+    const mixed = [
+      { check_id: 'c1', check_kind: 'iteration', unit_id: 'u1', dimension: 'metric-data-type', value: 'Date', status: 'pass', evidence: 'iteration evidence' },
+      ACCEPTANCE_RESULTS[0],
+    ]
+    const prompt = buildFinalReportPrompt({ ...baseArgs, coverageStatus: COVERAGE_STATUS, checkResults: mixed })
+    expect(prompt).toContain('(metric-data-type, Date)')
+    expect(prompt).toContain('iteration evidence')
+    expect(prompt).toContain('Click Run → The dossier renders the filtered grid')
+    expect(prompt).toContain('observed grid rendered')
+  })
+})

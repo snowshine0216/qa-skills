@@ -144,3 +144,83 @@ describe('carryForwardResults', () => {
     expect(carryForwardResults(frozen, [])).toEqual([])
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task 8 (fix A3 part 3) — carryForwardResults/canCarryForwardCheck are already
+// check_id-addressed and fingerprint-only (check_id, fixture_name,
+// env_build_identity, contract_version) — they never inspect dimension/value, so
+// an ACCEPTANCE check_result carries forward on an unchanged manifest exactly like
+// an ITERATION one. buildAcceptanceCheckId (checkId.mjs) content-addresses the
+// check_id over the unit + action + expected text — an action/expected text edit
+// therefore produces a DIFFERENT check_id, which the OLD check_id can never match
+// in the NEW manifest's checksById lookup, so it is dropped (must replay) with no
+// extra logic required here. This suite pins that analysis down as an explicit,
+// permanent guarantee.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('carryForwardResults — acceptance checks (Task 8)', () => {
+  const ZERO_ITERATION_SCENARIO = {
+    id: 'scenario-05',
+    title: 'Prompted dossier import',
+    priority: 'P1',
+    matrix: [{ surface: 'Library-Report', mode: 'authoring' }],
+    iterates: [],
+    steps: [{ action: 'Click Run', expected: 'The dossier renders the filtered grid' }],
+  }
+
+  function buildAcceptanceManifest(overrides = {}) {
+    return buildManifest({
+      parsedPlan: { scenarios: [ZERO_ITERATION_SCENARIO] },
+      objectsToCreate: {},
+      envBuildIdentity: { env: 'test-env', build: '11.6.0700' },
+      policy: {},
+      contractVersion: 2,
+      ...overrides,
+    })
+  }
+
+  it('keeps a prior acceptance check_result whose check_id/fixture/env-build/contract fingerprint matches exactly', () => {
+    const frozen = freezeManifest(buildAcceptanceManifest())
+    const acceptanceCheck = frozen.checks.find((c) => c.check_kind === 'acceptance')
+    expect(acceptanceCheck).toBeDefined()
+    const priorResults = [{
+      check_id: acceptanceCheck.check_id,
+      fixture_name: acceptanceCheck.fixture_name,
+      env_build_identity: frozen.env_build_identity,
+      contract_version: frozen.coverage_contract_version,
+      status: 'pass',
+    }]
+    expect(carryForwardResults(frozen, priorResults)).toEqual(priorResults)
+  })
+
+  it('drops a prior acceptance check_result once its action/expected TEXT changes — a new content-addressed check_id never matches the old one', () => {
+    const frozen = freezeManifest(buildAcceptanceManifest())
+    const acceptanceCheck = frozen.checks.find((c) => c.check_kind === 'acceptance')
+    const priorResults = [{
+      check_id: acceptanceCheck.check_id,
+      fixture_name: acceptanceCheck.fixture_name,
+      env_build_identity: frozen.env_build_identity,
+      contract_version: frozen.coverage_contract_version,
+      status: 'pass',
+    }]
+
+    const rewordedScenario = { ...ZERO_ITERATION_SCENARIO, steps: [{ action: 'Click Run', expected: 'The dossier renders the FULLY filtered grid' }] }
+    const regenFrozen = freezeManifest(buildAcceptanceManifest({ parsedPlan: { scenarios: [rewordedScenario] } }))
+    const regenAcceptanceCheck = regenFrozen.checks.find((c) => c.check_kind === 'acceptance')
+    expect(regenAcceptanceCheck.check_id).not.toBe(acceptanceCheck.check_id)
+
+    expect(carryForwardResults(regenFrozen, priorResults)).toEqual([])
+  })
+
+  it('drops a prior acceptance check_result whose fixture fingerprint differs, same as an iteration check', () => {
+    const frozen = freezeManifest(buildAcceptanceManifest())
+    const acceptanceCheck = frozen.checks.find((c) => c.check_kind === 'acceptance')
+    const priorResults = [{
+      check_id: acceptanceCheck.check_id,
+      fixture_name: 'SomeOtherFixture',
+      env_build_identity: frozen.env_build_identity,
+      contract_version: frozen.coverage_contract_version,
+      status: 'pass',
+    }]
+    expect(carryForwardResults(frozen, priorResults)).toEqual([])
+  })
+})

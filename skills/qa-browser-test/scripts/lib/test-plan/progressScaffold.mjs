@@ -50,15 +50,27 @@ function formatDependsOnLine(unitId, dependencies) {
   return deps.map((d) => `${d.from} (${d.type})`).join(', ')
 }
 
+// Pure: one `**Checks:**` line for a single check, dispatched on `check_kind` (fix A3
+// part 3, Task 8). An ACCEPTANCE check (action/expected, no dimension/value) renders
+// `<action> → <expected>`; every other check — an ITERATION check (dimension/value),
+// including the pre-existing null-dimension parity canary, AND a legacy (schema-1)
+// check with no `check_kind` field at all — renders exactly as before this task:
+// `<dimension> = <value>`. Never branch on dimension/value being null/undefined
+// directly: a null-dimension parity canary (`dimension: null, value: null`) must keep
+// rendering literally "null = null", byte-stable, not be mistaken for "no dimension".
+function formatCheckLine(c) {
+  const fixtureSuffix = c.fixture_name ? ` (fixture: ${c.fixture_name})` : ''
+  const body = c.check_kind === 'acceptance' ? `${c.action} → ${c.expected}` : `${c.dimension} = ${c.value}`
+  return `- [ ] \`${c.check_id}\` ${body}${fixtureSuffix}`
+}
+
 // Pure: the `**Checks:**` list — one `- [ ] \`<check_id>\` ...` line per check
 // belonging to this unit, so a later per-line checkbox update can flip exactly
 // one line by its check_id, never by position.
 function formatChecksList(unitId, checks) {
   const unitChecks = (checks || []).filter((c) => c.unit_id === unitId)
   if (unitChecks.length === 0) return '(none)'
-  return unitChecks
-    .map((c) => `- [ ] \`${c.check_id}\` ${c.dimension} = ${c.value}${c.fixture_name ? ` (fixture: ${c.fixture_name})` : ''}`)
-    .join('\n')
+  return unitChecks.map(formatCheckLine).join('\n')
 }
 
 /**

@@ -93,18 +93,37 @@ function findGroupFor(fixtureGroups, checkId) {
     || (g.conditionalCheckIds || []).includes(checkId))
 }
 
+// Fix A3 part 3 (Task 8): an ACCEPTANCE check (check_kind: 'acceptance') never
+// triggers failure-based expansion — expansion is an ITERATION-only concept (a
+// fixture group's conditional diagnostics, or a matching secondary dimension/value).
+// This is an EXPLICIT check_kind guard rather than reliance on the incidental fact
+// that buildAcceptanceChecks always stamps status_kind:'required' and fixtureGroups.mjs
+// never lists an acceptance check_id in a group — a schema-1/legacy check with no
+// check_kind field at all is treated as iteration (undefined !== 'acceptance'),
+// unaffected.
 function activateSecondaryFailure(manifest, check) {
+  if (check.check_kind === 'acceptance') return []
   const group = findGroupFor(manifest.fixture_groups, check.check_id)
-  return group ? [...group.conditionalCheckIds] : []
+  return group ? [...group.conditionalCheckIds].filter((id) => !isAcceptanceCheckId(manifest, id)) : []
+}
+
+// Pure: is `checkId` an acceptance check per the manifest's own checks[]? Guards
+// activateSecondaryFailure's returned ids against a malformed/legacy fixture_groups
+// entry that (incorrectly) lists an acceptance check_id as a conditional member.
+function isAcceptanceCheckId(manifest, checkId) {
+  return (manifest.checks || []).some((c) => c.check_id === checkId && c.check_kind === 'acceptance')
 }
 
 // Pure: which secondary diagnostic matches a failed MASTER value? Same (dimension,
 // value) as the failed master check, on a manifest-declared secondary check that is
 // still `conditional` (not already active) and whose fixture is bound — "wherever an
-// artifact-ready fixture exists" (ADR 0024 decision 6).
+// artifact-ready fixture exists" (ADR 0024 decision 6). Never an acceptance check
+// (Task 8) — see activateSecondaryFailure's comment for why this is explicit.
 function activateMasterFailure(manifest, check) {
+  if (check.check_kind === 'acceptance') return []
   return (manifest.checks || [])
     .filter((c) => c.coverage_depth === 'secondary'
+      && c.check_kind !== 'acceptance'
       && c.dimension === check.dimension && c.value === check.value
       && c.fixture_name != null
       && c.status_kind === 'conditional')
