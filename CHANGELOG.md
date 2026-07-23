@@ -8,6 +8,9 @@
 ### Changed
 - qa-browser-test docs describe the snapshot-based canonical flow: SKILL.md (new **Canonical Run Artifacts & Migration** section; Stage 4.5 now instructs reading the immutable `manifest.snapshot_path` snapshot instead of the stale "Read `test_progress.md` at `manifest.test_plan_path`"), `templates/test_progress.md`, `templates/objects_to_create.md` (classifier output remains aggregate staging — not made untruncatable by this work), `reference/cli-flags.md` (Migration Verb table), and `docs/workflow-diagram.html`. SKILL.md size-budget gate raised 500 → 600 lines to hold the mandated section.
 
+### Fixed
+- Pre-landing review fixes: hoisted the per-scenario `resolveProgressPath` re-read out of the execution loop (was O(shards×units) per completed scenario on canonical runs); the approval stage's six operator-control-file unlinks now rethrow non-ENOENT errors instead of blanket-swallowing them (`unlinkIfExists`, mirroring the #374 pattern); `reproReportBuilder` no longer double-catches repository reads, so a corrupted/ambiguous objects store fails the repro report closed instead of silently reporting zero objects.
+
 Note: the run-dir-sharding plan pinned this entry's date as 2026-07-22; the release landed 2026-07-23 (calendar rolled during the 18-task execution), so the actual date is used.
 
 ## [0.15.46.0] - 2026-07-22
