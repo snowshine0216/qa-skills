@@ -78,7 +78,7 @@ function buildSyntheticComponent(componentId, statusValue) {
 
 function buildAdvisoryView(safeRecord, componentId) {
   // CRITICAL (A4): if the input is already component-aware (carries a
-  // non-empty components array), pass it through UNCHANGED — do NOT clobber
+  // components array, present at all, even if empty), pass it through UNCHANGED — do NOT clobber
   // real verified components with a synthetic advisory one. The entire point
   // of this adapter is to DOWNGRADE legacy unverified claims to advisory
   // status, not to OVERWRITE genuine verification records.
@@ -102,9 +102,9 @@ function buildAdvisoryView(safeRecord, componentId) {
  * Never throws — a nullish, non-object, or field-sparse `result` still
  * produces a valid view (component_id defaults to 'unknown').
  *
- * CRITICAL (A4): if `result` is already component-aware (carries a non-empty
- * `components[]` array), it is passed through UNCHANGED. Never clobbers real
- * verified components with synthetic advisory ones. A legacy result record
+ * CRITICAL (A4): if `result` is already component-aware (carries a
+ * `components[]` array, present at all, even if empty), it is passed through UNCHANGED. Never
+ * clobbers real verified components with synthetic advisory ones. A legacy result record
  * from old runs NEVER carries `components[]`; if one does, it is already
  * verified and must not be downgraded or replaced.
  */
@@ -126,9 +126,9 @@ export function adaptLegacyResult(result) {
  * is the id-keyed schema; legacy flat entries have no `id` so `name` is used.
  * Never mutates `entry`; never throws.
  *
- * CRITICAL (A4): if `entry` is already component-aware (carries a non-empty
- * `components[]` array), it is passed through UNCHANGED. Never clobbers real
- * verified components with synthetic advisory ones. A legacy manifest entry
+ * CRITICAL (A4): if `entry` is already component-aware (carries a
+ * `components[]` array, present at all, even if empty), it is passed through UNCHANGED. Never
+ * clobbers real verified components with synthetic advisory ones. A legacy manifest entry
  * from old runs NEVER carries `components[]`; if one does, it is already
  * verified and must not be downgraded or replaced.
  */

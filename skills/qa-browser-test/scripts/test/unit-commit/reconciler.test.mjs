@@ -490,6 +490,156 @@ describe('reconcileFromDisk — matrix per-page results', () => {
   })
 })
 
+// Checklist 2 / Task 4 (fix A4): component-aware reconcile transforms.
+function componentEntry(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () => {
+  // The seam comment's exact case: a component-aware result OMITS the legacy top-level
+  // `status` entirely (its status is meant to be DERIVED from components[] instead). Before
+  // this fix, reconcileFromDisk's own legacyStatusTransform — which commitUnitLocked calls at
+  // the end of every commit — silently downgraded an already-'created' object back to
+  // 'partial' on every subsequent reconcile pass.
+  it('a component-aware result with all components ready reconciles to "created" (fixes the created→partial downgrade)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-comp-'))
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), {
+      object_name: 'A',
+      // top-level status intentionally omitted — component-aware results derive it.
+      components: [componentEntry('panel', 'ready')],
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const a = manifest.strategy_objects.find((o) => o.name === 'A')
+    expect(a.status).toBe('created')
+    expect(a.created).toBe(true)
+    expect(a.components).toHaveLength(1)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('a component-aware result with a failed component reconciles to "partial" (derived, not the invalid-status fallback)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-comp2-'))
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), {
+      object_name: 'A',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const a = manifest.strategy_objects.find((o) => o.name === 'A')
+    expect(a.status).toBe('partial')
+    expect(a.created).toBe(false)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  // Component-less regression pin: a result with no components key at all must reconcile
+  // byte-identically to before this task (no `components` key ever appears on the entry).
+  it('a component-less result gets no components key on the entry (regression pin)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-nopin-'))
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const a = manifest.strategy_objects.find((o) => o.name === 'A')
+    expect(a.status).toBe('created')
+    expect(a.components).toBeUndefined()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('a presence-only standalone file gets a presence_only advisory marker on reconcile', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-adv-'))
+    await seedRun(runDir, { manifest: {
+      strategy_objects: [],
+      standalone_files: [{ name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'pending' }],
+    } })
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeFileSync(join(runDir, 'test-data/fixture.csv'), 'a,b\n1,2\n')
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const fixture = manifest.standalone_files[0]
+    expect(fixture.status).toBe('created')
+    expect(fixture.advisory).toEqual([{ field: 'presence_only', value: 'test-data/fixture.csv', reason: 'no_live_evidence' }])
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
+describe('reconcileFromDisk — Task 4: matrix component-aware reconcile', () => {
+  it('persists objects[].components onto the matrix manifest entry and derives its status', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-mxcomp-'))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'created',
+      objects: [{ id: 'S1_1', components: [componentEntry('panel', 'ready')] }],
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const s11 = manifest.objects.find((o) => o.id === 'S1_1')
+    expect(s11.status).toBe('created') // derived — no per-object status was supplied
+    expect(s11.created).toBe(true)
+    expect(s11.components).toHaveLength(1)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  // Named regression pin for the matrix trust bug (plan: reconciler.mjs's matrixStatusTransform
+  // must never default an invalid/off-enum per-object status to 'created').
+  it('REGRESSION: an object with an off-enum status and no components reconciles to "partial", never "created"', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-trust-'))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'partial',
+      objects: [{ id: 'S1_1', status: 'bogus' }], // invalid/off-enum, no components
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const s11 = manifest.objects.find((o) => o.id === 'S1_1')
+    expect(s11.status).toBe('partial')
+    expect(s11.created).toBe(false)
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('a component-less matrix object result gets no components key on the entry (regression pin)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-mxnopin-'))
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'X', stages: {}, scenarios: [] }))
+    mkdirSync(join(runDir, 'objects', '1.1'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', '1.1', 'result.json'), JSON.stringify({
+      page_id: '1.1', status: 'created',
+      objects: [{ id: 'S1_1', status: 'created' }],
+      completed_at: '2026-06-01T00:00:00Z',
+    }))
+    await reconcileFromDisk(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    const s11 = manifest.objects.find((o) => o.id === 'S1_1')
+    expect(s11.status).toBe('created')
+    expect(s11.components).toBeUndefined()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+})
+
 // ── Fix A2 (part 2, controller-directed) — reconcileFromDisk fails closed ──
 // on a v2-shaped scenario identity with no readable frozen manifest, before
 // any of its mutations (object-status writes, event appends, the task.json

@@ -1,4 +1,5 @@
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
+import { deriveObjectStatus } from './componentReadiness.mjs'
 import {
   readObjectsManifest as repoReadObjectsManifest,
   updateObjectsManifest,
@@ -72,21 +73,82 @@ export function updateObjectStatus(runDir, transform) {
 
 const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])
 
+// Pure: fields.components (when a non-empty array) is the ONLY authoritative signal for an
+// entry's status — checklist 2 / Task 4, binding requirement 1. A direct `fields.status` is
+// validated against the derivation but never wins on conflict: componentReadiness.mjs's own
+// commit-time validation (checkComponentAwareResult, atomicUnitCommit.mjs) already rejects a
+// disagreeing pair before it ever reaches this module, so derivation "winning" here is a
+// silent no-op in the normal case and a defense-in-depth backstop otherwise. Each component
+// wrapper carries its verification record under `.verification` (the shape atomicUnitCommit.mjs
+// stores: `{component_id, status, verification}`) — `c.verification ?? c` tolerates a caller
+// (or a hand-built test fixture) passing bare verification records directly.
+function resolveEntryFields(fields) {
+  const components = fields?.components
+  if (!Array.isArray(components) || components.length === 0) return fields
+  const derived = deriveObjectStatus(components.map((c) => c?.verification ?? c))
+  return { ...fields, status: derived.status }
+}
+
+// Pure: locate the object ids that belong to page `pageId` on a sub-object-v1 manifest —
+// checklist 2 / Task 4, binding requirement 2 (the page-id gap). Two topologies, tried in
+// order: (a) `chapters[].pages[].objects[]` — the authoritative id-list per page (see
+// lib/test-plan/subObjectV1.mjs's parseMatrix/flattenPages); (b) a direct `objects[].page`
+// back-reference, for a manifest shape that carries page membership on the object itself
+// instead of (or in addition to) a chapters[] topology. Returns `null` when `pageId` matches
+// neither — the caller (updateEntryStatus) treats that as "not a known page" and throws,
+// same as an unknown object id.
+function pageObjectIdsFor(manifest, pageId) {
+  const chapters = Array.isArray(manifest.chapters) ? manifest.chapters : []
+  for (const chapter of chapters) {
+    const page = (chapter.pages || []).find((p) => p.id === pageId)
+    if (page) return new Set(page.objects || [])
+  }
+  const byPageField = manifest.objects.filter((o) => o?.page === pageId).map((o) => o.id)
+  return byPageField.length > 0 ? new Set(byPageField) : null
+}
+
+// Pure: apply a matrix PAGE-level commit's per-object outcomes onto the manifest's
+// object-keyed entries. `objectUpdates` is the caller's per-object outcome array — the exact
+// `{id, status?, components?, errors?, ...}` shape already used by the matrix creator result
+// (`result.objects[]`, see objectCreatorBuilder.mjs's buildPageBuilderPrompt / reconciler.mjs's
+// matrixStatusTransform). Only ids that are BOTH listed in `pageObjectIds` (genuinely on this
+// page) AND present in `objectUpdates` are touched; every other object on the page — or
+// elsewhere in the manifest — is returned unchanged. This is the API choice for binding
+// requirement 2: callers address a page by passing `fields.objects` (per-object outcomes)
+// instead of `fields.status`/etc (which have no single object to land on for a page).
+function applyPageObjectUpdates(manifest, pageObjectIds, objectUpdates) {
+  const updates = Array.isArray(objectUpdates) ? objectUpdates : []
+  const byId = new Map(updates.filter((u) => pageObjectIds.has(u?.id)).map((u) => [u.id, u]))
+  const objects = manifest.objects.map((o) => {
+    const update = byId.get(o.id)
+    if (!update) return o
+    const { id: _id, ...rest } = update
+    const resolved = resolveEntryFields(rest)
+    if (resolved.status !== undefined && !isValidStatus(resolved.status)) {
+      throw new Error(`updateEntryStatus: invalid status "${resolved.status}"`)
+    }
+    return { ...o, ...resolved }
+  })
+  return { ...manifest, objects }
+}
+
 export function updateEntryStatus(manifest, idOrName, fields) {
+  const resolvedFields = resolveEntryFields(fields)
+  if (resolvedFields.status !== undefined && !isValidStatus(resolvedFields.status)) {
+    throw new Error(`updateEntryStatus: invalid status "${resolvedFields.status}"`)
+  }
   if (isSubObjectV1(manifest)) {
-    if (fields.status !== undefined && !isValidStatus(fields.status)) {
-      throw new Error(`updateEntryStatus: invalid status "${fields.status}"`)
+    if (manifest.objects.some((o) => o.id === idOrName)) {
+      const objects = manifest.objects.map((o) => (o.id === idOrName ? { ...o, ...resolvedFields } : o))
+      return { ...manifest, objects }
     }
-    if (!manifest.objects.some((o) => o.id === idOrName)) {
-      throw new Error(`updateEntryStatus: unknown object id "${idOrName}"`)
+    const pageObjectIds = pageObjectIdsFor(manifest, idOrName)
+    if (pageObjectIds) {
+      return applyPageObjectUpdates(manifest, pageObjectIds, fields.objects)
     }
-    const objects = manifest.objects.map((o) => (o.id === idOrName ? { ...o, ...fields } : o))
-    return { ...manifest, objects }
+    throw new Error(`updateEntryStatus: unknown object id "${idOrName}"`)
   }
-  if (fields.status !== undefined && !isValidStatus(fields.status)) {
-    throw new Error(`updateEntryStatus: invalid status "${fields.status}"`)
-  }
-  const replace = (arr) => arr.map((e) => e.name === idOrName ? { ...e, ...fields } : e)
+  const replace = (arr) => arr.map((e) => e.name === idOrName ? { ...e, ...resolvedFields } : e)
   const strategy_objects = replace(manifest.strategy_objects || [])
   const standalone_files = replace(manifest.standalone_files || [])
   return { ...manifest, strategy_objects, standalone_files }
@@ -129,4 +191,26 @@ export function incompleteObjectsAtHandoff(manifest) {
     ...(manifest.standalone_files || []),
   ]
   return all.filter((e) => !HANDOFF_TERMINAL.has(e.status))
+}
+
+/**
+ * Pure: sibling to incompleteObjectsAtHandoff (checklist 2, Task 4, binding requirement 5) —
+ * 'partial' is a TERMINAL status (incompleteObjectsAtHandoff never flags it), but a partial
+ * component-aware object hides WHICH component(s) kept it out of 'created'. Returns one entry
+ * per partial object that carries a non-empty `components[]`, naming the ids of the
+ * not-'ready' components — the Stage-5 handoff warning's raw material for "object X is
+ * partial because component Y never verified", instead of naming only the object. Works for
+ * both legacy ({ strategy_objects, standalone_files }) and sub-object-v1 ({ objects })
+ * manifests; an entry with no components (or an empty array) is skipped — nothing to name.
+ */
+export function partialObjectsComponentGaps(manifest) {
+  const all = isSubObjectV1(manifest)
+    ? (manifest.objects || [])
+    : [...(manifest.strategy_objects || []), ...(manifest.standalone_files || [])]
+  return all
+    .filter((e) => e.status === 'partial' && Array.isArray(e.components) && e.components.length > 0)
+    .map((e) => ({
+      id: e.id ?? e.name,
+      failed_component_ids: e.components.filter((c) => c?.status !== 'ready').map((c) => c?.component_id),
+    }))
 }

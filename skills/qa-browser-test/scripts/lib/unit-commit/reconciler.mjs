@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, updateObjectStatus, updateObjectStatusLocked, updateEntryStatus, summarizeStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
+import { deriveObjectStatus } from '../object-provisioning/componentReadiness.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
@@ -68,30 +69,30 @@ function eventExists(events, kind, id) {
   return events.some(e => e.kind === kind && e.id === id)
 }
 
+// Pure: a matrix per-page result's per-object status — checklist 2 / Task 4 (fix A4,
+// component-aware reconciliation). When `objResult.components` is a validated, non-empty
+// array, it is the ONLY authoritative signal: status is DERIVED (deriveObjectStatus), never
+// read off `objResult.status` at all. Otherwise this is a legacy-shaped (component-less)
+// per-object result: D4/F3's existing rule applies UNCHANGED, except the matrix trust bug
+// named in the plan is fixed here — an invalid/off-enum `objResult.status` must never default
+// to 'created' (that would silently promote garbage to "fully built"); it now fails toward
+// 'partial', mirroring legacyResultStatus's sibling rule on the non-matrix path below.
+function matrixObjectStatus(objResult) {
+  const components = Array.isArray(objResult.components) ? objResult.components : []
+  if (components.length > 0) return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
+  return isValidStatus(objResult.status) ? objResult.status : 'partial'
+}
+
 // Pure: build the transform for a sub-object-v1 (matrix) manifest — folds
 // per-page object_creation results into per-object status updates.
-//
-// Checklist 2 / Task 2 review (fix A4, finding 4) — SEAM for Task 4 ("Reconciler transforms
-// become component-aware"): this transform reads ONLY `objResult.status`/`objResult.errors` —
-// it never looks at `objResult.components` at all, even though atomicUnitCommit.mjs's
-// checkComponentAwareResult (same checklist, Task 2) now validates per-object `components[]` on
-// this exact matrix shape before commit. Two concrete gaps Task 4 must close here:
-//   (a) `objResult.components` is silently DROPPED — the manifest entry this function writes
-//       never gets a `components` field, even when the per-page result carried fully-validated
-//       component evidence for that object (contrast atomicUnitCommit.mjs's own manifest write,
-//       which DOES pass `components` through for the flat/single-object shape).
-//   (b) there is no component-aware status derivation here at all — a component-aware object
-//       result that (validly, per the Task 2 schema) OMITS its own top-level `status` falls
-//       through to this function's `isValidStatus(...) ? ... : 'created'` fallback, which
-//       defaults an unrecognized/absent status to 'created' (not even 'partial' — see the
-//       legacy transform's note below for the sibling behavior on the non-matrix path).
 function matrixStatusTransform(objectResults) {
   return (current) => {
     let next = current
     for (const { name: pageId, result } of objectResults) {
       // F8: guard against result.objects being present but non-array
       for (const objResult of (Array.isArray(result.objects) ? result.objects : [])) {
-        const status = isValidStatus(objResult.status) ? objResult.status : 'created'
+        const status = matrixObjectStatus(objResult)
+        const hasComponents = Array.isArray(objResult.components) && objResult.components.length > 0
         next = updateEntryStatus(next, objResult.id, {
           status,
           // F3: only mark created:true for status='created'; partial/failed keep created:false
@@ -100,6 +101,9 @@ function matrixStatusTransform(objectResults) {
           errors: objResult.errors || [],
           result_path: `objects/${pageId}/result.json`,
           last_attempt_at: result.completed_at ?? result.started_at ?? null,
+          // Task 4: persist the per-object components[] onto the manifest entry — previously
+          // silently dropped even when the page result carried fully-validated evidence.
+          ...(hasComponents ? { components: objResult.components } : {}),
         })
       }
     }
@@ -128,26 +132,35 @@ function needsLegacyStatusUpdate({ objectResults, standaloneResults, events }) {
   return events.some((e) => e.kind === 'object_start' && !completedObjectIds.has(e.id))
 }
 
+// Pure: a legacy per-object result's status — checklist 2 / Task 4 (fix A4, component-aware
+// reconciliation). When `result.components` is a non-empty array, it is the ONLY authoritative
+// signal: status is DERIVED (deriveObjectStatus), never read off the legacy top-level
+// `result.status` at all — this is what fixes the created→partial downgrade a component-aware
+// object used to suffer on every reconcile pass (commitUnitLocked calls reconcileFromDisk at
+// the end of every commit; without this, its own commit-time-derived 'created' got silently
+// clobbered back to 'partial' moments later). Component-less results are unaffected: D4's
+// existing rule — an invalid/off-enum status fails to 'partial', never 'created' — applies
+// exactly as before.
+function legacyResultStatus(result) {
+  const components = Array.isArray(result.components) ? result.components : []
+  if (components.length > 0) return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
+  return isValidStatus(result.status) ? result.status : 'partial'
+}
+
+// Pure: the advisory marker a presence-only standalone file gets on reconcile — it is
+// terminal 'created' for dispatch purposes (a resumed run must not re-create it), but it was
+// never LIVE-verified the way a component-aware object is: only its target path's presence on
+// disk was checked. Same `{field, value, reason}` shape as componentReadiness.mjs's
+// classifyAdvisoryClaims claims, so report-authoring (checklist 2, Task 7) can render both
+// through one code path.
+function presenceOnlyAdvisory(targetPath) {
+  return [{ field: 'presence_only', value: targetPath, reason: 'no_live_evidence' }]
+}
+
 // Pure: build the transform for a legacy-shaped manifest (strategy_objects +
 // standalone_files) — folds object results, standalone file presence, and
 // in-flight object_start events (no matching completion yet) into status
 // updates.
-//
-// Checklist 2 / Task 2 review (fix A4, finding 4) — SEAM for Task 4 ("Reconciler transforms
-// become component-aware"): `isValidStatus(result.status) ? result.status : 'partial'` below
-// reads ONLY the legacy top-level `result.status`. A component-aware result (`result.components`
-// is an array — validated pre-commit by atomicUnitCommit.mjs's checkComponentAwareResult, same
-// checklist Task 2) is explicitly ALLOWED to omit that top-level `status` entirely — its status
-// is meant to be DERIVED from `components[]` instead (deriveObjectStatus,
-// componentReadiness.mjs). Today this function has no notion of that: an omitted top-level
-// status is indistinguishable from a garbage one and always falls back to 'partial' here — so a
-// component-aware object whose commit-time-derived status was 'created' (every component ready)
-// gets silently downgraded back to 'partial' by THIS SAME reconcile pass, which
-// commitUnitLocked calls at the end of every commit (see atomicUnitCommit.mjs). Task 4 must
-// read `result.components` here (when present) and call deriveObjectStatus itself before
-// falling back to 'partial', mirroring what checkComponentAwareResult already does at commit
-// time. (This has no effect on a result that also supplies an AGREEING top-level `status` — the
-// two paths coincide whenever the creator writes both.)
 function legacyStatusTransform({ objectResults, standaloneResults, events }) {
   const completedObjectIds = new Set([
     ...objectResults.map((r) => r.name),
@@ -156,10 +169,8 @@ function legacyStatusTransform({ objectResults, standaloneResults, events }) {
   return (current) => {
     let next = current
     for (const { name, result } of objectResults) {
-      // D4: an invalid status must NOT be reconciled as a success. Fall back
-      // to 'partial' (a legal terminal-but-incomplete status) rather than
-      // 'created', so garbage never counts as "created cleanly".
-      const status = isValidStatus(result.status) ? result.status : 'partial'
+      const status = legacyResultStatus(result)
+      const hasComponents = Array.isArray(result.components) && result.components.length > 0
       const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
       next = updateEntryStatus(next, name, {
         status,
@@ -170,6 +181,9 @@ function legacyStatusTransform({ objectResults, standaloneResults, events }) {
         result_path: `objects/${name}/result.json`,
         last_attempt_at: result.completed_at ?? result.started_at ?? null,
         attempts: endEvent?.attempt ?? 1,
+        // Task 4: persist components[] onto the manifest entry (mirrors the matrix path) —
+        // keeps the entry's stored evidence in sync with whatever this reconcile derived from.
+        ...(hasComponents ? { components: result.components } : {}),
       })
     }
     for (const { name, target_path } of standaloneResults) {
@@ -183,6 +197,7 @@ function legacyStatusTransform({ objectResults, standaloneResults, events }) {
         usage_path: `${target_path}.usage.json`,
         last_attempt_at: endEvent?.timestamp ?? startEvent?.timestamp ?? null,
         attempts: endEvent?.attempt ?? startEvent?.attempt ?? 1,
+        advisory: presenceOnlyAdvisory(target_path),
       })
     }
     for (const event of events) {

@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   readObjectsManifest,
   updateEntryStatus, summarizeStatus, isValidStatus,
-  STATUSES, incompleteObjectsAtHandoff,
+  STATUSES, incompleteObjectsAtHandoff, partialObjectsComponentGaps,
   updateObjectsManifest, qualifiedObjectKey, resolveQualifiedObject,
 } from '../../lib/object-provisioning/objectsManifest.mjs'
 import { replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
@@ -139,6 +139,166 @@ describe('objectsManifest — sub-object-v1 (matrix) mode', () => {
     const legacy = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
     expect(() => updateEntryStatus(legacy, 'A', { status: 'typo' }))
       .toThrow(/invalid status "typo"/i)
+  })
+})
+
+// Checklist 2 / Task 4 (fix A4): component-authoritative status derivation through the
+// updateEntryStatus choke-point, plus the sub-object-v1 page-id gap fix.
+function componentEntry(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+const MATRIX_FX = new URL('../fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+const MATRIX_CONTENT = JSON.parse(readFileSync(MATRIX_FX, 'utf8'))
+
+describe('updateEntryStatus — Task 4: derivation from components[]', () => {
+  it('derives top-level status "created" from an all-ready components[] on a legacy entry', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', { components: [componentEntry('panel', 'ready')] })
+    expect(next.strategy_objects[0].status).toBe('created')
+    expect(next.strategy_objects[0].components).toHaveLength(1)
+  })
+
+  it('derives "partial" when some components are ready and some failed', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', {
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+    })
+    expect(next.strategy_objects[0].status).toBe('partial')
+  })
+
+  // Binding requirement 1: a direct fields.status is validated against the derivation —
+  // mismatch means derivation WINS silently (defense in depth; C2.2 already rejects the
+  // conflict at commit time, so this path is never hit by a well-formed production write).
+  it('a conflicting direct fields.status is silently overridden by the derivation', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', {
+      status: 'created',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+    })
+    expect(next.strategy_objects[0].status).toBe('partial')
+  })
+
+  it('an empty components[] does NOT trigger derivation — legacy direct-status behavior unchanged (regression pin)', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', { status: 'created', components: [] })
+    expect(next.strategy_objects[0].status).toBe('created')
+  })
+
+  it('an entry with no components key at all keeps legacy direct-status behavior (regression pin)', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', { status: 'failed' })
+    expect(next.strategy_objects[0].status).toBe('failed')
+    expect(next.strategy_objects[0].components).toBeUndefined()
+  })
+
+  it('derives status on a matrix (by-id) entry too', () => {
+    const manifest = {
+      schema_version: 'sub-object-v1',
+      objects: [{ id: 'S1_1', type: 'selector', status: 'planned', created: false }],
+    }
+    const next = updateEntryStatus(manifest, 'S1_1', { components: [componentEntry('panel', 'ready')] })
+    expect(next.objects[0].status).toBe('created')
+  })
+})
+
+describe('updateEntryStatus — Task 4: sub-object-v1 page-id commits (the page-id gap)', () => {
+  // The exact live repro named in the C2.2 review: a real matrix manifest, keyed by object
+  // ids, committed at the PAGE level (unitId = page id "1.2" — see
+  // objectCreatorBuilder.mjs's buildPageBuilderRequest, which sets QA_BROWSER_UNIT_ID to the
+  // page id). Previously this threw `unknown object id "1.2"` because no manifest.objects[]
+  // entry has id === "1.2" — a page has no manifest row of its own.
+  it('page-level commit (unitId="1.2") no longer throws — updates the page\'s own objects via fields.objects', () => {
+    const next = updateEntryStatus(MATRIX_CONTENT, '1.2', {
+      status: 'created',
+      objects: [
+        { id: 'PS1_2', status: 'created', components: [componentEntry('panel-stack', 'ready')] },
+        { id: 'V1_2', status: 'created' },
+        { id: 'S1_2', status: 'failed', errors: [{ code: 'X', message: 'bind failed' }] },
+      ],
+    })
+    expect(next.objects.find((o) => o.id === 'PS1_2')).toMatchObject({ status: 'created' })
+    expect(next.objects.find((o) => o.id === 'V1_2')).toMatchObject({ status: 'created' })
+    expect(next.objects.find((o) => o.id === 'S1_2')).toMatchObject({ status: 'failed' })
+    // an object on a DIFFERENT page is untouched
+    expect(next.objects.find((o) => o.id === 'V1_1').status).toBe('planned')
+  })
+
+  it('an id in fields.objects that does not belong to the committed page is ignored', () => {
+    const next = updateEntryStatus(MATRIX_CONTENT, '1.2', {
+      status: 'created',
+      objects: [{ id: 'V1_1', status: 'created' }], // V1_1 belongs to page 1.1, not 1.2
+    })
+    expect(next.objects.find((o) => o.id === 'V1_1').status).toBe('planned')
+  })
+
+  it('a page commit with no fields.objects is a safe no-op (never throws)', () => {
+    const next = updateEntryStatus(MATRIX_CONTENT, '1.2', { status: 'created' })
+    expect(next.objects.find((o) => o.id === 'PS1_2').status).toBe('planned')
+  })
+
+  it('an id matching neither an object nor a page still throws (unknown-everything)', () => {
+    expect(() => updateEntryStatus(MATRIX_CONTENT, 'NOT-A-PAGE-OR-OBJECT', { status: 'created' }))
+      .toThrow(/unknown.*id.*"NOT-A-PAGE-OR-OBJECT"/i)
+  })
+
+  it('an unknown object id still throws even though chapters[] exist (regression pin)', () => {
+    expect(() => updateEntryStatus(MATRIX_CONTENT, 'GHOST', { status: 'created' }))
+      .toThrow(/unknown.*id.*"GHOST"/i)
+  })
+})
+
+describe('partialObjectsComponentGaps', () => {
+  it('lists failed component ids for a partial legacy entry', () => {
+    const manifest = {
+      strategy_objects: [{
+        name: 'A', status: 'partial',
+        components: [
+          { component_id: 'panel', status: 'ready' },
+          { component_id: 'grid', status: 'failed' },
+        ],
+      }],
+      standalone_files: [],
+    }
+    expect(partialObjectsComponentGaps(manifest)).toEqual([{ id: 'A', failed_component_ids: ['grid'] }])
+  })
+
+  it('skips entries with no components, empty components, or a non-partial status', () => {
+    const manifest = {
+      strategy_objects: [
+        { name: 'A', status: 'partial' },
+        { name: 'B', status: 'partial', components: [] },
+        { name: 'C', status: 'created', components: [{ component_id: 'x', status: 'ready' }] },
+      ],
+      standalone_files: [],
+    }
+    expect(partialObjectsComponentGaps(manifest)).toEqual([])
+  })
+
+  it('works on sub-object-v1 (matrix) manifests, keyed by id', () => {
+    const manifest = {
+      schema_version: 'sub-object-v1',
+      objects: [{
+        id: 'S1_1', status: 'partial',
+        components: [
+          { component_id: 'panel', status: 'ready' },
+          { component_id: 'grid', status: 'unverified' },
+        ],
+      }],
+    }
+    expect(partialObjectsComponentGaps(manifest)).toEqual([{ id: 'S1_1', failed_component_ids: ['grid'] }])
   })
 })
 

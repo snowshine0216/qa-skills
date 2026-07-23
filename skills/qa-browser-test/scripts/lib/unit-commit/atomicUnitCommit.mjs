@@ -316,6 +316,18 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   }
 
   if (kind === 'object') {
+    // Checklist 2 / Task 4 (fix A4, page-id gap): a matrix (sub-object-v1) commit's `unitId`
+    // is a PAGE id (e.g. "1.2" — see objectCreatorBuilder.mjs's buildPageBuilderRequest, which
+    // sets QA_BROWSER_UNIT_ID to the page id, not any one object's id), and `result.objects[]`
+    // carries the per-object outcomes for that page. objectsManifest.mjs's updateEntryStatus
+    // has no manifest row for a page itself (sub-object-v1 entries are keyed by object id) —
+    // it recognizes a page id and applies per-object updates from `fields.objects` instead of
+    // the scalar `status`/`errors`/etc used for a single-object entry (which have nowhere to
+    // land on a page). This is the narrowest addition: pass `objects: result.objects` through
+    // whenever the committed result is page-shaped; the scalar fields below are simply
+    // ignored by that branch. A single-object (flat) commit is unaffected — `result.objects`
+    // is undefined there, so this key is omitted exactly as before.
+    const isMatrixPageResult = Array.isArray(result.objects)
     // Task 8b: routed through the locked variant — this whole function body
     // (commitUnitLocked) already runs inside commitUnit's withCommitLock, so
     // acquiring a second (non-reentrant) lock here would deadlock. Missing
@@ -330,6 +342,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
       // Task 2 pass-through only — Task 4 formalizes derivation storage inside
       // objectsManifest.mjs itself; this task just carries components[] onto the entry.
       ...(hasComponents ? { components: result.components } : {}),
+      ...(isMatrixPageResult ? { objects: result.objects } : {}),
     }))
   }
 

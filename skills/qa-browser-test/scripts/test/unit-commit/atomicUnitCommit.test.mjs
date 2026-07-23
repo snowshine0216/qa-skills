@@ -1112,6 +1112,78 @@ describe('commitUnit — matrix (sub-object-v1 page) objects[].components valida
   })
 })
 
+// ── Checklist 2 / Task 4 (fix A4) — the page-id gap, end-to-end. Every test above in this
+// describe block deliberately seeds NO objects_to_create manifest, so commitUnitLocked's own
+// manifest write (updateObjectStatusLocked → updateEntryStatus) is always skipped
+// (OBJECTS_MISSING → null) and never exercised. With a REAL sub-object-v1 manifest present —
+// the shape every matrix run actually has — unitId is a PAGE id (e.g. "1.2", never any one
+// object's id: see objectCreatorBuilder.mjs's buildPageBuilderRequest, which sets
+// QA_BROWSER_UNIT_ID to the page id), so that write used to throw
+// `unknown object id "1.2"` and fail the ENTIRE commit. Task 4 fixes this at both ends:
+// objectsManifest.mjs's updateEntryStatus recognizes a page id and applies per-object updates
+// from `fields.objects`, and commitUnitLocked now passes `objects: result.objects` through for
+// a page-shaped result.
+describe('commitUnit — matrix page-id commit against a REAL sub-object-v1 manifest (fix A4, the page-id gap)', () => {
+  const MATRIX_FX = new URL('../fixtures/subObjectV1/matrix.json', import.meta.url).pathname
+  const MATRIX_CONTENT = JSON.parse(readFileSync(MATRIX_FX, 'utf8'))
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function seedPageResult(dir, pageId, body) {
+    const containerDir = join(dir, 'objects', pageId)
+    mkdirSync(containerDir, { recursive: true })
+    writeFileSync(join(containerDir, 'result.json'), JSON.stringify(body))
+    return containerDir
+  }
+
+  it('commits page "1.2" without throwing and updates each of its objects in the manifest', async () => {
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
+    seedPageResult(runDir, '1.2', {
+      page_id: '1.2',
+      status: 'created',
+      objects: [
+        { id: 'PS1_2', status: 'created', components: [componentEntry('panel-stack', 'ready')], errors: [] },
+        { id: 'V1_2', status: 'created', errors: [] },
+        { id: 'S1_2', status: 'created', errors: [] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: '1.2', attempt: 1 })).resolves.toBeDefined()
+
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.objects.find((o) => o.id === 'PS1_2')).toMatchObject({ status: 'created', created: true })
+    expect(manifest.objects.find((o) => o.id === 'PS1_2').components).toHaveLength(1)
+    expect(manifest.objects.find((o) => o.id === 'V1_2')).toMatchObject({ status: 'created', created: true })
+    expect(manifest.objects.find((o) => o.id === 'S1_2')).toMatchObject({ status: 'created', created: true })
+    // an object on a page that was never committed is untouched (fixture default: 'planned')
+    expect(manifest.objects.find((o) => o.id === 'V1_1').status).toBe('planned')
+  })
+
+  it('a partially-failed page commits without throwing and keeps the failed object out of created', async () => {
+    await installObjectsManifest(runDir, MATRIX_CONTENT, { expectedFormat: 'missing' })
+    seedPageResult(runDir, '1.2', {
+      page_id: '1.2',
+      status: 'partial',
+      objects: [
+        { id: 'PS1_2', status: 'created', errors: [] },
+        { id: 'V1_2', status: 'created', errors: [] },
+        { id: 'S1_2', status: 'failed', errors: [{ component: 'S1_2', code: '-2147217147', detail: 'bind failed', message: 'bind failed' }] },
+      ],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    })
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: '1.2', attempt: 1 })).resolves.toBeDefined()
+
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.objects.find((o) => o.id === 'S1_2')).toMatchObject({ status: 'failed', created: false })
+    expect(manifest.objects.find((o) => o.id === 'PS1_2')).toMatchObject({ status: 'created', created: true })
+  })
+})
+
 // ── Review follow-up (fix A4 review) — the fenced attempt-promotion copyFile must never
 // land a bad-evidence result onto canonical BEFORE checkComponentAwareResult runs. Before
 // this fix, commitUnitLocked copied attempts/<gen>/result.json → canonical unconditionally,
