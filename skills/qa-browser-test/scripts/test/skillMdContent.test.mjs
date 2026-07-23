@@ -197,3 +197,41 @@ describe('cli-flags.md batch orchestration verbs (Task 8, checklist 3)', () => {
     }
   })
 })
+
+// Task 9 (release gate, checklist 3, A6): SKILL.md must document the real `ensure-lanes-authed`
+// I/O verb + the QA_LANE_<k>_USER/PASS contract with its LOUD serial fallback, and must no
+// longer describe the retired prompt-text bash builders (buildLaneAuthBlock /
+// buildEnsureLanesAuthedBlock / the laneLoginStanza silent same-account fallback) that an
+// Agent-tool subagent could never reliably execute anyway.
+describe('SKILL.md lane auth — ensure-lanes-authed verb + loud fallback (Task 9, checklist 3)', () => {
+  const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
+  it('documents the ensure-lanes-authed verb', () => {
+    expect(md).toMatch(/ensure-lanes-authed/)
+  })
+
+  it('documents the QA_LANE_<k>_USER/PASS contract', () => {
+    expect(md).toMatch(/QA_LANE_<k>_USER/)
+    expect(md).toMatch(/QA_LANE_<k>_PASS/)
+  })
+
+  it('documents the loud serial fallback — never a silent same-account parallel run', () => {
+    expect(md).toMatch(/loud/i)
+    expect(md).toMatch(/serial fallback|serial-fallback/i)
+    expect(md).toMatch(/never.{0,40}silent|silent.{0,40}never/i)
+  })
+
+  it('documents one login attempt per lane and the redacted lane_auth.json output', () => {
+    expect(md).toMatch(/lane_auth\.json/)
+    expect(md).toMatch(/one login attempt/i)
+  })
+
+  it('no longer describes the retired prompt-text bash lane-auth builders', () => {
+    expect(md).not.toMatch(/buildLaneAuthBlock/)
+    expect(md).not.toMatch(/buildEnsureLanesAuthedBlock/)
+  })
+
+  it('no longer describes the silent per-lane default-account fallback', () => {
+    expect(md).not.toMatch(/falls? back to (the )?(shared )?(default account|QA_LIBRARY_DEFAULT_USER)\/PASS when a lane('s| has no)/i)
+  })
+})

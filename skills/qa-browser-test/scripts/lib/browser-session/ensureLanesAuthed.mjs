@@ -1,9 +1,10 @@
 // skills/qa-browser-test/scripts/lib/browser-session/ensureLanesAuthed.mjs
 //
 // Checklist 3 / Task 5 (A6): a DIRECT, serialized I/O verb that authenticates every Stage-6
-// lane BEFORE dispatch, replacing the prompt-text bash blocks in lanePreflight.mjs
-// (buildLaneAuthBlock / buildEnsureLanesAuthedBlock) that an Agent-tool subagent cannot
-// reliably execute (it does not inherit the orchestrator's shell env).
+// lane BEFORE dispatch, replacing the prompt-text bash blocks that used to live in
+// lanePreflight.mjs (buildLaneAuthBlock / buildEnsureLanesAuthedBlock, retired in Task 9
+// once this verb fully superseded them) that an Agent-tool subagent cannot reliably execute
+// (it does not inherit the orchestrator's shell env).
 //
 // Serialized per lane — NEVER concurrent — to protect the ~5-failed-login MSTR lockout
 // budget; one login attempt per lane per invocation (a failed password is never retried,
@@ -24,7 +25,7 @@ import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 // Ported selector/URL knowledge (no I/O here — pure string constants) from
-// lanePreflight.mjs's laneLoginStanza (buildLaneAuthBlock, :88-111).
+// lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
 const LOGIN_DETECT_EXPR = '() => !!document.querySelector("input[type=password], input[name=password], #loginPage, [id*=loginPage]")'
 const HREF_EXPR = '() => location.href'
 const USERNAME_SELECTOR = 'input[name=username], input[name=login]'

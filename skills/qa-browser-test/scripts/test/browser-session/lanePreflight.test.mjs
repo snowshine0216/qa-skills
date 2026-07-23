@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildEditorOpenCommands, buildSaveAsProbeCommands, decidePreflightOutcome, buildScratchGcCommands,
-  laneCredEnvVars, buildLaneAuthBlock, buildEnsureLanesAuthedBlock, isLoginPageBlock,
+  laneCredEnvVars, isLoginPageBlock,
 } from '../../lib/browser-session/lanePreflight.mjs'
 
 describe('buildEditorOpenCommands', () => {
@@ -76,47 +76,14 @@ describe('laneCredEnvVars', () => {
   })
 })
 
-describe('buildLaneAuthBlock (#2 — pre-authenticate each lane as its own account)', () => {
-  const lanes = ['qa-r-w1', 'qa-r-w2']
-  const block = buildLaneAuthBlock(lanes, { appUrl: 'https://h/app', headless: true })
-
-  it('authenticates each distinct lane session with its own lane-scoped credentials', () => {
-    expect(block).toContain('qa-r-w1')
-    expect(block).toContain('qa-r-w2')
-    // lane 1 uses QA_LANE_1_*, lane 2 uses QA_LANE_2_* — distinct accounts, not one shared user
-    expect(block).toContain('QA_LANE_1_USER')
-    expect(block).toContain('QA_LANE_1_PASS')
-    expect(block).toContain('QA_LANE_2_USER')
-    expect(block).toContain('QA_LANE_2_PASS')
-  })
-
-  it('falls back to the shared default account when a lane has no dedicated credentials', () => {
-    expect(block).toContain('QA_LIBRARY_DEFAULT_USER')
-    expect(block).toContain('QA_LIBRARY_DEFAULT_PASS')
-  })
-
-  it('detects a login page and navigates to the app url before logging in', () => {
-    expect(block).toContain('https://h/app')
-    expect(block).toMatch(/input\[type=password\]/)
-  })
-})
-
-describe('buildEnsureLanesAuthedBlock (#3 — hard nav before reading href)', () => {
-  const block = buildEnsureLanesAuthedBlock(['qa-r-w1'], { appUrl: 'https://h/app', headless: true })
-
-  it('forces a hard goto BEFORE reading location.href (never trusts a cached href)', () => {
-    const gotoIdx = block.indexOf('goto')
-    const hrefIdx = block.indexOf('location.href')
-    expect(gotoIdx).toBeGreaterThanOrEqual(0)
-    expect(hrefIdx).toBeGreaterThanOrEqual(0)
-    expect(gotoIdx).toBeLessThan(hrefIdx)
-  })
-
-  it('re-logs-in a lane that landed on the login page', () => {
-    expect(block).toMatch(/loginPage|auth\/ui/)
-    expect(block).toContain('input[type=password]')
-  })
-})
+// buildLaneAuthBlock / buildEnsureLanesAuthedBlock (the prompt-text bash builders, including
+// laneLoginStanza's SILENT per-lane fallback to the shared QA_LIBRARY_DEFAULT_USER account)
+// are RETIRED (Task 9, checklist 3, A6) — no production caller ever invoked them (grep
+// confirmed: only this test file and stale prose referenced them by name), and their real
+// logic is now the `ensure-lanes-authed` I/O verb (`ensureLanesAuthed.mjs` +
+// `resolveLaneAccounts` in `laneAuth.mjs`, covered by `ensureLanesAuthed.test.mjs` /
+// `laneAuth.test.mjs`), which fails LOUD instead of silently sharing one account across
+// parallel lanes.
 
 describe('isLoginPageBlock (#3 — auto-reset idle-lapse blocks)', () => {
   it('is true for a BLOCKED result whose error signature is a login-page lapse', () => {

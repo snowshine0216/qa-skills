@@ -1,14 +1,14 @@
 // skills/qa-browser-test/scripts/lib/browser-session/laneAuth.mjs
 //
 // Pure lane-account RESOLUTION (the decision layer) for Stage-6 parallel dispatch (A6).
-// The prompt-text bash auth block (buildLaneAuthBlock in lanePreflight.mjs) silently falls
-// back per-lane to the shared QA_LIBRARY_DEFAULT_USER/PASS account whenever a lane's own
-// QA_LANE_<k>_USER/PASS is unset — so a run can end up "parallel" while every lane is
-// actually the SAME account, corrupting each other's server-side per-user state. This
-// module decides, BEFORE any lane is opened, whether every lane has its own distinct,
-// complete account; if not, it returns a loud reason and the caller (Task 5's I/O auth
-// verb) must fall back to exactly one serial lane on the default account rather than
-// silently sharing a session across lanes.
+// The prompt-text bash auth block this replaced (the now-retired buildLaneAuthBlock in
+// lanePreflight.mjs) silently fell back per-lane to the shared QA_LIBRARY_DEFAULT_USER/PASS
+// account whenever a lane's own QA_LANE_<k>_USER/PASS was unset — so a run could end up
+// "parallel" while every lane was actually the SAME account, corrupting each other's
+// server-side per-user state. This module decides, BEFORE any lane is opened, whether every
+// lane has its own distinct, complete account; if not, it returns a loud reason and the
+// caller (the `ensure-lanes-authed` I/O verb) falls back to exactly one serial lane on the
+// default account rather than silently sharing a session across lanes.
 //
 // No I/O: takes an env-like object (e.g. `process.env`, or a plain test fixture) and the
 // resolved lane count (see envParser.mjs#resolveLaneCount), and returns a decision object.

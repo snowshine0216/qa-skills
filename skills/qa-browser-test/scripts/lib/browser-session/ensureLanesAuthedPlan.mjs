@@ -6,7 +6,7 @@
 
 import { deriveLaneSessionName } from './sessionName.mjs'
 
-// Ported from lanePreflight.mjs's buildEnsureLanesAuthedBlock (:136-167) `case` markers
+// Ported from lanePreflight.mjs's now-retired buildEnsureLanesAuthedBlock `case` markers
 // (`*loginPage*|*/auth/ui/*`) — MSTR's login page is often SAME-ORIGIN as the app (just a
 // different path), so this must be checked independently of, and before, origin-equality.
 const LOGIN_MARKER_RE = /loginPage|\/auth\/ui\//i
