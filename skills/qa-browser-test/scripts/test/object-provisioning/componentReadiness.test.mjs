@@ -150,6 +150,16 @@ describe('validateComponentRecord — ISO-8601 timestamp rejection', () => {
     const result = validateComponentRecord(validRecord({ verified_at: '2026-05-28T01:18:00.123+00:00' }))
     expect(result.ok).toBe(true)
   })
+
+  it('rejects rolled-over dates like 2026-02-30 (Feb 30 does not exist)', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-02-30T00:00:00Z' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects invalid hour like 24:00:00 (2026-05-28T24:00:00Z)', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-05-28T24:00:00Z' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
 })
 
 describe('deriveObjectStatus — truth table', () => {
@@ -196,6 +206,27 @@ describe('deriveObjectStatus — truth table', () => {
   it('all components malformed -> failed (none pass validation, so none are ready)', () => {
     const malformed = { component_id: 'chart', status: 'ready' }
     expect(deriveObjectStatus([malformed])).toEqual({ status: 'failed' })
+  })
+
+  it('mixed ready and unverified -> partial (unverified does not count as ready)', () => {
+    const components = [ready({ component_id: 'grid' }), validRecord({ component_id: 'chart', status: 'unverified', observed_value: undefined, evidence_ref: undefined })]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'partial' })
+  })
+
+  it('all unverified -> failed with reason no_components_verified (distinct from no components at all)', () => {
+    const components = [
+      validRecord({ component_id: 'grid', status: 'unverified', observed_value: undefined, evidence_ref: undefined }),
+      validRecord({ component_id: 'chart', status: 'unverified', observed_value: undefined, evidence_ref: undefined }),
+    ]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'failed', reason: 'NO_COMPONENTS_VERIFIED' })
+  })
+
+  it('mixed failed and unverified -> failed (no reason, since a real failure exists)', () => {
+    const components = [
+      failed({ component_id: 'grid' }),
+      validRecord({ component_id: 'chart', status: 'unverified', observed_value: undefined, evidence_ref: undefined }),
+    ]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'failed' })
   })
 })
 
@@ -304,5 +335,29 @@ describe('classifyAdvisoryClaims — real legacy.json entries', () => {
   it('returns [] for a nullish entry', () => {
     expect(classifyAdvisoryClaims(null)).toEqual([])
     expect(classifyAdvisoryClaims(undefined)).toEqual([])
+  })
+
+  it('a field backed by a validated failed record is excluded from advisory claims (has live evidence of contradiction)', () => {
+    const entry = {
+      location: '/MicroStrategyLibrary/app/FAKE',
+      components: [
+        validRecord({ component_id: 'location-check', verified_field: 'location', status: 'failed', observed_value: undefined }),
+      ],
+    }
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims.some((c) => c.field === 'location')).toBe(false)
+  })
+
+  it('a field without any validated record remains classified as advisory, even if a sibling field has a failed record', () => {
+    const entry = {
+      location: '/MicroStrategyLibrary/app/FAKE',
+      result_path: '/path/to/result.json',
+      components: [
+        validRecord({ component_id: 'location-check', verified_field: 'location', status: 'failed', observed_value: undefined }),
+      ],
+    }
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims.some((c) => c.field === 'location')).toBe(false)
+    expect(claims.some((c) => c.field === 'result_path')).toBe(true)
   })
 })

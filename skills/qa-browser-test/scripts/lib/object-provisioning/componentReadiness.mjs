@@ -19,11 +19,51 @@ const READY = 'ready'
 // seconds, and either a literal 'Z' or a numeric UTC offset — matches the
 // `last_attempt_at` / `captured_at` shape already used throughout the real objects
 // manifests (e.g. '2026-05-28T01:18:00Z'). Rejects slash-delimited dates
-// ('2026/07/23'), bare epoch numbers, and anything Date.parse itself cannot resolve.
+// ('2026/07/23'), bare epoch numbers, invalid calendar dates (2026-02-30),
+// invalid hours (24:00:00), and anything Date.parse itself cannot resolve.
 const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
 
 function isIsoTimestamp(value) {
-  return typeof value === 'string' && ISO_8601_RE.test(value) && !Number.isNaN(Date.parse(value))
+  if (typeof value !== 'string' || !ISO_8601_RE.test(value)) return false
+  if (Number.isNaN(Date.parse(value))) return false
+
+  // Validate calendar date: reject rolled-over dates like 2026-02-30 or 24:00:00
+  // by re-parsing the ISO string and checking that the literal calendar components
+  // match (Date.parse coerces 2026-02-30 -> 2026-03-02 and 24:00:00 -> next day 00:00).
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/)
+  if (!match) return false
+
+  const [, year, month, day, hour, minute] = match
+  const parsed = new Date(value)
+  const utcYear = parsed.getUTCFullYear().toString().padStart(4, '0')
+  const utcMonth = (parsed.getUTCMonth() + 1).toString().padStart(2, '0')
+  const utcDay = parsed.getUTCDate().toString().padStart(2, '0')
+  const utcHour = parsed.getUTCHours().toString().padStart(2, '0')
+  const utcMin = parsed.getUTCMinutes().toString().padStart(2, '0')
+
+  // For 'Z' suffix, compare directly against UTC components
+  // For ±hh:mm offset, convert the literal components to UTC and compare
+  if (value.endsWith('Z')) {
+    return year === utcYear && month === utcMonth && day === utcDay && hour === utcHour && minute === utcMin
+  }
+
+  // Handle ±hh:mm offset: extract offset, adjust input components to UTC, compare
+  const offsetMatch = value.match(/([+-])(\d{2}):(\d{2})$/)
+  if (offsetMatch) {
+    const [, sign, offsetHour, offsetMin] = offsetMatch
+    const offsetMinutes = parseInt(offsetHour, 10) * 60 + parseInt(offsetMin, 10)
+    const direction = sign === '-' ? 1 : -1 // Negate because offset is the difference from UTC
+    let inputDate = new Date(`${year}-${month}-${day}T${hour}:${minute}:${match[6]}Z`)
+    inputDate.setUTCMinutes(inputDate.getUTCMinutes() + direction * offsetMinutes)
+    const adjYear = inputDate.getUTCFullYear().toString().padStart(4, '0')
+    const adjMonth = (inputDate.getUTCMonth() + 1).toString().padStart(2, '0')
+    const adjDay = inputDate.getUTCDate().toString().padStart(2, '0')
+    const adjHour = inputDate.getUTCHours().toString().padStart(2, '0')
+    const adjMin = inputDate.getUTCMinutes().toString().padStart(2, '0')
+    return adjYear === utcYear && adjMonth === utcMonth && adjDay === utcDay && adjHour === utcHour && adjMin === utcMin
+  }
+
+  return false
 }
 
 function isBlank(value) {
@@ -93,11 +133,15 @@ function isReadyComponent(record) {
 /**
  * Pure: derive an object-level status from its component verification records.
  * - every component ready     -> 'created'
- * - no component ready        -> 'failed'
  * - some but not all ready    -> 'partial'
+ * - no component ready, at least one verified+failed -> 'failed' (no reason)
+ * - no component ready, all validated components are unverified -> 'failed' with reason 'NO_COMPONENTS_VERIFIED'
+ *   (distinguishable from genuinely-failed via reason)
  * - empty or absent array     -> 'failed', with a reason — a component-aware result
  *   must verify at least one component, so "no components at all" is a distinct claim
  *   from "components exist but none passed".
+ *
+ * Note: 'unverified' components never count as ready (unverified is not verified).
  */
 export function deriveObjectStatus(components) {
   const list = Array.isArray(components) ? components : []
@@ -107,8 +151,24 @@ export function deriveObjectStatus(components) {
 
   const readyCount = list.filter(isReadyComponent).length
   if (readyCount === list.length) return { status: 'created' }
-  if (readyCount === 0) return { status: 'failed' }
-  return { status: 'partial' }
+  if (readyCount > 0) return { status: 'partial' }
+
+  // No ready components; check if any validated component is failed
+  const validatedComponents = list.filter((c) => validateComponentRecord(c).ok)
+  const hasAnyValidatedFailed = validatedComponents.some((c) => c.status === 'failed')
+  if (hasAnyValidatedFailed) {
+    // At least one genuine failure exists
+    return { status: 'failed' }
+  }
+
+  // No ready, no failures; if all validated are unverified, signal that
+  const hasAnyValidatedUnverified = validatedComponents.some((c) => c.status === 'unverified')
+  if (hasAnyValidatedUnverified) {
+    return { status: 'failed', reason: 'NO_COMPONENTS_VERIFIED' }
+  }
+
+  // All components are malformed/invalid
+  return { status: 'failed' }
 }
 
 /**
@@ -140,9 +200,10 @@ const CACHED_REFERENCE_FIELDS = ['location', 'object_id', 'grid_col_ids']
 const CACHED_COUNT_FIELDS = ['row_count', 'rows']
 
 // Fields that only assert a FILE PATH exists, never that its content was read back live
-// (`result_path` points at a per-object result.json; `errors[].screenshot` points at a
-// captured PNG) — presence of the path is not evidence of what the file currently says.
-const TOP_LEVEL_FILE_FIELDS = ['result_path', 'screenshot']
+// (`result_path` points at a per-object result.json) — presence of the path is not
+// evidence of what the file currently says. Note: top-level `screenshot` is not used;
+// only `errors[].screenshot` is supported (via scanFileClaims).
+const TOP_LEVEL_FILE_FIELDS = ['result_path']
 
 function scanReferenceClaims(entry) {
   return CACHED_REFERENCE_FIELDS
@@ -166,12 +227,17 @@ function scanFileClaims(entry) {
   return [...topLevel, ...nestedScreenshots]
 }
 
-// Pure: names of the fields a valid 'ready' component verification record already
-// backs — a field the object HAS live evidence for is no longer merely an advisory
-// cache claim.
+// Pure: names of the fields a valid component verification record (status 'ready' or
+// 'failed') already backs — a field the object HAS live evidence for (even if negative)
+// is no longer merely an advisory cache claim. A failed record shows live evidence of
+// a contradiction, just as a ready record shows affirmation.
 function verifiedFieldNames(entry) {
   const components = Array.isArray(entry?.components) ? entry.components : []
-  return new Set(components.filter(isReadyComponent).map((c) => c.verified_field))
+  return new Set(
+    components
+      .filter((c) => validateComponentRecord(c).ok && (c.status === 'ready' || c.status === 'failed'))
+      .map((c) => c.verified_field),
+  )
 }
 
 /**
@@ -180,8 +246,9 @@ function verifiedFieldNames(entry) {
  * Scans both the well-known top-level cache fields (`location`, `object_id`,
  * `grid_col_ids`, `row_count`/`rows`, `result_path`) and the free-text-adjacent
  * `errors[].screenshot` path real legacy.json entries carry. A field already backed by
- * a valid 'ready' component verification record (matching `verified_field` name) is
- * excluded — it now has live evidence and is no longer merely advisory.
+ * a valid component verification record with status 'ready' or 'failed' (matching
+ * `verified_field` name) is excluded — it now has live evidence (affirmation or
+ * contradiction) and is no longer merely advisory.
  */
 export function classifyAdvisoryClaims(entry) {
   if (!entry || typeof entry !== 'object') return []
