@@ -7,7 +7,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
-import { buildStatusJson, buildScenarioTotals } from '../lib/run-context/showStatus.mjs'
+import { buildStatusJson, buildScenarioTotals, formatScenarioTable } from '../lib/run-context/showStatus.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const SHOW_STATUS_PATH = resolve(SCRIPT_DIR, '../lib/run-context/showStatus.mjs')
@@ -113,6 +113,62 @@ describe('buildScenarioTotals', () => {
   })
 })
 
+// Spec gap (review follow-up, Task 2): buildStatusJson and formatScenarioTable still
+// read raw task.scenarios directly — only buildScenarioTotals (above) was fixed to
+// materialize against the manifest. For a v2 run, a manifest browser unit missing from
+// task.scenarios must appear as a REAL ROW (formatScenarioTable) / REAL ENTRY
+// (buildStatusJson's scenarios[] array) with status 'pending', not merely be reported as
+// a diagnostic count.
+const DRIFT_MANIFEST = {
+  coverage_contract_version: 2,
+  source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+  execution_units: [
+    { id: 'unit-A', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    { id: 'unit-B', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+  ],
+}
+
+describe('formatScenarioTable — manifest-materialized rows (review follow-up, Task 2)', () => {
+  it('v1 (no manifest arg): renders exactly task.scenarios, unchanged from before this fix', () => {
+    const task = { scenarios: [{ id: 'unit-A', title: 'Metric formatting', status: 'pass', steps_pass: 1 }] }
+    const output = formatScenarioTable(task, {})
+    expect(output).toContain('unit-A')
+    expect(output).not.toContain('unit-B')
+  })
+
+  it('v2 (manifest passed): a browser unit missing from task.scenarios appears as its own pending row', () => {
+    const task = { scenarios: [{ id: 'unit-A', title: 'Metric formatting', status: 'pass', steps_pass: 1 }] }
+    const output = formatScenarioTable(task, {}, DRIFT_MANIFEST)
+    expect(output).toContain('unit-A')
+    expect(output).toContain('unit-B')
+    // The missing unit's row must show status pending, not merely be name-dropped.
+    const unitBRow = output.split('\n').find((line) => line.includes('unit-B'))
+    expect(unitBRow).toMatch(/pending/)
+  })
+})
+
+describe('buildStatusJson — manifest-materialized scenarios[] (review follow-up, Task 2)', () => {
+  it('v1 (no manifest arg): scenarios[] is exactly task.scenarios, unchanged from before this fix', () => {
+    const task = { run_id: 'R', status: 'in_progress', scenarios: [{ id: 'unit-A', title: 'Metric formatting', status: 'pass' }] }
+    const result = buildStatusJson(task, {}, {})
+    expect(result.scenarios.map((s) => s.id)).toEqual(['unit-A'])
+  })
+
+  it('v2 (manifest passed): scenarios[] includes a manifest browser unit missing from task.scenarios, seeded pending', () => {
+    const task = { run_id: 'R', status: 'in_progress', scenarios: [{ id: 'unit-A', title: 'Metric formatting', status: 'pass' }] }
+    const result = buildStatusJson(task, {}, {}, {}, null, DRIFT_MANIFEST)
+    expect(result.scenarios.map((s) => s.id)).toEqual(['unit-A', 'unit-B'])
+    const unitB = result.scenarios.find((s) => s.id === 'unit-B')
+    expect(unitB.status).toBe('pending')
+  })
+
+  it('v2: total scenarios[] length equals the manifest browser-unit count, not the truncated task.scenarios length', () => {
+    const task = { run_id: 'R', status: 'in_progress', scenarios: [{ id: 'unit-A', title: 'Metric formatting', status: 'pass' }] }
+    const result = buildStatusJson(task, {}, {}, {}, null, DRIFT_MANIFEST)
+    expect(result.scenarios).toHaveLength(2)
+  })
+})
+
 describe('showStatus CLI — --json surfaces check_results from result.json', () => {
   it('includes each scenario\'s check_results (from result.json) in the checks[] field', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-checks-'))
@@ -189,6 +245,54 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       const stdout = result.stdout.toString()
       expect(stdout).toMatch(/Scenarios:\s*2\s*total/)
       expect(stdout).toContain(UNIT_B)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  // Spec gap (review follow-up, Task 2): the missing unit must appear as a REAL table
+  // row (with a pending status column), not merely be named in the diagnostic drift
+  // line above.
+  it('the missing unit appears as its own pending row in the Scenarios: table (not just the diagnostic line)', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-a1-table-'))
+    try {
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      writeFileSync(join(runDir, 'objects_to_create.json'), '{}')
+      mkdirSync(join(runDir, 'objects_to_create'), { recursive: true })
+
+      const task = { ...defaultTask('SHOW-STATUS-A1-TABLE', '/plan.md', null, {}), scenarios: [{ id: UNIT_A, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 2 }] }
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-TABLE')))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const stdout = result.stdout.toString()
+      // The diagnostic drift line ALSO names unit-B, so scope to the actual table row —
+      // identified by formatScenarioTable's own "wiki:" column marker — not the drift line.
+      const unitBRow = stdout.split('\n').find((line) => line.includes(UNIT_B) && line.includes('wiki:'))
+      expect(unitBRow).toBeDefined()
+      expect(unitBRow).toMatch(/pending/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  // Spec gap (review follow-up, Task 2): --json's scenarios[] array (buildStatusJson)
+  // must ALSO include the missing unit, seeded pending — not just the plain-text totals.
+  it('--json scenarios[] includes the missing unit, seeded pending, and its length equals the manifest browser-unit count', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'show-status-a1-json-'))
+    try {
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      writeFileSync(join(runDir, 'objects_to_create.json'), '{}')
+      mkdirSync(join(runDir, 'objects_to_create'), { recursive: true })
+
+      const task = { ...defaultTask('SHOW-STATUS-A1-JSON', '/plan.md', null, {}), scenarios: [{ id: UNIT_A, title: 'Metric formatting', priority: 'P1', status: 'pass', steps_pass: 2 }] }
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-JSON')))
+
+      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      expect(result.status).toBe(0)
+      const parsed = JSON.parse(result.stdout.toString())
+      expect(parsed.scenarios).toHaveLength(2)
+      const unitB = parsed.scenarios.find((s) => s.id === UNIT_B)
+      expect(unitB).toBeDefined()
+      expect(unitB.status).toBe('pending')
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 })

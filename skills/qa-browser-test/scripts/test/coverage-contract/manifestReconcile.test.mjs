@@ -12,7 +12,7 @@ import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import { synthesizeBindings } from '../support/coverageContractPins.mjs'
-import { diagnoseProjection, materializeProjection, assertUnitInManifest, UNIT_NOT_IN_MANIFEST } from '../../lib/coverage-contract/manifestReconcile.mjs'
+import { diagnoseProjection, materializeProjection, assertUnitInManifest, UNIT_NOT_IN_MANIFEST, manifestBrowserUnits } from '../../lib/coverage-contract/manifestReconcile.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_ROOT = join(SCRIPT_DIR, '..', 'fixtures', 'coverage-contract-real-plans')
@@ -169,6 +169,61 @@ describe('materializeProjection', () => {
     materializeProjection({ manifest, scenarios })
     expect(manifest).toEqual(manifestCopy)
     expect(scenarios).toEqual(scenariosCopy)
+  })
+})
+
+// Duplication fix (review follow-up, Task 2): `manifestBrowserUnits` was a private
+// helper re-derived inline at reconciler.mjs's orphan-result quarantine site
+// (`(manifest.execution_units || []).filter((u) => u.kind === 'browser')`). Exported
+// here so reconciler.mjs can use the single source of truth instead.
+describe('manifestBrowserUnits', () => {
+  it('returns only kind === "browser" units, in manifest order', () => {
+    const units = manifestBrowserUnits(buildTestManifest())
+    expect(units.map((u) => u.id)).toEqual(['unit-1', 'unit-2', 'unit-4', 'unit-5', 'unit-6'])
+  })
+
+  it('returns an empty array for a manifest with no execution_units', () => {
+    expect(manifestBrowserUnits({})).toEqual([])
+    expect(manifestBrowserUnits(null)).toEqual([])
+  })
+})
+
+// Skipped-unit seeding fidelity (review follow-up, Task 2): a v2 unit missing from the
+// projection may have a KNOWN status from the raw pre-partition parsed test_progress.md
+// (e.g. 'skipped') that must survive materialization instead of being blindly relabeled
+// 'pending'. `knownStatuses` is consulted ONLY when seeding a missing entry — never
+// overrides an entry that is already present in the projection.
+describe('materializeProjection — knownStatuses (review follow-up, Task 2)', () => {
+  it('seeds a missing unit with its known status instead of "pending" when knownStatuses has an entry for it', () => {
+    const projection = completeProjection().filter((s) => s.id !== 'unit-2' && s.id !== 'unit-6')
+    const knownStatuses = new Map([['unit-2', 'skipped'], ['unit-6', 'skipped']])
+    const result = materializeProjection({ manifest: buildTestManifest(), scenarios: projection, knownStatuses })
+
+    const unit2 = result.scenarios.find((s) => s.id === 'unit-2')
+    expect(unit2).toEqual({ id: 'unit-2', title: 'Metric formatting', priority: 'P1', status: 'skipped' })
+    const unit6 = result.scenarios.find((s) => s.id === 'unit-6')
+    expect(unit6).toEqual({ id: 'unit-6', title: 'Dashboard filters', priority: 'P2', status: 'skipped' })
+  })
+
+  it('falls back to "pending" for a missing unit with no entry in knownStatuses', () => {
+    const projection = completeProjection().filter((s) => s.id !== 'unit-2')
+    const knownStatuses = new Map([['unit-6', 'skipped']])
+    const result = materializeProjection({ manifest: buildTestManifest(), scenarios: projection, knownStatuses })
+    const unit2 = result.scenarios.find((s) => s.id === 'unit-2')
+    expect(unit2.status).toBe('pending')
+  })
+
+  it('defaults to "pending" (byte-identical to before) when knownStatuses is omitted entirely', () => {
+    const projection = completeProjection().filter((s) => s.id !== 'unit-2')
+    const result = materializeProjection({ manifest: buildTestManifest(), scenarios: projection })
+    expect(result.scenarios.find((s) => s.id === 'unit-2').status).toBe('pending')
+  })
+
+  it('never overrides an entry already present in the projection, even if knownStatuses disagrees', () => {
+    const projection = completeProjection() // unit-1 present with status 'pass'
+    const knownStatuses = new Map([['unit-1', 'skipped']])
+    const result = materializeProjection({ manifest: buildTestManifest(), scenarios: projection, knownStatuses })
+    expect(result.scenarios.find((s) => s.id === 'unit-1').status).toBe('pass')
   })
 })
 

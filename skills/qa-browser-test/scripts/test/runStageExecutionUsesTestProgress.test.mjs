@@ -411,3 +411,82 @@ describe('runExecution — an id outside the manifest browser-unit set is never 
     expect(quarantined.some((e) => e.id === UNIT_GHOST)).toBe(true)
   })
 })
+
+// Skipped-unit seeding fidelity (review follow-up, Task 2) — a v2 unit present in the
+// RAW pre-partition parsed test_progress.md with `status: 'skipped'` is excluded from
+// both `executable` and `empty` by partitionExecutableScenarios (skipped units are
+// intentional and appear in neither set), so it is absent from `rebuiltScenarios`.
+// Before this fix, materializeProjection blindly re-seeded such a "missing" unit as
+// 'pending' — mislabeling an intentionally-skipped unit. After the fix, runExecution
+// passes the raw parsed statuses through as `knownStatuses`, so the unit seeds with its
+// true 'skipped' status instead.
+const SKIP_UNIT_PROGRESS_MD = `# Test Progress — SKIP-A1
+
+<!-- coverage_contract_version: 2 -->
+
+## Scenarios
+
+<!-- unit: ${UNIT_A} -->
+### ${UNIT_A} — Metric formatting authoring
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the report
+2. [ ] Verify the metric
+
+**Checks:**
+(none)
+
+<!-- unit: ${UNIT_B} -->
+### ${UNIT_B} — Metric formatting consumption
+**Status:** ⏭️ Skipped
+**Coverage depth:** secondary
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+(none)
+
+**Checks:**
+(none)
+`
+
+describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds "skipped", not "pending" (review follow-up, Task 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-skip-a1-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('seeds the excluded (skipped) unit with status "skipped" in task.json, not "pending"', () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeTruncationManifest()))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: 'SKIP-A1', headless: true }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+    writeFileSync(join(runDir, 'test_progress.md'), SKIP_UNIT_PROGRESS_MD)
+
+    const t = defaultTask('SKIP-A1', '/plan.md', null, {})
+    for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+      t.stages[k].status = 'completed'
+    }
+    // Both units already seeded (as the freeze-time seed would have done) — UNIT_B
+    // starts out 'pending' here so the test proves the execution seam re-labels it.
+    t.scenarios = [
+      { id: UNIT_A, title: 'Metric formatting', priority: 'P1', status: 'pending' },
+      { id: UNIT_B, title: 'Metric formatting', priority: 'P1', status: 'pending' },
+    ]
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('SKIP-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'SKIP-A1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    const unitB = task.scenarios.find((s) => s.id === UNIT_B)
+    expect(unitB).toBeDefined()
+    expect(unitB.status).toBe('skipped')
+  })
+})

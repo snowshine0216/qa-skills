@@ -351,7 +351,10 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
     const quarantinePath = join(runDir, 'quarantined_scenarios.json')
     expect(existsSync(quarantinePath)).toBe(true)
     const quarantined = JSON.parse(readFileSync(quarantinePath, 'utf8'))
-    expect(quarantined).toEqual([ghost])
+    // Quarantine-entry normalization (review follow-up, Task 2): every entry persisted
+    // via materializeAndQuarantine carries a `reason` key so the file's shape is never
+    // ambiguous — 'not_in_manifest' for a materialization extra like this one.
+    expect(quarantined).toEqual([{ ...ghost, reason: 'not_in_manifest' }])
   })
 })
 

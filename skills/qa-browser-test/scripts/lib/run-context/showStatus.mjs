@@ -46,9 +46,15 @@ export function formatStageTable(task) {
   return rows.join('\n')
 }
 
-// Pure: render per-scenario table, enriched with meta
-export function formatScenarioTable(task, metas) {
-  const scenarios = task.scenarios ?? []
+// Pure: render per-scenario table, enriched with meta. `manifest` (spec gap fix,
+// review follow-up Task 2), when passed, materializes task.scenarios against its
+// browser units first — a manifest unit missing from task.scenarios appears as its own
+// pending row instead of being absent from the table entirely. Omitted (v1 callers, or
+// a v1 run with no manifest) renders exactly task.scenarios, byte-identical to before
+// this fix.
+export function formatScenarioTable(task, metas, manifest = null) {
+  const rawScenarios = task.scenarios ?? []
+  const scenarios = manifest ? materializeProjection({ manifest, scenarios: rawScenarios }).scenarios : rawScenarios
   if (scenarios.length === 0) return '  (no scenarios)'
   const rows = scenarios.map((s) => {
     const meta = metas?.[s.id]
@@ -120,14 +126,21 @@ export function buildCoverageSummary({ manifest, checkResults, setupSteps = null
 // so v1 runs (no coverage_execution_manifest.json, no check_results anywhere) see an
 // empty checks[] rather than undefined. `coverage` (Task 8) is a precomputed
 // buildCoverageSummary() result, or null for a v1 run — this function stays pure and
-// never derives it itself.
-export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null) {
+// never derives it itself. `manifest` (spec gap fix, review follow-up Task 2), when
+// passed, materializes task.scenarios against its browser units first, so the
+// scenarios[] array — and therefore its length — reflects the manifest's browser-unit
+// count rather than a possibly-truncated raw task.scenarios. Omitted (v1 callers, or a
+// v1 run with no manifest) is byte-identical to before this fix.
+export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null) {
   const stages = STAGE_ORDER.map((name) => ({
     name,
     ...(task.stages?.[name] ?? { status: 'pending' }),
   }))
 
-  const scenarios = (task.scenarios ?? []).map((s) => {
+  const rawScenarios = task.scenarios ?? []
+  const projectedScenarios = manifest ? materializeProjection({ manifest, scenarios: rawScenarios }).scenarios : rawScenarios
+
+  const scenarios = projectedScenarios.map((s) => {
     const meta = metas?.[s.id] ?? null
     return {
       id: s.id,
@@ -317,19 +330,24 @@ async function main() {
   const checkResultsById = loadCheckResultsById(runDir, task.scenarios ?? [])
   const coverage = await loadCoverageSummary(runDir, checkResultsById)
 
+  // Fix A1 (Task 2) / spec gap fix (review follow-up, Task 2): manifest-aware
+  // denominators AND scenario rows — when a frozen coverage manifest is on disk, both
+  // the --json scenarios[] array (buildStatusJson) and the plain-text totals/table
+  // (buildScenarioTotals/formatScenarioTable) derive from the materialized projection
+  // (one entry per browser unit), never raw task.scenarios, so a truncated/stale
+  // projection can never undercount OR hide a missing unit's row. Read once, up front,
+  // so both output modes see the same value. Read directly (not via
+  // loadCoverageSummary, which returns the derived aggregate, not the raw manifest) — a
+  // missing or unparseable manifest degrades to null here exactly like every other
+  // optional sidecar this module reads.
+  const coverageManifestPath = join(runDir, 'coverage_execution_manifest.json')
+  const coverageManifestForTotals = existsSync(coverageManifestPath) ? readJsonSync(coverageManifestPath) : null
+
   if (jsonMode) {
-    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage), null, 2))
+    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage, coverageManifestForTotals), null, 2))
     return
   }
 
-  // Fix A1 (Task 2): manifest-aware denominators — when a frozen coverage manifest is
-  // on disk, totals derive from the materialized projection (one entry per browser
-  // unit), never raw task.scenarios.length, so a truncated/stale projection can never
-  // undercount. Read directly (not via loadCoverageSummary, which returns the derived
-  // aggregate, not the raw manifest) — a missing or unparseable manifest degrades to
-  // null here exactly like every other optional sidecar this module reads.
-  const coverageManifestPath = join(runDir, 'coverage_execution_manifest.json')
-  const coverageManifestForTotals = existsSync(coverageManifestPath) ? readJsonSync(coverageManifestPath) : null
   const totals = buildScenarioTotals({ manifest: coverageManifestForTotals, taskScenarios: task.scenarios ?? [] })
 
   console.log(`\nRun: ${task.run_id}`)
@@ -345,7 +363,7 @@ async function main() {
   console.log(formatStageTable(task))
   if (totals.total > 0) {
     console.log('\nScenarios:')
-    console.log(formatScenarioTable(task, metas))
+    console.log(formatScenarioTable(task, metas, coverageManifestForTotals))
   }
 
   printCoverageSummary(coverage)

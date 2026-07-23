@@ -6,8 +6,8 @@ import { readObjectsManifest, updateObjectStatus, updateObjectStatusLocked, upda
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
-import { materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
-import { persistQuarantinedScenarios } from './quarantineStore.mjs'
+import { manifestBrowserUnits } from '../coverage-contract/manifestReconcile.mjs'
+import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
@@ -275,16 +275,14 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // (seeded pending) so its result.json, if any, gets folded in this SAME pass
     // instead of staying invisible (the `.map` below only ever visits task.scenarios
     // entries, so a result for an absent id was never even considered). Extras (ids
-    // the manifest does not own) are quarantined, never dropped silently. v1 (no
-    // coverage manifest) is unaffected — the base scenario list is exactly
-    // task.scenarios, unchanged.
+    // the manifest does not own) are quarantined via materializeAndQuarantine (review
+    // follow-up, Task 2 — shared materialize+quarantine I/O helper), never dropped
+    // silently. v1 (no coverage manifest) is unaffected — the base scenario list is
+    // exactly task.scenarios, unchanged.
     const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
     const baseScenarios = coverageManifest
-      ? materializeProjection({ manifest: coverageManifest, scenarios: task.scenarios || [] })
+      ? await materializeAndQuarantine({ runDir, manifest: coverageManifest, scenarios: task.scenarios || [] })
       : { scenarios: task.scenarios || [], quarantined: [] }
-    if (baseScenarios.quarantined.length > 0) {
-      await persistQuarantinedScenarios(runDir, baseScenarios.quarantined)
-    }
 
     // A result.json whose id the manifest does not own at all is a recovery-path
     // anomaly, not a crash: skip folding it (never silently promoted into
@@ -292,9 +290,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // reconcile is best-effort by design (mirrors the LEGACY_LAYOUT/OBJECTS_* guards
     // above, which also degrade rather than corrupt state).
     if (coverageManifest) {
-      const manifestUnitIds = new Set(
-        (coverageManifest.execution_units || []).filter((u) => u.kind === 'browser').map((u) => u.id),
-      )
+      const manifestUnitIds = new Set(manifestBrowserUnits(coverageManifest).map((u) => u.id))
       const orphanResults = scenarioResults.filter((r) => !manifestUnitIds.has(r.id))
       if (orphanResults.length > 0) {
         await persistQuarantinedScenarios(runDir, orphanResults.map((r) => ({

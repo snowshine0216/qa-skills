@@ -75,8 +75,7 @@ import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
-import { materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
-import { persistQuarantinedScenarios } from '../unit-commit/quarantineStore.mjs'
+import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -787,20 +786,18 @@ export async function generateCoverageExecutionManifest(runDir) {
   // up front rather than letting it drift in later from whatever test_progress.md
   // happens to parse. A no-op when task.json does not exist yet (never conjures one
   // into existence); a resume (the `existing` branch above) never re-enters this path.
-  // materializeProjection is pure — this is the only place that reads/writes task.json
-  // around it. Extras (an id the fresh manifest does not own, e.g. carried over from a
-  // prior plan revision) are quarantined rather than silently dropped.
+  // materializeAndQuarantine (review follow-up, Task 2 — shared materialize+quarantine
+  // I/O helper) is the only place that reads/writes task.json around the freeze. Extras
+  // (an id the fresh manifest does not own, e.g. carried over from a prior plan
+  // revision) are quarantined rather than silently dropped. No parsed test_progress.md
+  // exists yet at freeze time, so no `knownStatuses` is passed here.
   const taskPath = join(runDir, 'task.json')
   const existingTask = await readJson(taskPath, null)
   if (existingTask) {
-    const { scenarios: seededScenarios, quarantined } = materializeProjection({
-      manifest: frozen,
-      scenarios: existingTask.scenarios || [],
+    const { scenarios: seededScenarios } = await materializeAndQuarantine({
+      runDir, manifest: frozen, scenarios: existingTask.scenarios || [],
     })
     await writeJsonAtomic(taskPath, { ...existingTask, scenarios: seededScenarios, updated_at: nowIso() })
-    if (quarantined.length > 0) {
-      await persistQuarantinedScenarios(runDir, quarantined)
-    }
   }
 
   return frozen
@@ -1974,17 +1971,25 @@ async function runExecution(state, opts) {
 
     // Fix A1 (Task 2): v1 (coverageManifest === null) stays byte-identical —
     // `updatedTask.scenarios` is exactly `rebuiltScenarios`, same as before this fix.
-    // v2 (frozen manifest present) routes rebuiltScenarios through materializeProjection
-    // so a browser unit the just-parsed markdown dropped (truncated/corrupted
-    // test_progress.md, or a stale resume — the BCIN-8337 244-vs-190 shape) is restored
-    // as a pending entry instead of silently vanishing from task.scenarios, matching the
-    // freeze-time identity contract (generateCoverageExecutionManifest, above). Extras
-    // (an id the manifest does not own) are quarantined rather than dropped in place.
+    // v2 (frozen manifest present) routes rebuiltScenarios through materializeAndQuarantine
+    // (review follow-up, Task 2 — shared materialize+quarantine I/O helper) so a browser
+    // unit the just-parsed markdown dropped (truncated/corrupted test_progress.md, or a
+    // stale resume — the BCIN-8337 244-vs-190 shape) is restored instead of silently
+    // vanishing from task.scenarios, matching the freeze-time identity contract
+    // (generateCoverageExecutionManifest, above). Extras (an id the manifest does not
+    // own) are quarantined rather than dropped in place.
+    //
+    // Skipped-unit seeding fidelity (review follow-up, Task 2): `knownStatuses` carries
+    // every RAW pre-partition parsed status (id -> status), consulted ONLY when seeding a
+    // unit missing from rebuiltScenarios. A v2 unit whose raw status was 'skipped' (and
+    // is therefore excluded from `executable`/`rebuiltScenarios` by
+    // partitionExecutableScenarios) seeds with its true 'skipped' status instead of being
+    // mislabeled 'pending'.
     if (coverageManifest) {
-      const materialized = materializeProjection({ manifest: coverageManifest, scenarios: rebuiltScenarios })
-      if (materialized.quarantined.length > 0) {
-        await persistQuarantinedScenarios(opts.runDir, materialized.quarantined)
-      }
+      const knownStatuses = new Map((parsed.scenarios || []).map((s) => [s.id, s.status]))
+      const materialized = await materializeAndQuarantine({
+        runDir: opts.runDir, manifest: coverageManifest, scenarios: rebuiltScenarios, knownStatuses,
+      })
       updatedTask = { ...task, scenarios: materialized.scenarios }
     } else {
       updatedTask = { ...task, scenarios: rebuiltScenarios }
@@ -2045,7 +2050,7 @@ async function runExecution(state, opts) {
     // Fix A1 (Task 2): a v2 run passes the frozen manifest through so an id outside its
     // browser-unit set is rejected loudly (UNIT_NOT_IN_MANIFEST) rather than silently
     // no-op'ing — a defensive backstop, since `scenario` here is always drawn from
-    // `updatedTask.scenarios`, which materializeProjection (above) already confines to
+    // `updatedTask.scenarios`, which materializeAndQuarantine (above) already confines to
     // known manifest units for v2. v1 (coverageManifest === null) passes no manifest and
     // is byte-identical to before this fix.
     updatedTask = updateScenarioStatus(updatedTask, scenario.id, resolvedStatus, {

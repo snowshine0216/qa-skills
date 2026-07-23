@@ -4,7 +4,10 @@
 // projection entry. Neither function performs I/O or mutates its inputs.
 
 // Ordered browser-unit view of a manifest, manifest order preserved throughout.
-function manifestBrowserUnits(manifest) {
+// Exported (duplication fix, review follow-up Task 2) so callers that need the same
+// browser-unit-id set — e.g. reconciler.mjs's orphan-result quarantine check — reuse
+// this single source of truth instead of re-deriving the filter inline.
+export function manifestBrowserUnits(manifest) {
   return (manifest?.execution_units || []).filter((unit) => unit.kind === 'browser')
 }
 
@@ -50,20 +53,27 @@ export function diagnoseProjection({ manifest, scenarios }) {
 }
 
 // A seeded pending entry for a browser unit missing from the projection, sourced
-// from its scenario's title/priority (never fabricated).
-function seedPendingEntry(unit, scenarioLookup) {
+// from its scenario's title/priority (never fabricated). `knownStatuses` (skipped-unit
+// seeding fidelity fix, review follow-up Task 2), when it carries an entry for this
+// unit's id, overrides the seeded status — e.g. a v2 unit that carried `status:
+// 'skipped'` in the raw pre-partition test_progress.md but was excluded from the
+// projection by partitionExecutableScenarios must seed 'skipped', not 'pending'.
+function seedPendingEntry(unit, scenarioLookup, knownStatuses) {
   const source = scenarioLookup.get(unit.source_scenario_id)
-  return { id: unit.id, title: source?.title, priority: source?.priority, status: 'pending' }
+  const status = knownStatuses?.get(unit.id) ?? 'pending'
+  return { id: unit.id, title: source?.title, priority: source?.priority, status }
 }
 
 /**
  * Rebuild a manifest-ordered projection: one entry per browser unit. Existing
  * entries are preserved verbatim (status/steps_pass intact); a unit missing from the
- * projection is seeded pending; a duplicated id collapses to its first occurrence,
- * quarantining the later ones; an id absent from the manifest browser-unit set is an
- * extra and is quarantined verbatim (never included in `scenarios`).
+ * projection is seeded pending (or, when `knownStatuses` names its true pre-partition
+ * status, seeded with that status instead — never applied to a unit already present in
+ * the projection); a duplicated id collapses to its first occurrence, quarantining the
+ * later ones; an id absent from the manifest browser-unit set is an extra and is
+ * quarantined verbatim (never included in `scenarios`).
  */
-export function materializeProjection({ manifest, scenarios }) {
+export function materializeProjection({ manifest, scenarios, knownStatuses = null }) {
   const browserUnits = manifestBrowserUnits(manifest)
   const browserUnitIds = new Set(browserUnits.map((unit) => unit.id))
   const scenarioLookup = new Map((manifest?.source_scenarios || []).map((s) => [s.id, s]))
@@ -71,7 +81,7 @@ export function materializeProjection({ manifest, scenarios }) {
 
   const materialized = browserUnits.map((unit) => {
     const entries = grouped.get(unit.id)
-    return entries && entries.length > 0 ? entries[0] : seedPendingEntry(unit, scenarioLookup)
+    return entries && entries.length > 0 ? entries[0] : seedPendingEntry(unit, scenarioLookup, knownStatuses)
   })
 
   const quarantined = (scenarios || []).filter((entry) => {

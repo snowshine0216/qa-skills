@@ -7,8 +7,10 @@
 
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
 
 const QUARANTINE_FILENAME = 'quarantined_scenarios.json'
+const DEFAULT_QUARANTINE_REASON = 'not_in_manifest'
 
 // Pure: the on-disk path a run's quarantine file lives at.
 export function quarantinedScenariosPath(runDir) {
@@ -29,4 +31,22 @@ export async function persistQuarantinedScenarios(runDir, entries) {
   const byId = new Map((existing || []).map((entry) => [entry.id, entry]))
   for (const entry of entries) byId.set(entry.id, entry)
   await writeJsonAtomic(path, [...byId.values()])
+}
+
+/**
+ * I/O: the materializeProjection → quarantine-if-any pattern repeated at three call
+ * sites (runStage.mjs's freeze + execution seams, reconciler.mjs's scenario fold) —
+ * extracted into one shared helper. Materializes `scenarios` against `manifest`'s
+ * browser units (optionally seeding missing entries from `knownStatuses`, the
+ * skipped-unit seeding-fidelity fix), then persists any quarantined extras/duplicates
+ * with a `reason` key folded onto every entry (quarantine-entry normalization, so the
+ * file's shape is never ambiguous) — 'not_in_manifest' by default, overridable via
+ * `reason`. Returns `{ scenarios, quarantined }`, exactly like materializeProjection.
+ */
+export async function materializeAndQuarantine({ runDir, manifest, scenarios, knownStatuses = null, reason = DEFAULT_QUARANTINE_REASON }) {
+  const { scenarios: materialized, quarantined } = materializeProjection({ manifest, scenarios, knownStatuses })
+  if (quarantined.length > 0) {
+    await persistQuarantinedScenarios(runDir, quarantined.map((entry) => ({ ...entry, reason })))
+  }
+  return { scenarios: materialized, quarantined }
 }
