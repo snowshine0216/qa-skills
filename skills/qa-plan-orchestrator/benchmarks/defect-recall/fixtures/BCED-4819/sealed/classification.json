@@ -1,0 +1,348 @@
+{
+  "feature_key": "BCED-4819",
+  "sealed": true,
+  "read_by": "the evaluator scoring path ONLY (lib/corpus.mjs). Never a planner input: Tasks 2-5 must not read this file or design any planner-side behavior from its content. The contamination scan rejects every token below from planner-input artifacts and the active-knowledge digest listing.",
+  "evidence_cutoff": "2026-06-05T04:00:00.000Z",
+  "high_priority_shapes": [
+    "binding remapping: filter binding on duplicate (BCED-5979)",
+    "binding remapping: selector target push after copy (BCED-5982)",
+    "binding remapping in nested composition: element filter in panel stack (BCED-5983)",
+    "cross-page transition: copy to existing chapter (BCED-5986)",
+    "undo/redo: undo of move-to (BCED-5987)",
+    "cross-page transition: move residue on original page (BCED-5989)",
+    "undo/redo x nested composition: undo copy of nested group (BCED-6032)"
+  ],
+  "pr_keys": [
+    "mojojs#9453",
+    "mojojs#9605",
+    "mojojs#9610",
+    "mojojs#9621",
+    "mojojs#9635",
+    "mojojs#9674",
+    "productstrings#15943",
+    "biweb#33275"
+  ],
+  "pr_keys_note": "GitHub PRs referencing this feature’s dev stories and defects (gh search prs, org mstr-kiai, 2026-07-23). Stored repo#number; the scan also matches the repo/pull/number URL form.",
+  "defects": [
+    {
+      "defect_key": "BCED-5979",
+      "priority": "High",
+      "created": "2026-06-05T01:34:13.212Z",
+      "classification": "known_at_cutoff",
+      "shape": "binding remapping: filter binding fails on duplicate of a filtered group",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5982",
+      "priority": "High",
+      "created": "2026-06-05T02:08:09.852Z",
+      "classification": "known_at_cutoff",
+      "shape": "binding remapping: selector push behavior and configuration break after copy",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5983",
+      "priority": "High",
+      "created": "2026-06-05T02:13:54.572Z",
+      "classification": "known_at_cutoff",
+      "shape": "binding remapping in nested composition: element filter loses target inside panel stack",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5984",
+      "priority": "Low",
+      "created": "2026-06-05T02:16:51.445Z",
+      "classification": "known_at_cutoff",
+      "shape": "layer panel copy/move menu correctness"
+    },
+    {
+      "defect_key": "BCED-5985",
+      "priority": "Low",
+      "created": "2026-06-05T02:19:37.792Z",
+      "classification": "known_at_cutoff",
+      "shape": "auto narrative target reference validity after copy-to"
+    },
+    {
+      "defect_key": "BCED-5986",
+      "priority": "High",
+      "created": "2026-06-05T03:52:21.196Z",
+      "classification": "known_at_cutoff",
+      "shape": "cross-page transition: copy group to an existing chapter errors",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5987",
+      "priority": "High",
+      "created": "2026-06-05T05:32:32.886Z",
+      "classification": "predictive_after_cutoff",
+      "shape": "undo/redo: undo of move-to loses the original group",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5988",
+      "priority": "Low",
+      "created": "2026-06-05T05:41:33.211Z",
+      "classification": "predictive_after_cutoff",
+      "shape": "cross-page move placeholder consistency on the original page"
+    },
+    {
+      "defect_key": "BCED-5989",
+      "priority": "High",
+      "created": "2026-06-05T05:44:11.463Z",
+      "classification": "predictive_after_cutoff",
+      "shape": "cross-page transition: residual empty group frame after move",
+      "high_shape": true
+    },
+    {
+      "defect_key": "BCED-5991",
+      "priority": "Low",
+      "created": "2026-06-05T06:48:03.102Z",
+      "classification": "predictive_after_cutoff",
+      "shape": "duplicate preserves group window size"
+    },
+    {
+      "defect_key": "BCED-6032",
+      "priority": "High",
+      "created": "2026-06-11T10:24:02.497Z",
+      "classification": "predictive_after_cutoff",
+      "shape": "undo/redo x nested composition: undo after copying nested group with panel stack crashes",
+      "high_shape": true
+    }
+  ],
+  "assertion_sets": {
+    "canonical": {
+      "BCED-5979": {
+        "precondition": [
+          [
+            "filter applied",
+            "group with filter",
+            "with a filter"
+          ]
+        ],
+        "transition": [
+          [
+            "duplicate",
+            "copy"
+          ]
+        ],
+        "oracle": [
+          [
+            "error",
+            "getfiltertype",
+            "fails",
+            "without error"
+          ]
+        ]
+      },
+      "BCED-5982": {
+        "precondition": [
+          [
+            "attribute selector",
+            "metric selector",
+            "selector"
+          ]
+        ],
+        "transition": [
+          [
+            "copy the group",
+            "copying group",
+            "copied group",
+            "copy a group"
+          ]
+        ],
+        "oracle": [
+          [
+            "push behavior",
+            "selector configuration",
+            "targets update",
+            "cannot be edited"
+          ]
+        ]
+      },
+      "BCED-5983": {
+        "precondition": [
+          [
+            "element filter"
+          ],
+          [
+            "panel stack"
+          ]
+        ],
+        "transition": [
+          [
+            "copy",
+            "copied",
+            "copying"
+          ]
+        ],
+        "oracle": [
+          [
+            "target visualization",
+            "loses the target",
+            "relationship"
+          ]
+        ]
+      },
+      "BCED-5984": {
+        "precondition": [
+          [
+            "layer panel"
+          ]
+        ],
+        "transition": [
+          [
+            "copy to",
+            "move to"
+          ]
+        ],
+        "oracle": [
+          [
+            "menu",
+            "option",
+            "submenu"
+          ]
+        ]
+      },
+      "BCED-5985": {
+        "precondition": [
+          [
+            "auto narrative"
+          ]
+        ],
+        "transition": [
+          [
+            "copy to",
+            "copy"
+          ]
+        ],
+        "oracle": [
+          [
+            "target visualization",
+            "reference",
+            "invalid"
+          ]
+        ]
+      },
+      "BCED-5986": {
+        "precondition": [
+          [
+            "existing chapter",
+            "another chapter"
+          ]
+        ],
+        "transition": [
+          [
+            "copy group",
+            "copy the group",
+            "copy a group"
+          ]
+        ],
+        "oracle": [
+          [
+            "invalid argument",
+            "error",
+            "succeeds without"
+          ]
+        ]
+      },
+      "BCED-5987": {
+        "precondition": [
+          [
+            "move to",
+            "moved group"
+          ]
+        ],
+        "transition": [
+          [
+            "undo"
+          ]
+        ],
+        "oracle": [
+          [
+            "disappear",
+            "restored",
+            "lost",
+            "layer panel"
+          ]
+        ]
+      },
+      "BCED-5988": {
+        "precondition": [
+          [
+            "move group",
+            "move the group",
+            "move a group"
+          ]
+        ],
+        "oracle": [
+          [
+            "original page"
+          ],
+          [
+            "placeholder",
+            "removed",
+            "without placeholder"
+          ]
+        ]
+      },
+      "BCED-5989": {
+        "precondition": [
+          [
+            "move group",
+            "move the group",
+            "move a group"
+          ]
+        ],
+        "oracle": [
+          [
+            "residual",
+            "empty group frame",
+            "left behind",
+            "original page"
+          ]
+        ]
+      },
+      "BCED-5991": {
+        "precondition": [
+          [
+            "duplicate",
+            "duplicated group"
+          ]
+        ],
+        "oracle": [
+          [
+            "window size",
+            "maximized",
+            "size preserved",
+            "original size"
+          ]
+        ]
+      },
+      "BCED-6032": {
+        "precondition": [
+          [
+            "nested group",
+            "panel stack"
+          ]
+        ],
+        "transition": [
+          [
+            "copy",
+            "copying"
+          ],
+          [
+            "undo"
+          ]
+        ],
+        "oracle": [
+          [
+            "error",
+            "cannot read properties",
+            "fails",
+            "succeeds"
+          ]
+        ]
+      }
+    }
+  }
+}

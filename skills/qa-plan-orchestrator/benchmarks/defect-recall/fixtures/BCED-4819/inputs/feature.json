@@ -1,0 +1,15 @@
+{
+  "feature_key": "HOLDOUT_FEATURE",
+  "summary": "Support copy a group of dashboard elements across pages.",
+  "issue_type": "Feature",
+  "target_release": "26.07",
+  "labels": [
+    "InternalUXReviewed_PendoEmbeddingReviewed",
+    "QA_Validated"
+  ],
+  "status_at_freeze": "Done",
+  "evidence_cutoff": "2026-06-05T04:00:00.000Z",
+  "description_digest": "Dashboard authoring: group dashboard elements (visualizations, selectors, panel stacks) and copy or move the group within a page, across pages, and across chapters, preserving bindings and layout.",
+  "customer_reference_redacted": true,
+  "source": "Jira issue (blind holdout: the feature key is withheld from planner-input artifacts per sealed-holdout isolation; a customer name in the raw summary was removed; sanitized excerpt fetched read-only 2026-07-23)."
+}

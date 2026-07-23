@@ -20,6 +20,7 @@
     "eval:capability-article": "node skills/qa-plan-orchestrator/benchmarks/capability-article/run-eval.mjs",
     "eval:phase2_5-integration": "node skills/qa-plan-orchestrator/benchmarks/phase2_5-integration/run-eval.mjs",
     "eval:capability-acquisition": "node skills/qa-plan-orchestrator/benchmarks/capability-acquisition/run-eval.mjs",
+    "eval:defect-recall": "node skills/qa-plan-orchestrator/benchmarks/defect-recall/run-eval.mjs",
     "canary:capability-fetch": "node skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs",
     "check:fixtures": "node skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs",
     "learnings:stats": "node skills/fix-script-failure/bin/learnings-stats --root skills/fix-script-failure/learnings",

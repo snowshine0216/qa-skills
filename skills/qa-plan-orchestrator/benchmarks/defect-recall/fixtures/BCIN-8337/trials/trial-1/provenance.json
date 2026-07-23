@@ -1,0 +1,14 @@
+{
+  "feature_key": "BCIN-8337",
+  "trial": "trial-1",
+  "role": "pre_improvement_frozen_snapshot",
+  "note": "Operator-finalized pre-improvement plan snapshot frozen as the red-baseline trial. NOT produced by the three-trial generation config in cases.json; Task 8 replaces trials/trial-1..3 with three fresh frozen-config generations without evaluator changes.",
+  "source": {
+    "path": "skills/qa-browser-test/scripts/test/fixtures/coverage-contract-real-plans/BCIN-8337/qa_plan_final.md",
+    "sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89"
+  },
+  "sanitizer": "skills/qa-plan-orchestrator/benchmarks/defect-recall/sanitizeFixture.mjs",
+  "sanitized_sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89",
+  "redactions_applied": 0,
+  "secret_findings": 0
+}
