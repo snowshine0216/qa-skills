@@ -2,6 +2,18 @@
 
 import { join } from 'node:path'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
+import { materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
+
+// Pure: fix A1 (Task 2) — the set of planned scenarios the final report's
+// Total/Pass/Fail/Blocked counts derive from. For a v1 run (no frozen manifest) this is
+// exactly `taskScenarios`, unchanged. For a v2 run, `taskScenarios` is first materialized
+// against the frozen manifest's browser execution units so a truncated or stale
+// task.json projection can never undercount the report's denominator — every manifest
+// browser unit is represented, seeded pending if it produced no result.
+export function resolvePlannedScenarios({ manifest, taskScenarios = [] }) {
+  if (!manifest) return taskScenarios
+  return materializeProjection({ manifest, scenarios: taskScenarios }).scenarios
+}
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
 // (statusAggregate.mjs) as its own report section, distinct from the plain pass/fail

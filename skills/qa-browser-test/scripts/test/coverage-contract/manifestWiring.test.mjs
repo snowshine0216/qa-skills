@@ -7,6 +7,7 @@ import {
   generateCoverageExecutionManifest,
 } from '../../lib/pipeline/runStage.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
+import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 
 // v2 fixture: one scenario declaring Applies to: (authoring + consumption) and
 // Iterates: metric-data-type = Date; String — the exact grammar Task 1/2 produce.
@@ -281,6 +282,76 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
       // Idempotent: a second v1 pass is still a clean no-op.
       await expect(generateCoverageExecutionManifest(runDir)).resolves.toBeNull()
     })
+  })
+})
+
+// Fix A1 (Task 2): the instant a NEW v2 manifest freezes and is written to disk,
+// task.scenarios must be seeded with one pending entry per browser execution unit —
+// establishing the projection's identity up front instead of leaving it to drift in
+// from whatever test_progress.md happens to parse later.
+describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fix A1, Task 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'coverage-manifest-seed-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('seeds task.scenarios with one pending entry per browser unit on a fresh freeze', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(defaultTask('R', '/plan.md', null, {})))
+
+    const manifest = await generateCoverageExecutionManifest(runDir)
+    const browserUnitIds = manifest.execution_units.filter((u) => u.kind === 'browser').map((u) => u.id)
+    expect(browserUnitIds.length).toBeGreaterThan(0)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.map((s) => s.id)).toEqual(browserUnitIds)
+    expect(task.scenarios.every((s) => s.status === 'pending')).toBe(true)
+    // title/priority sourced from the manifest's source_scenarios, never fabricated.
+    expect(task.scenarios.every((s) => s.title === 'Metric data type renders correctly')).toBe(true)
+    expect(task.scenarios.every((s) => s.priority === 'P1')).toBe(true)
+  })
+
+  it('does not write task.json at all when no task.json exists yet (never conjures one into existence)', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+    await generateCoverageExecutionManifest(runDir)
+    expect(existsSync(join(runDir, 'task.json'))).toBe(false)
+  })
+
+  it('preserves an already-materialized task.scenarios verbatim (idempotent across resumes)', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(defaultTask('R', '/plan.md', null, {})))
+
+    const first = await generateCoverageExecutionManifest(runDir)
+    const afterFirst = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+
+    // Simulate real progress: mark the first unit passed.
+    afterFirst.scenarios[0].status = 'pass'
+    afterFirst.scenarios[0].steps_pass = 4
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(afterFirst))
+
+    // Resume — unchanged inputs, so this hits the cache-hit (`existing`) branch, which
+    // must never re-seed or otherwise touch task.json.
+    const second = await generateCoverageExecutionManifest(runDir)
+    expect(second.content_hash).toBe(first.content_hash)
+    const afterSecond = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(afterSecond.scenarios[0].status).toBe('pass')
+    expect(afterSecond.scenarios[0].steps_pass).toBe(4)
+  })
+
+  it('quarantines a task.scenarios entry whose id the fresh manifest does not own, rather than silently dropping it', async () => {
+    seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
+    const baseTask = defaultTask('R', '/plan.md', null, {})
+    const ghost = { id: 'ghost-unit-from-a-prior-plan-revision', title: 'Stale', priority: 'P3', status: 'pass' }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...baseTask, scenarios: [ghost] }))
+
+    await generateCoverageExecutionManifest(runDir)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.some((s) => s.id === 'ghost-unit-from-a-prior-plan-revision')).toBe(false)
+
+    const quarantinePath = join(runDir, 'quarantined_scenarios.json')
+    expect(existsSync(quarantinePath)).toBe(true)
+    const quarantined = JSON.parse(readFileSync(quarantinePath, 'utf8'))
+    expect(quarantined).toEqual([ghost])
   })
 })
 

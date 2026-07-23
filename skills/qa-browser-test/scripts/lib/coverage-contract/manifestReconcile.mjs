@@ -81,3 +81,26 @@ export function materializeProjection({ manifest, scenarios }) {
 
   return { scenarios: materialized, quarantined }
 }
+
+// Stable error code for assertUnitInManifest's thrown error — exported so callers can
+// branch on `error.code` without string-matching the message.
+export const UNIT_NOT_IN_MANIFEST = 'UNIT_NOT_IN_MANIFEST'
+
+/**
+ * Pure: throw a typed error (`.code = UNIT_NOT_IN_MANIFEST`) when `unitId` does not name
+ * one of the manifest's browser execution units — the frozen manifest is the unit-identity
+ * authority (fix A1), so a mutating call site (e.g. workflowState.mjs's updateScenarioStatus)
+ * uses this to reject a write against an id the manifest does not recognize, rather than
+ * silently no-op'ing on an untyped `.map` miss. A non-browser (`kind !== 'browser'`) unit id
+ * is rejected too — only browser units are ever expected to carry a projection entry.
+ * No-op (returns undefined) when `unitId` is a known browser unit.
+ */
+export function assertUnitInManifest({ manifest, unitId }) {
+  const browserUnitIds = new Set(manifestBrowserUnits(manifest).map((unit) => unit.id))
+  if (browserUnitIds.has(unitId)) return
+  const error = new Error(
+    `UNIT_NOT_IN_MANIFEST: "${unitId}" is not a browser execution unit in the frozen coverage manifest`,
+  )
+  error.code = UNIT_NOT_IN_MANIFEST
+  throw error
+}

@@ -204,3 +204,210 @@ describe('runExecution — canonical (sharded) progress store (Task 17 obligatio
     expect(existsSync(join(runDir, 'test_progress'))).toBe(true)
   })
 })
+
+// ── Fix A1 (Task 2) — v2 execution-time reconcile through materializeProjection ──
+//
+// A legacy (transitional) v2 test_progress.md monolith whose markdown DROPPED one
+// browser unit's section entirely (truncation/corruption/stale-resume — the same
+// shape as the BCIN-8337 244-vs-190 regression manifestReconcile.test.mjs pins at the
+// pure-function level). Before this fix, runExecution's wholesale rebuild
+// (reconcileScenariosWithTask) silently drops the missing unit from task.scenarios —
+// it just vanishes. After the fix, a frozen coverage manifest routes the rebuild
+// through materializeProjection: the missing unit is restored (seeded pending, or —
+// if a result.json already exists for it on disk — folded from that result in the SAME
+// pass, since it is back in updatedTask.scenarios before the per-scenario consume loop
+// runs).
+const UNIT_A = 'scenario-01--Library-Report--authoring'
+const UNIT_B = 'scenario-01--Library-Report--consumption'
+
+function makeTruncationManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+    execution_units: [
+      { id: UNIT_A, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: UNIT_B, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+}
+
+// Only UNIT_A has a section — UNIT_B's is entirely absent, simulating the truncation.
+const TRUNCATED_V2_PROGRESS_MD = `# Test Progress — TRUNC-A1
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 1
+- Completed: 0
+- Failed: 0
+- Blocked: 0
+- Pending: 1
+
+## Scenarios
+
+<!-- unit: ${UNIT_A} -->
+### ${UNIT_A} — Metric formatting authoring
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the report
+2. [ ] Verify the metric
+
+**Checks:**
+(none)
+`
+
+function setupTruncatedV2Run(runDir, runId = 'TRUNC-A1') {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeTruncationManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  writeFileSync(join(runDir, 'test_progress.md'), TRUNCATED_V2_PROGRESS_MD)
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  // Both units already seeded (as Task 2's freeze-time fix would have done) —
+  // this is the "truncated task.json" the plan's Step 1(b)/(c) describe.
+  t.scenarios = [
+    { id: UNIT_A, title: 'Metric formatting', priority: 'P1', status: 'pending' },
+    { id: UNIT_B, title: 'Metric formatting', priority: 'P1', status: 'pending' },
+  ]
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+describe('runExecution — v2 manifest-driven materialization restores a unit dropped from test_progress.md (fix A1, Task 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-trunc-a1-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('restores the dropped unit as pending in task.json.scenarios instead of silently vanishing it', () => {
+    setupTruncatedV2Run(runDir)
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.map((s) => s.id).sort()).toEqual([UNIT_A, UNIT_B].sort())
+    const unitB = task.scenarios.find((s) => s.id === UNIT_B)
+    expect(unitB.status).toBe('pending')
+  })
+
+  it('folds an on-disk result.json for the dropped unit in the SAME pass (today it is invisible)', () => {
+    setupTruncatedV2Run(runDir)
+    mkdirSync(join(runDir, 'scenarios', UNIT_B), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', UNIT_B, 'result.json'), JSON.stringify({
+      scenario_id: UNIT_B, status: 'pass', steps_total: 2, steps_pass: 2,
+      observations: [], lessons: [], screenshots: [],
+    }))
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    const unitB = task.scenarios.find((s) => s.id === UNIT_B)
+    expect(unitB).toBeDefined()
+    expect(unitB.status).toBe('pass')
+    expect(unitB.steps_pass).toBe(2)
+  })
+})
+
+// Fix A1 (Task 2) — dispatch never selects an id the manifest does not own, even when
+// it carries real executable content in test_progress.md (e.g. a hallucinated planner
+// entry, or a stray unit lingering from a prior plan revision). Verifies the "mark-
+// scenario-dispatched guard" concern from the plan holds transitively: dispatch
+// eligibility (`isPendingOrError`) is keyed off `stagedTask.scenarios`, which is the
+// SAME materialized (manifest-scoped) array the fold above builds — an id absent from
+// it can never satisfy `statusById.has(id)`, so it can never be selected, without
+// needing a second, separate guard at the dispatch call site itself.
+const UNIT_GHOST = 'unit-ghost--not-in-manifest'
+
+const GHOST_V2_PROGRESS_MD = `# Test Progress — GHOST-A1
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 2
+- Completed: 0
+- Failed: 0
+- Blocked: 0
+- Pending: 2
+
+## Scenarios
+
+<!-- unit: ${UNIT_A} -->
+### ${UNIT_A} — Metric formatting authoring
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the report
+2. [ ] Verify the metric
+
+**Checks:**
+(none)
+
+<!-- unit: ${UNIT_GHOST} -->
+### ${UNIT_GHOST} — Hallucinated unit
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open something that does not exist
+
+**Checks:**
+(none)
+`
+
+describe('runExecution — an id outside the manifest browser-unit set is never dispatched (fix A1, Task 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ghost-a1-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('quarantines the ghost unit and dispatches only the real manifest unit, never the ghost', () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeTruncationManifest()))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: 'GHOST-A1', headless: true }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+    writeFileSync(join(runDir, 'test_progress.md'), GHOST_V2_PROGRESS_MD)
+
+    const t = defaultTask('GHOST-A1', '/plan.md', null, {})
+    for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+      t.stages[k].status = 'completed'
+    }
+    t.scenarios = [{ id: UNIT_A, title: 'Metric formatting', priority: 'P1', status: 'pending' }]
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('GHOST-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'GHOST-A1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
+
+    const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
+    const spawnManifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const dispatchedIds = (spawnManifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    expect(dispatchedIds).not.toContain(UNIT_GHOST)
+
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(task.scenarios.some((s) => s.id === UNIT_GHOST)).toBe(false)
+    const quarantined = JSON.parse(readFileSync(join(runDir, 'quarantined_scenarios.json'), 'utf8'))
+    expect(quarantined.some((e) => e.id === UNIT_GHOST)).toBe(true)
+  })
+})

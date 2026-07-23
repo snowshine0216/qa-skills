@@ -223,6 +223,48 @@ describe('workflowState', () => {
       // Original unchanged
       expect(withScenarios.scenarios[0].status).toBe('pending')
     })
+
+    // Fix A1 (Task 2): v1 callers omit the 5th `{ manifest }` argument entirely and must
+    // see byte-identical behavior to before this fix — including the pre-existing silent
+    // no-op on an unknown scenario id (a `.map` miss just returns the array unchanged).
+    it('v1 (no manifest arg): silently no-ops on an unknown scenario id — regression pin', () => {
+      const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+      const withScenarios = { ...task, scenarios: [{ id: 'scenario-01', status: 'pending' }] }
+      const updated = updateScenarioStatus(withScenarios, 'scenario-ghost', 'pass', { steps_pass: 1 })
+      expect(updated.scenarios).toEqual(withScenarios.scenarios)
+    })
+
+    describe('v2 — manifest-aware rejection (fix A1)', () => {
+      const MANIFEST = {
+        coverage_contract_version: 2,
+        source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+        execution_units: [
+          { id: 'unit-1', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+        ],
+      }
+
+      it('updates normally when the scenario id is a known manifest browser unit', () => {
+        const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+        const withScenarios = { ...task, scenarios: [{ id: 'unit-1', status: 'pending' }] }
+        const updated = updateScenarioStatus(withScenarios, 'unit-1', 'pass', { steps_pass: 3 }, { manifest: MANIFEST })
+        expect(updated.scenarios[0]).toEqual({ id: 'unit-1', status: 'pass', steps_pass: 3 })
+      })
+
+      it('throws a typed UNIT_NOT_IN_MANIFEST error instead of silently no-op\'ing on an unknown id', () => {
+        const task = defaultTask('X', '/p', 'http://u', 'u', { headless: true })
+        const withScenarios = { ...task, scenarios: [{ id: 'unit-1', status: 'pending' }] }
+        let caught = null
+        try {
+          updateScenarioStatus(withScenarios, 'unit-ghost', 'pass', { steps_pass: 1 }, { manifest: MANIFEST })
+        } catch (err) {
+          caught = err
+        }
+        expect(caught).not.toBeNull()
+        expect(caught.code).toBe('UNIT_NOT_IN_MANIFEST')
+        // Never partially mutates on the rejected path.
+        expect(withScenarios.scenarios[0].status).toBe('pending')
+      })
+    })
   })
 
   describe('isRunCompleted', () => {

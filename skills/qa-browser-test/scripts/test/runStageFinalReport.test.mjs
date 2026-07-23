@@ -195,6 +195,72 @@ describe('runStage — final_report — D4-a aggregator', () => {
   })
 })
 
+describe('runStage — final_report — manifest-driven denominators (fix A1, Task 2)', () => {
+  function readFinalReportPrompt(runDir) {
+    const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
+    expect(existsSync(manifestPath)).toBe(true)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+  }
+
+  const V2_MANIFEST = {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+    execution_units: [
+      { id: 'unit-A', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: 'unit-B', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+      { id: 'unit-C', source_scenario_id: 'scenario-01', surface: 'BIWeb-Dashboard', mode: 'authoring', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+
+  // task.json's projection was truncated to 2 of the manifest's 3 browser units —
+  // unit-C has NO task.json scenario entry and NO result.json (as if it silently
+  // dropped out of the projection some time before final_report ran). Before this
+  // fix, `plannedScenarios = task.scenarios || []` would total 2 and unit-C would
+  // never appear in the report at all — the exact 244-vs-190-style undercount fix A1
+  // closes. After the fix, totals must derive from the manifest's browser-unit count.
+  it('totals derive from the manifest browser-unit count, not the truncated task.scenarios length', () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fr-a1-truncated-'))
+    try {
+      setupReadyForFinalReport(runDir, 'FR-A1')
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(V2_MANIFEST))
+      const t = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      t.scenarios = [
+        { id: 'unit-A', title: 'Metric formatting', priority: 'P1', status: 'pass', steps_total: 2, steps_pass: 2 },
+        { id: 'unit-B', title: 'Metric formatting', priority: 'P1', status: 'fail', steps_total: 3, steps_pass: 1 },
+        // unit-C intentionally absent — the projection drift this fix must survive.
+      ]
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+      rmSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true, force: true })
+      rmSync(join(runDir, 'scenarios', 'scenario-02'), { recursive: true, force: true })
+      mkdirSync(join(runDir, 'scenarios', 'unit-A'), { recursive: true })
+      writeFileSync(join(runDir, 'scenarios', 'unit-A', 'result.json'),
+        JSON.stringify({ scenario_id: 'unit-A', status: 'pass', steps_total: 2, steps_pass: 2 }))
+      mkdirSync(join(runDir, 'scenarios', 'unit-B'), { recursive: true })
+      writeFileSync(join(runDir, 'scenarios', 'unit-B', 'result.json'),
+        JSON.stringify({ scenario_id: 'unit-B', status: 'fail', steps_total: 3, steps_pass: 1 }))
+
+      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+        env: { ...process.env, RUN_ID: 'FR-A1' }, encoding: 'utf8', timeout: 15000,
+      })
+      expect(r.status).toBe(0)
+      const prompt = readFinalReportPrompt(runDir)
+      // Manifest owns 3 browser units — Total must be 3, not 2.
+      expect(prompt).toMatch(/Total:\s*3/)
+      expect(prompt).toMatch(/Pass:\s*1/)
+      expect(prompt).toMatch(/Fail:\s*1/)
+      expect(prompt).toMatch(/Blocked:\s*1/)
+      // unit-C is synthesized as blocked with an explicit reason, never silently dropped.
+      expect(prompt).toContain('unit-C')
+      expect(prompt.toLowerCase()).toContain('no result.json')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('runStageFinalReport — 3A findings table', () => {
   it('includes Findings captured section in prompt when meta files have findings_captured', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-findings-'))

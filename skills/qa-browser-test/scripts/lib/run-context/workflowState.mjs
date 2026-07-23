@@ -17,6 +17,7 @@ import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendStartEvent, appendEndEvent } from '../unit-commit/eventsLogger.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
+import { assertUnitInManifest } from '../coverage-contract/manifestReconcile.mjs'
 
 export const STAGE_ORDER = [
   'init',
@@ -140,8 +141,16 @@ export function updateStageStatus(task, stage, status) {
   }
 }
 
-// Pure: return new task with scenario status updated (immutable)
-export function updateScenarioStatus(task, scenarioId, status, details = {}) {
+// Pure: return new task with scenario status updated (immutable).
+//
+// `manifest` (fix A1, Task 2) is optional and v1 callers omit it entirely — that path is
+// byte-identical to before this fix, including the pre-existing silent no-op when
+// `scenarioId` matches nothing in `task.scenarios` (a `.map` miss just returns the array
+// unchanged). A v2 caller (a frozen coverage manifest exists) passes `{ manifest }` so an
+// id outside the manifest's browser-unit set is rejected loudly instead — a typed
+// `UNIT_NOT_IN_MANIFEST` error, thrown before any mutation is attempted.
+export function updateScenarioStatus(task, scenarioId, status, details = {}, { manifest = null } = {}) {
+  if (manifest) assertUnitInManifest({ manifest, unitId: scenarioId })
   const timestamp = nowIso()
   const scenarios = task.scenarios.map((s) =>
     s.id === scenarioId ? { ...s, status, ...details } : s,

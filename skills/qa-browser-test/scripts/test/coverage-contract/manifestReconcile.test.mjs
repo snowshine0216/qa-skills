@@ -12,7 +12,7 @@ import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import { synthesizeBindings } from '../support/coverageContractPins.mjs'
-import { diagnoseProjection, materializeProjection } from '../../lib/coverage-contract/manifestReconcile.mjs'
+import { diagnoseProjection, materializeProjection, assertUnitInManifest, UNIT_NOT_IN_MANIFEST } from '../../lib/coverage-contract/manifestReconcile.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_ROOT = join(SCRIPT_DIR, '..', 'fixtures', 'coverage-contract-real-plans')
@@ -169,6 +169,45 @@ describe('materializeProjection', () => {
     materializeProjection({ manifest, scenarios })
     expect(manifest).toEqual(manifestCopy)
     expect(scenarios).toEqual(scenariosCopy)
+  })
+})
+
+describe('assertUnitInManifest — fix A1 mutating-path rejection (Task 2)', () => {
+  it('does not throw for a known browser-unit id', () => {
+    expect(() => assertUnitInManifest({ manifest: buildTestManifest(), unitId: 'unit-1' })).not.toThrow()
+  })
+
+  it('throws a typed UNIT_NOT_IN_MANIFEST error for an id absent from the manifest entirely', () => {
+    let caught = null
+    try {
+      assertUnitInManifest({ manifest: buildTestManifest(), unitId: 'unit-99' })
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).not.toBeNull()
+    expect(caught.code).toBe('UNIT_NOT_IN_MANIFEST')
+    expect(caught.message).toContain('unit-99')
+  })
+
+  it('exports the UNIT_NOT_IN_MANIFEST code as a stable constant matching the thrown error code', () => {
+    expect(UNIT_NOT_IN_MANIFEST).toBe('UNIT_NOT_IN_MANIFEST')
+  })
+
+  it('throws for a non-browser (unsupported) unit id — only browser units count as manifest identity', () => {
+    let caught = null
+    try {
+      assertUnitInManifest({ manifest: buildTestManifest(), unitId: 'unit-3' })
+    } catch (err) {
+      caught = err
+    }
+    expect(caught?.code).toBe('UNIT_NOT_IN_MANIFEST')
+  })
+
+  it('does not mutate the manifest input', () => {
+    const manifest = buildTestManifest()
+    const manifestCopy = JSON.parse(JSON.stringify(manifest))
+    try { assertUnitInManifest({ manifest, unitId: 'unit-99' }) } catch { /* expected */ }
+    expect(manifest).toEqual(manifestCopy)
   })
 })
 

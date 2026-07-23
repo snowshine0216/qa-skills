@@ -75,6 +75,8 @@ import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
+import { materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
+import { persistQuarantinedScenarios } from '../unit-commit/quarantineStore.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -779,6 +781,28 @@ export async function generateCoverageExecutionManifest(runDir) {
   if (carried.length > 0) {
     await writeJsonAtomic(join(runDir, 'carried_results.json'), carried)
   }
+
+  // Fix A1 (Task 2): the instant a NEW manifest freezes, seed task.scenarios with one
+  // pending entry per browser execution unit — establishing the projection's identity
+  // up front rather than letting it drift in later from whatever test_progress.md
+  // happens to parse. A no-op when task.json does not exist yet (never conjures one
+  // into existence); a resume (the `existing` branch above) never re-enters this path.
+  // materializeProjection is pure — this is the only place that reads/writes task.json
+  // around it. Extras (an id the fresh manifest does not own, e.g. carried over from a
+  // prior plan revision) are quarantined rather than silently dropped.
+  const taskPath = join(runDir, 'task.json')
+  const existingTask = await readJson(taskPath, null)
+  if (existingTask) {
+    const { scenarios: seededScenarios, quarantined } = materializeProjection({
+      manifest: frozen,
+      scenarios: existingTask.scenarios || [],
+    })
+    await writeJsonAtomic(taskPath, { ...existingTask, scenarios: seededScenarios, updated_at: nowIso() })
+    if (quarantined.length > 0) {
+      await persistQuarantinedScenarios(runDir, quarantined)
+    }
+  }
+
   return frozen
 }
 
@@ -951,8 +975,17 @@ async function runTestPlan(state, opts) {
   // never failed review. V1 (coverageManifest === null) falls through
   // untouched to the pre-existing monolithic builder path below.
   if (coverageManifest) {
+    // Fix A1 (Task 2): a FRESH freeze (generateCoverageExecutionManifest, just above)
+    // seeds task.scenarios directly on disk with one pending entry per browser unit —
+    // but `task` above was captured from `state` BEFORE that write, and
+    // runProgressPlanningStage calls saveState at least once before this process exits.
+    // Re-sync the in-memory scenarios array from disk so that save can never clobber the
+    // freeze-time seed back to the stale pre-freeze array. A resume (no freeze happened
+    // this call) reads back the identical array, so this is a no-op in every other case.
+    const freshTask = await readJson(join(opts.runDir, 'task.json'), null)
+    const syncedState = freshTask ? { ...state, task: { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
     const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
-    return runProgressPlanningStage(state, opts, { rewriteRequests })
+    return runProgressPlanningStage(syncedState, opts, { rewriteRequests })
   }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -1885,6 +1918,14 @@ async function runExecution(state, opts) {
   const hasStructuredScenarios = /(?:^|\n)## Scenarios\s*(?:\n|$)/.test(testProgressText || '')
   const hasResultFiles = await hasAnyScenarioResult(opts.runDir)
 
+  // Task 7 / Fix A1 (Task 2): the frozen manifest, when present, drives typed-dependency
+  // eligibility + artifact-ready emission + failure-triggered expansion below, AND (Task 2)
+  // the v2 manifest-driven materialization of the rebuilt scenarios array just below.
+  // `null` for every v1 run (no coverage_execution_manifest.json) — every v2 branch this
+  // introduces is gated behind `coverageManifest` being truthy, so v1 dispatch is
+  // byte-for-byte unchanged. Read once, up-front, so both use sites see the same value.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+
   if (!hasProgress) {
     if (task.scenarios.length === 0 && !hasResultFiles) {
       throw new Error(
@@ -1915,36 +1956,44 @@ async function runExecution(state, opts) {
     scenarios = executable.map(s => ({ ...s, testable: true }))
     const reconciled = reconcileScenariosWithTask(scenarios, task.scenarios || [])
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
-    updatedTask = {
-      ...task,
-      scenarios: reconciled.map(s => {
-        const mappedStatus = s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status
-        const existing = taskById.get(s.id)
-        const isTerminal = existing && mappedStatus !== 'pending'
-        return {
-          id: s.id,
-          title: s.title,
-          priority: s.priority,
-          status: mappedStatus,
-          steps_total: (s.steps || []).length,
-          steps_pass: isTerminal ? (existing.steps_pass ?? 0) : 0,
-          lessons_captured: isTerminal ? (existing.lessons_captured ?? 0) : 0,
-          screenshots: isTerminal ? (existing.screenshots ?? []) : [],
-        }
-      }),
+    const rebuiltScenarios = reconciled.map(s => {
+      const mappedStatus = s.status === 'pending' || s.status === 'in_progress' ? 'pending' : s.status
+      const existing = taskById.get(s.id)
+      const isTerminal = existing && mappedStatus !== 'pending'
+      return {
+        id: s.id,
+        title: s.title,
+        priority: s.priority,
+        status: mappedStatus,
+        steps_total: (s.steps || []).length,
+        steps_pass: isTerminal ? (existing.steps_pass ?? 0) : 0,
+        lessons_captured: isTerminal ? (existing.lessons_captured ?? 0) : 0,
+        screenshots: isTerminal ? (existing.screenshots ?? []) : [],
+      }
+    })
+
+    // Fix A1 (Task 2): v1 (coverageManifest === null) stays byte-identical —
+    // `updatedTask.scenarios` is exactly `rebuiltScenarios`, same as before this fix.
+    // v2 (frozen manifest present) routes rebuiltScenarios through materializeProjection
+    // so a browser unit the just-parsed markdown dropped (truncated/corrupted
+    // test_progress.md, or a stale resume — the BCIN-8337 244-vs-190 shape) is restored
+    // as a pending entry instead of silently vanishing from task.scenarios, matching the
+    // freeze-time identity contract (generateCoverageExecutionManifest, above). Extras
+    // (an id the manifest does not own) are quarantined rather than dropped in place.
+    if (coverageManifest) {
+      const materialized = materializeProjection({ manifest: coverageManifest, scenarios: rebuiltScenarios })
+      if (materialized.quarantined.length > 0) {
+        await persistQuarantinedScenarios(opts.runDir, materialized.quarantined)
+      }
+      updatedTask = { ...task, scenarios: materialized.scenarios }
+    } else {
+      updatedTask = { ...task, scenarios: rebuiltScenarios }
     }
   } else {
     scenarios = (task.scenarios || []).map(s => ({ ...s, testable: true, steps: s.steps || [] }))
   }
 
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
-
-  // Task 7 (coverage-contract v2): the frozen manifest, when present, drives typed-
-  // dependency eligibility + artifact-ready emission + failure-triggered expansion below.
-  // `null` for every v1 run (no coverage_execution_manifest.json) — every v2 branch this
-  // introduces is gated behind `coverageManifest` being truthy, so v1 dispatch is
-  // byte-for-byte unchanged.
-  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
 
   // Consume any completed scenario results (from prior subagent runs).
   // The progress reconciler above has already projected every on-disk result into
@@ -1993,6 +2042,12 @@ async function runExecution(state, opts) {
       )
     }
 
+    // Fix A1 (Task 2): a v2 run passes the frozen manifest through so an id outside its
+    // browser-unit set is rejected loudly (UNIT_NOT_IN_MANIFEST) rather than silently
+    // no-op'ing — a defensive backstop, since `scenario` here is always drawn from
+    // `updatedTask.scenarios`, which materializeProjection (above) already confines to
+    // known manifest units for v2. v1 (coverageManifest === null) passes no manifest and
+    // is byte-identical to before this fix.
     updatedTask = updateScenarioStatus(updatedTask, scenario.id, resolvedStatus, {
       steps_pass: result.steps_pass || 0,
       lessons_captured: (result.lessons || []).length,
@@ -2001,7 +2056,7 @@ async function runExecution(state, opts) {
       screenshots: result.screenshots || [],
       observations: result.observations || [],
       ...(statusReason && !degraded ? { status_reason: statusReason } : {}),
-    })
+    }, coverageManifest ? { manifest: coverageManifest } : {})
 
     await appendScenarioEndEvent(opts.runDir, {
       stage: 'execution',
@@ -2425,7 +2480,7 @@ async function runFinalReport(state, opts) {
   }
 
   // Build prompt + manifest
-  const { buildFinalReportPrompt, buildFinalReportManifest } = await import('../run-reporting/finalReportBuilder.mjs')
+  const { buildFinalReportPrompt, buildFinalReportManifest, resolvePlannedScenarios } = await import('../run-reporting/finalReportBuilder.mjs')
   const scenarioResults = []
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
@@ -2440,8 +2495,16 @@ async function runFinalReport(state, opts) {
   // dependent stranded by a failed dependency) would otherwise vanish from Total entirely,
   // making a partially-broken run look clean. Synthesize a blocked entry for each planned
   // scenario that produced no result, with an explicit reason surfaced in the report.
+  //
+  // Fix A1 (Task 2): for a v2 run, `plannedScenarios` is resolved against the frozen
+  // manifest (resolvePlannedScenarios) rather than read verbatim off task.scenarios — a
+  // truncated/stale task.json projection must never undercount the report's denominator.
+  // v1 (no manifest on disk) is byte-identical: resolvePlannedScenarios(null, ...) returns
+  // task.scenarios unchanged. Read once, up-front, so both this and the coverage-status
+  // wiring below (Task 10, Gap B) share the same value.
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   const resultIds = new Set(scenarioResults.map(r => r.scenario_id))
-  const plannedScenarios = task.scenarios || []
+  const plannedScenarios = resolvePlannedScenarios({ manifest: coverageManifest, taskScenarios: task.scenarios || [] })
   const missingResultScenarios = plannedScenarios
     .filter(s => !resultIds.has(s.id))
     .map(s => ({
@@ -2472,7 +2535,6 @@ async function runFinalReport(state, opts) {
   // re-reading every result.json a second time. Stays null/[] for a v1 run (no
   // coverage_execution_manifest.json) so buildFinalReportPrompt's v1 rendering is
   // byte-identical to before this wiring.
-  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   let coverageStatus = null
   let checkResults = []
   if (coverageManifest) {

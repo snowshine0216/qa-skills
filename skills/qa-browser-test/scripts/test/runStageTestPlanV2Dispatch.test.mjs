@@ -162,4 +162,33 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  // Fix A1 (Task 2), step 1(a): the freeze-time seed (generateCoverageExecutionManifest)
+  // writes task.scenarios directly to disk mid-call — but runTestPlan captured `task`
+  // from the in-memory `state` BEFORE that write, and hands that stale reference down to
+  // runProgressPlanningStage, which calls saveState at least once before this process
+  // exits (either the base-wave dispatch path, spawn-signal, or the all-shards-promoted
+  // completion path). A naive implementation would silently clobber the freeze-time seed
+  // back to task.scenarios=[] the moment that saveState call fires. This proves the seed
+  // survives the SAME process invocation that produced it, not just an isolated call to
+  // generateCoverageExecutionManifest in unit-test isolation.
+  it('a fresh v2 freeze seeds task.scenarios with all browser units pending, and that seed survives the stage\'s own saveState (never clobbered back to empty)', () => {
+    const runDir = seedV2RunDir('CC-V2-DISPATCH-SEED-SURVIVES')
+    try {
+      const result = runTestPlanStage(runDir)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
+
+      const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const browserUnitIds = manifest.execution_units.filter((u) => u.kind === 'browser').map((u) => u.id)
+      expect(browserUnitIds.length).toBeGreaterThan(0)
+
+      const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(task.scenarios.map((s) => s.id).sort()).toEqual([...browserUnitIds].sort())
+      expect(task.scenarios.every((s) => s.status === 'pending')).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

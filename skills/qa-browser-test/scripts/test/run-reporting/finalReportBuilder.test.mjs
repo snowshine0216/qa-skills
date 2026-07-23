@@ -1,10 +1,45 @@
 import { describe, it, expect } from 'vitest'
-import { buildFinalReportPrompt, buildFinalReportManifest } from '../../lib/run-reporting/finalReportBuilder.mjs'
+import { buildFinalReportPrompt, buildFinalReportManifest, resolvePlannedScenarios } from '../../lib/run-reporting/finalReportBuilder.mjs'
 
 const sampleResults = [
   { scenario_id: 'scenario-01', status: 'pass', steps_total: 3, steps_pass: 3, observations: ['o1'], lessons: [{ summary: 'lesson1' }] },
   { scenario_id: 'scenario-02', status: 'fail', steps_total: 4, steps_pass: 2, observations: ['fail-obs'], lessons: [] },
 ]
+
+// Fix A1 (Task 2): the final report's Total/Pass/Fail/Blocked denominator must count
+// manifest browser units for a v2 run, not raw task.scenarios.length — a truncated or
+// stale projection must never make the report's totals undercount.
+describe('resolvePlannedScenarios', () => {
+  it('returns taskScenarios verbatim when manifest is null (v1 — byte-identical)', () => {
+    const taskScenarios = [{ id: 'scenario-01', status: 'pass' }]
+    expect(resolvePlannedScenarios({ manifest: null, taskScenarios })).toBe(taskScenarios)
+  })
+
+  const MANIFEST = {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+    execution_units: [
+      { id: 'unit-A', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: 'unit-B', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+  }
+
+  it('materializes a truncated taskScenarios array against the manifest for a v2 run — missing units seeded pending', () => {
+    const taskScenarios = [{ id: 'unit-A', status: 'pass' }]
+    const result = resolvePlannedScenarios({ manifest: MANIFEST, taskScenarios })
+    expect(result.map((s) => s.id)).toEqual(['unit-A', 'unit-B'])
+    expect(result.find((s) => s.id === 'unit-B').status).toBe('pending')
+  })
+
+  it('returns taskScenarios unchanged when it already exactly matches the manifest browser units', () => {
+    const taskScenarios = [
+      { id: 'unit-A', status: 'pass' },
+      { id: 'unit-B', status: 'fail' },
+    ]
+    const result = resolvePlannedScenarios({ manifest: MANIFEST, taskScenarios })
+    expect(result).toEqual(taskScenarios)
+  })
+})
 
 describe('buildFinalReportPrompt', () => {
   it('embeds run metadata, status counts, per-scenario breakdown, and the output_file path', () => {

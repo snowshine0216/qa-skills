@@ -15,6 +15,7 @@ import { aggregateStatus } from '../coverage-contract/statusAggregate.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { diagnoseProjection, materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -64,6 +65,36 @@ export function formatScenarioTable(task, metas) {
 export function buildSetupStepsCounts(v2Scenarios) {
   const steps = (v2Scenarios || []).flatMap((s) => s.setup_steps || [])
   return { total: steps.length, done: steps.filter((s) => s.done).length }
+}
+
+// Pure: fix A1 (Task 2) — manifest-aware scenario denominators. For a v1 run (`manifest`
+// null) this is exactly `taskScenarios`'s raw counts, byte-identical to before this fix.
+// For a v2 run, `taskScenarios` is materialized against the manifest's browser execution
+// units first — one entry per unit, missing ones seeded pending — so a truncated or
+// stale projection can never undercount Total. `missing`/`extra` surface the raw drift
+// (before materialization) as a diagnostic, never silently absorbed.
+export function buildScenarioTotals({ manifest, taskScenarios = [] } = {}) {
+  const countBy = (scenarios, status) => scenarios.filter((s) => s.status === status).length
+  if (!manifest) {
+    return {
+      total: taskScenarios.length,
+      pass: countBy(taskScenarios, 'pass'),
+      fail: countBy(taskScenarios, 'fail'),
+      degraded: countBy(taskScenarios, 'degraded'),
+      missing: [],
+      extra: [],
+    }
+  }
+  const { missing, extra } = diagnoseProjection({ manifest, scenarios: taskScenarios })
+  const { scenarios: materialized } = materializeProjection({ manifest, scenarios: taskScenarios })
+  return {
+    total: materialized.length,
+    pass: countBy(materialized, 'pass'),
+    fail: countBy(materialized, 'fail'),
+    degraded: countBy(materialized, 'degraded'),
+    missing,
+    extra,
+  }
 }
 
 // Pure: the Task 8 three-level coverage summary — strict status precedence (statusAggregate.mjs)
@@ -291,17 +322,28 @@ async function main() {
     return
   }
 
-  const totalScenarios = task.scenarios?.length ?? 0
-  const passCount = task.scenarios?.filter((s) => s.status === 'pass').length ?? 0
-  const failCount = task.scenarios?.filter((s) => s.status === 'fail').length ?? 0
-  const degradedCount = task.scenarios?.filter((s) => s.status === 'degraded').length ?? 0
+  // Fix A1 (Task 2): manifest-aware denominators — when a frozen coverage manifest is
+  // on disk, totals derive from the materialized projection (one entry per browser
+  // unit), never raw task.scenarios.length, so a truncated/stale projection can never
+  // undercount. Read directly (not via loadCoverageSummary, which returns the derived
+  // aggregate, not the raw manifest) — a missing or unparseable manifest degrades to
+  // null here exactly like every other optional sidecar this module reads.
+  const coverageManifestPath = join(runDir, 'coverage_execution_manifest.json')
+  const coverageManifestForTotals = existsSync(coverageManifestPath) ? readJsonSync(coverageManifestPath) : null
+  const totals = buildScenarioTotals({ manifest: coverageManifestForTotals, taskScenarios: task.scenarios ?? [] })
 
   console.log(`\nRun: ${task.run_id}`)
   console.log(`Status: ${task.status}`)
-  console.log(`Scenarios: ${totalScenarios} total  ${passCount} pass  ${failCount} fail  ${degradedCount} degraded\n`)
+  console.log(`Scenarios: ${totals.total} total  ${totals.pass} pass  ${totals.fail} fail  ${totals.degraded} degraded\n`)
+  if (totals.missing.length > 0 || totals.extra.length > 0) {
+    console.log(
+      `  ⚠ projection drift — missing: ${totals.missing.length ? totals.missing.join(', ') : '(none)'}` +
+      `  extra: ${totals.extra.length ? totals.extra.join(', ') : '(none)'}\n`
+    )
+  }
   console.log('Stages:')
   console.log(formatStageTable(task))
-  if (totalScenarios > 0) {
+  if (totals.total > 0) {
     console.log('\nScenarios:')
     console.log(formatScenarioTable(task, metas))
   }

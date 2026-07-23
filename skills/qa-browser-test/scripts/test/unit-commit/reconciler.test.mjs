@@ -6,6 +6,7 @@ import { writeJson, readJson } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendObjectStartEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 import { reconcileFromDisk } from '../../lib/unit-commit/reconciler.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { quarantinedScenariosPath } from '../../lib/unit-commit/quarantineStore.mjs'
 
 function readJsonRaw(path) {
   return readFileSync(path, 'utf8')
@@ -316,6 +317,96 @@ describe('reconcileFromDisk', () => {
 
     expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
     expect(existsSync(join(runDir, 'objects_to_create'))).toBe(false)
+  })
+})
+
+// ── Fix A1 (Task 2) — manifest-driven materialization in the scenario fold ──
+//
+// Today's fold (`(task.scenarios || []).map(...)`) only ever iterates task.scenarios —
+// a result.json for a manifest browser unit that is ABSENT from task.scenarios (a
+// truncated/stale projection) is invisible: the `.map` never visits it, so its result is
+// silently never folded. When a frozen coverage manifest exists, the fold must first
+// materialize task.scenarios against the manifest's browser units (restoring the missing
+// one as pending) so its result.json gets a chance to fold in the SAME pass. A result.json
+// whose id the manifest does not own at all is skipped (not folded, not a crash — reconcile
+// is a recovery path) and recorded in quarantined_scenarios.json instead.
+const V2_MANIFEST = {
+  coverage_contract_version: 2,
+  source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+  execution_units: [
+    { id: 'unit-A', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    { id: 'unit-B', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+  ],
+  checks: [],
+  dependencies: [],
+}
+
+async function seedV2Run(runDir, { taskScenarios }) {
+  await writeJson(join(runDir, 'coverage_execution_manifest.json'), V2_MANIFEST)
+  await writeJson(join(runDir, 'task.json'), {
+    run_id: 'R2',
+    status: 'in_progress',
+    stages: { execution: { status: 'in_progress' } },
+    scenarios: taskScenarios,
+  })
+  await writeJson(join(runDir, 'run.json'), { run_id: 'R2', started_at: '2026-07-01T00:00:00.000Z' })
+}
+
+describe('reconcileFromDisk — fix A1 (Task 2): manifest-driven materialization', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rec-a1-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('restores a manifest browser unit missing from task.scenarios as pending (materializes before folding)', async () => {
+    await seedV2Run(runDir, { taskScenarios: [{ id: 'unit-A', status: 'pending' }] })
+    await reconcileFromDisk(runDir)
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.scenarios.map((s) => s.id).sort()).toEqual(['unit-A', 'unit-B'])
+    expect(task.scenarios.find((s) => s.id === 'unit-B').status).toBe('pending')
+  })
+
+  it('folds an on-disk result.json for a manifest unit missing from task.scenarios (today invisible)', async () => {
+    await seedV2Run(runDir, { taskScenarios: [{ id: 'unit-A', status: 'pending' }] })
+    mkdirSync(join(runDir, 'scenarios', 'unit-B'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios', 'unit-B', 'result.json'), {
+      scenario_id: 'unit-B', status: 'pass', steps_pass: 3, steps_total: 3,
+    })
+
+    await reconcileFromDisk(runDir)
+
+    const task = await readJson(join(runDir, 'task.json'))
+    const unitB = task.scenarios.find((s) => s.id === 'unit-B')
+    expect(unitB).toBeDefined()
+    expect(unitB.status).toBe('pass')
+    expect(unitB.steps_pass).toBe(3)
+  })
+
+  it('skips (never folds, never crashes) a result.json whose id the manifest does not own, and records it in the quarantine file', async () => {
+    await seedV2Run(runDir, { taskScenarios: [{ id: 'unit-A', status: 'pending' }, { id: 'unit-B', status: 'pending' }] })
+    mkdirSync(join(runDir, 'scenarios', 'ghost-unit'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios', 'ghost-unit', 'result.json'), {
+      scenario_id: 'ghost-unit', status: 'pass', steps_pass: 1, steps_total: 1,
+    })
+
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.scenarios.some((s) => s.id === 'ghost-unit')).toBe(false)
+
+    const quarantined = await readJson(quarantinedScenariosPath(runDir), [])
+    expect(quarantined.some((e) => e.id === 'ghost-unit')).toBe(true)
+  })
+
+  it('v1 (no coverage manifest) is unaffected — the fold stays exactly task.scenarios-scoped', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
+    await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
+      scenario_id: 'scenario-01', status: 'pass', steps_pass: 4, steps_total: 4,
+    })
+    await reconcileFromDisk(runDir)
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.scenarios.map((s) => s.id)).toEqual(['scenario-01', 'scenario-02'])
+    expect(existsSync(quarantinedScenariosPath(runDir))).toBe(false)
   })
 })
 
