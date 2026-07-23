@@ -11,6 +11,7 @@
 // here is a pure function of its arguments — no I/O, no scheduler.mjs internals touched.
 import { isUnitEligible } from './scheduler.mjs'
 import { filterByIds } from '../scenario-execution/scenarioRunner.mjs'
+import { findUnmetObjectRequirement } from './objectRequirements.mjs'
 
 function statusOf(statusById, id) {
   if (statusById instanceof Map) return statusById.get(id)
@@ -41,6 +42,15 @@ function filteredOutReason(filters) {
 
 function retryExhaustedReason(attempts, cap) {
   return { code: 'RETRY_EXHAUSTED', detail: { attempts, cap } }
+}
+
+// Task 5 (checklist 2, fix A4): `detail` is whatever findUnmetObjectRequirement (
+// objectRequirements.mjs) already produced for the first unmet requirement — object,
+// optional component_id/capability, the named component's status, and the object's own
+// derived status. Composed the same way every other reason-builder here just wraps its
+// caller-supplied detail, not recomputed.
+function objectComponentNotReadyReason(detail) {
+  return { code: 'OBJECT_COMPONENT_NOT_READY', detail }
 }
 
 // Review finding #1 on Task 4: SETUP_BLOCKED used to name only the unit id, discarding
@@ -88,10 +98,15 @@ function dependencyUnmetReason(dep, statusById) {
 
 // Pure: the ONE eligibility gate serial, parallel, and matrix selection all share.
 // Evaluated in a fixed precedence — TERMINAL_STATE > FILTERED_OUT > RETRY_EXHAUSTED >
-// SETUP_BLOCKED > DEPENDENCY_UNMET — because a unit that has already reached a terminal
-// status is not "blocked" at all (a done unit wins over every other simultaneously-true
-// gate), and a scope filter should exclude a candidate before spending an attempt-budget
-// or dependency check on it.
+// OBJECT_COMPONENT_NOT_READY > SETUP_BLOCKED > DEPENDENCY_UNMET — because a unit that has
+// already reached a terminal status is not "blocked" at all (a done unit wins over every
+// other simultaneously-true gate), and a scope filter should exclude a candidate before
+// spending an attempt-budget or dependency check on it. The object-component gate (Task 5,
+// checklist 2, fix A4) sits ABOVE SETUP_BLOCKED/DEPENDENCY_UNMET: it gates on external
+// object-provisioning state, not on this unit's own setup/dependency graph, so it is
+// resolved before either — an object-requirement-unmet unit is reported as such even when
+// it ALSO happens to be setup-blocked or dependency-unmet, since the object gate is the
+// more upstream reason dispatch would refuse it right now.
 //
 // `dependencyView` is the SAME per-unit shape scheduler.mjs's `isUnitEligible` already
 // expects (`{ id, dependencies: [{from, to, type, ...}] }`) — callers project whichever
@@ -102,8 +117,14 @@ function dependencyUnmetReason(dep, statusById) {
 // is falsy when the unit is not setup-blocked, or the `{ check_id, status }` of the
 // blocking journal entry (findBlockingSetupCheck, above) when it is — SETUP_BLOCKED's
 // detail names that check, not just the unit id (review finding #1 on Task 4).
+// `requiresObjectComponents` (already source-resolved by the caller — objectRequirements.
+// mjs's resolveRequirements) and `objectEntries` (an id/name -> manifest-entry lookup,
+// objectRequirements.mjs's buildObjectEntryLookup) are both optional; either absent (or
+// `requiresObjectComponents` empty) leaves the gate completely inert — the regression pin
+// for every run that never declares a requirement.
 export function evaluateUnitEligibility({
   scenario, dependencyView, statusById, events, setupBlocked, filters, maxSpawnAttempts, attemptCount,
+  requiresObjectComponents, objectEntries,
 }) {
   const status = statusOf(statusById, scenario.id)
   if (!isPendingOrError(status)) {
@@ -117,6 +138,11 @@ export function evaluateUnitEligibility({
   const attempts = attemptCount ?? 0
   if (Number.isFinite(maxSpawnAttempts) && attempts >= maxSpawnAttempts) {
     return { eligible: false, reason: retryExhaustedReason(attempts, maxSpawnAttempts) }
+  }
+
+  const unmetRequirement = findUnmetObjectRequirement(requiresObjectComponents, objectEntries)
+  if (unmetRequirement) {
+    return { eligible: false, reason: objectComponentNotReadyReason(unmetRequirement) }
   }
 
   if (setupBlocked) {

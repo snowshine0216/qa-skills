@@ -6,6 +6,8 @@
 import { describe, it, expect } from 'vitest'
 import { evaluateUnitEligibility, selectEligibleUnits, findBlockingSetupCheck } from '../../lib/coverage-contract/eligibility.mjs'
 import { computeScratchFingerprint } from '../../lib/coverage-contract/scratchLifecycle.mjs'
+import { buildObjectEntryLookup } from '../../lib/coverage-contract/objectRequirements.mjs'
+import { adaptLegacyEntry } from '../../lib/object-provisioning/legacyObjectAdapter.mjs'
 
 // A realistic `setupBlocked` value as computeSetupBlockedUnits (runStage.mjs) now derives
 // it from a unit's check journal — the failing/blocked setup entry itself, not just a
@@ -168,11 +170,126 @@ describe('evaluateUnitEligibility — one gate per reason code', () => {
   })
 })
 
-describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT > RETRY_EXHAUSTED > SETUP_BLOCKED > DEPENDENCY_UNMET', () => {
+// Task 5 (checklist 2, fix A4) — component-scoped object requirements. evaluateUnitEligibility
+// gains an OBJECT_COMPONENT_NOT_READY gate: `requiresObjectComponents` + `objectEntries` are
+// caller-resolved (objectRequirements.mjs's resolveRequirements/buildObjectEntryLookup — see
+// objectRequirements.test.mjs for direct coverage of that sourcing/lookup logic); this describe
+// block covers the WIRING into evaluateUnitEligibility itself and its precedence slot.
+function readyComponent(componentId, verifiedField) {
+  return {
+    component_id: componentId, verified_field: verifiedField, observed_value: 1,
+    verified_at: '2026-07-01T00:00:00Z', status: 'ready', evidence_ref: `objects/obj-A/${componentId}.png`,
+  }
+}
+
+function failedComponent(componentId, verifiedField) {
+  return {
+    component_id: componentId, verified_field: verifiedField,
+    verified_at: '2026-07-01T00:00:00Z', status: 'failed', evidence_ref: `objects/obj-A/${componentId}.png`,
+  }
+}
+
+// A PARTIAL object: 'toolbar' verified ready, 'grid' verified failed — binding requirement 3's
+// contract sentence ("a PARTIAL object with the NAMED component ready UNBLOCKS consumers of
+// that component ... while failed siblings keep other consumers blocked").
+function partialObjectLookup() {
+  return buildObjectEntryLookup({
+    strategy_objects: [{
+      name: 'obj-A',
+      status: 'partial',
+      components: [readyComponent('toolbar', 'toolbar_rendered'), failedComponent('grid', 'row_count')],
+    }],
+    standalone_files: [],
+  })
+}
+
+describe('evaluateUnitEligibility — OBJECT_COMPONENT_NOT_READY gate (Task 5, fix A4)', () => {
+  it('a PARTIAL object whose consumer names the READY component is eligible (the contract sentence)', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', component_id: 'toolbar' }],
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({ eligible: true })
+  })
+
+  it('a PARTIAL object whose consumer names the FAILED sibling component is blocked with the exact detail', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', component_id: 'grid' }],
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({
+      eligible: false,
+      reason: {
+        code: 'OBJECT_COMPONENT_NOT_READY',
+        detail: { object: 'obj-A', component_id: 'grid', component_status: 'failed', object_status: 'partial' },
+      },
+    })
+  })
+
+  it('an object-LEVEL requirement (no component_id) against a partial object is blocked', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A' }],
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({
+      eligible: false,
+      reason: {
+        code: 'OBJECT_COMPONENT_NOT_READY',
+        detail: { object: 'obj-A', component_status: null, object_status: 'partial' },
+      },
+    })
+  })
+
+  it('a capability requirement matching the READY component\'s verified_field is eligible', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', capability: 'toolbar_rendered' }],
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({ eligible: true })
+  })
+
+  it('a capability requirement whose only matching component is FAILED (not ready) is blocked', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', capability: 'row_count' }],
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({
+      eligible: false,
+      reason: {
+        code: 'OBJECT_COMPONENT_NOT_READY',
+        detail: { object: 'obj-A', capability: 'row_count', component_status: null, object_status: 'partial' },
+      },
+    })
+  })
+
+  it('a legacy entry adapted via adaptLegacyEntry never satisfies the gate, regardless of its cached status', () => {
+    const legacyView = adaptLegacyEntry({ name: 'obj-B', status: 'created', created: true })
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-B', component_id: 'obj-B' }],
+      objectEntries: new Map([['obj-B', legacyView]]),
+    })
+    expect(evaluateUnitEligibility(args).eligible).toBe(false)
+    expect(evaluateUnitEligibility(args).reason.code).toBe('OBJECT_COMPONENT_NOT_READY')
+  })
+
+  it('no declaration at all (requiresObjectComponents/objectEntries both absent) never gates — the regression pin', () => {
+    expect(evaluateUnitEligibility(baseArgs()).eligible).toBe(true)
+    const args = baseArgs({ requiresObjectComponents: undefined, objectEntries: undefined })
+    expect(evaluateUnitEligibility(args)).toEqual({ eligible: true })
+  })
+
+  it('an empty requiresObjectComponents array never gates even when objectEntries is populated', () => {
+    const args = baseArgs({ requiresObjectComponents: [], objectEntries: partialObjectLookup() })
+    expect(evaluateUnitEligibility(args)).toEqual({ eligible: true })
+  })
+})
+
+describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT > RETRY_EXHAUSTED > OBJECT_COMPONENT_NOT_READY > SETUP_BLOCKED > DEPENDENCY_UNMET', () => {
   const unmetDependencyView = {
     id: 'unit-a',
     dependencies: [{ from: 'unit-producer', to: 'unit-a', type: 'requires_pass' }],
   }
+  const unmetObjectRequirement = [{ object: 'obj-A', component_id: 'grid' }]
 
   it('terminal state wins over every other simultaneously-failing gate', () => {
     const args = baseArgs({
@@ -182,29 +299,45 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
       maxSpawnAttempts: 3,
       setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
+      requiresObjectComponents: unmetObjectRequirement,
+      objectEntries: partialObjectLookup(),
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('TERMINAL_STATE')
   })
 
-  it('filtered-out wins over retry-exhausted, setup-blocked, and dependency-unmet', () => {
+  it('filtered-out wins over retry-exhausted, object-component-not-ready, setup-blocked, and dependency-unmet', () => {
     const args = baseArgs({
       filters: 'unit-b',
       attemptCount: 5,
       maxSpawnAttempts: 3,
       setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
+      requiresObjectComponents: unmetObjectRequirement,
+      objectEntries: partialObjectLookup(),
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('FILTERED_OUT')
   })
 
-  it('retry-exhausted wins over setup-blocked and dependency-unmet', () => {
+  it('retry-exhausted wins over object-component-not-ready, setup-blocked, and dependency-unmet', () => {
     const args = baseArgs({
       attemptCount: 5,
       maxSpawnAttempts: 3,
       setupBlocked: SETUP_BLOCKED_STUB,
       dependencyView: unmetDependencyView,
+      requiresObjectComponents: unmetObjectRequirement,
+      objectEntries: partialObjectLookup(),
     })
     expect(evaluateUnitEligibility(args).reason.code).toBe('RETRY_EXHAUSTED')
+  })
+
+  it('object-component-not-ready wins over setup-blocked and dependency-unmet (an object gate is upstream of unit deps)', () => {
+    const args = baseArgs({
+      setupBlocked: SETUP_BLOCKED_STUB,
+      dependencyView: unmetDependencyView,
+      requiresObjectComponents: unmetObjectRequirement,
+      objectEntries: partialObjectLookup(),
+    })
+    expect(evaluateUnitEligibility(args).reason.code).toBe('OBJECT_COMPONENT_NOT_READY')
   })
 
   it('setup-blocked wins over dependency-unmet', () => {

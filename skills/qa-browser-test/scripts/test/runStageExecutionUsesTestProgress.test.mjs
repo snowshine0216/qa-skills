@@ -490,3 +490,80 @@ describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds 
     expect(unitB.status).toBe('skipped')
   })
 })
+
+// ── Task 5 (checklist 2, fix A4) — progress-header `ready:` flag reads DERIVED status ──
+//
+// The init-progress-file block (runExecution, when test_progress.md does not exist yet)
+// used to compute `ready: entry.status === 'created' || !!entry.created` — trusting the
+// cached, advisory legacy fields even when an entry ALSO carries authoritative
+// `components[]` that disagree. isObjectEntryReady now derives from `components[]`
+// (componentReadiness.mjs's deriveStatusFromComponents) whenever a non-empty array is
+// present, ignoring the stale `status`/`created` claim entirely; a legacy entry with no
+// components array at all still falls back to the old advisory check unchanged.
+function componentRecord(componentId, status, overrides = {}) {
+  return {
+    component_id: componentId, verified_field: componentId, observed_value: 1,
+    verified_at: '2026-07-01T00:00:00Z', status,
+    ...(status !== 'unverified' ? { evidence_ref: `objects/${componentId}.png` } : {}),
+    ...overrides,
+  }
+}
+
+function setupObjectReadyRunDir(runDir, runId) {
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'decoy')
+  writeFileSync(join(runDir, 'context', 'environment.json'),
+    JSON.stringify({ url: 'https://example.com', user: 'test', project: runId, headless: true }))
+  // NOTE: no test_progress.md written — this is the LEGACY_RESUME_NO_TEST_PROGRESS path
+  // (task.scenarios already non-empty, so runExecution continues instead of hard-failing),
+  // which is exactly the path whose init-progress-file block builds `ready:` off
+  // objects_to_create.json below.
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+    standalone_files: [],
+    strategy_objects: [
+      // Stale legacy fields say "not created" — but every component is verified ready,
+      // so the DERIVED status is 'created' and must win: ready: true.
+      {
+        name: 'obj-derived-ready', status: 'pending', created: false,
+        components: [componentRecord('grid', 'ready'), componentRecord('toolbar', 'ready')],
+      },
+      // Stale legacy fields say "created: true" / status 'created' — but one component
+      // never verified, so the DERIVED status is only 'partial': ready: false, the legacy
+      // claim must NOT win.
+      {
+        name: 'obj-derived-not-ready', status: 'created', created: true,
+        components: [componentRecord('grid', 'ready'), componentRecord('toolbar', 'failed')],
+      },
+    ],
+  }))
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  t.scenarios = [{ id: 'scenario-01', title: 'Solo', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0 }]
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+describe('runExecution — progress-header `ready:` flag derivation (Task 5, fix A4)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ready-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('the freshly-initialized test_progress.md reports Created/Pending off DERIVED component status, not the stale legacy fields', () => {
+    setupObjectReadyRunDir(runDir, 'READY-DERIVE-1')
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'READY-DERIVE-1' }, encoding: 'utf8', timeout: 15000,
+    })
+    expect(r.status).toBe(0)
+
+    const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+    // All-ready components -> derived 'created' -> "Created", even though legacy status/
+    // created both claimed otherwise.
+    expect(md).toMatch(/\|\s*obj-derived-ready\s*\|[^|]*\|\s*Created\s*\|/)
+    // One failed component -> derived 'partial' -> "Pending", even though legacy status
+    // claimed 'created' / created: true.
+    expect(md).toMatch(/\|\s*obj-derived-not-ready\s*\|[^|]*\|\s*Pending\s*\|/)
+  })
+})

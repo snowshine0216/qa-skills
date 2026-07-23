@@ -251,6 +251,131 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(stillBlocked.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
     })
   })
+
+  // Task 5 (checklist 2, fix A4): a v1 (LEGACY_RESUME) run with a scenario-level
+  // `requires_object_components` declaration (the scenario's own parsed field — no frozen
+  // manifest execution_units here, so resolveRequirements falls through to it) against a
+  // PARTIAL object in objects_to_create.json. Mirrors the DEPENDENCY_UNMET resume tests
+  // above: round 1 blocks with the structured reason, then a component-scoped retry (C2.6)
+  // flips the named component to 'ready' out of band and round 2 must reopen and dispatch.
+  describe('OBJECT_COMPONENT_NOT_READY', () => {
+    function readyComponent(componentId, verifiedField) {
+      return {
+        component_id: componentId, verified_field: verifiedField, observed_value: 10000,
+        verified_at: '2026-07-01T00:00:00Z', status: 'ready', evidence_ref: `objects/obj-A/${componentId}.png`,
+      }
+    }
+    function failedComponent(componentId, verifiedField) {
+      return {
+        component_id: componentId, verified_field: verifiedField,
+        verified_at: '2026-07-01T00:00:00Z', status: 'failed', evidence_ref: `objects/obj-A/${componentId}.png`,
+      }
+    }
+    function writeObjectsManifest(dir, gridComponent) {
+      writeFileSync(join(dir, 'objects_to_create.json'), JSON.stringify({
+        standalone_files: [],
+        strategy_objects: [{
+          name: 'obj-A',
+          status: 'partial',
+          components: [readyComponent('toolbar', 'toolbar_rendered'), gridComponent],
+        }],
+      }))
+    }
+
+    function setupObjectGateRunDir(dir, runId) {
+      mkdirSync(join(dir, 'context'), { recursive: true })
+      writeFileSync(join(dir, 'context', 'qa_plan_input.md'), 'decoy')
+      writeFileSync(join(dir, 'context', 'environment.json'), JSON.stringify({
+        url: 'https://example.com', user: 'test', project: runId, headless: true,
+      }))
+      writeObjectsManifest(dir, failedComponent('grid', 'row_count'))
+
+      const base = defaultTask(runId)
+      const task = {
+        ...base,
+        status: 'in_progress',
+        stages: {
+          ...base.stages,
+          init: { status: 'completed', started_at: null, completed_at: null },
+          test_plan: { status: 'completed', started_at: null, completed_at: null },
+          review: { status: 'completed', started_at: null, completed_at: null },
+          execution: { status: 'in_progress', started_at: null, completed_at: null },
+        },
+        scenarios: [{
+          id: 'scenario-01', title: 'Consumer', priority: 'P1', status: 'pending',
+          steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [],
+          requires_object_components: [{ object: 'obj-A', component_id: 'grid' }],
+        }],
+      }
+      writeFileSync(join(dir, 'task.json'), JSON.stringify(task))
+      writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run' }))
+    }
+
+    it('persists a structured status_reason naming the object/component/statuses, and still emits the stage-completion event', () => {
+      setupObjectGateRunDir(runDir, 'OBJ-GATE-1')
+      const r = runExecutionStage(runDir)
+      expect(r.status).toBe(0)
+      expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+      const task = readTask(runDir)
+      const consumer = task.scenarios.find((s) => s.id === 'scenario-01')
+      expect(consumer.status).toBe('blocked')
+      expect(consumer.status_reason).toEqual({
+        code: 'OBJECT_COMPONENT_NOT_READY',
+        detail: { object: 'obj-A', component_id: 'grid', component_status: 'failed', object_status: 'partial' },
+      })
+
+      const events = readEventsFile(runDir)
+      expect(events.find((e) => e.kind === 'end' && e.stage === 'execution')).toBeTruthy()
+    })
+
+    it('resume: once the named component becomes ready (a component-scoped retry, C2.6), the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', () => {
+      setupObjectGateRunDir(runDir, 'OBJ-GATE-RESUME')
+      const first = runExecutionStage(runDir)
+      expect(first.status).toBe(0)
+      expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+      const blockedTask = readTask(runDir)
+      expect(blockedTask.scenarios.find((s) => s.id === 'scenario-01').status_reason?.code).toBe('OBJECT_COMPONENT_NOT_READY')
+      expect(blockedTask.stages.execution.status).toBe('completed')
+
+      // Simulate the component-scoped retry resolving the grid component out of band —
+      // flip ONLY that component's own record. The execution stage is left EXACTLY as
+      // round 1 completed it ('completed') — hasReopenableBlockedUnit re-evaluates the
+      // persisted OBJECT_COMPONENT_NOT_READY consumer against this current
+      // objects_to_create.json content and reopens the stage itself, the real resume path.
+      writeObjectsManifest(runDir, readyComponent('grid', 'row_count'))
+
+      const second = runExecutionStage(runDir)
+      expect(second.status).toBe(0)
+      expect(second.stdout).toMatch(/SPAWN_MANIFEST/)
+      const manifest = manifestFromStdout(second.stdout)
+      expect(dispatchedScenarioId(manifest)).toBe('scenario-01')
+
+      const dispatchedTask = readTask(runDir)
+      expect(dispatchedTask.stages.execution.status).toBe('in_progress')
+      const consumer = dispatchedTask.scenarios.find((s) => s.id === 'scenario-01')
+      expect(consumer.status).toBe('pending')
+      expect(consumer.status_reason).toBeUndefined()
+    })
+
+    it('idempotent: a still-failed named component does not reopen the stage on a later invocation', () => {
+      setupObjectGateRunDir(runDir, 'OBJ-GATE-NOOP')
+      const first = runExecutionStage(runDir)
+      expect(first.status).toBe(0)
+      const blockedTask = readTask(runDir)
+      expect(blockedTask.stages.execution.status).toBe('completed')
+      expect(blockedTask.scenarios.find((s) => s.id === 'scenario-01').status_reason?.code).toBe('OBJECT_COMPONENT_NOT_READY')
+
+      // grid is STILL 'failed' — nothing cleared the block.
+      const second = runExecutionStage(runDir)
+      expect(second.status).toBe(0)
+      expect(second.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+      const finalTask = readTask(runDir)
+      expect(finalTask.stages.execution.status).toBe('completed')
+      expect(finalTask.scenarios).toEqual(blockedTask.scenarios)
+    })
+  })
 })
 
 // ── v2 (coverage-contract, sharded canonical progress store) ────────────────────────
@@ -583,8 +708,13 @@ describe('runExecution — v2 LEGACY monolith progress store (review finding #2)
 // `evaluate` never passes `filters` to evaluateUnitEligibility (scenarioFilter narrows
 // the candidate array upstream of selection instead, see runStage.mjs).
 describe('persistBlockedReasons — allowlist (controller resolution #1)', () => {
-  it('SCHEDULING_BLOCK_CODES names exactly the three re-entrant, persistable codes', () => {
-    expect([...SCHEDULING_BLOCK_CODES].sort()).toEqual(['DEPENDENCY_UNMET', 'RETRY_EXHAUSTED', 'SETUP_BLOCKED'])
+  // Task 5 (checklist 2, fix A4) added OBJECT_COMPONENT_NOT_READY as a fourth re-entrant,
+  // persistable code — same rationale as the other three: its blocking condition lives in
+  // external state (an object's component verification) that can change between resumes.
+  it('SCHEDULING_BLOCK_CODES names exactly the four re-entrant, persistable codes', () => {
+    expect([...SCHEDULING_BLOCK_CODES].sort()).toEqual([
+      'DEPENDENCY_UNMET', 'OBJECT_COMPONENT_NOT_READY', 'RETRY_EXHAUSTED', 'SETUP_BLOCKED',
+    ])
   })
 
   it('never persists FILTERED_OUT — request-level scoping, not run-level state', async () => {

@@ -74,6 +74,8 @@ import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { evaluateUnitEligibility, selectEligibleUnits, findBlockingSetupCheck } from '../coverage-contract/eligibility.mjs'
+import { resolveRequirements, buildObjectEntryLookup } from '../coverage-contract/objectRequirements.mjs'
+import { deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
@@ -1931,7 +1933,17 @@ async function findJustCompletedZeroFindingsScenario(task, runDir) {
 // `filters` to evaluateUnitEligibility today — scenarioFilter narrows the candidate array
 // itself, upstream of selection — so this allowlist is the only thing standing between a
 // future filters-wiring change and a corrupted scoped-resume fallback).
-export const SCHEDULING_BLOCK_CODES = new Set(['DEPENDENCY_UNMET', 'SETUP_BLOCKED', 'RETRY_EXHAUSTED'])
+//
+// OBJECT_COMPONENT_NOT_READY (Task 5, checklist 2, fix A4) joins this set for the SAME
+// reason DEPENDENCY_UNMET/SETUP_BLOCKED do: the blocking condition lives in state external
+// to this unit (another unit's/object's component verification, same as a producer's pass
+// status or a shared setup check) and can change between resumes — a component-scoped
+// retry (C2.6) can flip the named component to 'ready' out of band, so this reason must
+// re-open (isSchedulingBlocked/hasReopenableBlockedUnit below) rather than stay permanently
+// terminal, exactly like the other two.
+export const SCHEDULING_BLOCK_CODES = new Set([
+  'DEPENDENCY_UNMET', 'SETUP_BLOCKED', 'RETRY_EXHAUSTED', 'OBJECT_COMPONENT_NOT_READY',
+])
 
 // Pure: true when `scenario.status === 'blocked'` was written by THIS stage's own
 // scheduling gate (a structured `{ code, detail }` status_reason carrying one of the
@@ -1956,6 +1968,20 @@ export function isSchedulingBlocked(scenario) {
 // than ever actually redispatching (controller resolution #5).
 export function statusForScheduling(scenario) {
   return isSchedulingBlocked(scenario) ? 'pending' : scenario.status
+}
+
+// Pure: is an objects-manifest entry ready, for the progress-header prerequisites table
+// (Task 5, checklist 2, fix A4)? When the entry carries authoritative `components[]` (a
+// non-empty array), the DERIVED status (componentReadiness.mjs's deriveStatusFromComponents
+// — never the cached `entry.status`/`entry.created`) decides: 'created' is ready, anything
+// else ('partial', 'failed') is not, regardless of what the advisory fields still claim.
+// A legacy entry with no components array at all falls back to the pre-existing advisory
+// check unchanged — the regression pin for every run that predates component-aware results.
+export function isObjectEntryReady(entry) {
+  if (Array.isArray(entry?.components) && entry.components.length > 0) {
+    return deriveStatusFromComponents(entry.components) === 'created'
+  }
+  return entry?.status === 'created' || !!entry?.created
 }
 
 // Same marker parseTestProgress.mjs's isV2Document / progressStore.mjs's
@@ -2075,6 +2101,15 @@ async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
   const passedSet = new Set((task.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
 
   const objectsManifestForGate = await readObjectsManifest(runDir)
+  // Task 5 (checklist 2, fix A4): id/name -> entry lookup for the object-component gate —
+  // built once here (same manifest read every other gate in this function already uses),
+  // never re-read per-candidate. `execution_units` (schema-2 only) is where a frozen
+  // manifest MAY carry a per-unit `requires_object_components` passthrough (manifestBuilder.
+  // mjs's own generation is untouched by this task); v1/matrix runs have no execution_units
+  // at all, so `executionUnitsById` is simply empty and resolveRequirements falls through to
+  // the scenario's own field (or `[]`, leaving the gate inert).
+  const objectEntries = buildObjectEntryLookup(objectsManifestForGate)
+  const executionUnitsById = new Map((coverageManifest?.execution_units || []).map((u) => [u.id, u]))
   let matrixModel = null
   let isScenarioUnblockedFn = null
   let matrixScenarios = null
@@ -2110,6 +2145,9 @@ async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
   // reason can name the failing check, or `null` (falsy) otherwise/for v1.
   const evaluate = (s) => {
     const setupBlockEntry = coverageManifest ? setupBlockedByUnit.get(s.id) : null
+    // Task 5 (checklist 2, fix A4): manifest wins over the scenario's own field when both
+    // are present (resolveRequirements) — see the comment on executionUnitsById above.
+    const requiresObjectComponents = resolveRequirements(s, executionUnitsById.get(s.id))
     return evaluateUnitEligibility({
       scenario: s,
       dependencyView: dependencyViewFor(s),
@@ -2118,6 +2156,8 @@ async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
       setupBlocked: setupBlockEntry?.blocked ? setupBlockEntry : null,
       maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
       attemptCount: attemptCount(s.id),
+      requiresObjectComponents,
+      objectEntries,
     })
   }
 
@@ -2589,12 +2629,12 @@ async function runExecution(state, opts) {
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,
       file_extension: f.name.includes('.') ? '.' + f.name.split('.').pop() : '',
-      ready: f.status === 'created' || !!f.created,
+      ready: isObjectEntryReady(f),
     }))
     const platformObjects = (objectsToCreate?.strategy_objects || []).map(o => ({
       object_name: o.name,
       object_type: o.object_type,
-      ready: o.status === 'created' || !!o.created,
+      ready: isObjectEntryReady(o),
       save_location: o.target_location,
     }))
     const dependencyType = standaloneFiles.length > 0 && platformObjects.length > 0
