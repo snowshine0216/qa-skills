@@ -123,3 +123,118 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
   })
 })
+
+// Task 5 Step 4: physical-fixture normalization + typed prerequisite kinds at
+// the manifest boundary, and Step 3: the classifier consumes Phase 0's
+// retrieved strategy-knowledge context.
+import { buildDepClassifierPrompt } from '../lib/objectsManifestEmitter.mjs'
+import { mkdirSync } from 'node:fs'
+
+describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
+  let prevBridge
+  beforeEach(() => { prevBridge = process.env.SPAWN_BRIDGE })
+  afterEach(() => {
+    if (prevBridge === undefined) delete process.env.SPAWN_BRIDGE
+    else process.env.SPAWN_BRIDGE = prevBridge
+  })
+
+  const ALIASED_MANIFEST = {
+    standalone_files: [],
+    strategy_objects: [
+      { name: 'Flat structure', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', created: false },
+      { name: 'Column-axis metric report', kind: 'strategy_object', physical_base: 'RPT_ColMetricFlat', created: false },
+      { name: 'USR_Owner', object_type: 'user', created: false },
+    ],
+  }
+
+  it('normalizes an agent-written manifest on the orchestrator resume path', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify(ALIASED_MANIFEST, null, 2))
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
+    expect(result.written).toBe(true)
+    const json = JSON.parse(readFileSync(outputPath, 'utf8'))
+    expect(json.strategy_objects.map((o) => o.name)).toEqual(['RPT_ColMetricFlat'])
+    expect(json.strategy_objects[0].aliases.sort()).toEqual(['Column-axis metric report', 'Flat structure'])
+    expect(json.environment_prerequisites.map((o) => o.name)).toEqual(['USR_Owner'])
+    expect(json.environment_prerequisites[0].kind).toBe('account')
+  })
+
+  it('normalizes the inline classifier path too', async () => {
+    process.env.SPAWN_BRIDGE = 'stub'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    const fakeClassifier = async ({ outputPath: o }) => {
+      writeFileSync(o, JSON.stringify(ALIASED_MANIFEST, null, 2))
+      return { written: true }
+    }
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', classifyFn: fakeClassifier })
+    expect(result.written).toBe(true)
+    const json = JSON.parse(readFileSync(outputPath, 'utf8'))
+    expect(json.strategy_objects).toHaveLength(1)
+    expect(json.environment_prerequisites).toHaveLength(1)
+  })
+
+  it('leaves a malformed manifest untouched for downstream validators', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, 'NOT JSON {')
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
+    expect(result.written).toBe(true)
+    expect(readFileSync(outputPath, 'utf8')).toBe('NOT JSON {')
+  })
+})
+
+describe('buildDepClassifierPrompt — typed kinds, physical_base, and knowledge context (Task 5)', () => {
+  const promptArgs = { planPath: '/p/plan.md', outputPath: '/p/objects_to_create.json', featureId: 'X-1' }
+
+  it('teaches typed kinds, physical_base, and verified-authorability route binding', () => {
+    const prompt = buildDepClassifierPrompt(promptArgs)
+    expect(prompt).toContain('environment_prerequisites')
+    expect(prompt).toMatch(/NEVER in `strategy_objects`/)
+    expect(prompt).toContain('physical_base')
+    expect(prompt).toMatch(/authorability is verified/i)
+    expect(prompt).toMatch(/feasibility: "unverified"/)
+    // accounts/users are no longer described as strategy objects
+    expect(prompt).not.toMatch(/`strategy_objects`.*users/)
+  })
+
+  it('names the Phase-0 strategy-knowledge context when provided', () => {
+    const prompt = buildDepClassifierPrompt({ ...promptArgs, knowledgeContextPath: '/run/context/wiki_knowledge_X-1.md' })
+    expect(prompt).toContain('/run/context/wiki_knowledge_X-1.md')
+    expect(prompt).toMatch(/non-fatal/i)
+  })
+
+  it('omits the knowledge line when no context path is given', () => {
+    expect(buildDepClassifierPrompt(promptArgs)).not.toMatch(/strategy-knowledge context/i)
+  })
+})
+
+describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context (Task 5)', () => {
+  let prevBridge
+  beforeEach(() => { prevBridge = process.env.SPAWN_BRIDGE })
+  afterEach(() => {
+    if (prevBridge === undefined) delete process.env.SPAWN_BRIDGE
+    else process.env.SPAWN_BRIDGE = prevBridge
+  })
+
+  it('includes the wiki_knowledge context path in the dispatched task when present', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    mkdirSync(join(tmp, 'context'), { recursive: true })
+    writeFileSync(join(tmp, 'context', 'wiki_knowledge_X-1.md'), '# Retrieved knowledge\n')
+
+    await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
+      .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    const manifest = JSON.parse(readFileSync(join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json'), 'utf8'))
+    expect(manifest.requests[0].openclaw.args.task).toContain('wiki_knowledge_X-1.md')
+  })
+})

@@ -29,9 +29,39 @@ describe('qa-dep-classifier.agent.md — Iteration fixture bindings (v2) awarene
     expect(claudeMd).toContain('iteration_fixture_bindings')
   })
 
-  it('states the one-binding-per-exact-member rule', () => {
+  // Task 5 (qa-plan-orchestrator planner-quality plan): the old clause "do not
+  // invent a fixture or defer a value to a human" encouraged fabricated or
+  // impossible test data (BCIN-8337: four unusable core fixtures). It is
+  // replaced by verified-authorability route binding: bind a route only when
+  // authorability is verified; otherwise emit `feasibility: "unverified"` with
+  // remediation. Completeness stays: every member still binds exactly once.
+  it('states the one-binding-per-exact-member rule without the fabrication clause', () => {
     expect(claudeMd).toMatch(/Iterates:.*member.*MUST appear in exactly one binding/is)
-    expect(claudeMd).toMatch(/do not invent a fixture or defer a value to a human/i)
+    expect(claudeMd).not.toMatch(/do not\s+invent a fixture or defer a value to a human/i)
+    expect(claudeMd).toMatch(/authorability is verified/i)
+    expect(claudeMd).toMatch(/feasibility: "unverified"/)
+    expect(claudeMd).toMatch(/remediation/i)
+  })
+
+  it('documents the v3 feasibility/route/evidence contract', () => {
+    expect(claudeMd).toMatch(/## Feasibility, routes, and evidence \(v3\)/)
+    // P0/P1 finalization needs SOME verified route, not necessarily browser.
+    expect(claudeMd).toMatch(/SOME verified route/i)
+    // Workstation route rules.
+    expect(claudeMd).toMatch(/workstation_via_webstation.*parity/is)
+    expect(claudeMd).toMatch(/never substitutes/i)
+    expect(claudeMd).toMatch(/workstation_native_editor/)
+    // Typed prerequisite kinds: accounts/builds/environments never in strategy_objects.
+    expect(claudeMd).toMatch(/NEVER in `strategy_objects`/i)
+    expect(claudeMd).toMatch(/environment_prerequisites/)
+    // Physical fixture normalization.
+    expect(claudeMd).toMatch(/physical_base/)
+    // Field-specific evidence semantics.
+    expect(claudeMd).toMatch(/NEVER\s+proves capability or authorability/i)
+    // Exact-scope success facts + downgrade rules.
+    expect(claudeMd).toMatch(/exact\s+capability\/surface\/route\/environment alias\/build/i)
+    expect(claudeMd).toMatch(/two reproducible clean-session failures/i)
+    expect(claudeMd).toMatch(/90 days/)
   })
 
   it('still documents the existing audit-and-enrich mode section (regression guard)', () => {

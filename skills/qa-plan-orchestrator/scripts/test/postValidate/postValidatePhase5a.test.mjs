@@ -147,3 +147,49 @@ describe('postValidatePhase5a — risk traceability hard gate', () => {
     expect(typeof artifact.rows[0].reason).toBe('string')
   })
 })
+
+// Task 5 Step 5 + the Task 4B MANDATORY HANDOFF: the fixture-feasibility gate
+// is wired into phase-5a acceptance with the run's frozen evidence inventory.
+// A P0/P1 collapse whose evidence does not resolve against the run's context
+// artifacts (an evidence-free collapse) must BLOCK 5a acceptance — bare
+// id-shape checking is insufficient (references/phase4b-contract.md "Value
+// Equivalence Enforcement").
+describe('postValidatePhase5a — fixture feasibility gate blocks P0/P1 evidence-free collapse', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  const P1_EVIDENCE_FREE_SPINE = {
+    dimensions: [{
+      id: 'metric-data-type',
+      priority: 'P1',
+      values: [
+        { value: 'Integer', class_id: 'numeric', role: 'representative', authorable: true, equivalence_status: 'verified', observability: { status: 'verified', oracle_kind: 'order_delta', required_probe: 'distinct_values', threshold: 2, preflight_evidence_ref: 'fixture-probe/CHK-12' } },
+        { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric', equivalence_status: 'verified', evidence_ids: ['CHG-404'] },
+      ],
+    }],
+  }
+
+  it('halts 5a acceptance when a P1 collapse cites evidence absent from the frozen inventory', async () => {
+    const featureId = 'TEST-5A-FIXGATE'
+    runDir = await buildFixture(featureId, { afterDraft: TWO_SCENARIOS })
+    writeFileSync(join(runDir, 'context', `review_delta_${featureId}.md`), '## Final Disposition\n- accept\n')
+    // Context carries a traceability table WITHOUT CHG-404 — the spine's
+    // collapse evidence is free-floating, so the gate must block.
+    writeFileSync(join(runDir, 'context', `github_traceability_${featureId}.md`),
+      '| change_id | files |\n| --- | --- |\n| CHG-7 | comparator.ts |\n')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(P1_EVIDENCE_FREE_SPINE))
+
+    let caught = null
+    try {
+      await postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    } catch (err) {
+      caught = err
+    }
+
+    expect(caught, 'postValidatePhase5a must block a P0/P1 evidence-free collapse').not.toBeNull()
+    expect(caught.message).toContain('phase5a fixture feasibility gate')
+    expect(caught.message).toContain('frozen evidence inventory')
+  })
+})
