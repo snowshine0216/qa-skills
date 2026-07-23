@@ -1,3 +1,23 @@
+## [0.15.48.0] - 2026-07-23
+
+### Added
+- **Four-role defect-recall benchmark for qa-plan-orchestrator** (`npm run eval:defect-recall`): BCIN-8337/BCIN-8171 training regressions, sealed BCED-4819 blind predictive holdout, BCIN-2681 proportionality control — deterministic structural scoring, typed fixture sanitization with SHA-256 pinning, contamination/provenance scans. Red-on-purpose until the Milestone-A three-trial replays land (scorecard + approvals register in `benchmarks/defect-recall/MILESTONES.md`).
+- **GitHub change impact is a default planner evidence source**: `github_diff`/`github_traceability` artifacts, a four-state evidence contract (`available | legitimately_empty | pre_implementation | unavailable`) persisted to `evidence_state_<KEY>.json`, reconciled at phase-1 completion and on `--refine` (nonterminal states always re-dispatch); P0/P1 finalization blocks when Jira names changes and GitHub is unavailable.
+- **Structured risk vectors with deterministic semantic IDs** (`risk_<8hex>`, display ordinals only for humans) in the Phase-3 coverage ledger, with blocking post-validation: unresolvable evidence refs, category-only rows, P0/P1 rows without precondition→transition→oracle, unmapped GitHub changes, N/A-without-evidence, and unbounded platform expansion all halt; silent candidate surfaces get exactly one P3 presence smoke per platform family.
+- **Hard risk-to-scenario traceability gates** at Phases 5a/6: every P0/P1 risk must be directly covered (single scenario or one ordered `depends_on` journey) through a verified route before accept; `risk_traceability_<KEY>.json` artifact; approved `deferred_coverage[]` replaces silent trimming; picker/browse consumption-leg and cross-surface save/reopen journey rules.
+- **Value equivalence and criticality in the coverage spine**: representative/promoted/collapsed roles with R1-R4 promotion codes, reviewed boundary-class registry (`references/value-boundary-classes.md`), P0/P1 unresolved-equivalence blocking with frozen-evidence-inventory resolution, first-value-executed `Iterates:` projection.
+- **Fixture feasibility and typed observability contracts**: prerequisite kinds, field-specific evidence semantics (name-only inventory match never proves authorability), capability-level Workstation routing (`workstation_via_webstation` only with parity evidence), degenerate-representative rejection, provenance windows (90-day/release-train downgrade), `physical_base` alias normalization.
+- **Machine-owned execution contract**: Phase 7 atomically emits schema-validated `qa_execution_contract.json` (v1 schema, browser coverage-contract v3) with evidence-first master selection, ordered multi-leg journeys, state/reset contracts, fixture-binding tri-state, sanitized feedback probes; promotion refuses on any P0/P1 gap, empty check, unapproved deferral, or GitHub-unavailable evidence block.
+- **qa-browser-test v3 consumer** behind `off | shadow | enforce` rollout (default `off`): digest-checked fail-closed sidecar consumption, shadow builds v3 while executing legacy, designed enforce boundary pending maintainer approval; append-only journal status vocabulary, amplification metrics (≤1.5 initial / ≤2.0 realized), sanitized `knowledge_feedback_results.json` recorder with the unsupported-evidence ladder. Offline four-feature gate: `npm run eval:execution-contract-shadow`.
+- **Learning loop**: qa-plan-gap-miner emits reviewable `boundary_class_proposals.json` (never edits the registry); strategy-knowledge collects exactly the feedback sidecar through a typed validator that rejects secrets, absolute refs, and unrestricted payloads.
+
+### Changed
+- qa-dep-classifier no longer demands every `Iterates:` member bind to a fixture: routes bind only on verified authorability, otherwise `unverified` with remediation; P0/P1 needs some verified route, not necessarily browser.
+- Interrogation taxonomy gains a conditional mode-state bank (outline, subtotal-visibility, empty-container, search-active, view-mode-toggle, navigate-into-child-and-back) consulted even when no defect names the state.
+
+### Fixed
+- Stale `objects_to_create.json` from a refused phase-7 promotion is regenerated (not silently reused) when the plan file is newer than the manifest; manifest normalization and knowledge-reindex failures now log instead of being swallowed.
+
 ## [0.15.47.2] - 2026-07-23
 
 ### Fixed
