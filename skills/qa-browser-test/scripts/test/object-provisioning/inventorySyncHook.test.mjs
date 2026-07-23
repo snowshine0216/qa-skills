@@ -72,3 +72,88 @@ describe('maybeRecordToInventory', () => {
     expect(obj.feature_tags).toContain('BCED-4819')
   })
 })
+
+// Checklist 2 / Task 7 (release, fix A4) — wrapped-shape component records
+// ({component_id, status, verification: {...}}), same shape atomicUnitCommit.mjs stores.
+function readyComponent(id, observedValue = 'ok') {
+  return {
+    component_id: id,
+    status: 'ready',
+    verification: {
+      component_id: id, verified_field: 'title', observed_value: observedValue,
+      verified_at: '2026-07-23T00:00:00Z', status: 'ready',
+      evidence_ref: `objects/QA-Foo/screenshots/001-${id}.png`,
+    },
+  }
+}
+
+function failedComponent(id) {
+  return {
+    component_id: id,
+    status: 'failed',
+    verification: {
+      component_id: id, verified_field: 'title', verified_at: '2026-07-23T00:00:00Z',
+      status: 'failed', evidence_ref: `objects/QA-Foo/screenshots/002-${id}.png`,
+    },
+  }
+}
+
+describe('maybeRecordToInventory — partial objects with ready components (Task 7 release)', () => {
+  it('syncs a partial object, recording its ready component ids as capabilities[] (not the failed sibling)', async () => {
+    const res = await maybeRecordToInventory({
+      runDir, unitId: 'QA-Foo',
+      result: {
+        object_name: 'QA-Foo', status: 'partial', location: 'G1',
+        components: [readyComponent('grid'), failedComponent('chart')],
+      },
+      repoRoot, env: env(),
+    })
+    expect(res.recorded).toBe(true)
+    const inv = await readInventory(repoRoot, 'tec-l-1183620', emptyInventory({ id: 'tec-l-1183620' }))
+    const obj = inv.objects.find((o) => o.name === 'QA-Foo')
+    expect(obj).toBeDefined()
+    expect(obj.capabilities).toEqual(['grid'])
+    expect(obj.capabilities).not.toContain('chart')
+  })
+
+  // Regression: a component-aware but fully-unverified partial object stays a no-op —
+  // same trigger condition as the pre-existing component-less 'partial' no-op test above.
+  it('is a no-op for a partial object with no ready components (every component failed)', async () => {
+    const res = await maybeRecordToInventory({
+      runDir, unitId: 'QA-Foo',
+      result: { object_name: 'QA-Foo', status: 'partial', components: [failedComponent('chart')] },
+      repoRoot, env: env(),
+    })
+    expect(res.recorded).toBe(false)
+    expect(res.reason).toBe('not-created')
+  })
+})
+
+describe('maybeRecordToInventory — advisory-only vs verified deep semantics (Task 7 release)', () => {
+  it('marks deep:false for a component-less created record — a cached location alone is advisory, not live evidence', async () => {
+    const res = await maybeRecordToInventory({
+      runDir, unitId: 'QA-Foo',
+      result: { object_name: 'QA-Foo', status: 'created', location: 'G1' },
+      repoRoot, env: env(),
+    })
+    expect(res.recorded).toBe(true)
+    const inv = await readInventory(repoRoot, 'tec-l-1183620', emptyInventory({ id: 'tec-l-1183620' }))
+    const obj = inv.objects.find((o) => o.name === 'QA-Foo')
+    expect(obj.deep).toBe(false)
+    expect(obj.object_id).toBeNull()
+  })
+
+  it('marks deep:true for a component-aware fully-created object (location is live-backed)', async () => {
+    const res = await maybeRecordToInventory({
+      runDir, unitId: 'QA-Foo',
+      result: { object_name: 'QA-Foo', status: 'created', location: 'G1', components: [readyComponent('grid')] },
+      repoRoot, env: env(),
+    })
+    expect(res.recorded).toBe(true)
+    const inv = await readInventory(repoRoot, 'tec-l-1183620', emptyInventory({ id: 'tec-l-1183620' }))
+    const obj = inv.objects.find((o) => o.name === 'QA-Foo')
+    expect(obj.deep).toBe(true)
+    expect(obj.object_id).toBe('G1')
+    expect(obj.capabilities).toEqual(['grid'])
+  })
+})

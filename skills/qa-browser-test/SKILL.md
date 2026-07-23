@@ -326,9 +326,12 @@ and written only through that skill's locked repository).
   orchestrator-produced manifest. Best-effort: no env URL, or a missing/empty inventory, is a no-op.
 - **Write — Stage 5 (sync-back):** after a `created` object commits, `commitUnit` calls a non-fatal
   best-effort `record` hook (`inventorySyncHook.mjs` → `strategy-object-inventory record`) so the new
-  object is reusable by future runs. Opt out with `QA_OBJECT_INVENTORY_SYNC=0`. A missing/disabled
-  inventory never blocks or degrades a run. Backfill older runs with `strategy-object-inventory
-  sync-run <runDir>`.
+  object is reusable by future runs. A `partial` object with at least one verified `ready`
+  component ALSO syncs — its ready component id(s) recorded as `capabilities[]` on the entry, not
+  the whole object. A component-less (advisory-only) record never asserts `deep: true` from a
+  cached location/id alone — only a real component/url/capability earns it. Opt out with
+  `QA_OBJECT_INVENTORY_SYNC=0`. A missing/disabled inventory never blocks or degrades a run.
+  Backfill older runs with `strategy-object-inventory sync-run <runDir>`.
 
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
 
@@ -421,7 +424,15 @@ only when it has no component-level evidence, or every named component is alread
 whose `components[]` still names a `failed` component is **retryable** up to `MAX_SPAWN_ATTEMPTS`
 (3) `object_start` events and reappears in `requests[]` (component-scoped, below).
 
-### Stage 5 — Component-scoped retry (checklist 2, fix A4)
+### Stage 5 — Verified Component Readiness (checklist 2, fix A4)
+
+The creator subagent LIVE-verifies each component after creation — re-open the artifact, read
+the actual field, capture a screenshot, and record `{component_id, verified_field,
+observed_value, verified_at (ISO-8601), status: "ready"|"failed", evidence_ref}` under
+`components[]`. Cached IDs/locations/row-column counts recorded without this live step are
+advisory only and must never appear in `components[]`. `deriveObjectStatus` derives the entry's
+top-level status from `components[]` alone, never hand-written: all `ready` → `created`; some
+ready → `partial`; none ready (array empty/unverified) → `failed` (`NO_COMPONENTS_VERIFIED`).
 
 An object whose entry already carries `components[]` with a `failed` one is a retry candidate.
 Its prompt names which components already verified `ready` (do not recreate) and which failed
@@ -436,6 +447,14 @@ The matrix (sub-object-v1) per-page prompt applies the SAME per-object scoping i
 granularity is retained (the whole page redispatches whenever any object on it lacks
 `created:true`), but a retryable object's own line in the prompt names its ready/failed
 component scope.
+
+A run predating this schema (no `components[]` at all) is read through the explicit
+`legacyObjectAdapter.mjs` — never reinterpreted silently, and its synthetic component never
+satisfies a readiness gate. Audit/final/repro reports render a per-object component table
+(component, status, verified field, observed value, verified_at, evidence ref) where
+`components[]` exists, labeling un-backed cached claims `advisory — no live evidence`;
+`reproReportBuilder`'s `resolveUses` resolves through real component records when present, the
+adapter otherwise.
 
 ### Stage 5 — sub-object-v1 (matrix) per-page builds
 
@@ -539,38 +558,15 @@ The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from 
 
 ## Cost Tracking
 
-qa-browser-test reuses `lib/cost-tracker/` infrastructure end-to-end. Three artefacts
-participate:
+qa-browser-test reuses `lib/cost-tracker/` infrastructure end-to-end. Three artefacts participate:
 
-**Stage events (`<runDir>/events.jsonl`)** — `beginStage` / `finishStage` append
-`buildStartEvent` / `buildEndEvent` records. Idempotent: duplicate
-`(kind, stage, attempt[, id])` lines are skipped on resume. Per-scenario
-`scenario_start`/`scenario_end` events and per-resume `progress` checkpoints
-share the `(stage, attempt)` triplet but key uniquely on their `id` field
-(scenario id or resume_count).
+**Stage events (`<runDir>/events.jsonl`)** — `beginStage` / `finishStage` append `buildStartEvent` / `buildEndEvent` records. Idempotent: duplicate `(kind, stage, attempt[, id])` lines are skipped on resume. Per-scenario `scenario_start`/`scenario_end` events and per-resume `progress` checkpoints share the `(stage, attempt)` triplet but key uniquely on their `id` field (scenario id or resume_count).
 
-**Per-unit usage sidecars** — after each Stage 5 object commit and each Stage 6 scenario
-commit, the orchestrator (via `commitUnit`) writes `objects/<name>/usage.json` or
-`scenarios/<id>/usage.json` using the **`usageEstimator`** module. Token counts are
-estimated from prompt + response character length (≈4 chars/token, Anthropic's published
-rule-of-thumb). USD is a back-of-envelope estimate using a per-model rate table; cache
-columns are 0 because they cannot be derived from text. Sidecars carry `tokens_source:
-"estimated_chars_div_4"` (happy path) or `"estimator_skipped"` + a `skip_reason` enum
-(`prompt_not_found` / `response_not_found` / `manifest_parse_error`) when the inputs are
-missing. The subagent is NOT asked to write `usage.json` any more.
+**Per-unit usage sidecars** — after each Stage 5 object commit and each Stage 6 scenario commit, the orchestrator (via `commitUnit`) writes `objects/<name>/usage.json` or `scenarios/<id>/usage.json` using the **`usageEstimator`** module. Token counts are estimated from prompt + response character length (≈4 chars/token, Anthropic's published rule-of-thumb). USD is a back-of-envelope estimate using a per-model rate table; cache columns are 0 because they cannot be derived from text. Sidecars carry `tokens_source: "estimated_chars_div_4"` (happy path) or `"estimator_skipped"` + a `skip_reason` enum (`prompt_not_found` / `response_not_found` / `manifest_parse_error`) when the inputs are missing. The subagent is NOT asked to write `usage.json` any more.
 
-**Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by
-`seedRunUsageFile`. After each unit commit and at Stage 8 entry,
-`runUsageAggregator.aggregateRunUsage` reads the per-unit sidecars, sums
-`input_tokens` + `output_tokens` + `usd_estimate`, and overwrites `run_usage.json` with
-`source: "subagent_aggregate"` and `totals.tokens_source` of `"estimated"` (all sidecars
-carry `estimated_chars_div_4`), `"mixed"`, or `"not_reported"`. Set
-`QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
+**Derived run usage (`<runDir>/run_usage.json`)** — seeded at Stage 1 by `seedRunUsageFile`. After each unit commit and at Stage 8 entry, `runUsageAggregator.aggregateRunUsage` reads the per-unit sidecars, sums `input_tokens` + `output_tokens` + `usd_estimate`, and overwrites `run_usage.json` with `source: "subagent_aggregate"` and `totals.tokens_source` of `"estimated"` (all sidecars carry `estimated_chars_div_4`), `"mixed"`, or `"not_reported"`. Set `QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1` to skip aggregation.
 
-Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test
-`<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and
-`aggregateEvents`, and writes the `## Cost Summary` section of `final_report.md`. Do NOT
-re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
+Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test `<strategyTestRunDir>/cost_report.json`, calls `collectUsageReportsWithFallback` and `aggregateEvents`, and writes the `## Cost Summary` section of `final_report.md`. Do NOT re-implement the parser or aggregator — both live in `lib/cost-tracker/`.
 
 ## Screenshot Hygiene
 
@@ -578,11 +574,7 @@ Screenshots land at the **repo root** when a subagent forgets to `cd "$QA_BROWSE
 
 **Prevention** — `screenshotBlock()` instructs subagents to `cd "$QA_BROWSER_SCREENSHOT_DIR"` before any screenshot and pass the full absolute path to `playwright-cli screenshot --filename=...`.
 
-**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`) sweeps the run dir for strays and also sweeps the repo root for allow-listed patterns:
-- Files: `001-*.png`, `/s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`
-- Directories: `.shots-*`, `.tmp-screenshots*`, `.screenshots`
-
-Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env or four levels up). Skipped when repo root equals run dir.
+**Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`) sweeps the run dir for strays and also sweeps the repo root for allow-listed patterns: files `001-*.png`, `/s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`; directories `.shots-*`, `.tmp-screenshots*`, `.screenshots`. Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env or four levels up); skipped when repo root equals run dir.
 
 **Manual cleanup** — `bin/qa-cleanup-strays [--dir <path>] [--dry-run]`.
 

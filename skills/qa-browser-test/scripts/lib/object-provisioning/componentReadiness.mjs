@@ -155,5 +155,18 @@ export function hasFailedComponent(entry) {
   })
 }
 
+// Pure: the component_id[] of every STRUCTURALLY VALID `ready` component on an entry —
+// checklist 2 / Task 7 (release), shared by the inventory-sync hook's per-ready-component
+// capability recording for a `partial` object. Unwraps `c.verification ?? c`, same as every
+// other consumer of components[]; a malformed or off-enum record never counts, so a hand-built
+// fixture can't masquerade as a verified capability.
+export function readyComponentIds(entry) {
+  const components = Array.isArray(entry?.components) ? entry.components : []
+  return components
+    .filter((c) => isReadyComponent(c?.verification ?? c))
+    .map((c) => c?.component_id)
+    .filter(Boolean)
+}
+
 // Advisory-claims scanning lives in advisoryClaims.mjs (split for module-size budget).
 export { classifyAdvisoryClaims } from './advisoryClaims.mjs'

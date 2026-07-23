@@ -183,8 +183,12 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 
 (For every Stage 5 object with status partial or failed, list:
  the object name, status, the count of errors[], and a one-line summary of the most
- severe error. If all objects are status:created, emit "All Stage 5 objects created
- cleanly." instead.)
+ severe error. When the object's result carries a \`components[]\` array, ALSO render a
+ component table — component | status | verified field | observed value | verified_at |
+ evidence ref — one row per component; a cached field (location, object_id, row/column
+ count) with no matching live-verification record is \`advisory — no live evidence\`, never
+ an authoritative outcome. If all objects are status:created, emit "All Stage 5 objects
+ created cleanly." instead.)
 
 ## Cost Summary
 

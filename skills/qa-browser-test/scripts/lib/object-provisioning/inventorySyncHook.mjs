@@ -5,6 +5,7 @@ import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/ve
 import { resultToInventoryObject } from '../../../../strategy-object-inventory/scripts/lib/resultToInventory.mjs'
 import { featureTagsFromFolder } from '../../../../strategy-object-inventory/scripts/lib/scanParser.mjs'
 import { readObjectsManifest } from './objectsManifest.mjs'
+import { readyComponentIds } from './componentReadiness.mjs'
 
 const EMPTY_CONTEXT = { objectType: 'other', folderPath: null, featureTags: [] }
 
@@ -27,18 +28,38 @@ async function readManifestContext(runDir, objectName) {
   }
 }
 
+// Checklist 2 / Task 7 (release, fix A4) — a `partial` object with at least one verified
+// `ready` component is ALSO worth syncing: that specific capability was live-verified, even
+// though the object as a whole never reached `created`. `resultToInventoryObject` itself is
+// untouched (its own `status !== 'created'` gate stays pinned by its own test suite) — the
+// hook instead calls it with `{ ...result, status: 'created' }`, scoping the sync to exactly
+// the ready component(s) via `capabilities`, never asserting the whole object was created.
+function isSyncEligible(result, readyIds) {
+  return result.status === 'created' || (result.status === 'partial' && readyIds.length > 0)
+}
+
 export async function maybeRecordToInventory({ runDir, unitId, result, repoRoot, env = process.env }) {
   try {
     if (env.QA_OBJECT_INVENTORY_SYNC === '0') return { recorded: false, reason: 'disabled' }
-    if (!result || result.status !== 'created') return { recorded: false, reason: 'not-created' }
+    if (!result) return { recorded: false, reason: 'not-created' }
+
+    const hasComponents = Array.isArray(result.components) && result.components.length > 0
+    const readyIds = hasComponents ? readyComponentIds(result) : []
+    if (!isSyncEligible(result, readyIds)) return { recorded: false, reason: 'not-created' }
+
     const url = env.QA_BI_DEFAULT_URL || env.QA_LIBRARY_DEFAULT_URL
     if (!url) return { recorded: false, reason: 'no-env-url' }
     const envId = envIdFromUrl(url)
     const ctx = await readManifestContext(runDir, result.object_name ?? unitId)
-    const obj = resultToInventoryObject(result, {
-      ...ctx, runId: result.run_id ?? null, objectId: result.location ?? null,
-      capturedAt: new Date().toISOString(),
-    })
+    // Advisory-only (no components[] at all) records never assert a live-verified identity —
+    // the cached `location` is an un-backed claim (classifyAdvisoryClaims) and must not flip
+    // `deep` true on its own. A component-aware record (created or partial-with-ready) DOES
+    // carry live evidence, so its location/capabilities are trustworthy inputs.
+    const objectId = hasComponents ? (result.location ?? null) : null
+    const obj = resultToInventoryObject(
+      { ...result, status: 'created' },
+      { ...ctx, runId: result.run_id ?? null, objectId, capabilities: readyIds, capturedAt: new Date().toISOString() },
+    )
     if (!obj) return { recorded: false, reason: 'not-created' }
     await recordVerb({ repoRoot, envId, object: obj, scannedAt: obj.captured_at })
     return { recorded: true }

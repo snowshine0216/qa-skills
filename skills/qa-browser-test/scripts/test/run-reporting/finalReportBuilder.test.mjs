@@ -216,6 +216,22 @@ it('asks the agent to emit a Per-Object Outcomes section listing partial/failed 
   expect(prompt).not.toMatch(/[`'"]objects_to_create\.json[`'"]/)
 })
 
+// Checklist 2 / Task 7 (release, fix A4) — Per-Object Outcomes must instruct the
+// summarizer to surface component-level outcomes (not just the object-level status) for a
+// partial/failed object, and to label un-backed cached claims as advisory.
+it('extends Per-Object Outcomes to instruct a component table + advisory labeling for partial/failed objects', () => {
+  const prompt = buildFinalReportPrompt({
+    runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+    scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+  })
+  const section = prompt.slice(prompt.indexOf('## Per-Object Outcomes'), prompt.indexOf('## Cost Summary'))
+  expect(section).toMatch(/components\[\]/)
+  expect(section).toMatch(/verified field/i)
+  expect(section).toMatch(/observed value/i)
+  expect(section).toMatch(/evidence ref/i)
+  expect(section).toContain('advisory — no live evidence')
+})
+
 it('references the immutable objects-manifest snapshot path when materialized', () => {
   const prompt = buildFinalReportPrompt({
     runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },

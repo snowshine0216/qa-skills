@@ -58,4 +58,75 @@ describe('buildAuditReport', () => {
     const report = buildAuditReport({ strategy_objects: [{ name: 'DSH_A', source: 'seed' }], standalone_files: [] }, final2, 'X-1')
     expect(report).toMatch(/no objects.*found|orphan/i)
   })
+
+  // Checklist 2 / Task 7 (release, fix A4) — component readiness table + advisory labeling.
+  it('omits the Component Readiness section when no final entry carries components[] or advisory-only claims', () => {
+    const report = buildAuditReport(SEED, FINAL, 'X-1')
+    expect(report).not.toContain('## Component Readiness')
+  })
+
+  it('renders a per-object component table for a final entry carrying a wrapped components[] array', () => {
+    const finalWithComponents = {
+      strategy_objects: [{
+        name: 'DSH_A', source: 'seed', scenarios: ['s-01'],
+        components: [
+          {
+            component_id: 'grid', status: 'ready',
+            verification: {
+              component_id: 'grid', verified_field: 'row_count', observed_value: 10000,
+              verified_at: '2026-07-23T00:01:00Z', status: 'ready',
+              evidence_ref: 'objects/DSH_A/screenshots/001-grid.png',
+            },
+          },
+          {
+            component_id: 'chart', status: 'failed',
+            verification: {
+              component_id: 'chart', verified_field: 'title', verified_at: '2026-07-23T00:02:00Z',
+              status: 'failed', evidence_ref: 'objects/DSH_A/screenshots/002-chart.png',
+            },
+          },
+        ],
+      }],
+      standalone_files: [],
+    }
+    const report = buildAuditReport(SEED, finalWithComponents, 'X-1')
+    expect(report).toContain('## Component Readiness')
+    expect(report).toMatch(/\| DSH_A \| grid \| ready \| row_count \| 10000 \| 2026-07-23T00:01:00Z \| objects\/DSH_A\/screenshots\/001-grid\.png \|/)
+    expect(report).toMatch(/\| DSH_A \| chart \| failed \|/)
+  })
+
+  it('labels a legacy (component-less) entry\'s cached claims as "advisory — no live evidence" via the adapter', () => {
+    const finalLegacy = {
+      strategy_objects: [{
+        name: 'DSH_A', source: 'seed', scenarios: ['s-01'], status: 'created',
+        location: '/Shared Reports/X/DSH_A', object_id: 'ABC123',
+      }],
+      standalone_files: [],
+    }
+    const report = buildAuditReport(SEED, finalLegacy, 'X-1')
+    expect(report).toContain('## Component Readiness')
+    expect(report).toContain('### Advisory Claims (no live evidence)')
+    expect(report).toMatch(/DSH_A: `location` = \/Shared Reports\/X\/DSH_A — advisory — no live evidence/)
+    expect(report).toMatch(/DSH_A: `object_id` = ABC123 — advisory — no live evidence/)
+  })
+
+  it('a component-aware entry with residual un-backed cached fields labels only those fields as advisory (not the verified one)', () => {
+    const finalMixed = {
+      strategy_objects: [{
+        name: 'DSH_A', source: 'seed', scenarios: ['s-01'],
+        location: '/Shared Reports/X/DSH_A',
+        components: [{
+          component_id: 'location-check', status: 'ready',
+          verification: {
+            component_id: 'location-check', verified_field: 'location', observed_value: '/Shared Reports/X/DSH_A',
+            verified_at: '2026-07-23T00:01:00Z', status: 'ready',
+            evidence_ref: 'objects/DSH_A/screenshots/001-location.png',
+          },
+        }],
+      }],
+      standalone_files: [],
+    }
+    const report = buildAuditReport(SEED, finalMixed, 'X-1')
+    expect(report).not.toContain('### Advisory Claims (no live evidence)')
+  })
 })

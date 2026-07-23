@@ -149,6 +149,47 @@ describe('resolveUses', () => {
   })
 })
 
+// Checklist 2 / Task 7 (release, fix A4) — resolveUses resolves through real component
+// records when present, the legacy adapter otherwise (never mixing the two).
+describe('resolveUses — component records vs legacy adapter (Task 7 release)', () => {
+  it('a legacy entry with no components[] resolves through the adapter: synthetic component + advisory claims for its cached fields', () => {
+    const out = resolveUses(['RPT_IntelligentCube'], OBJECTS_FIXTURE)
+    expect(out[0].components).toEqual([
+      { component_id: 'RPT_IntelligentCube', status: 'unverified', verification: null },
+    ])
+    expect(out[0].advisory).toContainEqual({
+      field: 'object_id', value: '906D1E304A42A1F05BAE2A93BB4907DE', reason: 'no_live_evidence',
+    })
+  })
+
+  it('an entry that already carries real components[] passes them through unchanged — no advisory field, no synthetic downgrade', () => {
+    const objectsWithComponents = {
+      strategy_objects: [{
+        name: 'RPT_Verified', object_type: 'report', target_location: '/Shared Reports/BCIN-8099/',
+        components: [{
+          component_id: 'grid', status: 'ready',
+          verification: {
+            component_id: 'grid', verified_field: 'row_count', observed_value: 10000,
+            verified_at: '2026-07-23T00:00:00Z', status: 'ready',
+            evidence_ref: 'objects/RPT_Verified/screenshots/001-grid.png',
+          },
+        }],
+      }],
+      standalone_files: [],
+    }
+    const out = resolveUses(['RPT_Verified'], objectsWithComponents)
+    expect(out[0].components).toEqual(objectsWithComponents.strategy_objects[0].components)
+    expect(out[0].advisory).toBeUndefined()
+  })
+
+  it('a standalone file (presence-only, no components[]) also resolves through the adapter', () => {
+    const out = resolveUses(['test_prompt_3col.csv'], OBJECTS_FIXTURE)
+    expect(out[0].components).toEqual([
+      { component_id: 'test_prompt_3col.csv', status: 'unverified', verification: null },
+    ])
+  })
+})
+
 const ENV_FIXTURE = {
   url: 'https://[REDACTED_HOST]/MicroStrategyLibrary', // post-redaction shape; raw redaction tested in buildSidecar
   user: 'mstr1',

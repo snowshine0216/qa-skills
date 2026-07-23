@@ -10,6 +10,7 @@ import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -53,16 +54,31 @@ export function selectEvidence(errors, attemptsDirs) {
   return { key, galleryDir: galleryFromKey ?? latest }
 }
 
+// Checklist 2 / Task 7 (release, fix A4) — a resolved `uses` entry now also carries the
+// object's component readiness: `adaptLegacyEntry` passes a component-aware entry through
+// UNCHANGED (real `components[]`, live-verified) and synthesizes an advisory-only view (plus
+// an `advisory: [{field, value, reason: 'no_live_evidence'}]` list) for a legacy entry that
+// carries none — "resolves through component records when present, the adapter otherwise" is
+// exactly that one call's existing pass-through/adapt branch. Never satisfies a readiness
+// gate on its own; this is reporting enrichment only.
+function componentView(entry) {
+  const view = adaptLegacyEntry(entry)
+  return { components: view.components, ...(view.advisory ? { advisory: view.advisory } : {}) }
+}
+
 export function resolveUses(usesTokens, objects) {
   const strat = objects?.strategy_objects || []
   const files = objects?.standalone_files || []
   return (usesTokens || []).map((name) => {
     const so = strat.find((o) => o.name === name)
     if (so) {
-      return { name, resolved: true, object_type: so.object_type, target_location: so.target_location, object_id: so.object_id }
+      return {
+        name, resolved: true, object_type: so.object_type, target_location: so.target_location, object_id: so.object_id,
+        ...componentView(so),
+      }
     }
     const sf = files.find((f) => f.name === name)
-    if (sf) return { name, resolved: true, object_type: 'file', path: sf.path }
+    if (sf) return { name, resolved: true, object_type: 'file', path: sf.path, ...componentView(sf) }
     return { name, resolved: false }
   })
 }

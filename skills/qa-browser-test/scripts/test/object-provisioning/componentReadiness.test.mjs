@@ -15,6 +15,7 @@ import {
   componentReady,
   classifyAdvisoryClaims,
   hasFailedComponent,
+  readyComponentIds,
 } from '../../lib/object-provisioning/componentReadiness.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -520,5 +521,37 @@ describe('classifyAdvisoryClaims — real legacy.json entries', () => {
     const claims = classifyAdvisoryClaims(entry)
     expect(claims.some((c) => c.field === 'location')).toBe(false)
     expect(claims.some((c) => c.field === 'result_path')).toBe(true)
+  })
+})
+
+// Task 7 (release) — readyComponentIds: the shared "list of verified capability ids" helper
+// consumed by the inventory-sync hook when recording a partial object's ready components.
+describe('readyComponentIds', () => {
+  it('lists only the ready component ids, in order, from a mixed ready/failed entry', () => {
+    const entry = {
+      components: [
+        { component_id: 'grid', status: 'ready', verification: validRecord({ component_id: 'grid' }) },
+        { component_id: 'chart', status: 'failed', verification: validRecord({ component_id: 'chart', status: 'failed', observed_value: undefined }) },
+        { component_id: 'title', status: 'ready', verification: validRecord({ component_id: 'title' }) },
+      ],
+    }
+    expect(readyComponentIds(entry)).toEqual(['grid', 'title'])
+  })
+
+  it('excludes a structurally invalid "ready"-labeled record (malformed evidence never counts)', () => {
+    const entry = { components: [{ component_id: 'grid', status: 'ready' }] } // no verification, no required fields
+    expect(readyComponentIds(entry)).toEqual([])
+  })
+
+  it('returns [] when components is absent, empty, or the entry is nullish', () => {
+    expect(readyComponentIds({})).toEqual([])
+    expect(readyComponentIds({ components: [] })).toEqual([])
+    expect(readyComponentIds(null)).toEqual([])
+    expect(readyComponentIds(undefined)).toEqual([])
+  })
+
+  it('accepts bare (unwrapped) verification records directly, not only the {verification} wrapper', () => {
+    const entry = { components: [validRecord({ component_id: 'panel' })] }
+    expect(readyComponentIds(entry)).toEqual(['panel'])
   })
 })

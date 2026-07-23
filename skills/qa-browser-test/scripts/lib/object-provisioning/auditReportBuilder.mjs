@@ -1,4 +1,6 @@
 // Pure: build the Stage 2 audit report markdown comparing seed vs final objects_to_create.json.
+import { classifyAdvisoryClaims } from './advisoryClaims.mjs'
+import { adaptLegacyEntry } from './legacyObjectAdapter.mjs'
 
 const PLANNER_FIELDS = ['scenarios', 'target_location', 'creation_profile', 'when_to_use']
 
@@ -33,6 +35,68 @@ function buildScenarioIndex(final) {
     }
   }
   return index
+}
+
+// Checklist 2 / Task 7 (release, fix A4) — unwrap a component wrapper ({component_id,
+// status, verification: {...}}, the shape atomicUnitCommit.mjs stores) or a bare
+// verification record to the fields worth rendering in the audit table.
+function unwrapComponent(c) {
+  return c?.verification ?? c
+}
+
+function formatClaimValue(value) {
+  if (value === undefined) return ''
+  if (value === null) return 'null'
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+function componentTableRows(name, components) {
+  return components.map((c) => {
+    const record = unwrapComponent(c) || {}
+    const status = record.status ?? c.status ?? ''
+    const componentId = record.component_id ?? c.component_id ?? ''
+    return `| ${name} | ${componentId} | ${status} | ${record.verified_field ?? ''} | ${formatClaimValue(record.observed_value)} | ${record.verified_at ?? ''} | ${record.evidence_ref ?? ''} |`
+  })
+}
+
+// Checklist 2 / Task 7 (release, fix A4) — per-object component readiness + advisory
+// section. A Stage 2 (planning-time) `final` entry ordinarily carries no `components[]`
+// yet (creation hasn't run), so this renders nothing in the ordinary flow; it exists so an
+// entry that DOES already carry live verification (or cached advisory-only fields — e.g. a
+// re-audit against a partially-executed manifest) is never silently dropped from the
+// report. Component-aware entries render their table via `classifyAdvisoryClaims`
+// directly; entries with no `components[]` at all go through the explicit
+// `legacyObjectAdapter.mjs` (which already calls `classifyAdvisoryClaims` internally) —
+// "use classifyAdvisoryClaims / the adapter for legacy entries".
+function buildComponentReadinessSection(final) {
+  const allEntries = [...(final.strategy_objects || []), ...(final.standalone_files || [])]
+  const withComponents = allEntries.filter((e) => Array.isArray(e.components) && e.components.length > 0)
+
+  const advisoryLines = []
+  for (const e of allEntries) {
+    const isLegacy = !Array.isArray(e.components)
+    const claims = isLegacy ? (adaptLegacyEntry(e).advisory ?? []) : classifyAdvisoryClaims(e)
+    for (const claim of claims) {
+      advisoryLines.push(`- ${e.name}: \`${claim.field}\` = ${formatClaimValue(claim.value)} — advisory — no live evidence`)
+    }
+  }
+
+  if (withComponents.length === 0 && advisoryLines.length === 0) return ''
+
+  const lines = ['', '## Component Readiness', '']
+  if (withComponents.length > 0) {
+    lines.push('| Object | Component | Status | Verified Field | Observed Value | Verified At | Evidence Ref |')
+    lines.push('| --- | --- | --- | --- | --- | --- | --- |')
+    for (const e of withComponents) lines.push(...componentTableRows(e.name, e.components))
+    lines.push('')
+  }
+  if (advisoryLines.length > 0) {
+    lines.push('### Advisory Claims (no live evidence)')
+    lines.push('')
+    lines.push(...advisoryLines)
+    lines.push('')
+  }
+  return lines.join('\n')
 }
 
 export function buildAuditReport(seed, final, issueKey) {
@@ -95,6 +159,9 @@ export function buildAuditReport(seed, final, issueKey) {
     }
   }
   lines.push('')
+
+  const componentSection = buildComponentReadinessSection(final)
+  if (componentSection) lines.push(componentSection)
 
   return lines.join('\n')
 }
