@@ -62,6 +62,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Advisory Findings`
 - `## Rewrite Requests`
 - `## Acceptance Criteria Coverage Audit`
+- `## Risk Traceability Audit` (required whenever `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`)
 
 ### `review_delta_<feature-id>.md`
 
@@ -450,6 +451,46 @@ applicability heuristics, and a worked audit example.
 ### Enumerate-vs-iterate guard (dimension iteration)
 
 - Challenge any `Iterates:` declaration on a spine dimension whose `rationale` / design evidence shows per-value behavioral differences; demand enumeration (per-value scenarios) or a written justification for collapsing the dimension onto one iterated scenario. This is human-judgment guidance — the reviewer is the layer that reads the evidence — not a mechanical validator gate.
+- Uniform values belong in ONE `Iterates:` scenario; separate per-value scenarios are allowed only when behavior or the oracle differs per value. Flag any single value dimension exceeding 15% of executable checks without distinct-path evidence.
+
+## Risk Traceability Audit (BLOCKING when risk_vectors[] are live)
+
+Required whenever `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`. The mechanical
+counterpart (`postValidatePhase5a` → `riskTraceabilityGate.mjs`) evaluates every risk against the
+refactored draft's `- Risk refs:` claims, writes `context/risk_traceability_<feature-id>.json`
+(`risk_id`, `scenario_titles`, `coverage`, `reason` per risk), and blocks the phase when the gate
+fails. The reviewer's audit is SEPARATE evidence — re-derive coverage from the draft and the
+ledger; never copy the implementer's claims forward.
+
+Column header:
+
+```
+| risk_id | priority | scenario_titles | coverage | route | disposition |
+| --- | --- | --- | --- | --- | --- |
+```
+
+- `coverage` ∈ `direct` / `partial` / `deferred` / `none`.
+- **Directness**: `direct` requires ONE scenario (or one explicit `Depends on:` ordered journey —
+  unrelated adjacent scenarios cannot combine) carrying the risk's preconditions, transitions,
+  boundaries when specified, a declared `Applies to:` coordinate, and a verification leaf whose
+  observable kind matches the risk's oracle. Nearby coverage is not a reproduction oracle —
+  "checkbox persists after reopen" cannot catch "unchecked checkbox still executes hierarchical
+  sort", and "mixed object types render metadata" does not prove the search → folder-switch
+  transition.
+- **P0/P1 gate**: `accept` is forbidden while any P0/P1 risk is not `direct` through a VERIFIED
+  route. Risk priority is route-independent: verified WebStation parity
+  (`workstation_via_webstation` + confirmed parity evidence), native-editor, mobile, or manual
+  evidence all satisfy P0/P1. A required manual gate without recorded evidence blocks overall
+  completion and blocks `accept`.
+- **P2/P3 deferral**: `partial`/`deferred`/`none` P2/P3 rows are acceptable ONLY with an
+  evidence-backed accepted-risk disposition recorded as an approved `deferred_coverage[]` entry in
+  the ledger JSON (`risk_id`, `estimated_cost`, `reason`, `approval_role`, `approved_by`).
+  Implementers may prepare the evidence but may not self-approve.
+- **Source conflicts**: an unresolved ledger `contradictions[]` row without a mapped risk is a
+  blocking finding — pair it with a `BF-RISK-<n>` row in `## Blocking Findings` and a matching
+  rewrite request.
+- When the ledger JSON has no `risk_vectors[]` (legacy run), emit the heading followed by
+  `_no risk vectors — audit auto-satisfied_`.
 
 ## Required Final Step — output_file
 

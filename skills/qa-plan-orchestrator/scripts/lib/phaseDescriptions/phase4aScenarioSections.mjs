@@ -19,7 +19,9 @@ export function buildSurfaceModeMatrixSection({ runDir }) {
 
 Each scenario states its behavior ONCE — never author a separate scenario per surface for the same behavior. Declare where the scenario must pass with a FIRST leaf line immediately under the scenario bullet, before the atomic action chain: \`- Applies to: <Surface-coordinate>/<mode>; <Surface-coordinate>/<mode>; …\` (one or more coordinate/mode pairs, semicolon-separated). Every pair MUST be selected VERBATIM from this run's \`${runDir}/coverage_spine.json\` \`platform_matrix\` array (\`{token, modes, def}\` entries) — never invent a token or a mode; read the entry's \`def\` to confirm the coordinate matches the scenario's intent. When \`${runDir}/coverage_spine.json\` does not yet exist for this run, describe the surface in the scenario title and steps using the most specific language the evidence supports, and omit the Applies-to line rather than fabricate a coordinate-shaped token.
 
-ROLL-UP BAN: the Applies-to matrix line IS the roll-up mechanism — a scenario listing three coordinates on one Applies-to line already covers all three. Do NOT additionally write a scenario that claims the feature is consistent across surfaces or otherwise summarizes cross-surface behavior in prose instead of a concrete matrix line (banned shapes include "behaves consistently across surfaces" and "renders on every surface it was saved on"). Delete any such scenario and fold its coordinates into the Applies-to line of the scenario(s) it was summarizing.`
+ROLL-UP BAN: the Applies-to matrix line IS the roll-up mechanism — a scenario listing three coordinates on one Applies-to line already covers all three. Do NOT additionally write a scenario that claims the feature is consistent across surfaces or otherwise summarizes cross-surface behavior in prose instead of a concrete matrix line (banned shapes include "behaves consistently across surfaces" and "renders on every surface it was saved on"). Delete any such scenario and fold its coordinates into the Applies-to line of the scenario(s) it was summarizing.
+
+CLAIM MATRIX, NOT EXECUTION MATRIX: \`Applies to:\` is the scenario's CLAIM matrix — it must NOT imply exhaustive execution on every listed coordinate. Execution downstream selects one master coordinate and covers the other claimed coordinates with risk-driven canaries; never author per-coordinate copies of the same behavior to "guarantee" execution everywhere.`
 }
 
 export function buildDimensionIterationSection({ runDir }) {
@@ -37,7 +39,17 @@ For EVERY spine dimension the draft MUST do exactly ONE of:
 - **iterate** — author ONE scenario carrying an \`Iterates:\` line whose steps instruct executing each declared value (e.g. a "for each declared value, …" step), when behavior is uniform across values;
 - **disposition** — record a justified \`unconfirmed\` / \`out-of-scope\` / \`deferred: below-budget\` ledger row.
 
-BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping Table claims the whole dimension row is a CONTRACT VIOLATION — the phase-6 spine-coverage validator rejects the unproven value rows. The roll-up ban extends here: the \`Iterates:\` line IS the iteration mechanism, so prose like "repeat for all data types" or "for every object type" WITHOUT an \`Iterates:\` declaration line is BANNED (parallel to the Applies-to prose-roll-up ban).`
+BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping Table claims the whole dimension row is a CONTRACT VIOLATION — the phase-6 spine-coverage validator rejects the unproven value rows. The roll-up ban extends here: the \`Iterates:\` line IS the iteration mechanism, so prose like "repeat for all data types" or "for every object type" WITHOUT an \`Iterates:\` declaration line is BANNED (parallel to the Applies-to prose-roll-up ban).
+
+UNIFORM-VALUE RULE: uniform values belong in ONE \`Iterates:\` scenario; separate per-value scenarios are allowed only when behavior or the oracle DIFFERS per value. No single value dimension may exceed 15% of the draft's executable checks without distinct-path evidence.
+
+## Risk refs (mandatory when the coverage ledger carries risk_vectors[])
+
+Declare which ledger risk vectors a scenario directly covers with a sibling first-leaf line placed with (after) the \`Applies to:\` / \`Iterates:\` lines, before the atomic action chain:
+
+    - Risk refs: risk_7e3f2a1c; risk_a81d9b20
+
+Each id MUST be a \`risk_<8hex>\` semantic id copied VERBATIM from \`risk_vectors[]\` in \`${runDir}/context/coverage_ledger_<FEATURE_ID>.json\` — display ordinals like \`RISK-3\` are optional human labels and never valid in this line. The phase-5a/6 traceability gate verifies each claim STRUCTURALLY: the scenario must carry that risk's preconditions, transitions, boundaries when specified, one declared coordinate on its \`Applies to:\` line, and a verification leaf whose observable kind matches the risk's oracle. A multi-scenario journey may satisfy one risk only when each later scenario declares \`- Depends on: <exact previous scenario title>\` forming one ordered journey — unrelated adjacent scenarios cannot combine. Risk priority is route-independent (verified WebStation parity, native-editor, mobile, or manual evidence all satisfy P0/P1), but a required manual gate without recorded evidence blocks overall completion. When the ledger JSON has no \`risk_vectors[]\`, omit this line.`
 }
 
 export function buildCommonSetupSection() {

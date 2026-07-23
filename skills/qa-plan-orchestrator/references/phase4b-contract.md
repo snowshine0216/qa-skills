@@ -21,6 +21,7 @@ Group the Phase 4a draft into the canonical top-layer taxonomy without merging a
 - preserve the subcategory layer between top layer and scenario
 - preserve scenario nodes, atomic action chains, and observable verification leaves
 - **preserve every scenario's `Applies to:` first leaf line verbatim** — see [Surface×mode Matrix Preservation](#surfacexmode-matrix-preservation) below
+- **preserve every scenario's `Iterates:`, `Risk refs:`, and `Depends on:` declaration lines verbatim** — the `- Risk refs: risk_<8hex>; …` line is the machine-checked claim that the scenario directly covers those ledger `risk_vectors[]` rows; dropping or rewording it breaks the phase-5a/6 traceability gate (P0/P1 direct coverage is mandatory and cannot be silently trimmed)
 - **preserve the `## Common Setup` section verbatim** (if present in the Phase 4a draft) — see [Common Setup Preservation](#common-setup-preservation) below
 - **preserve the `## Journey Synthesis Table` verbatim** — copy it from the Phase 4a draft as-is; do not drop or truncate it (validator enforces row count ≥ Phase 4a row count)
 - grouping and refactor may not silently shrink coverage
@@ -79,6 +80,23 @@ When a canonical layer has no direct evidence in Phase 4a or supplemental source
    ```
 
 Either form satisfies `validateCanonicalLayerCompleteness`; neither requires a `top_layer_exception` HTML comment because the layer label itself IS canonical.
+
+## Journey-Shape Rules
+
+Two structural rules for grouped journeys (enforced by reviewer judgment here and re-checked by
+the Phase 6 rubric):
+
+1. **Picker/browse happy paths terminate in a consumption leg.** A happy-path journey that ends
+   at "the picker/browser lists the object" is incomplete — it must terminate in a consumption
+   leg of the shape `add → apply → execute` (pick the object, apply it to the consuming surface,
+   and execute/render so the selection provably took effect). Browsing without consuming proves
+   listing, not integration.
+2. **Settings visible on multiple surfaces get one `save in A → reopen in B` round trip.** When
+   a setting/state is visible on more than one surface (e.g. authored in Developer, consumed in
+   Library; saved in the editor, reopened in consumption mode), the plan must include exactly one
+   cross-surface persistence round trip per such setting: save/change it on surface A, then reopen
+   and verify it on surface B. Do not multiply the round trip across every surface pair, and do
+   not drop it — cross-surface persistence legs are mandatory.
 
 ## Layering Rules
 

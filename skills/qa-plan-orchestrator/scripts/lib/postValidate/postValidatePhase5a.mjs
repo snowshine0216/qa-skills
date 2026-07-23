@@ -41,7 +41,9 @@ import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
+import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',
@@ -105,6 +107,8 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     ? false
     : isDraftOverPriorityBudget(afterContent, state.task?.priority_budget)
   const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
+  // Task 4 risk traceability hard gate — legacy-inert; see riskTraceabilityGate.mjs.
+  const riskTraceabilityChecks = await buildRiskTraceabilityChecks({ featureId, runDir, phaseId: 'phase5a', scenarios: parseQaPlan(afterContent).scenarios, reviewNotesContent })
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -127,6 +131,7 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent, { overBudget: overLensBudget }), advisoryContext: { run: state.run, phaseId: 'phase5a' } },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
     ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
+    ...riskTraceabilityChecks,
   ])
 }
 
