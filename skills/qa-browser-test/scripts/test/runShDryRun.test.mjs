@@ -29,6 +29,13 @@ describe('run.sh --help', () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('ensure-lanes-authed <runDir>')
   })
+
+  // Checklist 3 Task 6 (A5/A8): deterministic batch-preparation verb.
+  it('lists the prep-batch verb with its no-options contract', () => {
+    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('prep-batch <runDir>')
+  })
 })
 
 describe('run.sh --dry-run', () => {

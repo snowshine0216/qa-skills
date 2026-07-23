@@ -184,7 +184,11 @@ async function readProgressOrNull(runDir) {
 // I/O: the progress artifact's assembled text alone — null when no progress
 // artifact exists yet. Thin wrapper over readProgressOrNull for the many
 // callers that only ever need the text.
-async function readProgressTextOrNull(runDir) {
+//
+// Exported (Task 6, checklist 3, A5/A8): prepBatch.mjs reuses this exact read — never a
+// re-derived readProgress+PROGRESS_MISSING dance — so it sees the identical hasProgress
+// signal runExecution does.
+export async function readProgressTextOrNull(runDir) {
   return (await readProgressOrNull(runDir))?.assembledText ?? null
 }
 
@@ -2129,7 +2133,11 @@ export async function persistBlockedReasons({ task, runDir, blocked, coverageMan
 // could drift from real dispatch and either never reopen (probe stricter than reality)
 // or reopen every call without ever actually redispatching (probe looser than reality).
 // Sharing one implementation makes that impossible by construction.
-async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
+// Exported (Task 6, checklist 3, A5/A8): prep-batch (prepBatch.mjs) reuses this SAME
+// construction — the one place events/statusById/dependencyViewFor/setup-block journal
+// reads/evaluate get built — so its selection can never drift from runExecution's own.
+// "REUSE it, never re-derive eligibility."
+export async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
   // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
   const eventsForRetry = await readEvents(runDir)
   const attemptCount = (id) => eventsForRetry.filter(
@@ -2229,6 +2237,62 @@ async function hasReopenableBlockedUnit({ task, runDir }) {
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const { evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
   return reopenCandidates.some((s) => evaluate(s).eligible)
+}
+
+// Task 6 (checklist 3, A5/A8): the ONE shared prompt/scratch/lane assembly path — extracted
+// from runExecution's inline `buildEntry` + lane-assignment block so the execution stage AND
+// prep-batch (prepBatch.mjs) build requests for already-`selected` (selectEligibleUnits)
+// units identically. Everything upstream of `selected` (progress reconciliation, task/
+// manifest materialization, the eligibility gate itself) stays each caller's own concern —
+// buildEligibilityInputs (above) is the shared piece for THAT half; this is the shared piece
+// for prompt/scratch/lane.
+//
+// Generation-defaulting rule (unifies the C3.3 review finding): buildScenarioManifest
+// normalizes a caller-supplied generation via `generation ?? 1` before deriving any path from
+// it. This function's own `buildEntry` now applies the IDENTICAL `?? 1` before calling
+// attemptScratchDir, so a caller whose `generationFor` ever yields undefined/null degrades to
+// generation 1 (matching what the eventual manifest builder would stamp) instead of
+// attemptScratchDir's assertGeneration throwing. Every REAL caller today (buildEligibilityInputs's
+// generationFor = attemptCount(id) + 1) already guarantees a defined positive integer, so this
+// default never actually fires for runExecution or prepBatch — it only forecloses the gap for
+// whichever caller arrives next without that guarantee.
+//
+// `parallel` decides lane-session assignment ONLY (round-robin across `laneSessions` via
+// assignLanes) — it is the caller's own "batch vs single" decision (runExecution's outer
+// `laneCount > 1` branch), not re-derived here. `laneSessions` must already be sized to the
+// lane count this round actually uses (laneSessionNames(runDir, effectiveLanes)); empty/
+// ignored when `parallel` is false. Every entry's scratch dir is created (mkdir -p) before
+// this function returns — the ONE place serial, parallel, and prep-batch agree a dispatched
+// unit's scratch container exists before any prompt referencing it is handed out.
+export async function buildExecutionRequests({ run }, opts) {
+  const {
+    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions = [],
+  } = opts
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) {
+    throw new Error('buildExecutionRequests: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  }
+
+  const buildEntry = (scenario, rawGeneration, laneSession) => {
+    const generation = rawGeneration ?? 1
+    const promptOpts = derivePhase2PromptOpts({
+      scenario, strategyTestRunDir, invariants: invariantsDoc,
+      preflight: run.preflight, capture: run.capture,
+    })
+    const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
+      ...promptOpts, generation, scratchDir, briefingText,
+    })
+    return { scenario, prompt, promptOpts, generation, laneSession, scratchDir }
+  }
+
+  const assignments = parallel ? assignLanes(selected.map((s) => s.id), laneSessions.length) : []
+  const entries = selected.map((scenario, i) => {
+    const laneSession = parallel ? laneSessions[assignments[i].lane - 1] : undefined
+    return buildEntry(scenario, generationFor(scenario.id), laneSession)
+  })
+  await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
+  return { entries }
 }
 
 async function runExecution(state, opts) {
@@ -2704,22 +2768,11 @@ async function runExecution(state, opts) {
   // (not per unit) — loadExecBriefing() is a real file read, and every dispatched unit this
   // round splices in the exact same template text, only the substituted scratchDir differs.
   const briefingText = loadExecBriefing()
-  const buildEntry = (scenario, generation, laneSession) => {
-    const promptOpts = derivePhase2PromptOpts({
-      scenario, strategyTestRunDir, invariants: invariantsDoc,
-      preflight: run.preflight, capture: run.capture,
-    })
-    // The scratch dir is unit-generic (attemptScratchDir keys on kind/unitId/generation
-    // only) — this is the SAME path buildScenarioManifest computes independently for
-    // env.QA_BROWSER_SCRATCH_DIR/TMPDIR, so the prompt's briefing and the dispatched
-    // request always agree on where the executor's private scratch container lives.
-    const scratchDir = attemptScratchDir(opts.runDir, 'scenario', scenario.id, generation)
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, opts.runDir, {
-      ...promptOpts, generation, scratchDir, briefingText,
-    })
-    return { scenario, prompt, promptOpts, generation, laneSession, scratchDir }
-  }
 
+  // Task 6 (checklist 3, A5/A8): prompt/scratch/lane assembly itself now lives in
+  // buildExecutionRequests (shared with prep-batch, prepBatch.mjs) — this stage keeps only
+  // the pieces that are its own: deciding effectiveLanes/laneSessions (a scheduling decision
+  // tied to THIS dispatch round), building the spawn_manifest_* artifact, and the debug log.
   let manifest
   let manifestPath
   if (laneCount > 1) {
@@ -2730,13 +2783,13 @@ async function runExecution(state, opts) {
     // must not make the preflight open idle browsers.
     const effectiveLanes = Math.min(laneCount, selected.length)
     const laneSessions = laneSessionNames(opts.runDir, effectiveLanes)
-    const assignments = assignLanes(selected.map((s) => s.id), effectiveLanes)
-    const entries = selected.map((scenario, i) =>
-      buildEntry(scenario, generationFor(scenario.id), laneSessions[assignments[i].lane - 1]))
-    // Task 3 (checklist 3, A8): create every dispatched request's scratch dir BEFORE the
-    // manifest is written, so it already exists by the time the executor reads the
+    // Task 3 (checklist 3, A8): buildExecutionRequests creates every dispatched request's
+    // scratch dir BEFORE returning, so it already exists by the time the executor reads the
     // briefing's "It already exists" claim — never lazily created by the executor itself.
-    await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
+    const { entries } = await buildExecutionRequests({ run }, {
+      runDir: opts.runDir, envInfo, invariantsDoc, briefingText, selected, generationFor,
+      parallel: true, laneSessions,
+    })
     manifest = buildScenarioBatchManifest(opts.runDir, entries, { laneCount: effectiveLanes, laneSessions })
     manifestPath = join(opts.runDir, 'spawn_manifest_exec_batch.json')
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
@@ -2747,12 +2800,13 @@ async function runExecution(state, opts) {
     }))
   } else {
     // Serial: single-request, canonical container + shared session (byte-identical legacy path).
-    const scenario = selected[0]
-    const generation = generationFor(scenario.id)
-    const { prompt, promptOpts, scratchDir } = buildEntry(scenario, generation, undefined)
     // Task 3 (checklist 3, A8): same scratch-dir creation as the parallel branch above —
     // before the manifest is written, so it exists once the executor reads its prompt.
-    await mkdir(scratchDir, { recursive: true })
+    const { entries } = await buildExecutionRequests({ run }, {
+      runDir: opts.runDir, envInfo, invariantsDoc, briefingText, selected, generationFor,
+      parallel: false,
+    })
+    const { scenario, prompt, promptOpts, generation } = entries[0]
     manifest = buildScenarioManifest(opts.runDir, scenario, prompt, { generation })
     manifestPath = join(opts.runDir, `spawn_manifest_exec_${scenario.id}.json`)
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'execution:select', {
@@ -3086,6 +3140,17 @@ async function main() {
     // auto-invokes this before Stage-6 fan-out.
     const { runEnsureLanesAuthedCli } = await import('../browser-session/ensureLanesAuthed.mjs')
     await runEnsureLanesAuthedCli(opts)
+    return
+  }
+  if (opts.stage === 'prep-batch') {
+    // Deterministic batch-preparation verb (Task 6, checklist 3, A5/A8) — bypasses the
+    // task.json/run.json stage-handler dance entirely (like reconcile/ensure-lanes-authed
+    // above): prepBatch.mjs does its own read-only-except-prepared_batch.json I/O and never
+    // spends an attempt or appends an event, so routing it through the normal
+    // handler+saveState flow (which unconditionally rewrites task.json/run.json) would be
+    // both unnecessary and semantically wrong for a "prepare, don't dispatch" verb.
+    const { runPrepBatchCli } = await import('../batch/prepBatch.mjs')
+    await runPrepBatchCli(opts)
     return
   }
 

@@ -57,6 +57,12 @@ Lane auth:
                                    Standalone diagnostic verb; exits 0 only when every
                                    attempted lane is authed.
 
+Batch orchestration:
+  prep-batch <runDir>              Deterministically prepare the next dispatch batch's
+                                   prompts/scratch dirs/lane plan and write
+                                   <runDir>/batches/prepared_batch.json (no options; never
+                                   spends an attempt or appends an event — safe to re-run).
+
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
   --dry-run                        Run Stages 1-5 only; skip execution
@@ -186,6 +192,31 @@ if [[ "${1:-}" == "ensure-lanes-authed" ]]; then
     exit 1
   fi
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" ensure-lanes-authed "${LANE_AUTH_RUN_DIR}"
+  exit $?
+fi
+
+# Deterministically prepare the next dispatch batch's prompts/scratch dirs/lane plan and
+# write <runDir>/batches/prepared_batch.json (Task 6, checklist 3, A5/A8). Standalone verb
+# (mirrors migrate-run-artifacts/ensure-lanes-authed above) — never spends an attempt or
+# appends an event, so it is always safe to re-run; an unchanged run state re-prepares a
+# byte-identical record.
+if [[ "${1:-}" == "prep-batch" ]]; then
+  PREP_BATCH_RUN_DIR="${2:-}"
+  if [[ -z "${PREP_BATCH_RUN_DIR}" ]]; then
+    printf 'Error: prep-batch requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: prep-batch takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${PREP_BATCH_RUN_DIR}" ]]; then
+    log_error "No run found at ${PREP_BATCH_RUN_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" prep-batch "${PREP_BATCH_RUN_DIR}"
   exit $?
 fi
 
