@@ -188,3 +188,86 @@ describe('findUnmetObjectRequirement — the contract sentence (binding requirem
     expect(findUnmetObjectRequirement(requirements, lookup).component_id).toBe('grid')
   })
 })
+
+// Checklist 2 / Task 6 (fix A4) — the REAL commit-time WRAPPER shape (atomicUnitCommit.mjs):
+// `entry.components[]` holds `{component_id, status, verification}`, never a bare
+// verification record. Every branch here (component_id / capability / object-level) must
+// unwrap the same way componentReady/deriveStatusFromComponents already do — this is the
+// end-to-end regression pin for the C2.5 eligibility gate against real committed data.
+function wrappedComponent(componentId, verifiedField, status, overrides = {}) {
+  return {
+    component_id: componentId,
+    status,
+    verification: {
+      component_id: componentId,
+      verified_field: verifiedField,
+      observed_value: 1,
+      verified_at: '2026-07-01T00:00:00Z',
+      status,
+      evidence_ref: `objects/obj-A/${componentId}.png`,
+      ...overrides,
+    },
+  }
+}
+
+function partialEntryWrapped() {
+  return {
+    name: 'obj-A',
+    status: 'partial',
+    components: [
+      wrappedComponent('toolbar', 'toolbar_rendered', 'ready'),
+      wrappedComponent('grid', 'row_count', 'failed', { observed_value: undefined }),
+    ],
+  }
+}
+
+describe('findUnmetObjectRequirement — REAL commit-time wrapped component shape (checklist 2, Task 6)', () => {
+  it('a PARTIAL object (wrapped) with the NAMED component ready is satisfied (component-level)', () => {
+    const lookup = buildObjectEntryLookup({ strategy_objects: [partialEntryWrapped()], standalone_files: [] })
+    expect(findUnmetObjectRequirement([{ object: 'obj-A', component_id: 'toolbar' }], lookup)).toBe(null)
+  })
+
+  it('a PARTIAL object (wrapped) with the NAMED component failed is unmet, naming the UNWRAPPED component status', () => {
+    const lookup = buildObjectEntryLookup({ strategy_objects: [partialEntryWrapped()], standalone_files: [] })
+    expect(findUnmetObjectRequirement([{ object: 'obj-A', component_id: 'grid' }], lookup)).toEqual({
+      object: 'obj-A', component_id: 'grid', component_status: 'failed', object_status: 'partial',
+    })
+  })
+
+  it('object-LEVEL requirement (wrapped) is satisfied once every component is ready — proves the derivation uses deriveStatusFromComponents, not raw deriveObjectStatus over un-unwrapped wrappers', () => {
+    const manifest = {
+      strategy_objects: [{
+        name: 'obj-C',
+        components: [
+          wrappedComponent('grid', 'row_count', 'ready'),
+          wrappedComponent('toolbar', 'toolbar_rendered', 'ready'),
+        ],
+      }],
+      standalone_files: [],
+    }
+    const lookup = buildObjectEntryLookup(manifest)
+    expect(findUnmetObjectRequirement([{ object: 'obj-C' }], lookup)).toBe(null)
+  })
+
+  it('capability match (wrapped): satisfied iff a READY wrapped component\'s nested verified_field equals the capability', () => {
+    const lookup = buildObjectEntryLookup({ strategy_objects: [partialEntryWrapped()], standalone_files: [] })
+    expect(findUnmetObjectRequirement([{ object: 'obj-A', capability: 'toolbar_rendered' }], lookup)).toBe(null)
+  })
+
+  it('capability miss (wrapped): a FAILED wrapped component sharing the verified_field never satisfies the capability', () => {
+    const lookup = buildObjectEntryLookup({ strategy_objects: [partialEntryWrapped()], standalone_files: [] })
+    expect(findUnmetObjectRequirement([{ object: 'obj-A', capability: 'row_count' }], lookup)).toEqual({
+      object: 'obj-A', capability: 'row_count', component_status: null, object_status: 'partial',
+    })
+  })
+
+  it('a wrapper status disagreeing with its nested verification.status: the unwrapped verification record governs the reported component_status too', () => {
+    const entry = {
+      name: 'obj-D',
+      components: [wrappedComponent('panel', 'title', 'ready', { status: 'failed', observed_value: undefined })],
+    }
+    const lookup = buildObjectEntryLookup({ strategy_objects: [entry], standalone_files: [] })
+    const result = findUnmetObjectRequirement([{ object: 'obj-D', component_id: 'panel' }], lookup)
+    expect(result.component_status).toBe('failed') // verification.status, NOT the wrapper's 'ready'
+  })
+})

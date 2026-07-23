@@ -315,6 +315,77 @@ describe('componentReady — strictly over authoritative component records', () 
   })
 })
 
+// Checklist 2 / Task 6 (fix A4) — the REAL commit-time WRAPPER shape (atomicUnitCommit.mjs
+// / C2.2): `entry.components[]` holds `{ component_id, status, verification: {
+// component_id, verified_field, observed_value, verified_at, status, evidence_ref } }`,
+// never a bare verification record. componentReady must unwrap `match?.verification ??
+// match` the same way hasFailedComponent/deriveStatusFromComponents already do (see their
+// describe blocks) — reading `verified_field`/`verified_at`/`evidence_ref` off the WRAPPER
+// itself (which lacks them) always fails validateComponentRecord and reports not-ready for
+// a genuinely ready committed component.
+function wrappedComponent(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+describe('componentReady — commit-time WRAPPED shape ({component_id, status, verification}) (checklist 2, Task 6)', () => {
+  it('true for a ready wrapped component — the real committed manifest shape', () => {
+    const entry = { components: [wrappedComponent('toolbar', 'ready')] }
+    expect(componentReady(entry, 'toolbar')).toBe(true)
+  })
+
+  it('false for a failed wrapped component', () => {
+    const entry = { components: [wrappedComponent('grid', 'failed', { observed_value: undefined })] }
+    expect(componentReady(entry, 'grid')).toBe(false)
+  })
+
+  it('a PARTIAL object still reports the ready wrapped sibling as ready and the failed sibling as not', () => {
+    const entry = {
+      components: [
+        wrappedComponent('toolbar', 'ready'),
+        wrappedComponent('grid', 'failed', { observed_value: undefined }),
+      ],
+    }
+    expect(componentReady(entry, 'toolbar')).toBe(true)
+    expect(componentReady(entry, 'grid')).toBe(false)
+  })
+
+  it('false for a wrapped component whose nested verification is structurally invalid (malformed evidence never counts, wrapped or not)', () => {
+    const entry = {
+      components: [{ component_id: 'panel', status: 'ready', verification: { component_id: 'panel', status: 'ready' } }],
+    }
+    expect(componentReady(entry, 'panel')).toBe(false)
+  })
+
+  // Decision (documented): post-C2.2 commit validation a wrapper's own `status` can never
+  // disagree with its nested `verification.status` (atomicUnitCommit.mjs rejects that
+  // combination as OBJECT_COMPONENT_STATUS_CONFLICT before it ever reaches the manifest) —
+  // but hand-built/fixture data can still construct the disagreement. When it does, the
+  // UNWRAPPED verification record's own status governs, never the wrapper's — the same rule
+  // deriveStatusFromComponents/hasFailedComponent already encode by unwrapping before ever
+  // reading `.status`.
+  it('a wrapper claiming "ready" whose nested verification says "failed" is NOT ready — the verification record governs', () => {
+    const entry = { components: [wrappedComponent('panel', 'ready', { status: 'failed', observed_value: undefined })] }
+    expect(componentReady(entry, 'panel')).toBe(false)
+  })
+
+  it('a wrapper claiming "failed" whose nested verification says "ready" IS ready — the verification record governs, not the wrapper', () => {
+    const entry = { components: [wrappedComponent('panel', 'failed', { status: 'ready' })] }
+    expect(componentReady(entry, 'panel')).toBe(true)
+  })
+})
+
 // Checklist 2 / Task 6 (fix A4) — hasFailedComponent is the single "is this object a retry
 // candidate" predicate, shared by runStage.mjs's legacy pending filter and
 // objectCreatorBuilder.mjs's retry-scoped prompt builders.

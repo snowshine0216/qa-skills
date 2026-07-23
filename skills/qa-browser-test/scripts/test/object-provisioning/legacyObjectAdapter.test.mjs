@@ -217,6 +217,20 @@ describe('componentReady is NEVER satisfied by adapter output — for every mapp
       expect(componentReady(view, component.component_id)).toBe(false)
     }
   })
+
+  // Checklist 2 / Task 6 (fix A4) — explicit pin that the invariant SURVIVES the
+  // componentReady unwrap fix (`match?.verification ?? match`). A synthetic adapter
+  // component always carries `verification: null`; `null ?? match` falls back to the
+  // WRAPPER itself, which never carries verified_field/verified_at/evidence_ref/
+  // observed_value — so it still fails validateComponentRecord regardless of what
+  // `status` the wrapper claims. mapClaimStatus never actually emits 'ready' (see its
+  // own doc comment), so this hand-forces status: 'ready' to prove the invariant holds
+  // even in that hypothetical, not just for the 'failed'/'unverified' statuses the
+  // adapter really produces.
+  it('the never-satisfies invariant survives the unwrap fix, even for a hand-forced status: "ready"', () => {
+    const view = { components: [{ component_id: 'X', status: 'ready', verification: null }] }
+    expect(componentReady(view, 'X')).toBe(false)
+  })
 })
 
 describe('purity — adapter never mutates its input', () => {

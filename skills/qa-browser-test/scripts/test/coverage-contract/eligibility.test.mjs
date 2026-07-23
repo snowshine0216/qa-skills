@@ -284,6 +284,64 @@ describe('evaluateUnitEligibility — OBJECT_COMPONENT_NOT_READY gate (Task 5, f
   })
 })
 
+// Checklist 2 / Task 6 (fix A4) — the REAL commit-time WRAPPED shape (atomicUnitCommit.mjs)
+// end-to-end through evaluateUnitEligibility, not just the sourcing/lookup logic covered in
+// objectRequirements.test.mjs. Before the componentReady unwrap fix, the C2.5 gate could
+// NEVER be satisfied by a real committed entry — this pins the fix at the wiring level too.
+function wrappedComponent(componentId, verifiedField, status, overrides = {}) {
+  return {
+    component_id: componentId,
+    status,
+    verification: {
+      component_id: componentId,
+      verified_field: verifiedField,
+      observed_value: 1,
+      verified_at: '2026-07-01T00:00:00Z',
+      status,
+      evidence_ref: `objects/obj-A/${componentId}.png`,
+      ...overrides,
+    },
+  }
+}
+
+function partialObjectLookupWrapped() {
+  return buildObjectEntryLookup({
+    strategy_objects: [{
+      name: 'obj-A',
+      status: 'partial',
+      components: [
+        wrappedComponent('toolbar', 'toolbar_rendered', 'ready'),
+        wrappedComponent('grid', 'row_count', 'failed', { observed_value: undefined }),
+      ],
+    }],
+    standalone_files: [],
+  })
+}
+
+describe('evaluateUnitEligibility — OBJECT_COMPONENT_NOT_READY gate against the REAL wrapped commit shape (checklist 2, Task 6)', () => {
+  it('a PARTIAL object (wrapped) whose consumer names the READY component is eligible', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', component_id: 'toolbar' }],
+      objectEntries: partialObjectLookupWrapped(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({ eligible: true })
+  })
+
+  it('a PARTIAL object (wrapped) whose consumer names the FAILED sibling component is blocked with the exact detail', () => {
+    const args = baseArgs({
+      requiresObjectComponents: [{ object: 'obj-A', component_id: 'grid' }],
+      objectEntries: partialObjectLookupWrapped(),
+    })
+    expect(evaluateUnitEligibility(args)).toEqual({
+      eligible: false,
+      reason: {
+        code: 'OBJECT_COMPONENT_NOT_READY',
+        detail: { object: 'obj-A', component_id: 'grid', component_status: 'failed', object_status: 'partial' },
+      },
+    })
+  })
+})
+
 describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT > RETRY_EXHAUSTED > OBJECT_COMPONENT_NOT_READY > SETUP_BLOCKED > DEPENDENCY_UNMET', () => {
   const unmetDependencyView = {
     id: 'unit-a',

@@ -3,10 +3,10 @@
 // resolves WHERE that declaration comes from (frozen manifest execution unit vs the scenario's
 // own parsed structure) and WHETHER each declared requirement is currently satisfied, consulting
 // ONLY authoritative `entry.components[]` (componentReadiness.mjs's componentReady /
-// deriveObjectStatus) — a legacy entry's cached `status`/`created` fields are NEVER consulted
-// here, and an adapter-synthesized component (legacyObjectAdapter.mjs) never satisfies a
-// requirement, by construction (its synthetic record never passes validateComponentRecord — see
-// componentReady/deriveObjectStatus themselves). Absent any declaration, this gate is completely
+// deriveStatusFromComponents) — a legacy entry's cached `status`/`created` fields are NEVER
+// consulted here, and an adapter-synthesized component (legacyObjectAdapter.mjs) never satisfies
+// a requirement, by construction (its synthetic record never passes validateComponentRecord — see
+// componentReady/deriveStatusFromComponents themselves). Absent any declaration, this gate is completely
 // inert — `findUnmetObjectRequirement` on an empty/absent requirements list is always `null` —
 // preserving today's ungated behavior for every run that never sets
 // `requires_object_components` (regression pin, checklist 2 controller resolution).
@@ -16,7 +16,7 @@
 // sourcing/lookup/satisfaction logic lives. Every export is a pure function of its arguments —
 // no I/O; callers (runStage.mjs's buildEligibilityInputs) do the manifest/scenario reads.
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
-import { componentReady, deriveObjectStatus } from '../object-provisioning/componentReadiness.mjs'
+import { componentReady, deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
 
 // Pure: which declaration source wins for one unit. The frozen manifest's execution-unit entry
 // (schema-2 manifests MAY carry `requires_object_components` per-unit, as pure passthrough data
@@ -51,9 +51,20 @@ function lookupEntry(objectEntries, key) {
   return objectEntries instanceof Map ? objectEntries.get(key) : objectEntries[key]
 }
 
+// Pure: unwrap a component to its authoritative record — same `c?.verification ?? c`
+// pattern componentReady/hasFailedComponent/deriveStatusFromComponents use for the
+// commit-time wrapper shape ({component_id, status, verification}); a bare record
+// unwraps to itself. When a wrapper's own `status` disagrees with its nested
+// `verification.status` (structurally impossible post-C2.2 validation, but hand-built
+// fixture data can still construct it), the unwrapped record's status is what governs.
+function unwrapComponent(c) {
+  return c?.verification ?? c
+}
+
 function componentStatusOf(entry, componentId) {
   const components = Array.isArray(entry?.components) ? entry.components : []
-  return components.find((c) => c?.component_id === componentId)?.status ?? null
+  const match = components.find((c) => c?.component_id === componentId)
+  return unwrapComponent(match)?.status ?? null
 }
 
 // Pure: is ONE requirement satisfied right now, given the object entry it names? Three shapes
@@ -68,15 +79,18 @@ function componentStatusOf(entry, componentId) {
 //     failed/unverified is unmet, even when other components on the object are ready for
 //     something else).
 //   - neither present -> object-LEVEL: satisfied iff the object's DERIVED status (over
-//     `entry.components[]`, via deriveObjectStatus — never the cached `entry.status` /
-//     `entry.created`) is 'created'. A 'partial' object never satisfies an object-level
-//     requirement, only a fully-created one does.
+//     `entry.components[]`, via deriveStatusFromComponents — never the cached `entry.status` /
+//     `entry.created`, and never raw deriveObjectStatus over un-unwrapped wrappers) is
+//     'created'. A 'partial' object never satisfies an object-level requirement, only a
+//     fully-created one does.
 // Every branch consults ONLY `entry.components[]` — a legacy entry with no components array (or
 // one adapted by legacyObjectAdapter.mjs, whose synthetic record never passes
 // validateComponentRecord) always reports unsatisfied here, by construction of componentReady /
-// deriveObjectStatus — this module adds no separate "trust legacy status" fallback of its own.
+// deriveStatusFromComponents — this module adds no separate "trust legacy status" fallback of
+// its own.
 function evaluateRequirement(requirement, entry) {
-  const objectStatus = deriveObjectStatus(entry?.components).status
+  const components = Array.isArray(entry?.components) ? entry.components : []
+  const objectStatus = deriveStatusFromComponents(components)
 
   if (requirement.component_id) {
     return {
@@ -91,16 +105,15 @@ function evaluateRequirement(requirement, entry) {
   }
 
   if (requirement.capability) {
-    const components = Array.isArray(entry?.components) ? entry.components : []
     const match = components.find(
-      (c) => c?.verified_field === requirement.capability && componentReady(entry, c.component_id),
+      (c) => unwrapComponent(c)?.verified_field === requirement.capability && componentReady(entry, c?.component_id),
     )
     return {
       satisfied: Boolean(match),
       detail: {
         object: requirement.object,
         capability: requirement.capability,
-        component_status: match?.status ?? null,
+        component_status: unwrapComponent(match)?.status ?? null,
         object_status: objectStatus,
       },
     }

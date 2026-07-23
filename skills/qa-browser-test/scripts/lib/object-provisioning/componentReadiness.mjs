@@ -134,11 +134,13 @@ export function deriveStatusFromComponents(components) {
 /**
  * Pure: is ONE named component ready, strictly over `entry.components[]`? Never
  * consults `entry.created`/`entry.location`/`entry.status` (advisory-only fields).
+ * Unwraps `match?.verification ?? match` first — the wrapper alone lacks verified_field/
+ * verified_at/evidence_ref (same unwrap hasFailedComponent/deriveStatusFromComponents use).
  */
 export function componentReady(entry, componentId) {
   const components = Array.isArray(entry?.components) ? entry.components : []
   const match = components.find((c) => c?.component_id === componentId)
-  return match ? isReadyComponent(match) : false
+  return match ? isReadyComponent(match?.verification ?? match) : false
 }
 
 /**
