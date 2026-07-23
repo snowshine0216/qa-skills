@@ -1949,16 +1949,30 @@ export function statusForScheduling(scenario) {
   return isSchedulingBlocked(scenario) ? 'pending' : scenario.status
 }
 
+// Same marker parseTestProgress.mjs's isV2Document / progressStore.mjs's
+// refuseLegacyMutation key on — duplicated (not imported) by the same convention those
+// modules already use: this detector is deliberately private, each module re-derives it
+// locally rather than sharing an import.
+const V2_MONOLITH_MARKER_RE = /coverage_contract_version:\s*2\b/
+
 // I/O: persist WHY each still-pending unit didn't run before the execution stage
-// completes with none selected — task.scenarios always; the v2 sharded progress store
-// too, through the single-writer runtime-actor mutation path (mutateProgressUnit),
-// when one exists. v1 runs (coverageManifest null) update task.json only — v1's
-// monolithic progress doc has no per-unit status machinery for this, so it stays
-// untouched, exactly like every other v1 write in this stage. A v2 run with no canonical
-// (sharded) progress store yet (LEGACY_RESUME_NO_TEST_PROGRESS) also skips the progress
-// write — there is nothing to mutate. Exported for the same reason as
-// SCHEDULING_BLOCK_CODES above — a focused test on the allowlist itself, independent of
-// driving a whole execution stage through a live scenario shaped to trigger it.
+// completes with none selected — task.scenarios always; the v2 progress store too,
+// whichever shape it is currently in. A canonical (sharded) store mutates through the
+// single-writer runtime-actor path (mutateProgressUnit). A v2 run still on the legacy
+// monolith (review finding #2 — this used to be a silent skip, letting test_progress.md
+// diverge from task.json forever for exactly these runs) reuses the SAME patch mechanism
+// production reconcile already uses for this shape (progressReconcileV2.mjs's
+// reconcileV2Monolith/applyProjectionToMonolith): progressMdWriter.mjs's whole-file
+// updateScenarioStatus, never mutateProgressUnit — mutateProgressUnit explicitly REFUSES
+// to touch a legacy v2 monolith (PROGRESS_MIGRATION_REQUIRED, progressStore.mjs's
+// refuseLegacyMutation) because the sharded store's single-writer contract does not
+// apply to it. v1 runs (coverageManifest null) update task.json only — v1's monolithic
+// progress doc has no per-unit status machinery for this, so it stays untouched, exactly
+// like every other v1 write in this stage. A v2 run with no progress artifact at all yet
+// (LEGACY_RESUME_NO_TEST_PROGRESS) also skips the progress write — there is nothing to
+// mutate. Exported for the same reason as SCHEDULING_BLOCK_CODES above — a focused test
+// on the allowlist itself, independent of driving a whole execution stage through a live
+// scenario shaped to trigger it.
 export async function persistBlockedReasons({ task, runDir, blocked, coverageManifest }) {
   const persistable = [...blocked.entries()].filter(([, reason]) => SCHEDULING_BLOCK_CODES.has(reason?.code))
   if (persistable.length === 0) return task
@@ -1980,15 +1994,163 @@ export async function persistBlockedReasons({ task, runDir, blocked, coverageMan
         await mutateProgressUnit(runDir, unitId, 'runtime', (block) =>
           updateUnitStatus(block, 'blocked', JSON.stringify(reason)))
       }
+    } else if (progress?.assembledText && V2_MONOLITH_MARKER_RE.test(progress.assembledText)) {
+      const { updateScenarioStatus: patchMonolithStatus, UNIT_STATUS_LABEL } = await import('../progress-tracking/progressMdWriter.mjs')
+      const { statusText } = await import('../progress-tracking/progressGroundTruth.mjs')
+      const patchedMd = persistable.reduce(
+        (md, [unitId, reason]) => patchMonolithStatus(md, unitId, statusText(UNIT_STATUS_LABEL.blocked, JSON.stringify(reason))),
+        progress.assembledText,
+      )
+      await writeLegacyProgress(runDir, patchedMd)
     }
   }
 
   return updatedTask
 }
 
+// F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
+// legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
+//
+// Setup-blocking closes the OTHER Task 6 watch-item: a unit whose shared setup check
+// journaled fail/blocked stops being offered further dispatch for its remaining checks,
+// exactly like isUnitBlockedBySetup documents. computeSetupBlockedUnits reads every v2
+// unit's journal directly (not just ones with a result.json this round), so a
+// crashed-mid-run unit is caught too.
+//
+// Fix A2 (Task 4): serial and parallel share ONE eligibility predicate
+// (coverage-contract/eligibility.mjs) instead of parallel gating on typed dependencies /
+// setup-block / matrix chapter-gate while serial's bare `.find()` skipped all of it.
+// Each selection mode only differs in how its `dependencyView` is projected — the
+// pending/error, retry-cap, setup-block, and dependency checks themselves are evaluated
+// identically for every candidate, serial or parallel.
+//
+// Task 7 (coverage-contract v2): a v2 run (coverageManifest present) ALWAYS uses typed-
+// dependency eligibility instead of the legacy `depends_on`-pass-only gate — never only
+// when `dependencies` happens to be non-empty. A v2 unit's own `depends_on` field (as
+// parsed from test_progress.md's `**Depends on:**` line) is a descriptive STRING, not
+// the array `.every()` expects; falling through to the legacy branch for a v2 unit with
+// zero typed edges would crash on `.every is not a function`, not just under-gate.
+// `isUnitEligible` already treats "no dependencies target this unit" as eligible, so
+// this is a strict superset of the old behavior for v2, and byte-identical for v1
+// (coverageManifest is null on every v1 run — no manifest file is ever generated).
+//
+// Matrix mode folds its chapter-gate boolean into a synthetic single-edge
+// dependencyView so it flows through the SAME isUnitEligible/requires_pass composition
+// as v1/v2 — a "producer" id that never appears in statusById is never satisfied. v1's
+// `depends_on` array maps onto the identical requires_pass semantics scheduler.mjs
+// already owns for typed dependencies — no logic duplication either way.
+//
+// Task 5 (fix A2, part 3): a unit this stage itself marked 'blocked' as a scheduling
+// snapshot (see statusForScheduling) reports back as 'pending' here so it is
+// re-evaluated fresh every resume instead of reading as permanently TERMINAL_STATE.
+//
+// Review finding #1 (blocked re-entry is inert in production): extracted so the
+// resume-reopen probe (hasReopenableBlockedUnit, below) and the real selection flow
+// inside runExecution share the IDENTICAL `evaluate` function — a hand-duplicated peek
+// could drift from real dispatch and either never reopen (probe stricter than reality)
+// or reopen every call without ever actually redispatching (probe looser than reality).
+// Sharing one implementation makes that impossible by construction.
+async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
+  // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
+  const eventsForRetry = await readEvents(runDir)
+  const attemptCount = (id) => eventsForRetry.filter(
+    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === id,
+  ).length
+  // #374: the authoritative dispatch generation = prior REAL dispatches + 1. Attempts are
+  // recorded by `mark-scenario-dispatched` (runStageMarkDispatched.mjs), the sole writer of
+  // scenario_start. Emitting a manifest is NOT a dispatch and must never charge the budget —
+  // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
+  // scenario ever having run. Computed once here and threaded through the manifest builders.
+  const generationFor = (id) => attemptCount(id) + 1
+  const statusById = new Map((task.scenarios || []).map((s) => [s.id, statusForScheduling(s)]))
+  const passedSet = new Set((task.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
+
+  const objectsManifestForGate = await readObjectsManifest(runDir)
+  let matrixModel = null
+  let isScenarioUnblockedFn = null
+  let matrixScenarios = null
+  if (objectsManifestForGate) {
+    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('../test-plan/subObjectV1.mjs')
+    if (isSubObjectV1(objectsManifestForGate)) {
+      matrixModel = parseMatrix(objectsManifestForGate)
+      matrixScenarios = scenariosFromMatrix(matrixModel)
+      isScenarioUnblockedFn = isScenarioUnblocked
+    }
+  }
+
+  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(runDir, coverageManifest) : new Map()
+
+  const dependencyViewFor = (s) => {
+    if (matrixModel) {
+      const unblocked = isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
+      // Sentinel producer id — NEVER a real unit id, by construction of both id grammars
+      // in this codebase (v2: `<source>--<surface>--<mode>`; matrix: `c<chapter>p<page>-
+      // <op>`, scenariosFromMatrix above). It exists only so the chapter-gate boolean can
+      // flow through the same requires_pass/isUnitEligible composition as v1/v2 edges: a
+      // producer id absent from statusById is never "passed". Must never collide with a
+      // real unit-id grammar — do not reuse this literal string elsewhere.
+      return { id: s.id, dependencies: unblocked ? [] : [{ from: 'matrix-chapter-gate', to: s.id, type: 'requires_pass' }] }
+    }
+    if (coverageManifest) return buildDependencyView(coverageManifest, s.id)
+    return { id: s.id, dependencies: (s.depends_on || []).map((dep) => ({ from: dep, to: s.id, type: 'requires_pass' })) }
+  }
+
+  // Review finding #1 on Task 4: `setupBlockedByUnit` now maps to `{ blocked, check_id?,
+  // status? }` (see computeSetupBlockedUnits) rather than a bare boolean — pass the whole
+  // blocking-entry object through when blocked so evaluateUnitEligibility's SETUP_BLOCKED
+  // reason can name the failing check, or `null` (falsy) otherwise/for v1.
+  const evaluate = (s) => {
+    const setupBlockEntry = coverageManifest ? setupBlockedByUnit.get(s.id) : null
+    return evaluateUnitEligibility({
+      scenario: s,
+      dependencyView: dependencyViewFor(s),
+      statusById,
+      events: eventsForRetry,
+      setupBlocked: setupBlockEntry?.blocked ? setupBlockEntry : null,
+      maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
+      attemptCount: attemptCount(s.id),
+    })
+  }
+
+  return { eventsForRetry, attemptCount, generationFor, statusById, evaluate }
+}
+
+// Review finding #1: a unit persisted 'blocked' with DEPENDENCY_UNMET/SETUP_BLOCKED must
+// be able to redispatch via a real CLI invocation once its blocking condition clears —
+// before this fix nothing ever reopened the execution stage once selectEligibleUnits
+// found nothing eligible, so a blocked unit could only ever redispatch in a test that
+// manually reset task.stages.execution.status (the resume tests this fix updates used to
+// do exactly that). RETRY_EXHAUSTED never reopens here (the attempt cap is a hard stop,
+// controller resolution #5 — attemptCount is sourced from events.jsonl, never from this
+// status, so even a re-check would just re-block identically; excluding it up front
+// avoids the wasted re-evaluation and never gives a caller the impression this stage
+// would redispatch a retry-exhausted unit). Returns false — no I/O beyond the two
+// manifest reads below — the instant there is nothing scheduling-blocked-and-reopenable
+// to even consider, so the ordinary "already completed, nothing blocked" resume call
+// remains a true no-op: task.json (and every other artifact) untouched, same as before
+// this fix.
+async function hasReopenableBlockedUnit({ task, runDir }) {
+  const reopenCandidates = (task.scenarios || []).filter((s) =>
+    isSchedulingBlocked(s) && s.status_reason.code !== 'RETRY_EXHAUSTED')
+  if (reopenCandidates.length === 0) return false
+  const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  const { evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
+  return reopenCandidates.some((s) => evaluate(s).eligible)
+}
+
 async function runExecution(state, opts) {
   const { task, run } = state
-  if (task.stages.execution.status === 'completed') return state
+  if (task.stages.execution.status === 'completed') {
+    // Review finding #1: re-evaluate ONLY the units this stage itself scheduling-blocked
+    // (DEPENDENCY_UNMET/SETUP_BLOCKED — never RETRY_EXHAUSTED) against CURRENT deps/setup
+    // state before accepting the stage as permanently done. If at least one is eligible
+    // now, fall through into the exact same resume path an 'in_progress' execution stage
+    // already takes below — beginStageWithEvent further down reopens the stage as part of
+    // its normal bookkeeping, and the real selection re-checks every candidate for real
+    // (this probe only decides whether to bother at all). Otherwise: no reopen, no loop,
+    // idempotent — return exactly as before this fix.
+    if (!(await hasReopenableBlockedUnit({ task, runDir: opts.runDir }))) return state
+  }
 
   const progressBeforeReconcile = await readProgressTextOrNull(opts.runDir)
 
@@ -2286,8 +2448,6 @@ async function runExecution(state, opts) {
   const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
 
   // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
-  // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
-  const eventsForRetry = await readEvents(opts.runDir)
   const { testable: allTestable } = buildExecutionPlan(scenarios)
   const requestedTestable = opts.scenarioFilter
     ? filterByIds(allTestable, opts.scenarioFilter)
@@ -2295,101 +2455,19 @@ async function runExecution(state, opts) {
 
   // QA_BROWSER_LANES (default 5) drives fan-out; QA_BROWSER_PARALLEL=false forces serial.
   const laneCount = resolveLaneCount(process.env)
-  const attemptCount = (id) => eventsForRetry.filter(
-    (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === id,
-  ).length
-  // #374: the authoritative dispatch generation = prior REAL dispatches + 1. Attempts are
-  // recorded by `mark-scenario-dispatched` (runStageMarkDispatched.mjs), the sole writer of
-  // scenario_start. Emitting a manifest is NOT a dispatch and must never charge the budget —
-  // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
-  // scenario ever having run. Computed once here and threaded through the manifest builders.
-  const generationFor = (id) => attemptCount(id) + 1
-  // Task 5 (fix A2, part 3): a unit this stage itself marked 'blocked' as a scheduling
-  // snapshot (see statusForScheduling) reports back as 'pending' here so it is
-  // re-evaluated fresh every resume instead of reading as permanently TERMINAL_STATE.
-  const statusById = new Map((stagedTask.scenarios || []).map((s) => [s.id, statusForScheduling(s)]))
+  // The deps/setup eligibility inputs (events, statusById, dependencyViewFor, setup-block
+  // journal reads, evaluate) are built once by buildEligibilityInputs (above) — the SAME
+  // construction the resume-reopen probe at the top of this function already used to
+  // decide whether to even fall through to here (review finding #1).
+  const {
+    generationFor, statusById, evaluate,
+  } = await buildEligibilityInputs({ task: stagedTask, runDir: opts.runDir, coverageManifest })
   const scopeHasPending = requestedTestable.some(
     (scenario) => ['pending', 'error'].includes(statusById.get(scenario.id)),
   )
   let testable = opts.scenarioFilter && scopeHasPending ? requestedTestable : allTestable
   if (opts.scenarioFilter && !scopeHasPending) {
     console.log('[execution] requested scenario scope is terminal; resuming with the next pending batch')
-  }
-  const passedSet = new Set((stagedTask.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
-
-  // F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
-  // legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
-  const objectsManifestForGate = await readObjectsManifest(opts.runDir)
-  let matrixModel = null
-  let isScenarioUnblockedFn = null
-  let matrixScenarios = null
-  if (objectsManifestForGate) {
-    const { isSubObjectV1, parseMatrix, scenariosFromMatrix, isScenarioUnblocked } = await import('../test-plan/subObjectV1.mjs')
-    if (isSubObjectV1(objectsManifestForGate)) {
-      matrixModel = parseMatrix(objectsManifestForGate)
-      matrixScenarios = scenariosFromMatrix(matrixModel)
-      isScenarioUnblockedFn = isScenarioUnblocked
-    }
-  }
-  // Setup-blocking closes the OTHER Task 6 watch-item: a unit whose shared setup check
-  // journaled fail/blocked stops being offered further dispatch for its remaining checks,
-  // exactly like isUnitBlockedBySetup documents. computeSetupBlockedUnits reads every v2
-  // unit's journal directly (not just ones with a result.json this round), so a
-  // crashed-mid-run unit is caught too.
-  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(opts.runDir, coverageManifest) : new Map()
-
-  // Fix A2 (Task 4): serial and parallel now share ONE eligibility predicate
-  // (coverage-contract/eligibility.mjs) instead of parallel gating on typed dependencies /
-  // setup-block / matrix chapter-gate while serial's bare `.find()` skipped all of it.
-  // Each selection mode only differs in how its `dependencyView` is projected — the
-  // pending/error, retry-cap, setup-block, and dependency checks themselves are evaluated
-  // identically for every candidate, serial or parallel.
-  //
-  // Task 7 (coverage-contract v2): a v2 run (coverageManifest present) ALWAYS uses typed-
-  // dependency eligibility instead of the legacy `depends_on`-pass-only gate — never only
-  // when `dependencies` happens to be non-empty. A v2 unit's own `depends_on` field (as
-  // parsed from test_progress.md's `**Depends on:**` line) is a descriptive STRING, not
-  // the array `.every()` expects; falling through to the legacy branch for a v2 unit with
-  // zero typed edges would crash on `.every is not a function`, not just under-gate.
-  // `isUnitEligible` already treats "no dependencies target this unit" as eligible, so
-  // this is a strict superset of the old behavior for v2, and byte-identical for v1
-  // (coverageManifest is null on every v1 run — no manifest file is ever generated).
-  //
-  // Matrix mode folds its chapter-gate boolean into a synthetic single-edge
-  // dependencyView so it flows through the SAME isUnitEligible/requires_pass composition
-  // as v1/v2 — a "producer" id that never appears in statusById is never satisfied. v1's
-  // `depends_on` array maps onto the identical requires_pass semantics scheduler.mjs
-  // already owns for typed dependencies — no logic duplication either way.
-  const dependencyViewFor = (s) => {
-    if (matrixModel) {
-      const unblocked = isScenarioUnblockedFn(s, passedSet, matrixModel, matrixScenarios)
-      // Sentinel producer id — NEVER a real unit id, by construction of both id grammars
-      // in this codebase (v2: `<source>--<surface>--<mode>`; matrix: `c<chapter>p<page>-
-      // <op>`, scenariosFromMatrix above). It exists only so the chapter-gate boolean can
-      // flow through the same requires_pass/isUnitEligible composition as v1/v2 edges: a
-      // producer id absent from statusById is never "passed". Must never collide with a
-      // real unit-id grammar — do not reuse this literal string elsewhere.
-      return { id: s.id, dependencies: unblocked ? [] : [{ from: 'matrix-chapter-gate', to: s.id, type: 'requires_pass' }] }
-    }
-    if (coverageManifest) return buildDependencyView(coverageManifest, s.id)
-    return { id: s.id, dependencies: (s.depends_on || []).map((dep) => ({ from: dep, to: s.id, type: 'requires_pass' })) }
-  }
-
-  // Review finding #1 on Task 4: `setupBlockedByUnit` now maps to `{ blocked, check_id?,
-  // status? }` (see computeSetupBlockedUnits) rather than a bare boolean — pass the whole
-  // blocking-entry object through when blocked so evaluateUnitEligibility's SETUP_BLOCKED
-  // reason can name the failing check, or `null` (falsy) otherwise/for v1.
-  const evaluate = (s) => {
-    const setupBlockEntry = coverageManifest ? setupBlockedByUnit.get(s.id) : null
-    return evaluateUnitEligibility({
-      scenario: s,
-      dependencyView: dependencyViewFor(s),
-      statusById,
-      events: eventsForRetry,
-      setupBlocked: setupBlockEntry?.blocked ? setupBlockEntry : null,
-      maxSpawnAttempts: MAX_SPAWN_ATTEMPTS,
-      attemptCount: attemptCount(s.id),
-    })
   }
 
   // selectEligibleUnits (coverage-contract/eligibility.mjs) never stops scanning early

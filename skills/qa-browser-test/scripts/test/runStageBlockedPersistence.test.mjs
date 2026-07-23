@@ -9,7 +9,7 @@
 // for scheduling: a later resume re-evaluates it fresh once its blocking condition may
 // have cleared.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -163,17 +163,17 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(first.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
       const blockedTask = readTask(runDir)
       expect(blockedTask.scenarios.find((s) => s.id === 'scenario-02').status_reason?.code).toBe('DEPENDENCY_UNMET')
+      expect(blockedTask.stages.execution.status).toBe('completed')
 
-      // Simulate the dependency resolving out of band — flip ONLY the producer's status,
-      // keep the consumer's persisted blocked state exactly as round 1 left it. Also
-      // reopen the execution stage itself (round 1's `selected.length === 0` completion
-      // path — see runExecution — marks it 'completed' the moment nothing is eligible;
-      // reopening it is an orchestrator-level concern outside this fix's scope, so the
-      // test drives it directly here, exactly like this suite already does for a
-      // 'skipped' stage via shouldRetrySkipped/liftSkippedToPending elsewhere).
+      // Simulate the dependency resolving out of band — flip ONLY the producer's status.
+      // The execution stage is left EXACTLY as round 1 completed it ('completed') — no
+      // external reopen trigger is simulated anymore. Review finding #1:
+      // runExecution's own completed-guard (hasReopenableBlockedUnit) now re-evaluates
+      // the persisted DEPENDENCY_UNMET consumer against this current state itself and
+      // reopens the stage as part of the real resume path — this IS the real path, not a
+      // test-only stand-in for it.
       const resumedTask = {
         ...blockedTask,
-        stages: { ...blockedTask.stages, execution: { ...blockedTask.stages.execution, status: 'in_progress' } },
         scenarios: blockedTask.scenarios.map((s) => (
           s.id === 'scenario-01' ? { ...s, status: 'pass', steps_pass: 1 } : s
         )),
@@ -187,14 +187,42 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(dispatchedScenarioId(manifest)).toBe('scenario-02')
 
       const dispatchedTask = readTask(runDir)
+      expect(dispatchedTask.stages.execution.status).toBe('in_progress')
       const consumer = dispatchedTask.scenarios.find((s) => s.id === 'scenario-02')
       expect(consumer.status).toBe('pending')
       expect(consumer.status_reason).toBeUndefined()
     })
+
+    it('idempotent: a still-unmet dependency does not reopen the stage on a later invocation', () => {
+      setupDependsOnRunDir(runDir, 'DEP-UNMET-NOOP')
+      const first = runExecutionStage(runDir)
+      expect(first.status).toBe(0)
+      const blockedTask = readTask(runDir)
+      expect(blockedTask.stages.execution.status).toBe('completed')
+      expect(blockedTask.scenarios.find((s) => s.id === 'scenario-02').status_reason?.code).toBe('DEPENDENCY_UNMET')
+
+      // The producer is STILL 'fail' — nothing cleared the block. A later invocation
+      // (with no task.json edit at all) must hit hasReopenableBlockedUnit's own
+      // no-candidates-eligible branch and return the state completely unchanged: no
+      // reopen, no re-selection, no dispatch (controller contract: idempotent).
+      const second = runExecutionStage(runDir)
+      expect(second.status).toBe(0)
+      expect(second.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+      const finalTask = readTask(runDir)
+      expect(finalTask.stages.execution.status).toBe('completed')
+      // task.json byte-stable at the level this suite's own precedent asserts
+      // (runStageExecutionLegacyResume.test.mjs): the ambient pre-stage
+      // reconcileFromDisk step rewrites task.json's formatting/updated_at on every
+      // invocation regardless of this fix, so literal whole-file byte equality is not
+      // the right assertion — scenarios + stage content equality is, and neither
+      // changed.
+      expect(finalTask.scenarios).toEqual(blockedTask.scenarios)
+    })
   })
 
   describe('RETRY_EXHAUSTED', () => {
-    it('persists a RETRY_EXHAUSTED status_reason and is NOT re-dispatched on a later resume (attempt cap re-enforced identically)', () => {
+    it('persists a RETRY_EXHAUSTED status_reason and is NOT re-dispatched on a later resume (never reopens at all)', () => {
       setupSoloRunDir(runDir, 'RETRY-EXH-1')
       writeStartEvents(runDir, 'scenario-01', 3)
 
@@ -205,20 +233,20 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       const unit = blockedTask.scenarios.find((s) => s.id === 'scenario-01')
       expect(unit.status).toBe('blocked')
       expect(unit.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
+      expect(blockedTask.stages.execution.status).toBe('completed')
 
-      // Resume: reopen the execution stage (see the DEPENDENCY_UNMET resume test above
-      // for why) so selection genuinely re-runs. statusForScheduling reports the unit
-      // back to 'pending' for re-evaluation (not terminal for scheduling), but
-      // events.jsonl still shows the SAME 3 real dispatches, so the identical cap
-      // re-triggers — it is never actually redispatched (controller resolution #5).
-      const reopenedTask = readTask(runDir)
-      reopenedTask.stages.execution.status = 'in_progress'
-      writeFileSync(join(runDir, 'task.json'), JSON.stringify(reopenedTask))
-
+      // Resume: NO task.json edit at all — the execution stage is left exactly as round
+      // 1 completed it. Controller resolution #5 (NEVER RETRY_EXHAUSTED): the
+      // completed-guard's hasReopenableBlockedUnit filters RETRY_EXHAUSTED out of its
+      // reopen candidates before it ever re-checks eligibility, so this never even
+      // reaches real selection — a stronger proof of "never reopens" than the old
+      // "reopens but the attempt cap re-blocks it" shape this test used to exercise.
       const second = runExecutionStage(runDir)
       expect(second.status).toBe(0)
       expect(second.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
-      const stillBlocked = readTask(runDir).scenarios.find((s) => s.id === 'scenario-01')
+      const stillBlockedTask = readTask(runDir)
+      expect(stillBlockedTask.stages.execution.status).toBe('completed')
+      const stillBlocked = stillBlockedTask.scenarios.find((s) => s.id === 'scenario-01')
       expect(stillBlocked.status).toBe('blocked')
       expect(stillBlocked.status_reason).toEqual({ code: 'RETRY_EXHAUSTED', detail: { attempts: 3, cap: 3 } })
     })
@@ -316,6 +344,114 @@ describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', (
       code: 'SETUP_BLOCKED',
       detail: { unitId: V2_CONSUMER, check_id: 'setup-chk-1', status: 'fail' },
     })
+  })
+})
+
+// ── v2 (coverage-contract, LEGACY monolith progress store — review finding #2) ─────
+// A v2 run whose progress store is still the single-file `test_progress.md` monolith
+// (the `coverage_contract_version: 2` marker present, but never migrated to the
+// canonical test_progress/ directory) — readProgressOrNull reports `format: 'legacy'`
+// for this shape, identically to a true v1 run; only the marker in the assembled text
+// distinguishes it. Before this fix, persistBlockedReasons's `format === 'sharded'` gate
+// silently skipped the progress write entirely for exactly this shape, leaving
+// test_progress.md diverging from task.json forever. Fixture mirrors the proven-working
+// v2-monolith shape progressReconcilerV2Monolith.test.mjs and
+// runStageExecutionUsesTestProgress.test.mjs already drive through the full
+// runExecution pipeline (unit anchors, Setup steps, coverage_execution_manifest.json).
+const V2M_PRODUCER = 'scenario-01--Library-Report--authoring'
+const V2M_CONSUMER = 'scenario-01--Library-Report--consumption'
+
+function v2MonolithDependencyManifest() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Requires-pass chain', priority: 'P1' }],
+    execution_units: [
+      { id: V2M_PRODUCER, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: V2M_CONSUMER, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [],
+    dependencies: [{ from: V2M_PRODUCER, to: V2M_CONSUMER, type: 'requires_pass' }],
+  }
+}
+
+function v2MonolithUnit(id, title) {
+  return `<!-- unit: ${id} -->
+### ${id} — ${title}
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the fixture
+2. [ ] Exercise the control
+
+**Checks:**
+(none)
+`
+}
+
+function v2MonolithProgressDoc() {
+  return `# Test Progress — V2-MONO-1
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 2
+- Completed: 0
+- Failed: 0
+- Blocked: 0
+- Pending: 2
+
+## Scenarios
+
+${v2MonolithUnit(V2M_PRODUCER, 'Producer')}
+${v2MonolithUnit(V2M_CONSUMER, 'Consumer')}
+`
+}
+
+function setupV2Monolith(runDir, runId) {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v2MonolithDependencyManifest()))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  writeFileSync(join(runDir, 'test_progress.md'), v2MonolithProgressDoc())
+
+  const t = defaultTask(runId, '/plan.md', null, {})
+  for (const k of ['init', 'dependency_classification', 'profile_collection', 'test_plan', 'review', 'user_plan_approval', 'object_creation']) {
+    t.stages[k].status = 'completed'
+  }
+  // Same seeding convention as setupV2Sharded above: only the producer is pre-seeded
+  // 'fail' in task.json so its terminal status wins over the md scaffold's Pending glyph.
+  t.scenarios = [{ id: V2M_PRODUCER, status: 'fail', steps_total: 1, steps_pass: 0 }]
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
+}
+
+describe('runExecution — v2 LEGACY monolith progress store (review finding #2)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-v2mono-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('persists DEPENDENCY_UNMET into both task.json and the monolith test_progress.md in place, never migrating to the canonical store', () => {
+    setupV2Monolith(runDir, 'V2MONO-DEP-UNMET-1')
+    const r = runExecutionStage(runDir)
+    expect(r.status).toBe(0)
+    expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)
+
+    const task = readTask(runDir)
+    const consumer = task.scenarios.find((s) => s.id === V2M_CONSUMER)
+    expect(consumer.status).toBe('blocked')
+    expect(consumer.status_reason.code).toBe('DEPENDENCY_UNMET')
+    expect(consumer.status_reason.detail).toMatchObject({ from: V2M_PRODUCER, to: V2M_CONSUMER, type: 'requires_pass' })
+
+    // Still a legacy monolith — this fix patches it in place, it never migrates the run
+    // to the canonical test_progress/ directory (that remains an explicit, separate
+    // migration step — mutateProgressUnit's own PROGRESS_MIGRATION_REQUIRED contract).
+    expect(existsSync(join(runDir, 'test_progress'))).toBe(false)
+    const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+    expect(md).toMatch(new RegExp(`${V2M_CONSUMER}[\\s\\S]*?\\*\\*Status:\\*\\* 🚫 Blocked`))
+    expect(md).toContain('"code":"DEPENDENCY_UNMET"')
   })
 })
 
