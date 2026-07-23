@@ -21,6 +21,15 @@ function makeRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'auc-cli-'))
   writeFileSync(join(dir, 'run.json'), JSON.stringify({ run_id: 'R', started_at: '2026-07-15T00:00:00Z' }))
   mkdirSync(join(dir, 'scenarios', UNIT_ID), { recursive: true })
+  // Seed manifest for v2-shaped UNIT_ID
+  writeFileSync(join(dir, 'coverage_execution_manifest.json'), JSON.stringify({
+    coverage_contract_version: 2,
+    env_build_identity: { env: 'test-env', build: '11.6.0700' },
+    execution_units: [{ id: UNIT_ID, coverage_depth: 'master' }],
+    checks: [
+      { check_id: 'check-date', unit_id: UNIT_ID, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+    ],
+  }))
   return dir
 }
 
