@@ -22,6 +22,13 @@ describe('run.sh --help', () => {
     expect(result.stdout).toContain('migrate-run-artifacts <runDir>')
     expect(result.stdout).toMatch(/no --force/)
   })
+
+  // Checklist 3 Task 5 (A6): direct serialized lane-auth verb.
+  it('lists the ensure-lanes-authed verb', () => {
+    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('ensure-lanes-authed <runDir>')
+  })
 })
 
 describe('run.sh --dry-run', () => {

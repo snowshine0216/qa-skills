@@ -1,0 +1,102 @@
+// skills/qa-browser-test/scripts/test/runStageEnsureLanesAuthed.test.mjs
+//
+// Subprocess smoke test for the `ensure-lanes-authed <runDir>` CLI verb (Checklist 3
+// Task 5, A6). A real playwright-cli can't be stubbed at the subprocess boundary (it's an
+// external binary, not something we can vi.mock across a process fork), so this follows
+// the same env-var-injected fake-cli-path mechanism already used elsewhere in this repo for
+// swapping out an external command at the subprocess boundary (see
+// skills/qa-plan-orchestrator/scripts/run.sh's FQPO_RUN_PHASE_BIN, exercised by
+// runShLifecycle.test.mjs): ensureLanesAuthed.mjs's default runCli honors
+// QA_BROWSER_PLAYWRIGHT_CLI_BIN to run a fake executable instead of the real `playwright-cli`.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync, chmodSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
+const APP_URL = 'http://fake-app.test/MicroStrategyLibrary'
+
+// A fake playwright-cli: 'list' reports no existing sessions (forces 'open'); every
+// eval that asks "is a login form present" says yes (forces the fill sequence); the final
+// `location.href` eval reports either the app dashboard or the login page, driven by
+// FAKE_CLI_OUTCOME so both exit-code branches are exercisable from one fixture.
+const FAKE_CLI_BODY = `#!/usr/bin/env node
+const args = process.argv.slice(2)
+const outcome = process.env.FAKE_CLI_OUTCOME || 'authed'
+const appUrl = process.env.FAKE_CLI_APP_URL || 'http://fake-app.test'
+if (args[0] === 'list') { process.stdout.write(''); process.exit(0) }
+if (args.includes('eval')) {
+  const expr = args[args.length - 1]
+  if (expr.includes('location.href')) {
+    const href = outcome === 'authed' ? \`\${appUrl}/#/dashboards\` : \`\${appUrl}/auth/ui/loginPage\`
+    process.stdout.write(\`\${href}\\n\`)
+    process.exit(0)
+  }
+  if (expr.includes('querySelector')) {
+    process.stdout.write('true\\n')
+    process.exit(0)
+  }
+}
+process.exit(0)
+`
+
+function writeFakeCli(dir) {
+  const path = join(dir, 'fake-playwright-cli')
+  writeFileSync(path, FAKE_CLI_BODY, 'utf8')
+  chmodSync(path, 0o755)
+  return path
+}
+
+function run(runDir, fakeCliPath, outcome) {
+  return spawnSync(process.execPath, [RUNSTAGE, 'ensure-lanes-authed', runDir], {
+    encoding: 'utf8',
+    timeout: 10000,
+    env: {
+      ...process.env,
+      QA_APP_URL: APP_URL,
+      QA_LIBRARY_DEFAULT_USER: 'mstr1',
+      QA_LIBRARY_DEFAULT_PASS: 'default-pw',
+      QA_BROWSER_PARALLEL: 'false', // force serial (1 lane) — no lane-specific vars needed
+      QA_BROWSER_PLAYWRIGHT_CLI_BIN: fakeCliPath,
+      FAKE_CLI_APP_URL: APP_URL,
+      FAKE_CLI_OUTCOME: outcome,
+    },
+  })
+}
+
+describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-cli-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('exits 0 and writes an authed lane_auth.json when the lane lands on the app', () => {
+    const fakeCliPath = writeFakeCli(runDir)
+    const r = run(runDir, fakeCliPath, 'authed')
+    expect(r.status).toBe(0)
+    const printed = JSON.parse(r.stdout)
+    expect(printed.mode).toBe('serial')
+    expect(printed.lanes).toEqual([{ lane: 1, session: expect.any(String), user: 'mstr1', status: 'authed', final_origin: 'http://fake-app.test' }])
+    const onDisk = JSON.parse(readFileSync(join(runDir, 'lane_auth.json'), 'utf8'))
+    expect(onDisk).toEqual(printed)
+  })
+
+  it('exits 1 when the lane lands on the login page', () => {
+    const fakeCliPath = writeFakeCli(runDir)
+    const r = run(runDir, fakeCliPath, 'failed')
+    expect(r.status).toBe(1)
+    const printed = JSON.parse(r.stdout)
+    expect(printed.lanes[0].status).toBe('failed')
+    expect(printed.lanes[0].error).toMatch(/login page/i)
+  })
+
+  it('exits 1 (no runDir) with a usage message', () => {
+    // Caught by main()'s generic `!opts.runDir` guard before dispatch ever reaches
+    // ensure-lanes-authed's own handler — same behavior as every other sub-verb.
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: 10000 })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
+  })
+})

@@ -1,0 +1,52 @@
+// skills/qa-browser-test/scripts/lib/browser-session/ensureLanesAuthedPlan.mjs
+//
+// Pure helpers for ensureLanesAuthed.mjs (Checklist 3 / Task 5, A6): which lanes to
+// authenticate, and how to classify a lane's final href. No I/O — deterministic given
+// inputs, so these are unit-testable without a runCli stub at all.
+
+import { deriveLaneSessionName } from './sessionName.mjs'
+
+// Ported from lanePreflight.mjs's buildEnsureLanesAuthedBlock (:136-167) `case` markers
+// (`*loginPage*|*/auth/ui/*`) — MSTR's login page is often SAME-ORIGIN as the app (just a
+// different path), so this must be checked independently of, and before, origin-equality.
+const LOGIN_MARKER_RE = /loginPage|\/auth\/ui\//i
+
+// Pure: parse `href`'s origin, or null if unparseable — never throws.
+function safeOrigin(href) {
+  try { return new URL(href).origin } catch { return null }
+}
+
+// Pure: decide authed/failed from a lane's final href vs. the configured app URL.
+export function classifyLaneOrigin(finalHref, appUrl) {
+  if (typeof finalHref !== 'string' || finalHref.trim() === '') {
+    return { status: 'failed', final_origin: null, error: 'no href observed after the login attempt' }
+  }
+  if (LOGIN_MARKER_RE.test(finalHref)) {
+    return { status: 'failed', final_origin: safeOrigin(finalHref), error: 'still on a login page after the auth attempt' }
+  }
+  const observedOrigin = safeOrigin(finalHref)
+  if (!observedOrigin) {
+    return { status: 'failed', final_origin: null, error: 'final href is not a valid URL' }
+  }
+  const expectedOrigin = safeOrigin(appUrl)
+  if (expectedOrigin && observedOrigin !== expectedOrigin) {
+    return { status: 'failed', final_origin: observedOrigin, error: `final origin does not match app origin ${expectedOrigin}` }
+  }
+  return { status: 'authed', final_origin: observedOrigin }
+}
+
+// Pure: the default-account lane used for 'serial'/'serial-fallback' — always lane 1's
+// session, authenticated as the shared QA_LIBRARY_DEFAULT_USER/PASS account.
+function defaultAccountLane(runDir, env) {
+  return { lane: 1, session: deriveLaneSessionName(runDir, 1), user: env.QA_LIBRARY_DEFAULT_USER, passVar: 'QA_LIBRARY_DEFAULT_PASS' }
+}
+
+// Pure: the lane targets to authenticate for a resolveLaneAccounts() decision.
+// 'parallel' -> one target per resolved lane account; 'serial'/'serial-fallback' ->
+// exactly one target (the shared default account on lane 1).
+export function buildAuthPlan(runDir, decision, env) {
+  if (decision.mode === 'parallel') {
+    return decision.lanes.map(({ lane, user, passVar }) => ({ lane, session: deriveLaneSessionName(runDir, lane), user, passVar }))
+  }
+  return [defaultAccountLane(runDir, env)]
+}

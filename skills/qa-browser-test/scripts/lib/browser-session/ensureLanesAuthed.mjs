@@ -1,0 +1,160 @@
+// skills/qa-browser-test/scripts/lib/browser-session/ensureLanesAuthed.mjs
+//
+// Checklist 3 / Task 5 (A6): a DIRECT, serialized I/O verb that authenticates every Stage-6
+// lane BEFORE dispatch, replacing the prompt-text bash blocks in lanePreflight.mjs
+// (buildLaneAuthBlock / buildEnsureLanesAuthedBlock) that an Agent-tool subagent cannot
+// reliably execute (it does not inherit the orchestrator's shell env).
+//
+// Serialized per lane — NEVER concurrent — to protect the ~5-failed-login MSTR lockout
+// budget; one login attempt per lane per invocation (a failed password is never retried,
+// only the SUBMISSION MECHANISM falls back within that one attempt, mirroring the ported
+// bash). Password VALUES are read from `envInfo` only at the moment a lane is authenticated
+// (never earlier, never persisted) — the caller builds `envInfo` via lib/env.mjs
+// (mergeConfig + loadDotenv) right before calling in, and the returned/persisted result is
+// always passed through redactEvidenceObject first. Pure command/classification helpers
+// (which lanes to hit, how to read a final href) live in ensureLanesAuthedPlan.mjs.
+
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { classifyLaneOrigin, buildAuthPlan } from './ensureLanesAuthedPlan.mjs'
+import { resolveLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
+import { resolveLaneCount } from '../environment/envParser.mjs'
+import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
+import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+
+// Ported selector/URL knowledge (no I/O here — pure string constants) from
+// lanePreflight.mjs's laneLoginStanza (buildLaneAuthBlock, :88-111).
+const LOGIN_DETECT_EXPR = '() => !!document.querySelector("input[type=password], input[name=password], #loginPage, [id*=loginPage]")'
+const HREF_EXPR = '() => location.href'
+const USERNAME_SELECTOR = 'input[name=username], input[name=login]'
+const USERNAME_FALLBACK_SELECTOR = 'input[type=text]'
+const PASSWORD_SELECTOR = 'input[type=password]'
+
+function isBlank(value) {
+  return value === undefined || value === null || String(value).trim() === ''
+}
+
+// I/O: default runCli — spawns the real playwright-cli. Overridable via
+// QA_BROWSER_PLAYWRIGHT_CLI_BIN (a fake-executable path) for subprocess smoke tests that
+// cannot inject a JS stub across a process boundary. Never echoes argv into stderr/stdout
+// on spawn failure — only the error CODE — so a password argument can never leak here.
+function defaultRunCli(args) {
+  const bin = process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN || 'playwright-cli'
+  const result = spawnSync(bin, args, { encoding: 'utf8' })
+  if (result.error) {
+    return Promise.resolve({ code: 1, stdout: '', stderr: `${bin} spawn failed: ${result.error.code || 'unknown'}` })
+  }
+  return Promise.resolve({ code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' })
+}
+
+// I/O: fill the lane's own credentials exactly ONCE. The username-selector fallback and
+// the password submit-mechanism fallback (--submit, else fill+Enter) are DOM-resilience
+// retries of the SAME attempt — never a second attempt with different credentials (the
+// ~5-failed-login lockout forbids retrying a failed password).
+async function fillCredentials(session, user, password, runCli) {
+  const primary = await runCli(['-s=' + session, 'fill', USERNAME_SELECTOR, user])
+  if (primary.code !== 0) await runCli(['-s=' + session, 'fill', USERNAME_FALLBACK_SELECTOR, user])
+
+  const submitted = await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--submit'])
+  if (submitted.code !== 0) {
+    await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password])
+    await runCli(['-s=' + session, 'key', 'Enter'])
+  }
+}
+
+// I/O: authenticate ONE lane — open/attach its session, land on appUrl, fill its own
+// account if a login page is detected, then re-read location.href and classify. Never
+// stores raw runCli stdout/stderr in the returned entry — only the classified href.
+async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
+  const { lane, session, user } = target
+  const password = envInfo[target.passVar]
+  if (isBlank(user) || isBlank(password)) {
+    return {
+      lane, session, user: user ?? null, status: 'failed', final_origin: null,
+      error: `missing credentials for lane ${lane} (user or ${target.passVar} is blank)`,
+    }
+  }
+
+  const listResult = await runCli(['list'])
+  if (!(listResult.stdout || '').includes(session)) {
+    await runCli(['-s=' + session, 'open', ...(headless ? [] : ['--no-headless'])])
+  }
+  await runCli(['-s=' + session, 'goto', appUrl])
+
+  const detect = await runCli(['-s=' + session, '--raw', 'eval', LOGIN_DETECT_EXPR])
+  if (String(detect.stdout || '').trim() === 'true') {
+    await fillCredentials(session, user, password, runCli)
+    await runCli(['-s=' + session, 'goto', appUrl])
+  }
+
+  const hrefResult = await runCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
+  const finalHref = String(hrefResult.stdout || '').trim()
+  return { lane, session, user, ...classifyLaneOrigin(finalHref, appUrl) }
+}
+
+/**
+ * I/O: authenticate every Stage-6 lane, SERIALIZED (never concurrent), and atomically
+ * persist the redacted result to `<runDir>/lane_auth.json`.
+ *
+ * @param {object} input
+ * @param {string} input.runDir
+ * @param {Record<string, unknown>} input.envInfo - env-like source (see lib/env.mjs);
+ *   the caller reads this fresh (env + .env merged, env wins) right before calling in.
+ * @param {number} input.lanes - resolved lane count (see envParser.mjs#resolveLaneCount).
+ * @param {(args: string[]) => Promise<{code:number, stdout:string, stderr:string}>} [input.runCli]
+ *   - injectable playwright-cli runner; defaults to a real spawn.
+ * @returns {Promise<{checked_at:number, mode:string, lanes:Array}>}
+ */
+export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defaultRunCli } = {}) {
+  if (typeof runDir !== 'string' || runDir.length === 0) {
+    throw new Error('ensureLanesAuthed: runDir must be a non-empty string')
+  }
+  if (envInfo === undefined || envInfo === null) {
+    throw new Error('ensureLanesAuthed: envInfo is required')
+  }
+  if (!Number.isInteger(lanes)) {
+    throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
+  }
+
+  const appUrl = requireConfig(envInfo, 'QA_APP_URL')
+  const headless = envInfo.QA_BROWSER_HEADLESS !== 'false'
+  const decision = resolveLaneAccounts(envInfo, lanes)
+  if (decision.mode === 'serial-fallback') {
+    console.warn(formatLaneFallbackWarning(decision.reason))
+  }
+
+  const plan = buildAuthPlan(runDir, decision, envInfo)
+  const laneResults = []
+  for (const target of plan) {
+    // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).
+    laneResults.push(await authenticateLane(target, appUrl, envInfo, headless, runCli))
+  }
+
+  const redacted = redactEvidenceObject({ checked_at: Date.now(), mode: decision.mode, lanes: laneResults })
+  await writeJsonAtomic(join(runDir, 'lane_auth.json'), redacted)
+  return redacted
+}
+
+// CLI adapter for runStage.mjs's `ensure-lanes-authed <runDir>` sub-verb. Builds envInfo
+// fresh via lib/env.mjs and resolves the lane count exactly like the rest of the pipeline
+// would, so standalone diagnosis matches what a real dispatch would attempt.
+export async function runEnsureLanesAuthedCli({ runDir } = {}) {
+  if (typeof runDir !== 'string' || runDir.length === 0) {
+    console.error('Usage: runStage.mjs ensure-lanes-authed <runDir>')
+    process.exit(1)
+  }
+  const envInfo = mergeConfig(process.env, loadDotenv())
+  const lanes = resolveLaneCount(envInfo)
+  let result
+  try {
+    result = await ensureLanesAuthed({ runDir, envInfo, lanes })
+  } catch (err) {
+    console.error(`ensure-lanes-authed: ${err.message}`)
+    process.exit(2)
+    return
+  }
+  console.log(JSON.stringify(result, null, 2))
+  const allAuthed = result.lanes.every((l) => l.status === 'authed')
+  if (!allAuthed) process.exit(1)
+}

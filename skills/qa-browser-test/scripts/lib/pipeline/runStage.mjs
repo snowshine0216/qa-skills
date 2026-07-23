@@ -3079,6 +3079,15 @@ async function main() {
   if (opts.stage === 'mark-object-dispatched' || opts.stage === 'mark-scenario-dispatched') { await handleMarkDispatched(opts); return }
   if (opts.stage === 'write-object-meta' || opts.stage === 'write-meta') { await handleCommitUnit(opts); return }
   if (opts.stage === 'write-standalone-usage') { await handleWriteStandaloneUsage(opts); return }
+  if (opts.stage === 'ensure-lanes-authed') {
+    // Standalone lane-auth diagnostic verb (Checklist 3 Task 5, A6) — bypasses the
+    // task.json/run.json state machine entirely (like reconcile/write-meta above), since
+    // it only needs a runDir to write lane_auth.json into. Task 7's dispatch also
+    // auto-invokes this before Stage-6 fan-out.
+    const { runEnsureLanesAuthedCli } = await import('../browser-session/ensureLanesAuthed.mjs')
+    await runEnsureLanesAuthedCli(opts)
+    return
+  }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {

@@ -51,6 +51,12 @@ Migration:
                                    artifacts into the canonical sharded layout (no options;
                                    re-running is already safe, so there is no --force)
 
+Lane auth:
+  ensure-lanes-authed <runDir>     Authenticate every Stage-6 lane session as its own
+                                   account, serialized, and write <runDir>/lane_auth.json.
+                                   Standalone diagnostic verb; exits 0 only when every
+                                   attempted lane is authed.
+
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
   --dry-run                        Run Stages 1-5 only; skip execution
@@ -155,6 +161,26 @@ if [[ "${1:-}" == "migrate-run-artifacts" ]]; then
     exit 1
   fi
   node "${SCRIPT_DIR}/lib/run-artifacts/migrateRunArtifacts.mjs" "${MIGRATE_RUN_DIR}"
+  exit $?
+fi
+
+# Authenticate every Stage-6 lane session as its own account, SERIALIZED (never
+# concurrent — protects the ~5-failed-login MSTR lockout budget), and write the
+# structured (redacted) result to <runDir>/lane_auth.json. Standalone diagnostic verb
+# (mirrors migrate-run-artifacts above); Task 7's dispatch also auto-invokes it before
+# Stage-6 fan-out. Exits 0 only when every attempted lane is authed; nonzero otherwise.
+if [[ "${1:-}" == "ensure-lanes-authed" ]]; then
+  LANE_AUTH_RUN_DIR="${2:-}"
+  if [[ -z "${LANE_AUTH_RUN_DIR}" ]]; then
+    printf 'Error: ensure-lanes-authed requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${LANE_AUTH_RUN_DIR}" ]]; then
+    log_error "No run found at ${LANE_AUTH_RUN_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" ensure-lanes-authed "${LANE_AUTH_RUN_DIR}"
   exit $?
 fi
 
