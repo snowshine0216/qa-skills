@@ -402,14 +402,20 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     expect(labels.join('|')).not.toContain('Obj-Partial-Legacy')
   })
 
-  it('a "created" object is never re-dispatched even if it once carried a failed component (data anomaly guard)', async () => {
+  it('a "created" object is never re-dispatched even though it carries a stale failed component (data anomaly guard — TERMINAL_STATUSES short-circuits before hasFailedComponent is ever consulted)', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [],
       strategy_objects: [
         {
+          // Real anomaly: status is 'created' (terminal) yet components[] still names a
+          // validated 'failed' component — a shape deriveStatusFromComponents would never
+          // produce itself (it only derives 'created' when every component is 'ready'), but
+          // one a hand-edited/stale manifest could carry. isPending's isRetryableComponentFailure
+          // check requires status ∈ {'partial','failed'} FIRST — 'created' never satisfies that,
+          // so hasFailedComponent(e) is never even reached for this entry.
           name: 'Obj-Done', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'],
           status: 'created', env_info: {},
-          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'ready')],
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
         },
         { name: 'Obj-Pending', object_type: 'dashboard', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: {} },
       ],

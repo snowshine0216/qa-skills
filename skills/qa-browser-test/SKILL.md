@@ -404,7 +404,7 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated/retr
    - `mark-object-dispatched <runDir> <name> --subagent qa-object-creator --manifest-path <path> --attempt <request.generation>`
    - Spawn the subagent.
    - `write-object-meta <runDir> <name> --agent-name qa-object-creator --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false> --attempt <request.generation>`
-   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`. **Always pass `--attempt <request.generation>`** — a missing value silently defaults to 1 on every dispatch, which collapses a retry's `object_start` onto the SAME idempotency key as the first attempt (never re-recorded); component-scoped retry (below) needs a real, increasing attempt number.
+   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`. **`mark-object-dispatched` requires `--attempt <request.generation>`** for strategy objects — omitting it exits non-zero rather than silently defaulting to 1, which would collapse a retry's `object_start` onto the SAME idempotency key as the first attempt (never re-recorded); component-scoped retry (below) needs a real, increasing attempt number.
 
    **Standalone files** (`agentName: "qa-standalone-file-creator"`) — two-step pattern:
    - `mark-object-dispatched <runDir> <name> --subagent qa-standalone-file-creator --manifest-path <path>`
@@ -431,7 +431,6 @@ The result MAY omit already-ready components entirely — `write-object-meta` ME
 `ready` component absent from the incoming result carries forward **verbatim**. A fully
 `created` object is never re-dispatched. Exhausted retries leave the object `partial` with its
 failed component(s) documented — terminal for handoff, named via `partialObjectsComponentGaps`.
-The matrix per-page prompt scopes the same way per object, inline (page granularity retained).
 
 The matrix (sub-object-v1) per-page prompt applies the SAME per-object scoping inline — page
 granularity is retained (the whole page redispatches whenever any object on it lacks

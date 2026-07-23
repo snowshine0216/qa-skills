@@ -74,7 +74,7 @@ describe('runStage end-to-end (per-unit rework)', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function commitObject(name) {
-    runCli(['mark-object-dispatched', runDir, name, '--subagent', 'qa-object-creator', '--manifest-path', '/m'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
+    runCli(['mark-object-dispatched', runDir, name, '--subagent', 'qa-object-creator', '--manifest-path', '/m', '--attempt', '1'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
     runCli(['write-object-meta', runDir, name, '--agent-name', 'qa-object-creator', '--agent-runtime', 'claude'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
   }
 

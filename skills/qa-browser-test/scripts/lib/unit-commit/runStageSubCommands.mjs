@@ -105,9 +105,19 @@ export async function handleReconcile(opts) {
 
 export async function handleMarkDispatched(opts) {
   const isObject = opts.stage === 'mark-object-dispatched'
-  // #374: a scenario dispatch is what charges the retry budget, so its generation must be
-  // stated explicitly. Object creation has no per-unit generation fan-out and keeps the default.
-  const attemptUsage = isObject ? '[--attempt N]' : '--attempt <request.generation>'
+  // Checklist 2 Task 6 follow-up (mirrors #374): a strategy-object retry now books a REAL,
+  // strictly-increasing generation via runStage.mjs's objectGenerationFor (= prior object_start
+  // count + 1) exactly like a scenario dispatch's attemptCount-derived generation — so it must
+  // state --attempt explicitly too. Before this, --attempt was optional-default-1 for every
+  // mark-object-dispatched call, so a retry's object_start silently defaulted to attempt 1 and
+  // was deduped against the FIRST attempt (eventsLogger.mjs keys idempotency on
+  // (kind, stage, attempt, id)) — the retry was never booked, and the 3-attempt exhaustion
+  // budget could never actually exhaust. Standalone files (agentName
+  // qa-standalone-file-creator, SKILL.md's two-step pattern) have no per-unit retry generation
+  // and keep the optional default of 1.
+  const isStandaloneFile = isObject && opts.subagent === 'qa-standalone-file-creator'
+  const attemptRequired = !isStandaloneFile
+  const attemptUsage = attemptRequired ? '--attempt <request.generation>' : '[--attempt N]'
   if (!opts.runDir || !opts.unitId) {
     console.error(`Usage: runStage.mjs ${opts.stage} <runDir> <unitId> --subagent <name> --manifest-path <path> ${attemptUsage}`)
     process.exit(1)
@@ -119,7 +129,7 @@ export async function handleMarkDispatched(opts) {
     process.exit(2)
   }
   const attempt = resolveAttemptOrExit(opts.attempt ?? opts.generation, {
-    flag: '--attempt', required: !isObject, command: opts.stage,
+    flag: '--attempt', required: attemptRequired, command: opts.stage,
   })
   const { markUnitDispatched } = await import('./runStageMarkDispatched.mjs')
   await markUnitDispatched({
