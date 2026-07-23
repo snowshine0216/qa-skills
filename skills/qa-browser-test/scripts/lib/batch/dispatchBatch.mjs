@@ -223,7 +223,13 @@ function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
   const validSessions = new Set(laneMenu(runDir, laneCount))
   const seen = new Set()
   for (const r of pending) {
-    if (r.lane === null || r.lane === undefined) continue
+    // A parallel-mode pending request with no stored lane is itself the defect: it would
+    // be excluded from the per-lane auth set and dispatch on an unauthenticated
+    // `laneSession: undefined` — the exact "lane free to improvise" hole this exists to
+    // close. Reject it, never skip it.
+    if (r.lane === null || r.lane === undefined) {
+      throw staleError(`unit ${r.unit_id} has no stored lane in a parallel-mode batch — prep must assign every parallel request a lane`)
+    }
     if (!validSessions.has(r.lane)) {
       throw staleError(`unit ${r.unit_id}'s stored lane "${r.lane}" is not a valid lane session for this run's laneCount (${laneCount})`)
     }

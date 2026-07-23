@@ -517,6 +517,24 @@ describe('dispatchBatch — CRITICAL 1 defense-in-depth: stored-lane internal co
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
   })
+
+  it('a parallel-mode pending request with a null stored lane -> PREPARED_BATCH_STALE, zero events (rejected, not skipped)', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    await prepBatch({ runDir })
+
+    const path = join(runDir, 'batches', 'prepared_batch.json')
+    const record = JSON.parse(readFileSync(path, 'utf8'))
+    record.requests[0].lane = null // a nulled lane must be rejected, never silently skipped
+    record.batch_hash = computeBatchHash(record)
+    writeFileSync(path, JSON.stringify(record))
+
+    const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
+    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+  })
 })
 
 describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reversible-part-first)', () => {
