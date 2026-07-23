@@ -97,7 +97,7 @@ describe('estimateUnitUsage', () => {
     writeFileSync(join(dir, 'result.json'), JSON.stringify(payload))
   }
 
-  it('returns estimated tokens, duration_ms, and tool_uses from prompt+result on disk', () => {
+  it('returns estimated tokens, duration_ms, and tool_uses from prompt+result on disk', async () => {
     seedScenarioManifest('scenario-01', 'x'.repeat(4000))
     seedResult('scenario-01', 'scenario', {
       scenario_id: 'scenario-01', status: 'pass',
@@ -106,7 +106,7 @@ describe('estimateUnitUsage', () => {
       steps_total: 6, steps_pass: 6,
       observations: ['a', 'b'],
     })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-01', model: 'claude-opus-4-7[1m]' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-01', model: 'claude-opus-4-7[1m]' })
     expect(usage.input_tokens).toBe(1000)
     expect(usage.output_tokens).toBeGreaterThan(0)
     expect(usage.duration_ms).toBe(30_000)
@@ -120,7 +120,7 @@ describe('estimateUnitUsage', () => {
     expect(usage.model).toBe('claude-opus-4-7[1m]')
   })
 
-  it('handles object kind via spawn_manifest_objects.json env match', () => {
+  it('handles object kind via spawn_manifest_objects.json env match', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
       requests: [
         { openclaw: { agentName: 'qa-object-creator', args: { label: 'create-object-1-FOO', task: 'x'.repeat(40), output_file: join(runDir, 'objects/FOO/result.json') }, env: { QA_BROWSER_UNIT_ID: 'FOO' } } },
@@ -128,48 +128,48 @@ describe('estimateUnitUsage', () => {
       ],
     }))
     seedResult('BAR', 'object', { object_name: 'BAR', status: 'created', started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:00:01Z' })
-    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'BAR', model: 'claude-sonnet-4-6' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'object', unitId: 'BAR', model: 'claude-sonnet-4-6' })
     expect(usage.input_tokens).toBe(20) // 80/4
     expect(usage.agent).toBe('qa-object-creator')
     expect(usage.object_name).toBe('BAR')
   })
 
-  it('returns degraded sidecar with skip_reason when spawn manifest is missing', () => {
+  it('returns degraded sidecar with skip_reason when spawn manifest is missing', async () => {
     seedResult('scenario-99', 'scenario', { scenario_id: 'scenario-99', status: 'pass' })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-99', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-99', model: 'claude-opus-4-7' })
     expect(usage.tokens_source).toBe('estimator_skipped')
     expect(usage.skip_reason).toBe('prompt_not_found')
     expect(usage.input_tokens).toBe(0)
     expect(usage.output_tokens).toBe(0)
   })
 
-  it('returns degraded sidecar with skip_reason when result.json is missing', () => {
+  it('returns degraded sidecar with skip_reason when result.json is missing', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-77.json'), JSON.stringify({
       requests: [{ openclaw: { agentName: 'qa-scenario-executor', args: { label: 'execute-scenario-77', task: 'hi', output_file: join(runDir, 'scenarios/scenario-77/result.json') }, env: { QA_BROWSER_UNIT_ID: 'scenario-77' } } }],
     }))
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-77', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-77', model: 'claude-opus-4-7' })
     expect(usage.tokens_source).toBe('estimator_skipped')
     expect(usage.skip_reason).toBe('response_not_found')
   })
 
-  it('returns degraded sidecar when manifest JSON is malformed', () => {
+  it('returns degraded sidecar when manifest JSON is malformed', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-66.json'), 'not-json{{')
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-66', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-66', model: 'claude-opus-4-7' })
     expect(usage.tokens_source).toBe('estimator_skipped')
     expect(usage.skip_reason).toBe('manifest_parse_error')
   })
 
-  it('falls back tool_uses to errors[].length when steps_total is missing', () => {
+  it('falls back tool_uses to errors[].length when steps_total is missing', async () => {
     seedScenarioManifest('scenario-02', 'hi')
     seedResult('scenario-02', 'scenario', {
       scenario_id: 'scenario-02', status: 'fail',
       errors: [{ step: 1 }, { step: 2 }, { step: 3 }],
     })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
     expect(usage.tool_uses).toBe(3)
   })
 
-  it('resolves a scenario prompt from the parallel batch manifest', () => {
+  it('resolves a scenario prompt from the parallel batch manifest', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_exec_batch.json'), JSON.stringify({
       parallel: true,
       lane_count: 2,
@@ -183,22 +183,22 @@ describe('estimateUnitUsage', () => {
       started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:00:01.000Z',
       steps_total: 3,
     })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
     expect(usage.tokens_source).toBe('estimated_chars_div_4')
     expect(usage.input_tokens).toBe(20) // 80 chars / 4
     expect(usage.skip_reason).toBeUndefined()
     expect(usage.agent).toBe('qa-scenario-executor')
   })
 
-  it('still resolves a scenario prompt from a serial per-unit manifest', () => {
+  it('still resolves a scenario prompt from a serial per-unit manifest', async () => {
     seedScenarioManifest('scenario-03', 'z'.repeat(40))
     seedResult('scenario-03', 'scenario', { scenario_id: 'scenario-03', status: 'pass' })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-03', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-03', model: 'claude-opus-4-7' })
     expect(usage.input_tokens).toBe(10)
     expect(usage.skip_reason).toBeUndefined()
   })
 
-  it('picks the matching lane request out of a batch manifest, not the first', () => {
+  it('picks the matching lane request out of a batch manifest, not the first', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_exec_batch.json'), JSON.stringify({
       parallel: true,
       requests: [
@@ -207,65 +207,65 @@ describe('estimateUnitUsage', () => {
       ],
     }))
     seedResult('scenario-11', 'scenario', { scenario_id: 'scenario-11', status: 'pass' })
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-11', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-11', model: 'claude-opus-4-7' })
     expect(usage.input_tokens).toBe(2) // 8/4 — scenario-11's own prompt, not scenario-10's 1000
   })
 
-  it('reports not_applicable for a reused fixture that was never dispatched', () => {
+  it('reports not_applicable for a reused fixture that was never dispatched', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       strategy_objects: [{ name: 'RPT_Reused', created: true, reused_from_inventory: true }],
       standalone_files: [],
     }))
-    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
     expect(usage.skip_reason).toBe('not_applicable')
     expect(usage.tokens_source).toBe('estimator_skipped')
     expect(usage.input_tokens).toBe(0)
     expect(usage.usd_estimate).toBe(0)
   })
 
-  it('still reports prompt_not_found for a non-reused object with no manifest', () => {
+  it('still reports prompt_not_found for a non-reused object with no manifest', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       strategy_objects: [{ name: 'RPT_Built', created: false, reused_from_inventory: false }],
       standalone_files: [],
     }))
-    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Built', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Built', model: 'claude-opus-4-7' })
     expect(usage.skip_reason).toBe('prompt_not_found')
   })
 
-  it('does not mask a real lookup failure as not_applicable when objects_to_create.json is absent', () => {
-    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Unknown', model: 'claude-opus-4-7' })
+  it('does not mask a real lookup failure as not_applicable when objects_to_create.json is absent', async () => {
+    const usage = await estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Unknown', model: 'claude-opus-4-7' })
     expect(usage.skip_reason).toBe('prompt_not_found')
   })
 
   // Reuse is an object/standalone concept. A scenario is never "reused", so a
   // scenario whose id collides with a reused object's name must still report a real
   // lookup failure — not be written off as expected zero cost.
-  it('never reports a scenario as not_applicable, even on a name collision with a reused object', () => {
+  it('never reports a scenario as not_applicable, even on a name collision with a reused object', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       strategy_objects: [{ name: 'scenario-42', created: true, reused_from_inventory: true }],
       standalone_files: [],
     }))
-    const usage = estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-42', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-42', model: 'claude-opus-4-7' })
     expect(usage.skip_reason).toBe('prompt_not_found')
   })
 
-  it('does not mask a manifest parse error as not_applicable for a reused fixture', () => {
+  it('does not mask a manifest parse error as not_applicable for a reused fixture', async () => {
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       strategy_objects: [{ name: 'RPT_Reused', created: true, reused_from_inventory: true }],
       standalone_files: [],
     }))
     writeFileSync(join(runDir, 'spawn_manifest_objects.json'), 'not-json{{')
-    const usage = estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'object', unitId: 'RPT_Reused', model: 'claude-opus-4-7' })
     expect(usage.skip_reason).toBe('manifest_parse_error')
   })
 
-  it('handles standalone files via spawn_manifest_standalone_*.json', () => {
+  it('handles standalone files via spawn_manifest_standalone_*.json', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_standalone_files.json'), JSON.stringify({
       requests: [{ openclaw: { agentName: 'qa-standalone-file-creator', args: { label: 'create-file-1-data.csv', task: 'x'.repeat(40), output_file: join(runDir, 'test-data/data.csv') }, env: { QA_BROWSER_UNIT_ID: 'data.csv' } } }],
     }))
     mkdirSync(join(runDir, 'test-data'), { recursive: true })
     writeFileSync(join(runDir, 'test-data/data.csv'), 'a,b,c\n1,2,3\n')
-    const usage = estimateUnitUsage({ runDir, kind: 'standalone', unitId: 'data.csv', model: 'claude-haiku-4-5' })
+    const usage = await estimateUnitUsage({ runDir, kind: 'standalone', unitId: 'data.csv', model: 'claude-haiku-4-5' })
     expect(usage.tokens_source).toBe('estimated_chars_div_4')
     expect(usage.agent).toBe('qa-standalone-file-creator')
   })

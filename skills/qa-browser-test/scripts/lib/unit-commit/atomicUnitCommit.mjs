@@ -4,7 +4,7 @@ import { readJson, writeJsonAtomic, writeFileAtomic, nowIso } from '../../../../
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitResultPath, unitCheckJournalPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
-import { readObjectsManifest, writeObjectsManifest, updateEntryStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
+import { updateObjectStatusLocked, updateEntryStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
 import { normalizeTiming } from './normalizeTiming.mjs'
 import { normalizeErrors } from '../defect-detection/errorCodes.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
@@ -126,17 +126,18 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   }
 
   if (kind === 'object') {
-    let manifest = await readObjectsManifest(runDir)
-    if (manifest) {
-      manifest = updateEntryStatus(manifest, unitId, {
-        status: result.status,
-        errors: canonicalErrors,
-        result_path: `objects/${unitId}/result.json`,
-        last_attempt_at: result.completed_at ?? nowIso(),
-        attempts: attempt,
-      })
-      await writeObjectsManifest(runDir, manifest)
-    }
+    // Task 8b: routed through the locked variant — this whole function body
+    // (commitUnitLocked) already runs inside commitUnit's withCommitLock, so
+    // acquiring a second (non-reentrant) lock here would deadlock. Missing
+    // manifest → null (skip, unchanged contract); a legacy monolith throws
+    // OBJECTS_MIGRATION_REQUIRED and propagates as this commit's failure.
+    await updateObjectStatusLocked(runDir, (manifest) => updateEntryStatus(manifest, unitId, {
+      status: result.status,
+      errors: canonicalErrors,
+      result_path: `objects/${unitId}/result.json`,
+      last_attempt_at: result.completed_at ?? nowIso(),
+      attempts: attempt,
+    }))
   }
 
   const run = await readJson(join(runDir, 'run.json'), null)
@@ -201,11 +202,8 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   }
 
   if (kind === 'object' && findingsSynced.length > 0) {
-    let manifest = await readObjectsManifest(runDir)
-    if (manifest) {
-      manifest = updateEntryStatus(manifest, unitId, { findings_synced_files: findingsSynced })
-      await writeObjectsManifest(runDir, manifest)
-    }
+    await updateObjectStatusLocked(runDir, (manifest) =>
+      updateEntryStatus(manifest, unitId, { findings_synced_files: findingsSynced }))
   }
 
   const ts = nowIso()
@@ -256,7 +254,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
 
   const detectedModel = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7'
   const unitUsagePath = join(runDir, meta.usage_path)
-  const sidecar = estimateUnitUsage({ runDir, kind, unitId, model: detectedModel })
+  const sidecar = await estimateUnitUsage({ runDir, kind, unitId, model: detectedModel })
   await writeJsonAtomic(unitUsagePath, sidecar)
 
   const usage = await aggregateRunUsage({ runDir })

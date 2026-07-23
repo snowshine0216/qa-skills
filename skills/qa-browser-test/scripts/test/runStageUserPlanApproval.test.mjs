@@ -25,6 +25,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -137,7 +138,13 @@ describe('runStage — user_plan_approval', () => {
 
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
       expect(manifest.type).toBe('user_plan_approval')
-      expect(manifest.test_plan_path).toContain('test_progress.md')
+      // Boundary (Task 5): test_plan_path must point at the immutable content-addressed
+      // snapshot (derived/test_progress.<sha256>.md), never the mutable root file —
+      // snapshot_path/snapshot_sha256 are the same materializer's canonical fields.
+      expect(manifest.test_plan_path).toMatch(/derived[\\/]test_progress\.[0-9a-f]{64}\.md$/)
+      expect(manifest.snapshot_path).toBe(manifest.test_plan_path)
+      expect(manifest.snapshot_sha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(existsSync(manifest.test_plan_path)).toBe(true)
       expect(manifest.iteration).toBe(0)
 
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
@@ -200,6 +207,11 @@ describe('runStage — user_plan_approval', () => {
 
       // Approval result file must be consumed
       expect(existsSync(join(runDir, 'user_approval_result.json'))).toBe(false)
+
+      // Task 16: a successful approval is audit-bound to the digest it approved —
+      // the v1 snapshot is the raw file content (no re-derivation), so its sha256
+      // is directly computable here.
+      expect(savedTask.user_plan_approved_snapshot_sha256).toBe(sha256Bytes(PLAN_CONTENT))
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

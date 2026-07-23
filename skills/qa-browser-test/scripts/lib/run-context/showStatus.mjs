@@ -13,6 +13,8 @@ import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
 import { aggregateStatus } from '../coverage-contract/statusAggregate.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
+import { readProgress } from '../progress-tracking/progressRepository.mjs'
+import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -171,7 +173,21 @@ function loadCheckResultsById(runDir, scenarios) {
 // and-everything-else behavior stays exactly as-is for every OTHER file this module
 // reads (task.json's absence is already handled by its own explicit caller-side check;
 // the rest are best-effort optional sidecars where silent-null is the correct default).
-function loadCoverageSummary(runDir, checkResultsById) {
+// I/O: read-only setup-step counts via the progress repository. Read-only: never
+// dispatches, and is the tool you reach for when a run already looks wrong — so an
+// absent/unreadable/canonical-only-stub progress artifact degrades to null here
+// instead of crashing Status.
+async function loadSetupSteps(runDir) {
+  try {
+    const { assembledText } = await readProgress(runDir)
+    if (typeof assembledText !== 'string') return null
+    return buildSetupStepsCounts(parseTestProgress(assembledText, { onUnknownStatus: 'degrade' }).scenarios)
+  } catch {
+    return null
+  }
+}
+
+async function loadCoverageSummary(runDir, checkResultsById) {
   const manifestPath = join(runDir, 'coverage_execution_manifest.json')
   if (!existsSync(manifestPath)) return null
 
@@ -183,12 +199,7 @@ function loadCoverageSummary(runDir, checkResultsById) {
   }
 
   const reviewWaiver = readJsonSync(join(runDir, 'review_waiver.json'))
-  const progressPath = join(runDir, 'test_progress.md')
-  const setupSteps = existsSync(progressPath)
-    // Read-only: never dispatches, and is the tool you reach for when a run already
-    // looks wrong — so an unreadable Status degrades here instead of crashing.
-    ? buildSetupStepsCounts(parseTestProgress(readFileSync(progressPath, 'utf8'), { onUnknownStatus: 'degrade' }).scenarios)
-    : null
+  const setupSteps = await loadSetupSteps(runDir)
 
   const checkResults = Object.values(checkResultsById || {}).flat()
   return buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
@@ -273,7 +284,7 @@ async function main() {
   const metas = loadMetas(runDir, task.scenarios ?? [])
 
   const checkResultsById = loadCheckResultsById(runDir, task.scenarios ?? [])
-  const coverage = loadCoverageSummary(runDir, checkResultsById)
+  const coverage = await loadCoverageSummary(runDir, checkResultsById)
 
   if (jsonMode) {
     console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage), null, 2))
@@ -297,7 +308,17 @@ async function main() {
 
   printCoverageSummary(coverage)
 
-  const manifest = readJsonSync(join(runDir, 'objects_to_create.json'))
+  // Best-effort, like every other optional sidecar this module reads (see
+  // loadCoverageSummary above) — a missing or unreadable objects manifest degrades to
+  // no Objects section rather than crashing the Status CLI. Unlike reproReportBuilder.mjs
+  // (a build artifact, which must fail closed on OBJECTS_LAYOUT_AMBIGUOUS/
+  // OBJECTS_MIGRATION_REQUIRED/corrupt-store), this is a read-only display path — the
+  // degrade-to-null behavior is intentional and stays. The one gap: a genuine fail-closed
+  // condition used to vanish with zero trace. Log it so it is at least visible on the CLI.
+  const manifest = await readObjectsManifest(runDir).catch((err) => {
+    console.warn(`Objects: unavailable (${err.code ?? err.message})`)
+    return null
+  })
   if (manifest) {
     const objectMetas = loadObjectMetas(runDir, manifest)
     console.log('\nObjects:')

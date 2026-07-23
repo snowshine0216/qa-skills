@@ -75,6 +75,7 @@ qa-browser-test is an AI execution skill. A Manual Execution section implies tha
 - A product failure may increase execution volume automatically through targeted diagnostics or fixture-group expansion. Preflight estimates are lower bounds until no activation signal occurs.
 - Existing five-lane parallel execution remains, but shared fixtures force sequential checks unless the manifest proves isolated snapshots/scratch objects.
 - Review exhaustion is a user decision only for qualitative taste/executability judgments. Mechanical incompleteness remains a hard stop.
+- Decision 1's manifest/Markdown-projection split and decision 8's check-journal-derived Markdown/aggregate views are unaffected in authority, but not in storage shape: per [ADR 0027](0027-qa-browser-test-canonical-sharded-run-artifacts.md), the authoritative manifest remains monolithic, while `test_progress.md`'s Markdown projection and the Stage-2 object dependency aggregate (`objects_to_create.json`) are now stored through the canonical directory repositories ADR 0027 defines, not as a second writable monolith.
 
 ## Compatibility
 

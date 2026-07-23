@@ -1,7 +1,18 @@
 # objects_to_create.json — Template (Stage 2)
 
-Stage 2 (`qa-dep-classifier`) writes this file listing every test dependency.
+Stage 2 (`qa-dep-classifier`) produces this aggregate listing every test dependency.
 All items start with `status: "pending"`; Stage 5 updates status as subagents complete.
+
+> **Canonical storage (ADR 0027).** The classifier still STAGES this aggregate as one
+> JSON document (`classifier-output.json` staging, with warn/fail size ceilings — the
+> staging step is NOT made untruncatable by the canonical store). On promotion, every new
+> run persists it as the canonical `objects_to_create/` DIRECTORY — `manifest.json` +
+> `metadata.json` + `shards/*.json`, for both this flat schema and `sub-object-v1` — and
+> all later mutations go through the object repository under the unit commit lock.
+> Immutable aggregate snapshots land at `derived/objects_to_create.<sha256>.json`. A
+> legacy monolithic `objects_to_create.json` remains readable, but mutating it requires
+> `run.sh migrate-run-artifacts <runDir>` first (exact source bytes archived at
+> `archive/objects_to_create.v1.json`).
 
 ## Schema
 

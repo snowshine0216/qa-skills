@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../../lib/object-provisioning/depClassifierBuilder.mjs'
+import { classifierStagingOutputPath } from '../../lib/object-provisioning/classifierPromotion.mjs'
 
 const QA_PLAN_TEXT = `# BCED-4945 Feature QA Plan
 - EndToEnd
@@ -55,9 +56,10 @@ describe('buildDepClassifierPrompt', () => {
     expect(prompt).toContain('BCED-4945')
   })
 
-  it('includes the absolute output file path', () => {
+  it('includes the absolute staging output file path (Task 8 — never the legacy root path)', () => {
     const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/abs/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
-    expect(prompt).toContain('/abs/run/dir/objects_to_create.json')
+    expect(prompt).toContain(classifierStagingOutputPath('/abs/run/dir'))
+    expect(prompt).not.toContain('/abs/run/dir/objects_to_create.json')
   })
 
   it('instructs to leave env_info empty for strategy objects', () => {
@@ -118,10 +120,10 @@ describe('buildDepClassifierManifest', () => {
     expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
   })
 
-  it('sets output_file to objects_to_create.json in runDir', () => {
+  it('sets output_file to the staging path under runDir (Task 8 — never the legacy root path)', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'test prompt')
-    expect(manifest.requests[0].openclaw.args.output_file).toContain('objects_to_create.json')
-    expect(manifest.requests[0].openclaw.args.output_file).toContain('/run/dir')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(classifierStagingOutputPath('/run/dir'))
+    expect(manifest.requests[0].openclaw.args.output_file).not.toBe('/run/dir/objects_to_create.json')
   })
 
   it('sets output_format to json', () => {

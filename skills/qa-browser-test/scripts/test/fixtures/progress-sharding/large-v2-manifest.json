@@ -1,0 +1,1221 @@
+{
+  "coverage_contract_version": 2,
+  "source_scenarios": [
+    {
+      "id": "scenario-lib-001",
+      "title": "Library dashboard check 1",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-002",
+      "title": "Library dashboard check 2",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-003",
+      "title": "Library dashboard check 3",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-004",
+      "title": "Library dashboard check 4",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-005",
+      "title": "Library dashboard check 5",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-lib-006",
+      "title": "Library dashboard check 6",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-007",
+      "title": "Library dashboard check 7",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-008",
+      "title": "Library dashboard check 8",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-009",
+      "title": "Library dashboard check 9",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-010",
+      "title": "Library dashboard check 10",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-ws-001",
+      "title": "Webstation admin-modeling smoke",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-lib-011",
+      "title": "Library dashboard check 11",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-012",
+      "title": "Library dashboard check 12",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-013",
+      "title": "Library dashboard check 13",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-014",
+      "title": "Library dashboard check 14",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-015",
+      "title": "Library dashboard check 15",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-biweb-001",
+      "title": "BI Web grid render",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-lib-016",
+      "title": "Library dashboard check 16",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-017",
+      "title": "Library dashboard check 17",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-018",
+      "title": "Library dashboard check 18",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-019",
+      "title": "Library dashboard check 19",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-020",
+      "title": "Library dashboard check 20",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-manual-001",
+      "title": "Workstation desktop client import",
+      "priority": "P3"
+    },
+    {
+      "id": "scenario-lib-021",
+      "title": "Library dashboard check 21",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-022",
+      "title": "Library dashboard check 22",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-023",
+      "title": "Library dashboard check 23",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-024",
+      "title": "Library dashboard check 24",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-025",
+      "title": "Library dashboard check 25",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-ws-002",
+      "title": "Webstation admin-modeling publish",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-026",
+      "title": "Library dashboard check 26",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-027",
+      "title": "Library dashboard check 27",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-028",
+      "title": "Library dashboard check 28",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-029",
+      "title": "Library dashboard check 29",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-030",
+      "title": "Library dashboard check 30",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-biweb-002",
+      "title": "BI Web grid export",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-031",
+      "title": "Library dashboard check 31",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-032",
+      "title": "Library dashboard check 32",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-033",
+      "title": "Library dashboard check 33",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-034",
+      "title": "Library dashboard check 34",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-035",
+      "title": "Library dashboard check 35",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-manual-002",
+      "title": "iOS mobile smoke",
+      "priority": "P3"
+    },
+    {
+      "id": "scenario-lib-036",
+      "title": "Library dashboard check 36",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-037",
+      "title": "Library dashboard check 37",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-038",
+      "title": "Library dashboard check 38",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-039",
+      "title": "Library dashboard check 39",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-040",
+      "title": "Library dashboard check 40",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-ws-003",
+      "title": "Webstation admin-modeling delete",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-041",
+      "title": "Library dashboard check 41",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-042",
+      "title": "Library dashboard check 42",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-043",
+      "title": "Library dashboard check 43",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-044",
+      "title": "Library dashboard check 44",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-lib-045",
+      "title": "Library dashboard check 45",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-biweb-003",
+      "title": "BI Web grid drill-down",
+      "priority": "P1"
+    }
+  ],
+  "execution_units": [
+    {
+      "id": "scenario-lib-001--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-001",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-002--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-002",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-003--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-003",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-004--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-004",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-005--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-005",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-006--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-006",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-007--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-007",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-008--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-008",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-009--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-009",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-010--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-010",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-ws-001--Webstation-AdminModel--edit",
+      "source_scenario_id": "scenario-ws-001",
+      "surface": "Webstation-AdminModel",
+      "mode": "edit",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-011--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-011",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-012--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-012",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-013--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-013",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-014--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-014",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-015--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-015",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-biweb-001--BIWeb-Grid--view",
+      "source_scenario_id": "scenario-biweb-001",
+      "surface": "BIWeb-Grid",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-016--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-016",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-017--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-017",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-018--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-018",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-019--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-019",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-020--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-020",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-manual-001--Workstation-Desktop--import",
+      "source_scenario_id": "scenario-manual-001",
+      "surface": "Workstation-Desktop",
+      "mode": "import",
+      "kind": "unsupported",
+      "coverage_depth": null
+    },
+    {
+      "id": "scenario-lib-021--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-021",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-022--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-022",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-023--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-023",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-024--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-024",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-025--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-025",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-ws-002--Webstation-AdminModel--publish",
+      "source_scenario_id": "scenario-ws-002",
+      "surface": "Webstation-AdminModel",
+      "mode": "publish",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-026--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-026",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-027--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-027",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-028--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-028",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-029--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-029",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-030--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-030",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-biweb-002--BIWeb-Grid--export",
+      "source_scenario_id": "scenario-biweb-002",
+      "surface": "BIWeb-Grid",
+      "mode": "export",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-031--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-031",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-032--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-032",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-033--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-033",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-034--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-034",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-035--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-035",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-manual-002--iOS-Mobile--smoke",
+      "source_scenario_id": "scenario-manual-002",
+      "surface": "iOS-Mobile",
+      "mode": "smoke",
+      "kind": "unsupported",
+      "coverage_depth": null
+    },
+    {
+      "id": "scenario-lib-036--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-036",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-037--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-037",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-038--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-038",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-039--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-039",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-040--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-040",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-ws-003--Webstation-AdminModel--delete",
+      "source_scenario_id": "scenario-ws-003",
+      "surface": "Webstation-AdminModel",
+      "mode": "delete",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-041--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-041",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-042--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-042",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-043--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-043",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-044--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-044",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-lib-045--Library-Dashboard--view",
+      "source_scenario_id": "scenario-lib-045",
+      "surface": "Library-Dashboard",
+      "mode": "view",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-biweb-003--BIWeb-Grid--drilldown",
+      "source_scenario_id": "scenario-biweb-003",
+      "surface": "BIWeb-Grid",
+      "mode": "drilldown",
+      "kind": "browser",
+      "coverage_depth": "master"
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "scenario-lib-001--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-001",
+      "unit_id": "scenario-lib-001--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-002--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-002",
+      "unit_id": "scenario-lib-002--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-003--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-003",
+      "unit_id": "scenario-lib-003--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-004--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-004",
+      "unit_id": "scenario-lib-004--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-005--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-005",
+      "unit_id": "scenario-lib-005--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-006--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-006",
+      "unit_id": "scenario-lib-006--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-007--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-007",
+      "unit_id": "scenario-lib-007--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-008--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-008",
+      "unit_id": "scenario-lib-008--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-009--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-009",
+      "unit_id": "scenario-lib-009--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-010--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-010",
+      "unit_id": "scenario-lib-010--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-ws-001--Webstation-AdminModel--edit::chk-1",
+      "source_scenario_id": "scenario-ws-001",
+      "unit_id": "scenario-ws-001--Webstation-AdminModel--edit",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "webstation_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-011--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-011",
+      "unit_id": "scenario-lib-011--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-012--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-012",
+      "unit_id": "scenario-lib-012--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-013--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-013",
+      "unit_id": "scenario-lib-013--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-014--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-014",
+      "unit_id": "scenario-lib-014--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-015--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-015",
+      "unit_id": "scenario-lib-015--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-biweb-001--BIWeb-Grid--view::chk-1",
+      "source_scenario_id": "scenario-biweb-001",
+      "unit_id": "scenario-biweb-001--BIWeb-Grid--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "biweb_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-016--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-016",
+      "unit_id": "scenario-lib-016--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-017--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-017",
+      "unit_id": "scenario-lib-017--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-018--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-018",
+      "unit_id": "scenario-lib-018--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-019--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-019",
+      "unit_id": "scenario-lib-019--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-020--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-020",
+      "unit_id": "scenario-lib-020--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-021--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-021",
+      "unit_id": "scenario-lib-021--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-022--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-022",
+      "unit_id": "scenario-lib-022--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-023--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-023",
+      "unit_id": "scenario-lib-023--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-024--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-024",
+      "unit_id": "scenario-lib-024--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-025--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-025",
+      "unit_id": "scenario-lib-025--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-ws-002--Webstation-AdminModel--publish::chk-1",
+      "source_scenario_id": "scenario-ws-002",
+      "unit_id": "scenario-ws-002--Webstation-AdminModel--publish",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "webstation_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-026--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-026",
+      "unit_id": "scenario-lib-026--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-027--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-027",
+      "unit_id": "scenario-lib-027--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-028--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-028",
+      "unit_id": "scenario-lib-028--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-029--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-029",
+      "unit_id": "scenario-lib-029--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-030--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-030",
+      "unit_id": "scenario-lib-030--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-biweb-002--BIWeb-Grid--export::chk-1",
+      "source_scenario_id": "scenario-biweb-002",
+      "unit_id": "scenario-biweb-002--BIWeb-Grid--export",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "biweb_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-031--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-031",
+      "unit_id": "scenario-lib-031--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-032--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-032",
+      "unit_id": "scenario-lib-032--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-033--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-033",
+      "unit_id": "scenario-lib-033--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-034--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-034",
+      "unit_id": "scenario-lib-034--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-035--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-035",
+      "unit_id": "scenario-lib-035--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-036--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-036",
+      "unit_id": "scenario-lib-036--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-037--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-037",
+      "unit_id": "scenario-lib-037--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-038--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-038",
+      "unit_id": "scenario-lib-038--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-039--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-039",
+      "unit_id": "scenario-lib-039--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-040--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-040",
+      "unit_id": "scenario-lib-040--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-ws-003--Webstation-AdminModel--delete::chk-1",
+      "source_scenario_id": "scenario-ws-003",
+      "unit_id": "scenario-ws-003--Webstation-AdminModel--delete",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "webstation_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-041--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-041",
+      "unit_id": "scenario-lib-041--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-042--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-042",
+      "unit_id": "scenario-lib-042--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-043--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-043",
+      "unit_id": "scenario-lib-043--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-044--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-044",
+      "unit_id": "scenario-lib-044--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-lib-045--Library-Dashboard--view::chk-1",
+      "source_scenario_id": "scenario-lib-045",
+      "unit_id": "scenario-lib-045--Library-Dashboard--view",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "library_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "scenario-biweb-003--BIWeb-Grid--drilldown::chk-1",
+      "source_scenario_id": "scenario-biweb-003",
+      "unit_id": "scenario-biweb-003--BIWeb-Grid--drilldown",
+      "dimension": "value",
+      "value": "Q1",
+      "fixture_name": "biweb_fixture",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    }
+  ],
+  "fixture_groups": [],
+  "dependencies": [],
+  "expected_counts": {
+    "source_scenarios": 53,
+    "browser_units": 51,
+    "unsupported_units": 2,
+    "master_units": 51,
+    "secondary_units": 0,
+    "checks": 51
+  },
+  "warnings": [],
+  "env_build_identity": null,
+  "content_hash": null
+}

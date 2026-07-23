@@ -219,7 +219,7 @@
         <rect x="315" y="256" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
         <text x="500" y="277" fill="white" font-size="11" font-weight="600" text-anchor="middle">2 · Dependency Classification</text>
         <text x="500" y="293" fill="#94a3b8" font-size="9" text-anchor="middle">qa-dep-classifier  (audit+enrich seed + inventory reuse)</text>
-        <text x="500" y="307" fill="#a78bfa" font-size="8" text-anchor="middle">→ objects_to_create.json</text>
+        <text x="500" y="307" fill="#a78bfa" font-size="8" text-anchor="middle">→ objects_to_create/ (canonical store; legacy .json read-only)</text>
 
         <!-- S2.5 Profile Collection (GATE) -->
         <rect x="315" y="338" width="370" height="58" rx="6" fill="#0f172a"/>
@@ -232,21 +232,21 @@
         <rect x="315" y="438" width="370" height="58" rx="6" fill="#0f172a"/>
         <rect x="315" y="438" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
         <text x="500" y="459" fill="white" font-size="11" font-weight="600" text-anchor="middle">3 · Test Plan Creation</text>
-        <text x="500" y="475" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-planner</text>
-        <text x="500" y="489" fill="#a78bfa" font-size="8" text-anchor="middle">→ test_progress.md</text>
+        <text x="500" y="475" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-planner  (v2: resumable per-shard waves)</text>
+        <text x="500" y="489" fill="#a78bfa" font-size="8" text-anchor="middle">→ test_progress/ shards (v2) · test_progress.md (v1)</text>
 
         <!-- S4 Review -->
         <rect x="315" y="520" width="370" height="58" rx="6" fill="#0f172a"/>
         <rect x="315" y="520" width="370" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
         <text x="500" y="541" fill="white" font-size="11" font-weight="600" text-anchor="middle">4 · Review</text>
-        <text x="500" y="557" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-reviewer  (6 rubrics)</text>
-        <text x="500" y="571" fill="#a78bfa" font-size="8" text-anchor="middle">→ review_result.md</text>
+        <text x="500" y="557" fill="#94a3b8" font-size="9" text-anchor="middle">qa-test-reviewer  (6 rubrics · v2: gate + per-target reviews)</text>
+        <text x="500" y="571" fill="#a78bfa" font-size="8" text-anchor="middle">→ reviews/test-plan/ (v2) · review_result.md (v1)</text>
 
         <!-- S4.5 User Plan Approval (GATE) -->
         <rect x="315" y="602" width="370" height="58" rx="6" fill="#0f172a"/>
         <rect x="315" y="602" width="370" height="58" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
         <text x="500" y="623" fill="white" font-size="11" font-weight="600" text-anchor="middle">4.5 · User Plan Approval　⟨user gate⟩</text>
-        <text x="500" y="639" fill="#94a3b8" font-size="9" text-anchor="middle">orchestrator · Approve / Revise</text>
+        <text x="500" y="639" fill="#94a3b8" font-size="9" text-anchor="middle">orchestrator · Approve / Revise (digest-bound snapshot)</text>
         <text x="500" y="653" fill="#a78bfa" font-size="8" text-anchor="middle">→ user_approval_result.json</text>
 
         <!-- S5 Object Creation -->
@@ -389,8 +389,8 @@
         <text x="852" y="739" fill="#cbd5e1" font-size="8" text-anchor="middle">output/qa-browser-test/&lt;RUN_ID&gt;/</text>
         <line x1="750" y1="748" x2="955" y2="748" stroke="#3b2a63" stroke-width="1"/>
         <text x="750" y="765" fill="#94a3b8" font-size="7.5">task.json · run.json</text>
-        <text x="750" y="781" fill="#94a3b8" font-size="7.5">objects_to_create.json</text>
-        <text x="750" y="797" fill="#94a3b8" font-size="7.5">test_progress.md · review_result.md</text>
+        <text x="750" y="781" fill="#94a3b8" font-size="7.5">objects_to_create/ · test_progress/ (canonical)</text>
+        <text x="750" y="797" fill="#94a3b8" font-size="7.5">reviews/test-plan/ · derived/ · archive/</text>
         <text x="750" y="813" fill="#94a3b8" font-size="7.5">spawn_manifest_*.json</text>
         <text x="750" y="829" fill="#94a3b8" font-size="7.5">events.jsonl · run_usage.json</text>
         <text x="750" y="845" fill="#94a3b8" font-size="7.5">context/ · test-data/</text>

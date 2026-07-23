@@ -1,30 +1,29 @@
 // Best-effort Stage-5 hook: record a successfully-created object into the env inventory.
 // NON-FATAL — never throws; a missing/disabled inventory never blocks a run.
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { envIdFromUrl } from '../../../../../lib/env-id.mjs'
 import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { resultToInventoryObject } from '../../../../strategy-object-inventory/scripts/lib/resultToInventory.mjs'
 import { featureTagsFromFolder } from '../../../../strategy-object-inventory/scripts/lib/scanParser.mjs'
+import { readObjectsManifest } from './objectsManifest.mjs'
+
+const EMPTY_CONTEXT = { objectType: 'other', folderPath: null, featureTags: [] }
 
 async function readManifestContext(runDir, objectName) {
-  try {
-    const raw = JSON.parse(await readFile(join(runDir, 'objects_to_create.json'), 'utf8'))
-    const all = [...(raw.strategy_objects ?? []), ...(raw.standalone_files ?? [])]
-    const entry = all.find((e) => e.name === objectName)
-    const folderPath = entry?.target_location ?? entry?.target_path ?? null
-    return {
-      objectType: entry?.object_type ?? 'other',
-      folderPath,
-      featureTags: entry?.feature_tags ?? featureTagsFromFolder(folderPath),
-    }
-  } catch (err) {
-    // A missing manifest is normal (silent); a malformed one silently under-tags
-    // the recorded object, so leave a breadcrumb to make it debuggable.
-    if (err?.code !== 'ENOENT') {
-      console.warn(`[inventory-sync] manifest unreadable for ${objectName}: ${err.message}`)
-    }
-    return { objectType: 'other', folderPath: null, featureTags: [] }
+  // readObjectsManifest resolves missing (no manifest at all — the normal, silent
+  // case) to null; a present-but-malformed manifest still throws, so it lands in the
+  // catch below and leaves a breadcrumb instead of silently under-tagging the object.
+  const raw = await readObjectsManifest(runDir).catch((err) => {
+    console.warn(`[inventory-sync] manifest unreadable for ${objectName}: ${err.message}`)
+    return null
+  })
+  if (!raw) return EMPTY_CONTEXT
+  const all = [...(raw.strategy_objects ?? []), ...(raw.standalone_files ?? [])]
+  const entry = all.find((e) => e.name === objectName)
+  const folderPath = entry?.target_location ?? entry?.target_path ?? null
+  return {
+    objectType: entry?.object_type ?? 'other',
+    folderPath,
+    featureTags: entry?.feature_tags ?? featureTagsFromFolder(folderPath),
   }
 }
 

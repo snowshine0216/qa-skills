@@ -271,3 +271,101 @@ describe('appendChecksActivatedEvent — failure-triggered expansion signal', ()
     expect(events).toHaveLength(1)
   })
 })
+
+// ── Task 14 — review_dispatched / review_rewrite_requested (coverage-contract v2
+// sharded qualitative review) ───────────────────────────────────────────────────
+import { appendReviewDispatchedEvent, appendReviewRewriteRequestedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendReviewDispatchedEvent — per-target, per-digest review attempt', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-review-dispatch-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:review_dispatched with target_id + target_sha256, id keyed on target_id', async () => {
+    await appendReviewDispatchedEvent(runDir, {
+      attempt: 1, targetId: 'library-01', targetSha256: 'deadbeef',
+      manifestPath: '/abs/spawn_manifest_review.json', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'review_dispatched', stage: 'review', attempt: 1, id: 'library-01',
+      target_id: 'library-01', target_sha256: 'deadbeef',
+      manifest_path: '/abs/spawn_manifest_review.json', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same (target_id, attempt)', async () => {
+    await appendReviewDispatchedEvent(runDir, { attempt: 1, targetId: 'header', targetSha256: 'h1', manifestPath: '/p1', timestamp: 't0' })
+    await appendReviewDispatchedEvent(runDir, { attempt: 1, targetId: 'header', targetSha256: 'h1', manifestPath: '/p2', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('t0')
+  })
+
+  it('a new attempt for the SAME target/digest appends independently (attempt increments the id-scoped key)', async () => {
+    await appendReviewDispatchedEvent(runDir, { attempt: 1, targetId: 'header', targetSha256: 'h1', manifestPath: '/p1', timestamp: 't0' })
+    await appendReviewDispatchedEvent(runDir, { attempt: 2, targetId: 'header', targetSha256: 'h1', manifestPath: '/p2', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+  })
+
+  it('two different targets at the same attempt both append', async () => {
+    await appendReviewDispatchedEvent(runDir, { attempt: 1, targetId: 'library-01', targetSha256: 'h1', manifestPath: '/p1', timestamp: 't0' })
+    await appendReviewDispatchedEvent(runDir, { attempt: 1, targetId: 'biweb-01', targetSha256: 'h2', manifestPath: '/p1', timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map((e) => e.target_id)).toEqual(['library-01', 'biweb-01'])
+  })
+})
+
+describe('appendReviewRewriteRequestedEvent — shared shape for the test_plan rewrite-request record', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-rewrite-req-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('records kind:review_rewrite_requested keyed on request_id, stage pinned to test_plan', async () => {
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: 'req-1', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256: 'abc', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'review_rewrite_requested', stage: 'test_plan', attempt: 1, id: 'req-1',
+      request_id: 'req-1', shard_id: 'library-01', allowed_unit_ids: ['u1'], feedback: 'fix it',
+      review_round: 1, base_shard_sha256: 'abc', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+  })
+
+  it('dedupes a repeated emission for the same request_id', async () => {
+    const args = { requestId: 'req-1', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it', reviewRound: 1, baseShardSha256: 'abc' }
+    await appendReviewRewriteRequestedEvent(runDir, { ...args, timestamp: 't0' })
+    await appendReviewRewriteRequestedEvent(runDir, { ...args, timestamp: 't1' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('t0')
+  })
+
+  // Task 15 post-review fix (Important 2): the origin marker distinguishing a
+  // gate-driven rewrite (coverage-contract/gateRouter.mjs) from a
+  // review-driven rewrite (review/shardedReviewStage.mjs) — see
+  // unit-commit/rewriteRequestEvents.mjs, which reads this field back.
+  it('carries requestedBy through as requested_by when supplied', async () => {
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: 'req-2', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256: 'abc', requestedBy: 'gate', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events[0].requested_by).toBe('gate')
+  })
+
+  it('omits requested_by entirely when not supplied — pre-existing callers stay byte-identical', async () => {
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: 'req-3', shardId: 'library-01', allowedUnitIds: ['u1'], feedback: 'fix it',
+      reviewRound: 1, baseShardSha256: 'abc', timestamp: '2026-07-22T00:00:00.000Z',
+    })
+    const events = await readEvents(runDir)
+    expect('requested_by' in events[0]).toBe(false)
+  })
+})

@@ -20,7 +20,12 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
+import { defaultTask, defaultRun, loadState, saveState } from '../../lib/run-context/workflowState.mjs'
+import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { extractUnitBlocks } from '../../lib/progress-tracking/progressFragment.mjs'
+import { runProgressPlanningStage, computeRewriteRequestId } from '../../lib/pipeline/progressPlanningStage.mjs'
+import { runReview } from '../../lib/pipeline/runStage.mjs'
+import { MAX_GATE_ROUNDS_PER_SHARD } from '../../lib/coverage-contract/gateRouter.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -365,6 +370,338 @@ describe('review loop — v1 runs are unaffected (no manifest -> gate is a no-op
       const savedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       expect(savedTask.stages.test_plan.status).toBe('pending')
       expect(savedTask.review_iteration).toBe(1)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ── Task 15 (Increment 3, "Route structural gate failures by ownership") ────
+//
+// In-process (not subprocess): runReview is exported specifically "for in-process
+// regression coverage of the review loop's failure paths (reviewExhaustion.test.mjs)"
+// (its own doc comment in runStage.mjs). Building a genuinely CANONICAL/SHARDED
+// test_progress/ tree that also trips coverageValidator.validateProjection requires
+// driving the REAL wave machine (progressPlanningStage.runProgressPlanningStage) —
+// a hand-written test_progress.md monolith (the style the rest of this file uses)
+// cannot exercise this path, since progress.format must be 'sharded' for
+// routeShardedGateViolation to fire at all.
+//
+// A note on why these fixtures are hand-shaped rather than "the obvious" violation:
+// for a store that ALREADY passed progressStore.mjs's validateCanonicalProgress,
+// every manifest-owned field (title/depth/fixture/dependencies/check identity+text)
+// of EVERY unit already matches the manifest's own rendering exactly — validateProjection's
+// missing_check/wrong_fixture/bad_dependency/missing_unit checks are therefore
+// structurally unreachable at this point (a genuine mismatch there would already
+// have thrown a PROGRESS_UNIT_PARITY_VIOLATION earlier in the SAME read). What
+// remains reachable, because progressStore.mjs validates each unit against its OWN
+// manifest-owned scaffold independently and never cross-checks siblings, is a
+// check_id the manifest itself declares twice for the SAME unit (a manifest-freeze
+// bug, not a planner prose bug) — caught only by validateProjection's whole-document
+// duplicate-check pass. See coverageValidator.test.mjs's matching unit test.
+
+const U1 = 'scenario-01--Library-Report--authoring'
+const LOAD_OPTS = { runId: 'GATE-ROUTE', qaPlanPath: '', envs: null, flags: {} }
+const SETUP_STEP_LINE_RE = /(\*\*Setup:\*\*\n)1\. \[ \] .*/
+const ENV_INFO = { project: 'GATE-ROUTE', envs: { library: { urls: { default: 'https://env/MicroStrategyLibrary' }, users: { admin: 'ai-admin-1' } } } }
+
+// A source plan with NO empty oracle — matches SOURCE_PLAN_MD's shape (already
+// proven compatible with validateOracles by the wrong_fixture test above), reused
+// as the default so only the source-blocker test needs a different plan text.
+const NON_EMPTY_ORACLE_PLAN_MD = SOURCE_PLAN_MD
+
+// Deliberately a bare action step with NO nested "expected" leaf beneath it —
+// parseQaPlan.mjs's parseSteps yields `{ action, expected: '' }` for exactly this
+// shape (a level-3 step line with no deeper child).
+const EMPTY_ORACLE_PLAN_MD = `QA Plan
+
+- Metric
+    - Data type
+        - Metric data type formatting <P1>
+            - Change the metric data type to Date
+`
+
+function manifestWithDuplicateCheck() {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric data type formatting', priority: 'P1' }],
+    execution_units: [
+      { id: U1, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    ],
+    // Task 3's manifest builder would never freeze this — hand-constructed here
+    // (like progressPlanningStage.test.mjs's own fixtures) to isolate ONE
+    // reachable defect: the SAME check_id declared twice for the SAME unit.
+    checks: [
+      { check_id: 'chk-1', unit_id: U1, dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture' },
+      { check_id: 'chk-1', unit_id: U1, dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture' },
+    ],
+    dependencies: [],
+    expected_counts: { browser_units: 1, checks: 2 },
+  }
+}
+
+function manifestSingleUnit(overrides = {}) {
+  return {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric data type formatting', priority: 'P1' }],
+    execution_units: [
+      { id: U1, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+    ],
+    checks: [
+      { check_id: 'chk-1', unit_id: U1, dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture' },
+    ],
+    dependencies: [],
+    expected_counts: { browser_units: 1, checks: 1 },
+    ...overrides,
+  }
+}
+
+function seedCanonicalRunDir(manifest, { qaPlanMd = NON_EMPTY_ORACLE_PLAN_MD } = {}) {
+  const runDir = mkdtempSync(join(tmpdir(), 'gate-routing-test-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), qaPlanMd)
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify(ENV_INFO))
+  return runDir
+}
+
+// Drives the REAL wave machine to completion: dispatch -> fill the ONE Setup
+// placeholder each round -> resume, until runProgressPlanningStage completes the
+// test_plan stage (proving validateCanonicalProgress accepts the resulting store).
+// Persists the completion to disk itself — runProgressPlanningStage's completion
+// branch (mirroring every other stage handler) returns the completed state without
+// saving it; only main()'s normal-return path (`state = await handler(...); await
+// saveState(state)`) does that in production, so a caller driving the stage
+// in-process must do the same before relying on task.json reflecting completion.
+async function completeTestPlanWave(runDir) {
+  for (let i = 0; i < 5; i += 1) {
+    const state = await loadState(runDir, LOAD_OPTS)
+    try {
+      const result = await runProgressPlanningStage(state, { runDir })
+      await saveState(result)
+      return result
+    } catch (err) {
+      if (err?.type !== 'SpawnSignal') throw err
+      const manifest = JSON.parse(readFileSync(err.manifestPath, 'utf8'))
+      for (const req of manifest.requests) {
+        const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+        const filled = extractUnitBlocks(text)
+          .map((b) => b.text.replace(SETUP_STEP_LINE_RE, '$11. [ ] Fill it in'))
+          .join('\n')
+        writeFileSync(req.openclaw.args.output_file, filled)
+      }
+    }
+  }
+  throw new Error(`test_plan wave for ${runDir} did not complete within 5 iterations`)
+}
+
+describe('review loop — v2 canonical/sharded gate violations route by ownership (Task 15)', () => {
+  it('a shard-scoped defect (duplicate_check) routes as a SCOPED rewrite request with planner attempt accounting — never a whole-stage reset, and closes the wave machine\'s reset<->no-op loop', async () => {
+    const runDir = seedCanonicalRunDir(manifestWithDuplicateCheck())
+    try {
+      const completed = await completeTestPlanWave(runDir)
+      expect(completed.task.stages.test_plan.status).toBe('completed')
+
+      // Regression proof FIRST: an EMPTY rewriteRequests array — exactly what the
+      // OLD handleGateViolation's whole-document reset left behind for a sharded
+      // run (it never recorded any rewriteRequests at all) — completes the wave
+      // machine IMMEDIATELY, with NO dispatch, even though the canonical text
+      // below still carries the duplicate-check defect. This is the reset<->no-op
+      // loop Task 15 closes.
+      const noOpProbe = await loadState(runDir, LOAD_OPTS)
+      const noOpResult = await runProgressPlanningStage(noOpProbe, { runDir }, { rewriteRequests: [] })
+      expect(noOpResult.task.stages.test_plan.status).toBe('completed')
+      expect((await readEvents(runDir)).filter((e) => e.kind === 'planner_rewrite_dispatched')).toHaveLength(0)
+
+      // Now exercise the REAL gate through runReview.
+      const preReview = await loadState(runDir, LOAD_OPTS)
+      const reviewResult = await runReview(preReview, { runDir })
+
+      // Routed for a scoped retry — never STOPped, never left completed.
+      expect(reviewResult.task.stages.test_plan.status).toBe('pending')
+      expect(reviewResult.task.stages.review.status).toBe('pending')
+      expect(existsSync(join(runDir, 'gate_block.json'))).toBe(false)
+
+      const rewriteEvents = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested')
+      expect(rewriteEvents).toHaveLength(1)
+      expect(rewriteEvents[0].shard_id).toBe('library-01')
+      // SCOPED to the one affected unit — never the shard's whole membership, and
+      // never "every shard" (there is only one shard here, but a multi-shard
+      // fixture is covered directly by gateRouter.test.mjs's pure unit tests).
+      expect(rewriteEvents[0].allowed_unit_ids).toEqual([U1])
+      expect(rewriteEvents[0].feedback).toContain('projection_parity')
+      expect(rewriteEvents[0].feedback).toContain('non-waivable')
+      // Origin-tagged 'gate' (Task 15 post-review fix, Important 2) — never
+      // 'review', so shardedReviewStage.mjs's OWN review-round counter never
+      // sees this event.
+      expect(rewriteEvents[0].requested_by).toBe('gate')
+
+      // Reconstruct rewriteRequests exactly the way runTestPlan's own
+      // loadPendingRewriteRequests does, and drive the wave machine with them —
+      // proves the recorded request actually DISPATCHES a scoped fix (not a no-op)
+      // and that the planner's own per-requestId attempt budget is engaged.
+      const rewriteRequests = rewriteEvents.map((e) => ({
+        requestId: e.request_id, shardId: e.shard_id, allowedUnitIds: e.allowed_unit_ids,
+        feedback: e.feedback, reviewRound: e.review_round, baseShardSha256: e.base_shard_sha256,
+        requestedBy: e.requested_by,
+      }))
+      const dispatchState = await loadState(runDir, LOAD_OPTS)
+      let spawnErr = null
+      try {
+        await runProgressPlanningStage(dispatchState, { runDir }, { rewriteRequests })
+      } catch (err) {
+        spawnErr = err
+      }
+      expect(spawnErr?.type).toBe('SpawnSignal')
+      const dispatchManifest = JSON.parse(readFileSync(spawnErr.manifestPath, 'utf8'))
+      expect(dispatchManifest.requests).toHaveLength(1)
+      expect(dispatchManifest.requests[0].shard_id).toBe('library-01')
+      expect(dispatchManifest.requests[0].rewrite_request_id).toBe(rewriteRequests[0].requestId)
+      expect(dispatchManifest.requests[0].rewrite_request_id).toBe(computeRewriteRequestId({
+        shardId: 'library-01', allowedUnitIds: [U1], feedback: rewriteRequests[0].feedback,
+        reviewRound: rewriteRequests[0].reviewRound, baseShardSha256: rewriteRequests[0].baseShardSha256,
+      }))
+
+      const plannerAttempts = (await readEvents(runDir))
+        .filter((e) => e.kind === 'planner_rewrite_dispatched' && e.request_id === rewriteRequests[0].requestId)
+      expect(plannerAttempts).toHaveLength(1)
+      expect(plannerAttempts[0].attempt).toBe(1)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  // Critical 1 (post-review fix): the digest-drift loop that survives the FIRST
+  // fix above. Drives ONE full gate round to completion: runReview routes the
+  // defect, the planner's rewrite request is dispatched, the planner edits Setup
+  // (the only field it may touch — Checks is manifest-owned/immutable, so the
+  // duplicate_check defect survives every promotion), and the edit is promoted
+  // (digest changes). Returns `{ stopped: true, error }` if runReview instead
+  // threw a gate_blocked STOP.
+  async function driveOneGateRoundOrStop(runDir, roundLabel) {
+    const preReview = await loadState(runDir, LOAD_OPTS)
+    let reviewResult
+    try {
+      reviewResult = await runReview(preReview, { runDir })
+    } catch (err) {
+      return { stopped: true, error: err }
+    }
+    expect(reviewResult.task.stages.test_plan.status).toBe('pending')
+
+    const events = await readEvents(runDir)
+    const active = events.filter((e) => e.kind === 'review_rewrite_requested' && e.requested_by === 'gate')
+    const latest = active[active.length - 1]
+    const rewriteRequests = [{
+      requestId: latest.request_id, shardId: latest.shard_id, allowedUnitIds: latest.allowed_unit_ids,
+      feedback: latest.feedback, reviewRound: latest.review_round, baseShardSha256: latest.base_shard_sha256,
+      requestedBy: latest.requested_by,
+    }]
+
+    const dispatchState = await loadState(runDir, LOAD_OPTS)
+    let spawnErr = null
+    try {
+      await runProgressPlanningStage(dispatchState, { runDir }, { rewriteRequests })
+    } catch (err) {
+      spawnErr = err
+    }
+    expect(spawnErr?.type).toBe('SpawnSignal')
+    const dispatchManifest = JSON.parse(readFileSync(spawnErr.manifestPath, 'utf8'))
+    const req = dispatchManifest.requests[0]
+    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const updated = extractUnitBlocks(text)
+      .map((b) => b.text.replace(SETUP_STEP_LINE_RE, `$11. [ ] Fix attempt ${roundLabel}`))
+      .join('\n')
+    writeFileSync(req.openclaw.args.output_file, updated)
+
+    const promoteState = await loadState(runDir, LOAD_OPTS)
+    const promoted = await runProgressPlanningStage(promoteState, { runDir }, { rewriteRequests })
+    await saveState(promoted)
+    return { stopped: false }
+  }
+
+  it('after MAX_GATE_ROUNDS_PER_SHARD gate-originated rounds for a planner-unfixable shard defect, the NEXT gate check STOPs with a typed gate_block error instead of dispatching another round — closing the digest-drift loop (Critical 1)', async () => {
+    const runDir = seedCanonicalRunDir(manifestWithDuplicateCheck())
+    try {
+      await completeTestPlanWave(runDir)
+
+      // Rounds 1..MAX_GATE_ROUNDS_PER_SHARD: each promotes (Setup changes; Checks
+      // — manifest-owned, immutable to the planner — cannot be fixed, so the
+      // duplicate_check defect survives every promotion) and is routed for
+      // another scoped retry, never STOPping.
+      for (let round = 1; round <= MAX_GATE_ROUNDS_PER_SHARD; round += 1) {
+        const outcome = await driveOneGateRoundOrStop(runDir, round)
+        expect(outcome.stopped).toBe(false)
+      }
+
+      const gateEventsSoFar = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested' && e.requested_by === 'gate')
+      expect(gateEventsSoFar).toHaveLength(MAX_GATE_ROUNDS_PER_SHARD)
+      expect(gateEventsSoFar.map((e) => e.review_round)).toEqual([1, 2, 3])
+
+      // The NEXT gate check: the shard's gate-round budget is exhausted — STOP,
+      // never a 4th dispatch.
+      const preReview = await loadState(runDir, LOAD_OPTS)
+      await expect(runReview(preReview, { runDir })).rejects.toThrow(/gate_blocked/)
+
+      const gateEventsAfter = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested' && e.requested_by === 'gate')
+      expect(gateEventsAfter).toHaveLength(MAX_GATE_ROUNDS_PER_SHARD) // no 4th event minted
+
+      const postTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(postTask.stages.test_plan.status).toBe('completed') // never reset for a doomed retry
+
+      const block = JSON.parse(readFileSync(join(runDir, 'gate_block.json'), 'utf8'))
+      expect(block.classification).toBe('gate_round_exhausted')
+      expect(block.sourceBlockers).toEqual([])
+      expect(block.internalDefects).toEqual([])
+      expect(block.exhaustedShardRounds).toHaveLength(1)
+      expect(block.exhaustedShardRounds[0].shardId).toBe('library-01')
+      expect(block.exhaustedShardRounds[0].gateRounds).toBe(MAX_GATE_ROUNDS_PER_SHARD)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('an unresolved_oracle gate violation (source blocker) STOPs with a typed error — never routed to any shard, never retried', async () => {
+    const runDir = seedCanonicalRunDir(manifestSingleUnit(), { qaPlanMd: EMPTY_ORACLE_PLAN_MD })
+    try {
+      const completed = await completeTestPlanWave(runDir)
+      expect(completed.task.stages.test_plan.status).toBe('completed')
+
+      const preReview = await loadState(runDir, LOAD_OPTS)
+      await expect(runReview(preReview, { runDir })).rejects.toThrow(/gate_blocked/)
+
+      // Never reset for a doomed retry — test_plan stays exactly as it was.
+      const postTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(postTask.stages.test_plan.status).toBe('completed')
+
+      expect((await readEvents(runDir)).some((e) => e.kind === 'review_rewrite_requested')).toBe(false)
+
+      const block = JSON.parse(readFileSync(join(runDir, 'gate_block.json'), 'utf8'))
+      expect(block.classification).toBe('source_blocker')
+      expect(block.sourceBlockers).toContainEqual({ kind: 'unresolved_oracle', detail: { source_scenario_id: 'scenario-01' } })
+      expect(block.internalDefects).toEqual([])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('a count_mismatch gate violation (internal defect — no unit to blame) STOPs with a typed error — never routed to any shard, never retried', async () => {
+    const runDir = seedCanonicalRunDir(manifestSingleUnit({ expected_counts: { browser_units: 1, checks: 99 } }))
+    try {
+      const completed = await completeTestPlanWave(runDir)
+      expect(completed.task.stages.test_plan.status).toBe('completed')
+
+      const preReview = await loadState(runDir, LOAD_OPTS)
+      await expect(runReview(preReview, { runDir })).rejects.toThrow(/gate_blocked/)
+
+      const postTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      expect(postTask.stages.test_plan.status).toBe('completed')
+
+      expect((await readEvents(runDir)).some((e) => e.kind === 'review_rewrite_requested')).toBe(false)
+
+      const block = JSON.parse(readFileSync(join(runDir, 'gate_block.json'), 'utf8'))
+      expect(block.classification).toBe('internal_defect')
+      expect(block.internalDefects).toContainEqual({ kind: 'count_mismatch', detail: { of: 'checks', expected: 99, actual: 1 } })
+      expect(block.sourceBlockers).toEqual([])
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

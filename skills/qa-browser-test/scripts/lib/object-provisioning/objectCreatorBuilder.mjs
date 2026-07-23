@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../scenario-execution/unitPromptBlocks.mjs'
@@ -14,7 +13,6 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const containerDir = objectContainerDir(runDir, obj.name)
   const outputFile = unitResultPath(containerDir)
-  const objectsToCreatePath = join(runDir, 'objects_to_create.json')
   const envJson = JSON.stringify(obj.env_info || {}, null, 2)
 
   return `You are a test object creator. Create the object described below in the target application and write the result to the specified output file.
@@ -44,7 +42,6 @@ ${envJson}
 
 ## Bookkeeping target
 
-- Objects manifest: ${objectsToCreatePath}
 - Output file (write your result here): ${outputFile}
 
 ${screenshotBlock()}
@@ -165,7 +162,6 @@ After all objects on this page are built, SAVE the dashboard.
 
 ## Bookkeeping target
 
-- Objects manifest: ${join(runDir, 'objects_to_create.json')}
 - Output file (write your result here): ${outputFile}
 
 ${screenshotBlock()}

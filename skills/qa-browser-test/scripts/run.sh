@@ -46,6 +46,11 @@ Optional:
   --status <RUN_ID>                Print run status and exit
   --repro-report <ISSUE_KEY>       Rebuild reverification_report.md for a completed run (backfill, no tests re-run)
 
+Migration:
+  migrate-run-artifacts <runDir>   Idempotently migrate a run's legacy monolithic
+                                   artifacts into the canonical sharded layout (no options;
+                                   re-running is already safe, so there is no --force)
+
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
   --dry-run                        Run Stages 1-5 only; skip execution
@@ -123,6 +128,33 @@ if [[ "${1:-}" == "--repro-report" ]]; then
   log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
   export RUN_ID="${REPRO_RUN_ID}"
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" repro_report "${REPRO_DIR}"
+  exit $?
+fi
+
+# Migrate an existing run's legacy monolithic artifacts into the canonical
+# sharded layout (see docs/adr/0027-qa-browser-test-canonical-sharded-run-artifacts.md).
+# Takes a literal run directory path, not an ISSUE_KEY/RUN_ID (unlike --status/
+# --repro-report above) — matches migrateRunArtifacts.mjs's own CLI contract.
+# Deliberately takes no options: migration is already idempotent, and a
+# conflicting pre-existing archive is a fail-closed refusal that must never be
+# bypassable, so there is no --force here.
+if [[ "${1:-}" == "migrate-run-artifacts" ]]; then
+  MIGRATE_RUN_DIR="${2:-}"
+  if [[ -z "${MIGRATE_RUN_DIR}" ]]; then
+    printf 'Error: migrate-run-artifacts requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: migrate-run-artifacts takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${MIGRATE_RUN_DIR}" ]]; then
+    log_error "No run found at ${MIGRATE_RUN_DIR}"
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/run-artifacts/migrateRunArtifacts.mjs" "${MIGRATE_RUN_DIR}"
   exit $?
 fi
 
@@ -401,7 +433,7 @@ log_info "--- Stage 4: Review ---"
 run_stage review
 
 if [[ -n "${DRY_RUN}" ]]; then
-  log_info "=== Dry run complete. Test plan at: ${RUN_DIR}/test_progress.md ==="
+  log_info "=== Dry run complete. Test plan recorded under ${RUN_DIR} (see: bash scripts/run.sh --status ${RUN_ID}) ==="
   exit 0
 fi
 

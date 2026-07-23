@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 
 function makeRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'auc-'))
@@ -13,17 +14,23 @@ function makeRunDir() {
   return dir
 }
 
-function seedObject(runDir, name, status = 'created') {
+// Task 8b: Task 8 activated the canonical objects_to_create/ directory store
+// for all new runs — seed fixtures through it (installObjectsManifest)
+// rather than the legacy objects_to_create.json monolith, so this suite
+// exercises the SAME path production runs now take. A dedicated legacy-run
+// test below seeds the monolith explicitly (via replaceObjectsManifest) to
+// prove the fail-closed OBJECTS_MIGRATION_REQUIRED behavior instead.
+async function seedObject(runDir, name, status = 'created') {
   mkdirSync(join(runDir, 'objects', name), { recursive: true })
   writeFileSync(join(runDir, 'objects', name, 'result.json'), JSON.stringify({
     object_name: name, status,
     started_at: '2026-05-04T00:00:00Z',
     completed_at: '2026-05-04T00:01:00Z',
   }))
-  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+  await installObjectsManifest(runDir, {
     strategy_objects: [{ name, status: 'in_progress' }],
     standalone_files: [],
-  }))
+  }, { expectedFormat: 'missing' })
   writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
     requests: [{
       openclaw: {
@@ -68,7 +75,7 @@ describe('commitUnit — object', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('writes meta.json into the per-unit container', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(true)
     const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8'))
@@ -77,7 +84,7 @@ describe('commitUnit — object', () => {
   })
 
   it('appends object_end event to events.jsonl', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const events = await readEvents(runDir)
     const endEv = events.find(e => e.kind === 'object_end' && e.id === 'QA-Foo')
@@ -85,10 +92,11 @@ describe('commitUnit — object', () => {
     expect(endEv.status).toBe('created')
   })
 
-  it('mirrors status into objects_to_create.json', async () => {
-    seedObject(runDir, 'QA-Foo', 'partial')
+  it('mirrors status into the canonical objects store', async () => {
+    await seedObject(runDir, 'QA-Foo', 'partial')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false) // never wrote a legacy monolith
+    const manifest = await repoReadObjectsManifest(runDir)
     const entry = manifest.strategy_objects.find(o => o.name === 'QA-Foo')
     expect(entry.status).toBe('partial')
   })
@@ -114,7 +122,7 @@ describe('commitUnit — object', () => {
   })
 
   it('is idempotent — two commitUnit calls produce exactly one object_end event', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const events = await readEvents(runDir)
@@ -123,21 +131,21 @@ describe('commitUnit — object', () => {
   })
 
   it('includes screenshots_count in meta.json', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8'))
     expect(typeof meta.screenshots_count).toBe('number')
   })
 
   it('writes run_usage.json containing valid JSON after commit', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const raw = readFileSync(join(runDir, 'run_usage.json'), 'utf8')
     expect(() => JSON.parse(raw)).not.toThrow()
   })
 
   it('writes run_usage.json with estimator-derived totals at the top level', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
     // Prompt is 40 chars → 10 input tokens; result.json is small → small output tokens
@@ -147,7 +155,7 @@ describe('commitUnit — object', () => {
   })
 
   it('writes objects/<unit>/usage.json with estimator-derived shape', async () => {
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
     const sidecar = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/usage.json'), 'utf8'))
     expect(sidecar.tokens_source).toBe('estimated_chars_div_4')
@@ -163,10 +171,10 @@ describe('commitUnit — object', () => {
       object_name: 'QA-NoManifest', status: 'created',
       started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:00:01Z',
     }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+    await installObjectsManifest(runDir, {
       strategy_objects: [{ name: 'QA-NoManifest', status: 'in_progress' }],
       standalone_files: [],
-    }))
+    }, { expectedFormat: 'missing' })
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-NoManifest', attempt: 1 })
     const sidecar = JSON.parse(readFileSync(join(runDir, 'objects/QA-NoManifest/usage.json'), 'utf8'))
     expect(sidecar.tokens_source).toBe('estimator_skipped')
@@ -174,7 +182,7 @@ describe('commitUnit — object', () => {
   })
 
   it('updates manifest error screenshots after auditing stray root screenshots', async () => {
-    seedObject(runDir, 'QA-Foo', 'partial')
+    await seedObject(runDir, 'QA-Foo', 'partial')
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({
       object_name: 'QA-Foo',
       status: 'partial',
@@ -186,10 +194,51 @@ describe('commitUnit — object', () => {
 
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
 
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const screenshot = manifest.strategy_objects[0].errors[0].screenshot
     expect(screenshot).toMatch(/^objects\/QA-Foo\/screenshots\/001-root\.png$/)
     expect(existsSync(join(runDir, screenshot))).toBe(true)
+  })
+
+  // Task 8b (gap-fix): a run whose only objects artifact is the legacy
+  // monolith must fail closed (OBJECTS_MIGRATION_REQUIRED) at the
+  // object-status commit rather than silently mutating it — "Any workflow
+  // that would mutate a legacy artifact must require explicit migration"
+  // (plan-shared-context.md Global Constraints). The monolith itself must be
+  // left byte-for-byte untouched, and the .commit.lock released (not stranded).
+  it('LEGACY run: commit rejects with OBJECTS_MIGRATION_REQUIRED and leaves the monolith untouched', async () => {
+    mkdirSync(join(runDir, 'objects/QA-Legacy'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-Legacy/result.json'), JSON.stringify({
+      object_name: 'QA-Legacy', status: 'created',
+      started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z',
+    }))
+    await replaceObjectsManifest(runDir, {
+      strategy_objects: [{ name: 'QA-Legacy', status: 'in_progress' }],
+      standalone_files: [],
+    })
+    const beforeBytes = readFileSync(join(runDir, 'objects_to_create.json'), 'utf8')
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-Legacy', attempt: 1 }).catch((e) => e)
+
+    expect(err.code).toBe('OBJECTS_MIGRATION_REQUIRED')
+    expect(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8')).toBe(beforeBytes)
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+  })
+
+  // Task 8b (gap-fix): existing skip semantics — a run with no objects
+  // artifact at all must commit successfully with no manifest write at all
+  // (mirrors the "writes a degraded sidecar..." case above, made explicit).
+  it('MISSING manifest: commit succeeds and creates no objects artifact', async () => {
+    mkdirSync(join(runDir, 'objects/QA-NoArtifact'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/QA-NoArtifact/result.json'), JSON.stringify({
+      object_name: 'QA-NoArtifact', status: 'created',
+      started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z',
+    }))
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-NoArtifact', attempt: 1 })).resolves.toBeDefined()
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'objects_to_create'))).toBe(false)
   })
 })
 
@@ -291,10 +340,10 @@ describe('commitUnit — timing normalization', () => {
       started_at: '2026-06-09T09:00:00Z',  // inverted
       completed_at: '2026-06-09T08:00:00Z',
     }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+    await installObjectsManifest(runDir, {
       strategy_objects: [{ name: 'QA-Inverted', status: 'in_progress' }],
       standalone_files: [],
-    }))
+    }, { expectedFormat: 'missing' })
     writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
       requests: [{
         openclaw: {
@@ -312,7 +361,7 @@ describe('commitUnit — timing normalization', () => {
   })
 
   it('sets timing_anomaly: false in meta when timestamps are in order', async () => {
-    seedObject(runDir, 'QA-Normal')
+    await seedObject(runDir, 'QA-Normal')
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-Normal', attempt: 1 })
     const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Normal/meta.json'), 'utf8'))
     expect(meta.timing_anomaly).toBe(false)
@@ -327,8 +376,10 @@ describe('commitUnit — error code normalization', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('normalizes free-text error codes before persisting to objects_to_create.json', async () => {
-    seedObject(runDir, 'QA-NormTest', 'partial')
+  it('normalizes free-text error codes before persisting to the canonical objects store', async () => {
+    // seedObject already installs the canonical manifest + spawn manifest for
+    // this name; only the result.json content (with errors) differs here.
+    await seedObject(runDir, 'QA-NormTest', 'partial')
     writeFileSync(join(runDir, 'objects/QA-NormTest/result.json'), JSON.stringify({
       object_name: 'QA-NormTest',
       status: 'partial',
@@ -338,30 +389,17 @@ describe('commitUnit — error code normalization', () => {
       started_at: '2026-05-04T00:00:00Z',
       completed_at: '2026-05-04T00:01:00Z',
     }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      strategy_objects: [{ name: 'QA-NormTest', status: 'in_progress' }],
-      standalone_files: [],
-    }))
-    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
-      requests: [{
-        openclaw: {
-          agentName: 'qa-object-creator',
-          args: { label: 'create-object-1-QA-NormTest', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-NormTest/result.json') },
-          env: { QA_BROWSER_UNIT_ID: 'QA-NormTest' },
-        },
-      }],
-    }))
 
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-NormTest', attempt: 1 })
 
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const errors = manifest.strategy_objects.find(o => o.name === 'QA-NormTest').errors
     expect(errors[0].code).toBe('OPERATION_ABSENT')
     expect(errors[0].original_code).toBe('MOVE_TO_ABSENT')
   })
 
   it('emits a console.warn when an error code is coerced', async () => {
-    seedObject(runDir, 'QA-WarnTest', 'partial')
+    await seedObject(runDir, 'QA-WarnTest', 'partial')
     writeFileSync(join(runDir, 'objects/QA-WarnTest/result.json'), JSON.stringify({
       object_name: 'QA-WarnTest',
       status: 'partial',
@@ -371,19 +409,6 @@ describe('commitUnit — error code normalization', () => {
       started_at: '2026-05-04T00:00:00Z',
       completed_at: '2026-05-04T00:01:00Z',
     }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      strategy_objects: [{ name: 'QA-WarnTest', status: 'in_progress' }],
-      standalone_files: [],
-    }))
-    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
-      requests: [{
-        openclaw: {
-          agentName: 'qa-object-creator',
-          args: { label: 'create-object-1-QA-WarnTest', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-WarnTest/result.json') },
-          env: { QA_BROWSER_UNIT_ID: 'QA-WarnTest' },
-        },
-      }],
-    }))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await commitUnit({ runDir, kind: 'object', unitId: 'QA-WarnTest', attempt: 1 })
@@ -391,7 +416,7 @@ describe('commitUnit — error code normalization', () => {
   })
 
   it('does NOT throw when error codes are invalid — coerces + records', async () => {
-    seedObject(runDir, 'QA-BadCode', 'partial')
+    await seedObject(runDir, 'QA-BadCode', 'partial')
     writeFileSync(join(runDir, 'objects/QA-BadCode/result.json'), JSON.stringify({
       object_name: 'QA-BadCode',
       status: 'partial',
@@ -401,30 +426,17 @@ describe('commitUnit — error code normalization', () => {
       started_at: '2026-05-04T00:00:00Z',
       completed_at: '2026-05-04T00:01:00Z',
     }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      strategy_objects: [{ name: 'QA-BadCode', status: 'in_progress' }],
-      standalone_files: [],
-    }))
-    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
-      requests: [{
-        openclaw: {
-          agentName: 'qa-object-creator',
-          args: { label: 'create-object-1-QA-BadCode', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-BadCode/result.json') },
-          env: { QA_BROWSER_UNIT_ID: 'QA-BadCode' },
-        },
-      }],
-    }))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-BadCode', attempt: 1 })).resolves.not.toThrow()
 
-    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const manifest = await repoReadObjectsManifest(runDir)
     const errors = manifest.strategy_objects.find(o => o.name === 'QA-BadCode').errors
     expect(errors[0].code).toBe('OTHER')
   })
 
   it('does NOT re-warn or re-write result.json on a second commit of an already-coerced unit', async () => {
-    seedObject(runDir, 'QA-Recommit', 'partial')
+    await seedObject(runDir, 'QA-Recommit', 'partial')
     writeFileSync(join(runDir, 'objects/QA-Recommit/result.json'), JSON.stringify({
       object_name: 'QA-Recommit',
       status: 'partial',
@@ -433,19 +445,6 @@ describe('commitUnit — error code normalization', () => {
       ],
       started_at: '2026-05-04T00:00:00Z',
       completed_at: '2026-05-04T00:01:00Z',
-    }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      strategy_objects: [{ name: 'QA-Recommit', status: 'in_progress' }],
-      standalone_files: [],
-    }))
-    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
-      requests: [{
-        openclaw: {
-          agentName: 'qa-object-creator',
-          args: { label: 'create-object-1-QA-Recommit', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Recommit/result.json') },
-          env: { QA_BROWSER_UNIT_ID: 'QA-Recommit' },
-        },
-      }],
     }))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -473,7 +472,7 @@ describe('commitUnit — error code normalization', () => {
   })
 
   it('does not warn when all error codes are canonical', async () => {
-    seedObject(runDir, 'QA-Clean', 'partial')
+    await seedObject(runDir, 'QA-Clean', 'partial')
     writeFileSync(join(runDir, 'objects/QA-Clean/result.json'), JSON.stringify({
       object_name: 'QA-Clean',
       status: 'partial',
@@ -482,19 +481,6 @@ describe('commitUnit — error code normalization', () => {
       ],
       started_at: '2026-05-04T00:00:00Z',
       completed_at: '2026-05-04T00:01:00Z',
-    }))
-    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
-      strategy_objects: [{ name: 'QA-Clean', status: 'in_progress' }],
-      standalone_files: [],
-    }))
-    writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
-      requests: [{
-        openclaw: {
-          agentName: 'qa-object-creator',
-          args: { label: 'create-object-1-QA-Clean', task: 'x'.repeat(40), output_file: join(runDir, 'objects/QA-Clean/result.json') },
-          env: { QA_BROWSER_UNIT_ID: 'QA-Clean' },
-        },
-      }],
     }))
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -711,7 +697,7 @@ describe('commitUnit — findingsSynced fallback (F8)', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
       run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
     }))
-    seedObject(runDir, 'QA-F8')
+    await seedObject(runDir, 'QA-F8')
 
     const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-f8-'))
     mkdirSync(join(fakeRepoRoot, 'bin'), { recursive: true })
@@ -749,7 +735,7 @@ describe('commitUnit — findingsSync failure logging', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
       run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
     }))
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
 
     const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-throw-'))
     mkdirSync(join(fakeRepoRoot, 'bin'), { recursive: true })
@@ -779,7 +765,7 @@ describe('commitUnit — findingsSync failure logging', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
       run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
     }))
-    seedObject(runDir, 'QA-Foo')
+    await seedObject(runDir, 'QA-Foo')
 
     // Point QA_STRATEGY_TEST_REPO_ROOT to a dir with a fake strategy-test-run CLI that returns ok:false
     const fakeRepoRoot = mkdtempSync(join(tmpdir(), 'repo-'))

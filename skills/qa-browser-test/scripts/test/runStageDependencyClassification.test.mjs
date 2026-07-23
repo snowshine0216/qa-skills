@@ -6,10 +6,10 @@
  * it marks the stage completed.
  *
  * Tests cover:
- *   TC-int-1: first run → emits SPAWN_MANIFEST
- *   TC-int-2: resume with objects_to_create.json present → marks completed
- *   TC-int-3: resume without objects_to_create.json (1 attempt) → re-emits SPAWN_MANIFEST
- *   TC-int-4: resume without objects_to_create.json (3 attempts) → throws error
+ *   TC-int-1: first run → emits SPAWN_MANIFEST (pointing at the staged output path)
+ *   TC-int-2: resume with staged classifier output present → promotes it and marks completed
+ *   TC-int-3: resume without staged classifier output (1 attempt) → re-emits SPAWN_MANIFEST
+ *   TC-int-4: resume without staged classifier output (3 attempts) → throws error
  *   TC-int-5: test_plan resume marks completed when test_progress.md exists
  *
  * Isolation strategy:
@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { classifierStagingOutputPath } from '../lib/object-provisioning/classifierPromotion.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -103,6 +104,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
       expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
 
+      // Task 8: the manifest points at the staging path (never the legacy root path), and
+      // the pipeline pre-creates the staging directory so the prompt's "the directory
+      // already exists" instruction holds.
+      expect(manifest.requests[0].openclaw.args.output_file).toBe(classifierStagingOutputPath(runDir))
+      expect(existsSync(dirname(classifierStagingOutputPath(runDir)))).toBe(true)
+
       // task.json should have stage in_progress
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       expect(task.stages.dependency_classification.status).toBe('in_progress')
@@ -117,7 +124,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-2: resume with objects_to_create.json present marks stage completed', () => {
+  it('TC-int-2: resume with staged classifier output promotes it and marks stage completed', () => {
     const runDir = setupRunDir()
     try {
       // Simulate first spawn having run: stage is in_progress, 1 spawn event in events.jsonl
@@ -126,12 +133,15 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       seedSpawnEvents(runDir, 1)
 
-      // Write objects_to_create.json (simulating successful subagent)
+      // Write the classifier's staged output (Task 8 — simulates the real subagent, which
+      // now writes to the staging path, never directly to objects_to_create.json).
       const objectsToCreate = {
         standalone_files: [{ name: 'test_data.csv', target_path: 'test-data/test_data.csv', created: false }],
         strategy_objects: [],
       }
-      writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(objectsToCreate))
+      const stagingPath = classifierStagingOutputPath(runDir)
+      mkdirSync(dirname(stagingPath), { recursive: true })
+      writeFileSync(stagingPath, JSON.stringify(objectsToCreate))
 
       // Resume
       const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
@@ -143,6 +153,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       // Stage should be completed
       const updatedTask = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
       expect(updatedTask.stages.dependency_classification.status).toBe('completed')
+
+      // The staged output was promoted into the canonical store and cleaned up —
+      // never left behind, and never written back out as a legacy root monolith.
+      expect(existsSync(stagingPath)).toBe(false)
+      expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
+      expect(existsSync(join(runDir, 'objects_to_create'))).toBe(true)
 
       // No new SPAWN_MANIFEST emitted
       const stdout = result.stdout?.toString() || ''

@@ -53,6 +53,7 @@ ${rows}
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
   coverageStatus = null, checkResults = [],
+  progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildFinalReportPrompt: strategyTestRunDir is required')
@@ -85,6 +86,16 @@ export function buildFinalReportPrompt({
     ? `- (see strategy-test cost report above for consolidated totals)`
     : `- (strategy-test cost report not available — use events.jsonl + run_usage.json as the authoritative total)`
 
+  // Immutable, content-addressed snapshots (materialized by the caller immediately
+  // before this prompt is built) — never the mutable root artifact name. Absent when
+  // the underlying artifact could not be snapshotted (e.g. a v1 run with no objects to
+  // create); the note tells the summarizer to fall back to the per-unit result files.
+  const objectsInputLine = objectsSnapshotPath
+    ? `\`${objectsSnapshotPath}\` — immutable objects-manifest snapshot`
+    : '(objects-manifest snapshot unavailable)'
+  const progressUsageRef = progressSnapshotPath ? `\`${progressSnapshotPath}\`` : '(progress snapshot unavailable)'
+  const reviewUsageRef = reviewSnapshotPath ? `\`${reviewSnapshotPath}\`` : '(review snapshot unavailable)'
+
   return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
 ## Inputs (already on disk)
@@ -93,7 +104,7 @@ export function buildFinalReportPrompt({
 - \`scenarios/<scenario-id>/result.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
 - \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
 - \`objects/<name>/result.json\` — Stage 5 object outcomes (status, location, errors[])
-- \`objects_to_create.json\` — entries carry status + errors[] mirrored from the result files
+- ${objectsInputLine}; entries carry status + errors[] mirrored from the result files
 ${costReportEntry}
 
 ## Cost-tracking inputs
@@ -102,7 +113,7 @@ Use these to populate the Cost Summary section:
 
 - \`${phaseEventsPath}\` — phase-level cost events (one JSON line per phase completion)
 - \`${runUsagePath}\` — aggregated run-level usage (token counts, cost totals)
-- Per-stage candidate usage files (check each scenario dir for): \`test_progress.md\`, \`review_result.md\`
+- Per-stage candidate usage files (immutable snapshots, when available): ${progressUsageRef}, ${reviewUsageRef}
 ${costReportRef}
 
 To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stage files, then call \`aggregateEvents\` on \`${phaseEventsPath}\` to reconcile phase-level costs. Prefer \`run_usage.json\` as the authoritative total when available.
@@ -137,7 +148,7 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 
 ## Per-Object Outcomes
 
-(For every object in objects_to_create.json with status partial or failed, list:
+(For every Stage 5 object with status partial or failed, list:
  the object name, status, the count of errors[], and a one-line summary of the most
  severe error. If all objects are status:created, emit "All Stage 5 objects created
  cleanly." instead.)

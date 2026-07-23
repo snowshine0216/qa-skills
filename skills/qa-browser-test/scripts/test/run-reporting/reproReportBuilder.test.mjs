@@ -455,6 +455,32 @@ describe('runReproReport (edge I/O)', () => {
     expect(Array.isArray(scenario.evidence.key)).toBe(true)
   })
 
+  // P1 review finding: a corrupted/ambiguous objects store must fail the
+  // repro report build closed (OBJECTS_LAYOUT_AMBIGUOUS propagating), never
+  // be swallowed into a silent zero-objects report. readObjectsManifest here
+  // is the object-provisioning FACADE — it already resolves the benign
+  // OBJECTS_MISSING case to null; only a genuine fail-closed condition
+  // (both a legacy objects_to_create.json AND a canonical objects_to_create/
+  // directory present) should ever reach the caller as a throw.
+  it('throws OBJECTS_LAYOUT_AMBIGUOUS instead of silently reporting zero objects when the objects store is ambiguous', async () => {
+    const runDir = makeRunDirFixture(dir, { runId: 'BCIN-8099', scenarios: [{ id: 'scenario-11', status: 'fail' }] })
+    // objects_to_create.json already exists (from the fixture) — adding the
+    // canonical directory alongside it makes the on-disk layout ambiguous.
+    mkdirSync(join(runDir, 'objects_to_create'), { recursive: true })
+    writeFileSync(join(runDir, 'objects_to_create', 'manifest.json'), '{}', 'utf8')
+
+    let caught = null
+    try {
+      await runReproReport({ runId: 'BCIN-8099', runDir })
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeTruthy()
+    expect(caught.code).toBe('OBJECTS_LAYOUT_AMBIGUOUS')
+    // Never silently degraded to a zero-objects report.
+    expect(existsSync(join(runDir, 'reverification_data.json'))).toBe(false)
+  })
+
   // F5: blocked scenario is recorded correctly
   it('records a blocked scenario with status:blocked, 🚫 marker, and counts.blocked >= 1', async () => {
     const runDir = makeRunDirFixture(dir, {

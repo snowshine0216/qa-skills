@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { validateProjection } from '../../lib/coverage-contract/coverageValidator.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const COVERAGE_VALIDATOR_PATH = join(HERE, '..', '..', 'lib', 'coverage-contract', 'coverageValidator.mjs')
 
 // Minimal, realistic v2 manifest: two browser units (authoring + consumption) sharing
 // one fixture, one typed dependency edge between them, one unsupported unit (never
@@ -162,6 +168,36 @@ describe('validateProjection', () => {
     })
   })
 
+  // Task 15 (Increment 3, "Route structural gate failures by ownership"): this
+  // is the ONE violation kind gateRouter.test.mjs's shard-defect fixtures depend
+  // on being genuinely reachable on a store that otherwise already passed
+  // progressStore.mjs's validateCanonicalProgress — each unit's Checks section is
+  // compared to its OWN manifest-owned rendering independently there, so a
+  // check_id duplicated ACROSS units (or twice within the SAME unit's own check
+  // list, as here) never trips that per-unit comparison; only this validator's
+  // whole-document `seenCheckIds` pass catches it.
+  it('flags a check_id that appears twice in the manifest for the same unit as projection_parity (duplicate_check)', () => {
+    const manifest = baseManifest({
+      checks: [
+        { check_id: 'chk-auth-date', source_scenario_id: 'scenario-01', unit_id: 'scenario-01--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+        { check_id: 'chk-auth-date', source_scenario_id: 'scenario-01', unit_id: 'scenario-01--Library-Report--authoring', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+        { check_id: 'chk-cons-date', source_scenario_id: 'scenario-01', unit_id: 'scenario-01--Library-Report--consumption', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'secondary', status_kind: 'canary' },
+      ],
+      expected_counts: { source_scenarios: 1, browser_units: 2, unsupported_units: 1, master_units: 1, secondary_units: 1, checks: 3 },
+    })
+    const projection = exactMatchProjection()
+    projection.scenarios[0].checks = [
+      { check_id: 'chk-auth-date', status: 'pending', done: false },
+      { check_id: 'chk-auth-date', status: 'pending', done: false },
+    ]
+    const result = validateProjection(manifest, projection, SOURCE_PLAN)
+    expect(result.ok).toBe(false)
+    expect(result.violations).toContainEqual({
+      kind: 'projection_parity',
+      detail: { reason: 'duplicate_check', unit_id: 'scenario-01--Library-Report--authoring', check_id: 'chk-auth-date' },
+    })
+  })
+
   it('flags an invented unit section not present in the manifest as projection_parity', () => {
     const projection = exactMatchProjection()
     projection.scenarios.push({
@@ -198,5 +234,20 @@ describe('validateProjection', () => {
     validateProjection(manifest, projection, SOURCE_PLAN)
     expect(manifest).toEqual(manifestBefore)
     expect(projection).toEqual(projectionBefore)
+  })
+
+  // Task 15 (Increment 3): "coverage-contract/coverageValidator.mjs: the existing
+  // whole-plan structural gate — validateProjection — independently renders
+  // expectations; MUST remain independent and assembly-agnostic (do NOT make it
+  // import the scaffold renderer or the layout)." Task 15's gate router
+  // (gateRouter.mjs) reuses progressScaffold.mjs/progressLayout.mjs's own
+  // primitives for ITS shard-ownership lookup and rewrite-request building —
+  // coverageValidator.mjs itself must never gain either import, so a future edit
+  // can never make the renderer and the validator silently share (and therefore
+  // possibly both carry) the same bug.
+  it('stays independent of the scaffold renderer and the shard layout — never imports progressScaffold.mjs or progressLayout.mjs', () => {
+    const source = readFileSync(COVERAGE_VALIDATOR_PATH, 'utf8')
+    expect(source).not.toMatch(/from\s+['"][^'"]*progressScaffold\.mjs['"]/)
+    expect(source).not.toMatch(/from\s+['"][^'"]*progressLayout\.mjs['"]/)
   })
 })

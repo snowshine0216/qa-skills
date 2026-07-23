@@ -1,9 +1,13 @@
-// Pure + I/O: helpers for in-place updates to test_progress.md.
+// Pure: markdown transforms for in-place updates to test_progress content.
 //
-// Stage 4 (subagent) writes the initial test_progress.md with deterministic section anchors.
-// Stages 6 and 7 update specific rows/sections in place using these helpers.
-
-import { readFile, writeFile } from 'node:fs/promises'
+// Stage 4 (subagent) writes the initial test_progress.md with deterministic
+// section anchors; later stages update specific rows/sections via these
+// transforms. Task 12 removed every direct file-writing export from this
+// module (the old *InFile/updatePrereqStatus/updateObjectStatus helpers):
+// progress mutation is repository-only now — callers apply these PURE
+// transforms and persist through progressRepository.mjs's writeLegacyProgress
+// (v1 monoliths) or progress-tracking/progressStore.mjs (canonical sharded
+// runs). No fs imports belong here.
 
 // Anchor patterns used for in-place updates.
 // Stage 4 must write these exact section headers so downstream stages can find them.
@@ -151,43 +155,6 @@ export function updateStatusSummary(md, counts) {
 }
 
 /**
- * I/O: update a standalone file's created status in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {string} name   - File name
- */
-export async function updatePrereqStatus(mdPath, name) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateStandaloneFileStatus(md, name)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
- * I/O: update a strategy object's created status in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {string} name   - Object name
- */
-export async function updateObjectStatus(mdPath, name) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateStrategyObjectStatus(md, name)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
- * I/O: update a scenario's status in test_progress.md.
- *
- * @param {string} mdPath     - Absolute path to test_progress.md
- * @param {string} scenarioId - Scenario ID
- * @param {string} status     - New status text (e.g., "✅ Pass", "❌ Fail")
- */
-export async function updateScenarioStatusInFile(mdPath, scenarioId, status) {
-  const md = await readFile(mdPath, 'utf8')
-  const updated = updateScenarioStatus(md, scenarioId, status)
-  await writeFile(mdPath, updated, 'utf8')
-}
-
-/**
  * Pure: tick a matrix build-inventory row's Built column by object id.
  * Matches `| <id> | <kind> | <parent> | ⏳ |` and replaces the glyph with ✅.
  * No-op when the id is not present. Legacy prereq-row updaters are untouched.
@@ -196,29 +163,6 @@ export function updateMatrixObjectRow(md, objectId) {
   const escaped = objectId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const pattern = new RegExp(`(\\| ${escaped} \\| [^|]+ \\| [^|]+ \\|) ⏳ (\\|)`, 'm')
   return md.replace(pattern, '$1 ✅ $2')
-}
-
-/**
- * I/O: tick step-level checkboxes for one scenario block in test_progress.md.
- *
- * @param {string} mdPath               - Absolute path to test_progress.md
- * @param {string} scenarioId           - Scenario ID (e.g., "scenario-04")
- * @param {{ status: 'pass'|'fail'|'blocked', stepsTotal: number, stepsPass: number }} opts
- */
-export async function updateScenarioStepBoxesInFile(mdPath, scenarioId, opts) {
-  const md = await readFile(mdPath, 'utf8')
-  await writeFile(mdPath, updateScenarioStepBoxes(md, scenarioId, opts), 'utf8')
-}
-
-/**
- * I/O: rewrite the `## Status Summary` block in test_progress.md.
- *
- * @param {string} mdPath - Absolute path to test_progress.md
- * @param {{ total: number, completed: number, failed: number, blocked: number, pending: number }} counts
- */
-export async function updateStatusSummaryInFile(mdPath, counts) {
-  const md = await readFile(mdPath, 'utf8')
-  await writeFile(mdPath, updateStatusSummary(md, counts), 'utf8')
 }
 
 // ── Task 4 — check-id-addressed updates (coverage-contract v2) ─────────────
@@ -265,4 +209,90 @@ export function hasNonPendingStepBox(md, scenarioId) {
   const endIdx = nextAnchor === -1 ? md.length : startIdx + anchorMatch[0].length + nextAnchor
   const block = md.slice(startIdx, endIdx)
   return /\[[x!~]\]/.test(block)
+}
+
+// ── Task 17 — v2 unit-block runtime mutations (mutateProgressUnit transforms) ──
+//
+// mutateProgressUnit hands its transform ONE already-isolated unit block
+// (anchor + H3 header + **Key:** sections) — unlike updateScenarioStepBoxes/
+// updateScenarioStatus above, no scenario-anchor scanning is needed to find
+// where the block starts/ends. Runtime owns BOTH the Status field and the
+// Setup section's checkbox GLYPHS (never its text — progressEditPolicy.mjs's
+// Task 17 obligation-2 fix enforces that split; plan-shared-context.md:
+// "runtime owns statuses and checkbox glyphs").
+
+// Extends progressReconciler.mjs's pre-Task-17 STATUS_LABEL (pass/fail/blocked
+// only) with the two more statuses a v2 unit can resolve to (degraded, from
+// meta.json's fallback_used flag; skipped, a planning-time designation) — one
+// taxonomy, so a v1 and a v2 run never disagree about what glyph a status
+// renders as. Every glyph here round-trips through parseTestProgress.mjs's
+// STATUS_GLYPHS unchanged (a shared regression risk both modules' tests cover).
+export const UNIT_STATUS_LABEL = {
+  pass: '✅ Pass',
+  fail: '❌ Fail',
+  blocked: '🚫 Blocked',
+  degraded: '⚠️ Degraded',
+  skipped: '⏭️ Skipped',
+}
+
+/**
+ * Pure: replace a v2 unit block's `**Status:**` line with the label for
+ * `status`. An unrecognized status leaves the block untouched rather than
+ * guessing — the caller is expected to have already resolved raw executor
+ * output through scenario-execution/scenarioStatus.mjs's taxonomy.
+ *
+ * @param {string} blockText
+ * @param {'pass'|'fail'|'blocked'|'degraded'|'skipped'} status
+ * @returns {string}
+ */
+export function updateUnitStatus(blockText, status) {
+  const label = UNIT_STATUS_LABEL[status]
+  if (!label) return blockText
+  return blockText.replace(/^\*\*Status:\*\* .+$/m, `**Status:** ${label}`)
+}
+
+// Same glyph convention/positional rule as v1's STEP_BOX_PATTERN/STEP_GLYPH
+// above (only an untouched `[ ]` box is ever ticked; a 'degraded' or
+// 'skipped' status ticks the passed count with no marker glyph, mirroring
+// updateScenarioStepBoxes's own null-marker fallthrough) — duplicated rather
+// than shared because this one is intentionally scoped to a single already-
+// isolated **Setup:** section, never a whole scenario/document.
+const SETUP_STEP_PATTERN = /^(\s*\d+\.\s)\[\s\](\s.*)$/
+const SETUP_STEP_GLYPH = { pass: '[x]', fail: '[!]', blocked: '[~]' }
+
+/**
+ * Pure: tick a v2 unit block's `**Setup:**` numbered-step checkboxes from
+ * `stepsPass`/`status`, scoped strictly to the Setup section (bounded by the
+ * next `**Checks:**` line or block end) so a Checks-section line that happens
+ * to start with a digit+period is never touched. Setup TEXT never changes —
+ * only the bracketed glyph.
+ *
+ * @param {string} blockText
+ * @param {{ status: 'pass'|'fail'|'blocked'|'degraded'|'skipped', stepsPass: number }} opts
+ * @returns {string}
+ */
+export function tickUnitSetupSteps(blockText, { status, stepsPass }) {
+  const setupIdx = blockText.indexOf('**Setup:**')
+  if (setupIdx === -1) return blockText
+  const checksIdx = blockText.indexOf('**Checks:**', setupIdx)
+  const sectionEnd = checksIdx === -1 ? blockText.length : checksIdx
+  const before = blockText.slice(0, setupIdx)
+  const section = blockText.slice(setupIdx, sectionEnd)
+  const after = blockText.slice(sectionEnd)
+
+  const passGlyph = SETUP_STEP_GLYPH.pass
+  const markerGlyph = status === 'fail' ? SETUP_STEP_GLYPH.fail
+                    : status === 'blocked' ? SETUP_STEP_GLYPH.blocked
+                    : null
+
+  let stepIdx = 0
+  const lines = section.split('\n').map((line) => {
+    const m = line.match(SETUP_STEP_PATTERN)
+    if (!m) return line
+    stepIdx += 1
+    if (stepIdx <= stepsPass) return `${m[1]}${passGlyph}${m[2]}`
+    if (markerGlyph && stepIdx === stepsPass + 1) return `${m[1]}${markerGlyph}${m[2]}`
+    return line
+  })
+  return before + lines.join('\n') + after
 }

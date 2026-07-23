@@ -1,7 +1,19 @@
 # test_progress.md — Template (Stage 3)
 
-Stage 3 (`qa-test-planner`) writes this file. Stages 5 and 6 update it in place using
+Stage 3 (`qa-test-planner`) writes this content. Stages 5 and 6 update it in place using
 deterministic section anchors.
+
+> **Canonical storage (ADR 0027).** On every NEW coverage-contract v2 run this content
+> lives as the canonical `test_progress/` DIRECTORY — `manifest.json` (unit order + shard
+> membership), `header.md` (the static blocks below, without a persisted Status Summary),
+> and `shards/<family>-NN.md` (strict `<!-- unit: id -->` fragments). The planner never
+> writes the directory itself: each wave dispatch edits a pre-seeded
+> `.staging/test_progress/<shard>.md` checkout that the store validates and promotes.
+> The Status Summary is DERIVED at read time; immutable aggregate snapshots land at
+> `derived/test_progress.<sha256>.md`. The monolithic file below remains the layout for
+> v1 runs (forever) and for pre-migration legacy v2 runs — mutating a legacy v2 monolith
+> requires `run.sh migrate-run-artifacts <runDir>` first (exact source bytes archived at
+> `archive/test_progress.v1.md`).
 
 **Stage 3 mandate:** every step referencing a file or object must use the exact name from
 `objects_to_create.json`. Stage 4 reviewer fails the plan if any reference is vague.

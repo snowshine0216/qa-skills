@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { buildUserApprovalAuditSummary } from '../lib/pipeline/runStage.mjs'
+// Task 16: moved out of runStage.mjs into progressApprovalStage.mjs along with
+// the rest of the user_plan_approval stage's manifest-building logic (see
+// progressApprovalStage.mjs's module doc comment).
+import { buildUserApprovalAuditSummary } from '../lib/pipeline/progressApprovalStage.mjs'
 
 const SEED = {
   strategy_objects: [

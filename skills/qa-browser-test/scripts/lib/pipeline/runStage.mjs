@@ -26,9 +26,12 @@ import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { countFindings, formatFindingsSection } from '../unit-commit/findingsTracker.mjs'
-import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt, buildTestPlanPromptV2, buildRewritePromptV2 } from '../test-plan/testPlanBuilder.mjs'
+import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../test-plan/testPlanBuilder.mjs'
+import { runProgressPlanningStage } from './progressPlanningStage.mjs'
+import { runProgressApprovalStage } from './progressApprovalStage.mjs'
 import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
 import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
+import { runShardedReviewStage, legacyReviewResultFile, reviewResultSummaryFile } from '../review/shardedReviewStage.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
@@ -50,18 +53,24 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff } from '../object-provisioning/objectsManifest.mjs'
+import { incompleteObjectsAtHandoff, readObjectsManifest, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
+import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
+import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
+import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { mutateProgressUnit } from '../progress-tracking/progressStore.mjs'
+import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
 import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
+import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_SHARD } from '../coverage-contract/gateRouter.mjs'
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
 import { isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
@@ -148,6 +157,69 @@ function parseArgs(argv) {
 // Signal that a spawn manifest is ready (orchestrator will handle dispatch)
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
+}
+
+// I/O: the full progress repository read (format/shards included, via
+// progress-tracking/progressRepository.mjs) — null when no progress artifact
+// exists yet for this run. Never hardcodes the legacy filename here; the
+// repository owns that. Propagates PROGRESS_LAYOUT_AMBIGUOUS (a genuine
+// fail-closed condition) rather than swallowing it alongside the missing
+// case. Task 15: surfaces `.format`/`.shards` too — not just `.assembledText`
+// — so the v2 gate's typed-routing step (runCoverageGate/
+// routeShardedGateViolation) does not need a second, redundant read to learn
+// whether progress is canonical/sharded.
+async function readProgressOrNull(runDir) {
+  try {
+    return await readProgress(runDir)
+  } catch (err) {
+    if (err.code === 'PROGRESS_MISSING') return null
+    throw err
+  }
+}
+
+// I/O: the progress artifact's assembled text alone — null when no progress
+// artifact exists yet. Thin wrapper over readProgressOrNull for the many
+// callers that only ever need the text.
+async function readProgressTextOrNull(runDir) {
+  return (await readProgressOrNull(runDir))?.assembledText ?? null
+}
+
+// I/O: the on-disk path test_progress.md lives at (or would be created at) for
+// `runDir`, resolved via the progress repository instead of a hardcoded literal —
+// used only where a caller must hand a concrete path to a legacy I/O helper
+// (progress-tracking/progressTracker.mjs) that reads/writes it directly, or as
+// a monolith-presence guard (undefined for canonical sharded runs, whose
+// sourcePaths carry canonicalDir instead). PROGRESS_MISSING still carries the
+// prospective legacy path the repository would resolve to, so this never needs
+// to guess.
+async function resolveProgressPath(runDir) {
+  try {
+    return (await readProgress(runDir)).sourcePaths.legacyPath
+  } catch (err) {
+    if (err.code === 'PROGRESS_MISSING') return err.legacyPath
+    throw err
+  }
+}
+
+// I/O: materialize the current review_result.md — v1's root legacy artifact, or
+// (Task 14) v2's derived reviews/test-plan/review_result.md — as an immutable
+// content-addressed snapshot. Neither literal filename is embedded here anymore:
+// both paths are resolved through shardedReviewStage.mjs (legacyReviewResultFile /
+// reviewResultSummaryFile), the module that now owns both review-result artifact
+// names (repositoryBoundary.test.mjs's ALLOWLIST). Mirrors runReview's own
+// format check — a v2 manifest with a still-legacy-monolith progress store (the
+// transitional shape) uses the ROOT artifact, exactly like runReview's v1 branch
+// does for it. Throws when no review_result.md exists yet for the run's format (a
+// run that has never completed the review stage) — the call site is best-effort
+// (`.catch(() => null)`).
+async function materializeReviewResultSnapshot(runDir) {
+  const progress = await readProgress(runDir).catch((err) => {
+    if (err.code === 'PROGRESS_MISSING') return null
+    throw err
+  })
+  const path = progress?.format === 'sharded' ? reviewResultSummaryFile(runDir) : legacyReviewResultFile(runDir)
+  const bytes = await readFile(path, 'utf8')
+  return materializeDerivedSnapshot({ runDir, stem: 'review_result', extension: 'md', bytes })
 }
 
 // Stage-5 handoff completeness guard. Emits a non-silent console.warn listing any objects
@@ -257,49 +329,6 @@ export function assertSeedEntriesPreserved(seed, output) {
   if (errors.length > 0) {
     throw new Error(`seed_entry_dropped: ${errors.join('; ')}`)
   }
-}
-
-// Pure: build the audit_summary block embedded in Stage 4.5 spawn manifests.
-// Returns null when no seed was used.
-export function buildUserApprovalAuditSummary(seed, final) {
-  if (!seed) return null
-  const PLANNER_FIELDS_SUMMARY = ['scenarios', 'target_location', 'creation_profile', 'when_to_use']
-  const findOriginal = (name) =>
-    (seed.strategy_objects || []).find(e => e.name === name)
-      || (seed.standalone_files || []).find(e => e.name === name)
-  const all = [...(final.strategy_objects || []), ...(final.standalone_files || [])]
-  const seedKept = all.filter(e => e.source === 'seed').length
-  const auditInferred = all.filter(e => e.source === 'audit_inferred')
-
-  const fills = { scenarios: 0, target_location: 0, creation_profile: 0, when_to_use: 0 }
-  for (const e of all.filter(x => x.source === 'seed')) {
-    const orig = findOriginal(e.name)
-    if (!orig) continue
-    for (const f of PLANNER_FIELDS_SUMMARY) {
-      const hadBefore = orig[f] !== undefined && orig[f] !== null
-        && !(Array.isArray(orig[f]) && orig[f].length === 0)
-      const hasAfter = e[f] !== undefined && e[f] !== null
-        && !(Array.isArray(e[f]) && e[f].length === 0)
-      if (!hadBefore && hasAfter) fills[f] += 1
-    }
-  }
-
-  return {
-    seed_kept: seedKept,
-    seed_enriched_fields: fills,
-    audit_inferred_added: auditInferred.length,
-    audit_inferred_names: auditInferred.map(e => e.name),
-  }
-}
-
-async function enrichApprovalManifest(manifest, runDir) {
-  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
-  if (!existsSync(seedPath)) return manifest
-  const seed = await readJson(seedPath, null)
-  const finalObj = await readJson(join(runDir, 'objects_to_create.json'), null)
-  if (!finalObj) return manifest
-  const summary = buildUserApprovalAuditSummary(seed, finalObj)
-  return { ...manifest, audit_summary: summary }
 }
 
 async function runInit(state, opts) {
@@ -467,16 +496,27 @@ async function runDependencyClassification(state, opts) {
   const dcSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
 
-  // Resume check: if stage is in_progress and objects_to_create.json exists, mark completed
+  // Resume check: if stage is in_progress and the objects manifest exists, mark completed
   if (task.stages.dependency_classification?.status === 'in_progress') {
-    const outputExists = await fileExists(join(opts.runDir, 'objects_to_create.json'))
-    if (outputExists) {
+    // Task 8 (run-dir-sharding, Increment 2 activation): the qa-dep-classifier subagent
+    // now writes its raw output to a staging file, never to objects_to_create/ directly
+    // (see depClassifierBuilder.mjs). Promote it into the canonical store BEFORE reading —
+    // installObjectsManifest is idempotent for an identical re-promotion (e.g. a crash
+    // between a prior promotion succeeding and its staging cleanup), so a legitimate
+    // resume never needs updateObjectsManifest here; a genuinely conflicting staged
+    // aggregate throws and leaves the staging file for diagnosis, same as any other
+    // hard failure in this stage.
+    const stagingPath = classifierStagingOutputPath(opts.runDir)
+    if (existsSync(stagingPath)) {
+      await promoteClassifierOutput(opts.runDir, stagingPath)
+    }
+    const output = await readObjectsManifest(opts.runDir)
+    if (output) {
       // When a seed was used, verify the subagent kept every seed entry.
       const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
       let seedPreserved = true
       if (existsSync(seedNormalizedPath)) {
         const seed = await readJson(seedNormalizedPath, null)
-        const output = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
         try {
           assertSeedEntriesPreserved(seed, output)
         } catch (err) {
@@ -496,8 +536,7 @@ async function runDependencyClassification(state, opts) {
         // Write deterministic audit report sidecar when a seed was used
         if (existsSync(seedNormalizedPath)) {
           const seedForReport = await readJson(seedNormalizedPath, null)
-          const finalObj = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
-          const report = buildAuditReport(seedForReport, finalObj, task.run_id || 'UNKNOWN')
+          const report = buildAuditReport(seedForReport, output, task.run_id || 'UNKNOWN')
           if (report) {
             await writeFile(join(opts.runDir, 'objects_audit_report.md'), report, 'utf8')
           }
@@ -505,8 +544,11 @@ async function runDependencyClassification(state, opts) {
         const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
         return { ...state, task: completedTask, run: completedRun }
       }
-      // Seed entries were dropped — delete the bad output and fall through to re-emit
-      await unlink(join(opts.runDir, 'objects_to_create.json')).catch(() => {})
+      // Seed entries were dropped — fall through to re-emit a fresh spawn manifest.
+      // The re-dispatched classifier overwrites the manifest on completion; the resume
+      // check above re-validates from scratch on every entry, so leaving the
+      // known-bad manifest in place until then is safe (the stage never completes
+      // with it — every path through `seedPreserved === false` re-emits below).
     }
 
     // Output missing after prior spawn — check retry limit
@@ -532,6 +574,11 @@ async function runDependencyClassification(state, opts) {
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+
+  // Task 8: create the staging directory ahead of dispatch so the prompt's "the directory
+  // already exists; do not create it" instruction (depClassifierBuilder.mjs) holds true —
+  // the classifier only ever writes its output file, never a directory.
+  await mkdir(dirname(classifierStagingOutputPath(opts.runDir)), { recursive: true })
 
   // Build and write spawn manifest
   const prompt = await buildStage2SeedAwarePrompt({
@@ -572,7 +619,7 @@ export async function runProfileCollection(state, opts) {
     }
   }
 
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), { strategy_objects: [], standalone_files: [] })
+  const objectsToCreate = await readObjectsManifest(opts.runDir) ?? { strategy_objects: [], standalone_files: [] }
   const registry = await loadRegistry(opts.registryPath)
 
   const manifest = buildProfilesManifest({
@@ -689,7 +736,7 @@ export async function generateCoverageExecutionManifest(runDir) {
     }
     return null
   }
-  const objectsToCreate = await readJson(join(runDir, 'objects_to_create.json'), null)
+  const objectsToCreate = await readObjectsManifest(runDir)
 
   const coverage = validateFixtureCoverage(parsedPlan, objectsToCreate)
   if (!coverage.ok) {
@@ -859,6 +906,33 @@ async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, uni
   await emitExpansionForTerminalFailures(runDir, manifest, unitId, journal)
 }
 
+// Task 14 (Increment 3 — "Add structured per-shard qualitative review"): the
+// side-channel through which the review stage's structured rewriteRequests reach
+// the NEXT test_plan wave. runProgressPlanningStage's own contract is that
+// rewriteRequests are always CALLER-supplied ("this stage never reads them off
+// disk") — this reconstructs that caller-supplied list from the events log
+// (`review_rewrite_requested`, appended by shardedReviewStage.mjs the moment a
+// shard FAILs review) instead of a second, redundant persisted side file — the
+// event log is already the durable, single source of truth for every rewrite
+// request ever issued. Every event is included, not just ones with no matching
+// `planner_rewrite_dispatched` yet: runProgressPlanningStage's own attempt
+// counting (keyed per requestId) needs to see the SAME still-active request on
+// every call to dispatch attempt 2, 3, ... — excluding an already-dispatched-once
+// request here would silently stop it from ever being retried. Staleness
+// (`baseShardSha256` no longer matching current canonical bytes, e.g. because the
+// shard was already promoted) is independently re-checked by
+// runProgressPlanningStage's own `activeRewritesByShardId` on every call, so
+// returning the full history here is always safe.
+async function loadPendingRewriteRequests(runDir) {
+  const events = await readEvents(runDir)
+  return events
+    .filter((e) => e.kind === 'review_rewrite_requested')
+    .map((e) => ({
+      requestId: e.request_id, shardId: e.shard_id, allowedUnitIds: e.allowed_unit_ids,
+      feedback: e.feedback, reviewRound: e.review_round, baseShardSha256: e.base_shard_sha256,
+    }))
+}
+
 async function runTestPlan(state, opts) {
   const { task, run } = state
   // v2 detection reuses the SAME signal the coverage-contract gate/carry-forward
@@ -869,13 +943,26 @@ async function runTestPlan(state, opts) {
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
+  // Coverage-contract v2 (Task 13, Increment 3 — "Build bounded shard context
+  // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/
+  // completion state machine for a per-shard planner wave lives in
+  // progressPlanningStage.mjs — this is a narrow call, not a second copy of
+  // it here. `rewriteRequests` (Task 14) is reconstructed straight from the
+  // events log (loadPendingRewriteRequests) — empty for a fresh run that has
+  // never failed review. V1 (coverageManifest === null) falls through
+  // untouched to the pre-existing monolithic builder path below.
+  if (coverageManifest) {
+    const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
+    return runProgressPlanningStage(state, opts, { rewriteRequests })
+  }
+
   // Read spawn events once — used for retry guard and attempt numbering below.
   const tpSpawnCount = (await readEvents(opts.runDir))
     .filter(e => e.kind === 'spawn' && e.stage === 'test_plan').length
 
-  // Resume check: if stage is in_progress and test_progress.md exists, mark completed
+  // Resume check: if stage is in_progress and the progress artifact exists, mark completed
   if (task.stages.test_plan.status === 'in_progress') {
-    const mdExists = await fileExists(join(opts.runDir, 'test_progress.md'))
+    const mdExists = (await readProgressTextOrNull(opts.runDir)) !== null
     if (mdExists) {
       const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
       return { ...state, task: completedTask, run: completedRun }
@@ -902,8 +989,8 @@ async function runTestPlan(state, opts) {
   // Read env info
   const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  // Read objects_to_create.json for prerequisite context
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest for prerequisite context
+  const objectsToCreate = await readObjectsManifest(opts.runDir)
 
   // Check if this is a rewrite (review_feedback.md exists from prior review loop)
   let feedback = ''
@@ -915,17 +1002,11 @@ async function runTestPlan(state, opts) {
   if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt.
-  // v2 (coverageManifest present) dispatches the manifest-aware v2 builders so the
-  // planner sees the SAME execution-unit-ids/check_ids the Stage-4 coverage gate will
-  // later validate the projection against; v1 (coverageManifest === null) is byte-for-
-  // byte the pre-existing behavior — additive branch only, never a replacement.
-  const prompt = coverageManifest
-    ? (feedback
-        ? buildRewritePromptV2(coverageManifest, parsedPlan, envInfo, feedback, { strategyTestRunDir, outputDir: opts.runDir })
-        : buildTestPlanPromptV2(coverageManifest, parsedPlan, envInfo, { strategyTestRunDir, outputDir: opts.runDir }))
-    : (feedback
-        ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
-        : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir))
+  // v1 only (coverageManifest is always null here — the v2 branch above already
+  // returned) — byte-for-byte the pre-existing behavior.
+  const prompt = feedback
+    ? buildRewritePrompt(parsedPlan, envInfo, feedback, { strategyTestRunDir }, objectsToCreate, opts.runDir)
+    : buildTestPlanPrompt(parsedPlan, envInfo, { strategyTestRunDir }, objectsToCreate, opts.runDir)
   const manifest = buildTestPlanManifest(opts.runDir, prompt)
 
   // Debug: test plan build
@@ -955,22 +1036,33 @@ async function runTestPlan(state, opts) {
 // been written, validates it exhaustively via coverageValidator.validateProjection.
 // v1 runs have no coverage_execution_manifest.json — `gate` stays null and the
 // entire review flow below is byte-for-byte the pre-Task-5 v1 behavior.
+//
+// Task 15's "layered gate execution order" happens by construction here, not by
+// an extra explicit call: readProgressOrNull, for a canonical/sharded run, routes
+// through progress-tracking/progressRepository.mjs -> progressStore.mjs's
+// validateCanonicalProgress FIRST — full structural/header/manifest-owned-field
+// parity against the manifest (repository duplicate/membership failures throw
+// their own typed PROGRESS_* errors right there, before this function ever gets
+// a `testPlanMd` string back). Only once that has already succeeded does this
+// function assemble/parse the text and run the UNCHANGED, independently-rendered
+// coverageValidator.validateProjection. `progress` (the full repository read,
+// format included) is returned alongside `gate` so callers needing v1-vs-sharded
+// routing (routeShardedGateViolation) don't need a second, redundant read.
 async function runCoverageGate(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  if (!manifest) return { manifest: null, gate: null, qaPlanText: null }
+  if (!manifest) return { manifest: null, gate: null, qaPlanText: null, progress: null }
 
-  const testPlanPath = join(runDir, 'test_progress.md')
-  if (!(await fileExists(testPlanPath))) return { manifest, gate: null, qaPlanText: null }
+  const progress = await readProgressOrNull(runDir)
+  if (progress === null) return { manifest, gate: null, qaPlanText: null, progress: null }
 
-  const testPlanMd = await readFile(testPlanPath, 'utf8')
-  const parsedTestProgress = parseTestProgress(testPlanMd)
+  const parsedTestProgress = parseTestProgress(progress.assembledText)
 
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
   const parsedSourcePlan = parseQaPlan(qaPlanText)
 
   const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
-  return { manifest, gate, qaPlanText }
+  return { manifest, gate, qaPlanText, progress }
 }
 
 // A structural violation is never a matter of reviewer taste and is NEVER waivable —
@@ -978,6 +1070,15 @@ async function runCoverageGate(runDir) {
 // match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
 // guard, not by review_iteration: a mechanical defect must not consume — or be
 // forgiven by exhausting — the qualitative rewrite-round budget.
+//
+// v1 (no manifest) and the TRANSITIONAL shape (a v2 manifest whose progress has not
+// yet migrated off the legacy monolith — progressRepository.mjs's documented
+// coexistence case) both stay on this WHOLE-DOCUMENT reset path, UNCHANGED by Task
+// 15 (see the hard rule: "V1 gate behavior must stay unchanged"). There is no
+// per-shard layout to route against for either shape — a legacy monolith has no
+// `progress.shards` at all. Only a genuinely canonical/sharded run (progress.format
+// === 'sharded', checked by this function's caller, runReview) takes the newer
+// routeShardedGateViolation path below.
 async function handleGateViolation(state, opts, gate) {
   const { task, run } = state
   const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')
@@ -999,6 +1100,148 @@ ${detail}
   resetTask = resetStage(resetTask, 'review')
   await saveState({ ...state, task: resetTask, run })
   return { ...state, task: resetTask, run }
+}
+
+// ── Task 15 (Increment 3, "Route structural gate failures by ownership") ────
+//
+// Only reached when progress is genuinely canonical/sharded — validateCanonicalProgress
+// has ALREADY proven every manifest-owned field and the header valid by this point
+// (readProgressOrNull -> progressRepository.readProgress -> progressStore.
+// validateCanonicalProgress; a structural/parity defect there throws its own typed
+// PROGRESS_* error before this ever runs — "repository duplicate/membership failures
+// occur BEFORE coverageValidator runs"). coverageValidator.validateProjection is its
+// OWN independent re-derivation on top of that (see coverageValidator.mjs's module
+// comment: "a bug in the renderer and a bug in the validator can never silently
+// cancel out") — this function is what happens when THAT still finds a violation.
+//
+// classifyGateViolations (gateRouter.mjs) buckets every violation by ownership:
+//   - shardDefects    -> a SCOPED planner rewrite request, persisted the SAME way
+//                        shardedReviewStage.mjs's own review-FAIL rewrites are
+//                        (appendReviewRewriteRequestedEvent, tagged
+//                        `requestedBy: 'gate'`) and picked up by the SAME wave
+//                        machine (progressPlanningStage.runProgressPlanningStage,
+//                        via runTestPlan's loadPendingRewriteRequests) on the next
+//                        test_plan dispatch. The ONLY bucket that may ever consume
+//                        PLANNER retry budget.
+//
+//                        This is what closes the v2 reset<->no-op loop: the OLD
+//                        handleGateViolation reset test_plan/review unconditionally
+//                        with NO rewriteRequests ever recorded for a sharded run — the
+//                        wave machine saw every shard already-promoted (not pristine,
+//                        so not in the base wave) and no active rewriteRequests (so
+//                        nothing in the rewrite wave either), and completed as a
+//                        silent no-op WITHOUT ever dispatching a fix or burning an
+//                        attempt. The SAME violation then re-fired on every resume,
+//                        forever, with the reset never actually bounded by anything.
+//
+//                        A SECOND, narrower loop survives that first fix alone: a
+//                        planner-UNFIXABLE shard defect (e.g. a check_id the
+//                        manifest itself declares twice for one unit — Checks is
+//                        manifest-owned/immutable to the planner) still lets the
+//                        planner "successfully" promote an edit (Setup text
+//                        changes; the defect cannot) — the digest drifts, every
+//                        gate re-check looks like a brand-new occurrence, and a
+//                        fresh requestId/round would be minted forever, one
+//                        planner spawn per cycle, never converging. gateRouter.
+//                        mjs's buildShardRewriteRequests closes THIS one too — a
+//                        per-shard GATE-round cap (MAX_GATE_ROUNDS_PER_SHARD,
+//                        independent of shardedReviewStage.mjs's own review-round
+//                        cap — see the origin-marker note below). Once a shard's
+//                        `exhausted` entry comes back non-empty, this function
+//                        escalates it into the SAME STOP path as
+//                        sourceBlockers/internalDefects below — never a 4th
+//                        dispatch.
+//   - sourceBlockers / internalDefects -> STOP. Neither is fixable by any shard
+//                        rewrite (a source blocker lives in the ORIGINAL QA plan
+//                        text; an internal defect names no unit at all, or a unit
+//                        this progress layout does not recognize — both point at a
+//                        bug upstream of the projection, not a planner-fixable prose
+//                        defect). Written to gate_block.json and thrown as a typed,
+//                        non-retried Error — never auto-retried, mirroring
+//                        dispatchShardedReview's `blocked` outcome for a header FAIL.
+//                        A shard whose gate-round budget is exhausted (above) STOPs
+//                        through this exact same path too.
+//
+// Origin marker (Task 15 post-review fix, Important 2): a gate-driven rewrite is
+// persisted via the SAME `review_rewrite_requested` event kind shardedReviewStage.
+// mjs's own review-FAIL rewrites use (progressPlanningStage.mjs's
+// persistRewriteRequestEvents is the ONLY path able to re-dispatch an
+// already-promoted shard through the wave machine, for either origin) — but every
+// event now carries `requested_by: 'gate'`, and unit-commit/rewriteRequestEvents.
+// mjs's shared round-counting helpers filter by it. gateRouter.mjs's own
+// MAX_GATE_ROUNDS_PER_SHARD cap and shardedReviewStage.mjs's MAX_REVIEW_ROUNDS_PER_SHARD
+// cap are therefore fully independent: a gate-driven round never consumes a
+// review round, and vice versa (see gateRouter.test.mjs's and
+// shardedReviewStage.test.mjs's origin-scoping tests). The PLANNER attempt budget
+// (`planner_rewrite_dispatched` events keyed on requestId, MAX_PLANNER_ATTEMPTS)
+// was always independent of both and stays so — it is what bounds each
+// INDIVIDUAL gate round's own retries; MAX_GATE_ROUNDS_PER_SHARD is what bounds
+// the TOTAL NUMBER of gate rounds a shard may ever go through before escalating.
+async function routeShardedGateViolation(state, opts, gate, progress) {
+  const { task, run } = state
+  const runDir = opts.runDir
+  const { shardDefects, sourceBlockers, internalDefects } = classifyGateViolations(gate.violations, progress)
+
+  if (sourceBlockers.length > 0 || internalDefects.length > 0) {
+    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects })
+  }
+
+  const events = await readEvents(runDir)
+  const { requests, exhausted } = buildShardRewriteRequests(shardDefects, progress, events)
+
+  if (exhausted.length > 0) {
+    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers: [], internalDefects: [], exhaustedShardRounds: exhausted })
+  }
+
+  for (const r of requests) {
+    if (!r.isNew) continue
+    await appendReviewRewriteRequestedEvent(runDir, {
+      requestId: r.requestId, shardId: r.shardId, allowedUnitIds: r.allowedUnitIds,
+      feedback: r.feedback, reviewRound: r.reviewRound, baseShardSha256: r.baseShardSha256,
+      requestedBy: r.requestedBy, timestamp: nowIso(),
+    })
+  }
+
+  await debugAppend(runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation (${gate.violations.length} violation(s)) routed to ${requests.length} shard(s): ${requests.map((r) => r.shardId).join(', ')}`,
+    'Scoped rewrite request(s) recorded — the next test_plan wave dispatches ONLY the affected shard(s) and consumes planner retry budget, never a whole-document reset.',
+  ))
+
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
+// I/O: persist a non-waivable, non-retried STOP for gate violations that name no
+// shard able to own the fix (a source blocker: the SOURCE plan itself needs a human
+// edit; an internal defect: an unexplained aggregate-only mismatch or a unit this
+// progress layout does not recognize — a manifest-freeze/scaffold bug, not a
+// planner-fixable prose defect) OR for a shard whose GATE-round budget is exhausted
+// (a defect the planner has proven, MAX_GATE_ROUNDS_PER_SHARD times, it cannot fix —
+// see routeShardedGateViolation's Critical-1 note). Mirrors dispatchShardedReview's
+// `review_block.json` audit-record-then-throw shape for a header FAIL. Never touches
+// task/run — nothing is reset, so a re-invocation of this stage hits the identical
+// STOP again rather than silently retrying something that can never be fixed by
+// another planner pass.
+async function stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects, exhaustedShardRounds = [] }) {
+  const classification = sourceBlockers.length > 0
+    ? 'source_blocker'
+    : internalDefects.length > 0
+      ? 'internal_defect'
+      : 'gate_round_exhausted'
+  await writeJson(join(runDir, 'gate_block.json'), {
+    classification, sourceBlockers, internalDefects, exhaustedShardRounds, timestamp: nowIso(),
+  })
+  await debugAppend(runDir, formatProblemEntry(nowIso(),
+    `coverage gate violation cannot be routed to any shard (${classification}: ${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ${exhaustedShardRounds.length} shard(s) exhausted their gate-round budget)`,
+    'Non-waivable and never auto-retried. Resolve the underlying source plan or manifest/scaffold defect before re-running. See gate_block.json.',
+  ))
+  throw new Error(
+    `gate_blocked: coverage gate violation cannot be fixed by any shard rewrite (${classification}) — ` +
+    `${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ` +
+    `${exhaustedShardRounds.length} shard(s) exhausted their ${MAX_GATE_ROUNDS_PER_SHARD}-round gate-fix budget. See gate_block.json.`
+  )
 }
 
 // Emits the review_exhausted operator-choice spawn manifest and waits (via
@@ -1055,7 +1298,7 @@ async function grantReviewExhaustionWaiver(state, opts, { reviewText, findings, 
 }
 
 // review_exhausted operator-choice flow (Task 5, ADR 0024 decision 10 / plan D9).
-// Mirrors runUserPlanApproval's file-signal pattern: emit a spawn manifest describing
+// Mirrors runProgressApprovalStage's file-signal pattern: emit a spawn manifest describing
 // the three choices, then read the operator's answer from review_exhaustion_result.json
 // on the next resume. decideReviewExhaustion (reviewExhaustion.mjs) is the pure
 // decision core — in particular it re-checks `gateOk` itself, so a deterministic
@@ -1094,6 +1337,52 @@ async function handleReviewExhausted(state, opts, { reviewText, reviewResult, ma
     : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
 }
 
+// Coverage-contract v2 review dispatch (Task 14, Increment 3 — "Add structured
+// per-shard qualitative review"): translates runShardedReviewStage's decision
+// into the SAME task/run bookkeeping shape every other stage handler owns —
+// shardedReviewStage.mjs itself never touches task.stages or resetStage, mirroring
+// the split established between runProgressPlanningStage (the state machine) and
+// runTestPlan (the caller that owns stage completion).
+//   - 'passed'          -> finishStageWithEvent (review stage completes).
+//   - 'rewrite_required' -> reset test_plan + review to pending (mirrors the v1
+//                           FAIL branch below). No separate persistence needed —
+//                           runShardedReviewStage already appended a
+//                           `review_rewrite_requested` event for every entry in
+//                           result.rewriteRequests before returning; the NEXT
+//                           test_plan wave reconstructs them straight from that
+//                           event log (loadPendingRewriteRequests, above).
+//   - 'blocked'         -> a non-waivable stop. Never resets planner shards, never
+//                           retried with identical header content. Task 15 owns any
+//                           richer gate-routing/operator-choice flow for this
+//                           outcome — Task 14 records the decision
+//                           (review_block.json) and throws.
+async function dispatchShardedReview(state, opts) {
+  const { task, run } = state
+  const result = await runShardedReviewStage(state, opts)
+
+  if (result.status === 'passed') {
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
+    return { ...state, task: completedTask, run: completedRun }
+  }
+
+  if (result.status === 'blocked') {
+    await writeJson(join(opts.runDir, 'review_block.json'), {
+      classification: result.classification, findings: result.findings, timestamp: nowIso(),
+    })
+    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+      `header/global qualitative review blocked (classification: ${result.classification})`,
+      'Non-waivable — never retried with identical header content. Resolve the underlying source data or builder defect before re-running.'))
+    throw new Error(`review_blocked: header review failed — classification "${result.classification}". See review_block.json for findings.`)
+  }
+
+  // result.status === 'rewrite_required' — events already persisted by
+  // runShardedReviewStage; nothing left to write here.
+  let resetTask = resetStage(task, 'test_plan')
+  resetTask = resetStage(resetTask, 'review')
+  await saveState({ ...state, task: resetTask, run })
+  return { ...state, task: resetTask, run }
+}
+
 // Exported for in-process regression coverage of the review loop's failure paths
 // (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
 // runObjectCreation stage handlers above. STAGE_HANDLERS remains the production caller.
@@ -1105,10 +1394,35 @@ export async function runReview(state, opts) {
 
   // Deterministic, non-waivable structural gate — ALWAYS checked first, on every
   // entry (fresh dispatch or resume), before any qualitative review logic runs.
-  // v1 runs (no manifest) are a complete no-op here (gate stays null).
-  const { manifest, gate, qaPlanText } = await runCoverageGate(opts.runDir)
+  // v1 runs (no manifest) are a complete no-op here (gate stays null). `progress`
+  // (whenever gate is non-null, progress is too — see runCoverageGate) is reused
+  // below instead of a second, redundant readProgress call.
+  const { manifest, gate, qaPlanText, progress } = await runCoverageGate(opts.runDir)
   if (gate && !gate.ok) {
-    return await handleGateViolation(state, opts, gate)
+    // Task 15: only a genuinely canonical/sharded progress store gets the
+    // ownership-routed treatment (scoped shard rewrite, or a typed STOP for a
+    // source blocker/internal defect) — v1 (no manifest) and the TRANSITIONAL
+    // shape (a v2 manifest whose progress has not yet migrated off the legacy
+    // monolith — progressRepository.mjs's documented coexistence case) both stay
+    // on the pre-existing whole-document handleGateViolation path, unchanged.
+    return progress?.format === 'sharded'
+      ? await routeShardedGateViolation(state, opts, gate, progress)
+      : await handleGateViolation(state, opts, gate)
+  }
+
+  // Coverage-contract v2 (Task 14, Increment 3 — "Add structured per-shard
+  // qualitative review"): the ENTIRE per-target dispatch/settle/promote state
+  // machine lives in shardedReviewStage.mjs — a narrow call, not a second copy
+  // of it here (mirrors runTestPlan's own delegation to runProgressPlanningStage).
+  // A manifest alone is not sufficient — progressRepository.mjs's own contract
+  // allows a TRANSITIONAL state where a v2 manifest exists but progress is still
+  // the legacy monolithic test_progress.md (not yet migrated to the canonical
+  // sharded store — reviewExhaustion.test.mjs's fixtures are exactly this shape).
+  // Only a genuinely canonical/sharded progress store gets the structured
+  // per-shard/header review; everything else (v1, and this transitional shape)
+  // falls through untouched to the pre-existing Markdown review loop below.
+  if (manifest && progress?.format === 'sharded') {
+    return await dispatchShardedReview(state, opts)
   }
 
   // Read spawn events once — used for retry guard and attempt numbering below.
@@ -1117,7 +1431,7 @@ export async function runReview(state, opts) {
 
   // Resume check: if stage is in_progress and review output exists, parse and decide
   if (task.stages.review.status === 'in_progress') {
-    const reviewPath = join(opts.runDir, 'review_result.md')
+    const reviewPath = legacyReviewResultFile(opts.runDir)
     const reviewExists = await fileExists(reviewPath)
     if (reviewExists) {
       const reviewText = await readFile(reviewPath, 'utf8')
@@ -1183,11 +1497,11 @@ export async function runReview(state, opts) {
     ))
   }
 
-  // Read test_progress.md for review
-  const testPlanMd = await readFile(join(opts.runDir, 'test_progress.md'), 'utf8')
+  // Read the test plan for review
+  const testPlanMd = (await readProgress(opts.runDir)).assembledText
 
-  // Read objects_to_create.json for review context
-  const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest for review context
+  const objectsToCreate = await readObjectsManifest(opts.runDir)
 
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
@@ -1212,7 +1526,7 @@ export async function runReview(state, opts) {
         args: {
           label: 'test-plan-review',
           task: prompt,
-          output_file: join(opts.runDir, 'review_result.md'),
+          output_file: legacyReviewResultFile(opts.runDir),
           output_format: 'markdown',
         },
       },
@@ -1233,88 +1547,34 @@ export async function runReview(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
-async function runUserPlanApproval(state, opts) {
-  const { task, run } = state
-  if (task.stages.user_plan_approval.status === 'completed') return state
+// user_plan_approval (Task 16, Increment 3 — "Bind whole-plan user approval to
+// an immutable snapshot"): the ENTIRE dispatch/resume/digest-binding/feedback-
+// routing state machine lives in pipeline/progressApprovalStage.mjs — a narrow
+// call, not a second copy of it here (mirrors runTestPlan's delegation to
+// runProgressPlanningStage and runReview's delegation to
+// runShardedReviewStage). Wired directly into STAGE_HANDLERS below as
+// `user_plan_approval: runProgressApprovalStage`.
 
-  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
-  if (skipConfirm) {
-    const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'user_plan_approval', { runDir: opts.runDir })
-    await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
-    return { ...state, task: t2, run: r2 }
-  }
-
-  const approvalPath = join(opts.runDir, 'user_approval_result.json')
-
-  if (task.stages.user_plan_approval.status === 'in_progress') {
-    const result = await readJson(approvalPath, null)
-
-    if (result) {
-      // Consume result file before acting on it
-      await unlink(approvalPath).catch(() => {})
-
-      if (result.approved) {
-        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-        await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
-          iteration: task.user_plan_approval_iteration ?? 0,
-        }))
-        return { ...state, task: completedTask, run: completedRun }
-      }
-
-      // User provided feedback — write it and reset stages for re-plan
-      const iteration = (task.user_plan_approval_iteration ?? 0) + 1
-      const feedback = result.feedback || ''
-      await writeFile(join(opts.runDir, `user_feedback_iteration_${iteration}.md`), feedback, 'utf8')
-      // review_feedback.md is read by buildRewritePrompt in runTestPlan
-      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
-
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:feedback', {
-        iteration,
-        feedbackLength: feedback.length,
-      }))
-
-      let resetTask = resetStage(task, 'test_plan')
-      resetTask = resetStage(resetTask, 'review')
-      resetTask = { ...resetTask, user_plan_approval_iteration: iteration }
-
-      // Write manifest signalling orchestrator to resume (test_plan will re-dispatch on next resume)
-      const manifest = {
-        type: 'user_plan_revision',
-        test_plan_path: join(opts.runDir, 'test_progress.md'),
-        iteration,
-      }
-      const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-      await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-      await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: iteration, manifest_path: manifestPath, timestamp: nowIso() })
-      await saveState({ ...state, task: resetTask, run })
-      throw spawnSignal(manifestPath)
-    }
-
-    // No result yet — re-emit signal
-    const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-    const manifest = {
-      type: 'user_plan_approval',
-      test_plan_path: join(opts.runDir, 'test_progress.md'),
-      iteration: task.user_plan_approval_iteration ?? 0,
-    }
-    await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-    throw spawnSignal(manifestPath)
-  }
-
-  // First entry: begin stage and emit approval signal
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-
-  const manifest = {
-    type: 'user_plan_approval',
-    test_plan_path: join(opts.runDir, 'test_progress.md'),
-    iteration: 0,
-  }
-  const manifestPath = join(opts.runDir, 'spawn_manifest_user_approval.json')
-  await writeJson(manifestPath, await enrichApprovalManifest(manifest, opts.runDir))
-  await appendSpawnEvent(opts.runDir, { stage: 'user_plan_approval', subagent: 'orchestrator', attempt: 1, manifest_path: manifestPath, timestamp: nowIso() })
-  await saveState({ ...state, task: updatedTask, run: updatedRun })
-  throw spawnSignal(manifestPath)
+// Pure: Stage 3.5's env_info-merge transform — folds each strategy object's
+// snapshot-resolved profile (+ per-object creation_profile_overrides) into
+// env_info. An entry whose profile name has no match in the snapshot is
+// returned unchanged (never invents a profile). Task 8c: this is now handed
+// to updateObjectStatus as a real transform (repository-native
+// read-transform-write) instead of the previous read-merge-then-raw-overwrite,
+// so the SAME merge logic runs whether the store is canonical or (a genuine,
+// non-no-op) legacy mutation attempt — see runObjectCreation below for the
+// no-op guard that decides whether to call it at all.
+function mergeProfilesTransform(snapshot, runDefault) {
+  return (current) => ({
+    ...current,
+    strategy_objects: (current.strategy_objects || []).map((obj) => {
+      const profileName = obj.creation_profile || runDefault || 'default'
+      const profile = snapshot.profiles[profileName]
+      if (!profile) return obj
+      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
+      return { ...obj, env_info: envInfo }
+    }),
+  })
 }
 
 export async function runObjectCreation(state, opts) {
@@ -1323,8 +1583,8 @@ export async function runObjectCreation(state, opts) {
     return state
   }
 
-  // Read objects_to_create.json — if it doesn't exist or is empty, skip
-  let objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Read the objects manifest — if it doesn't exist or is empty, skip
+  let objectsToCreate = await readObjectsManifest(opts.runDir)
   if (!objectsToCreate) {
     const { task: updatedTask, run: updatedRun } = await finishStageWithEvent(task, run, 'object_creation', {
       runDir: opts.runDir,
@@ -1366,8 +1626,6 @@ export async function runObjectCreation(state, opts) {
       const manifest = {
         orchestrator_preamble: buildPreamble({ runDir: strategyTestRunDir }),
         requests,
-        objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-        test_progress_md_path: join(opts.runDir, 'test_progress.md'),
         schema: 'sub-object-v1',
         pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
       }
@@ -1383,21 +1641,37 @@ export async function runObjectCreation(state, opts) {
 
   // Stage 3.5 snapshot merge — pre-fill env_info from profile+overrides.
   // Safe no-op if snapshot absent (legacy run or no profiles needed).
+  //
+  // Task 8c (gap-fix): extractProfilesNeeded synthesizes a 'default' profile
+  // for any strategy object lacking creation_profile, so profiles_snapshot.json
+  // exists for EVERY run with >=1 strategy object — meaning the old
+  // `mergedObjs.length > 0` guard (really just `strategyObjs.length > 0`) fired
+  // on every non-matrix run with objects to create, unconditionally calling
+  // the raw legacy writer. On a canonical run that wrote a legacy monolith
+  // beside the canonical directory, permanently bricking it
+  // (OBJECTS_LAYOUT_AMBIGUOUS on every future read) — this blocked EVERY
+  // canonical non-matrix run with >=1 object, not merely a latent edge case.
+  //
+  // Fix: route through updateObjectStatus (repository-native, self-locking —
+  // this function holds no commit lock) with a real transform, but only when
+  // the merge is a genuine no-op guard first (mirrors reconciler.mjs's
+  // needsLegacyStatusUpdate): compute the merge locally and compare — a
+  // no-op (nothing resolves to a known profile) never calls updateObjectStatus
+  // at all, so an untouched LEGACY run stays readable through this stage. A
+  // legacy run that DOES need a real merge still fails closed with
+  // OBJECTS_MIGRATION_REQUIRED, exactly per plan-shared-context.md Global
+  // Constraints ("Any workflow that would mutate a legacy artifact must
+  // require explicit migration"). Missing/OBJECTS_MISSING falls back to the
+  // originally-read (unmerged) value — updateObjectStatus already resolves
+  // that to null rather than throwing.
   const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
   if (await fileExists(snapshotPath)) {
     const snapshot = await readJson(snapshotPath, { profiles: {}, default_profile: null })
-    const runDefault = snapshot.default_profile
-    const strategyObjs = objectsToCreate.strategy_objects || []
-    const mergedObjs = strategyObjs.map((obj) => {
-      const profileName = obj.creation_profile || runDefault || 'default'
-      const profile = snapshot.profiles[profileName]
-      if (!profile) return obj
-      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
-      return { ...obj, env_info: envInfo }
-    })
-    if (mergedObjs.length > 0) {
-      objectsToCreate = { ...objectsToCreate, strategy_objects: mergedObjs }
-      await writeJson(join(opts.runDir, 'objects_to_create.json'), objectsToCreate)
+    const transform = mergeProfilesTransform(snapshot, snapshot.default_profile)
+    const merged = transform(objectsToCreate)
+    if (JSON.stringify(merged.strategy_objects) !== JSON.stringify(objectsToCreate.strategy_objects)) {
+      const updated = await updateObjectStatus(opts.runDir, transform)
+      objectsToCreate = updated ?? objectsToCreate
     }
   }
 
@@ -1466,8 +1740,6 @@ export async function runObjectCreation(state, opts) {
   const manifest = {
     orchestrator_preamble: orchestratorPreamble,
     requests: [...standaloneRequests, ...objectRequests],
-    objects_to_create_path: join(opts.runDir, 'objects_to_create.json'),
-    test_progress_md_path: join(opts.runDir, 'test_progress.md'),
     // backward-compat legacy fields
     pending_standalone_files: standaloneFiles.map(f => ({
       name: f.name,
@@ -1604,8 +1876,8 @@ async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') return state
 
-  const testProgressPath = join(opts.runDir, 'test_progress.md')
-  const hasProgress = await fileExists(testProgressPath)
+  const testProgressText = await readProgressTextOrNull(opts.runDir)
+  const hasProgress = testProgressText !== null
   const hasResultFiles = await hasAnyScenarioResult(opts.runDir)
 
   if (!hasProgress) {
@@ -1620,7 +1892,6 @@ async function runExecution(state, opts) {
   let scenarios
   let updatedTask = task
   if (hasProgress) {
-    const testProgressText = await readFile(testProgressPath, 'utf8')
     const parsed = parseTestProgress(testProgressText)
     // Workstream A (#1): a v2 unit carries `checks`/`setup_steps`, never `steps` (only
     // the v1 branch sets `steps`, and it never sets `checks`/`setup_steps`). The shared
@@ -1674,8 +1945,23 @@ async function runExecution(state, opts) {
   // Per-unit rework: reconcileFromDisk now runs first and may have already promoted
   // the scenario status from pending → pass/fail/blocked. We still need to walk the
   // scenarios list to (a) emit the scenario_end event, (b) sync test_progress.md.
-  // Idempotency: appendEvent dedupes via key; updateProgressFile/updateScenarioStepBoxesInFile
-  // overwrite specific patterns deterministically.
+  // Idempotency: appendEvent dedupes via key; updateProgressFile and the pure
+  // updateScenarioStepBoxes/updateStatusSummary transforms overwrite specific
+  // patterns deterministically.
+  //
+  // Perf: resolveProgressPath (and the readProgress it wraps) resolves the run's
+  // progress-artifact FORMAT/legacyPath — invariant for the whole run, never a
+  // function of which scenario is being consumed. Hoisted out of the loop below
+  // (was previously called once per scenario): on a legacy run that was a full
+  // monolith read+parse per scenario; on a sharded run it re-ran the entire
+  // validateCanonicalProgress (every shard read + every unit re-render + edit-policy
+  // diff) per scenario — O(n²) in unit count for an n-unit run. Computed once and
+  // reused below; the per-unit mutateProgressUnit / readProgress(...).assembledText
+  // calls inside the loop remain per-scenario because they depend on that
+  // scenario's own just-written content. Named distinctly from the unrelated,
+  // later `resolveProgressPath` call after the loop (Task 17 site) to avoid any
+  // confusion between the two independent resolutions.
+  const consumeLoopProgressPath = await resolveProgressPath(opts.runDir)
   for (const scenario of updatedTask.scenarios) {
     const containerDir = scenarioContainerDir(opts.runDir, scenario.id)
     const resultPath = unitResultPath(containerDir)
@@ -1731,9 +2017,8 @@ async function runExecution(state, opts) {
       fallback_used: fallbackUsed,
     }))
 
-    const progressPath = join(opts.runDir, 'test_progress.md')
-    if (await fileExists(progressPath)) {
-      await updateProgressFile(progressPath, {
+    if (await fileExists(consumeLoopProgressPath)) {
+      await updateProgressFile(consumeLoopProgressPath, {
         id: scenario.id,
         title: scenario.title,
         priority: scenario.priority,
@@ -1744,10 +2029,22 @@ async function runExecution(state, opts) {
       })
     }
 
-    // Step-level checkboxes: tick from scenario_result.{steps_total, steps_pass}.
-    if (await fileExists(progressPath)) {
-      const { updateScenarioStepBoxesInFile, updateStatusSummaryInFile } = await import('../progress-tracking/progressMdWriter.mjs')
-      await updateScenarioStepBoxesInFile(progressPath, scenario.id, {
+    // Step-level checkboxes / unit status: a legacy monolith gets its existing
+    // PURE-transform treatment (unchanged since Task 12); a canonical
+    // (sharded) run instead mutates ONLY the owning unit's shard through the
+    // single-writer repository (progressStore's mutateProgressUnit, actor
+    // 'runtime') — never a whole-file write, and no Status Summary write
+    // (assembly derives it fresh from live per-unit statuses on every read;
+    // plan-shared-context.md: "summaries and aggregate snapshots are
+    // derived"). `consumeLoopProgressPath` is undefined exactly when
+    // readProgress succeeded with the sharded format (resolveProgressPath's
+    // own doc comment) — never when progress is genuinely missing
+    // (PROGRESS_MISSING always carries a real, if nonexistent, legacyPath) —
+    // so the sharded branch below never misfires on a not-yet-initialized run.
+    if (await fileExists(consumeLoopProgressPath)) {
+      const { updateScenarioStepBoxes, updateStatusSummary } = await import('../progress-tracking/progressMdWriter.mjs')
+      const { assembledText: progressMd } = await readProgress(opts.runDir)
+      const ticked = updateScenarioStepBoxes(progressMd, scenario.id, {
         status: resolvedStatus,
         stepsTotal: result.steps_total ?? scenario.steps_total ?? 0,
         stepsPass: result.steps_pass ?? 0,
@@ -1761,13 +2058,20 @@ async function runExecution(state, opts) {
         acc[k] = (acc[k] || 0) + 1
         return acc
       }, { pass: 0, fail: 0, blocked: 0, pending: 0 })
-      await updateStatusSummaryInFile(progressPath, {
+      await writeLegacyProgress(opts.runDir, updateStatusSummary(ticked, {
         total: updatedTask.scenarios.length,
         completed: counts.pass,
         failed: counts.fail,
         blocked: counts.blocked,
         pending: counts.pending,
-      })
+      }))
+    } else if (consumeLoopProgressPath === undefined) {
+      const { updateUnitStatus, tickUnitSetupSteps } = await import('../progress-tracking/progressMdWriter.mjs')
+      await mutateProgressUnit(opts.runDir, scenario.id, 'runtime', (block) =>
+        tickUnitSetupSteps(updateUnitStatus(block, resolvedStatus), {
+          status: resolvedStatus,
+          stepsPass: result.steps_pass ?? 0,
+        }))
     }
 
     // Task 7 (coverage-contract v2): typed-dependency side effects for this unit's
@@ -1844,7 +2148,7 @@ async function runExecution(state, opts) {
 
   // F1: matrix (sub-object-v1) runs enforce the chapter-ascending gate (spec §6, Phase D2);
   // legacy runs gate on depends_on. Parse the matrix model once; both selection paths reuse it.
-  const objectsManifestForGate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  const objectsManifestForGate = await readObjectsManifest(opts.runDir)
   let matrixModel = null
   let isScenarioUnblockedFn = null
   let matrixScenarios = null
@@ -1934,9 +2238,20 @@ async function runExecution(state, opts) {
   }
 
   // Init progress file if it does not exist (independent of which scenarios dispatch this round).
-  const progressPath = join(opts.runDir, 'test_progress.md')
-  if (!(await fileExists(progressPath))) {
-    const objectsToCreate = await readJson(join(opts.runDir, 'objects_to_create.json'), null)
+  // Task 17 obligation 1 (inverted-guard fix): `progressPath` is undefined
+  // exactly when readProgress succeeded with the sharded (canonical) format
+  // — resolveProgressPath's own doc comment — which is the COMMON case for
+  // any v2 run by the time Stage 6 runs (progressPlanningStage's Stage 3
+  // always calls initializeProgressStore first). Without the `progressPath &&`
+  // guard, `fileExists(undefined)` silently resolves false and this block used
+  // to call `initProgressFile(undefined, ...)` on EVERY canonical run — a raw
+  // TypeError, not a domain error. A canonical run's progress store is never
+  // (re)created here: initialization is the planning stage's job, and the
+  // single-writer repository (mutateProgressUnit) is the only sanctioned
+  // mutator once it exists — this block stays a legacy-only no-op for it.
+  const progressPath = await resolveProgressPath(opts.runDir)
+  if (progressPath && !(await fileExists(progressPath))) {
+    const objectsToCreate = await readObjectsManifest(opts.runDir)
     const standaloneFiles = (objectsToCreate?.standalone_files || []).map(f => ({
       object_name: f.name,
       file_extension: f.name.includes('.') ? '.' + f.name.split('.').pop() : '',
@@ -2155,18 +2470,31 @@ async function runFinalReport(state, opts) {
   if (coverageManifest) {
     checkResults = scenarioResults.flatMap((r) => r.check_results || [])
     const reviewWaiver = await readJson(join(opts.runDir, 'review_waiver.json'), null)
-    const progressForCoveragePath = join(opts.runDir, 'test_progress.md')
-    const setupSteps = (await fileExists(progressForCoveragePath))
-      ? buildSetupStepsCounts(parseTestProgress(await readFile(progressForCoveragePath, 'utf8')).scenarios)
+    const progressForCoverageText = await readProgressTextOrNull(opts.runDir)
+    const setupSteps = progressForCoverageText !== null
+      ? buildSetupStepsCounts(parseTestProgress(progressForCoverageText).scenarios)
       : null
     coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
   }
+
+  // Immutable content-addressed snapshots for the summarizer prompt (Task 5) — never
+  // the mutable root artifact names. Best-effort: any of the three may legitimately be
+  // absent (e.g. a v1 run with no objects to create) and buildFinalReportPrompt
+  // degrades to an explicit unavailability note rather than crashing final_report.
+  const [progressSnapshot, objectsSnapshot, reviewSnapshot] = await Promise.all([
+    materializeProgressSnapshot(opts.runDir).catch(() => null),
+    materializeObjectsSnapshot(opts.runDir).catch(() => null),
+    materializeReviewResultSnapshot(opts.runDir).catch(() => null),
+  ])
 
   const prompt = buildFinalReportPrompt({
     runId: task.run_id,
     runDir: opts.runDir,
     // D3: total counts every planned scenario, including those with no result.json.
     summary: { total: allScenarioResults.length, ...counts },
+    progressSnapshotPath: progressSnapshot?.path ?? null,
+    objectsSnapshotPath: objectsSnapshot?.path ?? null,
+    reviewSnapshotPath: reviewSnapshot?.path ?? null,
     scenarioResults: allScenarioResults,
     outputFile: reportPath,
     strategyTestRunDir,
@@ -2255,7 +2583,7 @@ const STAGE_HANDLERS = {
   profile_collection: runProfileCollection,
   test_plan: runTestPlan,
   review: runReview,
-  user_plan_approval: runUserPlanApproval,
+  user_plan_approval: runProgressApprovalStage,
   object_creation: runObjectCreation,
   execution: runExecution,
   knowledge_save: runKnowledgeSave,

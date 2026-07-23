@@ -32,6 +32,7 @@ export function estimateUsdCost({ inputTokens, outputTokens, model }) {
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 
 const AGENT_FOR_KIND = Object.freeze({
   scenario: 'qa-scenario-executor',
@@ -82,13 +83,16 @@ const MANIFEST_PREFIX_FOR_KIND = Object.freeze({
 // instead of reporting a real lookup failure.
 const REUSABLE_KINDS = new Set(['object', 'standalone'])
 
-function isReusedUnit(runDir, kind, unitId) {
+async function isReusedUnit(runDir, kind, unitId) {
   if (!REUSABLE_KINDS.has(kind)) return false
-  const parsed = parseJsonOrSymbol(readTextOrNull(join(runDir, 'objects_to_create.json')))
-  if (!parsed.ok) return false
+  // readObjectsManifest resolves both "no manifest at all" and a malformed manifest
+  // uniformly to null here (mirrors the old parseJsonOrSymbol(...).ok===false branch,
+  // which never distinguished the two either — both mean "cannot confirm reuse").
+  const manifest = await readObjectsManifest(runDir).catch(() => null)
+  if (!manifest) return false
   const entries = [
-    ...(parsed.value?.strategy_objects ?? []),
-    ...(parsed.value?.standalone_files ?? []),
+    ...(manifest.strategy_objects ?? []),
+    ...(manifest.standalone_files ?? []),
   ]
   return entries.some(e => e?.name === unitId && e?.reused_from_inventory === true)
 }
@@ -146,15 +150,14 @@ function degraded({ kind, unitId, model, skipReason }) {
   }
 }
 
-export function estimateUnitUsage({ runDir, kind, unitId, model }) {
+export async function estimateUnitUsage({ runDir, kind, unitId, model }) {
   const located = locatePrompt(runDir, kind, unitId)
   if (!located.ok) {
     // A missing prompt means "genuinely zero cost" for a reused fixture but "the lookup
     // broke" for anything else. Reporting both as prompt_not_found hides real failures
     // behind expected ones. A parse error is always a real failure, never reuse.
-    const reason = located.reason === 'prompt_not_found' && isReusedUnit(runDir, kind, unitId)
-      ? 'not_applicable'
-      : located.reason
+    const reused = located.reason === 'prompt_not_found' && await isReusedUnit(runDir, kind, unitId)
+    const reason = reused ? 'not_applicable' : located.reason
     return degraded({ kind, unitId, model, skipReason: reason })
   }
 

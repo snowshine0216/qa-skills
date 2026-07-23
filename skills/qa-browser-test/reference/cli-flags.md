@@ -40,6 +40,9 @@ bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --library-url <url> --library-user mstr1:123456 \
   --debug --dry-run
+
+# Migrate a legacy run's monolithic artifacts to the canonical sharded layout (ADR 0027)
+bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-browser-test/BCIN-2681
 ```
 
 ## Environment Flags (at least one library URL + user required)
@@ -71,6 +74,12 @@ bash skills/qa-browser-test/scripts/run.sh \
 | `--skip-confirm` | Skip Stage 4.5 user plan approval gate (for CI/automation) | No |
 | `--reconcile-progress` | Replay step-ticks against existing `scenario_result_*.json`; lifts `skipped` stages to `pending` | No |
 | `--status <RUN_ID>` | Print run status and exit | No |
+
+## Migration Verb
+
+| Invocation | Description |
+|------------|-------------|
+| `migrate-run-artifacts <runDir>` | Idempotently migrate a run's legacy monolithic artifacts (`objects_to_create.json`, v2 `test_progress.md`) into the canonical sharded directories (`objects_to_create/`, `test_progress/`). Takes a literal run-dir path (not a RUN_ID). Exact source bytes are archived under `archive/` only after full verification; evidence lands in `archive/run-artifact-migration.json`. Deliberately takes **no options** — re-running is already safe, and a conflicting pre-existing archive is a fail-closed refusal that must never be bypassable, so there is no `--force`. A v1 progress monolith is reported `absent` and left untouched (v1 stays monolithic). |
 
 ## Profile Flags (all optional)
 

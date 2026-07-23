@@ -1,19 +1,20 @@
+// Task 12: progressMdWriter.mjs is a PURE-transform module now — its direct
+// file-writing exports (updatePrereqStatus/updateObjectStatus/*InFile) were
+// deleted; persistence is repository-only (progressRepository.mjs /
+// progressStore.mjs). Only pure transforms remain under test here.
+
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import {
   updateStandaloneFileStatus,
   updateStrategyObjectStatus,
   updateScenarioStatus,
-  updatePrereqStatus,
-  updateObjectStatus,
-  updateScenarioStatusInFile,
   updateScenarioStepBoxes,
   updateStatusSummary,
   hasNonPendingStepBox,
   updateMatrixObjectRow,
   updateCheckBoxById,
+  updateUnitStatus,
+  tickUnitSetupSteps,
 } from '../../lib/progress-tracking/progressMdWriter.mjs'
 
 // Fixture: a representative test_progress.md produced by the qa-test-planner
@@ -124,62 +125,6 @@ describe('progressMdWriter — pure functions', () => {
     it('returns original when scenario ID not found', () => {
       const updated = updateScenarioStatus(FIXTURE_MD, 'scenario-99', '✅ Pass')
       expect(updated).toBe(FIXTURE_MD)
-    })
-  })
-})
-
-describe('progressMdWriter — I/O functions', () => {
-  describe('updatePrereqStatus (I/O)', () => {
-    it('updates standalone file status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updatePrereqStatus(mdPath, 'test_prompt_3col.csv')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('| test_prompt_3col.csv | test-data/test_prompt_3col.csv | ✅ |')
-        expect(content).toContain('| monthly_data.xlsx | test-data/monthly_data.xlsx | ⏳ |')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    })
-  })
-
-  describe('updateObjectStatus (I/O)', () => {
-    it('updates strategy object status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updateObjectStatus(mdPath, 'QA-AttrQual-Category-Dashboard')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('| QA-AttrQual-Category-Dashboard | dashboard | (pending) | ✅ |')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    })
-  })
-
-  describe('updateScenarioStatusInFile (I/O)', () => {
-    it('updates scenario status in file on disk', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'progress-md-writer-test-'))
-      try {
-        const mdPath = join(dir, 'test_progress.md')
-        writeFileSync(mdPath, FIXTURE_MD)
-
-        await updateScenarioStatusInFile(mdPath, 'scenario-01', '✅ Pass')
-
-        const content = readFileSync(mdPath, 'utf8')
-        expect(content).toContain('**Status:** ✅ Pass')
-        // scenario-02 unchanged
-        expect(content).toContain('### scenario-02')
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
     })
   })
 })
@@ -364,6 +309,92 @@ describe('updateCheckBoxById', () => {
     const out = updateCheckBoxById(two, 'ddd444', 'pass')
     expect(out).toContain('- [x] `ddd444` metric-data-type = Date (fixture: QA-MetricType-Report)')
     expect(out).toContain('- [ ] `aaa111` metric-data-type = Date (fixture: QA-MetricType-Report)')
+  })
+})
+
+// ── Task 17 — v2 unit-block runtime mutations (updateUnitStatus / tickUnitSetupSteps) ──
+//
+// mutateProgressUnit hands its transform ONE already-isolated unit block —
+// these two pure transforms never see a scenario anchor to scan for.
+
+describe('updateUnitStatus', () => {
+  const BLOCK = `<!-- unit: scenario-04--Library-Report--authoring -->
+### scenario-04--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Coverage depth:** master
+`
+
+  it('replaces the Status line with the label for a recognized status', () => {
+    const out = updateUnitStatus(BLOCK, 'pass')
+    expect(out).toContain('**Status:** ✅ Pass')
+    expect(out).not.toContain('⏳ Pending')
+  })
+
+  it('maps the full taxonomy (fail/blocked/degraded/skipped) to their labels', () => {
+    expect(updateUnitStatus(BLOCK, 'fail')).toContain('**Status:** ❌ Fail')
+    expect(updateUnitStatus(BLOCK, 'blocked')).toContain('**Status:** 🚫 Blocked')
+    expect(updateUnitStatus(BLOCK, 'degraded')).toContain('**Status:** ⚠️ Degraded')
+    expect(updateUnitStatus(BLOCK, 'skipped')).toContain('**Status:** ⏭️ Skipped')
+  })
+
+  it('is a no-op for an unrecognized status — never guesses', () => {
+    expect(updateUnitStatus(BLOCK, 'bogus')).toBe(BLOCK)
+    expect(updateUnitStatus(BLOCK, undefined)).toBe(BLOCK)
+  })
+})
+
+describe('tickUnitSetupSteps', () => {
+  const BLOCK = `<!-- unit: scenario-04--Library-Report--authoring -->
+### scenario-04--Library-Report--authoring — Title (Library-Report/authoring)
+**Status:** ⏳ Pending
+**Setup:**
+1. [ ] step one
+2. [ ] step two
+
+**Checks:**
+1. [ ] this looks like a setup step but is inside Checks
+`
+
+  it('ticks the first stepsPass boxes [x] for status=pass', () => {
+    const out = tickUnitSetupSteps(BLOCK, { status: 'pass', stepsPass: 2 })
+    expect(out).toContain('1. [x] step one')
+    expect(out).toContain('2. [x] step two')
+  })
+
+  it('marks the next step [!] for status=fail, leaving the rest untouched', () => {
+    const out = tickUnitSetupSteps(BLOCK, { status: 'fail', stepsPass: 0 })
+    expect(out).toContain('1. [!] step one')
+    expect(out).toContain('2. [ ] step two')
+  })
+
+  it('marks the next step [~] for status=blocked', () => {
+    const out = tickUnitSetupSteps(BLOCK, { status: 'blocked', stepsPass: 0 })
+    expect(out).toContain('1. [~] step one')
+    expect(out).toContain('2. [ ] step two')
+  })
+
+  it('ticks only stepsPass boxes and applies no marker glyph for degraded/skipped (null-marker fallthrough)', () => {
+    const degraded = tickUnitSetupSteps(BLOCK, { status: 'degraded', stepsPass: 1 })
+    expect(degraded).toContain('1. [x] step one')
+    expect(degraded).toContain('2. [ ] step two') // no [!]/[~] marker for degraded
+
+    const skipped = tickUnitSetupSteps(BLOCK, { status: 'skipped', stepsPass: 1 })
+    expect(skipped).toContain('1. [x] step one')
+    expect(skipped).toContain('2. [ ] step two')
+  })
+
+  it('never touches a line inside Checks, even one shaped like a numbered Setup step (Setup/Checks boundary guard)', () => {
+    const out = tickUnitSetupSteps(BLOCK, { status: 'pass', stepsPass: 1 })
+    // Only step one (inside Setup) is ticked; the look-alike line inside
+    // Checks must survive byte-for-byte.
+    expect(out).toContain('1. [x] step one')
+    expect(out).toContain('2. [ ] step two')
+    expect(out).toContain('1. [ ] this looks like a setup step but is inside Checks')
+  })
+
+  it('is a no-op when the block has no Setup section', () => {
+    const noSetup = `<!-- unit: u1 -->\n### u1 — T (S/m)\n**Status:** ⏳ Pending\n**Checks:**\n- [ ] \`c\` d = v\n`
+    expect(tickUnitSetupSteps(noSetup, { status: 'pass', stepsPass: 1 })).toBe(noSetup)
   })
 })
 

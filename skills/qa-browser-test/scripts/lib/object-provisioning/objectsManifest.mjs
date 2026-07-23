@@ -1,6 +1,11 @@
-import { join } from 'node:path'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
+import {
+  readObjectsManifest as repoReadObjectsManifest,
+  updateObjectsManifest,
+  updateObjectsManifestLocked,
+  qualifiedObjectKey,
+  resolveQualifiedObject,
+} from './objectsRepository.mjs'
 
 export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed']
 
@@ -12,14 +17,57 @@ export function isValidStatus(status) {
   return STATUSES.includes(status)
 }
 
-const FILE = 'objects_to_create.json'
-
+/**
+ * I/O: backward-compatible read — resolves to `null` when no objects
+ * artifact exists yet, instead of the repository-native OBJECTS_MISSING
+ * throw, preserving the "missing → null" contract atomicUnitCommit.mjs and
+ * reconciler.mjs already depend on (`if (manifest) { ... }`). Every other
+ * repository-native behavior (legacy-only read, canonical-only detection
+ * stub, fail-closed OBJECTS_LAYOUT_AMBIGUOUS) passes through unchanged. See
+ * objectsRepository.mjs for the full detection/mutation semantics this
+ * module now delegates to.
+ */
 export async function readObjectsManifest(runDir) {
-  return readJson(join(runDir, FILE), null)
+  try {
+    return await repoReadObjectsManifest(runDir)
+  } catch (error) {
+    if (error.code === 'OBJECTS_MISSING') return null
+    throw error
+  }
 }
 
-export async function writeObjectsManifest(runDir, manifest) {
-  await writeJsonAtomic(join(runDir, FILE), manifest)
+export { updateObjectsManifest, updateObjectsManifestLocked, qualifiedObjectKey, resolveQualifiedObject }
+
+/**
+ * I/O: skip-on-missing wrapper shared by updateObjectStatus/updateObjectStatusLocked
+ * below — applies `transform` via `updater` (updateObjectsManifest or
+ * updateObjectsManifestLocked) and resolves to `null` (skip) when no objects
+ * artifact exists yet, mirroring readObjectsManifest's missing→null wrapping
+ * above — the "missing → skip" contract atomicUnitCommit.mjs and
+ * reconciler.mjs already depend on. Any OTHER repository error — most
+ * importantly OBJECTS_MIGRATION_REQUIRED on a legacy run — propagates to the
+ * caller unchanged; it must never be swallowed into a silent skip (fail
+ * closed per plan-shared-context.md Global Constraints).
+ */
+async function applyObjectStatusUpdate(updater, runDir, transform) {
+  try {
+    return await updater(runDir, transform)
+  } catch (error) {
+    if (error.code === 'OBJECTS_MISSING') return null
+    throw error
+  }
+}
+
+// I/O: object-status mutation for a caller that already holds the commit
+// lock (atomicUnitCommit.mjs's commitUnitLocked/commitCheckLocked).
+export function updateObjectStatusLocked(runDir, transform) {
+  return applyObjectStatusUpdate(updateObjectsManifestLocked, runDir, transform)
+}
+
+// I/O: object-status mutation for a caller that does NOT already hold the
+// commit lock — acquires it itself (reconciler.mjs's unlocked callers).
+export function updateObjectStatus(runDir, transform) {
+  return applyObjectStatusUpdate(updateObjectsManifest, runDir, transform)
 }
 
 const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])

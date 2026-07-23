@@ -157,7 +157,7 @@ export async function handleWriteStandaloneUsage(opts) {
   const { join } = await import('node:path')
 
   const model = process.env.QA_BROWSER_MODEL_ID ?? 'claude-opus-4-7'
-  const sidecar = estimateUnitUsage({ runDir: opts.runDir, kind: 'standalone', unitId: opts.fileId, model })
+  const sidecar = await estimateUnitUsage({ runDir: opts.runDir, kind: 'standalone', unitId: opts.fileId, model })
 
   // Usage sidecar lives alongside the data file: test-data/<fileId>.usage.json
   const usagePath = join(opts.runDir, 'test-data', `${opts.fileId}.usage.json`)
