@@ -1,9 +1,10 @@
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   objectContainerDir, scenarioContainerDir,
   unitResultPath, unitMetaPath, unitUsagePath, unitScreenshotsDir,
   assertSafeUnitName,
-  attemptDir, attemptResultPath, attemptScreenshotsDir, assertGeneration,
+  attemptDir, attemptResultPath, attemptScreenshotsDir, attemptScratchDir, assertGeneration,
   selectPromotableAttempt,
 } from '../../lib/unit-commit/unitContainer.mjs'
 
@@ -34,6 +35,16 @@ describe('attempts/<gen>/ helpers', () => {
 
   it('rejects unsafe unit names in attemptDir', () => {
     expect(() => attemptDir('/r', 'scenario', '../evil', 1)).toThrow(/scenarioId/)
+  })
+
+  it('nests scratch inside the owning attempt directory', () => {
+    expect(attemptScratchDir('/run', 'scenario', 'scenario-03--Library-Report--consumption', 2))
+      .toBe(join(attemptDir('/run', 'scenario', 'scenario-03--Library-Report--consumption', 2), 'scratch'))
+  })
+
+  it('supports object attempts identically', () => {
+    expect(attemptScratchDir('/run', 'object', 'RPT_Alpha', 1))
+      .toBe(join(attemptDir('/run', 'object', 'RPT_Alpha', 1), 'scratch'))
   })
 })
 

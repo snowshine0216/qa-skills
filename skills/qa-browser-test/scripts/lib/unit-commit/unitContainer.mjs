@@ -50,6 +50,10 @@ export function attemptScreenshotsDir(runDir, kind, unitId, generation) {
   return join(attemptDir(runDir, kind, unitId, generation), 'screenshots')
 }
 
+export function attemptScratchDir(runDir, kind, unitId, generation) {
+  return join(attemptDir(runDir, kind, unitId, generation), 'scratch')
+}
+
 // Pure: given the attempt generations present on disk and the current generation,
 // decide which to promote. Only the current generation may be promoted — a stale
 // (lower) generation is never selected, so a slow zombie cannot corrupt canonical.
