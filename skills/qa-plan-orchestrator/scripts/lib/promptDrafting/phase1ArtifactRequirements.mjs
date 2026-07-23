@@ -117,6 +117,7 @@ function buildGithubPhase1ArtifactRequirements(featureId, runDir) {
    — Search for the EXACT Jira key "${featureId}" (not a fuzzy or keyword search) across pull request titles, pull request bodies, commit messages, and the titles/bodies of any linked child-defect keys pulled from the Jira artifacts (jira_related_issues_${featureId}.md). A match on a linked child-defect key counts as a match for this feature.
    — For every matched PR/commit, summarize the diff: files touched, and a plain-language description of what changed.
    — Inspect each matched diff specifically for: changed conditions (altered if/guard logic), count thresholds (off-by-one or boundary constants), state restoration (does a value get reset/restored on undo, reopen, or navigation-back), feature flags (gated behavior that only activates under a flag), platform branches (web vs desktop vs mobile code paths that diverge), and shared package consumers (other modules/components that import the changed code and could regress).
+   — As the FIRST line of this file, write a literal machine-readable marker in the exact form \`Evidence-Status: <status>\` where \`<status>\` is exactly one of \`available\`, \`legitimately_empty\`, \`pre_implementation\`, \`unavailable\` — the SAME status the section below has you classify. This line is parsed by evidence-state reconciliation; it MUST be present, verbatim, and on its own line.
    — After writing, verify the file exists before returning.
 
 2. Traceability table: ${ctx(`github_traceability_${featureId}.md`)}

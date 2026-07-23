@@ -73,3 +73,70 @@ describe('postValidatePhase1 — supporting-context artifact gate is wired to a 
     expect(taskAfter.overall_status).toBe('in_progress')
   })
 })
+
+// Fix round 1, Finding 2: evidence_state_<KEY>.json was write-once at Phase 0 (a
+// tool/auth-reachability guess) and never reconciled once the github evidence agent
+// actually searched something. postValidatePhase1 is the seam where phase-1 artifacts
+// are validated/recorded after dispatch — it must reconcile the real classification
+// (parsed from the artifact's Evidence-Status marker) back into evidence_state_<KEY>.json.
+function githubSpawnHistoryEntry(featureId) {
+  return {
+    source_family: 'github',
+    approved_skill: getApprovedSkillForFamily('github'),
+    artifact_paths: getSourceFamilyArtifactPaths('github', featureId),
+    status: 'completed',
+    disallowed_tools: getDisallowedToolsForFamily('github'),
+  }
+}
+
+describe('postValidatePhase1 — reconciles evidence_state_<KEY>.json from the landed github artifact', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('rewrites the github entry from unavailable (Phase 0 guess) to the real classified status', async () => {
+    const featureId = 'TEST-1-EVIDENCE-RECONCILE'
+    runDir = await buildFixture(
+      featureId,
+      { requested_source_families: ['github'], supporting_issue_keys: [] },
+      { spawn_history: [githubSpawnHistoryEntry(featureId)] },
+    )
+    writeFileSync(
+      join(runDir, 'context', `evidence_state_${featureId}.json`),
+      JSON.stringify({
+        feature_id: featureId,
+        generated_at: '2026-01-01T00:00:00.000Z',
+        sources: { github: { status: 'unavailable', cutoff: '2026-01-01T00:00:00.000Z', update_marker: null, artifact_digest: null, failure_reason: 'gh auth status failed' } },
+      }, null, 2)
+    )
+    writeFileSync(join(runDir, 'context', `github_diff_${featureId}.md`), 'Evidence-Status: legitimately_empty\n\nNo matches.')
+    writeFileSync(join(runDir, 'context', `github_traceability_${featureId}.md`), '## GitHub Traceability\n\n_no matching changes found_')
+    const state = await loadState(featureId, runDir)
+
+    await postValidatePhase1(state)
+
+    const evidenceState = JSON.parse(readFileSync(join(runDir, 'context', `evidence_state_${featureId}.json`), 'utf8'))
+    expect(evidenceState.sources.github.status).toBe('legitimately_empty')
+    expect(evidenceState.sources.github.failure_reason).toBeNull()
+    expect(evidenceState.sources.github.artifact_digest).toMatch(/^[a-f0-9]{64}$/)
+    expect(typeof evidenceState.sources.github.update_marker).toBe('string')
+  })
+
+  it('leaves evidence_state_<KEY>.json untouched when github was not a requested source family', async () => {
+    const featureId = 'TEST-1-EVIDENCE-NOT-REQUESTED'
+    runDir = await buildFixture(
+      featureId,
+      { requested_source_families: ['jira'], supporting_issue_keys: [] },
+      { spawn_history: [jiraSpawnHistoryEntry(featureId)] },
+    )
+    const evidenceStatePath = join(runDir, 'context', `evidence_state_${featureId}.json`)
+    const before = { feature_id: featureId, generated_at: '2026-01-01T00:00:00.000Z', sources: {} }
+    writeFileSync(evidenceStatePath, JSON.stringify(before, null, 2))
+    const state = await loadState(featureId, runDir)
+
+    await postValidatePhase1(state)
+
+    expect(JSON.parse(readFileSync(evidenceStatePath, 'utf8'))).toEqual(before)
+  })
+})

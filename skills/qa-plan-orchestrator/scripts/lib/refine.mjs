@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
 import { loadRefineRoundState } from './refine/loadRefineRoundState.mjs'
+import { redispatchStaleSourceEvidence } from './refine/redispatchStaleSourceEvidence.mjs'
 import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.mjs'
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
@@ -62,6 +63,14 @@ export async function runRefine(featureId, runDir) {
   const roundState = await loadRefineRoundState({ featureId, runDir, manifestPath, buildRefineEvidenceManifest })
   if (roundState.halt) { haltRound(roundState); return }
   const { state, prevManifest, captureArrived } = roundState
+
+  // Fix round 1, Finding 1 (plan-constraints.md: "--refine retries both nonterminal
+  // states"): re-dispatch any jira/github evidence source recorded as unavailable or
+  // pre_implementation, strictly BEFORE the no-op gate below so a refreshed artifact's
+  // new hash is what resolveRefineRoundDecision's manifest compares. No try/catch — under
+  // SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed as
+  // SPAWN_MANIFEST), propagating unchanged exactly like every other dispatch in this leg.
+  await redispatchStaleSourceEvidence({ featureId, runDir, task: state.task, run: state.run })
 
   // Decision + capability evidence + no-op check (revision 25: BOTH resolve before the
   // no-op return, so an undecided plan is always asked and a promotion/demotion/article

@@ -49,4 +49,12 @@ describe('phase1ArtifactRequirements.mjs — github change-impact contract (Task
     expect(text).toContain('pre_implementation')
     expect(text).toContain('unavailable')
   })
+
+  // Fix round 1, Finding 2: evidence-state reconciliation (risk/evidenceStatusMarker.mjs)
+  // parses this exact line out of the diff-summary artifact — it must be required
+  // verbatim so the agent's classification is machine-readable, not just prose.
+  it('requires a machine-readable Evidence-Status marker line in the diff summary artifact', () => {
+    expect(text).toContain('Evidence-Status:')
+    expect(text).toMatch(/Evidence-Status: <status>/)
+  })
 })
