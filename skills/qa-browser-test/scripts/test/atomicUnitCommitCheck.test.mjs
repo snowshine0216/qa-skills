@@ -74,10 +74,49 @@ function pendingWarnings(spy) {
 }
 
 describe('commitCheck — atomic mark-check commit boundary', () => {
+  it('rejects a v2-shaped unitId with no manifest, and writes NOTHING to disk', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      // v2-shaped id, but NO coverage_execution_manifest.json — must fail before any write
+      try {
+        await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
+        expect.fail('should have rejected')
+      } catch (err) {
+        expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      }
+      expect(existsSync(join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'))).toBe(false)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('accepts a v2-shaped unitId when a valid readable manifest is present', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
+      const journal = readJournal(runDir, UNIT_ID)
+      expect(journal).toHaveLength(1)
+      expect(journal[0]).toMatchObject({ check_id: 'check-date', status: 'pending' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('accepts a v1-shaped unitId with no manifest (legacy back-compat)', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, V1_UNIT_ID)
+      await commitCheck({ runDir, unitId: V1_UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
+      const journal = readJournal(runDir, V1_UNIT_ID)
+      expect(journal).toHaveLength(1)
+      expect(journal[0]).toMatchObject({ check_id: 'check-date', status: 'pending' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
   it('creates the per-unit check journal file and appends one event', async () => {
     const runDir = makeRunDir()
     try {
       seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
       const journal = readJournal(runDir, UNIT_ID)
       expect(journal).toHaveLength(1)
@@ -89,6 +128,7 @@ describe('commitCheck — atomic mark-check commit boundary', () => {
     const runDir = makeRunDir()
     try {
       seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 1 })
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'in_progress', attempt: 1, generation: 1 })
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE })
@@ -101,6 +141,7 @@ describe('commitCheck — atomic mark-check commit boundary', () => {
     const runDir = makeRunDir()
     try {
       seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
       await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1 }))
         .rejects.toThrow(/evidence/i)
       expect(existsSync(join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'))).toBe(false)
@@ -111,6 +152,7 @@ describe('commitCheck — atomic mark-check commit boundary', () => {
     const runDir = makeRunDir()
     try {
       seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 3 })
       const before = readJournal(runDir, UNIT_ID)
       await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE }))
@@ -123,6 +165,7 @@ describe('commitCheck — atomic mark-check commit boundary', () => {
     const runDir = makeRunDir()
     try {
       seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
       await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'fail', attempt: 1, generation: 1, evidence: EVIDENCE })
       await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-string', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE }))
         .resolves.toBeTruthy()

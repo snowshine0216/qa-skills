@@ -39,6 +39,16 @@ export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, 
 }
 
 async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }) {
+  // Review follow-up (fix A2, Task 3): fail closed on a v2-shaped unitId with no
+  // readable frozen manifest BEFORE any of this function's own writes — mkdir,
+  // the check journal append, result.json rewrite. Without this, the manifest
+  // guard happens only much later in commitUnitLocked's reconcileFromDisk, by
+  // which point check_journal.json is already written — a genuine mutation-before-guard bug.
+  if (isV2UnitId(unitId)) {
+    const manifestForGuard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertManifestReadable({ signal: true, manifest: manifestForGuard, hint: `runDir=${runDir} unitId=${unitId}` })
+  }
+
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)
     : scenarioContainerDir(runDir, unitId)
