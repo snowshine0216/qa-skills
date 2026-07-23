@@ -130,6 +130,17 @@ export function deriveObjectStatus(components) {
 }
 
 /**
+ * Pure: extract component-wrapper status from an entry's components[] array.
+ * Maps each component to its underlying verification record (with fallback for
+ * bare records), then derives the object-level status. Returns the status string
+ * directly (not the full result object with reason field). Handles the common
+ * pattern: `deriveObjectStatus(components.map((c) => c?.verification ?? c)).status`.
+ */
+export function deriveStatusFromComponents(components) {
+  return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
+}
+
+/**
  * Pure: is ONE named component ready, strictly over `entry.components[]`? Never
  * consults `entry.created`/`entry.location`/`entry.status` (advisory-only fields).
  */

@@ -1,5 +1,5 @@
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
-import { deriveObjectStatus } from './componentReadiness.mjs'
+import { deriveStatusFromComponents } from './componentReadiness.mjs'
 import {
   readObjectsManifest as repoReadObjectsManifest,
   updateObjectsManifest,
@@ -85,8 +85,8 @@ const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed']
 function resolveEntryFields(fields) {
   const components = fields?.components
   if (!Array.isArray(components) || components.length === 0) return fields
-  const derived = deriveObjectStatus(components.map((c) => c?.verification ?? c))
-  return { ...fields, status: derived.status }
+  const status = deriveStatusFromComponents(components)
+  return { ...fields, status }
 }
 
 // Pure: locate the object ids that belong to page `pageId` on a sub-object-v1 manifest —
@@ -97,6 +97,10 @@ function resolveEntryFields(fields) {
 // instead of (or in addition to) a chapters[] topology. Returns `null` when `pageId` matches
 // neither — the caller (updateEntryStatus) treats that as "not a known page" and throws,
 // same as an unknown object id.
+// NOTE: Page ids (e.g., "1.2") and object ids (e.g., "V1_2") are by construction distinct —
+// the manifest.objects array is keyed by object id, and chapters[].pages[].objects[] is an
+// array of object ids, not page ids. This prevents collision between page lookups and object
+// lookups in updateEntryStatus.
 function pageObjectIdsFor(manifest, pageId) {
   const chapters = Array.isArray(manifest.chapters) ? manifest.chapters : []
   for (const chapter of chapters) {

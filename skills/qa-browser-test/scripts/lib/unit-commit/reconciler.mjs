@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { readEvents, appendEvent } from './eventsLogger.mjs'
 import { readObjectsManifest, updateObjectStatus, updateObjectStatusLocked, updateEntryStatus, summarizeStatus, isValidStatus } from '../object-provisioning/objectsManifest.mjs'
-import { deriveObjectStatus } from '../object-provisioning/componentReadiness.mjs'
+import { deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
@@ -71,7 +71,7 @@ function eventExists(events, kind, id) {
 
 // Pure: a matrix per-page result's per-object status — checklist 2 / Task 4 (fix A4,
 // component-aware reconciliation). When `objResult.components` is a validated, non-empty
-// array, it is the ONLY authoritative signal: status is DERIVED (deriveObjectStatus), never
+// array, it is the ONLY authoritative signal: status is DERIVED (deriveStatusFromComponents), never
 // read off `objResult.status` at all. Otherwise this is a legacy-shaped (component-less)
 // per-object result: D4/F3's existing rule applies UNCHANGED, except the matrix trust bug
 // named in the plan is fixed here — an invalid/off-enum `objResult.status` must never default
@@ -79,7 +79,7 @@ function eventExists(events, kind, id) {
 // 'partial', mirroring legacyResultStatus's sibling rule on the non-matrix path below.
 function matrixObjectStatus(objResult) {
   const components = Array.isArray(objResult.components) ? objResult.components : []
-  if (components.length > 0) return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
+  if (components.length > 0) return deriveStatusFromComponents(components)
   return isValidStatus(objResult.status) ? objResult.status : 'partial'
 }
 
@@ -134,7 +134,7 @@ function needsLegacyStatusUpdate({ objectResults, standaloneResults, events }) {
 
 // Pure: a legacy per-object result's status — checklist 2 / Task 4 (fix A4, component-aware
 // reconciliation). When `result.components` is a non-empty array, it is the ONLY authoritative
-// signal: status is DERIVED (deriveObjectStatus), never read off the legacy top-level
+// signal: status is DERIVED (deriveStatusFromComponents), never read off the legacy top-level
 // `result.status` at all — this is what fixes the created→partial downgrade a component-aware
 // object used to suffer on every reconcile pass (commitUnitLocked calls reconcileFromDisk at
 // the end of every commit; without this, its own commit-time-derived 'created' got silently
@@ -143,7 +143,7 @@ function needsLegacyStatusUpdate({ objectResults, standaloneResults, events }) {
 // exactly as before.
 function legacyResultStatus(result) {
   const components = Array.isArray(result.components) ? result.components : []
-  if (components.length > 0) return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
+  if (components.length > 0) return deriveStatusFromComponents(components)
   return isValidStatus(result.status) ? result.status : 'partial'
 }
 
