@@ -176,6 +176,11 @@ if [[ "${1:-}" == "ensure-lanes-authed" ]]; then
     usage >&2
     exit 1
   fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: ensure-lanes-authed takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
   if [[ ! -d "${LANE_AUTH_RUN_DIR}" ]]; then
     log_error "No run found at ${LANE_AUTH_RUN_DIR}"
     exit 1

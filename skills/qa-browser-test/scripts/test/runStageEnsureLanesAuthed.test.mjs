@@ -9,7 +9,7 @@
 // runShLifecycle.test.mjs): ensureLanesAuthed.mjs's default runCli honors
 // QA_BROWSER_PLAYWRIGHT_CLI_BIN to run a fake executable instead of the real `playwright-cli`.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, chmodSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
+const RUN_SH = resolve(SCRIPT_DIR, '../run.sh')
 const APP_URL = 'http://fake-app.test/MicroStrategyLibrary'
 
 // A fake playwright-cli: 'list' reports no existing sessions (forces 'open'); every
@@ -98,5 +99,38 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
     const r = spawnSync(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: 10000 })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
+  })
+})
+
+// Minor review finding (commit ccfca489): run.sh's `ensure-lanes-authed` block silently
+// ignored extra positional args, unlike the `migrate-run-artifacts` precedent (see
+// migrateObjectsArtifact.test.mjs's "has no --force option" test), which rejects
+// `$# -gt 2` with an unrecognized-option error. These subprocess tests exercise
+// run.sh's own bash-level dispatch directly (the tests above only exercise
+// runStage.mjs, bypassing run.sh's arg-count guard entirely).
+describe('run.sh ensure-lanes-authed dispatch (bash)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-runsh-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  function runBashEnsureLanesAuthed(args) {
+    return spawnSync('bash', [RUN_SH, 'ensure-lanes-authed', ...args], { encoding: 'utf8', timeout: 10000 })
+  }
+
+  it('requires a runDir argument', () => {
+    const r = runBashEnsureLanesAuthed([])
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/requires a runDir/)
+  })
+
+  // Mirrors migrate-run-artifacts's "has no --force option" test exactly: an extra
+  // positional argument is a usage error and never reaches the node CLI (no
+  // lane_auth.json is written), matching the migrate-run-artifacts precedent's error
+  // message shape ("takes no options (unrecognized: ...)") and exit code.
+  it('rejects an extra positional argument as a usage error, never reaching the node CLI', () => {
+    const r = runBashEnsureLanesAuthed([runDir, '--force'])
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/ensure-lanes-authed takes no options \(unrecognized: --force\)/)
+    expect(existsSync(join(runDir, 'lane_auth.json'))).toBe(false)
   })
 })

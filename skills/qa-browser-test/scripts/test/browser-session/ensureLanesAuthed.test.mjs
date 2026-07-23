@@ -41,6 +41,26 @@ function isLoginDetectEval(args) {
   return args.includes('eval') && String(args[args.length - 1]).includes('querySelector')
 }
 
+// Mirrors the private DOM-resilience selector constants inside fillCredentials
+// (ensureLanesAuthed.mjs) — not exported (I/O-adjacent, not pure), so the exact literal
+// strings are duplicated here to drive each fallback branch deliberately.
+const USERNAME_SELECTOR = 'input[name=username], input[name=login]'
+const USERNAME_FALLBACK_SELECTOR = 'input[type=text]'
+const PASSWORD_SELECTOR = 'input[type=password]'
+
+function isFillCall(args, selector) {
+  return args[1] === 'fill' && args[2] === selector
+}
+function isSubmitPasswordFill(args) {
+  return isFillCall(args, PASSWORD_SELECTOR) && args[args.length - 1] === '--submit'
+}
+function isPlainPasswordFill(args) {
+  return isFillCall(args, PASSWORD_SELECTOR) && args[args.length - 1] !== '--submit'
+}
+function isKeyEnter(args) {
+  return args[1] === 'key' && args[2] === 'Enter'
+}
+
 // A minimal stub: every lane's login form is "detected" (so the fill sequence always
 // runs), every fill/key/goto/open succeeds, and the final href per session comes from
 // `hrefBySession` (defaulting to the dashboard href — i.e. authed).
@@ -247,5 +267,96 @@ describe('ensureLanesAuthed (I/O, stubbed runCli)', () => {
     expect(result.lanes[0].status).toBe('failed')
     expect(result.lanes[0].error).toMatch(/missing credentials/i)
     expect(calls).toHaveLength(0)
+  })
+})
+
+// Minor review finding (commit ccfca489): fillCredentials has two DOM-resilience
+// fallback branches (primary username selector -> fallback selector; --submit ->
+// plain fill + key Enter) that the stubs above never drive down a failure path (they
+// always return code 0). Each test below forces exactly one of those branches to fire
+// and asserts: (1) the specific fallback command shape is actually invoked — proving
+// the test would fail RED if the branch were deleted, not just pass vacuously — (2)
+// the lane still reaches origin verification (fillCredentials never checks the
+// fallback's own result, so a DOM hiccup on the fallback mechanism itself must not
+// abort the attempt), and (3) the planted sentinel password never leaks into the
+// returned result, the persisted lane_auth.json, or anywhere down these branches.
+describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () => {
+  let runDir
+
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-fallback-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('username selector fallback: primary selector fails -> fallback fill(input[type=text]) is invoked, lane still reaches origin verification, sentinel never leaks', async () => {
+    const SENTINEL = 'S3ntinel-UsernameFallback!!'
+    const env = baseEnv({ QA_LIBRARY_DEFAULT_PASS: SENTINEL })
+    const seenArgs = []
+    let fallbackInvoked = false
+    const runCli = async (args) => {
+      seenArgs.push(args)
+      if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
+      if (isLoginDetectEval(args)) return { code: 0, stdout: 'true\n', stderr: '' }
+      if (isHrefEval(args)) return { code: 0, stdout: `${DASHBOARD_HREF}\n`, stderr: '' }
+      if (isFillCall(args, USERNAME_SELECTOR)) return { code: 1, stdout: '', stderr: 'no element matches selector' }
+      if (isFillCall(args, USERNAME_FALLBACK_SELECTOR)) {
+        fallbackInvoked = true
+        return { code: 0, stdout: '', stderr: '' }
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    }
+
+    const result = await ensureLanesAuthed({ runDir, envInfo: env, lanes: 1, runCli })
+
+    // (1) the specific fallback command shape was actually invoked.
+    expect(fallbackInvoked).toBe(true)
+    // (2) the lane still reaches origin verification and is classified authed.
+    expect(result.lanes[0].status).toBe('authed')
+    expect(result.lanes[0].final_origin).toBe('https://tec.labs')
+    // (3) the sentinel password never leaks into the result or the persisted file.
+    expect(JSON.stringify(result)).not.toContain(SENTINEL)
+    const onDisk = readFileSync(join(runDir, 'lane_auth.json'), 'utf8')
+    expect(onDisk).not.toContain(SENTINEL)
+    // Sanity: the stub really did receive the real password as a fill argument
+    // (otherwise the leak assertions above would be vacuously true).
+    expect(seenArgs.some((args) => args.includes(SENTINEL))).toBe(true)
+  })
+
+  it('password submit fallback: --submit fill fails -> plain fill + key Enter is invoked, lane still reaches origin verification, sentinel never leaks', async () => {
+    const SENTINEL = 'S3ntinel-SubmitFallback!!'
+    const env = baseEnv({ QA_LIBRARY_DEFAULT_PASS: SENTINEL })
+    const seenArgs = []
+    let plainFillInvoked = false
+    let keyEnterInvoked = false
+    const runCli = async (args) => {
+      seenArgs.push(args)
+      if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
+      if (isLoginDetectEval(args)) return { code: 0, stdout: 'true\n', stderr: '' }
+      if (isHrefEval(args)) return { code: 0, stdout: `${DASHBOARD_HREF}\n`, stderr: '' }
+      if (isSubmitPasswordFill(args)) return { code: 1, stdout: '', stderr: 'submit not supported' }
+      if (isPlainPasswordFill(args)) {
+        plainFillInvoked = true
+        return { code: 0, stdout: '', stderr: '' }
+      }
+      if (isKeyEnter(args)) {
+        keyEnterInvoked = true
+        return { code: 0, stdout: '', stderr: '' }
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    }
+
+    const result = await ensureLanesAuthed({ runDir, envInfo: env, lanes: 1, runCli })
+
+    // (1) the specific fallback command shape was actually invoked (both halves of it).
+    expect(plainFillInvoked).toBe(true)
+    expect(keyEnterInvoked).toBe(true)
+    // (2) the lane still reaches origin verification and is classified authed.
+    expect(result.lanes[0].status).toBe('authed')
+    expect(result.lanes[0].final_origin).toBe('https://tec.labs')
+    // (3) the sentinel password never leaks into the result or the persisted file.
+    expect(JSON.stringify(result)).not.toContain(SENTINEL)
+    const onDisk = readFileSync(join(runDir, 'lane_auth.json'), 'utf8')
+    expect(onDisk).not.toContain(SENTINEL)
+    // Sanity: the stub really did receive the real password as a fill argument
+    // (otherwise the leak assertions above would be vacuously true).
+    expect(seenArgs.some((args) => args.includes(SENTINEL))).toBe(true)
   })
 })
