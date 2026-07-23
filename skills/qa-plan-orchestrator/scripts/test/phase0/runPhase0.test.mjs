@@ -10,7 +10,8 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reindexKnowledgeCatalog, runPhase0 } from '../../lib/phase0/runPhase0.mjs'
+import { runPhase0 } from '../../lib/phase0/runPhase0.mjs'
+import { reindexKnowledgeCatalog } from '../../lib/phase0/knowledgeRefresh.mjs'
 
 describe('reindexKnowledgeCatalog', () => {
   let knowledgeDir

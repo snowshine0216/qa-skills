@@ -68,26 +68,11 @@ export async function preparePhase3Artifacts(featureId, runDir, state) {
   await writeJson(coverageLedgerJsonPath, ledger.json)
 }
 
-export async function postValidatePhase3(featureId, runDir, state) {
-  const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
-  const content = await readRequiredText(ledgerPath)
-  assertValidation(validateCoverageLedger(content), 'coverage ledger')
-  // Fix 2 gate: every wiki article retrieved in Phase 0 must be dispositioned
-  // in the ledger's `## Prior Knowledge Applied` section. Inert when none were
-  // retrieved (empty slug list).
-  const wikiSlugs = Array.isArray(state.run?.wiki_knowledge_slugs) ? state.run.wiki_knowledge_slugs : []
-  assertValidation(validatePriorKnowledgeApplied(content, wikiSlugs), 'prior knowledge applied')
-  // Task 3 risk gate (blocking): risk_vectors[] in the ledger JSON must align with
-  // the Markdown risk sections and resolve against the run's frozen evidence
-  // inventory; live github traceability change rows make it mandatory. Legacy runs
-  // (no risk machinery, no change rows) pass through untouched.
-  await assertPhase3RiskVectors(featureId, runDir, content)
-  const researchValidation = await validateDeepResearchArtifacts(featureId, runDir, state.task)
-  if (!researchValidation.ok) {
-    throw new Error(researchValidation.failures.join('; '))
-  }
-  await writeArtifactLookup(featureId, runDir)
-
+// Extracted from postValidatePhase3 (size ratchet): the task-stamping block
+// that runs AFTER every gate has passed — priority budget, drafting-mode
+// stamp, and exhaustive-4a shard slugs. Mutates state.task exactly as the
+// inline block did; behavior-preserving.
+async function stampPhase3Task(featureId, runDir, state, content) {
   // Priority budget (spec §3): computed deterministically once the ledger is
   // finished, written to task.json, and injected into the 4a/4b prompts.
   // Enforcement is tolerance-banded at phase 6 (Task 2.3).
@@ -112,6 +97,28 @@ export async function postValidatePhase3(featureId, runDir, state) {
   if (isExhaustiveMode(state.task)) {
     state.task.phase4a_shards = planPhase4aShards(content).map((s) => s.slug)
   }
+}
+
+export async function postValidatePhase3(featureId, runDir, state) {
+  const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.md`)
+  const content = await readRequiredText(ledgerPath)
+  assertValidation(validateCoverageLedger(content), 'coverage ledger')
+  // Fix 2 gate: every wiki article retrieved in Phase 0 must be dispositioned
+  // in the ledger's `## Prior Knowledge Applied` section. Inert when none were
+  // retrieved (empty slug list).
+  const wikiSlugs = Array.isArray(state.run?.wiki_knowledge_slugs) ? state.run.wiki_knowledge_slugs : []
+  assertValidation(validatePriorKnowledgeApplied(content, wikiSlugs), 'prior knowledge applied')
+  // Task 3 risk gate (blocking): risk_vectors[] in the ledger JSON must align with
+  // the Markdown risk sections and resolve against the run's frozen evidence
+  // inventory; live github traceability change rows make it mandatory. Legacy runs
+  // (no risk machinery, no change rows) pass through untouched.
+  await assertPhase3RiskVectors(featureId, runDir, content)
+  const researchValidation = await validateDeepResearchArtifacts(featureId, runDir, state.task)
+  if (!researchValidation.ok) {
+    throw new Error(researchValidation.failures.join('; '))
+  }
+  await writeArtifactLookup(featureId, runDir)
+  await stampPhase3Task(featureId, runDir, state, content)
 
   state.task.current_phase = 'phase_3_coverage_mapping'
   state.run.coverage_ledger_generated_at = new Date().toISOString()

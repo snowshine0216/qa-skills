@@ -14,12 +14,14 @@ import {
   normalizeObjectsManifest,
   collectFixtureErrors,
   collectFinalizationBlockers,
+} from '../../lib/execution/fixtureFeasibilityContract.mjs'
+import {
   applyInventoryEvidence,
   applyKnowledgeFact,
   evaluateKnowledgeFact,
   factAppliesTo,
   deriveFeasibilityFromAttempts,
-} from '../../lib/execution/fixtureFeasibilityContract.mjs'
+} from '../../lib/execution/fixtureKnowledgeProvenance.mjs'
 
 describe('typed interface vocabularies', () => {
   it('exposes the exact prerequisite kinds, feasibility states, and routes', () => {
