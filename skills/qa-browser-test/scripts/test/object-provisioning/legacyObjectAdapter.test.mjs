@@ -246,3 +246,62 @@ describe('purity — adapter never mutates its input', () => {
     expect(adaptLegacyEntry(entry)).toEqual(adaptLegacyEntry(entry))
   })
 })
+
+describe('passthrough — component-aware records are never clobbered', () => {
+  it('adaptLegacyEntry on a modernEntry with valid ready component returns the entry unchanged (passthrough)', () => {
+    const modernEntry = {
+      id: 'ModernComponent-1',
+      name: 'Already Verified Object',
+      status: 'created',
+      location: '/some/path',
+      components: [
+        {
+          component_id: 'ModernComponent-1',
+          status: 'ready',
+          verified_field: 'location',
+          verified_at: '2026-07-23T12:00:00Z',
+          evidence_ref: 'screen-123',
+          observed_value: '/some/path',
+        },
+      ],
+    }
+    const adapted = adaptLegacyEntry(modernEntry)
+    expect(adapted).toEqual(modernEntry)
+    expect(componentReady(adapted, 'ModernComponent-1')).toBe(true)
+  })
+
+  it('adaptLegacyResult on a modernResult with valid ready component returns the result unchanged (passthrough)', () => {
+    const modernResult = {
+      object_name: 'ModernResult-1',
+      status: 'created',
+      location: '/live/location',
+      components: [
+        {
+          component_id: 'ModernResult-1',
+          status: 'ready',
+          verified_field: 'location',
+          verified_at: '2026-07-23T13:00:00Z',
+          evidence_ref: 'screen-456',
+          observed_value: '/live/location',
+        },
+      ],
+    }
+    const adapted = adaptLegacyResult(modernResult)
+    expect(adapted).toEqual(modernResult)
+    expect(componentReady(adapted, 'ModernResult-1')).toBe(true)
+  })
+
+  it('idempotence: adaptLegacyEntry(adaptLegacyEntry(legacyEntry)) deep-equals adaptLegacyEntry(legacyEntry)', () => {
+    const legacyEntry = findLegacyEntry('QA-BCED4819-FreeformGroup12-Dashboard')
+    const once = adaptLegacyEntry(legacyEntry)
+    const twice = adaptLegacyEntry(once)
+    expect(twice).toEqual(once)
+  })
+
+  it('idempotence: adaptLegacyResult(adaptLegacyResult(legacyResult)) deep-equals adaptLegacyResult(legacyResult)', () => {
+    const legacyResult = { object_name: 'QA-Baz', status: 'failed', errors: [{ code: 'X', message: 'boom' }] }
+    const once = adaptLegacyResult(legacyResult)
+    const twice = adaptLegacyResult(once)
+    expect(twice).toEqual(once)
+  })
+})

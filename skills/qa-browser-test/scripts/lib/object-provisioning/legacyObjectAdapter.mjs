@@ -77,6 +77,15 @@ function buildSyntheticComponent(componentId, statusValue) {
 }
 
 function buildAdvisoryView(safeRecord, componentId) {
+  // CRITICAL (A4): if the input is already component-aware (carries a
+  // non-empty components array), pass it through UNCHANGED — do NOT clobber
+  // real verified components with a synthetic advisory one. The entire point
+  // of this adapter is to DOWNGRADE legacy unverified claims to advisory
+  // status, not to OVERWRITE genuine verification records.
+  if (Array.isArray(safeRecord.components)) {
+    return safeRecord
+  }
+
   return {
     ...safeRecord,
     provenance: 'legacy_advisory',
@@ -92,6 +101,12 @@ function buildAdvisoryView(safeRecord, componentId) {
  * VIEW. Never mutates `result`; every original field is preserved via spread.
  * Never throws — a nullish, non-object, or field-sparse `result` still
  * produces a valid view (component_id defaults to 'unknown').
+ *
+ * CRITICAL (A4): if `result` is already component-aware (carries a non-empty
+ * `components[]` array), it is passed through UNCHANGED. Never clobbers real
+ * verified components with synthetic advisory ones. A legacy result record
+ * from old runs NEVER carries `components[]`; if one does, it is already
+ * verified and must not be downgraded or replaced.
  */
 export function adaptLegacyResult(result) {
   const safeResult = asPlainObject(result)
@@ -110,6 +125,12 @@ export function adaptLegacyResult(result) {
  * `id` is preferred over `name` when both are present, since sub-object-v1
  * is the id-keyed schema; legacy flat entries have no `id` so `name` is used.
  * Never mutates `entry`; never throws.
+ *
+ * CRITICAL (A4): if `entry` is already component-aware (carries a non-empty
+ * `components[]` array), it is passed through UNCHANGED. Never clobbers real
+ * verified components with synthetic advisory ones. A legacy manifest entry
+ * from old runs NEVER carries `components[]`; if one does, it is already
+ * verified and must not be downgraded or replaced.
  */
 export function adaptLegacyEntry(entry) {
   const safeEntry = asPlainObject(entry)
