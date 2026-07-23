@@ -1,3 +1,12 @@
+// Pure: splice the loaded exec_briefing.md template's `{{SCRATCH_DIR}}` placeholder with
+// the literal per-attempt scratch dir path (Task 2, checklist 3, A8). The caller —
+// buildScenarioPrompt via loadExecBriefing() — owns reading the template file; this
+// function is substitution only, so it stays pure/I/O-free like every other block builder
+// in this module.
+export function execBriefingBlock(briefingText, scratchDir) {
+  return briefingText.split('{{SCRATCH_DIR}}').join(scratchDir)
+}
+
 // Pure: build the transient-error and single-retry guidance block.
 // Injected into every Stage 6 scenario prompt so executors never have to
 // rediscover the over-drive / back-pressure error set.
@@ -67,16 +76,27 @@ For each step:
 6. If a step is blocking=false and fails: record FAIL for that step and continue.`
 }
 
+// Pure: the destination path for the `cat > ... <<'JSON'` heredoc + `--from-file` argument
+// shared by findingsCaptureBlock and staleCorrectionBlock. `scratchDir` (optional, Task 2/
+// checklist 3 A8) is the unit's private attempt-scoped scratch dir (attemptScratchDir,
+// unit-commit/unitContainer.mjs); concurrent units all writing `/tmp/finding.json` at once
+// is a real race — whichever write loses is silently dropped or corrupted. Omitting
+// `scratchDir` keeps every legacy call site byte-identical to the pre-Task-2 `/tmp` path.
+function findingFilePath(scratchDir) {
+  return scratchDir ? `${scratchDir}/finding.json` : '/tmp/finding.json'
+}
+
 // Pure: how an executor captures a durable finding, including the id it must assign.
 // `generation` is the attempt's generation and is what keeps this attempt's ids distinct
 // from a previous attempt at the same scenario in the shared findings store.
-export function findingsCaptureBlock({ scenarioId, generation, strategyTestRunDir }) {
+export function findingsCaptureBlock({ scenarioId, generation, strategyTestRunDir, scratchDir }) {
+  const findingPath = findingFilePath(scratchDir)
   return `## Findings (per discovery)
 
 When you discover something durable — an obfuscated selector, a workflow trap, a useful private API, a stable ID — capture it inline via Bash:
 
 \`\`\`bash
-cat > /tmp/finding.json <<'JSON'
+cat > ${findingPath} <<'JSON'
 {
   "unit_id": "${scenarioId}",
   "finding_id": "${scenarioId}:local:${generation}:1",
@@ -90,7 +110,7 @@ cat > /tmp/finding.json <<'JSON'
   "why": "why this matters for future runs"
 }
 JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
+bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file ${findingPath} --json
 \`\`\`
 
 One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
@@ -107,7 +127,8 @@ Never reuse a number — two findings sharing an id become ambiguous and BOTH ar
 // Pure: the `stale` control-record protocol. Suppression is by explicit id ONLY, and
 // (since #374 I3) only within the executor's OWN unit — an id naming another unit's
 // finding is rejected at ingest, so the id shape below is not decoration.
-export function staleCorrectionBlock({ scenarioId, generation, strategyTestRunDir }) {
+export function staleCorrectionBlock({ scenarioId, generation, strategyTestRunDir, scratchDir }) {
+  const findingPath = findingFilePath(scratchDir)
   return `### Correcting an earlier finding of yours
 
 If something you observe LATER contradicts a finding you captured EARLIER in this run, do
@@ -115,7 +136,7 @@ not just capture a new finding — the earlier, now-false claim would still be p
 durable knowledge. Capture a \`stale\` correction that names the earlier finding_id:
 
 \`\`\`bash
-cat > /tmp/finding.json <<'JSON'
+cat > ${findingPath} <<'JSON'
 {
   "unit_id": "${scenarioId}",
   "finding_id": "${scenarioId}:local:${generation}:<next number>",
@@ -129,7 +150,7 @@ cat > /tmp/finding.json <<'JSON'
   "snippet": "command or selector that shows the contradiction"
 }
 JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file /tmp/finding.json --json
+bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file ${findingPath} --json
 \`\`\`
 
 Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned

@@ -1,11 +1,18 @@
 // Task 6 — fingerprint-gated resume + order-dependent unit replay (coverage-contract v2).
 // Pure planning only: scenarioRunner.mjs stays I/O-free (the caller/atomicUnitCommit.mjs
 // owns reading/writing the journal and result.json).
+//
+// Task 2 (checklist 3, A8) below adds buildScenarioPrompt's exec-briefing splice and the
+// loadExecBriefing() I/O loader — buildScenarioPrompt itself stays pure (it accepts the
+// already-loaded template text via opts.briefingText); loadExecBriefing is the one
+// sanctioned I/O edge in this module, for the caller (C3.3's execution stage) to invoke.
 import { describe, it, expect } from 'vitest'
 import {
   planCheckResume,
   firstIncompleteCheck,
   buildCheckEventsForAttempt,
+  buildScenarioPrompt,
+  loadExecBriefing,
 } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const MANIFEST = {
@@ -119,5 +126,110 @@ describe('buildCheckEventsForAttempt — pure transform to journal-append-ready 
   it('returns an empty array for no outcomes', () => {
     expect(buildCheckEventsForAttempt({ outcomes: [], attempt: 1, generation: 1 })).toEqual([])
     expect(buildCheckEventsForAttempt({ attempt: 1, generation: 1 })).toEqual([])
+  })
+})
+
+// ── Task 2 (checklist 3, A8) — exec-briefing template injected through buildScenarioPrompt.
+// The shared `/tmp/finding.json` write is a real collision once units dispatch concurrently
+// (Task 3 wires the manifest env + mkdir; this task only threads the opts + splice through).
+describe('loadExecBriefing — reads the real templates/exec_briefing.md (Task 2, A8)', () => {
+  it('reads the template file off disk and contains the {{SCRATCH_DIR}} placeholder', () => {
+    const text = loadExecBriefing()
+    expect(text).toContain('{{SCRATCH_DIR}}')
+    expect(text).toContain('Execution Briefing')
+    expect(text).toMatch(/never write to shared.*\/tmp/i)
+  })
+})
+
+describe('buildScenarioPrompt — exec-briefing splice (Task 2, A8)', () => {
+  const SCENARIO = {
+    id: 'scenario-01',
+    title: 'Login test',
+    priority: 'P1',
+    testable: true,
+    depends_on: [],
+    steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
+  }
+  const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
+  const OPTS_BASE = { strategyTestRunDir: '/runs/strategy/default' }
+  const SCRATCH_DIR = '/runs/strategy/default/scenarios/scenario-01/attempts/1/scratch'
+  const BRIEFING_TEMPLATE = loadExecBriefing()
+
+  function promptWithBriefing() {
+    return buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', {
+      ...OPTS_BASE,
+      scratchDir: SCRATCH_DIR,
+      briefingText: BRIEFING_TEMPLATE,
+    })
+  }
+
+  it('splices the briefing in, with every {{SCRATCH_DIR}} placeholder replaced by the literal path', () => {
+    const prompt = promptWithBriefing()
+    expect(prompt).toContain('## Execution Briefing — Filesystem Discipline')
+    expect(prompt).toContain(SCRATCH_DIR)
+    expect(prompt).not.toContain('{{SCRATCH_DIR}}')
+  })
+
+  it('includes an explicit line requiring every helper script / intermediate file inside the scratch dir', () => {
+    const prompt = promptWithBriefing()
+    expect(prompt).toMatch(/helper script.*intermediate file/i)
+  })
+
+  it('never writes /tmp/finding.json anywhere in the prompt once a scratchDir is supplied', () => {
+    const prompt = promptWithBriefing()
+    expect(prompt).not.toContain('/tmp/finding.json')
+    expect(prompt).toContain(`${SCRATCH_DIR}/finding.json`)
+  })
+
+  it('places the briefing early — right after the Browser environment block, before the Steps section', () => {
+    const prompt = promptWithBriefing()
+    const briefingIdx = prompt.indexOf('## Execution Briefing')
+    const browserEnvIdx = prompt.indexOf('## Browser environment')
+    const stepsIdx = prompt.indexOf('### Steps')
+    expect(briefingIdx).toBeGreaterThan(-1)
+    expect(browserEnvIdx).toBeGreaterThan(-1)
+    expect(stepsIdx).toBeGreaterThan(-1)
+    expect(browserEnvIdx).toBeLessThan(briefingIdx)
+    expect(briefingIdx).toBeLessThan(stepsIdx)
+  })
+
+  it('omits the briefing entirely when opts.scratchDir/briefingText are both absent (legacy call sites)', () => {
+    const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS_BASE)
+    expect(prompt).not.toContain('Execution Briefing')
+    expect(prompt).not.toContain('{{SCRATCH_DIR}}')
+  })
+
+  it('omits the briefing when only one of scratchDir/briefingText is provided (partial opts never splice)', () => {
+    const onlyScratch = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', { ...OPTS_BASE, scratchDir: SCRATCH_DIR })
+    const onlyBriefing = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', { ...OPTS_BASE, briefingText: BRIEFING_TEMPLATE })
+    // Neither partial case inserts anything — the raw (un-substituted) template text is
+    // never leaked into the prompt either, since splicing only ever happens as one atomic
+    // step when both scratchDir AND briefingText are present.
+    expect(onlyScratch).not.toContain('Execution Briefing')
+    expect(onlyBriefing).not.toContain('Execution Briefing')
+    expect(onlyBriefing).not.toContain('{{SCRATCH_DIR}}')
+  })
+})
+
+// Regression pin (TDD plan: "pin the exact current block order/content in a snapshot test
+// FIRST" — this test is expected to be GREEN before AND after the refactor; only the new
+// splice/findings-routing tests above are red-first). Deterministic fixture: no Date.now()/
+// random content anywhere in buildScenarioPrompt's block chain, so an exact string compare
+// is stable.
+describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted', () => {
+  const SCENARIO = {
+    id: 'scenario-01',
+    title: 'Login test',
+    priority: 'P1',
+    testable: true,
+    depends_on: [],
+    steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
+  }
+  const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
+  const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
+
+  it('is byte-identical to the pre-Task-2 prompt for a fixed scenario/env/opts fixture', () => {
+    const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
+    expect(prompt).toMatchSnapshot()
   })
 })

@@ -1,7 +1,10 @@
 // Orchestration: per-scenario execution with lesson propagation.
 //
 // Pure functions handle sorting, filtering, and prompt building.
-// I/O handled by the caller (runStage.mjs).
+// I/O handled by the caller (runStage.mjs) — with one sanctioned exception:
+// `loadExecBriefing()` (Task 2, checklist 3, A8) reads the exec_briefing.md template so the
+// caller can thread its text through `buildScenarioPrompt`'s `opts.briefingText`, which
+// itself stays pure and does no file I/O.
 //
 // Multi-env (2026-04): `envInfo.envs` drives an Environment Pool block in the prompt
 // plus a password-env-var manifest. Step text may contain `{role.slot.*}`
@@ -10,12 +13,13 @@
 // references inline so the scenario can be reported as blocked.
 
 import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir } from '../unit-commit/unitContainer.mjs'
 import {
   screenshotBlock, transientErrorsBlock, executionInstructionsBlock,
-  findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock,
+  findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock, execBriefingBlock,
 } from './unitPromptBlocks.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
@@ -280,6 +284,21 @@ function renderScenarioSection(scenario, envInfo, outputDir, generation) {
 ${body}`
 }
 
+// Task 2 (checklist 3, A8) — the exec_briefing.md template lives at
+// skills/qa-browser-test/templates/exec_briefing.md, derived from this module's own
+// location so it is always absolute and independent of the agent's CWD (same precedent as
+// run-reporting/reproReportBuilder.mjs's templatePath).
+const EXEC_BRIEFING_TEMPLATE_PATH = join(import.meta.dirname, '..', '..', '..', 'templates', 'exec_briefing.md')
+
+// I/O: reads the exec_briefing.md template verbatim (no caching — one run, one read).
+// This is the one sanctioned I/O edge Task 2 adds to this otherwise-pure module:
+// buildScenarioPrompt itself must stay pure, so it accepts the already-loaded template
+// text via opts.briefingText rather than reading the file itself. The caller (C3.3's
+// execution-stage wiring) calls this once per run and threads the result through opts.
+export function loadExecBriefing() {
+  return readFileSync(EXEC_BRIEFING_TEMPLATE_PATH, 'utf8')
+}
+
 // Pure: build the subagent prompt for one scenario.
 //
 // #374 I7: the body was 173 lines against the plan's <=50-line bar. The four static /
@@ -289,7 +308,7 @@ ${body}`
 // scenario-body assembly moved to the three helpers above. The rendered text is
 // byte-identical — this function is now assembly, not authorship.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [] } = opts
+  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
   // on `undefined`, so at `generation: null` this taught ids like `<id>:local:null:1` while
   // the manifest it was dispatched with said `1` — the prompt and the container disagreeing
@@ -299,7 +318,18 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
   const lessonsSection = lessonsText ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n` : ''
-  const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir }
+  const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir, scratchDir }
+
+  // Task 2 (checklist 3, A8): only splice the briefing when the caller supplies BOTH the
+  // scratch dir and the loaded template text — partial opts (e.g. scratchDir alone, before
+  // C3.3 wires briefingText through) fall back to the pre-Task-2 prompt untouched, so this
+  // stays additive-safe for every legacy call site. Placed right here — immediately after
+  // the Browser environment block and before the scenario's own Steps section — so the
+  // executor reads the filesystem-discipline rules before it starts acting, not buried
+  // after the scenario body where it would be easy to skim past.
+  const execBriefingSection = (scratchDir && briefingText)
+    ? `\n${execBriefingBlock(briefingText, scratchDir)}\n`
+    : ''
 
   return `You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
@@ -309,7 +339,7 @@ ${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless })}
 ## Browser environment
 
 ${buildPlaywrightSkillRef(envInfo, headless)}
-
+${execBriefingSection}
 ${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
