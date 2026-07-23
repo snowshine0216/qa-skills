@@ -64,17 +64,41 @@ export function riskVectorSemanticId(row = {}) {
 const isWellFormedRiskId = (id) => typeof id === 'string' && /^risk_[0-9a-f]{8}$/.test(id)
 const isDisplayOrdinal = (id) => typeof id === 'string' && /^RISK-\d+$/.test(id)
 
+// nextAvailableOrdinal: the first `RISK-<n>` at or after `cursor` not already in
+// `used`. Pure/recursive — no mutation.
+function nextAvailableOrdinal(cursor, used) {
+  const candidate = `RISK-${cursor}`
+  return used.has(candidate) ? nextAvailableOrdinal(cursor + 1, used) : { candidate, cursor }
+}
+
+// assignDisplayOrdinals: one ordinal per row, index-aligned. An agent-written,
+// well-formed ordinal is kept verbatim; every other row gets the next `RISK-<n>`
+// NOT already taken by a written ordinal — ordinals are display-only, so renumbering
+// the fallback around them is safe and avoids minting a duplicate that then trips the
+// display-ordinal-uniqueness gate (e.g. rows [{display_id:'RISK-2'}, {none}] must not
+// both become 'RISK-2'). Pure: folds a running {used, cursor} pair, no mutation.
+function assignDisplayOrdinals(rows) {
+  const written = rows.filter((row) => isDisplayOrdinal(row?.display_id)).map((row) => row.display_id)
+  const seed = { assigned: [], used: new Set(written), cursor: 1 }
+  return rows.reduce((acc, row) => {
+    if (isDisplayOrdinal(row?.display_id)) return { ...acc, assigned: [...acc.assigned, row.display_id] }
+    const { candidate, cursor } = nextAvailableOrdinal(acc.cursor, acc.used)
+    return { assigned: [...acc.assigned, candidate], used: new Set([...acc.used, candidate]), cursor: cursor + 1 }
+  }, seed).assigned
+}
+
 // reconcileRiskVectorIds: assign every row its canonical semantic ID and keep
 // ordinals display-only. When an agent-written, well-formed risk_ id disagrees with
 // the recomputed canonical id (the row's transition/oracle-kind was refined after
 // the id was minted), emit an id_migrations[] row instead of silently re-keying.
 // Pure: returns new rows; never mutates input.
 export function reconcileRiskVectorIds({ rows = [] } = {}) {
+  const displayOrdinals = assignDisplayOrdinals(rows)
   const reconciled = rows.map((row, index) => ({
     row: {
       ...row,
       id: riskVectorSemanticId(row),
-      display_id: isDisplayOrdinal(row?.display_id) ? row.display_id : `RISK-${index + 1}`,
+      display_id: displayOrdinals[index],
     },
     writtenId: row?.id,
   }))

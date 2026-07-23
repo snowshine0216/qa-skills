@@ -133,6 +133,12 @@ describe('validateRiskVector — field contracts', () => {
     }
   })
 
+  // Minor cleanup: evidence_status is REQUIRED — the plan's row shape always carries it.
+  it('rejects a row with no evidence_status at all', () => {
+    const { evidence_status, ...withoutStatus } = row()
+    expect(validateRiskVector(withoutStatus).join(' ')).toMatch(/evidence_status/)
+  })
+
   it('rejects a malformed id or display_id when present', () => {
     expect(validateRiskVector(row({ id: 'RISK1' })).join(' ')).toMatch(/id/)
     expect(validateRiskVector(row({ display_id: 'r1' })).join(' ')).toMatch(/display_id/)

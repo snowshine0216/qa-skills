@@ -13,6 +13,13 @@ const trimmed = (value) => String(value ?? '').trim()
 const fileOf = (ref) => trimmed(ref).split('#')[0]
 const tokenOf = (coordinate) => trimmed(coordinate).split('/')[0]
 
+// Finding 4: a ref's fragment (the part after `#`), or '' when the ref carries none.
+const fragmentOf = (ref) => {
+  const raw = trimmed(ref)
+  const hashIndex = raw.indexOf('#')
+  return hashIndex === -1 ? '' : raw.slice(hashIndex + 1)
+}
+
 // Platform family = the first token segment (the delivery client per the
 // surface-coordinate registry's token grammar `<Platform>-<Object>...`).
 export function platformFamilyOf(coordinate) {
@@ -21,12 +28,26 @@ export function platformFamilyOf(coordinate) {
 
 const resolvesToArtifact = (ref, contextArtifactNames) => contextArtifactNames.includes(fileOf(ref))
 
-function validateReferenceResolution(rows, { contextArtifactNames, traceabilityChangeIds, designContractIds }, fail) {
+// Finding 4: exact (case-sensitive) substring containment of the fragment token in
+// the resolved artifact's content. `artifactContents` is a lookup (Map or plain
+// object keyed by filename) built at the gate's I/O edge — this stays pure, taking
+// content as data rather than reading the filesystem itself.
+const artifactContainsFragment = (file, fragment, artifactContents) => {
+  const content = artifactContents instanceof Map ? artifactContents.get(file) : artifactContents?.[file]
+  return typeof content === 'string' && content.includes(fragment)
+}
+
+function validateReferenceResolution(rows, { contextArtifactNames, traceabilityChangeIds, designContractIds, artifactContents }, fail) {
   for (const row of rows) {
     const label = row.display_id || row.id || 'risk row'
     for (const ref of row.source_refs) {
       if (!resolvesToArtifact(ref, contextArtifactNames)) {
         fail(`${label}: source_ref "${ref}" does not resolve to a context artifact in the frozen evidence inventory`)
+        continue
+      }
+      const fragment = fragmentOf(ref)
+      if (fragment && !artifactContainsFragment(fileOf(ref), fragment, artifactContents)) {
+        fail(`${label}: source_ref "${ref}" fragment "#${fragment}" was not found in the resolved artifact's content — fabricated fragment references are rejected`)
       }
     }
     for (const changeId of row.change_ids) {
@@ -91,6 +112,8 @@ function validateCoordinateScope(rows, dispositions, universe, { contextArtifact
       const smoke = riskById.get(trimmed(disposition.risk_id))
       if (!smoke || smoke.priority !== 'P3' || smoke.kind !== 'platform') {
         fail(`coordinate "${disposition.coordinate}": presence_smoke must reference a P3 platform risk vector`)
+      } else if (!smoke.coordinates.some((c) => platformFamilyOf(c) === family)) {
+        fail(`coordinate "${disposition.coordinate}": presence_smoke risk ${smoke.display_id || smoke.id} carries no coordinate in platform family ${family} — a presence smoke must actually cover the silent family it vouches for`)
       }
       smokesByFamily.set(family, new Set([...(smokesByFamily.get(family) || []), trimmed(disposition.risk_id)]))
     }
@@ -135,6 +158,7 @@ export function validateRiskLedgerAlignment({
   contradictions = [],
   coordinateDispositions = [],
   contextArtifactNames = [],
+  artifactContents = new Map(),
   traceabilityChangeIds = null,
   supportedCoordinates = [],
   evidenceNamedCoordinates = [],
@@ -147,7 +171,7 @@ export function validateRiskLedgerAlignment({
   const riskById = new Map(rows.map((row) => [trimmed(row.id), row]))
   const universe = new Set([...supportedCoordinates, ...evidenceNamedCoordinates].map(trimmed).filter(Boolean))
 
-  validateReferenceResolution(rows, { contextArtifactNames, traceabilityChangeIds, designContractIds }, fail)
+  validateReferenceResolution(rows, { contextArtifactNames, traceabilityChangeIds, designContractIds, artifactContents }, fail)
   validateChangeDispositions(rows, changeDispositions, { traceabilityChangeIds, contextArtifactNames }, fail)
   validateContradictions(contradictions, riskIds, fail)
   validateCoordinateScope(rows, coordinateDispositions, universe, { contextArtifactNames, riskById }, fail)

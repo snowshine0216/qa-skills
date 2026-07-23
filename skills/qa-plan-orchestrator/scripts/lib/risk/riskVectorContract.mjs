@@ -67,7 +67,9 @@ function validateIdentityFields(r, fail) {
   if (r.display_id !== undefined && !/^RISK-\d+$/.test(r.display_id)) fail(`display_id "${r.display_id}" is not a RISK-<n> ordinal`)
   if (r.source_refs.length === 0) fail('source_refs is empty — every risk needs evidence provenance')
   if (r.coordinates.length === 0) fail('coordinates is empty — every risk names at least one Surface coordinate')
-  if (hasField(r, 'evidence_status') && !RISK_EVIDENCE_STATUSES.includes(trimmed(r.evidence_status))) {
+  if (!hasField(r, 'evidence_status')) {
+    fail(`evidence_status is required and must be one of ${RISK_EVIDENCE_STATUSES.join('/')}`)
+  } else if (!RISK_EVIDENCE_STATUSES.includes(trimmed(r.evidence_status))) {
     fail(`evidence_status "${r.evidence_status}" is not one of ${RISK_EVIDENCE_STATUSES.join('/')}`)
   }
   if (hasField(r, 'workstation_route') && !WORKSTATION_ROUTES.includes(trimmed(r.workstation_route))) {

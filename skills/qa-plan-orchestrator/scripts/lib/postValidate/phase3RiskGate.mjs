@@ -53,6 +53,23 @@ async function readOptionalText(path) {
   return (await fileExists(path)) ? readFile(path, 'utf8') : null
 }
 
+// Finding 4: the fragment-containment lookup validateRiskLedgerAlignment needs to
+// check a source_ref's `#fragment` against the real artifact text — built here, at
+// the I/O edge, so the pure validator can stay a pure function of data. A file that
+// fails to read (race, directory entry, permissions) resolves to '' rather than
+// throwing — resolvesToArtifact already gates on contextArtifactNames membership,
+// so an unreadable "resolved" file simply fails its fragment check instead.
+async function readArtifactContents(contextDir, fileNames) {
+  const entries = await Promise.all(fileNames.map(async (name) => {
+    try {
+      return [name, await readFile(join(contextDir, name), 'utf8')]
+    } catch {
+      return [name, '']
+    }
+  }))
+  return new Map(entries)
+}
+
 function assertMarkdownRiskSections(ledgerMarkdown) {
   const missing = ['## Change Impact Inventory', '## Risk Interaction Matrix']
     .filter((heading) => !String(ledgerMarkdown || '').includes(heading))
@@ -92,13 +109,15 @@ export async function assertPhase3RiskVectors(featureId, runDir, ledgerMarkdown)
 
   const designText = await readOptionalText(join(contextDir, `design_contracts_${featureId}.md`))
   const spine = await loadCoverageSpineOrThrow(runDir, featureId)
+  const contextArtifactNames = await readdir(contextDir)
   const alignment = validateRiskLedgerAlignment({
     riskVectors: rows,
     idMigrations,
     changeDispositions: parsed.changeDispositions,
     contradictions: parsed.contradictions,
     coordinateDispositions: parsed.coordinateDispositions,
-    contextArtifactNames: await readdir(contextDir),
+    contextArtifactNames,
+    artifactContents: await readArtifactContents(contextDir, contextArtifactNames),
     traceabilityChangeIds,
     supportedCoordinates: [...expandSupportedCoordinates(spine), ...parsed.coordinateUniverse.supported],
     evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,

@@ -28,6 +28,13 @@ const RISK = Object.freeze({
   evidence_status: 'available',
 })
 
+// Finding 4: the artifact content lookup a real gate builds at its I/O edge —
+// tests exercise the same pure fragment-containment contract without touching disk.
+const ARTIFACT_CONTENTS = {
+  'jira_related_issues_BCIN-8171.md': '## Open Defects\n\n### BCIN-9167 — folder switch defect (Open, QA)\n',
+  'github_traceability_BCIN-8171.md': '| change_id |\n| --- |\n| PR-1234 |\n',
+}
+
 const baseInput = (overrides = {}) => ({
   riskVectors: [RISK],
   idMigrations: [],
@@ -35,6 +42,7 @@ const baseInput = (overrides = {}) => ({
   contradictions: [],
   coordinateDispositions: [],
   contextArtifactNames: ['jira_related_issues_BCIN-8171.md', 'github_traceability_BCIN-8171.md'],
+  artifactContents: ARTIFACT_CONTENTS,
   traceabilityChangeIds: ['PR-1234'],
   supportedCoordinates: ['Library-Report', 'Library-Report/authoring'],
   evidenceNamedCoordinates: [],
@@ -79,6 +87,24 @@ describe('validateRiskLedgerAlignment — reference resolution', () => {
     expect(unknown.failures.join(' ')).toMatch(/CT4/)
     const known = validateRiskLedgerAlignment(baseInput({ riskVectors: [cited], designContractIds: ['CT4'] }))
     expect(known.failures).toEqual([])
+  })
+})
+
+// Finding 4: resolvesToArtifact previously stripped `#fragment` and checked only the
+// file — a source_ref could cite a fragment the artifact never mentions and still pass.
+describe('validateRiskLedgerAlignment — source_ref fragment validation', () => {
+  it('rejects a source_ref whose fragment token is not present in the resolved artifact content', () => {
+    const result = validateRiskLedgerAlignment(baseInput({
+      riskVectors: [{ ...RISK, source_refs: ['jira_related_issues_BCIN-8171.md#BCIN-9999'] }],
+    }))
+    expect(result.failures.join(' ')).toMatch(/fragment/i)
+  })
+
+  it('accepts a source_ref whose fragment token is present in the resolved artifact content', () => {
+    const result = validateRiskLedgerAlignment(baseInput({
+      riskVectors: [{ ...RISK, source_refs: ['jira_related_issues_BCIN-8171.md#BCIN-9167'] }],
+    }))
+    expect(result.failures).toEqual([])
   })
 })
 
@@ -206,6 +232,47 @@ describe('validateRiskLedgerAlignment — coordinate universe and platform scope
       coordinateDispositions: [{ coordinate: 'Android-Document', disposition: 'presence_smoke', risk_id: 'risk_22222222' }],
     }))
     expect(result.failures.join(' ')).toMatch(/P3/)
+  })
+
+  // Finding 1: a presence_smoke disposition for a silent family is only satisfiable by a
+  // smoke risk that actually touches that family's coordinates — a P3 platform risk whose
+  // coordinates sit entirely on a different family (e.g. Library-Report) must not be able to
+  // vouch for a silent Android family.
+  it('rejects a presence-smoke risk whose coordinates never touch the dispositioned platform family', () => {
+    const wrongFamilySmoke = {
+      ...RISK,
+      id: 'risk_22222222',
+      display_id: 'RISK-2',
+      kind: 'platform',
+      priority: 'P3',
+      change_ids: [],
+      coordinates: ['Library-Report/authoring'],
+    }
+    const result = validateRiskLedgerAlignment(baseInput({
+      supportedCoordinates: ['Library-Report', 'Library-Report/authoring', 'Android-Document'],
+      riskVectors: [RISK, wrongFamilySmoke],
+      coordinateDispositions: [{ coordinate: 'Android-Document', disposition: 'presence_smoke', risk_id: 'risk_22222222' }],
+    }))
+    expect(result.failures.join(' ')).toMatch(/Android/)
+    expect(result.failures.join(' ')).toMatch(/family/i)
+  })
+
+  it('accepts a presence-smoke risk that carries a coordinate in the dispositioned family', () => {
+    const rightFamilySmoke = {
+      ...RISK,
+      id: 'risk_22222222',
+      display_id: 'RISK-2',
+      kind: 'platform',
+      priority: 'P3',
+      change_ids: [],
+      coordinates: ['Android-Document'],
+    }
+    const result = validateRiskLedgerAlignment(baseInput({
+      supportedCoordinates: ['Library-Report', 'Library-Report/authoring', 'Android-Document'],
+      riskVectors: [RISK, rightFamilySmoke],
+      coordinateDispositions: [{ coordinate: 'Android-Document', disposition: 'presence_smoke', risk_id: 'risk_22222222' }],
+    }))
+    expect(result.failures).toEqual([])
   })
 })
 

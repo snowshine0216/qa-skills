@@ -30,8 +30,9 @@ import { assertPhase3RiskVectors } from './phase3RiskGate.mjs'
 // is invoked twice per phase: once before agent dispatch (throws SPAWN_MANIFEST
 // and exits) and once after the subagent wrote its output (to trigger
 // post-validation). On the second invocation the subagent has already
-// rewritten the ledger with the full 13-heading format — re-seeding would
-// overwrite that work. The subagent's phase3_output.md harness signal is the
+// rewritten the ledger with the full 17-heading format (plus the 3 preserved
+// legacy sections — see phase3.mjs's COVERAGE_LEDGER_SCAFFOLD) — re-seeding
+// would overwrite that work. The subagent's phase3_output.md harness signal is the
 // reliable marker that the dispatch already happened in this run-dir.
 export async function isPhase3ResumeAfterDispatch(runDir) {
   return fileExists(join(runDir, 'phase3_output.md'))

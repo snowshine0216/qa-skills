@@ -136,4 +136,20 @@ describe('reconcileRiskVectorIds', () => {
     reconcileRiskVectorIds({ rows: input })
     expect(input).toEqual(snapshot)
   })
+
+  // Finding 2: a fallback `RISK-${index+1}` ordinal must not collide with an
+  // agent-written ordinal on another row. [{display_id:'RISK-2'}, {no display_id}]
+  // previously minted RISK-2 twice (index 1 -> RISK-2) — ordinals are display-only,
+  // so the fallback must renumber around whatever the agent already wrote.
+  it('renumbers a fallback ordinal around an agent-written ordinal to avoid a collision', () => {
+    const { rows } = reconcileRiskVectorIds({
+      rows: [
+        { ...BASE, id: undefined, display_id: 'RISK-2' },
+        { ...BASE, id: undefined, display_id: undefined, transitions: ['a distinct second transition'] },
+      ],
+    })
+    expect(rows[0].display_id).toBe('RISK-2')
+    expect(rows[1].display_id).not.toBe('RISK-2')
+    expect(new Set(rows.map((r) => r.display_id)).size).toBe(rows.length)
+  })
 })
