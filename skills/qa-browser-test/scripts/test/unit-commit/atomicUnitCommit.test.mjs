@@ -627,6 +627,89 @@ describe('commitUnit — lock lifecycle', () => {
   })
 })
 
+// ── Review follow-up (fix A2, Task 3 review) — commitUnitLocked must fail ───
+// closed on a v2-shaped unitId with no readable frozen manifest BEFORE any of
+// ITS OWN writes (mkdir, attempt promotion, result.json rewrite, object
+// status, events, findings) — not merely rely on reconcileFromDisk's own
+// guard (unit-commit/reconciler.mjs), which only runs at the very end of
+// commitUnitLocked (after events.jsonl has already been appended to). Without
+// this guard, a v2-shaped commit with no manifest throws V2_MANIFEST_REQUIRED
+// only once it reaches reconcileFromDisk, by which point a scenario_end event
+// has ALREADY been written to events.jsonl — a real mutation-before-guard bug,
+// reproduced here before the fix (see probe evidence in the fix report).
+describe('commitUnit — v2 fail-closed manifest guard runs before any write (fix A2, Task 3 review)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  const V2_UNIT_ID = 'scenario-01--Library-Report--authoring'
+
+  function seedV2ScenarioResult(dir, id) {
+    mkdirSync(join(dir, 'scenarios', id), { recursive: true })
+    writeFileSync(join(dir, 'scenarios', id, 'result.json'), JSON.stringify({
+      scenario_id: id, status: 'pass',
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+      steps_total: 4, steps_pass: 4,
+    }))
+  }
+
+  it('throws V2_MANIFEST_REQUIRED and writes NOTHING (no meta.json, no events, no run_usage.json)', async () => {
+    seedV2ScenarioResult(runDir, V2_UNIT_ID)
+    // Deliberately: no coverage_execution_manifest.json.
+
+    const err = await commitUnit({ runDir, kind: 'scenario', unitId: V2_UNIT_ID, attempt: 1 }).catch((e) => e)
+
+    expect(err).toBeInstanceOf(Error)
+    expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    expect(existsSync(join(runDir, 'scenarios', V2_UNIT_ID, 'meta.json'))).toBe(false)
+    const events = await readEvents(runDir)
+    expect(events.filter((e) => e.kind === 'scenario_end' && e.id === V2_UNIT_ID)).toHaveLength(0)
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
+  })
+
+  it('leaves the run dir byte-unchanged (result.json + container dir listing untouched)', async () => {
+    seedV2ScenarioResult(runDir, V2_UNIT_ID)
+    const containerDir = join(runDir, 'scenarios', V2_UNIT_ID)
+    const resultBefore = readFileSync(join(containerDir, 'result.json'), 'utf8')
+    const entriesBefore = readdirSync(containerDir).sort()
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: V2_UNIT_ID, attempt: 1 }).catch(() => {})
+
+    expect(readFileSync(join(containerDir, 'result.json'), 'utf8')).toBe(resultBefore)
+    expect(readdirSync(containerDir).sort()).toEqual(entriesBefore)
+  })
+
+  it('releases .commit.lock on the V2_MANIFEST_REQUIRED failure — a subsequent commit does not dead-wait', async () => {
+    seedV2ScenarioResult(runDir, V2_UNIT_ID)
+    await commitUnit({ runDir, kind: 'scenario', unitId: V2_UNIT_ID, attempt: 1 }).catch(() => {})
+    expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+
+    // Restoring a valid manifest lets a subsequent commit for the SAME unit succeed —
+    // proof the lock was actually released, not merely absent-by-timing.
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 2,
+      execution_units: [{ id: V2_UNIT_ID, coverage_depth: 'master' }],
+    }))
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: V2_UNIT_ID, attempt: 1 })).resolves.toBeDefined()
+  })
+
+  it('succeeds when a valid frozen manifest is present', async () => {
+    seedV2ScenarioResult(runDir, V2_UNIT_ID)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 2,
+      execution_units: [{ id: V2_UNIT_ID, coverage_depth: 'master' }],
+    }))
+    const { meta } = await commitUnit({ runDir, kind: 'scenario', unitId: V2_UNIT_ID, attempt: 1 })
+    expect(meta.scenario_id).toBe(V2_UNIT_ID)
+  })
+
+  it('never fires for a v1-shaped unitId (plain scenario-NN), even with no manifest', async () => {
+    seedScenario(runDir, 'scenario-01')
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })).resolves.toBeDefined()
+  })
+})
+
 describe('commitUnit — finding_id stamp atomic write (F5)', () => {
   let runDir
   beforeEach(() => { runDir = makeRunDir() })

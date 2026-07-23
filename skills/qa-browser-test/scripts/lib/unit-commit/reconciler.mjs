@@ -301,7 +301,18 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // follow-up, Task 2 — shared materialize+quarantine I/O helper), never dropped
     // silently. v1 (no coverage manifest) is unaffected — the base scenario list is
     // exactly task.scenarios, unchanged.
-    const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+    //
+    // Review follow-up (fix A2, Task 3 review): `.catch(() => null)` normalizes a
+    // corrupt/unparseable manifest to "absent" for this read, same as readJson's own
+    // ENOENT-to-null fallback. This is the ONLY guard-relevant read in this function
+    // (see hasDeclaredV2Signal above) that reaches this point when v2Signal was false
+    // — i.e. there is no v2 identity here for THIS module to protect (that check
+    // already ran and would have thrown above if it applied). A corrupt file must
+    // degrade gracefully here exactly like a missing one, not raw-crash with an
+    // uncaught JSON.parse SyntaxError — the caller (runStage.mjs's runExecution),
+    // which DOES see test_progress.md's marker, owns the typed V2_MANIFEST_REQUIRED
+    // decision for that case.
+    const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
     const baseScenarios = coverageManifest
       ? await materializeAndQuarantine({ runDir, manifest: coverageManifest, scenarios: task.scenarios || [] })
       : { scenarios: task.scenarios || [], quarantined: [] }

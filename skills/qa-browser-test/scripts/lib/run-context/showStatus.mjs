@@ -314,6 +314,14 @@ async function main() {
       console.error(err.message)
       process.exit(2)
     }
+    // Review follow-up (fix A2, Task 3 review): V2_MANIFEST_REQUIRED (a v2-shaped/
+    // marker-carrying run with no readable frozen manifest) used to vanish into this
+    // catch-all with zero trace — the operator had no signal reconcile was skipped.
+    // Print a clearly-visible warning and keep going read-only, exactly like every
+    // other non-fatal error here (Status still renders from whatever is on disk).
+    if (err.code === 'V2_MANIFEST_REQUIRED') {
+      console.error(`⚠ reconcile skipped: V2_MANIFEST_REQUIRED — ${err.message}`)
+    }
     // non-fatal — continue with stale state
   }
 

@@ -156,6 +156,91 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     expect(scenariosAfter).toEqual(scenariosBefore)
   })
 
+  // Review follow-up (fix A2, Task 3 review) — corrupt-manifest asymmetry: the
+  // guard must fail closed identically whether coverage_execution_manifest.json
+  // is ABSENT, present but CORRUPT JSON, or present but STRUCTURALLY INVALID
+  // (empty execution_units) — mirroring the equivalent progressReconciler.mjs
+  // and unit-commit/reconciler.mjs tests for the same three shapes.
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json exists but is corrupt JSON', () => {
+    const runId = 'V2G-CORRUPT'
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
+    writeCommonGuardRunFiles(runDir, runId)
+    const progressMd = `# Test Progress — ${runId}
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 1
+- Completed: 0
+- Failed: 0
+- Pending: 1
+
+## Scenarios
+
+### scenario-04--Library-Report--authoring — Title
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the fixture
+
+**Checks:**
+(none)
+`
+    writeFileSync(join(runDir, 'test_progress.md'), progressMd)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
+  })
+
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json is structurally invalid (empty execution_units)', () => {
+    const runId = 'V2G-EMPTY'
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
+    writeCommonGuardRunFiles(runDir, runId)
+    const progressMd = `# Test Progress — ${runId}
+
+<!-- coverage_contract_version: 2 -->
+
+## Status Summary
+- Total: 1
+- Completed: 0
+- Failed: 0
+- Pending: 1
+
+## Scenarios
+
+### scenario-04--Library-Report--authoring — Title
+**Status:** ⏳ Pending
+**Coverage depth:** master
+**Fixture:** (none)
+**Depends on:** (none)
+
+**Setup:**
+1. [ ] Open the fixture
+
+**Checks:**
+(none)
+`
+    writeFileSync(join(runDir, 'test_progress.md'), progressMd)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 2, source_scenarios: [], execution_units: [], checks: [], dependencies: [],
+    }))
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
+  })
+
   it('does NOT throw for a true v1 run (plain scenario-NN ids, no marker) — the existing legacy-resume test above stays green', () => {
     // Regression pin, restated explicitly here alongside the new v2 guard tests:
     // hasV2Signal must be false for the exact fixture setupLegacyRun builds, so

@@ -18,6 +18,8 @@ import { mintFindingId } from './findingId.mjs'
 import { maybeRecordToInventory } from '../object-provisioning/inventorySyncHook.mjs'
 import { appendCheckEvent, isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
+import { isV2UnitId } from '../coverage-contract/executionUnitId.mjs'
+import { assertManifestReadable } from '../coverage-contract/v2ManifestGuard.mjs'
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
   return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
@@ -53,6 +55,20 @@ async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkK
 }
 
 async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false }) {
+  // Review follow-up (fix A2, Task 3): fail closed on a v2-shaped unitId with no
+  // readable frozen manifest BEFORE any of this function's own writes — mkdir,
+  // attempt promotion, the result.json rewrite, object status, events, findings.
+  // Without this, reconcileFromDisk's OWN guard (unit-commit/reconciler.mjs) still
+  // catches the same condition, but only at the very end of this function, by
+  // which point events.jsonl already has a scenario_end/object_end appended and
+  // result.json may already have been rewritten — a genuine mutation-before-guard
+  // bug. `.catch(() => null)` normalizes a corrupt-JSON manifest read to
+  // "unreadable" too, same as every other guard call site.
+  if (isV2UnitId(unitId)) {
+    const manifestForGuard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertManifestReadable({ signal: true, manifest: manifestForGuard, hint: `runDir=${runDir} unitId=${unitId}` })
+  }
+
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)
     : scenarioContainerDir(runDir, unitId)

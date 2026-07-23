@@ -544,6 +544,54 @@ describe('reconcileFromDisk — fix A2 (part 2): fails closed on v2 identity wit
     }
   })
 
+  // Review follow-up (fix A2, Task 3 review) — corrupt-manifest asymmetry: the
+  // guard must fail closed identically whether the manifest is ABSENT, present
+  // but CORRUPT JSON, or present but STRUCTURALLY INVALID (empty
+  // execution_units) — mirroring the equivalent progressReconciler.mjs tests
+  // ("rejects ... when coverage_execution_manifest.json exists but is corrupt
+  // JSON" / "... is structurally invalid (empty execution_units)").
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json exists but is corrupt JSON', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-corrupt-'))
+    try {
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { execution: { status: 'in_progress' } },
+        scenarios: [{ id: V2_UNIT_A, title: 'A', status: 'pending', steps_pass: 0 }],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
+
+      const err = await reconcileFromDisk(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json is structurally invalid (empty execution_units)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-empty-'))
+    try {
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { execution: { status: 'in_progress' } },
+        scenarios: [{ id: V2_UNIT_A, title: 'A', status: 'pending', steps_pass: 0 }],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+      await writeJson(join(runDir, 'coverage_execution_manifest.json'), {
+        coverage_contract_version: 2, source_scenarios: [], execution_units: [], checks: [], dependencies: [],
+      })
+
+      const err = await reconcileFromDisk(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('succeeds once a valid frozen manifest is restored alongside the same v2-shaped task.json scenario', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-fixed-'))
     try {
@@ -591,6 +639,37 @@ describe('reconcileFromDisk — fix A2 (part 2): fails closed on v2 identity wit
     const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-v1-'))
     try {
       await seedRun(runDir)
+      await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  // Review follow-up (fix A2, Task 3 review) — a SEPARATE, unguarded read of
+  // coverage_execution_manifest.json exists further down this same function
+  // (Fix A1 / Task 2's materialize-against-the-manifest step), used only when
+  // the early v2Signal guard above is a no-op (task.scenarios still empty — a
+  // fresh v2 run before Stage 6 dispatch, same fixture shape as the test just
+  // above). Before this fix, a corrupt manifest reached THAT unguarded read
+  // and raw-crashed with an uncaught JSON.parse SyntaxError — surfacing to
+  // runStage.mjs's ambient pre-stage reconcile call as an opaque crash instead
+  // of ever reaching runExecution's own typed V2_MANIFEST_REQUIRED guard
+  // (which DOES see test_progress.md's marker; this module never does). This
+  // module has no v2 identity to protect here (task.scenarios is empty), so a
+  // corrupt/unreadable manifest at THIS read must degrade to "no manifest" —
+  // same as a genuinely absent one — exactly like every other optional
+  // sidecar read in this function, not raw-throw.
+  it('does not raw-crash on a corrupt coverage_execution_manifest.json when task.scenarios is empty (no v2 identity yet to guard)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-fresh-corrupt-'))
+    try {
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { test_plan: { status: 'completed' }, execution: { status: 'pending' } },
+        scenarios: [],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
+
       await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
     } finally {
       rmSync(runDir, { recursive: true, force: true })

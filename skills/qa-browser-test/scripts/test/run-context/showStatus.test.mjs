@@ -247,6 +247,54 @@ describe('showStatus CLI', () => {
   })
 })
 
+// ── Review follow-up (fix A2, Task 3 review) — showStatus's ambient pre-stage ──
+// reconcileFromDisk() call (main(), just above task.json read) wraps every
+// non-LEGACY_LAYOUT error in a catch-all that silently continues with stale
+// state. V2_MANIFEST_REQUIRED — a drifted v2 run whose frozen manifest is
+// missing/unreadable — used to vanish into that catch-all with zero trace: the
+// operator had no idea reconcile was skipped. It must now print a clearly
+// visible warning to stderr and continue read-only exactly as before (Status
+// still renders from whatever is already on disk).
+describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A2, Task 3 review)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ss-v2drift-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('prints a visible ⚠ warning to stderr and still renders status read-only', () => {
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      run_id: 'R', status: 'in_progress',
+      stages: { execution: { status: 'in_progress' } },
+      scenarios: [{ id: 'scenario-04--Library-Report--authoring', title: 'A', status: 'pending', steps_pass: 0 }],
+    }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00Z' }))
+    // Deliberately: no coverage_execution_manifest.json — reconcileFromDisk (called
+    // ambiently at showStatus's entry) fails closed with V2_MANIFEST_REQUIRED.
+
+    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+
+    expect(r.stderr).toMatch(/⚠ reconcile skipped: V2_MANIFEST_REQUIRED/)
+    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED: this run carries a coverage-contract v2 identity/)
+    // Status still renders read-only from stale/on-disk state, exactly as before.
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/Run: R/)
+  })
+
+  it('other reconcile error codes keep current behavior (no warning line, non-fatal continue)', () => {
+    // A LEGACY_LAYOUT error keeps its own distinct exit-2 + stderr-message
+    // handling — this test pins that the new V2_MANIFEST_REQUIRED branch does
+    // not swallow or alter that pre-existing path.
+    writeFileSync(join(runDir, 'object_result_foo.json'), JSON.stringify({ status: 'created' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'R', status: 'in_progress', stages: {}, scenarios: [] }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', started_at: '2026-05-04T00:00:00Z' }))
+
+    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/LEGACY_LAYOUT/)
+    expect(r.stderr).not.toMatch(/⚠ reconcile skipped/)
+  })
+})
+
 describe('showStatus (per-unit rework)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ss-')) })

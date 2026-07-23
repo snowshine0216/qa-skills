@@ -75,4 +75,26 @@ describe('isV2UnitId / parseExecutionUnitId — grammar round-trip', () => {
     expect(isV2UnitId('object-04--Library-Report--authoring')).toBe(false)
     expect(parseExecutionUnitId('object-04--Library-Report--authoring')).toBeNull()
   })
+
+  // ── Review follow-up (fix A2, Task 3 review) — grammar edge case: a surface ──
+  // token that itself contains "--" (e.g. a compound surface coordinate) must
+  // split on the RIGHTMOST "--" — greedy-then-backtrack regex semantics mean
+  // the surface group absorbs every "--" except the last one, which becomes the
+  // surface/mode boundary. Pin this explicitly so a future grammar change can't
+  // silently flip which "--" is chosen.
+  it('splits a surface containing "--" on the RIGHTMOST "--" as the mode boundary', () => {
+    expect(isV2UnitId('scenario-04--Library--Report--authoring')).toBe(true)
+    expect(parseExecutionUnitId('scenario-04--Library--Report--authoring')).toEqual({
+      sourceId: 'scenario-04', surface: 'Library--Report', mode: 'authoring',
+    })
+  })
+
+  it('round-trips buildExecutionUnitId for a surface containing "--"', () => {
+    const id = buildExecutionUnitId('scenario-04', 'Library--Report', 'authoring')
+    expect(id).toBe('scenario-04--Library--Report--authoring')
+    expect(isV2UnitId(id)).toBe(true)
+    expect(parseExecutionUnitId(id)).toEqual({
+      sourceId: 'scenario-04', surface: 'Library--Report', mode: 'authoring',
+    })
+  })
 })
