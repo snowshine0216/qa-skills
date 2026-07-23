@@ -13,6 +13,7 @@ const CATEGORY_BY_STATUS = {
   fail: 'failed',
   degraded: 'failed',
   blocked: 'blocked',
+  'no-result': 'no_result',
   skipped: 'skipped',
   reference: 'skipped',
 }
@@ -21,7 +22,9 @@ function categoryFor(status) {
   return CATEGORY_BY_STATUS[status] ?? 'pending'
 }
 
-const EMPTY_SUMMARY = { total: 0, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 0 }
+const EMPTY_SUMMARY = {
+  total: 0, completed: 0, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 0,
+}
 
 /**
  * Pure: fold `scenarios` (each with a `.status`) into

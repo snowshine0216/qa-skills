@@ -15,7 +15,7 @@ function idempotencyKey(event) {
   return `${event.kind}::${event.stage}::${event.attempt}${idPart}`
 }
 
-export async function readEvents(runDir) {
+export async function readEvents(runDir, { strict = false } = {}) {
   let raw
   try {
     raw = await readFile(join(runDir, EVENTS_FILE), 'utf8')
@@ -23,8 +23,14 @@ export async function readEvents(runDir) {
     if (error.code === 'ENOENT') return []
     throw error
   }
-  return raw.split('\n').filter(l => l.trim()).flatMap(l => {
-    try { return [JSON.parse(l)] } catch { return [] }
+  return raw.split('\n').flatMap((line, index) => {
+    if (!line.trim()) return []
+    try { return [JSON.parse(line)] } catch (error) {
+      if (strict) {
+        throw new Error(`Invalid events.jsonl at line ${index + 1}: ${error.message}`)
+      }
+      return []
+    }
   })
 }
 

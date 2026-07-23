@@ -34,6 +34,13 @@ describe('summarizeProgressStatuses — status taxonomy', () => {
     expect(summary.skipped).toBe(1)
   })
 
+  it('maps no-result to its own explicit category', () => {
+    const summary = summarizeProgressStatuses([scenario('no-result')])
+    expect(summary.no_result).toBe(1)
+    expect(summary.pending).toBe(0)
+    expect(summary.blocked).toBe(0)
+  })
+
   it('maps every other status (e.g. pending, in_progress, unknown) → pending', () => {
     for (const status of ['pending', 'in_progress', 'unknown', 'anything-else']) {
       const summary = summarizeProgressStatuses([scenario(status)])
@@ -43,7 +50,7 @@ describe('summarizeProgressStatuses — status taxonomy', () => {
 
   it('every category key is present even at zero', () => {
     const summary = summarizeProgressStatuses([])
-    expect(summary).toEqual({ total: 0, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 0 })
+    expect(summary).toEqual({ total: 0, completed: 0, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 0 })
   })
 
   // Array.prototype.reduce returns the initialValue UNCHANGED for an empty
@@ -60,7 +67,7 @@ describe('summarizeProgressStatuses — status taxonomy', () => {
     expect(b.total).toBe(0)
   })
 
-  it('the five categories sum to total', () => {
+  it('the six categories sum to total', () => {
     const scenarios = [
       scenario('pass'),
       scenario('fail'),
@@ -68,12 +75,13 @@ describe('summarizeProgressStatuses — status taxonomy', () => {
       scenario('blocked'),
       scenario('skipped'),
       scenario('reference'),
+      scenario('no-result'),
       scenario('pending'),
       scenario('in_progress'),
     ]
     const summary = summarizeProgressStatuses(scenarios)
     expect(summary.total).toBe(scenarios.length)
-    expect(summary.completed + summary.failed + summary.blocked + summary.skipped + summary.pending)
+    expect(summary.completed + summary.failed + summary.blocked + summary.no_result + summary.skipped + summary.pending)
       .toBe(summary.total)
   })
 

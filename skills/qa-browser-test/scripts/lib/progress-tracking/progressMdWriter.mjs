@@ -66,7 +66,7 @@ export function updateScenarioStatus(md, scenarioId, status) {
   return md.slice(0, anchorIdx) + updated
 }
 
-const STEP_BOX_PATTERN = /^(\s*\d+\.\s)\[\s\](\s.*)$/
+const STEP_BOX_PATTERN = /^(\s*\d+\.\s)\[[ xX!~]\](\s.*)$/
 
 const STEP_GLYPH = {
   pass: '[x]',
@@ -119,7 +119,7 @@ export function updateScenarioStepBoxes(md, scenarioId, opts) {
     } else if (markerGlyph && stepIdx === opts.stepsPass + 1) {
       out.push(`${m[1]}${markerGlyph}${m[2]}`)
     } else {
-      out.push(line)
+      out.push(`${m[1]}[ ]${m[2]}`)
     }
   }
   return before + out.join('\n') + after
@@ -150,6 +150,13 @@ export function updateStatusSummary(md, counts) {
     block = block.replace(/^(- Failed: .*$)/m, `$1\n- Blocked: ${counts.blocked}`)
   } else {
     block = block.replace(/^- Blocked: .*$/m, `- Blocked: ${counts.blocked}`)
+  }
+  if (counts.noResult !== undefined) {
+    if (!/^- No Result: /m.test(block)) {
+      block = block.replace(/^(- Blocked: .*$)/m, `$1\n- No Result: ${counts.noResult}`)
+    } else {
+      block = block.replace(/^- No Result: .*$/m, `- No Result: ${counts.noResult}`)
+    }
   }
   return before + block + after
 }
@@ -228,11 +235,13 @@ export function hasNonPendingStepBox(md, scenarioId) {
 // renders as. Every glyph here round-trips through parseTestProgress.mjs's
 // STATUS_GLYPHS unchanged (a shared regression risk both modules' tests cover).
 export const UNIT_STATUS_LABEL = {
+  pending: '⏳ Pending',
   pass: '✅ Pass',
   fail: '❌ Fail',
   blocked: '🚫 Blocked',
   degraded: '⚠️ Degraded',
   skipped: '⏭️ Skipped',
+  'no-result': '⚪ No Result',
 }
 
 /**
@@ -242,22 +251,22 @@ export const UNIT_STATUS_LABEL = {
  * output through scenario-execution/scenarioStatus.mjs's taxonomy.
  *
  * @param {string} blockText
- * @param {'pass'|'fail'|'blocked'|'degraded'|'skipped'} status
+ * @param {'pending'|'pass'|'fail'|'blocked'|'degraded'|'skipped'|'no-result'} status
+ * @param {string} [reason]
  * @returns {string}
  */
-export function updateUnitStatus(blockText, status) {
+export function updateUnitStatus(blockText, status, reason = '') {
   const label = UNIT_STATUS_LABEL[status]
   if (!label) return blockText
-  return blockText.replace(/^\*\*Status:\*\* .+$/m, `**Status:** ${label}`)
+  const suffix = reason ? ` — ${reason}` : ''
+  return blockText.replace(/^\*\*Status:\*\* .+$/m, `**Status:** ${label}${suffix}`)
 }
 
-// Same glyph convention/positional rule as v1's STEP_BOX_PATTERN/STEP_GLYPH
-// above (only an untouched `[ ]` box is ever ticked; a 'degraded' or
-// 'skipped' status ticks the passed count with no marker glyph, mirroring
-// updateScenarioStepBoxes's own null-marker fallthrough) — duplicated rather
-// than shared because this one is intentionally scoped to a single already-
-// isolated **Setup:** section, never a whole scenario/document.
-const SETUP_STEP_PATTERN = /^(\s*\d+\.\s)\[\s\](\s.*)$/
+// Same deterministic glyph convention/positional rule as v1's
+// STEP_BOX_PATTERN/STEP_GLYPH above. Existing glyphs are overwritten from
+// ground truth so repeated reconciliation is byte-stable. This matcher stays
+// separate because it is scoped to one isolated **Setup:** section.
+const SETUP_STEP_PATTERN = /^(\s*\d+\.\s)\[[ xX!~]\](\s.*)$/
 const SETUP_STEP_GLYPH = { pass: '[x]', fail: '[!]', blocked: '[~]' }
 
 /**
@@ -292,7 +301,7 @@ export function tickUnitSetupSteps(blockText, { status, stepsPass }) {
     stepIdx += 1
     if (stepIdx <= stepsPass) return `${m[1]}${passGlyph}${m[2]}`
     if (markerGlyph && stepIdx === stepsPass + 1) return `${m[1]}${markerGlyph}${m[2]}`
-    return line
+    return `${m[1]}[ ]${m[2]}`
   })
   return before + lines.join('\n') + after
 }

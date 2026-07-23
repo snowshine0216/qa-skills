@@ -321,6 +321,7 @@ function renderStatusSummary(summary) {
     `- Completed: ${summary.completed}`,
     `- Failed: ${summary.failed}`,
     `- Blocked: ${summary.blocked}`,
+    `- No Result: ${summary.no_result}`,
     `- Skipped: ${summary.skipped}`,
     `- Pending: ${summary.pending}`,
   ].join('\n')

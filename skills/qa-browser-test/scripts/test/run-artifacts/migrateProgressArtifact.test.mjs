@@ -144,7 +144,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
       header_semantics_equal: true,
       unit_bodies_equal: true,
       parsed_deep_equal: true,
-      counts: { total: 3, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 3 },
+      counts: { total: 3, completed: 0, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 3 },
       // No context/qa_plan_input.md in this fixture -> both projections gate
       // identically with one unresolved_oracle per browser-backed source
       // scenario (scenario-001, scenario-002). What matters for migration is
@@ -184,7 +184,9 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(unit.status).toBe('pass')
     expect(unit.setup_steps).toEqual([{ action: 'Open QA-Dash and wait for the grid', done: true }])
     expect(unit.checks.find((c) => c.check_id === 'chk-001a').status).toBe('pass')
-    expect(validation.parsed.status_summary).toEqual({ total: 3, completed: 1, failed: 0, blocked: 0, skipped: 0, pending: 2 })
+    expect(validation.parsed.status_summary).toEqual({
+      total: 3, completed: 1, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 2,
+    })
   })
 
   it('normalizes a STALE persisted Status Summary deterministically instead of refusing (summaries are derived)', async () => {
@@ -196,7 +198,9 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
 
     expect(res.status, res.stderr).toBe(0)
     const result = JSON.parse(res.stdout)
-    expect(result.verification.counts).toEqual({ total: 3, completed: 0, failed: 0, blocked: 0, skipped: 0, pending: 3 })
+    expect(result.verification.counts).toEqual({
+      total: 3, completed: 0, failed: 0, blocked: 0, no_result: 0, skipped: 0, pending: 3,
+    })
     const validation = await validateCanonicalProgress(runDir)
     expect(validation.assembledText).toContain('## Status Summary\n- Total: 3\n- Completed: 0')
     expect(validation.assembledText).not.toContain('- Total: 999')
