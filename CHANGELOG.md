@@ -1,3 +1,9 @@
+## [0.15.47.2] - 2026-07-23
+
+### Fixed
+- **qa-browser-test progress reconciliation now treats per-unit `result.json` files as the verdict authority.** Stage 6/7 sweeps update each structured scenario in place, surface block reasons from `errors[].component`, count dispatched units without results as `No Result`, reset stale runtime verdicts, remove only genuine legacy Test 0 append stubs, and derive one consistent header summary without appending duplicates.
+- **Scoped Stage 6 resumes no longer finalize execution when their requested units are already terminal or cannot run.** The orchestrator continues with the next globally runnable pending batch, while malformed dispatch history fails reconciliation loudly instead of silently corrupting no-result classification.
+
 ## [0.15.47.1] - 2026-07-23
 
 ### Fixed
