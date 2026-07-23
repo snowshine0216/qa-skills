@@ -1,3 +1,8 @@
+## [0.15.47.1] - 2026-07-23
+
+### Fixed
+- **The spawn-timeout-budget gate no longer merges or drops test bodies when comments contain quote characters.** Parenthesis matching and executable-call discovery now share Acorn's JavaScript token stream, so `//` and `/* */` comments are skipped without confusing apostrophes for string boundaries, while string, template, and regex literals remain atomic. Regression coverage pins the original adjacent-test misattribution to the correct line and spawn count and guards regex literals containing comment-like text.
+
 ## [0.15.47.0] - 2026-07-23
 
 ### Added
