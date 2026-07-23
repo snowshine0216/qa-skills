@@ -25,7 +25,7 @@ Takes a `qa_plan_final.md` (from qa-plan-orchestrator) and produces structured t
 with learning capture. Browser interaction is delegated to `Skill({skill:"strategy-test"})`;
 subagents load only the topic files they need (lazy retrieval).
 
-**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical). 2026-07-23 — canonical sharded run artifacts (ADR 0027): every NEW v2 run stores progress as the `test_progress/` directory and every new object manifest as `objects_to_create/`; legacy monoliths stay readable, but mutating one requires the explicit `migrate-run-artifacts` verb — see **Canonical Run Artifacts & Migration** below.
+**Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical). 2026-07-23 — canonical sharded run artifacts (ADR 0027): every NEW v2 run stores progress as the `test_progress/` directory and every new object manifest as `objects_to_create/`; legacy monoliths stay readable, but mutating one requires the explicit `migrate-run-artifacts` verb — see **Canonical Run Artifacts & Migration** below. 2026-07-23 — manifest identity authority + schema-versioned tagged checks: the frozen manifest owns unit/check identity (freeze-time seeding, quarantine, manifest-derived denominators), every v2 mutation path fails closed without a readable frozen manifest (`V2_MANIFEST_REQUIRED`), and `manifest_schema_version` lets a pre-existing v1 manifest resume forever without spurious staleness — see **Manifest Schema Versioning & Fail-Closed v2 Contract** below.
 
 ## Pipeline
 
@@ -102,6 +102,28 @@ unchanged v1 path.
   if qualitative review findings still fail after the rewrite-round budget, the orchestrator
   pauses for one of three choices in `review_exhaustion_result.json`: `retry_batch` (grant
   another rewrite batch), `proceed_at_risk` (waive and complete Stage 4), or `stop` (halt).
+
+### Manifest Schema Versioning & Fail-Closed v2 Contract
+
+- **`manifest_schema_version`:** absent = legacy v1 (every manifest frozen before this release);
+  a resume re-derives a v1 manifest forever through the frozen `buildManifestLegacy` builder, so
+  it never spuriously hash-mismatches once the current builder's shape moves on. New manifests
+  always freeze with `manifest_schema_version: 2` via the current `buildManifest`.
+- **Checks are a tagged union:** every check carries `check_kind: 'iteration'` (per declared
+  `(dimension, value)` member) or `'acceptance'` (one per expected-bearing step, generated for
+  every zero-iteration source scenario per browser unit, content-addressed, with explicit
+  optionally surface-scoped `acceptance_fixture_bindings`). Acceptance checks never enter
+  failure-expansion.
+- **Fail-closed v2 identity:** a run carrying a `coverage_contract_version: 2` marker or a
+  v2-shaped unit id without a readable, valid frozen manifest throws `V2_MANIFEST_REQUIRED`
+  before any mutation (execution dispatch, progress reconcile, reconcile-from-disk repair).
+  Serial and parallel dispatch share one `evaluateUnitEligibility`, so a pending-but-ineligible
+  unit persists **blocked** with the identical machine-readable reason either way.
+- **Blocked persistence:** a scheduling-blocked unit's `status_reason` is `{code, detail}`
+  (`code` ∈ `DEPENDENCY_UNMET` / `SETUP_BLOCKED` / `RETRY_EXHAUSTED`). Resuming reopens
+  (returns to pending) any blocked unit whose block condition no longer holds — except
+  `RETRY_EXHAUSTED`, which stays terminal. A materialized unit outside the frozen manifest's
+  own set is never dropped: it is persisted to `quarantined_scenarios.json` for inspection.
 
 ## Canonical Run Artifacts & Migration (ADR 0027)
 

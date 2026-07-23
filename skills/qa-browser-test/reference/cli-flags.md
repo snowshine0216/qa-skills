@@ -114,6 +114,45 @@ Each role holds independent named `urls` and `users` collections. Slot names are
 
 **Credentials:** Passwords travel via `QA_<ROLE>_<SLOT>_PASS` env vars only; `environment.json` stores only the `pass_env` reference — never the actual password.
 
+## Manifest Schema Versioning & Fail-Closed v2 Contract
+
+Applies only to coverage-contract v2 runs (a `qa_plan_final.md` declaring any `Iterates:` member;
+see SKILL.md's **Coverage Contract v2**).
+
+- **`manifest_schema_version`** classifies `coverage_execution_manifest.json`'s on-disk SHAPE —
+  distinct from the pre-existing `coverage_contract_version` (the check-id/tuple fingerprint
+  input). The field is **absent** on every manifest frozen before this release: absence resolves
+  to **v1 (legacy)**, never the current default, so a manifest cannot be retroactively relabeled
+  current just because a reader was upgraded after it was written. A resume re-derives a v1
+  manifest through `buildManifestLegacy` — a frozen-in-time re-export of the pre-this-release
+  builder — forever, so it never spuriously hash-mismatches once the current builder (`buildManifest`,
+  which stamps `manifest_schema_version: 2` on every NEW manifest) gains a schema-2+ shape change.
+- **Tagged checks (schema 2):** every check carries `check_kind: 'iteration'` (one per declared
+  `(dimension, value)` member, the pre-existing shape) or `'acceptance'` — one per expected-bearing
+  step, generated for every zero-iteration source scenario, per browser unit, with a
+  content-addressed `check_id` and explicit, optionally surface-scoped `acceptance_fixture_bindings`
+  (`objects_to_create`'s new field). Acceptance checks are excluded from failure-expansion — they
+  document coverage for a scenario with no `Iterates:` member, never gate a retry.
+- **Fail-closed v2 identity (`V2_MANIFEST_REQUIRED`):** any run carrying a
+  `coverage_contract_version: 2` marker (in `test_progress.md`/`test_progress/header.md`) or a
+  v2-shaped execution-unit id (`scenario-NN--surface--mode`) — in `task.json`'s scenarios or an
+  on-disk `scenarios/<id>/result.json` — without a readable, structurally valid frozen
+  `coverage_execution_manifest.json` throws typed `V2_MANIFEST_REQUIRED` **before any mutation**
+  (execution dispatch, progress reconcile, or the reconcile-from-disk repair path). Recovery:
+  regenerate the manifest by re-running the `test_plan` stage, or restore the frozen manifest file
+  for this run before resuming.
+- **Shared eligibility, machine-readable blocked persistence:** serial and parallel dispatch both
+  route through the same `evaluateUnitEligibility`, so a pending unit that is not yet eligible
+  persists as **blocked** with the identical structured `status_reason: { code, detail }`
+  regardless of lane count. `code` is one of `DEPENDENCY_UNMET`, `SETUP_BLOCKED`, or
+  `RETRY_EXHAUSTED`. **Reopen-on-resume:** a later resume re-evaluates every blocked unit whose
+  reason is `DEPENDENCY_UNMET`/`SETUP_BLOCKED` against current state and returns it to pending if
+  the block has cleared; `RETRY_EXHAUSTED` never reopens.
+- **Quarantine file:** a scenario id the frozen manifest does not own (an extra carried over from
+  a prior plan revision, or an on-disk result whose id the manifest never declared) is never
+  silently dropped — it is persisted to `quarantined_scenarios.json` at the run-dir root for a
+  human to inspect, keyed by id, most-recent evidence wins.
+
 ## Breaking Changes (v1 → v2)
 
 - `--env-url`, `QA_BROWSER_TEST_USER`, `QA_BROWSER_TEST_PASS`, `--credentials` **removed**

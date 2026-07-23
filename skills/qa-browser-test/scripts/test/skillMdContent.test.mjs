@@ -67,6 +67,41 @@ describe('SKILL.md canonical run artifacts (ADR 0027)', () => {
   })
 })
 
+// Task 9 (release gate): SKILL.md must document the manifest-identity-authority release
+// (A1-A3) — schema versioning with a genuine legacy freeze path, the fail-closed v2
+// contract, and machine-readable blocked persistence with reopen-on-resume — so a future
+// editor cannot silently delete this documentation without failing a test.
+describe('SKILL.md manifest schema versioning & fail-closed v2 contract (Task 9)', () => {
+  const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
+  it('documents manifest_schema_version semantics (missing = legacy v1)', () => {
+    expect(md).toMatch(/manifest_schema_version/)
+    expect(md).toMatch(/absent = legacy v1/)
+    expect(md).toMatch(/buildManifestLegacy/)
+  })
+
+  it('documents tagged checks (iteration vs acceptance)', () => {
+    expect(md).toMatch(/check_kind:\s*'iteration'/)
+    expect(md).toMatch(/'acceptance'/)
+  })
+
+  it('documents the fail-closed V2_MANIFEST_REQUIRED contract', () => {
+    expect(md).toMatch(/V2_MANIFEST_REQUIRED/)
+    expect(md).toMatch(/before any mutation/)
+  })
+
+  it('documents machine-readable blocked persistence + reopen-on-resume', () => {
+    expect(md).toMatch(/status_reason/)
+    expect(md).toMatch(/DEPENDENCY_UNMET/)
+    expect(md).toMatch(/SETUP_BLOCKED/)
+    expect(md).toMatch(/RETRY_EXHAUSTED/)
+  })
+
+  it('documents the quarantine file', () => {
+    expect(md).toMatch(/quarantined_scenarios\.json/)
+  })
+})
+
 // I2: the parallel lane must mark dispatch BEFORE/AT spawn, matching the serial contract.
 //
 // Why this is a correctness bug, not a style nit: `mark-scenario-dispatched` is what
