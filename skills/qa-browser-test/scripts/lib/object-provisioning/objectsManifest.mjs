@@ -73,6 +73,23 @@ export function updateObjectStatus(runDir, transform) {
 
 const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])
 
+// Pure: merge policy for a retry commit's components[] against the entry's PRIOR
+// components[] — checklist 2 / Task 6, binding requirement 2. A retry's creator prompt
+// (objectCreatorBuilder.mjs) scopes the subagent to ONLY the previously-failed
+// component(s) — "components already verified ready, DO NOT recreate" — so the retry's
+// own result MAY omit every already-ready component entirely. Incoming records (keyed by
+// `component_id`) REPLACE any prior record for the SAME id; a prior component_id absent
+// from the incoming set is carried forward VERBATIM (never dropped, never re-derived,
+// never re-ordered ahead of the incoming set). A prior entry with no components[] at all
+// (the first-ever commit for this object) is the identity case: incoming wins outright,
+// byte-identical to pre-Task-6 behavior.
+function mergeComponents(priorComponents, incomingComponents) {
+  if (!Array.isArray(priorComponents) || priorComponents.length === 0) return incomingComponents
+  const incomingIds = new Set(incomingComponents.map((c) => c?.component_id))
+  const carriedForward = priorComponents.filter((c) => !incomingIds.has(c?.component_id))
+  return [...carriedForward, ...incomingComponents]
+}
+
 // Pure: fields.components (when a non-empty array) is the ONLY authoritative signal for an
 // entry's status — checklist 2 / Task 4, binding requirement 1. A direct `fields.status` is
 // validated against the derivation but never wins on conflict: componentReadiness.mjs's own
@@ -82,11 +99,19 @@ const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed']
 // wrapper carries its verification record under `.verification` (the shape atomicUnitCommit.mjs
 // stores: `{component_id, status, verification}`) — `c.verification ?? c` tolerates a caller
 // (or a hand-built test fixture) passing bare verification records directly.
-function resolveEntryFields(fields) {
+//
+// `priorEntry` (checklist 2 / Task 6) is the manifest row BEFORE this update — when supplied,
+// its own `components[]` (if any) is merged with the incoming set via mergeComponents before
+// deriving status, so a retry that omits already-ready components never loses them.
+// `priorEntry` is optional (defaults to null) so every pre-Task-6 caller of this function
+// (there are none outside this module, but the contract is documented here once) stays
+// byte-identical when it is omitted.
+function resolveEntryFields(fields, priorEntry = null) {
   const components = fields?.components
   if (!Array.isArray(components) || components.length === 0) return fields
-  const status = deriveStatusFromComponents(components)
-  return { ...fields, status }
+  const merged = mergeComponents(priorEntry?.components, components)
+  const status = deriveStatusFromComponents(merged)
+  return { ...fields, components: merged, status }
 }
 
 // Pure: locate the object ids that belong to page `pageId` on a sub-object-v1 manifest —
@@ -127,7 +152,7 @@ function applyPageObjectUpdates(manifest, pageObjectIds, objectUpdates) {
     const update = byId.get(o.id)
     if (!update) return o
     const { id: _id, ...rest } = update
-    const resolved = resolveEntryFields(rest)
+    const resolved = resolveEntryFields(rest, o)
     if (resolved.status !== undefined && !isValidStatus(resolved.status)) {
       throw new Error(`updateEntryStatus: invalid status "${resolved.status}"`)
     }
@@ -137,12 +162,13 @@ function applyPageObjectUpdates(manifest, pageObjectIds, objectUpdates) {
 }
 
 export function updateEntryStatus(manifest, idOrName, fields) {
-  const resolvedFields = resolveEntryFields(fields)
-  if (resolvedFields.status !== undefined && !isValidStatus(resolvedFields.status)) {
-    throw new Error(`updateEntryStatus: invalid status "${resolvedFields.status}"`)
-  }
   if (isSubObjectV1(manifest)) {
-    if (manifest.objects.some((o) => o.id === idOrName)) {
+    const priorEntry = manifest.objects.find((o) => o.id === idOrName)
+    if (priorEntry) {
+      const resolvedFields = resolveEntryFields(fields, priorEntry)
+      if (resolvedFields.status !== undefined && !isValidStatus(resolvedFields.status)) {
+        throw new Error(`updateEntryStatus: invalid status "${resolvedFields.status}"`)
+      }
       const objects = manifest.objects.map((o) => (o.id === idOrName ? { ...o, ...resolvedFields } : o))
       return { ...manifest, objects }
     }
@@ -151,6 +177,12 @@ export function updateEntryStatus(manifest, idOrName, fields) {
       return applyPageObjectUpdates(manifest, pageObjectIds, fields.objects)
     }
     throw new Error(`updateEntryStatus: unknown object id "${idOrName}"`)
+  }
+  const priorEntry = [...(manifest.strategy_objects || []), ...(manifest.standalone_files || [])]
+    .find((e) => e.name === idOrName)
+  const resolvedFields = resolveEntryFields(fields, priorEntry)
+  if (resolvedFields.status !== undefined && !isValidStatus(resolvedFields.status)) {
+    throw new Error(`updateEntryStatus: invalid status "${resolvedFields.status}"`)
   }
   const replace = (arr) => arr.map((e) => e.name === idOrName ? { ...e, ...resolvedFields } : e)
   const strategy_objects = replace(manifest.strategy_objects || [])

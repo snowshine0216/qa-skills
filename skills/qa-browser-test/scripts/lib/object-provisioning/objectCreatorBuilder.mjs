@@ -4,6 +4,59 @@ import { screenshotBlock } from '../scenario-execution/unitPromptBlocks.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
+import { hasFailedComponent } from './componentReadiness.mjs'
+
+// Pure: shared retry-scope computation for an objects_to_create entry — checklist 2, Task 6
+// (fix A4). `obj.components` is only ever populated once a prior commit has run
+// (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
+// least one 'failed' entry, IS "this object is a retry candidate" — the same signal
+// runStage.mjs's legacy pending filter uses. Returns `null` for a fresh (non-retry) object;
+// otherwise `{ readyList, failedList }` — comma/semicolon-joined human-readable strings, never
+// used for control flow, only for prompt text. Shared by the single-object prompt
+// (buildObjectCreatorPrompt) and the matrix per-page prompt (buildPageBuilderPrompt) so "what a
+// retry looks like" is decided in exactly one place.
+function retryScopeLists(obj) {
+  if (!hasFailedComponent(obj)) return null
+  const components = obj.components
+  const readyIds = components.filter((c) => c?.status === 'ready').map((c) => c.component_id)
+  const failedComponents = components.filter((c) => c?.status === 'failed')
+  const errorsByComponent = new Map((obj.errors || []).map((e) => [e.component, e]))
+  const failedList = failedComponents.map((c) => {
+    const err = errorsByComponent.get(c.component_id)
+    const detail = err?.detail || err?.message || c.verification?.observed_value || 'no prior error detail recorded'
+    return `${c.component_id} (prior error: ${detail})`
+  }).join('; ')
+  const readyList = readyIds.length > 0 ? readyIds.join(', ') : '(none)'
+  return { readyList, failedList }
+}
+
+// Pure: the full retry-scope markdown section for the single-object prompt. '' when `obj`
+// is not a retry (no failed components) — every existing (non-retry) prompt is byte-identical
+// to before this fix.
+function componentRetryScopeSection(obj) {
+  const scope = retryScopeLists(obj)
+  if (!scope) return ''
+  return `
+## Retry Scope — Component-Scoped (this is a RETRY)
+
+This object was attempted before. Components already verified ready — DO NOT recreate: ${scope.readyList}.
+
+Re-create and re-verify ONLY: ${scope.failedList}.
+
+Leave every already-ready component's state untouched — your result MAY omit them entirely; the
+commit step preserves their prior verification VERBATIM. Report \`components[]\` only for the
+component(s) you actually re-verify this attempt.
+`
+}
+
+// Pure: the condensed one-line retry-scope note for one object inside a matrix per-page
+// prompt (buildPageBuilderPrompt) — page granularity is retained (the whole page still
+// redispatches), but each retryable object on the page names its own ready/failed scope.
+function componentRetryScopeLine(obj) {
+  const scope = retryScopeLists(obj)
+  if (!scope) return ''
+  return `RETRY — components already verified ready, DO NOT recreate: ${scope.readyList}. Re-create and re-verify ONLY: ${scope.failedList}.`
+}
 
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   const { strategyTestRunDir, headless = true } = opts
@@ -25,7 +78,7 @@ ${buildSessionBootstrapBlock({ headless })}
 **Name:** ${obj.name}
 **Type:** ${obj.object_type}
 **Target Location:** ${obj.target_location}
-
+${componentRetryScopeSection(obj)}
 ## Creation Steps
 
 ${obj.creation_steps}
@@ -147,6 +200,15 @@ On failure, use \`"status": "failed"\` with the same \`errors[]\` shape.
 export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
   const prompt = buildObjectCreatorPrompt(obj, runDir, opts)
   const containerDir = objectContainerDir(runDir, obj.name)
+  // Checklist 2 / Task 6 (fix A4): the dispatch generation this request represents — mirrors
+  // scenarioRunner.mjs's buildScenarioManifest, whose `generation` field the orchestrator reads
+  // back as `mark-scenario-dispatched --attempt <request.generation>` (see SKILL.md). Objects
+  // previously had no per-unit generation fan-out and always booked `object_start` attempt 1
+  // (eventsLogger.mjs's idempotency key then silently deduped every later dispatch onto that
+  // same attempt) — a component-scoped retry needs a REAL, strictly-increasing attempt number
+  // or the 3-attempt exhaustion budget (runStage.mjs's isRetryableComponentFailure) can never
+  // actually exhaust. Defaults to 1 (unchanged for a first/only dispatch).
+  const generation = opts.generation ?? 1
   return {
     openclaw: {
       agentName: 'qa-object-creator',
@@ -164,6 +226,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
       },
       requires_env: BROWSER_UNIT_REQUIRED_ENV,
     },
+    generation,
   }
 }
 
@@ -183,7 +246,12 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
     const parent = o.parent ? `parent=${o.parent}` : 'parent=(page root)'
     const bind = o.targets?.length ? ` targets=[${o.targets.join(', ')}]`
       : o.members?.length ? ` members=[${o.members.join(', ')}]` : ''
-    return `${i + 1}. ${o.id} — "${o.name}" (type=${o.type}${o.kind ? `, kind=${o.kind}` : ''}, ${parent}, status=${o.status})${bind}\n   notes: ${o.notes || ''}`
+    // Checklist 2 / Task 6 (fix A4): page granularity is retained (the whole page still
+    // redispatches when any object on it is not created:true), but a retryable object names
+    // its own component scope so the subagent doesn't blindly redo ready work on this page.
+    const retryLine = componentRetryScopeLine(o)
+    const retrySuffix = retryLine ? `\n   ${retryLine}` : ''
+    return `${i + 1}. ${o.id} — "${o.name}" (type=${o.type}${o.kind ? `, kind=${o.kind}` : ''}, ${parent}, status=${o.status})${bind}\n   notes: ${o.notes || ''}${retrySuffix}`
   }).join('\n')
 
   return `You are a test object creator working on ONE page of a single test-bench dashboard.

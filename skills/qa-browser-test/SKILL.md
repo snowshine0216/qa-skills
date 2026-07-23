@@ -391,7 +391,7 @@ recorded in `events.jsonl` and `task.user_plan_approval_iteration`.
 
 ## Stage 5 Protocol — Object Creation (Per-Object Subagents)
 
-Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item under
+Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated/retryable item under
 `requests[]`. The orchestrator dispatches each entry **sequentially**:
 
 1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M
@@ -401,10 +401,10 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
 3. For each entry in `requests[]`, check `entry.openclaw.agentName` to determine the commit pattern:
 
    **Strategy objects** (`agentName: "qa-object-creator"`) — three-step pattern:
-   - `mark-object-dispatched <runDir> <name> --subagent qa-object-creator --manifest-path <path>`
+   - `mark-object-dispatched <runDir> <name> --subagent qa-object-creator --manifest-path <path> --attempt <request.generation>`
    - Spawn the subagent.
-   - `write-object-meta <runDir> <name> --agent-name qa-object-creator --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false>`
-   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`.
+   - `write-object-meta <runDir> <name> --agent-name qa-object-creator --agent-runtime <copilot|claude|general-purpose> --fallback-used <true|false> --attempt <request.generation>`
+   The subagent writes its result to `objects/<name>/result.json`; findings sync is automatic inside `write-object-meta`. **Always pass `--attempt <request.generation>`** — a missing value silently defaults to 1 on every dispatch, which collapses a retry's `object_start` onto the SAME idempotency key as the first attempt (never re-recorded); component-scoped retry (below) needs a real, increasing attempt number.
 
    **Standalone files** (`agentName: "qa-standalone-file-creator"`) — two-step pattern:
    - `mark-object-dispatched <runDir> <name> --subagent qa-standalone-file-creator --manifest-path <path>`
@@ -416,8 +416,27 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated item
    the run degraded. For standalone files, verify the file exists at its `target_path`.
 5. Call `--resume` once every item is resolved.
 
-**Resume semantics:** items already resolved (status `created`, `partial`, or `failed`) are skipped on re-run. Killing the
-orchestrator mid-stage and resuming only re-runs pending/in-progress items.
+**Resume semantics:** a `created` item is always skipped. A `partial`/`failed` item is skipped
+only when it has no component-level evidence, or every named component is already `ready` — one
+whose `components[]` still names a `failed` component is **retryable** up to `MAX_SPAWN_ATTEMPTS`
+(3) `object_start` events and reappears in `requests[]` (component-scoped, below).
+
+### Stage 5 — Component-scoped retry (checklist 2, fix A4)
+
+An object whose entry already carries `components[]` with a `failed` one is a retry candidate.
+Its prompt names which components already verified `ready` (do not recreate) and which failed
+(re-create and re-verify ONLY these), with each failed component's prior error where recorded.
+The result MAY omit already-ready components entirely — `write-object-meta` MERGES the incoming
+`components[]` with the prior set by `component_id`: incoming replaces same-id, and a prior
+`ready` component absent from the incoming result carries forward **verbatim**. A fully
+`created` object is never re-dispatched. Exhausted retries leave the object `partial` with its
+failed component(s) documented — terminal for handoff, named via `partialObjectsComponentGaps`.
+The matrix per-page prompt scopes the same way per object, inline (page granularity retained).
+
+The matrix (sub-object-v1) per-page prompt applies the SAME per-object scoping inline — page
+granularity is retained (the whole page redispatches whenever any object on it lacks
+`created:true`), but a retryable object's own line in the prompt names its ready/failed
+component scope.
 
 ### Stage 5 — sub-object-v1 (matrix) per-page builds
 

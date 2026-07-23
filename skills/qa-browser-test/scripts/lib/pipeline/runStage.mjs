@@ -59,7 +59,7 @@ import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResul
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
-import { incompleteObjectsAtHandoff, readObjectsManifest, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
+import { incompleteObjectsAtHandoff, partialObjectsComponentGaps, readObjectsManifest, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
 import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
@@ -75,7 +75,7 @@ import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hash
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { evaluateUnitEligibility, selectEligibleUnits, findBlockingSetupCheck } from '../coverage-contract/eligibility.mjs'
 import { resolveRequirements, buildObjectEntryLookup } from '../coverage-contract/objectRequirements.mjs'
-import { deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
+import { deriveStatusFromComponents, hasFailedComponent } from '../object-provisioning/componentReadiness.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
@@ -233,14 +233,30 @@ async function materializeReviewResultSnapshot(runDir) {
 // NOT flagged. Works for both legacy and sub-object-v1 (matrix) manifests.
 function warnIncompleteObjectsAtHandoff(objectsManifest) {
   const incomplete = incompleteObjectsAtHandoff(objectsManifest)
-  if (incomplete.length === 0) return
-  const summary = incomplete
-    .map((o) => `"${o.name ?? o.id}" (status: ${o.status ?? 'unknown'})`)
-    .join(', ')
-  console.warn(
-    `[object_creation:handoff] ${incomplete.length} object(s) left in non-terminal status at Stage-5 handoff: ${summary}. ` +
-    `These were not reached by the executor — verify they were built or mark them failed.`
-  )
+  if (incomplete.length > 0) {
+    const summary = incomplete
+      .map((o) => `"${o.name ?? o.id}" (status: ${o.status ?? 'unknown'})`)
+      .join(', ')
+    console.warn(
+      `[object_creation:handoff] ${incomplete.length} object(s) left in non-terminal status at Stage-5 handoff: ${summary}. ` +
+      `These were not reached by the executor — verify they were built or mark them failed.`
+    )
+  }
+
+  // Checklist 2 / Task 6 (fix A4): 'partial' is terminal (never flagged above), but that
+  // hides WHICH component(s) kept the object out of 'created' — surface those explicitly
+  // (partialObjectsComponentGaps, left unwired by C2.4) so a handoff reader never has to
+  // open every partial object's components[] by hand to find the retryable gap.
+  const gaps = partialObjectsComponentGaps(objectsManifest)
+  if (gaps.length > 0) {
+    const summary = gaps
+      .map((g) => `"${g.id}" (failed component(s): ${g.failed_component_ids.join(', ')})`)
+      .join(', ')
+    console.warn(
+      `[object_creation:handoff] ${gaps.length} partial object(s) have unverified/failed component(s) at Stage-5 handoff: ${summary}. ` +
+      `Re-run Stage 5 to retry the failed component(s) (up to ${MAX_SPAWN_ATTEMPTS} attempts), or accept the partial result.`
+    )
+  }
 }
 
 // True when caller asked us to retry stages that were previously skipped.
@@ -1726,11 +1742,37 @@ export async function runObjectCreation(state, opts) {
     }
   }
 
+  // Per-object attempt count, from events.jsonl `object_start` events (one per real
+  // dispatch — markUnitDispatched/runStageMarkDispatched.mjs) — mirrors the execution
+  // stage's scenario-side attemptCount (buildEligibilityInputs, above). Checklist 2 / Task 6
+  // (fix A4): a component-scoped retry needs this to gate its own 3-attempt budget, and
+  // objectGenerationFor threads a REAL, strictly-increasing generation into each dispatch so
+  // the retry's own object_start never collides with a prior attempt's idempotency key
+  // (eventsLogger.mjs) — see buildObjectCreatorRequest's `generation` field.
+  const objectEvents = await readEvents(opts.runDir)
+  const objectAttemptCount = (name) => objectEvents.filter(
+    (e) => e.kind === 'object_start' && e.stage === 'object_creation' && e.object_name === name,
+  ).length
+  const objectGenerationFor = (name) => objectAttemptCount(name) + 1
+
   // Per-unit rework: status enum is the source of truth. Treat the legacy
   // boolean `created: true` as equivalent to status='created' for backward compat
   // with fixtures and runs that pre-date the manifest status migration.
   const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed'])
-  const isPending = (e) => !TERMINAL_STATUSES.has(e.status) && e.created !== true
+  // Checklist 2 / Task 6 (fix A4): a partial/failed entry whose authoritative components[]
+  // carries at least one validated 'failed' component is RETRYABLE — up to the same
+  // MAX_SPAWN_ATTEMPTS object_start budget scenarios already use — instead of permanently
+  // terminal (today's blanket `failed`/`partial` ∈ TERMINAL_STATUSES treatment). A
+  // component-less partial/failed entry (no components[] at all — the pre-component-aware
+  // shape, or a legacy/adapter entry) stays terminal: the regression pin for every run that
+  // predates component-scoped retry. A fully-`created` entry never satisfies
+  // hasFailedComponent by construction (deriveStatusFromComponents only derives 'created'
+  // when every component is 'ready'), so it is never re-dispatched either.
+  const isRetryableComponentFailure = (e) =>
+    (e.status === 'partial' || e.status === 'failed')
+    && hasFailedComponent(e)
+    && objectAttemptCount(e.name) < MAX_SPAWN_ATTEMPTS
+  const isPending = (e) => (!TERMINAL_STATUSES.has(e.status) && e.created !== true) || isRetryableComponentFailure(e)
   const standaloneFiles = (objectsToCreate.standalone_files || []).filter(isPending)
   const strategyObjects = (objectsToCreate.strategy_objects || []).filter(isPending)
 
@@ -1783,7 +1825,9 @@ export async function runObjectCreation(state, opts) {
   )
   const objectHeadless = task.flags?.headless ?? true
   const objectRequests = strategyObjects.map(
-    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, { strategyTestRunDir, headless: objectHeadless })
+    (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, {
+      strategyTestRunDir, headless: objectHeadless, generation: objectGenerationFor(o.name),
+    })
   )
 
   const orchestratorPreamble = buildPreamble({ runDir: strategyTestRunDir })

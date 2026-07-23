@@ -14,6 +14,7 @@ import {
   deriveObjectStatus,
   componentReady,
   classifyAdvisoryClaims,
+  hasFailedComponent,
 } from '../../lib/object-provisioning/componentReadiness.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -311,6 +312,47 @@ describe('componentReady — strictly over authoritative component records', () 
       components: [],
     }
     expect(componentReady(entry, 'grid')).toBe(false)
+  })
+})
+
+// Checklist 2 / Task 6 (fix A4) — hasFailedComponent is the single "is this object a retry
+// candidate" predicate, shared by runStage.mjs's legacy pending filter and
+// objectCreatorBuilder.mjs's retry-scoped prompt builders.
+describe('hasFailedComponent — retry-candidate predicate (checklist 2, Task 6)', () => {
+  it('true for a bare validated failed verification record', () => {
+    const entry = { components: [validRecord({ component_id: 'grid', status: 'failed', observed_value: undefined })] }
+    expect(hasFailedComponent(entry)).toBe(true)
+  })
+
+  it('true for a WRAPPED component ({component_id, status, verification}) whose verification is a validated failed record — the commit-time manifest shape (atomicUnitCommit.mjs)', () => {
+    const entry = {
+      components: [{
+        component_id: 'grid',
+        status: 'failed',
+        verification: validRecord({ component_id: 'grid', status: 'failed', observed_value: undefined }),
+      }],
+    }
+    expect(hasFailedComponent(entry)).toBe(true)
+  })
+
+  it('false when every component is ready', () => {
+    const entry = { components: [validRecord({ component_id: 'panel' })] }
+    expect(hasFailedComponent(entry)).toBe(false)
+  })
+
+  it('false for an unvalidated (structurally invalid) failed-status record — malformed evidence never counts', () => {
+    const entry = { components: [{ component_id: 'grid', status: 'failed' }] } // missing required fields
+    expect(hasFailedComponent(entry)).toBe(false)
+  })
+
+  it('false when components is absent or empty', () => {
+    expect(hasFailedComponent({})).toBe(false)
+    expect(hasFailedComponent({ components: [] })).toBe(false)
+  })
+
+  it('false for a nullish entry', () => {
+    expect(hasFailedComponent(null)).toBe(false)
+    expect(hasFailedComponent(undefined)).toBe(false)
   })
 })
 

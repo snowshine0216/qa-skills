@@ -260,6 +260,87 @@ describe('updateEntryStatus — Task 4: sub-object-v1 page-id commits (the page-
   })
 })
 
+// Checklist 2 / Task 6 (fix A4): a retry commit's components[] MERGES with the entry's
+// PRIOR components[] rather than replacing it outright — the retry prompt
+// (objectCreatorBuilder.mjs) scopes the subagent to ONLY the previously-failed
+// component(s), so its result may omit every already-ready component entirely.
+describe("updateEntryStatus — Task 6: retry commit merges components[] with the entry's prior set", () => {
+  it('a retry reporting ONLY the previously-failed component preserves the previously-ready one verbatim', () => {
+    const manifest = {
+      strategy_objects: [{
+        name: 'A', status: 'partial',
+        components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', {
+      components: [componentEntry('grid', 'ready', { verified_at: '2026-05-04T00:05:00Z' })],
+    })
+    const components = next.strategy_objects[0].components
+    expect(components).toHaveLength(2)
+    const panel = components.find((c) => c.component_id === 'panel')
+    const grid = components.find((c) => c.component_id === 'grid')
+    expect(panel).toEqual(componentEntry('panel', 'ready')) // untouched, byte-identical
+    expect(grid.status).toBe('ready')
+    expect(grid.verification.verified_at).toBe('2026-05-04T00:05:00Z')
+    expect(next.strategy_objects[0].status).toBe('created') // all components now ready
+  })
+
+  it('an incoming component REPLACES the prior record for the same component_id (never duplicated)', () => {
+    const manifest = {
+      strategy_objects: [{
+        name: 'A', status: 'failed',
+        components: [componentEntry('grid', 'failed', { observed_value: 'stale' })],
+      }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', {
+      components: [componentEntry('grid', 'failed', { observed_value: 'fresh' })],
+    })
+    expect(next.strategy_objects[0].components).toHaveLength(1)
+    expect(next.strategy_objects[0].components[0].verification.observed_value).toBe('fresh')
+  })
+
+  it('a first-ever commit (no prior components) is unaffected by the merge (identity case, regression pin)', () => {
+    const manifest = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
+    const next = updateEntryStatus(manifest, 'A', { components: [componentEntry('panel', 'ready')] })
+    expect(next.strategy_objects[0].components).toEqual([componentEntry('panel', 'ready')])
+  })
+
+  it('merges on a matrix (sub-object-v1) by-id entry too', () => {
+    const manifest = {
+      schema_version: 'sub-object-v1',
+      objects: [{
+        id: 'S1_1', status: 'partial',
+        components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      }],
+    }
+    const next = updateEntryStatus(manifest, 'S1_1', { components: [componentEntry('grid', 'ready')] })
+    expect(next.objects[0].components).toHaveLength(2)
+    expect(next.objects[0].status).toBe('created')
+  })
+
+  it('merges across two successive matrix PAGE-level commits (fields.objects) too', () => {
+    const firstAttempt = updateEntryStatus(MATRIX_CONTENT, '1.2', {
+      status: 'partial',
+      objects: [
+        { id: 'PS1_2', status: 'partial', components: [componentEntry('panel-stack', 'ready'), componentEntry('grid-bind', 'failed')] },
+      ],
+    })
+    const retried = updateEntryStatus(firstAttempt, '1.2', {
+      status: 'created',
+      objects: [
+        { id: 'PS1_2', status: 'created', components: [componentEntry('grid-bind', 'ready')] },
+      ],
+    })
+    const ps12 = retried.objects.find((o) => o.id === 'PS1_2')
+    expect(ps12.components).toHaveLength(2)
+    expect(ps12.components.find((c) => c.component_id === 'panel-stack')).toEqual(componentEntry('panel-stack', 'ready'))
+    expect(ps12.components.find((c) => c.component_id === 'grid-bind').status).toBe('ready')
+    expect(ps12.status).toBe('created')
+  })
+})
+
 describe('partialObjectsComponentGaps', () => {
   it('lists failed component ids for a partial legacy entry', () => {
     const manifest = {

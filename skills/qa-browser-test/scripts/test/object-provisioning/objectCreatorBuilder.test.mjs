@@ -140,6 +140,69 @@ describe('buildObjectCreatorPrompt — component verification contract (checklis
   })
 })
 
+// Checklist 2 / Task 6 (fix A4) — component-scoped retry: an object whose persisted
+// components[] already carries a 'failed' entry gets a prompt scoped to ONLY that
+// component; a fresh (non-retry) object never gets this section.
+function componentEntry(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+describe('buildObjectCreatorPrompt / buildObjectCreatorRequest — component-scoped retry (checklist 2, Task 6)', () => {
+  const retryObj = {
+    ...obj,
+    status: 'partial',
+    components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+    errors: [{ component: 'grid', code: 'OTHER', detail: 'row count mismatch', message: 'observed 86 rows' }],
+  }
+
+  it('adds a Retry Scope section naming ready (skip) vs failed (redo) components', () => {
+    const prompt = buildObjectCreatorPrompt(retryObj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).toMatch(/## Retry Scope/)
+    expect(prompt).toMatch(/DO NOT recreate:[^\n]*panel/)
+    expect(prompt).toMatch(/Re-create and re-verify ONLY:[^\n]*grid/)
+    expect(prompt).toMatch(/row count mismatch/)
+    // the ready component is named only for exclusion, never inside the redo list
+    expect(prompt).not.toMatch(/Re-create and re-verify ONLY:[^\n]*panel/)
+  })
+
+  it('a fresh (non-retry) object never gets the Retry Scope section (regression pin)', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).not.toMatch(/Retry Scope/)
+  })
+
+  it('an all-ready ("created") object never gets the Retry Scope section either', () => {
+    const createdObj = {
+      ...obj,
+      status: 'created',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'ready')],
+    }
+    const prompt = buildObjectCreatorPrompt(createdObj, '/runs/R', { strategyTestRunDir: '/st' })
+    expect(prompt).not.toMatch(/Retry Scope/)
+  })
+
+  it('buildObjectCreatorRequest embeds generation: 1 by default', () => {
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
+    expect(req.generation).toBe(1)
+  })
+
+  it('buildObjectCreatorRequest threads a caller-supplied generation through', () => {
+    const req = buildObjectCreatorRequest(retryObj, '/runs/R', 0, { strategyTestRunDir: '/st', generation: 2 })
+    expect(req.generation).toBe(2)
+  })
+})
+
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join as pjoin } from 'node:path'
@@ -196,5 +259,43 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
     expect(req.openclaw.args.task).toMatch(/verified_at.*calendar-valid ISO-8601/i)
+  })
+})
+
+// Checklist 2 / Task 6 (fix A4) — matrix (sub-object-v1) per-page prompt: page granularity is
+// retained (the whole page still redispatches when any object on it lacks created:true), but a
+// retryable object on the page names its own ready/failed component scope so the subagent
+// doesn't blindly redo already-verified work for the rest of the page.
+describe('buildPageBuilderPrompt — component-scoped retry, page granularity retained (checklist 2, Task 6)', () => {
+  const model = { dashboard: { id: 'DB1', name: 'QA-BCED4819-TestBench', target_location: '/Shared/X/' } }
+  const retryObject = {
+    id: 'S1_2', name: 'C1.2 Element/Value Filter', type: 'selector', kind: 'Element / Value Filter',
+    parent: 'PS1_2', status: 'partial', notes: 'source/target bind',
+    components: [componentEntry('bind', 'ready'), componentEntry('source-bind', 'failed')],
+    errors: [{ component: 'source-bind', code: 'OTHER', detail: 'source not bound', message: 'drag failed' }],
+  }
+  const freshObject = {
+    id: 'V1_2', name: 'C1.2 Grid', type: 'viz', kind: 'Grid', parent: 'PS1_2', status: 'planned', notes: 'target grid',
+  }
+  const pageUnit = {
+    pageId: '1.2', label: 'Page 1.2', chapter: 1, placement: 'This Panel', layout: 'auto',
+    operations: ['Duplicate'], objects: [freshObject, retryObject],
+  }
+
+  it("names the retryable object's own component scope inline, leaving a fresh object's line untouched", () => {
+    const req = buildPageBuilderRequest(pageUnit, model, '/run', 0, { strategyTestRunDir: '/st' })
+    const task = req.openclaw.args.task
+    expect(task).toMatch(/RETRY.*DO NOT recreate:[^\n]*bind/)
+    expect(task).toMatch(/Re-create and re-verify ONLY:[^\n]*source-bind/)
+    expect(task).toMatch(/source not bound/)
+    const freshLine = task.split('\n').find((l) => l.includes('V1_2 —'))
+    expect(freshLine).toBeDefined()
+    expect(freshLine).not.toMatch(/RETRY/)
+  })
+
+  it('a page with no retryable objects gets no RETRY markers at all (regression pin)', () => {
+    const cleanPageUnit = { ...pageUnit, objects: [freshObject] }
+    const req = buildPageBuilderRequest(cleanPageUnit, model, '/run', 0, { strategyTestRunDir: '/st' })
+    expect(req.openclaw.args.task).not.toMatch(/RETRY/)
   })
 })

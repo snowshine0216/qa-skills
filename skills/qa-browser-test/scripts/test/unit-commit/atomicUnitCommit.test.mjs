@@ -973,6 +973,59 @@ describe('commitUnit — component-aware object result (checklist 2, Task 2)', (
   })
 })
 
+// ── Checklist 2 / Task 6 (fix A4) — a retry commit's components[] MERGES with the
+// canonical entry's PRIOR components[] instead of replacing it outright. The retry prompt
+// (objectCreatorBuilder.mjs) scopes the creator subagent to ONLY the previously-failed
+// component(s) — "components already verified ready, DO NOT recreate" — so a retry's own
+// result.json may legitimately omit every already-ready component entirely.
+describe('commitUnit — retry commit merges components[] with the prior entry (checklist 2, Task 6)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('a retry result that omits the previously-ready component preserves it verbatim on the manifest entry', async () => {
+    await seedObject(runDir, 'QA-Retry', 'partial')
+    // First attempt: panel verifies ready, grid verifies failed.
+    writeFileSync(join(runDir, 'objects/QA-Retry/result.json'), JSON.stringify({
+      object_name: 'QA-Retry',
+      components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+      started_at: '2026-05-04T00:00:00Z',
+      completed_at: '2026-05-04T00:01:00Z',
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Retry', attempt: 1 })
+    const afterFirst = await repoReadObjectsManifest(runDir)
+    const entryAfterFirst = afterFirst.strategy_objects.find(o => o.name === 'QA-Retry')
+    expect(entryAfterFirst.status).toBe('partial')
+    expect(entryAfterFirst.components).toHaveLength(2)
+
+    // Retry: creator was scoped to ONLY the failed 'grid' component — its result omits
+    // 'panel' entirely and reports 'grid' now ready.
+    writeFileSync(join(runDir, 'objects/QA-Retry/result.json'), JSON.stringify({
+      object_name: 'QA-Retry',
+      components: [componentEntry('grid', 'ready', {
+        verified_at: '2026-05-04T00:05:00Z',
+        evidence_ref: 'objects/QA-Retry/screenshots/002-grid.png',
+      })],
+      started_at: '2026-05-04T00:04:00Z',
+      completed_at: '2026-05-04T00:05:00Z',
+    }))
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Retry', attempt: 2 })
+
+    const afterRetry = await repoReadObjectsManifest(runDir)
+    const entry = afterRetry.strategy_objects.find(o => o.name === 'QA-Retry')
+    expect(entry.components).toHaveLength(2)
+    const panel = entry.components.find(c => c.component_id === 'panel')
+    const grid = entry.components.find(c => c.component_id === 'grid')
+    // panel's verification is untouched — verbatim from the FIRST attempt.
+    expect(panel).toEqual(componentEntry('panel', 'ready'))
+    // grid's verification reflects the retry's fresh re-verification.
+    expect(grid.status).toBe('ready')
+    expect(grid.verification.verified_at).toBe('2026-05-04T00:05:00Z')
+    // all components now ready → object-level status derives to 'created'.
+    expect(entry.status).toBe('created')
+  })
+})
+
 // ── Review follow-up (fix A4 review, finding 3) — matrix (sub-object-v1 page) results are
 // shaped `{ page_id, status, objects: [{ id, status, components?, errors }], ... }`.
 // checkComponentAwareResult previously only ever inspected TOP-LEVEL `result.components`, so a

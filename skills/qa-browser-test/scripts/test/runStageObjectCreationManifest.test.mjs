@@ -314,3 +314,161 @@ describe('Stage 5 — matrix handoff completeness guard', () => {
     expect(warnSpy).not.toHaveBeenCalled()
   })
 })
+
+// Checklist 2 / Task 6 (fix A4) — component-scoped retry: a partial/failed object whose
+// authoritative components[] carries a 'failed' component is retryable up to
+// MAX_SPAWN_ATTEMPTS (3) object_start events; its retry prompt scopes to ONLY the failed
+// component(s). A component-less partial/failed entry stays terminal (regression pin).
+function componentEntry(id, status, overrides = {}) {
+  return {
+    component_id: id,
+    status,
+    verification: {
+      component_id: id,
+      verified_field: 'title',
+      observed_value: 'Foo',
+      verified_at: '2026-05-04T00:00:30Z',
+      status,
+      evidence_ref: `objects/X/screenshots/001-${id}.png`,
+      ...overrides,
+    },
+  }
+}
+
+function writeObjectStartEvents(runDir, objectName, count) {
+  const lines = []
+  for (let attempt = 1; attempt <= count; attempt++) {
+    lines.push(JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', attempt, id: objectName, object_name: objectName,
+      timestamp: `2026-05-04T00:0${attempt}:00Z`,
+    }))
+  }
+  writeFileSync(join(runDir, 'events.jsonl'), lines.join('\n') + '\n')
+}
+
+describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-retry-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('a partial object with a failed component is selected for retry, with a component-scoped prompt', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        {
+          name: 'Obj-Retry', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'],
+          status: 'partial', env_info: { role: 'library' },
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+          errors: [{ component: 'grid', code: 'OTHER', detail: 'grid row count mismatch', message: 'observed 86 rows' }],
+        },
+      ],
+    }))
+    writeObjectStartEvents(runDir, 'Obj-Retry', 1)
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    expect(manifestPath).toContain('spawn_manifest_objects.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Retry')
+    expect(entry).toBeDefined()
+    const task = entry.openclaw.args.task
+    expect(task).toMatch(/Retry Scope/)
+    expect(task).toMatch(/DO NOT recreate:.*panel/)
+    expect(task).toMatch(/Re-create and re-verify ONLY:.*grid/)
+    expect(task).toMatch(/grid row count mismatch/)
+    // ready component is named for exclusion but never told to recreate 'grid' in the DO-NOT list
+    expect(task).not.toMatch(/DO NOT recreate:[^\n]*grid/)
+  })
+
+  it('a component-less partial object is NOT selected for retry (regression pin)', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-Partial-Legacy', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'partial', env_info: {} },
+        { name: 'Obj-Pending', object_type: 'dashboard', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: {} },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const labels = (manifest.requests || []).map(r => r.openclaw.args.label)
+    expect(labels).toContain('create-object-1-Obj-Pending')
+    expect(labels.join('|')).not.toContain('Obj-Partial-Legacy')
+  })
+
+  it('a "created" object is never re-dispatched even if it once carried a failed component (data anomaly guard)', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        {
+          name: 'Obj-Done', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'],
+          status: 'created', env_info: {},
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'ready')],
+        },
+        { name: 'Obj-Pending', object_type: 'dashboard', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: {} },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const labels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    expect(labels).not.toContain('Obj-Done')
+  })
+
+  it('exhausts after 3 object_start attempts — stays terminal, not re-dispatched, and the handoff warning names the failed component', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        {
+          name: 'Obj-Exhausted', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'],
+          status: 'partial', env_info: {},
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+        },
+      ],
+    }))
+    writeObjectStartEvents(runDir, 'Obj-Exhausted', 3)
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    const gapWarning = warnSpy.mock.calls.map(c => c[0]).find(msg => /unverified\/failed component/.test(msg))
+    expect(gapWarning).toBeDefined()
+    expect(gapWarning).toMatch(/Obj-Exhausted/)
+    expect(gapWarning).toMatch(/grid/)
+  })
+
+  it('attempt numbering: a retry dispatch carries generation = prior object_start count + 1', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        {
+          name: 'Obj-Gen', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'],
+          status: 'partial', env_info: {},
+          components: [componentEntry('panel', 'ready'), componentEntry('grid', 'failed')],
+        },
+      ],
+    }))
+    writeObjectStartEvents(runDir, 'Obj-Gen', 2)
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Gen')
+    expect(entry.generation).toBe(3)
+  })
+
+  it('a fresh (first-dispatch) object with no prior object_start events gets generation 1', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-Fresh', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: {} },
+      ],
+    }))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Fresh')
+    expect(entry.generation).toBe(1)
+  })
+})
