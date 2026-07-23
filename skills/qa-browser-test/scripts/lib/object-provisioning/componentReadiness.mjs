@@ -8,12 +8,9 @@
 const VALID_STATUSES = ['ready', 'failed', 'unverified']
 const READY = 'ready'
 
-// Loose but strict-enough ISO-8601 timestamp check: calendar date, time with
-// seconds, optional fraction, either 'Z' or a numeric UTC offset. Calendar
-// validity is checked against the regex capture groups' integer ranges directly —
-// NOT via a Date round-trip, which is a tautology for ±hh:mm-offset inputs (both
-// sides normalize identically, so e.g. '2026-02-30+08:00' would always be
-// wrongly accepted regardless of the comparison logic used).
+// ISO-8601 check: calendar validity via the regex captures' integer ranges directly —
+// NEVER via a Date round-trip, which is a tautology for ±hh:mm-offset inputs (both
+// sides normalize identically, e.g. '2026-02-30+08:00' would always be accepted).
 const ISO_8601_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/
 
@@ -129,13 +126,7 @@ export function deriveObjectStatus(components) {
   return { status: 'failed' }
 }
 
-/**
- * Pure: extract component-wrapper status from an entry's components[] array.
- * Maps each component to its underlying verification record (with fallback for
- * bare records), then derives the object-level status. Returns the status string
- * directly (not the full result object with reason field). Handles the common
- * pattern: `deriveObjectStatus(components.map((c) => c?.verification ?? c)).status`.
- */
+// Pure: shared derivation over component wrappers ({verification} or bare) → status string.
 export function deriveStatusFromComponents(components) {
   return deriveObjectStatus(components.map((c) => c?.verification ?? c)).status
 }
@@ -156,9 +147,7 @@ function claim(field, value) {
   return { field, value, reason: ADVISORY_REASON }
 }
 
-// Cached fields real manifests carry with no live-evidence backing: location/identity
-// references, numeric grid/table-scale claims ("86 rows" vs. 10000-live-rows), and
-// fields asserting a FILE PATH exists (never that its content was read back live).
+// Cached fields with no live-evidence backing: identity refs, scale claims, file paths.
 const CACHED_REFERENCE_FIELDS = ['location', 'object_id', 'grid_col_ids']
 const CACHED_COUNT_FIELDS = ['row_count', 'rows']
 const TOP_LEVEL_FILE_FIELDS = ['result_path']
