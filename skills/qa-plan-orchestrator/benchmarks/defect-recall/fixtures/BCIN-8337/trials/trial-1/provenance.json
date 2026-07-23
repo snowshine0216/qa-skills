@@ -8,7 +8,7 @@
     "sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89"
   },
   "sanitizer": "skills/qa-plan-orchestrator/benchmarks/defect-recall/sanitizeFixture.mjs",
-  "sanitized_sha256": "3c75d534edafec9da8ba75960b3b155bdd0b07c2a69097cf496b2856d6696f89",
-  "redactions_applied": 0,
+  "sanitized_sha256": "e038ae027293ffdd30e20be7aebb3b777cfc5ab9dd8352264076ceb740aab6fc",
+  "redactions_applied": 3,
   "secret_findings": 0
 }

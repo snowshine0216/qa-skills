@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Feature ID | BCIN-8171 |
-| Design Document | [https://microstrategy.atlassian.net/wiki/spaces/~kawang/pages/6479872057/BCIN-8171+Add+Ability+to+display+the+objects+information+in+Library+Report+object+browser](https://microstrategy.atlassian.net/wiki/spaces/~kawang/pages/6479872057/BCIN-8171+Add+Ability+to+display+the+objects+information+in+Library+Report+object+browser) |
-| UX / Figma | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=234-6124&t=8tcFym3F9SKy0Drb-0 |
+| Design Document | [<ATLASSIAN_URL_1>](<ATLASSIAN_URL_1>) |
+| UX / Figma | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=234-6124&t=<TOKEN_1> |
 | Plan Generated | 2026-07-14T11:20:32.984Z |
 | Source Draft | drafts/qa_plan_phase6_r1.md |
 | Field | Value |

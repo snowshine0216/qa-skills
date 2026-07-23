@@ -2,11 +2,15 @@
 // (plan File Map; Task 1). Composes, in order:
 //   1. lib/redaction.mjs redactEvidence/redactEvidenceObject (shared persisted-evidence
 //      redaction: credentials-in-URLs, bearer/auth headers, labs hosts, internal IPs);
-//   2. NEW typed stable placeholders — credential / token / host / private-URL / GUID /
-//      object-ID values become `<HOST_1>`, `<GUID_3>`, ... numbered by first appearance
-//      and stable per input value (a caller-supplied redactionMap carries assignments
-//      across the files of one fixture so the same value always gets the same
-//      placeholder — that map holds RAW values and must never be committed);
+//   2. NEW typed stable placeholders — credential / token / host / private-URL /
+//      atlassian-URL / GUID / object-ID values become `<HOST_1>`, `<GUID_3>`, ...
+//      numbered by first appearance and stable per input value (a caller-supplied
+//      redactionMap carries assignments across the files of one fixture so the same
+//      value always gets the same placeholder — that map holds RAW values and must
+//      never be committed). Figma share-token query params (`?t=...`/`&t=...`) are
+//      redacted as a TOKEN in place, leaving the figma.com file path/node-id intact;
+//      `*.atlassian.net` wiki/Jira URLs are redacted whole as ATLASSIAN_URL since the
+//      space/page path itself is the org-private part;
 //   3. a secret-scan gate (lib/strategy-test/findingPromotion.mjs containsSecret plus
 //      residual host/IP/credential patterns) over the sanitized text — any finding
 //      means the output must NOT be committed;
@@ -19,11 +23,18 @@ import { containsSecret } from '../../../../lib/strategy-test/findingPromotion.m
 const TYPED_PATTERNS = [
   ['TOKEN', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g],
   ['TOKEN', /\bgh[pous]_[A-Za-z0-9]{10,}\b/g],
+  // Figma share-token query param (?t=... or &t=...): redact only the token value so
+  // the figma.com file path / node-id query stay intact for readability.
+  ['TOKEN', /(?<=\bfigma\.com\/[^\s"')\]]*[?&]t=)[A-Za-z0-9_-]+/g],
   ['CREDENTIAL', /(?<=\b(?:pass(?:word|wd)?|pwd|secret)\s*[:=]\s*)[^\s"']+/gi],
   // Stage 1 (redactEvidence) rewrites bare internal IPs to [REDACTED_IP] before this
   // stage runs, so an IP-hosted private URL arrives as http://[REDACTED_IP]:port/...
   ['PRIVATE_URL', /\bhttps?:\/\/(?:(?:\d{1,3}\.){3}\d{1,3}|\[REDACTED_IP\])(?::\d+)?(?:\/[^\s"')\]]*)?/g],
   ['PRIVATE_URL', /\bhttps?:\/\/[\w.-]*(?:labs\.microstrategy\.com|\.internal)(?::\d+)?(?:\/[^\s"')\]]*)?/gi],
+  // Confluence personal-space wiki URLs and Jira browse URLs on any *.atlassian.net
+  // tenant: whole-URL placeholder (unlike the Figma token above, the space/page path
+  // itself is the identifying, org-private part here, not just one query value).
+  ['ATLASSIAN_URL', /\bhttps?:\/\/[\w-]+\.atlassian\.net(?:\/[^\s"')\]]*)?/gi],
   ['HOST', /\btec-[a-z]-\d{5,}(?:\.[\w.-]+)?\b/gi],
   ['HOST', /\b[\w-]+\.labs\.microstrategy\.com\b/gi],
   ['HOST', /\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}(?::\d+)?\b/g],

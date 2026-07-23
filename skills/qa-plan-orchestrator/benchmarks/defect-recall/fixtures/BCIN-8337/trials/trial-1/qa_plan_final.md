@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Feature ID | BCIN-8337 |
-| Jira | https://strategyagile.atlassian.net/browse/BCIN-8337 |
+| Jira | <ATLASSIAN_URL_1> |
 | Target Release | 26.08 |
 | Feature Summary | Enhance the advanced sorting capability in report and modern grid. |
-| Design Document | [https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design](https://microstrategy.atlassian.net/wiki/spaces/~6102bba3ec92ab007082a489/pages/6441893983/Advanced+Sort+Editor+Column-Axis+Metric+Sort+Design) |
-| UX / Figma | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553&t=YF5nKJMRHdacM77e-1 |
+| Design Document | [<ATLASSIAN_URL_2>](<ATLASSIAN_URL_2>) |
+| UX / Figma | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=150-1553&t=<TOKEN_1> |
 | Plan Generated | 2026-07-15T06:13:57.482Z |
 | Source Draft | drafts/qa_plan_phase6_r1.md |
 | Field | Value |
