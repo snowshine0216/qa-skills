@@ -10,6 +10,7 @@ import { buildCheckId } from './checkId.mjs'
 import { selectMasterMode } from './masterMode.mjs'
 import { buildSecondaryGroups } from './fixtureGroups.mjs'
 import { buildTypedDependencies } from './typedDependencies.mjs'
+import { buildAcceptanceChecks } from './acceptanceChecks.mjs'
 
 // Unambiguous joiner: dimension VALUES can legitimately contain spaces (e.g. a
 // metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
@@ -189,6 +190,13 @@ function buildManifestBody({ parsedPlan, objectsToCreate, envBuildIdentity = nul
   }
 }
 
+// Pure: schema-2-only expected_counts — buildExpectedCounts's shared fields plus
+// `acceptance_checks` (schema-2 only; buildManifestLegacy never sees this) and a
+// `checks` total that includes both check kinds.
+function buildSchema2ExpectedCounts(baseCounts, checks, acceptanceChecks) {
+  return { ...baseCounts, checks: checks.length, acceptance_checks: acceptanceChecks.length }
+}
+
 // Fix A3 part 1 (Task 6): `manifest_schema_version` distinguishes what SHAPE a frozen
 // manifest's checks/fields are in from `coverage_contract_version` (the check-id/tuple
 // fingerprint input above, unrelated) — resolveManifestSchemaVersion treats its absence
@@ -197,8 +205,31 @@ function buildManifestBody({ parsedPlan, objectsToCreate, envBuildIdentity = nul
 // NEW manifests; it must never be used to re-hash a manifest already frozen on disk
 // (see runStage.mjs's generateCoverageExecutionManifest / assertManifestNotStale, which
 // picks buildManifestLegacy for exactly that case).
+//
+// Fix A3 part 2 (Task 7): schema-2's tagged check union + acceptance-check generation
+// are layered ON TOP of buildManifestBody's shared scaffolding here, never inside it —
+// buildManifestBody (and therefore buildManifestLegacy, its frozen-in-time re-export)
+// stays byte-identical to its pinned fixture. Every existing (iteration) check gains a
+// `check_kind: 'iteration'` tag; every zero-iteration source scenario additionally gets
+// one acceptance check per expected-bearing step per browser unit (acceptanceChecks.mjs).
 export function buildManifest(args) {
-  return { ...buildManifestBody(args), manifest_schema_version: 2 }
+  const body = buildManifestBody(args)
+  const contractVersion = args?.contractVersion ?? 2
+
+  const iterationChecks = body.checks.map((check) => ({ ...check, check_kind: 'iteration' }))
+  const acceptanceBindings = args?.objectsToCreate?.acceptance_fixture_bindings || []
+  const { checks: acceptanceChecks, warnings: acceptanceWarnings } = buildAcceptanceChecks(
+    args?.parsedPlan?.scenarios || [], body.execution_units, acceptanceBindings, contractVersion,
+  )
+  const checks = [...iterationChecks, ...acceptanceChecks]
+
+  return {
+    ...body,
+    checks,
+    expected_counts: buildSchema2ExpectedCounts(body.expected_counts, checks, acceptanceChecks),
+    warnings: [...body.warnings, ...acceptanceWarnings],
+    manifest_schema_version: 2,
+  }
 }
 
 // Fix A3 part 1 (Task 6): frozen-in-time re-export of TODAY's exact buildManifest output

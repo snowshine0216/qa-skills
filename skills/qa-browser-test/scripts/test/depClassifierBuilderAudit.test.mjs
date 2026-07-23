@@ -80,3 +80,28 @@ describe('buildDepClassifierPrompt — audit-and-enrich mode', () => {
     expect(prompt).not.toContain('/run/objects_to_create.json')
   })
 })
+
+// Fix A3 part 2 (Task 7): teach the classifier the optional acceptance_fixture_bindings
+// output collection in audit-and-enrich mode too, not just from-scratch mode.
+describe('buildDepClassifierPrompt — acceptance_fixture_bindings (Task 7, audit mode)', () => {
+  it('mentions the acceptance_fixture_bindings collection in the audit task instructions', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
+    expect(prompt).toContain('acceptance_fixture_bindings')
+  })
+
+  it('names the exact binding fields (source_scenario_id, fixture_name)', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
+    expect(prompt).toMatch(/acceptance_fixture_bindings[\s\S]*source_scenario_id/)
+    expect(prompt).toMatch(/acceptance_fixture_bindings[\s\S]*fixture_name/)
+  })
+
+  it('states the binding is OPTIONAL, unlike the required iteration_fixture_bindings rule', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
+    expect(prompt).toMatch(/OPTIONAL/)
+  })
+
+  it('states an acceptance binding must never target a scenario that declares Iterates', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN, 'X-1', '/run', { strategyTestRunDir: '/runs/x' }, null, SEED)
+    expect(prompt).toMatch(/NEVER.*Iterates/is)
+  })
+})

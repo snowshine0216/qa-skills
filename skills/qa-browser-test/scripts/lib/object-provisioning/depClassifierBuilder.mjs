@@ -15,6 +15,13 @@ const ROLES = ['library', 'webstation', 'bi_web']
 // two modes can never drift on the completeness contract enforced by fixtureCoverage.mjs.
 const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one surface-blind binding — ALWAYS emit that one; it is the fallback every surface relies on. Do not invent a fixture or defer a value to a human. A member MAY carry ADDITIONAL bindings that each set an optional `surface` to override the fallback for that one surface (e.g. a dashboard fixture for `Library-Dashboard-ModernGridViz` while the surface-blind binding keeps serving report units) — a fixture must be usable ON the surface of the unit that binds it: a report is NOT a dataset of a dashboard. A `surface` must exactly match a surface in that scenario\'s `Applies to:` matrix, and at most one binding may exist per (member, surface).'
 
+// Task 7 (fix A3 part 2): a scenario with NO `Iterates:` declaration still has ordinary
+// Given/When/Then steps that need a fixture for setup sometimes. Unlike iteration
+// bindings, this is OPTIONAL — never invent one for a scenario that genuinely needs no
+// fixture, and never bind a scenario that DOES declare Iterates (that scenario gets
+// iteration checks, not acceptance checks, so a binding for it would be inert).
+const ACCEPTANCE_BINDING_RULE = 'A scenario with NO `Iterates:` declaration may still need a fixture for its Given/When/Then steps — for such a scenario, add an entry to the top-level `acceptance_fixture_bindings[]` array: `{ "source_scenario_id", "fixture_name", "surface"? }` (same optional surface-scoping precedence as `iteration_fixture_bindings`). This is OPTIONAL, not required: leave a zero-iteration scenario with no fixture need entirely unbound (no entry) rather than inventing one. NEVER add an acceptance binding for a scenario that declares `Iterates:` — that scenario is covered by iteration checks, not acceptance checks, so an acceptance binding for it would never resolve.'
+
 // Pure: the from-scratch prompt's JSON schema example, built from a plain object (rather
 // than hand-typed JSON text) so it stays trivially in sync with real objects_to_create.json
 // shape. Rendered via JSON.stringify — same field names/order/formatting as hand-written.
@@ -46,6 +53,12 @@ function renderFromScratchExample(issueKey) {
       // Optional `surface` scopes a binding to one surface and wins over the surface-blind
       // entry above; omit it when one fixture serves every surface.
       { source_scenario_id: 'scenario-08', dimension: 'metric-data-type', value: 'Date', surface: 'Library-Dashboard-ModernGridViz', fixture_name: 'QA-AttrQual-Category-Dashboard' },
+    ],
+    // OPTIONAL — only for scenarios with NO Iterates: declaration (scenario-12 here
+    // imports test_prompt_3col.csv but declares no Iterates:). Omit a scenario entirely
+    // rather than inventing a fixture it does not need.
+    acceptance_fixture_bindings: [
+      { source_scenario_id: 'scenario-12', fixture_name: 'test_prompt_3col.csv' },
     ],
   }, null, 2)
 }
@@ -110,6 +123,7 @@ Analyze the QA plan above and produce a JSON file listing every dependency neede
 - Empty arrays (\`standalone_files: []\` or \`strategy_objects: []\`) are valid.
 - Names must be meaningful identifiers, not generic placeholders like "test_file_1".
 - ${BINDING_RULE}
+- ${ACCEPTANCE_BINDING_RULE}
 
 ## Output Format
 
@@ -122,6 +136,8 @@ ${renderFromScratchExample(issueKey)}
 Every entry must include \`"source": "derived_from_plan"\`.
 
 \`covers_iterates\` lists the exact \`(dimension, value)\` members a file or strategy object provides fixture coverage for — read each scenario's \`Iterates:\` declaration lines to find them (\`[]\` if none). Then, for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan, add exactly one surface-blind entry to the top-level \`iteration_fixture_bindings[]\` naming the fixture that covers it — one fixture may be named in many bindings (covering many values and/or scenarios). A binding may additionally carry an optional \`"surface"\` to override the surface-blind entry for that one surface; add one when a member's scenario runs on a surface the surface-blind fixture cannot serve (a report fixture is NOT a dataset of a dashboard, so a dashboard unit needs its own dashboard fixture). At most one binding per \`(source_scenario_id, dimension, value, surface)\`.
+
+The top-level \`acceptance_fixture_bindings[]\` array is OPTIONAL and covers the opposite case: a scenario with NO \`Iterates:\` declaration at all. Add an entry \`{ "source_scenario_id", "fixture_name", "surface"? }\` only when that zero-iteration scenario genuinely needs a fixture for its Given/When/Then steps — leave it unbound (no entry) otherwise, and never add one for a scenario that DOES declare \`Iterates:\`.
 
 Write your output to ${outputFile}. The directory already exists; do not create it.
 ` + inventoryBlock
@@ -168,6 +184,8 @@ For each seed entry whose \`source\` is \`"seed"\`:
 
 4. Populate the top-level \`iteration_fixture_bindings[]\` (seed and audit-inferred entries together): for every exact \`(source_scenario_id, dimension, value)\` member declared anywhere in the plan's \`Iterates:\` lines, add exactly one binding \`{ "source_scenario_id", "dimension", "value", "fixture_name" }\` naming the covering entry — one \`fixture_name\` may appear in many bindings. Add an optional \`"surface"\` to a binding only to override that surface-blind entry for one surface whose fixture must differ (e.g. a dashboard unit cannot use a report fixture); at most one binding per \`(source_scenario_id, dimension, value, surface)\`.
 
+5. Optionally populate the top-level \`acceptance_fixture_bindings[]\` for scenarios that declare NO \`Iterates:\` at all: add \`{ "source_scenario_id", "fixture_name", "surface"? }\` only for a zero-iteration scenario that genuinely needs a fixture for its Given/When/Then steps. Leave a zero-iteration scenario unbound (no entry) when it needs none, and never add one for a scenario that DOES declare \`Iterates:\`.
+
 ## Constraints (HARD RULES)
 
 - **Never drop a seed entry.** Every name in the seed must appear in your output.
@@ -176,12 +194,13 @@ For each seed entry whose \`source\` is \`"seed"\`:
 - Re-emit the seed's \`seed_metadata\` block unchanged at the top level of your output.
 - Audit-inferred entries get \`source: "audit_inferred"\` — no other entries do.
 - ${BINDING_RULE}
+- ${ACCEPTANCE_BINDING_RULE}
 - Write ONLY valid JSON to the output file. No markdown wrapping, no commentary.
 - The directory already exists; do not create it.
 
 ## Output Schema (top-level)
 
-\`standalone_files\`, \`strategy_objects\`, \`iteration_fixture_bindings\` (e.g. \`{ "source_scenario_id": "scenario-08", "dimension": "metric-data-type", "value": "Date", "fixture_name": "QA-AttrQual-Category-Dashboard" }\`), and \`seed_metadata\` (unchanged from seed).
+\`standalone_files\`, \`strategy_objects\`, \`iteration_fixture_bindings\` (e.g. \`{ "source_scenario_id": "scenario-08", "dimension": "metric-data-type", "value": "Date", "fixture_name": "QA-AttrQual-Category-Dashboard" }\`), optionally \`acceptance_fixture_bindings\` (e.g. \`{ "source_scenario_id": "scenario-12", "fixture_name": "test_prompt_3col.csv" }\`), and \`seed_metadata\` (unchanged from seed).
 
 Write your output to ${outputFile}.
 `

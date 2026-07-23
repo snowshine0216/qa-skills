@@ -123,6 +123,7 @@ describe('coverage-contract v2 — inline e2e chain (Task 10)', () => {
       unsupported_units: 1,    // scenario-01's Workstation-Report/authoring row
       master_units: 3,         // one authoring unit per scenario
       secondary_units: 3,      // one consumption unit per scenario
+      acceptance_checks: 0,    // every scenario declares Iterates -> iteration checks only
       checks: 11,              // 8 master (3+3+2 deduped members) + 3 secondary canaries/diagnostics
     })
   })

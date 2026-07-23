@@ -121,7 +121,17 @@ function realPlanSuite(label, pins) {
     it(`Section 2 (synthesized bindings): ${label} — every master check has a fixture_name and a check_id`, () => {
       const manifest = buildSmokeManifest(parseQaPlan(planText))
 
-      const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master')
+      // Fix A3 part 2 (Task 7): real production plans have plenty of zero-iteration
+      // scenarios (no Iterates: declaration) whose Given/When/Then steps now also
+      // generate ACCEPTANCE checks (check_kind: 'acceptance') alongside the pre-existing
+      // iteration checks — on a master unit, both kinds share coverage_depth: 'master'.
+      // synthesizeBindings (this suite's TEST-ONLY fixture data) only ever populates
+      // iteration_fixture_bindings, never acceptance_fixture_bindings, so every
+      // acceptance check here is legitimately unbound (fixture_name: null) — that is not
+      // a defect, see fixtureCoverage.test.mjs's "unbound zero-iteration scenario is
+      // legal" coverage. This assertion is about iteration checks' fixture-binding
+      // invariant specifically, so it scopes to check_kind === 'iteration'.
+      const masterChecks = manifest.checks.filter((c) => c.coverage_depth === 'master' && c.check_kind === 'iteration')
       expect(masterChecks.length).toBeGreaterThan(0)
       for (const check of masterChecks) {
         expect(check.check_id).toMatch(/^[0-9a-f]{64}$/)
@@ -133,7 +143,7 @@ function realPlanSuite(label, pins) {
       // grouping (never estimated from source count) — every fixture_groups[]
       // entry's canary is one of its own requiredCheckIds, and every declared
       // secondary check belongs to exactly one group.
-      const secondaryChecks = manifest.checks.filter((c) => c.coverage_depth === 'secondary')
+      const secondaryChecks = manifest.checks.filter((c) => c.coverage_depth === 'secondary' && c.check_kind === 'iteration')
       if (secondaryChecks.length > 0) {
         expect(manifest.fixture_groups.length).toBeGreaterThan(0)
         for (const group of manifest.fixture_groups) {

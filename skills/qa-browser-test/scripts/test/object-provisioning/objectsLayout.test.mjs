@@ -85,6 +85,26 @@ describe('partitionObjectsAggregate / assembleObjectsAggregate — legacy schema
     const layout = partitionObjectsAggregate(legacyFixture(), DEFAULT_OBJECTS_POLICY)
     expect(validateObjectLayout(layout, DEFAULT_OBJECTS_POLICY)).toEqual({ ok: true, violations: [] })
   })
+
+  // Fix A3 part 2 (Task 7, qa-browser-test friction fixes): `acceptance_fixture_bindings`
+  // is a NEW top-level array objects_to_create.json may carry (see depClassifierBuilder.mjs
+  // / fixtureCoverage.mjs), and a deliberate decision was made NOT to add it to
+  // LEGACY_COLLECTIONS (see the comment there) — it rides through as ordinary top-level
+  // metadata, exactly like `seed_metadata` above. This proves that decision round-trips
+  // correctly: the array survives partition + assemble byte-for-byte, is never chunked
+  // into its own shard, and collectionOrder is unaffected.
+  it('carries a top-level acceptance_fixture_bindings array as unsharded metadata and preserves it on round trip', () => {
+    const aggregate = {
+      ...legacyFixture(),
+      acceptance_fixture_bindings: [{ source_scenario_id: 'scenario-12', fixture_name: 'QA-Some-Fixture' }],
+    }
+    const layout = partitionObjectsAggregate(aggregate, DEFAULT_OBJECTS_POLICY)
+
+    expect(layout.metadata.acceptance_fixture_bindings).toEqual(aggregate.acceptance_fixture_bindings)
+    expect(layout.shards.some((shard) => shard.collection === 'acceptance_fixture_bindings')).toBe(false)
+    expect(layout.collectionOrder).toEqual(['strategy_objects', 'standalone_files', 'iteration_fixture_bindings'])
+    expect(assembleObjectsAggregate(layout)).toEqual(aggregate)
+  })
 })
 
 // --- Step 2: sub-object-v1 schema (objects[] and chapters[] chunked independently) ---

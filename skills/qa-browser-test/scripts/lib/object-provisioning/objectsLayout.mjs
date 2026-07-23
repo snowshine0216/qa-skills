@@ -17,6 +17,16 @@ import { qualifiedObjectKey } from './objectsRepository.mjs'
 import { objectsError } from './objectsErrors.mjs'
 import { DEFAULT_OBJECTS_POLICY } from './objectsPolicy.mjs'
 
+// Fix A3 part 2 (Task 7 of qa-browser-test friction fixes — unrelated to "Task 7" in the
+// header comment above, which is run-dir-sharding's OWN numbering for the store module):
+// deliberately NOT joining `acceptance_fixture_bindings` to this list. It rides through as
+// ordinary top-level metadata (like `seed_metadata`/`warnings`/`typed_index`) rather than a
+// declared, chunked collection — round-trips correctly today via the existing
+// carry-through-arbitrary-keys path (see objectsLayout.test.mjs's round-trip proof), and its
+// per-entry footprint (source_scenario_id + fixture_name + optional surface) and expected
+// volume (bounded by zero-iteration scenario count, and OPTIONAL per scenario) don't
+// currently justify the size-bounded sharding the declared collections get. Promoting it to
+// a first-class collection is a trivial follow-up if that ever changes.
 const LEGACY_COLLECTIONS = ['strategy_objects', 'standalone_files', 'iteration_fixture_bindings']
 const SUB_OBJECT_V1_COLLECTIONS = ['objects', 'chapters']
 

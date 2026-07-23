@@ -72,6 +72,12 @@ copy is canonicalized. The JSON itself has two arrays:
       "value": "Date",
       "fixture_name": "QA-AttrQual-Category-Dashboard"
     }
+  ],
+  "acceptance_fixture_bindings": [
+    {
+      "source_scenario_id": "scenario-12",
+      "fixture_name": "test_prompt_3col.csv"
+    }
   ]
 }
 ```
@@ -89,6 +95,7 @@ copy is canonicalized. The JSON itself has two arrays:
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
 - Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not invent a fixture or defer a value to a human. See "Iteration fixture bindings (v2)" below.
+- A scenario with NO `Iterates:` declaration MAY optionally name a fixture via `acceptance_fixture_bindings[]`; never invent one it does not need. See "Acceptance fixture bindings (v2)" below.
 
 ## Iteration fixture bindings (v2)
 
@@ -128,6 +135,19 @@ a dashboard fixture bound with `surface` for its dashboard units, or those units
 thing under test and can only ever report `DEPENDENCY_BLOCKED`. Omit `surface` whenever one fixture
 genuinely serves every surface — do not add it reflexively.
 
+## Acceptance fixture bindings (v2)
+
+A scenario with NO `Iterates:` declaration still has ordinary Given/When/Then steps that may need
+a fixture for setup. For such a scenario, OPTIONALLY add an entry to the top-level
+`acceptance_fixture_bindings[]` array: `{ "source_scenario_id", "fixture_name", "surface"? }` (the
+same optional surface-scoping precedence as `iteration_fixture_bindings` above — a surface-scoped
+entry wins over a surface-blind one for that surface).
+
+This is OPTIONAL, not required: leave a zero-iteration scenario with no genuine fixture need
+entirely unbound (no entry) rather than inventing one. NEVER add an acceptance binding for a
+scenario that DOES declare `Iterates:` — that scenario is covered by iteration checks, not
+acceptance checks, so a binding for it would never resolve to anything.
+
 ## Audit-and-enrich mode
 
 If your task prompt contains a `## Seed` section with inline JSON, you are in
@@ -146,8 +166,11 @@ If your task prompt contains a `## Seed` section with inline JSON, you are in
 3. Append objects the QA plan requires but the seed lacks as new entries with
    `source: "audit_inferred"`.
 4. Re-emit `seed_metadata` unchanged at the top level of your output.
-5. A seed entry whose `source` is `"inventory"` (e.g. one listed under a `## Existing Objects (inventory)` block) refers to an object that ALREADY EXISTS in the target environment. These are reuse CANDIDATES surfaced by an env-wide search via the `strategy-object-inventory` skill's locked `query` verb against the sharded inventory store at `environments/<env-id>/inventory/` — they may belong to other features or be generic objects, so not every candidate fits a needed fixture. For each candidate that genuinely satisfies one of this plan's fixtures, re-emit it with `created: true` and `reused_from_inventory: true`, preserving its `folder_path` and `object_id`, and do NOT add it to the creation work. Ignore candidates that do not fit, and emit any still-needed fixture normally with `created: false`.
-6. Output only valid JSON.
+5. Optionally add `acceptance_fixture_bindings[]` entries for zero-iteration scenarios
+   (see "Acceptance fixture bindings (v2)" above) — only when genuinely needed, never for
+   a scenario that declares `Iterates:`.
+6. A seed entry whose `source` is `"inventory"` (e.g. one listed under a `## Existing Objects (inventory)` block) refers to an object that ALREADY EXISTS in the target environment. These are reuse CANDIDATES surfaced by an env-wide search via the `strategy-object-inventory` skill's locked `query` verb against the sharded inventory store at `environments/<env-id>/inventory/` — they may belong to other features or be generic objects, so not every candidate fits a needed fixture. For each candidate that genuinely satisfies one of this plan's fixtures, re-emit it with `created: true` and `reused_from_inventory: true`, preserving its `folder_path` and `object_id`, and do NOT add it to the creation work. Ignore candidates that do not fit, and emit any still-needed fixture normally with `created: false`.
+7. Output only valid JSON.
 
 ## sub-object-v1 (matrix) mode
 

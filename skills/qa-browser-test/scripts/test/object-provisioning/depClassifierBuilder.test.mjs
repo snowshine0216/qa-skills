@@ -264,3 +264,29 @@ describe('buildDepClassifierPrompt — Stage-2 covers_iterates + iteration_fixtu
     expect(prompt).toMatch(/do not invent a fixture or defer a value to a human/i)
   })
 })
+
+// Fix A3 part 2 (Task 7): from-scratch prompt teaches the optional
+// acceptance_fixture_bindings collection (zero-iteration scenarios).
+describe('buildDepClassifierPrompt — acceptance_fixture_bindings (Task 7)', () => {
+  it('from-scratch prompt schema example includes a top-level acceptance_fixture_bindings array', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toContain('acceptance_fixture_bindings')
+  })
+
+  it('from-scratch prompt names the exact acceptance binding fields', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toMatch(/acceptance_fixture_bindings[\s\S]*source_scenario_id/)
+    expect(prompt).toMatch(/acceptance_fixture_bindings[\s\S]*fixture_name/)
+  })
+
+  it('states the rule is OPTIONAL for zero-iteration scenarios', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toMatch(/OPTIONAL/)
+    expect(prompt).toMatch(/no.*Iterates.*declaration/is)
+  })
+
+  it('forbids binding a scenario that declares Iterates', () => {
+    const prompt = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    expect(prompt).toMatch(/NEVER.*Iterates/is)
+  })
+})

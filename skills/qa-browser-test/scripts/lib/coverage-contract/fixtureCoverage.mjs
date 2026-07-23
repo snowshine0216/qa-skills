@@ -187,9 +187,41 @@ function findDuplicateBindings(bindings) {
     }))
 }
 
+// Pure: dangling entries for `acceptance_fixture_bindings[]` (fix A3 part 2, Task 7).
+// Acceptance checks exist ONLY for zero-iteration scenarios (see acceptanceChecks.mjs),
+// so a binding is referentially invalid — regardless of whether its named fixture
+// exists — when it targets a scenario that either doesn't exist at all, or exists but
+// declares Iterates (and therefore gets iteration checks, never acceptance checks, so
+// the binding can never resolve on anything). Deliberately NOT checked here (asymmetric
+// with iteration bindings on purpose): acceptance bindings carry no `covers_iterates`-
+// style claim to verify a named fixture against — an acceptance check simply names a
+// fixture for setup, it does not assert that fixture covers a specific (dimension,
+// value) — so "does the named fixture even exist" is not part of this contract.
+// Unlike iteration bindings, acceptance bindings are NEVER required (a zero-iteration
+// scenario with no fixture need declare none — see `missing` below, which never gains
+// an acceptance entry).
+function findAcceptanceDangling(acceptanceBindings, parsedPlan) {
+  const scenariosById = new Map((parsedPlan?.scenarios || []).map((scenario) => [scenario.id, scenario]))
+  return acceptanceBindings.flatMap((binding) => {
+    const scenario = scenariosById.get(binding.source_scenario_id)
+    if (scenario === undefined) {
+      return [{ binding, reason: `acceptance binding names an unknown source_scenario_id: ${binding.source_scenario_id}` }]
+    }
+    if ((scenario.iterates || []).length > 0) {
+      return [{
+        binding,
+        reason: `acceptance binding targets scenario "${binding.source_scenario_id}", which declares Iterates — ` +
+          'acceptance checks apply only to zero-iteration scenarios',
+      }]
+    }
+    return []
+  })
+}
+
 export function validateFixtureCoverage(parsedPlan, objectsToCreate) {
   const declaredMembers = collectDeclaredMembers(parsedPlan)
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
+  const acceptanceBindings = objectsToCreate?.acceptance_fixture_bindings || []
   const fixtureLookup = buildFixtureLookup(objectsToCreate)
   const surfacesByScenario = buildSurfacesByScenario(parsedPlan)
 
@@ -197,6 +229,7 @@ export function validateFixtureCoverage(parsedPlan, objectsToCreate) {
     ...findDangling(bindings, fixtureLookup),
     ...findDuplicateBindings(bindings),
     ...findUnknownSurfaceBindings(bindings, surfacesByScenario),
+    ...findAcceptanceDangling(acceptanceBindings, parsedPlan),
   ]
   const missing = findMissing(declaredMembers, bindings, fixtureLookup, surfacesByScenario)
 
