@@ -1,0 +1,308 @@
+// Task 1 (checklist 2, fix A4) — TDD red-first coverage for componentReadiness.mjs:
+// the validation matrix (each rejected field, one at a time), the derivation truth
+// table (incl. empty/single-component cases), componentReady over
+// ready/failed/absent/unvalidated component records, and advisory classification
+// against REAL entries copied from skills/qa-browser-test/scripts/test/fixtures/
+// subObjectV1/legacy.json (the "86-vs-10000 rows" / ASCII-col-id stale-evidence
+// problem class documented at strategy-test/domain-skills/library/report-authoring.md:59).
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import {
+  validateComponentRecord,
+  deriveObjectStatus,
+  componentReady,
+  classifyAdvisoryClaims,
+} from '../../lib/object-provisioning/componentReadiness.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const legacyFixture = () =>
+  JSON.parse(readFileSync(join(HERE, '..', 'fixtures', 'subObjectV1', 'legacy.json'), 'utf8'))
+
+function findEntry(name) {
+  return legacyFixture().strategy_objects.find((o) => o.name === name)
+}
+
+// A minimally valid record, overridden per-test to probe one rejected field at a time.
+function validRecord(overrides = {}) {
+  return {
+    component_id: 'grid',
+    verified_field: 'row_count',
+    observed_value: 10000,
+    verified_at: '2026-05-28T01:18:00Z',
+    status: 'ready',
+    evidence_ref: 'objects/foo/screenshots/001-grid.png',
+    ...overrides,
+  }
+}
+
+describe('validateComponentRecord — happy path', () => {
+  it('accepts a fully-formed ready record', () => {
+    expect(validateComponentRecord(validRecord())).toEqual({ ok: true })
+  })
+
+  it('accepts a failed record with evidence_ref but no observed_value requirement', () => {
+    const record = validRecord({ status: 'failed', observed_value: undefined })
+    expect(validateComponentRecord(record)).toEqual({ ok: true })
+  })
+
+  it('accepts an unverified record with no evidence_ref', () => {
+    const record = validRecord({ status: 'unverified', evidence_ref: undefined, observed_value: undefined })
+    expect(validateComponentRecord(record)).toEqual({ ok: true })
+  })
+
+  it('accepts observed_value: null as PRESENT for status ready', () => {
+    expect(validateComponentRecord(validRecord({ observed_value: null })).ok).toBe(true)
+  })
+})
+
+describe('validateComponentRecord — rejection matrix (one field at a time)', () => {
+  it('rejects missing component_id', () => {
+    const { component_id, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'component_id', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects blank component_id', () => {
+    const result = validateComponentRecord(validRecord({ component_id: '   ' }))
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'component_id', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects missing verified_field', () => {
+    const { verified_field, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_field', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects blank verified_field', () => {
+    const result = validateComponentRecord(validRecord({ verified_field: '' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_field', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects missing evidence_ref when status is ready', () => {
+    const { evidence_ref, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'evidence_ref', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects blank evidence_ref when status is failed', () => {
+    const result = validateComponentRecord(validRecord({ status: 'failed', evidence_ref: '' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'evidence_ref', code: 'MISSING_OR_BLANK' }))
+  })
+
+  it('rejects unknown status', () => {
+    const result = validateComponentRecord(validRecord({ status: 'bogus' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'status', code: 'UNKNOWN_STATUS' }))
+  })
+
+  it('rejects missing status', () => {
+    const { status, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'status', code: 'UNKNOWN_STATUS' }))
+  })
+
+  it('rejects observed_value undefined (absent) for status ready', () => {
+    const { observed_value, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'observed_value', code: 'MISSING' }))
+  })
+
+  it('reports every violation in one pass, not just the first (status unknown so evidence_ref is not independently gated)', () => {
+    const result = validateComponentRecord({})
+    expect(result.ok).toBe(false)
+    const fields = result.errors.map((e) => e.field).sort()
+    expect(fields).toEqual(['component_id', 'status', 'verified_at', 'verified_field'].sort())
+  })
+
+  it('reports evidence_ref alongside every other violation when status IS ready/failed', () => {
+    const result = validateComponentRecord({ status: 'ready' })
+    const fields = result.errors.map((e) => e.field).sort()
+    expect(fields).toEqual(['component_id', 'evidence_ref', 'observed_value', 'verified_at', 'verified_field'].sort())
+  })
+})
+
+describe('validateComponentRecord — ISO-8601 timestamp rejection', () => {
+  it('rejects slash-delimited dates', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026/07/23' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects a bare epoch number', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: 1721755080000 }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects missing verified_at', () => {
+    const { verified_at, ...rest } = validRecord()
+    const result = validateComponentRecord(rest)
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('rejects a nonsense string', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: 'not-a-date' }))
+    expect(result.errors).toContainEqual(expect.objectContaining({ field: 'verified_at', code: 'INVALID_TIMESTAMP' }))
+  })
+
+  it('accepts a fractional-seconds offset timestamp', () => {
+    const result = validateComponentRecord(validRecord({ verified_at: '2026-05-28T01:18:00.123+00:00' }))
+    expect(result.ok).toBe(true)
+  })
+})
+
+describe('deriveObjectStatus — truth table', () => {
+  const ready = (overrides = {}) => validRecord(overrides)
+  const failed = (overrides = {}) => validRecord({ status: 'failed', observed_value: undefined, ...overrides })
+
+  it('empty array -> failed with a reason', () => {
+    expect(deriveObjectStatus([])).toEqual({ status: 'failed', reason: 'NO_COMPONENTS_VERIFIED' })
+  })
+
+  it('absent (undefined) -> failed with the same reason', () => {
+    expect(deriveObjectStatus(undefined)).toEqual({ status: 'failed', reason: 'NO_COMPONENTS_VERIFIED' })
+  })
+
+  it('single ready component -> created, no reason', () => {
+    expect(deriveObjectStatus([ready()])).toEqual({ status: 'created' })
+  })
+
+  it('single failed component -> failed, no reason (distinct from the empty case)', () => {
+    expect(deriveObjectStatus([failed()])).toEqual({ status: 'failed' })
+  })
+
+  it('every component ready -> created', () => {
+    const components = [ready({ component_id: 'grid' }), ready({ component_id: 'chart' })]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'created' })
+  })
+
+  it('no component ready -> failed', () => {
+    const components = [failed({ component_id: 'grid' }), failed({ component_id: 'chart' })]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'failed' })
+  })
+
+  it('mixed ready/failed -> partial', () => {
+    const components = [ready({ component_id: 'grid' }), failed({ component_id: 'chart' })]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'partial' })
+  })
+
+  it('a structurally invalid record never counts as ready, even with mixed status', () => {
+    const malformed = { component_id: 'chart', status: 'ready' } // missing verified_field/verified_at/evidence_ref
+    const components = [ready({ component_id: 'grid' }), malformed]
+    expect(deriveObjectStatus(components)).toEqual({ status: 'partial' })
+  })
+
+  it('all components malformed -> failed (none pass validation, so none are ready)', () => {
+    const malformed = { component_id: 'chart', status: 'ready' }
+    expect(deriveObjectStatus([malformed])).toEqual({ status: 'failed' })
+  })
+})
+
+describe('componentReady — strictly over authoritative component records', () => {
+  it('true for a validated ready component', () => {
+    const entry = { components: [validRecord({ component_id: 'grid' })] }
+    expect(componentReady(entry, 'grid')).toBe(true)
+  })
+
+  it('false for a failed component', () => {
+    const entry = { components: [validRecord({ component_id: 'grid', status: 'failed', observed_value: undefined })] }
+    expect(componentReady(entry, 'grid')).toBe(false)
+  })
+
+  it('false for an absent component id', () => {
+    const entry = { components: [validRecord({ component_id: 'grid' })] }
+    expect(componentReady(entry, 'chart')).toBe(false)
+  })
+
+  it('false for an unvalidated (structurally invalid) component record', () => {
+    const entry = { components: [{ component_id: 'grid', status: 'ready' }] }
+    expect(componentReady(entry, 'grid')).toBe(false)
+  })
+
+  it('false when entry.components is absent entirely', () => {
+    expect(componentReady({}, 'grid')).toBe(false)
+  })
+
+  it('never consults entry.created, entry.location, or entry.status — a fully "created" cached entry with no components is still not ready', () => {
+    const entry = {
+      created: true,
+      status: 'created',
+      location: '/MicroStrategyLibrary/app/FAKE/FAKE',
+      components: [],
+    }
+    expect(componentReady(entry, 'grid')).toBe(false)
+  })
+})
+
+describe('classifyAdvisoryClaims — real legacy.json entries', () => {
+  it('classifies location as advisory on a real created entry with no component records', () => {
+    const entry = findEntry('QA-BCED4819-FreeformGroup12-Dashboard')
+    expect(entry.location).toBeTruthy()
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims).toContainEqual({ field: 'location', value: entry.location, reason: 'no_live_evidence' })
+  })
+
+  it('classifies result_path (presence-only file claim) on the same real entry', () => {
+    const entry = findEntry('QA-BCED4819-FreeformGroup12-Dashboard')
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims).toContainEqual({ field: 'result_path', value: entry.result_path, reason: 'no_live_evidence' })
+  })
+
+  it('classifies errors[].screenshot as a presence-only file claim on the GlobalLegendCohort partial entry', () => {
+    const entry = findEntry('QA-BCED4819-GlobalLegendCohort-Dashboard')
+    const screenshotPath = entry.errors[0].screenshot
+    expect(screenshotPath).toBeTruthy()
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims).toContainEqual({ field: 'errors[].screenshot', value: screenshotPath, reason: 'no_live_evidence' })
+    // location + result_path are cached on this entry too.
+    expect(claims).toContainEqual({ field: 'location', value: entry.location, reason: 'no_live_evidence' })
+  })
+
+  it('classifies synthetic object_id / grid_col_ids / row_count / rows claims when present', () => {
+    const entry = {
+      object_id: 'B7CA92F04B9FAE8D941C3E9B7E0CD754',
+      grid_col_ids: { 客户: 'customer0' },
+      row_count: 86,
+      rows: 86,
+    }
+    const claims = classifyAdvisoryClaims(entry)
+    const fields = claims.map((c) => c.field).sort()
+    expect(fields).toEqual(['grid_col_ids', 'object_id', 'row_count', 'rows'])
+    expect(claims.every((c) => c.reason === 'no_live_evidence')).toBe(true)
+  })
+
+  it('a full component-aware entry with live evidence classifies NOTHING for verified fields', () => {
+    const base = findEntry('QA-BCED4819-FreeformGroup12-Dashboard')
+    const entry = {
+      ...base,
+      components: [
+        validRecord({ component_id: 'location-check', verified_field: 'location', observed_value: base.location }),
+        validRecord({ component_id: 'result-path-check', verified_field: 'result_path', observed_value: base.result_path }),
+      ],
+    }
+    expect(classifyAdvisoryClaims(entry)).toEqual([])
+  })
+
+  it('a component-aware entry only excludes the SPECIFIC fields it verified, not siblings', () => {
+    const base = findEntry('QA-BCED4819-GlobalLegendCohort-Dashboard')
+    const entry = {
+      ...base,
+      components: [
+        validRecord({ component_id: 'location-check', verified_field: 'location', observed_value: base.location }),
+      ],
+    }
+    const claims = classifyAdvisoryClaims(entry)
+    expect(claims.some((c) => c.field === 'location')).toBe(false)
+    expect(claims.some((c) => c.field === 'result_path')).toBe(true)
+  })
+
+  it('returns [] for an entry with none of the cached claim fields present', () => {
+    expect(classifyAdvisoryClaims({ name: 'X', status: 'pending' })).toEqual([])
+  })
+
+  it('returns [] for a nullish entry', () => {
+    expect(classifyAdvisoryClaims(null)).toEqual([])
+    expect(classifyAdvisoryClaims(undefined)).toEqual([])
+  })
+})
