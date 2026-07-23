@@ -36,6 +36,7 @@ import { parseCommonSetup } from './commonSetup.mjs'
 import {
   parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE,
   parseFixtureLine, parseProvidesLine, parseRequiresLine,
+  isCapabilityAnnotationLine,
 } from './planGrammar.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
@@ -125,14 +126,35 @@ function parseSteps(lines, startIdx) {
   return steps.map(({ action, expected }) => ({ action, expected }))
 }
 
-// Pure: index of the first bulleted line (any indent level 0+, "- " or "* "),
-// or `lines.length` if the plan has no bulleted line at all. Everything before
-// this index is the plan PREAMBLE — plain paragraph/table text (title, blank
-// lines, headings like "## Pre-Requisites", markdown tables) that precedes the
+// Pure: index of the first bulleted line (any indent level 0+, "- " or "* ")
+// that is NOT a capability annotation line (see isCapabilityAnnotationLine),
+// or `lines.length` if every bulleted line in the plan (or there are none)
+// qualifies. Everything before this index is the plan PREAMBLE — plain
+// paragraph/table text (title, blank lines, headings like "## Pre-Requisites",
+// markdown tables) PLUS any bulleted Fixture:/Provides fixture capabilities:/
+// Requires fixture capabilities: declaration lines — that precedes the
 // category/subcategory/scenario/step bullet tree entirely.
-function firstBulletIndex(lines) {
-  const idx = lines.findIndex((line) => indentLevel(line) !== -1)
-  return idx === -1 ? lines.length : idx
+//
+// BOUNDARY RULE (review fix — under-scoping regression, see finding below): a
+// bulleted capability-annotation line (e.g. a Task-6-orchestrator-emitted
+// "- Fixture: FX_A" bullet in Pre-Requisites) is still preamble metadata, not
+// the start of the bullet tree — it does NOT end the preamble, so a run of
+// such bullets (mixed with un-bulleted annotation lines) is scanned through
+// until the first bullet that is ordinary content (a real category,
+// subcategory, scenario, or step line). Position, not shape, disambiguates a
+// bullet like "- Fixture: Setup" that could otherwise read as either a real
+// declaration or a category that happens to reuse that vocabulary: inside the
+// preamble it is a declaration; once a non-annotation bullet has already
+// appeared, every later bullet — even one that normalizes to "Fixture: ..." —
+// is ordinary tree content (see parseQaPlan.nestedSteps.test.mjs's paired
+// "at start of document" vs "after the preamble" cases).
+function preambleBoundaryIndex(lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    if (indentLevel(lines[i]) === -1) continue
+    if (isCapabilityAnnotationLine(lines[i])) continue
+    return i
+  }
+  return lines.length
 }
 
 // Pure: fold `Fixture: NAME` / `Provides fixture capabilities: ...` annotation
@@ -147,26 +169,42 @@ function firstBulletIndex(lines) {
 //
 // SCOPING RULE (review fix — was previously unscoped, see finding below): the
 // scan runs ONLY over the plan PREAMBLE — every line strictly before the first
-// bulleted line in the document (see firstBulletIndex). Every category,
-// subcategory, scenario, and step line is a bulleted line, so once the bullet
-// tree starts, a line that happens to normalize to "Fixture:"/"Provides fixture
-// capabilities:" is either (a) a category/subcategory bullet that merely reuses
-// that vocabulary in its title (e.g. "- Fixture: Setup"), or (b) an ordinary
-// step's action/expected text nested arbitrarily deep under a scenario — never
-// a real fixture declaration. Today's orchestrator only ever emits these
-// annotations as un-bulleted Pre-Requisites paragraph text ahead of the first
-// category (see parseQaPlan.nestedSteps.test.mjs), so restricting to the
-// preamble is both correct and the simplest boundary the parser already
-// computes (indentLevel === -1). Previously this scanned the ENTIRE raw plan
-// text line-by-line, so ANY such line anywhere (nested step text, a category
-// bullet titled "Fixture: ...") polluted the plan-level `fixtures` map with a
-// bogus entry — it never corrupted steps[] (step text was always unchanged),
-// but the map feeds B1/B2 deterministic capability gates, so pollution there
-// produces wrong gate verdicts. A plan with no preamble annotations still
-// folds to {} (byte-identical to today).
+// bullet that is NOT itself a capability annotation (see
+// preambleBoundaryIndex). Every category, subcategory, scenario, and step line
+// is a bulleted line, so once the NON-annotation bullet tree starts, a line
+// that happens to normalize to "Fixture:"/"Provides fixture capabilities:" is
+// either (a) a category/subcategory bullet that merely reuses that vocabulary
+// in its title (e.g. "- Fixture: Setup" appearing after real content has
+// started), or (b) an ordinary step's action/expected text nested arbitrarily
+// deep under a scenario — never a real fixture declaration. A bulleted
+// Fixture:/Provides: line that appears BEFORE that first non-annotation
+// bullet — e.g. a Task-6-orchestrator-emitted "- Fixture: FX_A" bullet in
+// Pre-Requisites — IS still a real declaration and is captured exactly like
+// its un-bulleted form (parseFixtureLine/parseProvidesLine already normalize
+// away the leading "-"/"*" and any table "|" decoration). A plan with no
+// preamble annotations still folds to {} (byte-identical to today).
+//
+// UNDER-SCOPING REGRESSION (review fix, this pass): the previous version of
+// this rule used the first bulleted line of ANY kind as the boundary, so a
+// bulleted fixture declaration — which IS itself a bulleted line — was
+// (a) excluded from the preamble entirely, silently LOSING it from the
+// fixtures map (a false negative worse than the original unscoped-scan bug,
+// since a real fixture the B1/B2 gates need vanishes with no diagnostic), and
+// (b) misparsed as a bogus `categories` entry (e.g. `"Fixture: FX_A"`).
+// Fixed by redefining the boundary as the first bullet that is NOT a
+// capability annotation, so a run of bulleted (or mixed bulleted/un-bulleted)
+// Fixture:/Provides:/Requires: lines all stay in-preamble until real tree
+// content begins (see parseQaPlan.nestedSteps.test.mjs's "bulleted
+// fixture-capability annotations extend the preamble" cases). Before that fix,
+// this scanned the ENTIRE raw plan text line-by-line, so ANY such line
+// anywhere (nested step text, a category bullet titled "Fixture: ...")
+// polluted the plan-level `fixtures` map with a bogus entry — it never
+// corrupted steps[] (step text was always unchanged), but the map feeds B1/B2
+// deterministic capability gates, so pollution there produces wrong gate
+// verdicts.
 function parseFixtureCapabilities(planText) {
   const lines = String(planText || '').split('\n')
-  const preamble = lines.slice(0, firstBulletIndex(lines))
+  const preamble = lines.slice(0, preambleBoundaryIndex(lines))
   const { fixtures } = preamble.reduce((state, line) => {
     const fixtureLine = parseFixtureLine(line)
     if (fixtureLine) {
@@ -190,6 +228,7 @@ export function parseQaPlan(markdownText) {
 
   const lines = text.split('\n')
   const titleLine = lines[0] && indentLevel(lines[0]) === -1 ? lines[0].trim() : ''
+  const preambleEnd = preambleBoundaryIndex(lines)
 
   const categories = []
   const scenarios = []
@@ -201,6 +240,14 @@ export function parseQaPlan(markdownText) {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]
     const level = indentLevel(line)
+
+    // A bulleted line inside the preamble is, by construction of
+    // preambleBoundaryIndex, a capability-annotation declaration (a run of
+    // such bullets is exactly what keeps the preamble open) — plan-level
+    // fixture metadata (folded by parseFixtureCapabilities), never a
+    // category, subcategory, scenario, or step. Skip it here so it can never
+    // masquerade as one (e.g. a bogus `categories` entry for "- Fixture: FX_A").
+    if (i < preambleEnd && level !== -1) continue
 
     if (level === 0) {
       // Category

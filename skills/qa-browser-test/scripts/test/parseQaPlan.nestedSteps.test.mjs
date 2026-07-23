@@ -206,24 +206,38 @@ describe('parseQaPlan — fixture-capability scan is scoped to the plan preamble
     ])
   })
 
-  it('ignores a category literally titled "Fixture: Setup" (not a fixture declaration)', () => {
+  // A top-level "- Fixture: Setup" bullet is genuinely ambiguous once bulleted
+  // fixture declarations are recognized (see the "bulleted fixture-capability
+  // annotations" describe block below): it could be a real fixture declaration
+  // authored as a bullet, or an ordinary category that merely reuses that
+  // vocabulary in its title. Resolved deterministically by POSITION: inside the
+  // preamble (before the first non-annotation bullet) it is a declaration; once
+  // real scenario content has started, it is ordinary text. Both positions are
+  // pinned below.
+  it('ignores a category literally titled "Fixture: Setup" once real scenario content has already started (not a fixture declaration — position after the preamble)', () => {
     const plan = [
       'Feature QA Plan — Category Named Fixture',
       '',
-      '- Fixture: Setup',
+      '- EndToEnd',
       '    - Sub',
       '        - Scenario <P1>',
       '            - Step',
       '                - Result',
+      '- Fixture: Setup',
+      '    - Sub2',
+      '        - Scenario2 <P1>',
+      '            - Step2',
+      '                - Result2',
     ].join('\n')
     const { categories, fixtures } = parseQaPlan(plan)
-    // The category itself parses normally...
-    expect(categories).toEqual(['Fixture: Setup'])
-    // ...but it must never be mistaken for a fixture declaration.
+    // Both categories parse normally...
+    expect(categories).toEqual(['EndToEnd', 'Fixture: Setup'])
+    // ...but the second one — arriving after the preamble has already ended at
+    // "- EndToEnd" — must never be mistaken for a fixture declaration.
     expect(fixtures).toEqual({})
   })
 
-  it('still populates the fixtures map from legitimate preamble annotations while ignoring bogus in-tree lines in the same plan (regression guard)', () => {
+  it('still populates the fixtures map from legitimate preamble annotations while ignoring a same-named category bullet and nested bogus lines once real content has started (regression guard)', () => {
     const plan = [
       'Feature QA Plan — Mixed',
       '',
@@ -231,9 +245,14 @@ describe('parseQaPlan — fixture-capability scan is scoped to the plan preamble
       'Fixture: FX_Real',
       'Provides fixture capabilities: column-axis',
       '',
-      '- Fixture: Decoy',
+      '- EndToEnd',
       '    - Sub',
       '        - Scenario <P1>',
+      '            - Do the action',
+      '                - Result',
+      '- Fixture: Decoy',
+      '    - Sub2',
+      '        - Scenario2 <P1>',
       '            - Do the action',
       '                - Provides fixture capabilities: should-not-attach',
     ].join('\n')
@@ -262,5 +281,117 @@ describe('parseQaPlan — fixture-capability scan is scoped to the plan preamble
     ].join('\n')
     expect(() => parseQaPlan(plan)).not.toThrow()
     expect(parseQaPlan(plan).fixtures).toEqual({})
+  })
+})
+
+// Review finding (Important) — under-scoping regression: the preamble-scoping fix
+// above defined PREAMBLE as "everything strictly before the first bulleted line".
+// But Task 6 (orchestrator, not yet built) may emit a fixture declaration AS A
+// BULLET in Pre-Requisites, e.g.:
+//   ## Pre-Requisites
+//   - Fixture: FX_A
+//       Provides fixture capabilities: alpha
+//
+//   - EndToEnd
+//       ...
+// Here "- Fixture: FX_A" IS the first bulleted line, so the old rule (a) excluded
+// it from the preamble — silently LOSING FX_A from the fixtures map (a false
+// negative worse than the original bug: a real fixture the B1/B2 gates need
+// vanishes with no diagnostic), and (b) misparsed it as a bogus `categories`
+// entry `"Fixture: FX_A"`. Fix: the preamble boundary is redefined as the first
+// bullet that is NOT a capability annotation (`isCapabilityAnnotationLine`) — a
+// bulleted Fixture:/Provides:/Requires: line is still preamble metadata, exactly
+// like its un-bulleted form.
+describe('parseQaPlan — bulleted fixture-capability annotations extend the preamble (Task 6 orchestrator compatibility)', () => {
+  it('captures a bulleted "- Fixture: FX_A" + un-bulleted "Provides:" continuation line, and does not pollute categories', () => {
+    const plan = [
+      'Feature QA Plan — Bulleted Fixture',
+      '',
+      '## Pre-Requisites',
+      '- Fixture: FX_A',
+      '    Provides fixture capabilities: alpha',
+      '',
+      '- EndToEnd',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const { fixtures, categories, scenarios } = parseQaPlan(plan)
+    expect(fixtures).toEqual({ FX_A: { provides: [{ token: 'alpha' }] } })
+    // The bulleted Fixture: line must NOT show up as a bogus category...
+    expect(categories).toEqual(['EndToEnd'])
+    // ...and the real scenario tree still parses normally.
+    expect(scenarios).toHaveLength(1)
+    expect(scenarios[0].steps).toEqual([{ action: 'Step', expected: 'Result' }])
+  })
+
+  it('captures a MIX of un-bulleted and bulleted fixture declarations in the same preamble', () => {
+    const plan = [
+      'Feature QA Plan — Mixed Bulleting',
+      '',
+      '## Pre-Requisites',
+      'Fixture: FX_Plain',
+      'Provides fixture capabilities: plain-cap',
+      '- Fixture: FX_Bulleted',
+      '    Provides fixture capabilities: bulleted-cap',
+      '',
+      '- EndToEnd',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const { fixtures, categories } = parseQaPlan(plan)
+    expect(fixtures).toEqual({
+      FX_Plain: { provides: [{ token: 'plain-cap' }] },
+      FX_Bulleted: { provides: [{ token: 'bulleted-cap' }] },
+    })
+    expect(categories).toEqual(['EndToEnd'])
+  })
+
+  it('keeps capturing successive bulleted Fixture:/Provides: bullets until the first non-annotation bullet ends the preamble', () => {
+    const plan = [
+      'Feature QA Plan — Multiple Bulleted Fixtures',
+      '',
+      '## Pre-Requisites',
+      '- Fixture: FX_First',
+      '    Provides fixture capabilities: first-cap',
+      '- Fixture: FX_Second',
+      '    Provides fixture capabilities: second-cap',
+      '',
+      '- EndToEnd',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const { fixtures, categories, scenarios } = parseQaPlan(plan)
+    expect(fixtures).toEqual({
+      FX_First: { provides: [{ token: 'first-cap' }] },
+      FX_Second: { provides: [{ token: 'second-cap' }] },
+    })
+    expect(categories).toEqual(['EndToEnd'])
+    expect(scenarios).toHaveLength(1)
+  })
+
+  // Position guard, mirrored against the "after the preamble" case in the describe
+  // block above: when the "- Fixture: Setup" bullet IS the very first bullet in the
+  // whole document, it is unambiguously preamble (there is no earlier non-annotation
+  // bullet to have already ended it) — so it is captured as a real fixture, not a
+  // category, even with no "Provides:" line following it.
+  it('treats a "- Fixture: Setup" bullet as a preamble declaration — not a category — when it is the very first bullet in the document', () => {
+    const plan = [
+      'Feature QA Plan — Category Named Fixture At Start',
+      '',
+      '- Fixture: Setup',
+      '    - Sub',
+      '        - Scenario <P1>',
+      '            - Step',
+      '                - Result',
+    ].join('\n')
+    const { categories, fixtures } = parseQaPlan(plan)
+    expect(fixtures).toEqual({ Setup: { provides: [] } })
+    expect(categories).not.toContain('Fixture: Setup')
   })
 })
