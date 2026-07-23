@@ -7,6 +7,7 @@ import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { manifestBrowserUnits } from '../coverage-contract/manifestReconcile.mjs'
+import { assertManifestReadable, hasDeclaredV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
@@ -174,6 +175,27 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   const events = await readEvents(runDir)
   const objectResults = await listObjectResults(runDir)
   const scenarioResults = await listScenarioResults(runDir)
+
+  // Fix A2 (part 2, controller-directed): fail closed before any mutation
+  // below (object-status writes, event appends, the task.json scenario
+  // fold). A v2-shaped scenario identity — already tracked in task.json's
+  // scenarios, or among on-disk scenarios/<id>/result.json ids — without a
+  // readable frozen manifest must not silently reconcile through this
+  // recovery path either. Scoped to scenario identities only (this module
+  // has no notion of test_progress.md or its marker); gated behind an early
+  // presence check so a fresh v2 run before Stage 6 dispatch (task.scenarios
+  // still empty, no scenario results on disk yet) never fires this — there
+  // is no v2 identity yet to protect.
+  const taskForV2Guard = await readJson(join(runDir, 'task.json'), null)
+  const guardScenarioIds = [
+    ...(taskForV2Guard?.scenarios || []).map((s) => s.id),
+    ...scenarioResults.map((r) => r.id),
+  ]
+  const v2Signal = hasDeclaredV2Signal({ scenarioIds: guardScenarioIds })
+  if (v2Signal) {
+    const manifestForV2Guard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertManifestReadable({ signal: v2Signal, manifest: manifestForV2Guard, hint: `runDir=${runDir}` })
+  }
 
   // Task 8b: routed through updateObjectStatus(Locked) rather than the old
   // unconditional writeObjectsManifest — `locked` selects the variant that

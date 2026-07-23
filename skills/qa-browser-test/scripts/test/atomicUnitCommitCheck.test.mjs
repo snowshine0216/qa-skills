@@ -9,6 +9,14 @@ import { commitCheck, commitUnit } from '../lib/unit-commit/atomicUnitCommit.mjs
 
 const EVIDENCE = { screenshots: ['scenarios/scenario-01--Library-Report--authoring/screenshots/001.png'], console: [], network: [] }
 const UNIT_ID = 'scenario-01--Library-Report--authoring'
+// Fix A2 (part 2, controller-directed): a v2-shaped id can only exist in
+// production when a frozen manifest produced it — pairing UNIT_ID (v2-shaped)
+// with "no coverage_execution_manifest.json" models an impossible-in-
+// production combination that reconcileFromDisk's guard now (correctly)
+// rejects. The two "pure v1 run" tests below test commitUnit's OWN v1-vs-v2
+// check_results branching (manifest absent -> no check_results key), which
+// needs a REALISTIC v1 identity to do that without tripping the v2 guard.
+const V1_UNIT_ID = 'scenario-01'
 
 function makeRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'auc-check-'))
@@ -152,9 +160,9 @@ describe('commitUnit — v2 check_results extension (coexists with v1 aggregate 
   it('a pure v1 run (no coverage_execution_manifest.json) writes result.json with NO check_results key at all', async () => {
     const runDir = makeRunDir()
     try {
-      seedScenarioResult(runDir, UNIT_ID)
-      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
-      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+      seedScenarioResult(runDir, V1_UNIT_ID)
+      await commitUnit({ runDir, kind: 'scenario', unitId: V1_UNIT_ID, attempt: 1, generation: 1 })
+      const result = JSON.parse(readFileSync(join(runDir, 'scenarios', V1_UNIT_ID, 'result.json'), 'utf8'))
       expect(result).not.toHaveProperty('check_results')
       expect(result.steps_total).toBe(2)
       expect(result.steps_pass).toBe(2)
@@ -239,8 +247,8 @@ describe('commitUnit — names the required checks still pending at commit time'
     const runDir = makeRunDir()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      seedScenarioResult(runDir, UNIT_ID)
-      await commitUnit({ runDir, kind: 'scenario', unitId: UNIT_ID, attempt: 1, generation: 1 })
+      seedScenarioResult(runDir, V1_UNIT_ID)
+      await commitUnit({ runDir, kind: 'scenario', unitId: V1_UNIT_ID, attempt: 1, generation: 1 })
       expect(pendingWarnings(warn)).toHaveLength(0)
     } finally {
       rmSync(runDir, { recursive: true, force: true })

@@ -26,7 +26,7 @@ import { SID_LINE_PATTERN } from './parseTestProgress.mjs'
 import { readProgress, writeLegacyProgress } from './progressRepository.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { reconcileSharded, reconcileV2Monolith } from './progressReconcileV2.mjs'
-import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
+import { assertManifestReadable, hasDeclaredV2Signal, hasV2ShapedHeaders } from '../coverage-contract/v2ManifestGuard.mjs'
 
 // Fresh `/gm` variant of the parser's SID matcher so counting matches what the
 // parser keys on (incl. the `$` end-anchor — won't count `<!-- sid: ... --> EXTRA`).
@@ -82,27 +82,53 @@ export async function reconcileProgress(runDir) {
     if (err.code === 'PROGRESS_MISSING') return { scenariosUpdated: 0, reason: 'no-progress-md' }
     throw err
   }
+  // Fix A2 (part 2, controller-directed): fail closed at reconcileProgress's
+  // very entry — before ANY of the three replay strategies below run (the
+  // sharded single-writer mutateProgressUnit path, the v2-monolith whole-file
+  // patch, or the v1 loop). The 4 pre-existing tests in
+  // progressReconcilerV2Monolith.test.mjs that used to exercise "v2 marker
+  // present, no manifest, reconcile succeeds" encoded the fail-open hole
+  // itself — every real v2 run has a manifest frozen at Stage 2, so that
+  // fixture shape was a test convenience, not a supported flow; those
+  // fixtures were updated (this same commit) to write a valid frozen
+  // manifest alongside the marker.
+  //
+  // Declared signal only here (the marker, or an already-parsed scenario id
+  // that is v2-shaped) — the narrower "v2-shaped header but marker missing"
+  // drift case is NOT this check's job; it's covered separately below by
+  // hasV2ShapedHeaders, preserved as its own guard so each check's
+  // responsibility stays distinct (see v2ManifestGuard.mjs).
+  const declaredScenarioIds = (parsed?.scenarios || []).map((s) => s.id)
+  const declaredSignal = hasDeclaredV2Signal({ progressText: md, scenarioIds: declaredScenarioIds })
+  if (declaredSignal) {
+    const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    assertManifestReadable({ signal: declaredSignal, manifest, hint: `runDir=${runDir}` })
+  }
+
   if (format === 'sharded') return reconcileSharded(runDir, parsed)
   if (/coverage_contract_version:\s*2\b/.test(md)) {
     return reconcileV2Monolith(runDir, md, parsed)
   }
 
-  // Fix A2 (Task 3): fail closed before falling through to the v1 legacy loop
-  // below. Reaching this point means the document carried neither the sharded
-  // format nor the v2 marker — the ordinary v1 case. But a document whose
+  // Fix A2 (Task 3, part 1) — narrow drift guard: reaching this point means
+  // the document carried neither the sharded format nor the v2 marker AND no
+  // already-parsed scenario id was v2-shaped (the declared check above didn't
+  // fire) — the ordinary v1 case, PROBABLY. But a document whose
   // `coverage_contract_version: 2` marker line was lost (hand edit, partial
   // migration, truncation) while its section headers are still v2-shaped
-  // (`scenario-NN--surface--mode`) would otherwise silently misread as v1: the
-  // v1 loop below only ever scans `scenario_result_scenario-NN.json` files,
-  // which a v2 unit's result (scenarios/<unitId>/result.json) never matches,
-  // so it would find nothing and quietly "succeed" having reconciled zero
-  // results. hasV2Signal's raw-header sniff (independent of which branch
-  // parseTestProgress took for this text) catches that drift; a genuine v1
-  // document never has a v2-shaped header, so this never fires for the v1
-  // path proper — the existing v1 loop stays byte-identical.
-  if (hasV2Signal({ progressText: md, scenarioIds: (parsed?.scenarios || []).map((s) => s.id) })) {
+  // (`scenario-NN--surface--mode`) parses via the v1 branch (which can never
+  // produce a v2-shaped id from a header), so the declared check above cannot
+  // see it. Without this, the v1 loop below — which only ever scans
+  // `scenario_result_scenario-NN.json` files, a name a v2 unit's result
+  // (scenarios/<unitId>/result.json) never matches — would find nothing and
+  // quietly "succeed" having reconciled zero results. hasV2ShapedHeaders
+  // sniffs the raw markdown directly, independent of which branch
+  // parseTestProgress took; a genuine v1 document never has a v2-shaped
+  // header, so this never fires for the v1 path proper.
+  const headerDriftSignal = hasV2ShapedHeaders(md)
+  if (headerDriftSignal) {
     const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertV2ManifestPresence({ progressText: md, manifest, hint: `runDir=${runDir}` })
+    assertManifestReadable({ signal: headerDriftSignal, manifest, hint: `runDir=${runDir}` })
   }
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,

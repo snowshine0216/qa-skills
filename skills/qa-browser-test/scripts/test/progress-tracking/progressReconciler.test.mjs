@@ -517,22 +517,26 @@ describe('reconcileChecksById', () => {
   })
 })
 
-// ── Task 3 (fix A2, part 1) — fail closed on v2 identity drift, no manifest ─
+// ── Task 3 part 1 (superseded by part 2 below) — v2 identity drift, no ─────
+// manifest, marker missing
 //
-// Scope note: this guard is placed AFTER the `format === 'sharded'` and v2
-// marker (`coverage_contract_version: 2`) checks have both already had a
-// chance to return — it never fires for either of those, so it does not
-// touch the existing, currently-green "v2 marker present, no manifest yet"
-// transitional-monolith tests in progressReconcilerV2Monolith.test.mjs (that
-// shape is a legitimately-supported pre-canonical-migration flow, not the
-// hole this task closes). What it DOES catch: a document whose v2 marker
-// line was lost (hand edit, partial migration, truncation) while its section
-// headers are still v2-shaped (`scenario-NN--surface--mode`) — reaching this
-// point means neither of the two earlier checks recognized it as v2, so
-// without this guard it would silently fall into the v1 loop below, which
-// only scans `scenario_result_scenario-NN.json` files (a v2 unit's result
-// never matches that name) and would quietly "succeed" having reconciled
-// nothing.
+// Originally this guard was placed AFTER the `format === 'sharded'` and v2
+// marker checks, specifically so it would NOT fire on a "v2 marker present,
+// no manifest" document — at the time, progressReconcilerV2Monolith.test.mjs
+// had 4 tests exercising exactly that shape and expecting success. Part 2
+// (the controller-directed follow-up, see the next describe block) settled
+// that those 4 tests encoded the fail-open hole itself — every real v2 run
+// has a manifest frozen at Stage 2 — and updated their fixtures to write one,
+// which freed reconcileProgress's very entry to guard unconditionally on
+// "marker OR any parsed v2-shaped id" (hasDeclaredV2Signal). This block still
+// covers the ONE case that top-level check cannot: a document whose v2
+// marker line was lost (hand edit, partial migration, truncation) while its
+// section headers are still v2-shaped (`scenario-NN--surface--mode`) — the
+// v1 parser can never produce a v2-shaped parsed id from a header, so the
+// declared-signal check is blind to it. Without this guard it would silently
+// fall into the v1 loop below, which only scans
+// `scenario_result_scenario-NN.json` files (a v2 unit's result never matches
+// that name) and would quietly "succeed" having reconciled nothing.
 describe('reconcileProgress — fails closed on v2-shaped ids with no marker and no manifest', () => {
   it('rejects with a typed V2_MANIFEST_REQUIRED error, leaving test_progress.md byte-unchanged', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reconcile-drift-'))
@@ -613,6 +617,114 @@ describe('reconcileProgress — fails closed on v2-shaped ids with no marker and
         '# Test Progress\n\n## Status Summary\n- Total: 1\n- Completed: 0\n- Failed: 0\n- Pending: 1\n\n'
         + '## Scenarios\n\n### scenario-01 — A (P1)\n**Status:** ⏳ Pending\n\n**Steps:**\n1. [ ] do\n')
       // No coverage_execution_manifest.json — a true v1 run never has one.
+
+      await expect(reconcileProgress(runDir)).resolves.not.toThrow()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ── Task 3 part 2 (controller-directed) — full contract at reconcileProgress's
+// entry: v2 marker present OR any v2-shaped scenario id present, with no
+// readable frozen manifest, must fail BEFORE any of the three replay
+// strategies (sharded, v2-monolith, v1) ever runs — not just the narrow
+// header-drift case above.
+
+const V2_UNIT = 'scenario-04--Library-Report--authoring'
+
+function v2MonolithDoc() {
+  return [
+    '# Test Progress — CONTRACT-1',
+    '',
+    '<!-- coverage_contract_version: 2 -->',
+    '',
+    '## Status Summary',
+    '- Total: 1',
+    '- Completed: 0',
+    '- Failed: 0',
+    '- Blocked: 0',
+    '- Pending: 1',
+    '',
+    '## Scenarios',
+    '',
+    `### ${V2_UNIT} — Title`,
+    '**Status:** ⏳ Pending',
+    '**Coverage depth:** master',
+    '**Fixture:** (none)',
+    '**Depends on:** (none)',
+    '',
+    '**Setup:**',
+    '1. [ ] Open the fixture',
+    '',
+    '**Checks:**',
+    '(none)',
+    '',
+  ].join('\n')
+}
+
+describe('reconcileProgress — full fail-closed contract (v2 marker present, no manifest)', () => {
+  it('rejects with V2_MANIFEST_REQUIRED before reconcileV2Monolith ever runs, leaving test_progress.md byte-unchanged', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-contract-marker-'))
+    try {
+      writeFileSync(join(runDir, 'test_progress.md'), v2MonolithDoc())
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: V2_UNIT }] }))
+      // Deliberately: no coverage_execution_manifest.json — this is exactly the
+      // shape progressReconcilerV2Monolith.test.mjs's 4 fixtures used to have
+      // (and used to succeed on); those fixtures now write a manifest instead.
+
+      const before = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+
+      const err = await reconcileProgress(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+
+      expect(readFileSync(join(runDir, 'test_progress.md'), 'utf8')).toBe(before)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects with V2_MANIFEST_REQUIRED when coverage_execution_manifest.json exists but is corrupt JSON', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-contract-corrupt-'))
+    try {
+      writeFileSync(join(runDir, 'test_progress.md'), v2MonolithDoc())
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
+
+      const err = await reconcileProgress(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects with V2_MANIFEST_REQUIRED when coverage_execution_manifest.json is structurally invalid (empty execution_units)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-contract-empty-'))
+    try {
+      writeFileSync(join(runDir, 'test_progress.md'), v2MonolithDoc())
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 2, source_scenarios: [], execution_units: [], checks: [], dependencies: [],
+      }))
+
+      const err = await reconcileProgress(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('succeeds once a valid frozen manifest is present alongside the marker (the actually-supported v2-monolith flow)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-contract-valid-'))
+    try {
+      writeFileSync(join(runDir, 'test_progress.md'), v2MonolithDoc())
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 2,
+        source_scenarios: [{ id: 'scenario-04', title: 'Title', priority: 'P1' }],
+        execution_units: [{ id: V2_UNIT, source_scenario_id: 'scenario-04', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' }],
+        checks: [], dependencies: [],
+      }))
 
       await expect(reconcileProgress(runDir)).resolves.not.toThrow()
     } finally {

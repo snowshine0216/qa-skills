@@ -62,6 +62,31 @@ function writeResult(runDir, unitId, result) {
   writeFileSync(join(unitDir, 'result.json'), JSON.stringify({ scenario_id: unitId, ...result }))
 }
 
+// Fix A2 (part 2, controller-directed): every real v2 run has a frozen
+// coverage_execution_manifest.json by Stage 2 — omitting it here was a test
+// convenience that happened to encode the exact fail-open hole the guard now
+// closes. Written alongside test_progress.md/task.json in every test below
+// so these fixtures keep testing what they meant to test (v2-monolith
+// reconciliation semantics) under the fail-closed contract.
+function writeManifest(runDir) {
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+    coverage_contract_version: 2,
+    source_scenarios: [
+      { id: 'scenario-01', title: 'Pass unit', priority: 'P2' },
+      { id: 'scenario-02', title: 'Blocked unit', priority: 'P2' },
+      { id: 'scenario-03', title: 'Dispatched unit', priority: 'P2' },
+      { id: 'scenario-04', title: 'Pending unit', priority: 'P2' },
+    ],
+    execution_units: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id, i) => ({
+      id, source_scenario_id: `scenario-0${i + 1}`, surface: 'Library-Report', mode: 'authoring',
+      kind: 'browser', coverage_depth: 'master',
+    })),
+    checks: [],
+    dependencies: [],
+    content_hash: 'test-fixture-hash',
+  }))
+}
+
 describe('reconcileProgress — v2 legacy monolith ground truth', () => {
   it('updates unit sections in place, removes appended stubs, and counts dispatched no-result separately', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reconcile-v2-monolith-'))
@@ -70,6 +95,7 @@ describe('reconcileProgress — v2 legacy monolith ground truth', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         scenarios: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id) => ({ id })),
       }))
+      writeManifest(runDir)
       writeFileSync(join(runDir, 'events.jsonl'), `${JSON.stringify({
         kind: 'scenario_start', stage: 'execution', scenario_id: NO_RESULT_ID, attempt: 1,
       })}\n`)
@@ -119,6 +145,7 @@ describe('reconcileProgress — v2 legacy monolith ground truth', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         scenarios: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id) => ({ id })),
       }))
+      writeManifest(runDir)
 
       const summary = await reconcileProgress(runDir)
       const markdown = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
@@ -144,6 +171,7 @@ describe('reconcileProgress — v2 legacy monolith ground truth', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         scenarios: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id) => ({ id })),
       }))
+      writeManifest(runDir)
 
       await reconcileProgress(runDir)
 
@@ -160,6 +188,7 @@ describe('reconcileProgress — v2 legacy monolith ground truth', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         scenarios: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id) => ({ id })),
       }))
+      writeManifest(runDir)
       writeFileSync(join(runDir, 'events.jsonl'), '{"kind":"scenario_start"\n')
 
       await expect(reconcileProgress(runDir)).rejects.toThrow(/events\.jsonl.*line 1/i)

@@ -489,3 +489,111 @@ describe('reconcileFromDisk — matrix per-page results', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 })
+
+// ── Fix A2 (part 2, controller-directed) — reconcileFromDisk fails closed ──
+// on a v2-shaped scenario identity with no readable frozen manifest, before
+// any of its mutations (object-status writes, event appends, the task.json
+// scenario fold) run. Scoped to scenario identities only — this module has
+// no notion of test_progress.md's marker.
+
+const V2_UNIT_A = 'scenario-04--Library-Report--authoring'
+const V2_UNIT_B = 'scenario-04--Library-Report--consumption'
+
+describe('reconcileFromDisk — fix A2 (part 2): fails closed on v2 identity without a manifest', () => {
+  it('throws V2_MANIFEST_REQUIRED before any mutation when task.json already tracks a v2-shaped scenario id, with no manifest', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-task-'))
+    try {
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { execution: { status: 'in_progress' } },
+        scenarios: [{ id: V2_UNIT_A, title: 'A', status: 'pending', steps_pass: 0 }],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+      // Deliberately: no coverage_execution_manifest.json.
+
+      const taskBefore = readJsonRaw(join(runDir, 'task.json'))
+
+      const err = await reconcileFromDisk(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+
+      // No mutation happened — task.json was never rewritten (no updated_at
+      // stamp added, no scenario fold attempted).
+      expect(readJsonRaw(join(runDir, 'task.json'))).toBe(taskBefore)
+      expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('throws V2_MANIFEST_REQUIRED before any mutation when an on-disk scenarios/<id>/result.json id is v2-shaped, with no manifest — even if task.json itself is absent', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-result-'))
+    try {
+      mkdirSync(join(runDir, 'scenarios', V2_UNIT_B), { recursive: true })
+      await writeJson(join(runDir, 'scenarios', V2_UNIT_B, 'result.json'), {
+        scenario_id: V2_UNIT_B, status: 'pass', steps_pass: 1, steps_total: 1,
+      })
+      // Deliberately: no task.json, no coverage_execution_manifest.json.
+
+      const err = await reconcileFromDisk(runDir).catch((e) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('succeeds once a valid frozen manifest is restored alongside the same v2-shaped task.json scenario', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-fixed-'))
+    try {
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { execution: { status: 'in_progress' } },
+        scenarios: [{ id: V2_UNIT_A, title: 'A', status: 'pending', steps_pass: 0 }],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+      await writeJson(join(runDir, 'coverage_execution_manifest.json'), {
+        coverage_contract_version: 2,
+        source_scenarios: [{ id: 'scenario-04', title: 'A', priority: 'P1' }],
+        execution_units: [{ id: V2_UNIT_A, source_scenario_id: 'scenario-04', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' }],
+        checks: [], dependencies: [],
+      })
+
+      await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT fire for a fresh v2 run before Stage 6 dispatch — task.scenarios empty, no scenario results yet, no manifest', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-fresh-'))
+    try {
+      // A run that has completed test_plan (v2) but not yet reached execution:
+      // no coverage_execution_manifest.json (not yet frozen, or already
+      // consumed/removed by a prior stage in this synthetic fixture), empty
+      // task.scenarios, and no scenarios/ dir at all. There is no v2 identity
+      // yet for the guard to protect — it must be a no-op here.
+      await writeJson(join(runDir, 'task.json'), {
+        run_id: 'R', status: 'in_progress',
+        stages: { test_plan: { status: 'completed' }, execution: { status: 'pending' } },
+        scenarios: [],
+      })
+      await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
+
+      await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('v1 (plain scenario-NN ids, no manifest) is unaffected — the existing seedRun fixture above stays green', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'recon-v2guard-v1-'))
+    try {
+      await seedRun(runDir)
+      await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})
