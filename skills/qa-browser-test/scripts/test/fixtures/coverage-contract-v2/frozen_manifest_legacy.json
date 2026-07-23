@@ -1,0 +1,252 @@
+{
+  "coverage_contract_version": 2,
+  "source_scenarios": [
+    {
+      "id": "scenario-01",
+      "title": "Metric data type renders correctly in Library",
+      "priority": "P1"
+    },
+    {
+      "id": "scenario-02",
+      "title": "Metric data type renders correctly on a second Library report",
+      "priority": "P2"
+    },
+    {
+      "id": "scenario-03",
+      "title": "Chart type renders correctly in BI Web",
+      "priority": "P2"
+    }
+  ],
+  "execution_units": [
+    {
+      "id": "scenario-01--Library-Report--authoring",
+      "source_scenario_id": "scenario-01",
+      "surface": "Library-Report",
+      "mode": "authoring",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-01--Library-Report--consumption",
+      "source_scenario_id": "scenario-01",
+      "surface": "Library-Report",
+      "mode": "consumption",
+      "kind": "browser",
+      "coverage_depth": "secondary"
+    },
+    {
+      "id": "scenario-01--Workstation-Report--authoring",
+      "source_scenario_id": "scenario-01",
+      "surface": "Workstation-Report",
+      "mode": "authoring",
+      "kind": "unsupported",
+      "coverage_depth": null
+    },
+    {
+      "id": "scenario-02--Library-Report--authoring",
+      "source_scenario_id": "scenario-02",
+      "surface": "Library-Report",
+      "mode": "authoring",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-02--Library-Report--consumption",
+      "source_scenario_id": "scenario-02",
+      "surface": "Library-Report",
+      "mode": "consumption",
+      "kind": "browser",
+      "coverage_depth": "secondary"
+    },
+    {
+      "id": "scenario-03--BIWeb-Dashboard--authoring",
+      "source_scenario_id": "scenario-03",
+      "surface": "BIWeb-Dashboard",
+      "mode": "authoring",
+      "kind": "browser",
+      "coverage_depth": "master"
+    },
+    {
+      "id": "scenario-03--BIWeb-Dashboard--consumption",
+      "source_scenario_id": "scenario-03",
+      "surface": "BIWeb-Dashboard",
+      "mode": "consumption",
+      "kind": "browser",
+      "coverage_depth": "secondary"
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "b2874294f9631e3b4d96aa01a3a81f949897903e4aa4e7fe4be35105e46ae9ab",
+      "source_scenario_id": "scenario-01",
+      "unit_id": "scenario-01--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "Date",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "85ab72ce070db46893c72721b8f63622d2d8b0a568bc5d26fc0a1fe3f66f71d0",
+      "source_scenario_id": "scenario-01",
+      "unit_id": "scenario-01--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "String",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "915cf7aff8d89f6a97951193d5bbedfce5994752e66d22fb3c3f16248f4a0336",
+      "source_scenario_id": "scenario-01",
+      "unit_id": "scenario-01--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "Char",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "3e381417a69e515d2a304e6de87426556548e32943b1b8b2336b044d0f665e32",
+      "source_scenario_id": "scenario-02",
+      "unit_id": "scenario-02--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "String",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "2557d6374df84b2fb8c20c4ee3adf84d01844ca11c1f2272d523670160b52ee1",
+      "source_scenario_id": "scenario-02",
+      "unit_id": "scenario-02--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "Date",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "fc7ff69a40ff1899d91089ed894a2c89a08118cac0061998d069bc9159741e44",
+      "source_scenario_id": "scenario-02",
+      "unit_id": "scenario-02--Library-Report--authoring",
+      "dimension": "metric-data-type",
+      "value": "Char",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "313312952cda2319fb5e39fe1242145a150310da265204ec0e151056f0ddcc9a",
+      "source_scenario_id": "scenario-03",
+      "unit_id": "scenario-03--BIWeb-Dashboard--authoring",
+      "dimension": "chart-type",
+      "value": "Bar",
+      "fixture_name": "QA-ChartType-Dashboard",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "c04eb8f494c7843cb6c4854bc6de6a16c1df9ac359e2ce05f774c8cfe6b15f02",
+      "source_scenario_id": "scenario-03",
+      "unit_id": "scenario-03--BIWeb-Dashboard--authoring",
+      "dimension": "chart-type",
+      "value": "Line",
+      "fixture_name": "QA-ChartType-Dashboard",
+      "coverage_depth": "master",
+      "status_kind": "required"
+    },
+    {
+      "check_id": "5215f4e58c13bbf631cb936873e6bcdd10141b6403ef6976b5c702e673b839b9",
+      "source_scenario_id": "scenario-01",
+      "unit_id": "scenario-01--Library-Report--consumption",
+      "dimension": "metric-data-type",
+      "value": "Date",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "secondary",
+      "status_kind": "canary"
+    },
+    {
+      "check_id": "83a26a3557e5e7637dfaf86a95aea3a87d16bbc4351f7ce4768269792ed6d317",
+      "source_scenario_id": "scenario-02",
+      "unit_id": "scenario-02--Library-Report--consumption",
+      "dimension": "metric-data-type",
+      "value": "String",
+      "fixture_name": "QA-MetricType-Report",
+      "coverage_depth": "secondary",
+      "status_kind": "conditional"
+    },
+    {
+      "check_id": "9d5be9dff8ec3788a531b7c42cd235f43592b90c110b4a070aba9721142b24ed",
+      "source_scenario_id": "scenario-03",
+      "unit_id": "scenario-03--BIWeb-Dashboard--consumption",
+      "dimension": "chart-type",
+      "value": "Bar",
+      "fixture_name": "QA-ChartType-Dashboard",
+      "coverage_depth": "secondary",
+      "status_kind": "canary"
+    }
+  ],
+  "fixture_groups": [
+    {
+      "surface": "Library-Report",
+      "mode": "consumption",
+      "fixture": "QA-MetricType-Report",
+      "canaryCheckId": "5215f4e58c13bbf631cb936873e6bcdd10141b6403ef6976b5c702e673b839b9",
+      "requiredCheckIds": [
+        "5215f4e58c13bbf631cb936873e6bcdd10141b6403ef6976b5c702e673b839b9"
+      ],
+      "conditionalCheckIds": [
+        "83a26a3557e5e7637dfaf86a95aea3a87d16bbc4351f7ce4768269792ed6d317"
+      ]
+    },
+    {
+      "surface": "BIWeb-Dashboard",
+      "mode": "consumption",
+      "fixture": "QA-ChartType-Dashboard",
+      "canaryCheckId": "9d5be9dff8ec3788a531b7c42cd235f43592b90c110b4a070aba9721142b24ed",
+      "requiredCheckIds": [
+        "9d5be9dff8ec3788a531b7c42cd235f43592b90c110b4a070aba9721142b24ed"
+      ],
+      "conditionalCheckIds": []
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "scenario-01--Library-Report--authoring",
+      "to": "scenario-01--Library-Report--consumption",
+      "type": "requires_artifact"
+    },
+    {
+      "from": "scenario-02--Library-Report--authoring",
+      "to": "scenario-02--Library-Report--consumption",
+      "type": "requires_artifact"
+    },
+    {
+      "from": "scenario-03--BIWeb-Dashboard--authoring",
+      "to": "scenario-03--BIWeb-Dashboard--consumption",
+      "type": "requires_artifact"
+    }
+  ],
+  "expected_counts": {
+    "source_scenarios": 3,
+    "browser_units": 6,
+    "unsupported_units": 1,
+    "master_units": 3,
+    "secondary_units": 3,
+    "checks": 11
+  },
+  "warnings": [
+    {
+      "kind": "duplicate_declaration",
+      "source_scenario_id": "scenario-01",
+      "dimension": "metric-data-type",
+      "value": "Date"
+    }
+  ],
+  "env_build_identity": {
+    "env": "frozen-fixture",
+    "build": "11.6.0700"
+  },
+  "content_hash": "e9d9b0f689a3745d6d442fc7f991f89872c0a969e5110f991826f0eac69a99df"
+}

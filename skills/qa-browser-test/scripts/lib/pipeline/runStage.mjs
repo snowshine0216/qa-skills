@@ -66,7 +66,8 @@ import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
-import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
+import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
+import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
 import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_SHARD } from '../coverage-contract/gateRouter.mjs'
@@ -750,19 +751,27 @@ export async function generateCoverageExecutionManifest(runDir) {
 
   const envBuildIdentity = await readJson(join(runDir, 'context', 'environment.json'), {})
   const policy = await readJson(join(runDir, 'coverage_policy.json'), {})
-  // Re-derived from CURRENT inputs on every call — this is the same buildManifest +
-  // freezeManifest composition the fresh-generation path below uses, run unconditionally
-  // so a resume can compare it against whatever is already on disk (see
-  // assertManifestNotStale). freezeManifest is a pure content-addressed hash (canonical
-  // key-sorted serialization) — identical inputs always re-derive the identical hash, so
-  // an unchanged resume never spuriously diverges here.
-  const manifest = buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity, policy, contractVersion: 2 })
-  const frozen = freezeManifest(manifest)
+  const buildArgs = { parsedPlan, objectsToCreate, envBuildIdentity, policy, contractVersion: 2 }
 
+  // Fix A3 part 1 (Task 6): a resume must re-derive its comparison manifest with
+  // whichever builder produced what is ALREADY on disk, not unconditionally with
+  // whatever builder is current. `buildManifest` gains `manifest_schema_version: 2`
+  // and any future schema-shape change (e.g. Task 7's tagged-union checks) lands
+  // there; `buildManifestLegacy` is a frozen-in-time re-export of today's exact
+  // output. Every manifest ever frozen before this task carries no
+  // `manifest_schema_version` field at all — resolveManifestSchemaVersion resolves
+  // that absence to v1 — so it re-derives through buildManifestLegacy forever and
+  // never spuriously hash-mismatches just because buildManifest's shape moved on.
   if (existing) {
-    assertManifestNotStale(existing, frozen)
+    const rebuild = resolveManifestSchemaVersion(existing) === 1 ? buildManifestLegacy : buildManifest
+    const freshlyDerived = freezeManifest(rebuild(buildArgs))
+    assertManifestNotStale(existing, freshlyDerived)
     return existing
   }
+
+  // No existing manifest on disk: this is a brand-new freeze, always through the
+  // CURRENT builder — Task 6 adds no path that freezes a new legacy-shaped manifest.
+  const frozen = freezeManifest(buildManifest(buildArgs))
 
   // No check journal exists yet at the Stage-3 boundary (Task 6 owns it) — an empty
   // priorResults input is the correct default for a fresh manifest's first freeze.

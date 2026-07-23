@@ -3,6 +3,14 @@
 // A manifest revision is never mutated in place — freezeManifest always computes a
 // fresh hash from the manifest's current content; a source or fixture change therefore
 // yields a new content_hash rather than an in-place edit.
+//
+// Schema-version-agnostic by design (fix A3 part 1, Task 6): canonicalStringify sorts
+// every object's own keys recursively, so whether a manifest carries
+// `manifest_schema_version` (buildManifest, schema v2+) or omits it entirely
+// (buildManifestLegacy / any manifest frozen before this field existed, schema v1)
+// changes nothing about HOW this file hashes it — freezeManifest never needs to know
+// which builder produced its input. manifestBuilder.mjs owns picking the field; this
+// module only ever hashes whatever shape it is handed.
 import { createHash } from 'node:crypto'
 
 // Pure: deterministic serialization — object keys are sorted recursively so the hash

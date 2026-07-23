@@ -138,7 +138,13 @@ function buildExpectedCounts(scenarioCount, executionUnits, checks) {
   }
 }
 
-export function buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity = null, policy = {}, contractVersion = 2 }) {
+// Pure: every field TODAY's manifest carries, independent of schema versioning — the
+// exact shared shape both the current (v2) builder and the frozen legacy builder
+// return verbatim. Task 7 forks v2's check generation (tagged union + acceptance
+// checks) on top of this same shared unit/fixture/count/dependency scaffolding;
+// nothing in this function may change once a schema version depends on it, since
+// `buildManifestLegacy` (below) is a frozen-in-time re-export of it.
+function buildManifestBody({ parsedPlan, objectsToCreate, envBuildIdentity = null, policy = {}, contractVersion = 2 }) {
   const scenarios = parsedPlan?.scenarios || []
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
   const bindingLookup = buildBindingLookup(bindings)
@@ -181,4 +187,28 @@ export function buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity = 
     env_build_identity: envBuildIdentity,
     content_hash: null,
   }
+}
+
+// Fix A3 part 1 (Task 6): `manifest_schema_version` distinguishes what SHAPE a frozen
+// manifest's checks/fields are in from `coverage_contract_version` (the check-id/tuple
+// fingerprint input above, unrelated) — resolveManifestSchemaVersion treats its absence
+// as v1 (every manifest ever frozen before this task). Adding this field changes the
+// canonical hash of manifests built from here on — that is fine, and intentional, for
+// NEW manifests; it must never be used to re-hash a manifest already frozen on disk
+// (see runStage.mjs's generateCoverageExecutionManifest / assertManifestNotStale, which
+// picks buildManifestLegacy for exactly that case).
+export function buildManifest(args) {
+  return { ...buildManifestBody(args), manifest_schema_version: 2 }
+}
+
+// Fix A3 part 1 (Task 6): frozen-in-time re-export of TODAY's exact buildManifest output
+// — no `manifest_schema_version` field, today's untagged check shape. Pinned against
+// `test/fixtures/coverage-contract-v2/frozen_manifest_legacy.json` (see
+// manifestSchemaCompat.test.mjs) so it can never drift once a schema-2+ builder change
+// (Task 7's tagged-union checks) lands in buildManifestBody/buildManifest. Any future
+// change to buildManifestBody's shared logic must keep this function's OUTPUT byte-
+// identical to the pinned fixture — if that ever becomes impossible, buildManifestLegacy
+// must be forked into its own standalone implementation rather than edited in place.
+export function buildManifestLegacy(args) {
+  return buildManifestBody(args)
 }
