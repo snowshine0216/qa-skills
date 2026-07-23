@@ -24,6 +24,15 @@ export function normalizeValue(s) {
   return String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
+// Pure (Task 4B): the value STRING of a dimensions[].values[] entry — legacy
+// entries are bare strings; value-metadata entries are objects carrying the
+// string under `value`. Every reader that keys/lints/compares on the value
+// text goes through this so both shapes stay valid everywhere.
+export function spineValueString(entry) {
+  if (typeof entry === 'string') return entry
+  return typeof entry?.value === 'string' ? entry.value : ''
+}
+
 // Pure: the canonical per-axis dimension id. expandPerAxisDimensions generates
 // ids with this; capabilityProvenance validates against it. Same function, so a
 // stanza axis containing ";" can never produce a mismatch.

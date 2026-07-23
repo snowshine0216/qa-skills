@@ -1,0 +1,18 @@
+{
+  "feature_key": "BCIN-8337",
+  "summary": "Enhance the advanced sorting capability in report and modern grid.",
+  "issue_type": "Feature",
+  "priority": "Highest",
+  "target_release": "26.08",
+  "labels": [
+    "26.08_Doc_Plan",
+    "Committed",
+    "InternalUXReviewed_PendoEmbeddingReviewed",
+    "Library_Report",
+    "Library_and_Dashboards"
+  ],
+  "status_at_freeze": "Validation In Progress",
+  "evidence_cutoff": "2026-07-23T04:00:00.000Z",
+  "description_digest": "Two enhancements to grid advanced sort: (1) a Sort Criteria selection of the attribute-element combination when sorting by a metric in rows or columns; (2) hierarchical metric sort using group totals, ordering quarter, then region within quarter, then employee within region by revenue.",
+  "source": "Jira issue BCIN-8337 (sanitized excerpt; fetched read-only 2026-07-23)."
+}

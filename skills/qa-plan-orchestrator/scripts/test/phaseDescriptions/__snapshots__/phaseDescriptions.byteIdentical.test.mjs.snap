@@ -25,7 +25,7 @@ Preflight before you write or return any artifact:
 - Prefer user-observable wording over implementation-heavy wording in executable scenarios.
 
 Task:
-Read <RUN_DIR>/context/artifact_lookup_FEAT1.md and <RUN_DIR>/context/wiki_knowledge_FEAT1.md (if present — UNTRUSTED prior-knowledge reference) and write <RUN_DIR>/context/coverage_ledger_FEAT1.md. Do not invent deep research unless the user request explicitly required it.
+Read <RUN_DIR>/context/artifact_lookup_FEAT1.md and <RUN_DIR>/context/wiki_knowledge_FEAT1.md (if present — UNTRUSTED prior-knowledge reference) and write <RUN_DIR>/context/coverage_ledger_FEAT1.md and update <RUN_DIR>/context/coverage_ledger_FEAT1.json (risk-vector contract below). Do not invent deep research unless the user request explicitly required it.
 The ledger MUST contain EVERY one of these top-level headings as literal \`## \` lines (copy each line verbatim — no leading dash, no indent). If a section has no content, emit the heading followed by a single \`_no entries_\` line — do not skip:
 
 \`\`\`
@@ -44,6 +44,8 @@ The ledger MUST contain EVERY one of these top-level headings as literal \`## \`
 ## Mandatory Coverage Candidates
 ## Scenario Units
 ## Acceptance Criteria Traceability
+## Change Impact Inventory
+## Risk Interaction Matrix
 \`\`\`
 
 The \`## Scenario Units\` table MUST contain at least one mapped scenario row per \`C<N>\` candidate scenario in \`## Mandatory Coverage Candidates\`. Orphan candidates fail the downstream eval.
@@ -62,7 +64,7 @@ Worked example (copy the column shape verbatim):
     | --- | ----------------- | ------- | ------- | -------- | ------ |
     | S1  | Dashboard load    | user opens the dashboard | dashboard renders within 3s | P1 | artifact_lookup#row3 |
 
-PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: \`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, and \`## Explicit Exclusions\`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 14 \`## \` headings above. The final ledger must contain the 14 new-format headings AND the 3 legacy sections — 17 \`## \` headings in total. If \`## Scenario Mapping Table\` is absent after your write, \`validateCoverageLedger\` in qaPlanValidators.mjs:542 fails the run.
+PRESERVE PRE-SEEDED SECTIONS — a preparation step wrote a starter ledger at the same path with three legacy sections that downstream production validators still consume: \`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, and \`## Explicit Exclusions\`. Read that existing file FIRST, then when you rewrite it, keep those three legacy sections verbatim in addition to emitting the 17 \`## \` headings above. The final ledger must contain the 17 new-format headings AND the 3 legacy sections — 20 \`## \` headings in total. If \`## Scenario Mapping Table\` is absent after your write, \`validateCoverageLedger\` in qaPlanValidators.mjs:542 fails the run.
 
 \`## Scenario Mapping Table\` requires exactly 5 columns — the validator calls \`extractTableRows(section, 5)\` and silently drops every row with fewer than 5 cells. Preserve the pre-seeded header verbatim:
 
@@ -93,8 +95,61 @@ PRIOR KNOWLEDGE DISPOSITION (BLOCKING when wiki knowledge was retrieved) — \`c
     | prompt-import-progress | high | applied | C7, S12 |
     | grid-sort-locale | low | dismissed — superseded by AC3 | — |
 
+RISK VECTORS (BLOCKING — Task 3 structured risk contract) — the ledger carries a structured risk-vector contract in BOTH views, and the post-validator BLOCKS the run when they are missing, misaligned, or unresolvable:
+
+1. Markdown: emit \`## Change Impact Inventory\` and \`## Risk Interaction Matrix\` (two of the required headings above).
+2. JSON: read \${runDir}/context/coverage_ledger_\${featureId}.json (a preparation step seeded it), PRESERVE its existing keys (feature_id, generated_at, candidates), and add \`risk_vectors[]\`, \`id_migrations[]\`, \`change_dispositions[]\`, \`contradictions[]\`, \`coordinate_universe\`, and \`coordinate_dispositions[]\` — aligned row-for-row with the two Markdown sections.
+
+DERIVE the risk interactions from ALL of: Jira defects (\`context/jira_related_issues_\${featureId}.md\` — each open defect names a concrete state/transition analog), design matrices (\`context/design_contracts_\${featureId}.md\` rows, cite \`design_contract_ids\`), GitHub changed conditions (\`context/github_traceability_\${featureId}.md\` — its \`change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle\` columns map directly onto risk fields), shared consumers (every \`shared_consumers\` cell is a \`shared-dependency\` risk candidate), and platform branches (diverging platform code paths are \`platform\` risk candidates).
+
+\`## Change Impact Inventory\` — one row per GitHub traceability change row (plus Jira-defect/design-derived change analogs):
+
+    | change_id | origin | component | shared_consumers | mapped_risk_ids | disposition |
+    | --- | --- | --- | --- | --- | --- |
+    | PR-1234 | github | grid sort control | shared-grid-package | RISK-1, RISK-3 | — |
+
+EVERY GitHub change row MUST end up with either at least one mapped risk id, or a non-risk disposition recorded in JSON \`change_dispositions[]\` as \`{ "change_id": "…", "disposition": "no_qa_impact", "evidence_refs": ["<context artifact>#<fragment>"] }\` — an unmapped, undispositioned change row is a BLOCKING post-validation failure. Evidence refs must name context artifacts that exist in this run.
+
+\`## Risk Interaction Matrix\` — one row per risk vector, aligned 1:1 with JSON \`risk_vectors[]\`:
+
+    | display_id | kind | priority | preconditions | transitions | boundaries | oracle | coordinates | source_refs |
+
+JSON \`risk_vectors[]\` row shape (copy the field names exactly):
+
+    {
+      "id": "risk_7e3f2a1c",
+      "display_id": "RISK-1",
+      "kind": "state-transition",
+      "priority": "P0",
+      "source_refs": ["jira_related_issues_\${featureId}.md#<issue-key>"],
+      "preconditions": ["search results are active"],
+      "transitions": ["switch folder in popup tree"],
+      "boundaries": ["rapid repeat", "different folder depth"],
+      "oracle": "no application error and new folder contents render",
+      "coordinates": ["Library-Report/authoring"],
+      "fixture_capabilities": ["searchable folder tree"],
+      "change_ids": ["PR-1234"],
+      "evidence_status": "available"
+    }
+
+Risk-vector rules (each violation is a BLOCKING post-validation failure):
+- \`kind\` is exactly one of: \`state-transition\`, \`boundary\`, \`option-membership\`, \`shared-dependency\`, \`platform\`, \`persistence\`, \`negative-visibility\`.
+- CATEGORY-ONLY ROWS ARE FORBIDDEN. A row like "test sorting regression" — no precondition, no transition, no boundary, just a capability label — is invalid at ANY priority. Every row names the concrete state it starts from, the transition that exercises it, and an observable oracle. Nearby coverage is not a reproduction oracle.
+- P0/P1 rows MUST carry the full precondition → transition → observable-oracle shape. A P0/P1 row with no transition or no observable oracle is rejected.
+- Every \`source_refs\` entry resolves to a context artifact that exists in this run (\`<artifact-file>.md#<fragment>\`); every \`change_ids\` entry resolves to a \`change_id\` in the GitHub traceability table; every \`design_contract_ids\` entry resolves to a CT row in the design contracts artifact. Unresolvable references are rejected.
+- FIELD-SPECIFIC PRECEDENCE: approved Jira AC/design text defines EXPECTED behavior; a conflicting implementation diff or observation is a RISK, not a correction. Record each conflict in JSON \`contradictions[]\` as \`{ "id": "…", "field": "…", "expected_ref": "…", "conflicting_ref": "…", "risk_id": "risk_…" }\` — the \`risk_id\` MUST point at a risk vector covering the contradiction. Never silently pick a winner.
+- Consult the conditional mode-state bank (\`references/interrogation-taxonomy.md\`, \`## Conditional mode-state bank\`) even when no defect or PR names the state; emit only entries whose \`applies_when\` matches the feature evidence.
+
+SEMANTIC IDS — \`id\` is a deterministic semantic id (\`risk_<8-hex>\`, computed from the normalized kind + source refs + coordinates + transitions + oracle kind). The orchestrator recomputes and canonicalizes every id after your write, so equivalent rows converge on the same id no matter how you order their arrays. \`display_id\` ordinals (\`RISK-1\`, \`RISK-2\`, …) are DISPLAY-ONLY and never carry meaning. When you refine a row so its transition (or what its oracle observes) changes, its semantic id changes: record the mapping in \`id_migrations[]\` as \`{ "from_id": "risk_<old>", "to_id": "risk_<new>", "reason": "…" }\` instead of silently re-keying.
+
+COORDINATE UNIVERSE — build JSON \`coordinate_universe\` as \`{ "supported": [...], "evidence_named": [...] }\`: \`supported\` = the capability-matrix-supported surfaces for this product family (the coverage spine platform_matrix); \`evidence_named\` = surfaces named by Jira/design/PR/release evidence. Do NOT start from every company platform — a risk coordinate outside this universe is rejected as unbounded global-platform expansion. Then disposition the candidates in \`coordinate_dispositions[]\`:
+- A surface is N/A ONLY with positive evidence: \`{ "coordinate": "…", "disposition": "not_applicable", "evidence_refs": ["<context artifact>#<fragment>"] }\`. Silence is NEVER exclusion.
+- A silent candidate (no risk covers it, no evidence excludes it) gets EXACTLY ONE P3 primary-behavior presence smoke per platform family — \`{ "coordinate": "…", "disposition": "presence_smoke", "risk_id": "<P3 platform risk id>" }\` — never multiplied across values or modes.
+- Workstation is modeled per capability: \`workstation_route: "workstation_via_webstation"\` (with \`parity_evidence_ref\`) ONLY when the behavior has confirmed WebStation parity; \`workstation_route: "workstation_native_editor"\` for Report Editor, Dashboard Editor, or native-only behavior.
+
 MANDATORY FINAL CHECK before you finish — re-read the ledger file you just wrote and confirm:
-- [ ] Every one of the 14 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
+- [ ] Every one of the 17 \`## \` headings above appears verbatim in the file (no renaming, no dropping).
+- [ ] \`## Change Impact Inventory\` and \`## Risk Interaction Matrix\` are present, and coverage_ledger_\${featureId}.json carries the aligned \`risk_vectors[]\` (plus \`id_migrations[]\`/\`change_dispositions[]\`/\`contradictions[]\`/\`coordinate_universe\`/\`coordinate_dispositions[]\`) — every GitHub change row mapped or dispositioned, no category-only rows, P0/P1 rows with full precondition → transition → oracle shape.
 - [ ] The 3 legacy headings (\`## Scenario Mapping Table\`, \`## Coverage Distribution Summary\`, \`## Explicit Exclusions\`) also appear verbatim with their pre-seeded content preserved.
 - [ ] The file is well over 5 KB; if it is ~500 bytes you almost certainly emitted the stub format instead of the required scaffold.
 - [ ] \`## Mandatory Coverage Candidates\` has at least one \`C<N>\` row, and each \`C<N>\` is referenced by at least one \`S<N>\` row in \`## Scenario Units\` (no orphan candidates).
@@ -200,7 +255,10 @@ Pick exactly one form. Do not omit the section.
 
 Coverage mandate:
 - Extract EVERY distinct user-facing behavior from every source artifact, no matter how minor.
-- For each behavior: cover all entry points, all user types, all data variants, all error/recovery paths.
+- RISK-BASED ITERATION (replaces Cartesian authoring): derive scenarios from the ledger's \`risk_vectors[]\` (\`context/coverage_ledger_<FEATURE_ID>.json\`) — each risk is a precondition → transition → observable oracle on a concrete coordinate. Do NOT multiply entry points × user types × data variants × error paths into per-combination scenarios: author each distinct behavior/oracle ONCE, claim additional coordinates on the scenario's \`Applies to:\` line, and collapse uniform values onto an \`Iterates:\` line.
+- P0/P1 direct risk coverage is MANDATORY and cannot be silently trimmed: every P0/P1 \`risk_vectors[]\` row must have ONE scenario (or one explicit \`Depends on:\` ordered journey) that carries the row's preconditions, transitions, boundaries when specified, one of its declared coordinates, and a verification leaf whose observable kind matches the row's oracle — reuse the row's own wording so the mechanical traceability gate can match it, and tag the scenario with a \`- Risk refs:\` line (grammar in the Dimension-iteration section). Nearby coverage is not a reproduction oracle: "checkbox persists after reopen" cannot catch "unchecked checkbox still executes hierarchical sort".
+- Deduplicate ONLY identical transition/oracle/fixture-state/route checks — two checks differing in any one of those four are distinct coverage, never merge them. P2/P3 consumes the remaining budget; excess P2/P3 coverage becomes an approved \`deferred_coverage[]\` ledger entry (\`risk_id\`, \`estimated_cost\`, \`reason\`, \`approval_role\`, \`approved_by\`) instead of silent trimming.
+- No single value dimension may exceed 15% of the draft's executable checks without distinct-path evidence (evidence that each value exercises a distinct code/behavior path).
 - The coverage ledger is the floor, subject to the priority budget — it is not an unbounded ceiling. Produce scenarios up to the priority budget, ranked; cut below the line with a recorded disposition — \`covered-by: <survivor>\` (subsumed) or \`deferred: below-budget\` (real coverage not taken).
 - Cover i18n: locale-aware verification for each dialog string added/changed in this release.
 - Cover privilege boundaries: include scenarios for users with and without required privileges.
@@ -268,6 +326,8 @@ Each scenario states its behavior ONCE — never author a separate scenario per 
 
 ROLL-UP BAN: the Applies-to matrix line IS the roll-up mechanism — a scenario listing three coordinates on one Applies-to line already covers all three. Do NOT additionally write a scenario that claims the feature is consistent across surfaces or otherwise summarizes cross-surface behavior in prose instead of a concrete matrix line (banned shapes include "behaves consistently across surfaces" and "renders on every surface it was saved on"). Delete any such scenario and fold its coordinates into the Applies-to line of the scenario(s) it was summarizing.
 
+CLAIM MATRIX, NOT EXECUTION MATRIX: \`Applies to:\` is the scenario's CLAIM matrix — it must NOT imply exhaustive execution on every listed coordinate. Execution downstream selects one master coordinate and covers the other claimed coordinates with risk-driven canaries; never author per-coordinate copies of the same behavior to "guarantee" execution everywhere.
+
 ## Dimension iteration (mandatory when the spine surfaces content dimensions)
 
 Content dimensions — \`<RUN_DIR>/coverage_spine.json\` \`dimensions[]\` (each \`{id, values[]}\`, e.g. metric data types, sortable object types, render modes) — are declared with a sibling first-leaf line placed with (after) the \`Applies to:\` line, before the atomic action chain:
@@ -283,6 +343,24 @@ For EVERY spine dimension the draft MUST do exactly ONE of:
 - **disposition** — record a justified \`unconfirmed\` / \`out-of-scope\` / \`deferred: below-budget\` ledger row.
 
 BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping Table claims the whole dimension row is a CONTRACT VIOLATION — the phase-6 spine-coverage validator rejects the unproven value rows. The roll-up ban extends here: the \`Iterates:\` line IS the iteration mechanism, so prose like "repeat for all data types" or "for every object type" WITHOUT an \`Iterates:\` declaration line is BANNED (parallel to the Applies-to prose-roll-up ban).
+
+UNIFORM-VALUE RULE: uniform values belong in ONE \`Iterates:\` scenario; separate per-value scenarios are allowed only when behavior or the oracle DIFFERS per value. No single value dimension may exceed 15% of the draft's executable checks without distinct-path evidence.
+
+## Value roles (mandatory when dimensions[].values[] carry role metadata)
+
+When a spine dimension's \`values[]\` entries are OBJECTS carrying \`role\` metadata (\`representative\` / \`promoted\` / \`collapsed\` — the Task 4B value-equivalence contract), the enumerate-vs-iterate choice is already decided per value; draft exactly:
+
+- **One scenario per representative.** That scenario's \`Iterates:\` line lists the representative FIRST, then every value collapsed into it (\`collapsed_into\` = the representative), e.g. \`- Iterates: metric-data-type = Integer; Long\`. The collapsed members on that line are a VISIBLE EQUIVALENCE CLAIM — the representative's execution stands in for them via the recorded shared-path evidence — not extra execution units. Never silently drop a collapsed member from the line, and never author a separate scenario for a collapsed value.
+- **One direct scenario per promoted value**, carrying its declared \`boundaries[]\` as explicit boundary checks: each boundary (e.g. \`zero-falsy\`) gets its own step and an observable verification leaf in that scenario. A promoted value never hides inside the representative's \`Iterates:\` line.
+- **Representatives are fixed upstream** — each was chosen as authorable with verified typed observability (with substitution already applied by the partitioner). Do NOT swap in a different value at drafting time; if a representative looks infeasible, that is a finding for review, not a silent rewrite.
+
+## Risk refs (mandatory when the coverage ledger carries risk_vectors[])
+
+Declare which ledger risk vectors a scenario directly covers with a sibling first-leaf line placed with (after) the \`Applies to:\` / \`Iterates:\` lines, before the atomic action chain:
+
+    - Risk refs: risk_7e3f2a1c; risk_a81d9b20
+
+Each id MUST be a \`risk_<8hex>\` semantic id copied VERBATIM from \`risk_vectors[]\` in \`<RUN_DIR>/context/coverage_ledger_<FEATURE_ID>.json\` — display ordinals like \`RISK-3\` are optional human labels and never valid in this line. The phase-5a/6 traceability gate verifies each claim STRUCTURALLY: the scenario must carry that risk's preconditions, transitions, boundaries when specified, one declared coordinate on its \`Applies to:\` line, and a verification leaf whose observable kind matches the risk's oracle. A multi-scenario journey may satisfy one risk only when each later scenario declares \`- Depends on: <exact previous scenario title>\` forming one ordered journey — unrelated adjacent scenarios cannot combine. Risk priority is route-independent (verified WebStation parity, native-editor, mobile, or manual evidence all satisfy P0/P1), but a required manual gate without recorded evidence blocks overall completion. When the ledger JSON has no \`risk_vectors[]\`, omit this line.
 
 ## Common Setup (mandatory when preambles repeat)
 
@@ -507,6 +585,8 @@ JOURNEY SYNTHESIS TABLE SYNC: if you rename or retitle any scenario while refact
 GESTURE LINT INTEGRATION: read <RUN_DIR>/context/gesture_lint_FEAT1.md (emitted by the orchestrator before this phase runs). For every warning row in that file, add one entry under \`## Advisory Findings\` in <RUN_DIR>/context/review_notes_FEAT1.md with finding id \`AF-GESTURE-<n>\`, citing the line number, ui_element, and leaked_token. If the gesture lint file contains \`no figma_metadata available\` or \`0 warnings\`, record that under \`## Advisory Findings\` as a single \`AF-GESTURE-0\` row noting that lint was empty or skipped (this satisfies the artifact inventory and avoids the appearance of suppression).
 
 ACCEPTANCE CRITERIA COVERAGE AUDIT: emit a literal \`## Acceptance Criteria Coverage Audit\` section in <RUN_DIR>/context/review_notes_FEAT1.md. Read every \`AC<N>\` row from \`## Acceptance Criteria Traceability\` in <RUN_DIR>/context/coverage_ledger_FEAT1.md and the current draft <RUN_DIR>/drafts/qa_plan_phase4b_r1.md. For each AC, write one table row in the format \`| AC<N> | <ac_text> | mapped|unmapped|out_of_scope | <mapped_scenario_titles or em-dash> |\`. Use \`mapped\` when an EndToEnd scenario in the draft begins with \`[AC<N>]\`; use \`unmapped\` when none exists; use \`out_of_scope\` with an evidence-backed justification cell when the AC was explicitly deferred. When the coverage ledger says \`_no acceptance criteria found_\`, emit the section heading followed by \`_no acceptance criteria — gate auto-satisfied_\` and no rows.
+
+RISK TRACEABILITY AUDIT (BLOCKING when <RUN_DIR>/context/coverage_ledger_FEAT1.json carries \`risk_vectors[]\`): emit a literal \`## Risk Traceability Audit\` section in <RUN_DIR>/context/review_notes_FEAT1.md with one row per \`risk_vectors[]\` row, schema \`| risk_id | priority | scenario_titles | coverage | route | disposition |\`. \`coverage\` ∈ \`direct\` / \`partial\` / \`deferred\` / \`none\`. Every P0/P1 risk MUST be \`direct\` before \`accept\`: ONE scenario (or one explicit \`Depends on:\` ordered journey — unrelated adjacent scenarios cannot combine) carrying the risk's preconditions, transitions, boundaries when specified, a declared \`Applies to:\` coordinate, and a verification leaf whose observable kind matches the risk's oracle, tagged with a \`- Risk refs: <risk_id>\` line. Risk priority is route-independent — verified WebStation parity, native-editor, mobile, or manual evidence all satisfy P0/P1 — but a required manual gate without recorded evidence blocks overall completion and blocks \`accept\`. \`partial\` is visible-but-insufficient for P0/P1: nearby coverage is not a reproduction oracle ("checkbox persists after reopen" cannot catch "unchecked checkbox still executes hierarchical sort"). P2/P3 rows may be \`partial\`/\`deferred\` ONLY with an evidence-backed accepted-risk disposition recorded as an approved \`deferred_coverage[]\` ledger entry (\`risk_id\`, \`estimated_cost\`, \`reason\`, \`approval_role\`, \`approved_by\`). Your audit evidence is REVIEWER evidence — re-derive coverage from the draft and the ledger yourself; never copy the implementer's own claims forward. An unresolved source conflict (a ledger \`contradictions[]\` row without a mapped risk) is a blocking finding (\`BF-RISK-<n>\`). When the ledger JSON has no \`risk_vectors[]\`, emit the heading followed by \`_no risk vectors — audit auto-satisfied_\`.
 
 DUPLICATE CANDIDATE PRE-PASS (mechanical, hints only — tuned loose, overlapRatio threshold 0.6): the token-overlap pre-pass flagged 0 candidate pairs this round.
 

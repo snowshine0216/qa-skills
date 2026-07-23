@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+const skillMd = () => readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
 describe('SKILL.md (per-unit rework)', () => {
   const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
 
@@ -117,5 +119,58 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
     expect(spawnStep).toMatch(/attemptCount/)
     expect(spawnStep).toMatch(/same.{0,20}generation/i)
     expect(spawnStep).toMatch(/duplicate_target/)
+  })
+})
+
+// Task 7 Fix Round 1 — Finding 2 (Important): staging honesty. The v3 section
+// previously claimed "enforce executes v3: the sidecar is the sole source of
+// coverage_execution_manifest.json" with no disclosure that live dispatch
+// stops at a designed gate (Finding 1). It must instead say plainly: shadow
+// is the ACTIVE Milestone-B mode; enforce validates + freezes then stops;
+// live v3 dispatch is a follow-up increment gated on explicit maintainer
+// approval; and it must name the already-implemented, already-tested v3
+// toolkit modules so the next implementer finds them instead of re-deriving.
+describe('SKILL.md Coverage Contract v3 — staging honesty (Task 7 Fix Round 1, Finding 2)', () => {
+  const md = skillMd()
+  const section = md.slice(
+    md.indexOf('## Coverage Contract v3'),
+    md.indexOf('## Canonical Run Artifacts'),
+  )
+
+  it('has the v3 section to check', () => {
+    expect(section.length).toBeGreaterThan(500)
+  })
+
+  it('states shadow is the active Milestone-B mode', () => {
+    expect(section).toMatch(/shadow.{0,40}(is|remains).{0,20}active Milestone-B mode/i)
+  })
+
+  it('does NOT claim enforce executes v3 live, with no disclosure', () => {
+    expect(section).not.toMatch(/enforce executes v3: the sidecar is the sole source/)
+  })
+
+  it('states enforce validates and freezes the v3 manifest then stops at the designed gate', () => {
+    expect(section).toMatch(/enforce.{0,300}(validates|validate).{0,120}(freezes|freeze)/is)
+    expect(section).toMatch(/designed gate/i)
+  })
+
+  it('names live v3 dispatch as a follow-up increment gated on explicit maintainer approval', () => {
+    expect(section).toMatch(/follow-up increment/i)
+    expect(section).toMatch(/shadow.{0,5}→.{0,5}enforce approval/i)
+  })
+
+  it('names the implemented-and-tested v3 scheduling/journal/amplification/feedback modules', () => {
+    for (const symbol of [
+      'selectRunnableUnits',
+      'propagationEventsForFailure',
+      'activationEventsAfterMasterPass',
+      'appendUnitEvent',
+      'aggregateV3Run',
+      'computeAmplificationMetrics',
+      'buildFeedbackResults',
+      'writeFeedbackResults',
+    ]) {
+      expect(section).toContain(symbol)
+    }
   })
 })

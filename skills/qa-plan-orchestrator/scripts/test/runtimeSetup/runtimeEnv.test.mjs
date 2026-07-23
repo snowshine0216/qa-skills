@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildRuntimeSetup } from '../../lib/runtimeSetup/runtimeEnv.mjs'
+import { buildRuntimeSetup, resolveRequestedSources } from '../../lib/runtimeSetup/runtimeEnv.mjs'
 
 let outputDir
 let scriptDir
@@ -42,6 +42,29 @@ afterEach(() => {
     else process.env[key] = value
   }
   for (const key of Object.keys(previousEnv)) delete previousEnv[key]
+})
+
+// Task 2 (GitHub default-on): resolveRequestedSources is the seam that makes GitHub a
+// first-class default source alongside Jira, rather than an opt-in family a caller had
+// to explicitly name. It wraps normalizeRequestedSourceFamilies so string/array inputs
+// still normalize the same way, then guarantees 'github' is present exactly once.
+describe('resolveRequestedSources — GitHub is a default source, not opt-in', () => {
+  it('adds github alongside an explicitly requested jira', () => {
+    expect(resolveRequestedSources({ requested: 'jira' })).toEqual(['jira', 'github'])
+  })
+
+  it('falls back to the jira+github baseline when nothing is requested', () => {
+    expect(resolveRequestedSources({})).toEqual(['jira', 'github'])
+    expect(resolveRequestedSources({ requested: '' })).toEqual(['jira', 'github'])
+  })
+
+  it('does not duplicate github when it is already present in the request', () => {
+    expect(resolveRequestedSources({ requested: 'jira,github' })).toEqual(['jira', 'github'])
+  })
+
+  it('normalizes an array input the same way normalizeRequestedSourceFamilies does', () => {
+    expect(resolveRequestedSources({ requested: ['confluence'] })).toEqual(['confluence', 'github'])
+  })
 })
 
 describe('buildRuntimeSetup — figma (resolveCommand returns null)', () => {

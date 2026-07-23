@@ -98,6 +98,49 @@ export function canRunMoreChecks(journal) {
   return !isUnitBlockedBySetup(journal)
 }
 
+// ── Task 7 — coverage-contract v3 unit events (same append-only journal rules) ──
+//
+// The EXACT ten-state unit vocabulary from the execution contract (plan-
+// constraints "Execution contract, scheduling, and run accounting"). All run
+// tallies are DERIVED from this one journal (statusAggregate.aggregateV3Run) —
+// never counted anywhere else.
+export const V3_UNIT_STATUSES = Object.freeze([
+  'pending', 'running', 'pass', 'fail', 'conditional', 'deferred',
+  'manual_required', 'blocked', 'unsupported', 'cancelled',
+])
+
+// Terminal unit claims require redacted evidence before the transition is
+// recorded — same invariant appendCheckEvent enforces for v2 checks.
+export const V3_TERMINAL_UNIT_STATUSES = Object.freeze(['pass', 'fail', 'blocked', 'unsupported'])
+
+// Pure: append one v3 unit-state event. Append-only and immutable — always
+// returns a NEW array; rejection throws and leaves the caller's journal
+// untouched. `reason` carries typed propagation causes ('fixture', 'reset',
+// 'master-failed', activation reasons) so metrics/aggregation can derive
+// fixture-block rates from the journal alone.
+export function appendUnitEvent(journal, event) {
+  const base = Array.isArray(journal) ? journal : []
+  if (!event || typeof event.unit_id !== 'string' || event.unit_id.length === 0) {
+    throw rejectedError('appendUnitEvent: event.unit_id is required', 'UNIT_ID_REQUIRED')
+  }
+  if (!V3_UNIT_STATUSES.includes(event.status)) {
+    throw rejectedError(`appendUnitEvent: invalid status "${event.status}" for unit ${event.unit_id}`, 'INVALID_STATUS')
+  }
+  if (V3_TERMINAL_UNIT_STATUSES.includes(event.status) && !hasSufficientEvidence(event.evidence)) {
+    throw rejectedError(
+      `appendUnitEvent: terminal status "${event.status}" for unit ${event.unit_id} requires evidence before the transition is recorded`,
+      'EVIDENCE_REQUIRED',
+    )
+  }
+  return [...base, {
+    unit_id: event.unit_id,
+    status: event.status,
+    reason: event.reason ?? null,
+    evidence: event.evidence != null ? redactEvidenceObject(event.evidence) : null,
+    ts: event.ts ?? new Date().toISOString(),
+  }]
+}
+
 // Pure: the most recent event journaled for one check_id, or null.
 export function latestEventForCheck(journal, checkId) {
   const list = journal || []

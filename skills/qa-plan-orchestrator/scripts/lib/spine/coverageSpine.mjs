@@ -1,7 +1,12 @@
 // Pure: coverage-spine schema helpers (ADR 0013, CONTEXT.md "Coverage spine").
 // Product-agnostic AXES live here; the product-specific VALUES live in
 // references/interrogation-taxonomy.md. Expansion is per-value + declared
-// interaction — never pairwise, never a cross-product.
+// interaction — never pairwise, never a cross-product. dimensions[].values[]
+// entries are bare strings (legacy) OR value-metadata objects (Task 4B —
+// role/equivalence fields per valueEquivalence.mjs); rows are always keyed by
+// the value STRING, with role metadata carried additively when present.
+import { spineValueString } from './spineValueNormalizers.mjs'
+
 export const TAXONOMY_AXES = [
   'data-type', 'object-type', 'structure-permutation', 'render-mode',
   'settings-persistence', 'platform-leg',
@@ -11,7 +16,9 @@ export function expandSpineToLedgerRows(spine) {
   const dims = (spine && spine.dimensions) || []
   const interactions = (spine && spine.interactions) || []
   const valueRows = dims.flatMap((d) => (d.values || []).map((v) => ({
-    id: `${d.id}:${v}`, kind: 'value', source: d.source || 'unknown', status: d.status || 'unconfirmed',
+    id: `${d.id}:${spineValueString(v)}`, kind: 'value', source: d.source || 'unknown', status: d.status || 'unconfirmed',
+    ...(v && typeof v === 'object' && v.role !== undefined ? { role: v.role } : {}),
+    ...(v && typeof v === 'object' && v.equivalence_status !== undefined ? { equivalence_status: v.equivalence_status } : {}),
   })))
   const interactionRows = interactions.map((it) => ({
     id: it.id, kind: 'interaction', source: it.source || 'unknown', status: it.status || 'confirmed',

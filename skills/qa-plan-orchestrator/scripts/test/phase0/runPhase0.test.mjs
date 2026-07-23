@@ -10,7 +10,8 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reindexKnowledgeCatalog, runPhase0 } from '../../lib/phase0/runPhase0.mjs'
+import { runPhase0 } from '../../lib/phase0/runPhase0.mjs'
+import { reindexKnowledgeCatalog } from '../../lib/phase0/knowledgeRefresh.mjs'
 
 describe('reindexKnowledgeCatalog', () => {
   let knowledgeDir
@@ -88,5 +89,15 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
     await expect(runPhase0(featureId, runDir)).resolves.toBeUndefined()
     const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(taskAfter.current_phase).toBe('phase_0_runtime_setup')
+
+    // Fix round 1, Finding 3 (pin-down — Task 2's phase0 wiring had zero committed
+    // coverage): a real runPhase0 run (a) writes context/evidence_state_<KEY>.json with
+    // a non-empty sources set, and (b) defaults task.requested_source_families to
+    // include 'github' even though the fixture above never requested it.
+    expect(taskAfter.requested_source_families).toContain('github')
+    const evidenceState = JSON.parse(readFileSync(join(runDir, 'context', `evidence_state_${featureId}.json`), 'utf8'))
+    expect(evidenceState.feature_id).toBe(featureId)
+    expect(Object.keys(evidenceState.sources).length).toBeGreaterThan(0)
+    expect(evidenceState.sources).toHaveProperty('github')
   })
 })

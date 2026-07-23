@@ -35,8 +35,13 @@ export async function maybeRecordToInventory({ runDir, unitId, result, repoRoot,
     if (!url) return { recorded: false, reason: 'no-env-url' }
     const envId = envIdFromUrl(url)
     const ctx = await readManifestContext(runDir, result.object_name ?? unitId)
+    // Task 7 (coverage-contract v3): observed capabilities ride along ONLY when
+    // the run actually exercised them on a successfully-created object (the
+    // feedbackRecorder gate — inventoryCandidateForProbe — is the sole producer
+    // of observed_capabilities; unsupported/failed probes never reach here).
     const obj = resultToInventoryObject(result, {
       ...ctx, runId: result.run_id ?? null, objectId: result.location ?? null,
+      capabilities: Array.isArray(result.observed_capabilities) ? result.observed_capabilities : [],
       capturedAt: new Date().toISOString(),
     })
     if (!obj) return { recorded: false, reason: 'not-created' }

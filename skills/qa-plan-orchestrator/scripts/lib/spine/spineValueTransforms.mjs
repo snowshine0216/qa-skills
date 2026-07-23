@@ -19,11 +19,20 @@ export function applySpineValueSanitizer(spine) {
         ...dim,
         ...(typeof dim.id === 'string' ? { id: sanitizeSpineValue(dim.id) } : {}),
         ...(Array.isArray(dim.values)
-          ? { values: dim.values.map((v) => (typeof v === 'string' ? sanitizeSpineValue(v) : v)) }
+          ? { values: dim.values.map(sanitizeValueEntry) }
           : {}),
       }
     }),
   }
+}
+
+// Pure (Task 4B): one values[] entry — legacy strings are sanitized directly;
+// value-metadata objects get their `value` string sanitized in place (other
+// metadata untouched); anything else passes through unchanged.
+function sanitizeValueEntry(v) {
+  if (typeof v === 'string') return sanitizeSpineValue(v)
+  if (v && typeof v === 'object' && typeof v.value === 'string') return { ...v, value: sanitizeSpineValue(v.value) }
+  return v
 }
 
 // Pure (Fix round 1, Finding 4 + round 2, Finding 2): sanitize

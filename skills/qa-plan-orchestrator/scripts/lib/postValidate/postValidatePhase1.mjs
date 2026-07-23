@@ -10,6 +10,7 @@ import { evaluateSpawnPolicy } from '../context/contextSpawnPolicyContract.mjs'
 import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
 import { updateRequestFulfillmentForPhase } from '../workflowState/requestFulfillmentTracking.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
+import { reconcileEvidenceStateFromArtifact } from '../risk/evidenceStateArtifactIO.mjs'
 
 async function validateSupportingContextArtifacts(task, runDir) {
   const failures = []
@@ -42,6 +43,21 @@ async function validateSupportingContextArtifacts(task, runDir) {
     })
   }
   return { failures, executionLog, generated: failures.length === 0 }
+}
+
+// Fix round 1, Finding 2: reconcile evidence_state_<KEY>.json from Phase 0's
+// tool/auth-reachability guess to the real classification, for every requested source
+// family whose artifact contract carries the Evidence-Status marker (github today —
+// reconcileEvidenceStateFromArtifact no-ops for families without one). Best-effort: a
+// reconciliation failure must never turn a real PHASE_1_COMPLETE into a phase-1 halt.
+async function reconcileEvidenceStateArtifacts(runDir, featureId, requestedSourceFamilies) {
+  for (const sourceFamily of requestedSourceFamilies) {
+    try {
+      await reconcileEvidenceStateFromArtifact({ runDir, featureId, sourceFamily })
+    } catch (err) {
+      console.warn(`[phase1] evidence-state reconciliation skipped for ${sourceFamily}: ${err?.message || err}`)
+    }
+  }
 }
 
 export async function postValidatePhase1(state) {
@@ -82,6 +98,8 @@ export async function postValidatePhase1(state) {
     error.code = 2
     throw error
   }
+
+  await reconcileEvidenceStateArtifacts(runDir, state.task.feature_id, requestedSourceFamilies)
 
   state.task.current_phase = 'phase_1_evidence_gathering'
   state.task.overall_status = 'in_progress'

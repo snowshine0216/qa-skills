@@ -1,5 +1,16 @@
 # TODOS
 
+## qa-plan-orchestrator defect-recall program — approval-gated follow-ups (v0.15.48.0)
+
+The canonical register is `skills/qa-plan-orchestrator/benchmarks/defect-recall/MILESTONES.md`
+(Required Approvals A1/A2/B1/C1/C2 + Named Follow-Ups). Pointers:
+
+- [ ] **Pre-replay (blocks Milestone-A holdout replay):** make the benchmark contamination scan case-insensitive; exclude the 3 active knowledge articles naming BCED-4819 from replay inputs.
+- [ ] **Milestone-A exit:** three-trial frozen-digest replays for all four features; independent QA-architect adjudication of the sealed BCED-4819 holdout; semantic-judge calibration >=0.90 recorded in cases.json. Both evals (`eval:defect-recall`, `eval:execution-contract-shadow`) are red-on-purpose until then.
+- [ ] **Enforce increment (browser-test maintainer approval):** wire live v3 Stage-6 dispatch (toolkit modules named in qa-browser-test SKILL.md), `planObservableSubstitution`, probe-evidence vocabulary reconciliation, P2/P3 master budget.
+- [ ] **Phase-7 promotion has no run-dir interlock** — two concurrent promotions on one runDir can interleave archive/write of `qa_plan_final.md` and the sidecar (pre-existing single-writer assumption; found by v0.15.48.0 adversarial review). Revisit only if concurrent promotion becomes a real pattern.
+- [ ] **Milestone-C human loop:** gap-miner retros for BCIN-8337/8171, Stage-B XF curation (no auto-publication), boundary-registry promotion decisions.
+
 ## Canonical sharded run artifacts — deferred residuals (v0.15.47.0)
 
 - [ ] **Canonical-run reads break on env-slot drift — no header-repair verb exists.** `validateCanonicalProgress` re-renders `header.md` from the LIVE `context/environment.json`; adding a user slot mid-run (it happened on tec-l-1183620 during the BCIN-8194 acceptance) makes every read/plan/review/approval/tick fail `PROGRESS_HEADER_MISMATCH`, loud and fail-closed, and the only remedy today is hand-editing a repository-owned file. Highest-priority follow-up: a `regenerate-header` repair verb, or snapshotting envInfo into the run at init. Found at Task 18 acceptance, confirmed by the final whole-branch review.

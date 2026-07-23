@@ -1,0 +1,15 @@
+{
+  "feature_key": "BCIN-2681",
+  "summary": "Add start/end datetime for the Project Status message display in Library (via Applications)",
+  "issue_type": "Feature",
+  "target_release": "26.05",
+  "labels": [
+    "26.05_Doc_Plan",
+    "InternalUXReviewed_PendoEmbeddingReviewed",
+    "Library_and_Dashboards"
+  ],
+  "status_at_freeze": "Done",
+  "evidence_cutoff": "2026-05-01T00:00:00.000Z",
+  "description_digest": "Application editor: a status message shown in Library gains a start/end datetime schedule with timezone selection; the banner displays only inside the scheduled window.",
+  "source": "Jira issue BCIN-2681 (sanitized excerpt; fetched read-only 2026-07-23)."
+}

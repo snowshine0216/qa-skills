@@ -13,7 +13,8 @@ const SCHEMA = `{
       "if_new":                 null | { "frontmatter": {...}, "body": "..." },
       "defect_keys": ["<DEFECT-KEY>"],
       "plan_section_extended": "<canonical layer name>",
-      "generalizability_argument": "applies to any feature where ..."
+      "generalizability_argument": "applies to any feature where ...",
+      "falsified_equivalence": null | { "claim": "<the equivalence claim the defect disproves>", "dimension": "<value dimension>", "counterexample": { "value": "...", "expected": "...", "observed": "..." }, "applies_when": "..." }
     }
   ],
   "non_gaps": [

@@ -1,16 +1,17 @@
 // Batch-8 extraction from runPhase.mjs (phase7Finalization.mjs, split further):
-// the promote-and-write half of runPhase7 — copies the winning draft to
-// qa_plan_final.md, writes the deterministic header, then the finalization
-// record + summary + objects manifest + XMindMark companion. Moved, then
-// split, purely to keep phase7Finalization.mjs under the 200-line module
-// limit — no behavior change, no reordering.
-import { copyFile, readFile, writeFile, rename } from 'node:fs/promises'
+// the promote-and-write half of runPhase7 — assembles the final plan content
+// (deterministic header + H1-stripped body), evaluates the Task-6 execution
+// contract refusal rules BEFORE any disk mutation, writes qa_plan_final.md,
+// emits the qa_execution_contract.json sidecar atomically beside it, then the
+// finalization record + summary + objects manifest + XMindMark companion.
+import { readFile, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { findLatestPhaseDraftPath, normalizeDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { buildFinalizationLineage } from '../workflowState/requestFulfillmentTracking.mjs'
 import { applyCapabilityPendingReviewNotice } from '../capability/capabilityPendingReviewNotice.mjs'
+import { prepareExecutionContract, writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 
@@ -36,24 +37,13 @@ export async function selectPromotionSource(runDir, task = null) {
   throw new Error('No draft artifact available for promotion.')
 }
 
-// Promotes the source draft to qa_plan_final.md and writes the deterministic
-// header. Split out of runPhase7 (batch-8) purely to bring it under the
-// 50-line function limit.
-export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview }) {
-  const sourcePath = await selectPromotionSource(runDir, state.task)
-  const finalPath = join(runDir, 'qa_plan_final.md')
-  const archiveTimestamp = nowCompactTimestamp()
-  if (await fileExists(finalPath)) {
-    const archiveName = `qa_plan_final_${archiveTimestamp}.md`
-    await rename(finalPath, join(runDir, archiveName))
-  }
-
-  await copyFile(sourcePath, finalPath)
-
+// Assembles the exact final-plan bytes: deterministic header + H1-stripped,
+// notice-applied body. Pure of writes — promoteAndWriteFinalPlan needs the
+// bytes BEFORE any disk mutation so the Task-6 refusal rules (and the
+// sidecar's plan_sha256) see exactly what will land on disk.
+async function assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath }) {
   // Set finalized_at before building the header so it renders correctly
   state.run.finalized_at = new Date().toISOString()
-
-  // Prepend deterministic metadata header
   const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
   const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
   const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
@@ -66,14 +56,47 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     jiraBaseUrl: process.env.JIRA_BASE_URL,
     jiraIssueArtifactBody,
   })
-  const existingBody = await readFile(finalPath, 'utf8')
+  const sourceBody = await readFile(sourcePath, 'utf8')
   // Strip the LLM-generated leading H1 if present so the deterministic header is canonical.
-  const bodyWithoutLeadingH1 = existingBody.replace(/^#\s+[^\n]*\n+/, '')
+  const bodyWithoutLeadingH1 = sourceBody.replace(/^#\s+[^\n]*\n+/, '')
   // Item 5.5: finalization is a persisted-plan write boundary like every
   // phase post-validator — re-derive the notice deterministically rather
   // than trusting it survived every prior phase untouched.
-  const finalBody = applyCapabilityPendingReviewNotice(bodyWithoutLeadingH1, pendingReview, featureId)
-  await writeFile(finalPath, header + finalBody, 'utf8')
+  return header + applyCapabilityPendingReviewNotice(bodyWithoutLeadingH1, pendingReview, featureId)
+}
+
+// Promotes the source draft to qa_plan_final.md with the deterministic header,
+// then emits the qa_execution_contract.json sidecar atomically beside it.
+// Task 6: every promotion-refusal rule (GitHub-evidence block, frozen-inventory
+// value-equivalence gate, schema validation of the built contract) runs BEFORE
+// the archive/write, so a refused promotion writes neither qa_plan_final.md nor
+// the sidecar. That said, `resolveObjectsManifest` (called from
+// prepareExecutionContract, below) can already have written objects_to_create.json
+// to disk before schema validation gets a chance to refuse — a refusal leaves
+// the plan and sidecar untouched, but NOT necessarily the whole run dir.
+// Legacy runs (no risk_vectors[]) skip the sidecar entirely. Finding 1(a): the
+// fixture manifest the contract builder needs is resolved against `sourcePath`
+// (the pre-promotion draft, already on disk) HERE, before any write, so the
+// primary first-run path binds real fixtures instead of shipping fixture:null
+// (objects_to_create.json didn't exist yet). `classifyFn` is test injection
+// only — production always uses the real qa-dep-classifier dispatch.
+export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview, classifyFn }) {
+  const sourcePath = await selectPromotionSource(runDir, state.task)
+  const finalPath = join(runDir, 'qa_plan_final.md')
+  const finalContent = await assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath })
+  const executionContract = await prepareExecutionContract({ featureId, runDir, planText: finalContent, sourcePath, classifyFn })
+
+  const archiveTimestamp = nowCompactTimestamp()
+  if (await fileExists(finalPath)) {
+    const archiveName = `qa_plan_final_${archiveTimestamp}.md`
+    await rename(finalPath, join(runDir, archiveName))
+  }
+  await writeFile(finalPath, finalContent, 'utf8')
+
+  if (executionContract) {
+    const sidecarPath = await writeExecutionContractSidecar(runDir, executionContract)
+    console.log(`PHASE_7_COMPLETE_EXECUTION_CONTRACT: ${sidecarPath}`)
+  }
 
   return { sourcePath, finalPath, archiveTimestamp }
 }

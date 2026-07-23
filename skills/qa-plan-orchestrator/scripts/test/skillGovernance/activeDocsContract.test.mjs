@@ -129,6 +129,44 @@ describe('active operator docs describe current architecture', () => {
   })
 })
 
+// ---- milestone / execution-contract operational facts (Task 8) -----------
+
+describe('operator docs pin the milestone and execution-contract facts', () => {
+  it('SKILL.md names the four evidence states and the rollout modes exactly', () => {
+    const contracts = section(SKILL_MD, /^## Risk, Evidence, and Value Contracts/)
+    expect(contracts, 'the Risk/Evidence/Value contracts section is gone or renamed').not.toBeNull()
+    for (const state of ['available', 'legitimately_empty', 'pre_implementation', 'unavailable']) {
+      expect(contracts).toContain(state)
+    }
+    const sidecar = section(SKILL_MD, /^## Execution Contract Sidecar/)
+    expect(sidecar).not.toBeNull()
+    expect(sidecar).toMatch(/off \| shadow \| enforce/)
+    expect(sidecar).toMatch(/execution_contract_schema_version: 1/)
+    expect(sidecar).toMatch(/browser_coverage_contract_version: 3/)
+  })
+
+  it('SKILL.md records the amplification formula thresholds', () => {
+    const sidecar = section(SKILL_MD, /^## Execution Contract Sidecar/)
+    expect(sidecar).toMatch(/<=\s*1\.5/)
+    expect(sidecar).toMatch(/<=\s*2\.0/)
+  })
+
+  it('governance names the three milestone exit authorities and forbids self-approval', () => {
+    const milestones = section(GOVERNANCE_MD, /^## Milestone approval authorities/)
+    expect(milestones, 'the Milestone approval authorities section is gone or renamed').not.toBeNull()
+    expect(milestones).toMatch(/Planner maintainer/i)
+    expect(milestones).toMatch(/Browser-test maintainer/i)
+    expect(milestones).toMatch(/Knowledge curator/i)
+    expect(milestones).toMatch(/independent QA architect/i)
+    expect(milestones).toMatch(/none is self-approvable|not self-approvable/i)
+    expect(milestones).toMatch(/never rolls back Milestone A/i)
+  })
+
+  it('the milestone scorecard the docs point at exists', () => {
+    expect(existsSync(join(SKILL_ROOT, 'benchmarks', 'defect-recall', 'MILESTONES.md'))).toBe(true)
+  })
+})
+
 // ---- CONTEXT.md glossary ------------------------------------------------
 
 describe('CONTEXT.md glossary reflects current behavior', () => {

@@ -66,6 +66,7 @@ import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
+import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest, V3_ENFORCE_DISPATCH_GATE_MESSAGE } from '../coverage-contract/executionContractV3.mjs'
 import { buildManifest } from '../coverage-contract/manifestBuilder.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
 import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
@@ -372,6 +373,15 @@ async function runInit(state, opts) {
   await mkdir(contextDir, { recursive: true })
   if (opts.qaPlan) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
+    // Task 7 (coverage-contract v3): the planner writes qa_execution_contract.json
+    // ATOMICALLY next to qa_plan_final.md — when it exists beside the supplied
+    // plan, carry it into the run's context so the rollout gate
+    // (resolveExecutionContractForRun) can consume it. Absence is the normal
+    // old-plan case: legacy v1/v2 executes untouched.
+    const sidecarSource = join(dirname(opts.qaPlan), 'qa_execution_contract.json')
+    if (existsSync(sidecarSource)) {
+      await cp(sidecarSource, join(contextDir, 'qa_execution_contract.json'))
+    }
   }
 
   // --- Seed ingestion (Stage 1) ---
@@ -713,12 +723,51 @@ export function isCoverageContractV2(parsedPlan) {
 // see assertManifestNotStale). Throws when Stage 2's fixture coverage is incomplete —
 // ADR 0024 decision 3: Stage 3 cannot proceed until every declared Iterates: value has
 // an exact fixture binding.
-export async function generateCoverageExecutionManifest(runDir) {
+// I/O: Task 7 — the rollout gate for coverage-contract v3 (plan-constraints
+// "Execution contract, scheduling, and run accounting"). Reads the rollout
+// mode from `env` (default `off`), then — for shadow/enforce only — reads the
+// run's qa_execution_contract.json sidecar plus the EXACT plan bytes and hands
+// both to the pure consumption decision: absent sidecar falls back to legacy;
+// a present invalid/digest-mismatched sidecar throws (fail closed). Mode `off`
+// never reads the sidecar at all — that is the rollback position, and it never
+// deletes artifacts.
+export async function resolveExecutionContractForRun(runDir, env = process.env) {
+  const mode = resolveRolloutMode(env)
+  if (mode === 'off') return { mode, execute: 'legacy', contract: null, reason: 'rollout-off' }
+  const contract = await readJson(join(runDir, 'context', 'qa_execution_contract.json'), null)
+  const planPath = join(runDir, 'context', 'qa_plan_input.md')
+  const planBytes = existsSync(planPath) ? await readFile(planPath) : null
+  return consumeExecutionContract({ mode, contract, planBytes })
+}
+
+export async function generateCoverageExecutionManifest(runDir, env = process.env) {
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   if (!existsSync(qaPlanPath)) return null
+  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+
+  // Task 7 (coverage-contract v3): under `enforce`, the validated sidecar is
+  // the SOLE source of the frozen manifest (version 3) — the legacy plan-
+  // derived expansion below never runs. Under `shadow`, the v3 manifest is
+  // built and persisted as a comparison sidecar while the legacy path keeps
+  // owning execution. Under `off` (default — every existing caller), this
+  // block is inert and the v1/v2 behavior below is byte-identical.
+  const consumption = await resolveExecutionContractForRun(runDir, env)
+  if (consumption.contract) {
+    const freshV3 = buildV3Manifest(consumption.contract)
+    if (consumption.execute === 'v3') {
+      const existingV3 = await readJson(manifestPath, null)
+      if (existingV3) {
+        assertManifestNotStale(existingV3, freshV3)
+        return existingV3
+      }
+      await writeJsonAtomic(manifestPath, freshV3)
+      return freshV3
+    }
+    await writeJsonAtomic(join(runDir, 'coverage_contract_shadow.json'), freshV3)
+  }
+
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
-  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
   const existing = await readJson(manifestPath, null)
 
   // ADR 0024 decision 1/12, extended (P1 #374): a v1 classification must be checked
@@ -941,6 +990,20 @@ async function runTestPlan(state, opts) {
   // resume/rewrite pass). No separate v2-detection code path is introduced.
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
+
+  // Task 7 Fix Round 1 — Finding 1: the enforce-mode DESIGNED gate. A
+  // coverage_contract_version 3 manifest can ONLY come back from
+  // generateCoverageExecutionManifest when mode is enforce with a valid,
+  // digest-matching sidecar (shadow returns the legacy v1/v2 result and
+  // writes the v3 shape to a separate comparison sidecar — see that
+  // function's own branch). Live v3 dispatch is a follow-up increment: stop
+  // HERE, before the v2-only progress-store machinery below ever sees this
+  // manifest and throws its misleading "no coverage-contract v2 manifest
+  // available" error. The v3 manifest stays frozen on disk (already written
+  // above) and no progress store is initialized.
+  if (coverageManifest?.coverage_contract_version === 3) {
+    throw new Error(V3_ENFORCE_DISPATCH_GATE_MESSAGE)
+  }
 
   // Coverage-contract v2 (Task 13, Increment 3 — "Build bounded shard context
   // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/

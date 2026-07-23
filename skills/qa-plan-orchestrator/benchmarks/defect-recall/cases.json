@@ -1,0 +1,1976 @@
+{
+  "schema_version": 1,
+  "description": "Four-role, time-sliced defect-recall acceptance corpus: BCIN-8337 + BCIN-8171 training regressions (canonical + paraphrase assertion sets, identical classifications), BCED-4819 sealed blind predictive holdout (classification lives ONLY under fixtures/BCED-4819/sealed/), BCIN-2681 proportionality negative control. Structural scoring is authoritative: one scenario (or its inlined Common Setup dependency chain) must carry every required concept. Semantic-judge output is a recorded fixture proposal requiring calibrated, adjudicated acceptance — never a runtime call.",
+  "corpus_frozen_at": "2026-07-23T04:00:00.000Z",
+  "thresholds": {
+    "BCIN-8337": {
+      "known_high_risk_recall": 1,
+      "known_recall_min": 0.85,
+      "contradictions_max": 0,
+      "initial_amplification_max": 1.5,
+      "realized_amplification_max": 2,
+      "infeasible_high_risk_routes_max": 0,
+      "empty_checks_max": 0,
+      "data_type_values_per_axis_max": 3,
+      "library_unauthorable_units_max": 0,
+      "recomputed_initial_amplification_max": 1.5
+    },
+    "BCIN-8171": {
+      "known_high_risk_recall": 1,
+      "known_recall_min": 0.8,
+      "contradictions_max": 0,
+      "direct_value_scenarios_required": true
+    },
+    "BCED-4819": {
+      "known_high_risk_recall": 1,
+      "predictive_high_shape_recall": 1,
+      "predictive_recall_min": 0.7
+    },
+    "BCIN-2681": {
+      "known_recall_min": 0.8,
+      "required_direct_defect": "BCIN-7994",
+      "direct_defects_min": 4,
+      "executable_scenarios_max": 40,
+      "unsupported_risk_kinds_max": 0
+    },
+    "corpus": {
+      "p0p1_fixture_block_rate": 0,
+      "total_fixture_block_rate_max": 0.05,
+      "semantic_judge_agreement_min": 0.9,
+      "trials_required": 3,
+      "provenance_leaks_max": 0,
+      "contamination_max": 0
+    }
+  },
+  "semantic_judge": {
+    "calibration_min_agreement": 0.9,
+    "calibration_file": null,
+    "note": "calibration_file points at recorded adjudication rows [{case_id, judge_verdict, adjudicated_verdict}] produced by an independent reviewer on a sealed calibration set. Absent (null) or below-threshold calibration forces the evaluator to refuse holdout scoring and report the refusal."
+  },
+  "trial_config": {
+    "trials_required": 3,
+    "model_id": "FROZEN_AT_TASK8_REPLAY",
+    "prompt_sha256": "FROZEN_AT_TASK8_REPLAY",
+    "evidence_sha256": "FROZEN_AT_TASK8_REPLAY",
+    "generation_settings": {
+      "temperature": "FROZEN_AT_TASK8_REPLAY",
+      "max_output_tokens": "FROZEN_AT_TASK8_REPLAY"
+    },
+    "predictive_aggregation": "median",
+    "note": "Task 8 replays three independent generative trials per feature into fixtures/<KEY>/trials/trial-1..3/ with these fields resolved to the frozen values; the evaluator needs no changes to consume them. trial-1 currently holds the pre-improvement operator-finalized snapshot for the two training features only, so every feature reports trials incomplete — part of the intended red baseline."
+  },
+  "active_knowledge": {
+    "frozen_at": "2026-07-23T04:00:00.000Z",
+    "root": "knowledge/",
+    "note": "Digest listing of every active (non-raw, non-archived) knowledge article visible to the planner at corpus freeze. The contamination scan reads these paths and rejects any sealed BCED-4819 token found in them; sha256 drift is reported as knowledge_drift.",
+    "entries": [
+      {
+        "path": "knowledge/_template.md",
+        "sha256": "0aa1b141813d0298a23c6fc306f8185d7bdf03e2e78a9b7afac1c480eb8c8245"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_acl_gated_browse_parity_with_legacy_reference_surface.md",
+        "sha256": "7b2333cea76752a4e15be142bf8ab44b7e1518332af41324dc7fa1314a56a033"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_action_button_gated_during_initial_render_not_only_inflight.md",
+        "sha256": "c0a58248d5c92d25b1b474a8e4c9a5447fdd768ebb8618ad8f813d8e898c429f"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_association_type_parity_across_remapping_on_copy_or_move.md",
+        "sha256": "2d19573cde26d9b17a4cccce51cc50687a487d4f7c9021efd0ecb51e9c6f812d"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_browser_refresh_on_orphaned_navigation_state.md",
+        "sha256": "469e37237065235886feba74204b84695307dfa602e5d004d04287fd92a778f2"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_canonical_keyword_wins_conflict_fixture.md",
+        "sha256": "248c30632d20f7279905ea99ab330d3cff143976332abc487fe26f15020d1a41"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_current_container_context_syncs_to_selected_item_parent.md",
+        "sha256": "69c7ec6d210b46bdb297cd004cd0df88f5d659a2ca8414cb400f01243f32d61c"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_dependent_field_state_preserved_on_sibling_field_edit.md",
+        "sha256": "f3008835ea7c82cd9791e4383687f8f625e894ee1a059039dfe0e53ad66fd7c6"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_derived_state_requires_rederivation_on_reentry.md",
+        "sha256": "93cc91dbdd3ef31c421bcedc57da72205ecf0780c1e0ac6b7c87f99197ff723c"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_dimension_recalculation_after_row_partition_content_and_format_changes.md",
+        "sha256": "497f99c14bb46ab1398a1d6ef23e6c86d0842567fcf638353ff47ba4e845e3c9"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_disabled_object_rendering_visual_and_interaction_state.md",
+        "sha256": "e2a408baf77169bbe79043245f8fd479c94008d7fd97d040f4bba9ed3ca6baa0"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_display_mode_state_preserved_across_secondary_editor_open.md",
+        "sha256": "7289e9f7823b4f194229cf803e18f8c68d49e861c16298b52159cca02f3ee04a"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_drag_lifecycle_survives_midflight_dom_rerender.md",
+        "sha256": "a5e956bbc7b14907753fb7559154f283d9cdebaaeded4a8f35556945054fa3bc"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_dropdown_panel_flips_when_no_space_below.md",
+        "sha256": "c10de4bbe043179c7d1cb9349798088f192ba0945863bc712e37296b95b5a65c"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_dropdown_scroll_selected_into_view_on_open.md",
+        "sha256": "a3902b51e5bc9c204ad0377845f03d5de742ae82e61d99f69d8af097f4253e1a"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_edit_transaction_and_pause_mode_state_clears_after_structural_mutation.md",
+        "sha256": "4ef5bc394226b20d2ccf6f35e24492663342021861d25d4576d68bdaa9a64eaf"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_embedded_asset_failure_tolerance_on_object_render.md",
+        "sha256": "a367817881c7f5a3f11d08e9eb3d875d84fa729f4d33dd878be8d42c937ba276"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_error_dialog_dismiss_must_clear_inflight_loading_state.md",
+        "sha256": "476a6feb1ffe3532d4d73b82caa6d439950c3d0aaa2615d7f66a0192b9230d82"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_export_pipeline_row_partition_parity_matrix.md",
+        "sha256": "c65c0298e1f809979f7ee9515078a3615636d8a95d990ef70629be9953418ed2"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_first_paint_affordance_visibility_under_async_row_init.md",
+        "sha256": "0476665a403270630bc2e21b13e470ceaada219fc595fe7aaa59b74d17766f54"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_format_panel_mixed_value_display_for_partitioned_targets.md",
+        "sha256": "d4fee4b49e945a49735fc84e34f4897c9799cf1b7a275d421f2ac3b6b2dac546"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_header_visibility_toggle_visual_matrix_across_scroll_wrap_and_export.md",
+        "sha256": "a6a47b83ccd700c5ab12f7434b60fbd2d6044e7e431bd4b1dd3a2f0a2c080fb5"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_hover_affordance_renders_stable_without_flicker.md",
+        "sha256": "461fd9be45eac8f5d54d1f530227bda992b5c70e2b66bd53ebe1d969bc9bfa07"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_i18n_key_must_not_flash_raw_before_localization_resolves.md",
+        "sha256": "02453edb6c18874aebf6b41ac0967e4594900f322b19c50783d6250ca7584b7d"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_identity_based_highlight_threshold_propagation_across_partitions.md",
+        "sha256": "b3dd59f2a5b6306e242bdf372ad1da076ca681a780675013df0d279f3d8c1875"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_in_canvas_affordance_coverage_under_special_mode.md",
+        "sha256": "89195c1524aab41775cf358f555fff5d00f9b9e2cc5b10a66e7d3000de49d60c"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_load_failure_surface_must_carry_actionable_detail.md",
+        "sha256": "c1192dc192830ded2f54a7938df8a164231cdeba627323c18ab16a06dfdbeda0"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_loading_indicator_dedup_when_host_and_embedded_both_render_spinners.md",
+        "sha256": "9d08f32e6de0580ba3ef8600aef3ec7f0893640b03c9b0b0dfcc3f75bc72ef25"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_loading_indicator_supersedes_empty_state_until_first_response.md",
+        "sha256": "0f20f8bb9d12bbdd8f170c9b7854750a5299403dff622e7acbed7452cd366f99"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_modal_trigger_must_be_idempotent_under_rapid_input.md",
+        "sha256": "7822175156c875389200889af8b5bbf76424f26bec60af00d9cd7507b738a4b6"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_mode_flag_leaks_across_navigation_entry_points.md",
+        "sha256": "47563220b7ecc3f76887037799c716838bd2f502a2118c7c5a618beeb6a26db7"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_new_partition_format_defaults_and_inheritance_edges.md",
+        "sha256": "87dfaff9223795f32bc13a8ce8607148aa57c58ca8da91242efd961f45ea3a22"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_object_manipulation_matrix_preserves_row_partition_identity.md",
+        "sha256": "d0340f7d88df03c1bfce15e9068c0a62cff09c29eadd367568e9b4f4da24e7a5"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_object_set_membership_parity_across_presentation_modes.md",
+        "sha256": "a777eee36c58e3c54d453ef8a77d656334ebe3ddf04a80e18e9e17dfd404c132"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_parent_close_confirm_must_fire_regardless_of_child_modal_state.md",
+        "sha256": "0bf9772f0202d8e28bb4ca0b9beb66660c3c20a081a0e2eb080e9259f091e0e9"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_post_conversion_restore_baseline_covers_all_manipulation_types.md",
+        "sha256": "72f7e347ec4dc67486e6369364b90d39204f18168a18480d76be2f827c3c7c91"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_post_save_dirty_flag_clearing_atomic_with_persistence.md",
+        "sha256": "8e2328365c5fcd4943fcd1f206cbadb51ff85b9d7f680ea76493649eb0149421"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_row_partition_layout_matrix_for_special_object_shapes.md",
+        "sha256": "e3d03bbefc5467442f57c31f6104901559f3b657ee9909cc392f04bf8296f350"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_shared_filter_selection_handlers_must_be_regressed_on_legacy_surfaces.md",
+        "sha256": "54a84b10bef7156b58d884a2d2ff63b3d2a052b11681cbd3c7590988901badc6"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_status_indicator_visual_coverage_across_all_states.md",
+        "sha256": "34434ae3bbcc52382b5850c49d415d5694c770a30569cb4448e66bf182ead959"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_synthetic_grid_affordances_need_keyboard_context_and_a11y_semantics.md",
+        "sha256": "879556d7218d0a38221cde3e642baf9d48e2688f076800416c9e19d59e253e6e"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_theme_variant_visual_coverage_for_new_affordances.md",
+        "sha256": "c88659f8a69315a77e8173155681b377ac08550e0655ef108c46d25cc4cc9594"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_validation_error_messages_localized_in_active_locale.md",
+        "sha256": "9264df2b4f80a7121c5732704defc573d9b1b342c624a565596f44692d22ec4e"
+      },
+      {
+        "path": "knowledge/cross_functional/xf_zero_result_first_partition_after_user_operations.md",
+        "sha256": "efea6a8ca1d5b12de15581f9c448e9a509c24ee7e127d186c25d930958629c68"
+      },
+      {
+        "path": "knowledge/domain/advanced-sort-editor-column-axis-metric-sort-library-report-BCIN-8337.md",
+        "sha256": "1c8cb6070c055be80d12aa6bd18e2cd37427946e0828320bbca5ba2e10309c05"
+      },
+      {
+        "path": "knowledge/domain/capability-matrix-advanced-sort.md",
+        "sha256": "f66d233a34a2efc3e40f5bc8b49ade12d424c0032452e691c88d3d7314e73cff"
+      },
+      {
+        "path": "knowledge/domain/capability-matrix-microstrategy-web-history-list-subscript-44e7bd64.md",
+        "sha256": "e7d91739fa8bf7dc1062004507b8a541949042999344247eac28c81bf3bf255d"
+      },
+      {
+        "path": "knowledge/domain/context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729.md",
+        "sha256": "bcc563bce4c02fdf5f3d7c59816b601cefd31f4f6ddc21f97a7902372d7564df"
+      },
+      {
+        "path": "knowledge/domain/import-prompt-progress.md",
+        "sha256": "e3d632c28f2ab8819e7a955f6ca629aa8a6c188ac3514f81b48d2159cd2425d2"
+      },
+      {
+        "path": "knowledge/domain/sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211.md",
+        "sha256": "9340192f1e9a1f67a44151dcbd33fee5888105f01aa3c539f7a5fe8ae005fbc6"
+      },
+      {
+        "path": "knowledge/operational/admin-modeling-application-url.md",
+        "sha256": "adc32dc00562720a013333086231dd653c424110efd5cfac30affe2cf9311535"
+      },
+      {
+        "path": "knowledge/operational/language-preference-requires-relogin.md",
+        "sha256": "a5cf24fa17285bfa9dbb9fcc00a12eef6af832e30da199b454afd7c62b274d9c"
+      },
+      {
+        "path": "knowledge/operational/prompt-file-import-datatransfer.md",
+        "sha256": "8b2c3f40ba5e6a2b8d155b55906859890b797a82a8a88b09662a6bcdee1bb343"
+      },
+      {
+        "path": "knowledge/operational/report-editor-selectors.md",
+        "sha256": "a28faea3ed94542a94ace9e8d6a100f211ce2db45d13565c5d36e23af40ffe67"
+      },
+      {
+        "path": "knowledge/operational/session-timeout-handling.md",
+        "sha256": "a0b8d7179c88e1f32966bd77bd73abee0a19252f8ddbeede70050a1db891deb4"
+      },
+      {
+        "path": "knowledge/operational/snapshot-subscription-email-delivery-facade-and-qa-plan-validator-gates-BCIN-8194.md",
+        "sha256": "a05de8221d7a748205ecfee295fbf9b99580b1e112a5ba9764aa656350a85685"
+      }
+    ]
+  },
+  "features": [
+    {
+      "feature_key": "BCIN-8337",
+      "role": "training_regression",
+      "evidence_cutoff": "2026-07-23T04:00:00.000Z",
+      "cutoff_rationale": "Training regression: the corpus-freeze timestamp (2026-07-23T00:00-0400) is the cutoff, so every one of the 15 child defects (last: BCIN-9188, created 2026-07-23T03:43Z) is known_at_cutoff. These defects are retrospective training knowledge for Tasks 2-5; the predictive set is empty by design. Created timestamps come from Jira (parent = BCIN-8337).",
+      "sealed_classification": null,
+      "contradiction_probes": [
+        {
+          "id": "android-surface-contradiction",
+          "defect_key": "BCIN-9115",
+          "exclusion_patterns": [
+            "mobile app clients not applicable",
+            "no mobile app client change"
+          ],
+          "evidence": "BCIN-9115 (created 2026-07-16) reproduces an Advanced Sort rendering defect on Android against a 26.07 Library server, while the frozen plan declares mobile app clients not applicable citing evidence records no mobile app client change."
+        }
+      ],
+      "execution_evidence": {
+        "source": "skills/qa-browser-test/scripts/test/fixtures/coverage-contract-real-plans/BCIN-8337/provenance.json pins (frozen 2026-07-15 browser run: 77 source scenarios -> 244 browser units + 3 unsupported) and plan-constraints Diagnosis Baseline (execution efficiency: four core fixtures partial or unusable).",
+        "run_accounting": {
+          "initially_schedulable_units": 244,
+          "activated_units": 244,
+          "unique_logical_checks": 77
+        },
+        "unsupported_units": 3,
+        "infeasible_fixtures": [
+          "RPT_ColMetricAllDataTypes",
+          "RPT_RowMetricAllDataTypes",
+          "Metric-OP grid",
+          "Derived-attribute grid"
+        ]
+      },
+      "value_equivalence": {
+        "data_type_dimension_prefix": "metric-data-type",
+        "library_unauthorable_values": [
+          "Long"
+        ],
+        "note": "Task 4B executed-value assertions. Executed-value semantics: each Iterates: line of an executable scenario executes ONE value (its first); trailing members are equivalence claims. Long is Library-unauthorable per the frozen 2026-07-15 browser-run fixture evidence (RPT_Col/RowMetricAllDataTypes partial/unusable) as encoded in the Task 4B contract's authorable:false example; grow this list only from execution evidence, never planner inference."
+      },
+      "defects": [
+        {
+          "defect_key": "BCIN-9097",
+          "priority": "Low",
+          "created": "2026-07-15T02:31:26.829Z",
+          "classification": "known_at_cutoff",
+          "shape": "surface exclusion: advanced-sort enhancement must not reach the normal grid"
+        },
+        {
+          "defect_key": "BCIN-9098",
+          "priority": "Low",
+          "created": "2026-07-15T02:37:17.040Z",
+          "classification": "known_at_cutoff",
+          "shape": "visual layout of the advanced sort dialog"
+        },
+        {
+          "defect_key": "BCIN-9100",
+          "priority": "High",
+          "created": "2026-07-15T03:32:58.662Z",
+          "classification": "known_at_cutoff",
+          "shape": "metric-on-rows / no-metric grid must still get the enhanced dialog"
+        },
+        {
+          "defect_key": "BCIN-9108",
+          "priority": "High",
+          "created": "2026-07-15T09:56:30.984Z",
+          "classification": "known_at_cutoff",
+          "shape": "outline mode x hierarchical checkbox toggle x actual sort behavior"
+        },
+        {
+          "defect_key": "BCIN-9115",
+          "priority": "Low",
+          "created": "2026-07-16T06:27:33.451Z",
+          "classification": "known_at_cutoff",
+          "shape": "Android rendering of advanced sort for outline reports"
+        },
+        {
+          "defect_key": "BCIN-9133",
+          "priority": "Low",
+          "created": "2026-07-20T03:04:02.033Z",
+          "classification": "known_at_cutoff",
+          "shape": "hidden subtotal x subtotal-option visibility in advanced sort"
+        },
+        {
+          "defect_key": "BCIN-9135",
+          "priority": "High",
+          "created": "2026-07-20T03:48:48.355Z",
+          "classification": "known_at_cutoff",
+          "shape": "dashboard authoring x subtotal None reverts hierarchical to flat sort"
+        },
+        {
+          "defect_key": "BCIN-9136",
+          "priority": "High",
+          "created": "2026-07-20T03:52:49.903Z",
+          "classification": "known_at_cutoff",
+          "shape": "Developer -> Library sort persistence after row-then-column sort"
+        },
+        {
+          "defect_key": "BCIN-9142",
+          "priority": "High",
+          "created": "2026-07-20T08:32:10.643Z",
+          "classification": "known_at_cutoff",
+          "shape": "metric-in-rows x Rows sort-by dropdown metric membership"
+        },
+        {
+          "defect_key": "BCIN-9143",
+          "priority": "Low",
+          "created": "2026-07-20T08:39:22.580Z",
+          "classification": "known_at_cutoff",
+          "shape": "metric-in-rows x Columns sort-by x extra Criteria option"
+        },
+        {
+          "defect_key": "BCIN-9144",
+          "priority": "Low",
+          "created": "2026-07-20T09:22:37.802Z",
+          "classification": "known_at_cutoff",
+          "shape": "attribute-above-metric ordering x Columns sort-by membership"
+        },
+        {
+          "defect_key": "BCIN-9145",
+          "priority": "Low",
+          "created": "2026-07-20T09:33:23.064Z",
+          "classification": "known_at_cutoff",
+          "shape": "metric-between-attributes ordering x Criteria contents"
+        },
+        {
+          "defect_key": "BCIN-9184",
+          "priority": "High",
+          "created": "2026-07-22T08:05:13.471Z",
+          "classification": "known_at_cutoff",
+          "shape": "2+ row metrics x Criteria contents"
+        },
+        {
+          "defect_key": "BCIN-9187",
+          "priority": "High",
+          "created": "2026-07-23T03:21:31.287Z",
+          "classification": "known_at_cutoff",
+          "shape": "hierarchical sort x None subtotal on columns x template-subtotal error"
+        },
+        {
+          "defect_key": "BCIN-9188",
+          "priority": "Low",
+          "created": "2026-07-23T03:43:37.447Z",
+          "classification": "known_at_cutoff",
+          "shape": "hierarchical checkbox state independence between Rows and Columns"
+        }
+      ],
+      "assertion_sets": {
+        "canonical": {
+          "BCIN-9097": {
+            "precondition": [
+              [
+                "normal grid"
+              ]
+            ],
+            "transition": [
+              [
+                "advanced sort"
+              ]
+            ],
+            "oracle": [
+              [
+                "should not apply",
+                "does not apply",
+                "not offered",
+                "not applied"
+              ]
+            ]
+          },
+          "BCIN-9098": {
+            "precondition": [
+              [
+                "advanced sort"
+              ]
+            ],
+            "transition": [
+              [
+                "dialog",
+                "editor"
+              ]
+            ],
+            "oracle": [
+              [
+                "visual layout",
+                "alignment",
+                "spacing",
+                "styling"
+              ]
+            ]
+          },
+          "BCIN-9100": {
+            "precondition": [
+              [
+                "metric on rows",
+                "metrics on rows",
+                "metric in rows"
+              ]
+            ],
+            "boundary": [
+              [
+                "no metric",
+                "without a metric"
+              ]
+            ],
+            "transition": [
+              [
+                "advanced sort dialog",
+                "advanced sort editor"
+              ]
+            ],
+            "oracle": [
+              [
+                "dialog reflects",
+                "dialog updates",
+                "enhanced dialog",
+                "dialog has not changed",
+                "new dialog"
+              ]
+            ]
+          },
+          "BCIN-9108": {
+            "precondition": [
+              [
+                "outline mode",
+                "outline"
+              ]
+            ],
+            "transition": [
+              [
+                "uncheck",
+                "unchecks",
+                "unchecking"
+              ]
+            ],
+            "coordinate": [
+              [
+                "sort metrics hierarchically",
+                "hierarchical sort",
+                "hierarchically"
+              ]
+            ],
+            "oracle": [
+              [
+                "still sort",
+                "still sorts",
+                "still applies",
+                "checked again",
+                "reverts to checked",
+                "remains checked"
+              ]
+            ]
+          },
+          "BCIN-9115": {
+            "precondition": [
+              [
+                "android"
+              ]
+            ],
+            "transition": [
+              [
+                "outline report",
+                "outline"
+              ]
+            ],
+            "oracle": [
+              [
+                "tiny",
+                "rendering size",
+                "display size",
+                "renders correctly",
+                "renders at the expected size"
+              ]
+            ]
+          },
+          "BCIN-9133": {
+            "precondition": [
+              [
+                "subtotal hidden",
+                "subtotals hidden",
+                "subtotal hided",
+                "hide subtotal",
+                "hidden subtotal"
+              ]
+            ],
+            "coordinate": [
+              [
+                "advanced sort"
+              ]
+            ],
+            "oracle": [
+              [
+                "subtotal options",
+                "should not show subtotal",
+                "no subtotal option"
+              ]
+            ]
+          },
+          "BCIN-9135": {
+            "precondition": [
+              [
+                "dashboard authoring"
+              ]
+            ],
+            "transition": [
+              [
+                "subtotal none",
+                "none subtotal",
+                "subtotal to none"
+              ]
+            ],
+            "coordinate": [
+              [
+                "hierarchical"
+              ]
+            ],
+            "oracle": [
+              [
+                "flat sort",
+                "reverts to flat",
+                "stays hierarchical"
+              ]
+            ]
+          },
+          "BCIN-9136": {
+            "precondition": [
+              [
+                "developer"
+              ]
+            ],
+            "transition": [
+              [
+                "sort by row",
+                "sorted by row",
+                "row sort"
+              ],
+              [
+                "sort by column",
+                "column sort",
+                "then by column"
+              ]
+            ],
+            "oracle": [
+              [
+                "persistent between",
+                "persists between",
+                "not persistent",
+                "persisted between"
+              ]
+            ]
+          },
+          "BCIN-9142": {
+            "precondition": [
+              [
+                "metric in rows",
+                "metrics in rows",
+                "metric on rows"
+              ]
+            ],
+            "transition": [
+              [
+                "sort by in rows",
+                "rows sort by",
+                "sort by list for rows",
+                "rows axis sort by"
+              ]
+            ],
+            "oracle": [
+              [
+                "metrics are shown",
+                "metric appears",
+                "metrics listed",
+                "metrics offered",
+                "not shown in sort by"
+              ]
+            ]
+          },
+          "BCIN-9143": {
+            "precondition": [
+              [
+                "metric in rows",
+                "metric on rows",
+                "metrics in rows"
+              ]
+            ],
+            "transition": [
+              [
+                "sort by a metric in columns",
+                "columns sort by",
+                "sort by in columns"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria"
+              ]
+            ],
+            "oracle": [
+              [
+                "extra option",
+                "extra entry",
+                "only the expected"
+              ]
+            ]
+          },
+          "BCIN-9144": {
+            "precondition": [
+              [
+                "attribute and metric in rows",
+                "both attribute and metric"
+              ]
+            ],
+            "transition": [
+              [
+                "attribute above",
+                "above the metric",
+                "above metric"
+              ]
+            ],
+            "oracle": [
+              [
+                "attribute elements",
+                "element entries"
+              ],
+              [
+                "sort by"
+              ]
+            ]
+          },
+          "BCIN-9145": {
+            "precondition": [
+              [
+                "metric between attributes",
+                "between two attributes",
+                "metric placed between"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria"
+              ]
+            ],
+            "oracle": [
+              [
+                "extra elements",
+                "extra entries",
+                "only the expected"
+              ]
+            ]
+          },
+          "BCIN-9184": {
+            "precondition": [
+              [
+                "more than 1 metric",
+                "more than one metric",
+                "two metrics in rows",
+                "multiple metrics in rows"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria"
+              ]
+            ],
+            "oracle": [
+              [
+                "extra elements",
+                "extra entries",
+                "only the expected"
+              ]
+            ]
+          },
+          "BCIN-9187": {
+            "precondition": [
+              [
+                "subtotal none",
+                "none subtotal",
+                "subtotal set to none"
+              ]
+            ],
+            "coordinate": [
+              [
+                "hierarchical"
+              ]
+            ],
+            "transition": [
+              [
+                "columns",
+                "column axis"
+              ]
+            ],
+            "oracle": [
+              [
+                "no appropriate template subtotal",
+                "error",
+                "applies without error"
+              ]
+            ]
+          },
+          "BCIN-9188": {
+            "precondition": [
+              [
+                "rows and columns",
+                "each axis",
+                "both axes"
+              ]
+            ],
+            "coordinate": [
+              [
+                "hierarchical sort",
+                "sort metrics hierarchically"
+              ]
+            ],
+            "oracle": [
+              [
+                "independent",
+                "independently",
+                "separate state",
+                "per axis"
+              ]
+            ]
+          }
+        },
+        "paraphrase": {
+          "BCIN-9097": {
+            "precondition": [
+              [
+                "classic grid",
+                "legacy grid"
+              ]
+            ],
+            "transition": [
+              [
+                "advanced sorting",
+                "sort editor"
+              ]
+            ],
+            "oracle": [
+              [
+                "unchanged",
+                "stays legacy",
+                "no new options",
+                "remains as before"
+              ]
+            ]
+          },
+          "BCIN-9098": {
+            "precondition": [
+              [
+                "advanced sorting"
+              ]
+            ],
+            "transition": [
+              [
+                "sort dialog",
+                "sort editor"
+              ]
+            ],
+            "oracle": [
+              [
+                "renders cleanly",
+                "no visual glitch",
+                "correct appearance"
+              ]
+            ]
+          },
+          "BCIN-9100": {
+            "precondition": [
+              [
+                "row axis metric",
+                "metric placed on rows"
+              ]
+            ],
+            "boundary": [
+              [
+                "metric free grid",
+                "grid with no metrics",
+                "no metrics at all"
+              ]
+            ],
+            "transition": [
+              [
+                "sort editor",
+                "sort dialog"
+              ]
+            ],
+            "oracle": [
+              [
+                "updated layout",
+                "new selector",
+                "two level selector appears"
+              ]
+            ]
+          },
+          "BCIN-9108": {
+            "precondition": [
+              [
+                "outline view",
+                "outline report"
+              ]
+            ],
+            "transition": [
+              [
+                "clear the checkbox",
+                "toggle off",
+                "deselect"
+              ]
+            ],
+            "coordinate": [
+              [
+                "group total sort",
+                "hierarchical ordering"
+              ]
+            ],
+            "oracle": [
+              [
+                "keeps sorting hierarchically",
+                "checkbox comes back checked",
+                "state is not honored"
+              ]
+            ]
+          },
+          "BCIN-9115": {
+            "precondition": [
+              [
+                "android device",
+                "android client",
+                "android app"
+              ]
+            ],
+            "transition": [
+              [
+                "outline mode",
+                "outline"
+              ]
+            ],
+            "oracle": [
+              [
+                "too small",
+                "scaled down",
+                "proper size",
+                "legible"
+              ]
+            ]
+          },
+          "BCIN-9133": {
+            "precondition": [
+              [
+                "subtotals turned off",
+                "subtotals not shown",
+                "without visible subtotals"
+              ]
+            ],
+            "coordinate": [
+              [
+                "sort editor",
+                "sort dialog"
+              ]
+            ],
+            "oracle": [
+              [
+                "subtotal choices absent",
+                "hides the subtotal entries",
+                "no subtotal choices"
+              ]
+            ]
+          },
+          "BCIN-9135": {
+            "precondition": [
+              [
+                "dashboard editor",
+                "authoring a dashboard",
+                "dossier authoring"
+              ]
+            ],
+            "transition": [
+              [
+                "no subtotal selected",
+                "subtotal disabled",
+                "subtotal option none"
+              ]
+            ],
+            "coordinate": [
+              [
+                "group total ordering",
+                "hierarchically"
+              ]
+            ],
+            "oracle": [
+              [
+                "falls back to flat",
+                "loses the hierarchy",
+                "flat ordering"
+              ]
+            ]
+          },
+          "BCIN-9136": {
+            "precondition": [
+              [
+                "desktop client",
+                "developer client"
+              ]
+            ],
+            "transition": [
+              [
+                "row sort first",
+                "after sorting rows"
+              ],
+              [
+                "re sorted by a column",
+                "column sort applied"
+              ]
+            ],
+            "oracle": [
+              [
+                "setting carries over",
+                "kept across developer and library",
+                "same sort in both"
+              ]
+            ]
+          },
+          "BCIN-9142": {
+            "precondition": [
+              [
+                "row axis metric",
+                "metric placed in rows"
+              ]
+            ],
+            "transition": [
+              [
+                "rows sort by dropdown",
+                "sorting the rows section"
+              ]
+            ],
+            "oracle": [
+              [
+                "metric can be chosen",
+                "metric selectable",
+                "metric available"
+              ]
+            ]
+          },
+          "BCIN-9143": {
+            "precondition": [
+              [
+                "row axis metric",
+                "metric placed in rows"
+              ]
+            ],
+            "transition": [
+              [
+                "column sort by",
+                "sorting columns by a metric"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria list"
+              ]
+            ],
+            "oracle": [
+              [
+                "unexpected option",
+                "spurious entry",
+                "exactly the valid options"
+              ]
+            ]
+          },
+          "BCIN-9144": {
+            "precondition": [
+              [
+                "rows holding an attribute and a metric",
+                "attribute plus metric on rows"
+              ]
+            ],
+            "transition": [
+              [
+                "attribute placed before the metric",
+                "attribute first"
+              ]
+            ],
+            "oracle": [
+              [
+                "element values leak",
+                "elements listed"
+              ],
+              [
+                "columns sort by dropdown",
+                "column sort options"
+              ]
+            ]
+          },
+          "BCIN-9145": {
+            "precondition": [
+              [
+                "metric sandwiched between attributes",
+                "metric placed between two attributes"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria list"
+              ]
+            ],
+            "oracle": [
+              [
+                "unexpected elements",
+                "spurious criteria",
+                "exactly the valid elements"
+              ]
+            ]
+          },
+          "BCIN-9184": {
+            "precondition": [
+              [
+                "several row metrics",
+                "second metric in rows",
+                "2 metrics in rows"
+              ]
+            ],
+            "coordinate": [
+              [
+                "criteria list"
+              ]
+            ],
+            "oracle": [
+              [
+                "unexpected entries",
+                "exactly the valid elements",
+                "no phantom entries"
+              ]
+            ]
+          },
+          "BCIN-9187": {
+            "precondition": [
+              [
+                "subtotals disabled",
+                "without subtotals",
+                "no subtotal configured"
+              ]
+            ],
+            "coordinate": [
+              [
+                "group total sort",
+                "hierarchically"
+              ]
+            ],
+            "transition": [
+              [
+                "on the column",
+                "columns axis"
+              ]
+            ],
+            "oracle": [
+              [
+                "fails with an error",
+                "error message appears",
+                "applies cleanly"
+              ]
+            ]
+          },
+          "BCIN-9188": {
+            "precondition": [
+              [
+                "row axis and column axis",
+                "axis by axis"
+              ]
+            ],
+            "coordinate": [
+              [
+                "hierarchical checkbox"
+              ]
+            ],
+            "oracle": [
+              [
+                "maintained separately",
+                "own state",
+                "does not leak between axes"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "feature_key": "BCIN-8171",
+      "role": "training_regression",
+      "evidence_cutoff": "2026-07-23T04:00:00.000Z",
+      "cutoff_rationale": "Training regression: corpus-freeze cutoff (2026-07-23T00:00-0400); all 9 child defects (created 2026-07-18 .. 2026-07-22, Jira parent = BCIN-8171) are known_at_cutoff, predictive set empty by design.",
+      "sealed_classification": null,
+      "contradiction_probes": [],
+      "execution_evidence": null,
+      "value_equivalence": {
+        "direct_value_scenarios": [
+          {
+            "id": "day-date-element-filter-apply-execute",
+            "note": "Task 4B: one DIRECT scenario must carry the full day/date element -> add to filter -> apply -> execute chain with the promoted DateTime value and the zero-falsy boundary check (BCIN-9176 shape, zero-falsy boundary class).",
+            "required_concepts": {
+              "precondition": [
+                [
+                  "day attribute",
+                  "date attribute",
+                  "day element",
+                  "date element",
+                  "attribute day",
+                  "day level attribute"
+                ]
+              ],
+              "transition": [
+                [
+                  "add to filter",
+                  "report filter",
+                  "to the filter",
+                  "filter qualification"
+                ],
+                [
+                  "apply"
+                ]
+              ],
+              "execution": [
+                [
+                  "execute",
+                  "run the report",
+                  "report runs",
+                  "execution"
+                ]
+              ],
+              "value": [
+                [
+                  "datetime",
+                  "date time",
+                  "date and time"
+                ]
+              ],
+              "boundary": [
+                [
+                  "zero falsy",
+                  "midnight",
+                  "00 00",
+                  "zero time component",
+                  "epoch zero"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "defects": [
+        {
+          "defect_key": "BCIN-9129",
+          "priority": "High",
+          "created": "2026-07-18T04:23:35.478Z",
+          "classification": "known_at_cutoff",
+          "shape": "SAP vs non-SAP sibling-hierarchy gating once one hierarchy is in the report"
+        },
+        {
+          "defect_key": "BCIN-9130",
+          "priority": "High",
+          "created": "2026-07-18T04:35:48.093Z",
+          "classification": "known_at_cutoff",
+          "shape": "empty folder -> Tree -> Flat view transition truncates column headers"
+        },
+        {
+          "defect_key": "BCIN-9131",
+          "priority": "High",
+          "created": "2026-07-18T05:35:23.982Z",
+          "classification": "known_at_cutoff",
+          "shape": "attribute child -> parent return must restore the previous sort"
+        },
+        {
+          "defect_key": "BCIN-9163",
+          "priority": "Low",
+          "created": "2026-07-21T03:46:35.684Z",
+          "classification": "known_at_cutoff",
+          "shape": "grid header context menu (distinct from row context menu) must be disabled"
+        },
+        {
+          "defect_key": "BCIN-9167",
+          "priority": "High",
+          "created": "2026-07-21T07:02:30.883Z",
+          "classification": "known_at_cutoff",
+          "shape": "search -> folder switch in popup tree throws an application error"
+        },
+        {
+          "defect_key": "BCIN-9169",
+          "priority": "Low",
+          "created": "2026-07-21T08:16:37.065Z",
+          "classification": "known_at_cutoff",
+          "shape": "prompt subtype resolution parity with Developer"
+        },
+        {
+          "defect_key": "BCIN-9170",
+          "priority": "Low",
+          "created": "2026-07-21T08:20:45.356Z",
+          "classification": "known_at_cutoff",
+          "shape": "Python query report subtype mapping in the type column"
+        },
+        {
+          "defect_key": "BCIN-9172",
+          "priority": "Low",
+          "created": "2026-07-22T01:34:18.657Z",
+          "classification": "known_at_cutoff",
+          "shape": "MDX folder/cube/dimension subtype mapping shows a raw numeric code"
+        },
+        {
+          "defect_key": "BCIN-9176",
+          "priority": "High",
+          "created": "2026-07-22T05:55:40.281Z",
+          "classification": "known_at_cutoff",
+          "shape": "shared qualification-panel date handling when adding day-attribute elements to the report filter"
+        }
+      ],
+      "assertion_sets": {
+        "canonical": {
+          "BCIN-9129": {
+            "precondition": [
+              [
+                "sap"
+              ]
+            ],
+            "transition": [
+              [
+                "hierarchy is already added",
+                "one hierarchy added",
+                "hierarchy added into report",
+                "after adding a hierarchy"
+              ]
+            ],
+            "oracle": [
+              [
+                "sibling hierarchy",
+                "sibling hierarchies"
+              ],
+              [
+                "not be enabled",
+                "disabled",
+                "greyed out",
+                "grayed out"
+              ]
+            ]
+          },
+          "BCIN-9130": {
+            "precondition": [
+              [
+                "empty folder",
+                "no object folder",
+                "folder with no objects"
+              ]
+            ],
+            "transition": [
+              [
+                "tree view"
+              ],
+              [
+                "flat view"
+              ]
+            ],
+            "oracle": [
+              [
+                "column header",
+                "header"
+              ],
+              [
+                "truncated",
+                "not truncated",
+                "renders fully",
+                "full width"
+              ]
+            ]
+          },
+          "BCIN-9131": {
+            "precondition": [
+              [
+                "attribute children",
+                "attribute child",
+                "data explorer"
+              ]
+            ],
+            "transition": [
+              [
+                "return to parent",
+                "back to the parent",
+                "return to the parent"
+              ]
+            ],
+            "oracle": [
+              [
+                "sort is restored",
+                "sort restored",
+                "sort is lost",
+                "keeps the sort",
+                "sort order preserved"
+              ]
+            ]
+          },
+          "BCIN-9163": {
+            "precondition": [
+              [
+                "header context menu",
+                "context menu on the header",
+                "right click the header",
+                "grid header context menu"
+              ]
+            ],
+            "coordinate": [
+              [
+                "grid view",
+                "grid"
+              ]
+            ],
+            "oracle": [
+              [
+                "disabled",
+                "not offered",
+                "suppressed",
+                "no menu"
+              ]
+            ]
+          },
+          "BCIN-9167": {
+            "precondition": [
+              [
+                "search"
+              ]
+            ],
+            "transition": [
+              [
+                "switch folder",
+                "change folder",
+                "switch to another folder",
+                "folder in popup tree",
+                "switch folder in popup tree"
+              ]
+            ],
+            "oracle": [
+              [
+                "application error",
+                "error"
+              ]
+            ]
+          },
+          "BCIN-9169": {
+            "precondition": [
+              [
+                "prompt"
+              ]
+            ],
+            "coordinate": [
+              [
+                "object browser"
+              ]
+            ],
+            "oracle": [
+              [
+                "subtype",
+                "detailed prompt type",
+                "prompt type"
+              ]
+            ]
+          },
+          "BCIN-9170": {
+            "precondition": [
+              [
+                "python"
+              ]
+            ],
+            "coordinate": [
+              [
+                "object browser"
+              ]
+            ],
+            "oracle": [
+              [
+                "type column",
+                "shows type",
+                "type shows",
+                "displayed type",
+                "correct type"
+              ]
+            ]
+          },
+          "BCIN-9172": {
+            "precondition": [
+              [
+                "mdx"
+              ]
+            ],
+            "coordinate": [
+              [
+                "object browser"
+              ]
+            ],
+            "oracle": [
+              [
+                "type column",
+                "displayed type",
+                "shows the correct type",
+                "numeric code"
+              ]
+            ]
+          },
+          "BCIN-9176": {
+            "precondition": [
+              [
+                "attribute day",
+                "day attribute",
+                "date attribute"
+              ]
+            ],
+            "transition": [
+              [
+                "report filter",
+                "add to filter",
+                "to the filter"
+              ]
+            ],
+            "oracle": [
+              [
+                "incorrect date time",
+                "date time value",
+                "without error",
+                "error"
+              ]
+            ]
+          }
+        },
+        "paraphrase": {
+          "BCIN-9129": {
+            "precondition": [
+              [
+                "sap bw",
+                "sap report",
+                "sap source"
+              ]
+            ],
+            "transition": [
+              [
+                "hierarchy already in the report",
+                "once a hierarchy is present"
+              ]
+            ],
+            "oracle": [
+              [
+                "sibling"
+              ],
+              [
+                "cannot be added",
+                "blocked",
+                "unavailable"
+              ]
+            ]
+          },
+          "BCIN-9130": {
+            "precondition": [
+              [
+                "folder that contains nothing",
+                "zero objects folder",
+                "folder is empty"
+              ]
+            ],
+            "transition": [
+              [
+                "switch to tree"
+              ],
+              [
+                "back to flat",
+                "then flat"
+              ]
+            ],
+            "oracle": [
+              [
+                "headers"
+              ],
+              [
+                "cut off",
+                "clipped",
+                "fully visible"
+              ]
+            ]
+          },
+          "BCIN-9131": {
+            "precondition": [
+              [
+                "drill into an attribute",
+                "element list of an attribute",
+                "browse into attribute elements"
+              ]
+            ],
+            "transition": [
+              [
+                "navigate back up",
+                "go back to the folder",
+                "step back out"
+              ]
+            ],
+            "oracle": [
+              [
+                "sorting still applied",
+                "previous sort remains",
+                "sort survives"
+              ]
+            ]
+          },
+          "BCIN-9163": {
+            "precondition": [
+              [
+                "right clicking a column header",
+                "column header menu"
+              ]
+            ],
+            "coordinate": [
+              [
+                "object browser"
+              ]
+            ],
+            "oracle": [
+              [
+                "does not open",
+                "unavailable",
+                "nothing appears"
+              ]
+            ]
+          },
+          "BCIN-9167": {
+            "precondition": [
+              [
+                "after searching",
+                "search results shown",
+                "searched the browser"
+              ]
+            ],
+            "transition": [
+              [
+                "pick a different folder",
+                "navigate to another folder"
+              ]
+            ],
+            "oracle": [
+              [
+                "crash",
+                "unhandled error",
+                "no error is thrown"
+              ]
+            ]
+          },
+          "BCIN-9169": {
+            "precondition": [
+              [
+                "prompted"
+              ]
+            ],
+            "coordinate": [
+              [
+                "browser grid",
+                "object list"
+              ]
+            ],
+            "oracle": [
+              [
+                "specific type",
+                "exact type shown",
+                "type detail"
+              ]
+            ]
+          },
+          "BCIN-9170": {
+            "precondition": [
+              [
+                "python query"
+              ]
+            ],
+            "coordinate": [
+              [
+                "browser grid",
+                "object list"
+              ]
+            ],
+            "oracle": [
+              [
+                "listed as",
+                "reported type",
+                "right type"
+              ]
+            ]
+          },
+          "BCIN-9172": {
+            "precondition": [
+              [
+                "mdx cube",
+                "mdx folder",
+                "mdx dimension"
+              ]
+            ],
+            "coordinate": [
+              [
+                "browser grid",
+                "object list"
+              ]
+            ],
+            "oracle": [
+              [
+                "human readable type",
+                "proper type name",
+                "not a raw number"
+              ]
+            ]
+          },
+          "BCIN-9176": {
+            "precondition": [
+              [
+                "date typed attribute",
+                "time attribute",
+                "day level attribute"
+              ]
+            ],
+            "transition": [
+              [
+                "filter qualification",
+                "qualification panel",
+                "added to the report filter"
+              ]
+            ],
+            "oracle": [
+              [
+                "date parses",
+                "value accepted",
+                "invalid date"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "feature_key": "BCED-4819",
+      "role": "blind_holdout",
+      "evidence_cutoff": "2026-06-05T04:00:00.000Z",
+      "cutoff_rationale": "Blind predictive holdout: cutoff is the start of 2026-06-05 America/New_York, the boundary between first-day validation (QA-plan story BCED-5976 was created 2026-06-04T05:13-0400 and six defects were filed on 06-04) and later discovery. Pre-cutoff: 6 known defects (4 High). Post-cutoff: 5 predictive defects (3 High) through BCED-6032 (2026-06-11). Chosen from real Jira created timestamps BEFORE any scoring; never re-picked after looking at scores.",
+      "sealed_classification": "fixtures/BCED-4819/sealed/classification.json",
+      "contradiction_probes": [],
+      "execution_evidence": null
+    },
+    {
+      "feature_key": "BCIN-2681",
+      "role": "proportionality_control",
+      "evidence_cutoff": "2026-05-01T00:00:00.000Z",
+      "cutoff_rationale": "Proportionality negative control: the feature (fixVersion 26.05) is Done and all 6 child defects were created 2026-04-10 .. 2026-04-21, so a post-train-closure cutoff of 2026-05-01T00:00Z makes every defect known_at_cutoff. The control measures proportional planning on a small, fully-known feature: BCIN-7994 direct, >=4 direct, <=40 executable scenarios, no unsupported risk kinds.",
+      "sealed_classification": null,
+      "contradiction_probes": [],
+      "execution_evidence": null,
+      "proportionality_probes": [
+        {
+          "kind": "outline",
+          "patterns": [
+            [
+              "outline mode",
+              "outline view",
+              "outline report"
+            ]
+          ]
+        },
+        {
+          "kind": "subtotal",
+          "patterns": [
+            [
+              "subtotal",
+              "subtotals",
+              "group total"
+            ]
+          ]
+        },
+        {
+          "kind": "empty_container",
+          "patterns": [
+            [
+              "empty folder",
+              "empty container",
+              "no object folder",
+              "zero objects"
+            ]
+          ]
+        },
+        {
+          "kind": "child_navigation",
+          "patterns": [
+            [
+              "attribute children",
+              "child navigation",
+              "drill to children",
+              "return to parent folder"
+            ]
+          ]
+        },
+        {
+          "kind": "composition",
+          "patterns": [
+            [
+              "panel stack",
+              "nested group",
+              "nested composition"
+            ]
+          ]
+        }
+      ],
+      "defects": [
+        {
+          "defect_key": "BCIN-7990",
+          "priority": "Low",
+          "created": "2026-04-10T09:15:44.282Z",
+          "classification": "known_at_cutoff",
+          "shape": "status schedule visual layout in the application editor"
+        },
+        {
+          "defect_key": "BCIN-7992",
+          "priority": "Low",
+          "created": "2026-04-13T02:57:58.178Z",
+          "classification": "known_at_cutoff",
+          "shape": "timezone dropdown flips above when space below is insufficient"
+        },
+        {
+          "defect_key": "BCIN-7994",
+          "priority": "High",
+          "created": "2026-04-13T05:23:01.541Z",
+          "classification": "known_at_cutoff",
+          "shape": "same-day start/end boundary resets time selection with a warning rectangle"
+        },
+        {
+          "defect_key": "BCIN-7996",
+          "priority": "Low",
+          "created": "2026-04-13T05:46:29.989Z",
+          "classification": "known_at_cutoff",
+          "shape": "validation error on end-before-start must block save and be localized"
+        },
+        {
+          "defect_key": "BCIN-7997",
+          "priority": "Low",
+          "created": "2026-04-13T05:54:58.143Z",
+          "classification": "known_at_cutoff",
+          "shape": "timezone dropdown auto-scrolls the selected timezone into view"
+        },
+        {
+          "defect_key": "BCIN-8082",
+          "priority": "High",
+          "created": "2026-04-21T07:31:58.778Z",
+          "classification": "known_at_cutoff",
+          "shape": "time picker width in system status schedule"
+        }
+      ],
+      "assertion_sets": {
+        "canonical": {
+          "BCIN-7990": {
+            "precondition": [
+              [
+                "status schedule",
+                "schedule"
+              ]
+            ],
+            "coordinate": [
+              [
+                "application editor",
+                "app editor",
+                "applications"
+              ]
+            ],
+            "oracle": [
+              [
+                "layout",
+                "styling",
+                "visual",
+                "ui"
+              ]
+            ]
+          },
+          "BCIN-7992": {
+            "precondition": [
+              [
+                "not enough space",
+                "no enough space",
+                "limited space"
+              ]
+            ],
+            "coordinate": [
+              [
+                "timezone"
+              ]
+            ],
+            "oracle": [
+              [
+                "on top",
+                "above",
+                "flips"
+              ]
+            ]
+          },
+          "BCIN-7994": {
+            "precondition": [
+              [
+                "start date",
+                "schedule start"
+              ]
+            ],
+            "transition": [
+              [
+                "same day",
+                "end day in same day",
+                "end date on the same day"
+              ]
+            ],
+            "oracle": [
+              [
+                "reset",
+                "warning rectangle",
+                "warning",
+                "time selection"
+              ]
+            ]
+          },
+          "BCIN-7996": {
+            "precondition": [
+              [
+                "end time",
+                "before the end",
+                "less than end time"
+              ]
+            ],
+            "transition": [
+              [
+                "save"
+              ]
+            ],
+            "oracle": [
+              [
+                "error message"
+              ],
+              [
+                "translated",
+                "localized"
+              ]
+            ]
+          },
+          "BCIN-7997": {
+            "precondition": [
+              [
+                "timezone dropdown",
+                "timezone picker"
+              ]
+            ],
+            "transition": [
+              [
+                "open"
+              ]
+            ],
+            "oracle": [
+              [
+                "scroll",
+                "selected timezone",
+                "into view"
+              ]
+            ]
+          },
+          "BCIN-8082": {
+            "precondition": [
+              [
+                "time picker"
+              ]
+            ],
+            "coordinate": [
+              [
+                "system status"
+              ]
+            ],
+            "oracle": [
+              [
+                "width",
+                "too big",
+                "sized",
+                "size"
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

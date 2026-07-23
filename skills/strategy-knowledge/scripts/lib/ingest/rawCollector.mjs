@@ -1,12 +1,23 @@
 // I/O module: raw collector for strategy-knowledge ingest pipeline.
 // Copies source skill output files into knowledge/raw/<source>/<key>/.
 // No LLM involved — pure file copy with validation.
+//
+// Task 8 Step 6: alongside top-level and context/ Markdown, the collector
+// takes EXACTLY ONE JSON basename — knowledge_feedback_results.json, the
+// browser run's sanitized feedback sidecar — and only after it passes
+// validateFeedbackEvidence (typed fields, relative result refs, alias/hashed
+// environment, clean secret scan). Every other JSON is ignored; a sidecar
+// that fails validation is refused with a visible warning, never collected.
 
-import { mkdirSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readdirSync, statSync, copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { validateFeedbackEvidence } from './feedbackEvidenceValidator.mjs'
 
 // Allowed source skills (allowlist)
 const ALLOWED_SOURCES = new Set(['qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis'])
+
+// The ONLY JSON basename the collector may take, validated before collection.
+const FEEDBACK_BASENAME = 'knowledge_feedback_results.json'
 
 // Jira key regex: PROJECT-number (uppercase letters + digits, hyphen, number)
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
@@ -45,13 +56,16 @@ export async function collect(outputDir, source, runKey, rawDir) {
     }
   }
 
-  // Gather .md files from top-level and context/ subdirectory
+  // Gather .md files from top-level and context/ subdirectory, plus the one
+  // allowlisted feedback sidecar (validated first — reject means not gathered).
   const mdFiles = gatherMdFiles(sourceRunDir)
+  const feedback = gatherFeedbackSidecar(sourceRunDir)
+  const files = [...mdFiles, ...feedback.files]
 
-  if (mdFiles.length === 0) {
+  if (files.length === 0) {
     return {
       collected: [],
-      warnings: [`No output files found for ${source}/${runKey}`],
+      warnings: [...feedback.warnings, `No output files found for ${source}/${runKey}`],
     }
   }
 
@@ -61,7 +75,7 @@ export async function collect(outputDir, source, runKey, rawDir) {
 
   // Copy files
   const collected = []
-  for (const { srcPath, relativeName } of mdFiles) {
+  for (const { srcPath, relativeName } of files) {
     const destPath = join(destDir, relativeName)
     // Ensure parent dir exists (handles context/ subdirectory)
     const parentDir = join(destPath, '..')
@@ -70,7 +84,33 @@ export async function collect(outputDir, source, runKey, rawDir) {
     collected.push(destPath)
   }
 
-  return { collected, warnings: [] }
+  return { collected, warnings: feedback.warnings }
+}
+
+/**
+ * Gather the single allowlisted feedback sidecar, if present AND valid.
+ * Fail-closed: parse or validation failure refuses collection with a warning —
+ * unrestricted runtime payloads never enter strategy-knowledge.
+ * @param {string} runDir
+ * @returns {{ files: Array<{srcPath: string, relativeName: string}>, warnings: string[] }}
+ */
+function gatherFeedbackSidecar(runDir) {
+  const srcPath = join(runDir, FEEDBACK_BASENAME)
+  if (!existsSync(srcPath)) return { files: [], warnings: [] }
+  let document
+  try {
+    document = JSON.parse(readFileSync(srcPath, 'utf8'))
+  } catch {
+    return { files: [], warnings: [`Refused ${FEEDBACK_BASENAME}: not parseable JSON`] }
+  }
+  const { ok, errors } = validateFeedbackEvidence(document)
+  if (!ok) {
+    return {
+      files: [],
+      warnings: [`Refused ${FEEDBACK_BASENAME}: failed feedback evidence validation (${errors.slice(0, 3).join('; ')})`],
+    }
+  }
+  return { files: [{ srcPath, relativeName: FEEDBACK_BASENAME }], warnings: [] }
 }
 
 /**

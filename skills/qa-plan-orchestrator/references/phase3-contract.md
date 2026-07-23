@@ -21,11 +21,15 @@ Produce `context/coverage_ledger_<feature-id>.md` — the single document phases
 
 Every heading below MUST appear as a literal `##` line in the output. If a
 section has no applicable content, write the heading plus a single line
-`_no entries_` — do not skip the heading.
+`_no entries_` — do not skip the heading. This list mirrors the literal
+`COVERAGE_LEDGER_SCAFFOLD` handed to the phase-3 subagent in
+`scripts/lib/phaseDescriptions/phase3.mjs` — treat that file as the source of
+truth if the two ever disagree again.
 
 - `## Feature Summary`
 - `## Feature Classification`
 - `## Source Inventory`
+- `## Prior Knowledge Applied`
 - `## Primary User Journeys`
 - `## Entry Points`
 - `## Core Capability Families`
@@ -34,14 +38,21 @@ section has no applicable content, write the heading plus a single line
 - `## Permissions / Auth / Data Constraints`
 - `## Environment / Platform Constraints`
 - `## Setup / Fixtures Needed`
-- `## Internal State Invariants`
 - `## Mandatory Coverage Candidates`
+- `## Scenario Units`
 - `## Acceptance Criteria Traceability`
+- `## Change Impact Inventory`
+- `## Risk Interaction Matrix`
 
-A thirteenth section, `## Scenario Units`, MUST also be emitted and MUST
-contain at least one row per row in `## Mandatory Coverage Candidates`.
-Orphan candidates (a `C<N>` row with no matching `S<M>` row) fail the
-downstream eval.
+17 required sections. `## Scenario Units` MUST contain at least one row per
+row in `## Mandatory Coverage Candidates`. Orphan candidates (a `C<N>` row
+with no matching `S<M>` row) fail the downstream eval.
+
+(The subagent also preserves 3 pre-seeded legacy `##` headings —
+`## Scenario Mapping Table`, `## Coverage Distribution Summary`,
+`## Explicit Exclusions` — verbatim from the file a preparation step wrote
+before dispatch; `validateCoverageLedger` in `qaPlanValidators.mjs` still
+consumes them. 20 `##` headings in the final ledger in total.)
 
 ## Scenario Units Table Format
 
@@ -67,34 +78,43 @@ The row id MUST match regex `^S\d+$`. Parent capability MUST match a row in
 The row id MUST match regex `^C\d+$`. Every `C<N>` row MUST list at least
 one `S<M>` in `scenario_refs`.
 
-## Internal State Invariants Table Format
+> **Drift note:** an earlier revision of this file also required a
+> `## Internal State Invariants` section inside the coverage ledger. That
+> section is not part of the current `phase3.mjs` scaffold and no validator
+> reads it from the ledger — internal-state-invariant coverage is instead
+> enforced downstream, per-draft, via the `DESIGN-CONTRACT INVARIANTS` block
+> in the Phase 4a prompt (`authoringPromptBlocks.mjs`) and the
+> `INTERNAL_MODEL_PARITY` lens audited in Phase 5a's `review_notes`
+> (`coverage-completeness-lenses.md`). Removed here to stop the two docs
+> drifting apart again.
 
-This section is the bridge between `design_contracts_<feature-id>.md` and the
-Phase 4a drafter. It enumerates every internal-state contract that the QA
-draft MUST assert verbatim, so the drafter has an unambiguous coverage list
-and the Phase 5a reviewer has a mechanical checklist for the
-`INTERNAL_MODEL_PARITY` completeness lens.
+## Prior Knowledge Applied Table Format
 
-    ## Internal State Invariants
+    ## Prior Knowledge Applied
 
-    | invariant_id | state_variable | source_contract | observable_when | required_assertion |
-    | --- | --- | --- | --- | --- |
-    | IS1 | `layoutMode` | CT36 | after onPanelCreated, before the first unit-add | The destination panel has `layoutMode === 1` |
-    | IS2 | `box.m` | CT36 | after onPanelCreated, before the first unit-add | The destination panel has `box.m === 'm'` |
-    | IS3 | `VirtualGroup` | CT75 | after onUnitsCreated returns | A new `VirtualGroup` wrapper is registered for the new group node |
+    | wiki_slug | relevance | disposition | where_applied |
+    | --- | --- | --- | --- |
+    | prompt-import-progress | high | applied | C7, S12 |
+    | grid-sort-locale | low | dismissed — superseded by AC3 | — |
 
-The row id MUST match regex `^IS\d+$`. The `state_variable` cell MUST cite at
-least one backticked identifier that appears in `design_contracts_<feature-id>.md`
-(the design vocabulary). The `source_contract` cell cites the originating CT row
-(e.g. `CT35`, `CT35,CT36` for a composite). The `observable_when` cell describes
-the lifecycle point at which the invariant must hold (e.g. "after onPanelCreated,
-before the first unit-add", "after onUnitsCreated returns", "after page reload").
+One row per prior-knowledge article retrieved in Phase 0 (identified by the
+`(slug)` in its `## <title> (slug)` heading in `wiki_knowledge_<feature-id>.md`).
+`disposition` is `applied` (citing the `C<N>`/`S<N>` it informed) or
+`dismissed` with a one-line reason. When no articles were retrieved, emit the
+heading followed by the single line `_no prior knowledge retrieved_`.
 
-The section is OPTIONAL when `design_contracts_<feature-id>.md` is absent or
-contains zero rows in category C (Internal-state contracts) — emit the heading
-followed by `_no internal state invariants — feature surfaces no internal-state
-contracts in the design_` and zero rows. When the file is present and category C
-has rows, omitting the section is a Phase 5a lens-audit failure.
+## Change Impact Inventory / Risk Interaction Matrix (Task 3 risk-vector contract)
+
+Both sections, plus the aligned `risk_vectors[]`/`id_migrations[]`/
+`change_dispositions[]`/`contradictions[]`/`coordinate_universe`/
+`coordinate_dispositions[]` keys in `coverage_ledger_<feature-id>.json`, are
+BLOCKING — the post-validator (`phase3RiskGate.mjs`) rejects the run when
+they are missing, misaligned, or unresolvable. The full row shapes, the
+seven risk kinds, the category-only prohibition, semantic-id rules, and the
+coordinate-universe/presence-smoke rules are documented in the
+`RISK VECTORS (BLOCKING)` block of `scripts/lib/phaseDescriptions/phase3.mjs`
+— read that block, not a copy of it here, so this reference file cannot
+drift out of sync with the literal prompt again.
 
 ## Acceptance Criteria Traceability Table Format
 

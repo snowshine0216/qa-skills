@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
 import { loadRefineRoundState } from './refine/loadRefineRoundState.mjs'
+import { redispatchStaleSourceEvidence } from './refine/redispatchStaleSourceEvidence.mjs'
 import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.mjs'
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
@@ -28,33 +29,39 @@ function haltRound({ haltText, exitCode }) {
   process.exit(exitCode)
 }
 
-// Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over four
-// extracted phases (batch-7 step 8) — loadRefineRoundState (step 0.5 UX gate),
-// resolveRefineRoundDecision (decision + capability evidence + no-op check),
-// assembleRefinedPlan (spine refresh + dispositions + apply + validate), and
-// commitRefinedRound (the write/archive transaction). process.exit(4) below is
-// the one intentional exit-in-the-middle for the parse-lint halt (a terminal,
-// unresumable-without-a-hand-edit state); haltRound above covers exits 3 and 5.
-export async function runRefine(featureId, runDir) {
+// Edge (I/O): step-0 of --refine, extracted from runRefine for the function-size
+// ratchet — read + parse-lint the baseline plan (process.exit(4) on the one
+// terminal, unresumable-without-a-hand-edit halt; still physically in this
+// file), then resolve the two dynamic imports. Dynamic import deliberately
+// (avoids recreating the {refine.mjs, runPhase.mjs} cycle batch 6 collapsed) —
+// resolved ONCE, here, threaded down as plain parameters; no extracted leaf
+// performs this import itself. Batch 9 repointed this off runPhase.mjs's
+// former re-export facade at their physical homes directly, which also drops
+// the last domain->entrypoint reverse dependency.
+async function loadRefineBaseline(runDir) {
   const finalPath = join(runDir, 'qa_plan_final.md')
   const baseline = await readFile(finalPath, 'utf8')
-
   const lint = parseLintBaseline(baseline)
   if (!lint.ok) {
     console.error(formatHaltRefineParse(lint.regions, finalPath))
     process.exit(4)
-    return
   }
-
-  // Dynamic import deliberately (avoids recreating the {refine.mjs, runPhase.mjs}
-  // cycle batch 6 collapsed) — resolved ONCE, here, threaded down as plain
-  // parameters; no extracted leaf performs this import itself. Batch 9 repointed
-  // this off runPhase.mjs's former re-export facade at their physical homes
-  // directly, which also drops the last domain->entrypoint reverse dependency.
   const [{ buildRefineEvidenceManifest }, { writeXmindmarkCompanion }] = await Promise.all([
     import('./final/refineEvidenceManifest.mjs'),
     import('./final/xmindmarkCompanion.mjs'),
   ])
+  return { finalPath, baseline, buildRefineEvidenceManifest, writeXmindmarkCompanion }
+}
+
+// Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over four
+// extracted phases (batch-7 step 8) — loadRefineRoundState (step 0.5 UX gate),
+// resolveRefineRoundDecision (decision + capability evidence + no-op check),
+// assembleRefinedPlan (spine refresh + dispositions + apply + validate), and
+// commitRefinedRound (the write/archive transaction). loadRefineBaseline above
+// owns the one intentional exit-in-the-middle for the parse-lint halt;
+// haltRound covers exits 3 and 5.
+export async function runRefine(featureId, runDir) {
+  const { finalPath, baseline, buildRefineEvidenceManifest, writeXmindmarkCompanion } = await loadRefineBaseline(runDir)
   const manifestPath = join(runDir, 'refine_evidence_manifest.json')
 
   // Step 0.5 (ADR-0016): the UX-evidence gate, strictly after parse-lint (exit 4),
@@ -62,6 +69,14 @@ export async function runRefine(featureId, runDir) {
   const roundState = await loadRefineRoundState({ featureId, runDir, manifestPath, buildRefineEvidenceManifest })
   if (roundState.halt) { haltRound(roundState); return }
   const { state, prevManifest, captureArrived } = roundState
+
+  // Fix round 1, Finding 1 (plan-constraints.md: "--refine retries both nonterminal
+  // states"): re-dispatch any jira/github evidence source recorded as unavailable or
+  // pre_implementation, strictly BEFORE the no-op gate below so a refreshed artifact's
+  // new hash is what resolveRefineRoundDecision's manifest compares. No try/catch — under
+  // SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed as
+  // SPAWN_MANIFEST), propagating unchanged exactly like every other dispatch in this leg.
+  await redispatchStaleSourceEvidence({ featureId, runDir, task: state.task, run: state.run })
 
   // Decision + capability evidence + no-op check (revision 25: BOTH resolve before the
   // no-op return, so an undecided plan is always asked and a promotion/demotion/article

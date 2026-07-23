@@ -62,6 +62,8 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Advisory Findings`
 - `## Rewrite Requests`
 - `## Acceptance Criteria Coverage Audit`
+- `## Risk Traceability Audit` (required whenever `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`)
+- `## Value Class Integrity Audit` (required whenever the run's `coverage_spine.json` `dimensions[].values[]` entries carry `role` metadata — the `VALUE_CLASS_INTEGRITY` lens)
 
 ### `review_delta_<feature-id>.md`
 
@@ -450,6 +452,93 @@ applicability heuristics, and a worked audit example.
 ### Enumerate-vs-iterate guard (dimension iteration)
 
 - Challenge any `Iterates:` declaration on a spine dimension whose `rationale` / design evidence shows per-value behavioral differences; demand enumeration (per-value scenarios) or a written justification for collapsing the dimension onto one iterated scenario. This is human-judgment guidance — the reviewer is the layer that reads the evidence — not a mechanical validator gate.
+- Uniform values belong in ONE `Iterates:` scenario; separate per-value scenarios are allowed only when behavior or the oracle differs per value. Flag any single value dimension exceeding 15% of executable checks without distinct-path evidence.
+
+## Risk Traceability Audit (BLOCKING when risk_vectors[] are live)
+
+Required whenever `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`. The mechanical
+counterpart (`postValidatePhase5a` → `riskTraceabilityGate.mjs`) evaluates every risk against the
+refactored draft's `- Risk refs:` claims, writes `context/risk_traceability_<feature-id>.json`
+(`risk_id`, `scenario_titles`, `coverage`, `reason` per risk), and blocks the phase when the gate
+fails. The reviewer's audit is SEPARATE evidence — re-derive coverage from the draft and the
+ledger; never copy the implementer's claims forward.
+
+Column header:
+
+```
+| risk_id | priority | scenario_titles | coverage | route | disposition |
+| --- | --- | --- | --- | --- | --- |
+```
+
+- `coverage` ∈ `direct` / `partial` / `deferred` / `none`.
+- **Directness**: `direct` requires ONE scenario (or one explicit `Depends on:` ordered journey —
+  unrelated adjacent scenarios cannot combine) carrying the risk's preconditions, transitions,
+  boundaries when specified, a declared `Applies to:` coordinate, and a verification leaf whose
+  observable kind matches the risk's oracle. Nearby coverage is not a reproduction oracle —
+  "checkbox persists after reopen" cannot catch "unchecked checkbox still executes hierarchical
+  sort", and "mixed object types render metadata" does not prove the search → folder-switch
+  transition.
+- **P0/P1 gate**: `accept` is forbidden while any P0/P1 risk is not `direct` through a VERIFIED
+  route. Risk priority is route-independent: verified WebStation parity
+  (`workstation_via_webstation` + confirmed parity evidence), native-editor, mobile, or manual
+  evidence all satisfy P0/P1. A required manual gate without recorded evidence blocks overall
+  completion and blocks `accept`.
+- **P2/P3 deferral**: `partial`/`deferred`/`none` P2/P3 rows are acceptable ONLY with an
+  evidence-backed accepted-risk disposition recorded as an approved `deferred_coverage[]` entry in
+  the ledger JSON (`risk_id`, `estimated_cost`, `reason`, `approval_role`, `approved_by`).
+  Implementers may prepare the evidence but may not self-approve.
+- **Source conflicts**: an unresolved ledger `contradictions[]` row without a mapped risk is a
+  blocking finding — pair it with a `BF-RISK-<n>` row in `## Blocking Findings` and a matching
+  rewrite request.
+- When the ledger JSON has no `risk_vectors[]` (legacy run), emit the heading followed by
+  `_no risk vectors — audit auto-satisfied_`.
+
+## Value Class Integrity Audit (lens `VALUE_CLASS_INTEGRITY` — BLOCKING when value-role metadata is live)
+
+Required whenever the run's `coverage_spine.json` `dimensions[].values[]` entries carry
+`role` metadata (`representative` / `promoted` / `collapsed` — the Task 4B
+value-equivalence contract). This lens is reviewer-applied and lives OUTSIDE the
+nine-row mechanical `## Coverage Completeness Lens Audit` table (its `lens_id`
+vocabulary is closed); emit it as its own `## Value Class Integrity Audit` section in
+`review_notes_<feature-id>.md`. Re-derive every judgment from the spine, the draft,
+and the evidence inventory — never copy the resolver's claims forward.
+
+Column header:
+
+```
+| dimension_id | value | role | check | evidence | disposition |
+| --- | --- | --- | --- | --- | --- |
+```
+
+One row per role-carrying value; `disposition` ∈ `pass` / `fail`. The three checks:
+
+- **Every collapse is resolved and confirmed.** A `collapsed` value needs
+  `collapsed_into` naming an authorable, observable representative in the same class
+  AND resolved shared-path/common-oracle evidence — every `evidence_ids` entry must
+  resolve against the frozen inventory (a `change_id`, `design_contract_id`, or
+  reviewed-knowledge id; free-text citations cannot prove collapse). For a P0/P1
+  dimension, the reviewer's `pass` on the row IS the required reviewer confirmation —
+  record the re-derived evidence in the `evidence` cell, never "per resolver".
+  An unresolved P0/P1 collapse blocks `accept` until evidence lands, the value is
+  promoted, or the priority is explicitly re-approved. Unresolved P2/P3 requires the
+  sampled form: one representative plus one applicable boundary canary and
+  `equivalence_status: unverified` on the dimension — anything else fails the row.
+- **Every promotion is grounded.** A `promoted` value needs one or more valid
+  `promotion_reasons` codes (`R1` evidence-named, `R2` standing boundary class with
+  matching `applies_when`, `R3` distinct oracle, `R4` sibling-defect prior) plus
+  resolvable evidence references, and its declared `boundaries[]` must appear as
+  explicit boundary checks in the value's direct scenario.
+- **Every representative is feasible and observable.** A `representative` must pass
+  feasibility (authorable on a verified route) AND typed observability
+  (`observability.status: verified` with `oracle_kind` / `required_probe` /
+  `preflight_evidence_ref` populated), and its scenario's `Iterates:` line must list
+  every collapsed member as the visible equivalence claim.
+
+Any `fail` row below the priority budget MUST be paired with a `BF-VAL-<n>` row in
+`## Blocking Findings` and a matching rewrite-request row (same id), and
+`review_delta`'s `## Blocking Findings Resolution` must close it before `accept`.
+When the spine carries no value-role metadata (legacy run), emit the heading followed
+by `_no value-role metadata — audit auto-satisfied_`.
 
 ## Required Final Step — output_file
 

@@ -10,6 +10,7 @@ import { buildCheckId } from './checkId.mjs'
 import { selectMasterMode } from './masterMode.mjs'
 import { buildSecondaryGroups } from './fixtureGroups.mjs'
 import { buildTypedDependencies } from './typedDependencies.mjs'
+import { buildV3Manifest } from './executionContractV3.mjs'
 
 // Unambiguous joiner: dimension VALUES can legitimately contain spaces (e.g. a
 // metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
@@ -138,7 +139,12 @@ function buildExpectedCounts(scenarioCount, executionUnits, checks) {
   }
 }
 
-export function buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity = null, policy = {}, contractVersion = 2 }) {
+export function buildManifest({ parsedPlan, objectsToCreate, envBuildIdentity = null, policy = {}, contractVersion = 2, executionContract = null }) {
+  // Task 7 (coverage-contract v3): a validated qa_execution_contract.json is
+  // the SOLE source of v3 units/checks — the legacy plan-derived expansion
+  // below never runs for it (one evidence-first master per campaign, not
+  // every authoring surface). Plans without a sidecar keep v1/v2 byte-identical.
+  if (executionContract) return buildV3Manifest(executionContract)
   const scenarios = parsedPlan?.scenarios || []
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
   const bindingLookup = buildBindingLookup(bindings)

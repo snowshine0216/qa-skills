@@ -31,6 +31,7 @@ import { applyPendingReviewNoticeAtBoundary, autoStripDeadFixtures } from './dra
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
 import { resolveFeatureClassification } from './featureClassificationContext.mjs'
+import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
 import { loadCoverageSpine, loadCoverageLedgerDocument, resolveSpineMappingTable, buildSpineValidationChecks } from '../spine/coverageLedgerMapping.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 
@@ -60,11 +61,15 @@ async function resolvePhase6Content(featureId, runDir, state) {
   // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
   // live run proved legacy+spine structurally unpassable without it.
   const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine)
-  return { draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable }
+  // Task 4 risk traceability hard gate — legacy-inert ([] when the ledger JSON has
+  // no risk_vectors[]). Required manual gates without evidence and non-direct
+  // P0/P1 risks block overall completion here.
+  const riskTraceabilityChecks = await buildRiskTraceabilityChecks({ featureId, runDir, phaseId: 'phase6', scenarios: parsedScenarios })
+  return { draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable, riskTraceabilityChecks }
 }
 
 function buildPhase6ValidationChecks(state, ctx) {
-  const { draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable } = ctx
+  const { draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable, riskTraceabilityChecks } = ctx
   const advisoryCtx6 = { run: state.run, phaseId: 'phase6' }
   return [
     { label: 'phase6 round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), advisoryContext: advisoryCtx6 },
@@ -106,6 +111,8 @@ function buildPhase6ValidationChecks(state, ctx) {
     // (references/review-rubric-phase6.md); this validator only reports the
     // offending pair/row.
     ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
+    // Task 4: risk traceability (blocking, legacy-inert) — see riskTraceabilityGate.mjs.
+    ...(riskTraceabilityChecks || []),
   ]
 }
 

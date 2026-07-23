@@ -11,7 +11,8 @@ import {
   rmSync,
   readFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { validateFeedbackEvidence } from '../../lib/ingest/feedbackEvidenceValidator.mjs'
 import { tmpdir } from 'node:os'
 import { collect } from '../../lib/ingest/rawCollector.mjs'
 
@@ -150,6 +151,54 @@ describe('rawCollector.collect', () => {
 
     expect(result.collected).toHaveLength(1)
     expect(result.collected[0]).toContain('BCIN-100_REPORT_FINAL.md')
+  })
+
+  // Task 8 Step 5 (verbatim from the brief): the browser feedback sidecar is the
+  // ONLY JSON the collector may take, and it is validated before collection.
+  it('collects the exact browser feedback sidecar but ignores unrelated JSON', async () => {
+    createSourceRun('qa-browser-test', 'BCIN-8337', {
+      'knowledge_feedback_results.json': '{"probes":[]}',
+      'task.json': '{"ignored":true}',
+    })
+
+    const result = await collect(outputDir, 'qa-browser-test', 'BCIN-8337', rawDir)
+    expect(result.collected.map((path) => basename(path))).toEqual(['knowledge_feedback_results.json'])
+  })
+
+  it('rejects feedback containing secrets or unrestricted runtime payloads', () => {
+    const result = validateFeedbackEvidence({
+      probes: [{ probe_id: 'probe_1', result_ref: '/absolute/path', raw_error: 'Bearer secret' }],
+    })
+    expect(result.ok).toBe(false)
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(/relative result_ref/i),
+      expect.stringMatching(/forbidden field|secret/i),
+    ]))
+  })
+
+  it('refuses to collect a feedback sidecar that fails validation', async () => {
+    createSourceRun('qa-browser-test', 'BCIN-8338', {
+      'knowledge_feedback_results.json': JSON.stringify({
+        probes: [{ probe_id: 'probe_1', result_ref: '/absolute/path', raw_error: 'Bearer secret' }],
+      }),
+    })
+
+    const result = await collect(outputDir, 'qa-browser-test', 'BCIN-8338', rawDir)
+    expect(result.collected).toEqual([])
+    expect(result.warnings.some((w) => /feedback|validation/i.test(w))).toBe(true)
+    expect(existsSync(join(rawDir, 'qa-browser-test', 'BCIN-8338', 'knowledge_feedback_results.json'))).toBe(false)
+  })
+
+  it('still collects context markdown alongside the feedback sidecar', async () => {
+    const runDir = join(outputDir, 'qa-browser-test', 'BCIN-8339')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'lessons_learned.md'), '# Lessons')
+    writeFileSync(join(runDir, 'context', 'domain.md'), '# Domain')
+    writeFileSync(join(runDir, 'knowledge_feedback_results.json'), '{"records":[]}')
+
+    const result = await collect(outputDir, 'qa-browser-test', 'BCIN-8339', rawDir)
+    const names = result.collected.map((path) => basename(path)).sort()
+    expect(names).toEqual(['domain.md', 'knowledge_feedback_results.json', 'lessons_learned.md'])
   })
 
   it('is idempotent: re-collecting overwrites but does not duplicate', async () => {
