@@ -34,6 +34,20 @@ function perTrialMissLines(result, featureKeys) {
   })
 }
 
+function valueEquivalenceLines(result, featureKeys) {
+  return featureKeys.flatMap((key) => {
+    const ve = result[key.replace(/-/g, '_')].valueEquivalence
+    if (!ve) return []
+    return [
+      ...(ve.maxExecutedValuesPerAxis !== null ? [`  ${key}: max executed data-type values per axis = ${ve.maxExecutedValuesPerAxis}`] : []),
+      ...ve.unauthorableUnits.map((u) => `  ${key} ${u.trial}: unauthorable executed unit ${u.axis} = ${u.value} ("${u.scenario}")`),
+      ...(ve.recomputedInitialAmplification !== null ? [`  ${key}: recomputed initial amplification = ${ve.recomputedInitialAmplification}`] : []),
+      ...ve.directChecks.flatMap((check) => check.perTrial.map((t) =>
+        `  ${key} ${t.trial} [${check.id}]: ${t.covered ? `covered by "${t.by}"` : `NOT covered -> missing ${t.missing.join(', ')}`}`)),
+    ]
+  })
+}
+
 function proportionalityLines(result, thresholds) {
   const control = result.BCIN_2681
   const spec = thresholds['BCIN-2681']
@@ -60,6 +74,7 @@ async function main() {
     console.log(renderGateTable(gates))
     console.log('')
     printSection('per-trial known/predictive misses', perTrialMissLines(result, featureKeys))
+    printSection('value equivalence', valueEquivalenceLines(result, featureKeys))
     printSection('proportionality violations', proportionalityLines(result, cases.thresholds))
     printSection('contamination findings', result.corpus.contaminationFindings.map((f) => `  ${f.kind}: ${f.key} in ${f.path}`))
     printSection('contradictions', featureKeys.flatMap((key) => result[key.replace(/-/g, '_')].contradictions.map((c) => `  ${key}: ${c.id} (${c.defect_key})`)))

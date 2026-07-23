@@ -26,6 +26,35 @@ describe('countSpineDimensionValues', () => {
   })
 })
 
+describe('value-metadata entries (Task 4B, tolerant schema extension)', () => {
+  const richSpine = {
+    dimensions: [{
+      id: 'metric-data-type',
+      source: 'kb:x',
+      status: 'confirmed',
+      values: [
+        { value: 'Integer', class_id: 'numeric', role: 'representative' },
+        { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', evidence_ids: ['CHG-7'], equivalence_status: 'verified' },
+        'HTML',
+      ],
+    }],
+    interactions: [],
+  }
+
+  it('expandSpineToLedgerRows keys rows by the value STRING and carries role metadata', () => {
+    const rows = expandSpineToLedgerRows(richSpine)
+    expect(rows.map(r => r.id)).toEqual([
+      'metric-data-type:Integer', 'metric-data-type:Long', 'metric-data-type:HTML',
+    ])
+    expect(rows[1]).toMatchObject({ role: 'collapsed', equivalence_status: 'verified' })
+    expect(rows[2].role).toBeUndefined()
+  })
+
+  it('countSpineDimensionValues counts object entries alongside legacy strings', () => {
+    expect(countSpineDimensionValues(richSpine)).toBe(3)
+  })
+})
+
 describe('mergeOperatorOverrides', () => {
   it('adds a coordinate to platform_matrix and evicts it from excluded (later wins)', () => {
     const base = { platform_matrix: [], operator_overrides: { added: [], excluded: [{ token: 'X-Y', modes: ['authoring'] }] } }

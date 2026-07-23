@@ -63,6 +63,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - `## Rewrite Requests`
 - `## Acceptance Criteria Coverage Audit`
 - `## Risk Traceability Audit` (required whenever `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`)
+- `## Value Class Integrity Audit` (required whenever the run's `coverage_spine.json` `dimensions[].values[]` entries carry `role` metadata — the `VALUE_CLASS_INTEGRITY` lens)
 
 ### `review_delta_<feature-id>.md`
 
@@ -491,6 +492,53 @@ Column header:
   rewrite request.
 - When the ledger JSON has no `risk_vectors[]` (legacy run), emit the heading followed by
   `_no risk vectors — audit auto-satisfied_`.
+
+## Value Class Integrity Audit (lens `VALUE_CLASS_INTEGRITY` — BLOCKING when value-role metadata is live)
+
+Required whenever the run's `coverage_spine.json` `dimensions[].values[]` entries carry
+`role` metadata (`representative` / `promoted` / `collapsed` — the Task 4B
+value-equivalence contract). This lens is reviewer-applied and lives OUTSIDE the
+nine-row mechanical `## Coverage Completeness Lens Audit` table (its `lens_id`
+vocabulary is closed); emit it as its own `## Value Class Integrity Audit` section in
+`review_notes_<feature-id>.md`. Re-derive every judgment from the spine, the draft,
+and the evidence inventory — never copy the resolver's claims forward.
+
+Column header:
+
+```
+| dimension_id | value | role | check | evidence | disposition |
+| --- | --- | --- | --- | --- | --- |
+```
+
+One row per role-carrying value; `disposition` ∈ `pass` / `fail`. The three checks:
+
+- **Every collapse is resolved and confirmed.** A `collapsed` value needs
+  `collapsed_into` naming an authorable, observable representative in the same class
+  AND resolved shared-path/common-oracle evidence — every `evidence_ids` entry must
+  resolve against the frozen inventory (a `change_id`, `design_contract_id`, or
+  reviewed-knowledge id; free-text citations cannot prove collapse). For a P0/P1
+  dimension, the reviewer's `pass` on the row IS the required reviewer confirmation —
+  record the re-derived evidence in the `evidence` cell, never "per resolver".
+  An unresolved P0/P1 collapse blocks `accept` until evidence lands, the value is
+  promoted, or the priority is explicitly re-approved. Unresolved P2/P3 requires the
+  sampled form: one representative plus one applicable boundary canary and
+  `equivalence_status: unverified` on the dimension — anything else fails the row.
+- **Every promotion is grounded.** A `promoted` value needs one or more valid
+  `promotion_reasons` codes (`R1` evidence-named, `R2` standing boundary class with
+  matching `applies_when`, `R3` distinct oracle, `R4` sibling-defect prior) plus
+  resolvable evidence references, and its declared `boundaries[]` must appear as
+  explicit boundary checks in the value's direct scenario.
+- **Every representative is feasible and observable.** A `representative` must pass
+  feasibility (authorable on a verified route) AND typed observability
+  (`observability.status: verified` with `oracle_kind` / `required_probe` /
+  `preflight_evidence_ref` populated), and its scenario's `Iterates:` line must list
+  every collapsed member as the visible equivalence claim.
+
+Any `fail` row below the priority budget MUST be paired with a `BF-VAL-<n>` row in
+`## Blocking Findings` and a matching rewrite-request row (same id), and
+`review_delta`'s `## Blocking Findings Resolution` must close it before `accept`.
+When the spine carries no value-role metadata (legacy run), emit the heading followed
+by `_no value-role metadata — audit auto-satisfied_`.
 
 ## Required Final Step — output_file
 

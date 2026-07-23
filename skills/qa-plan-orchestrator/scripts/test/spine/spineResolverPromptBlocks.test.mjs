@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
+import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
 import { buildSpineResolverPrompt } from '../../lib/spine/spineResolverInputs.mjs'
 
 const REF = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'references')
@@ -57,6 +57,37 @@ describe('modeStateBankBlock (Task 3)', () => {
     const prompt = buildSpineResolverPrompt({ featureId: 'X1', runDir: '/run', decision: {} })
     expect(prompt).toContain('workstation_via_webstation')
     expect(prompt).toMatch(/mode-state bank/i)
+  })
+})
+
+// Task 4B: value equivalence and criticality metadata.
+describe('valueEquivalenceBlock (Task 4B)', () => {
+  const text = valueEquivalenceBlock().join('\n')
+
+  it('teaches the exact per-value shape fields and the three roles', () => {
+    for (const field of ['class_id', 'role', 'equivalence_status', 'promotion_reasons', 'collapsed_into', 'covered_by_class', 'boundaries', 'feasibility', 'observability']) {
+      expect(text, field).toContain(field)
+    }
+    expect(text).toMatch(/representative \| promoted \| collapsed/)
+  })
+
+  it('carries the four promotion reason codes and the registry read scope', () => {
+    for (const code of ['R1', 'R2', 'R3', 'R4']) expect(text, code).toContain(code)
+    expect(text).toContain('references/value-boundary-classes.md')
+    expect(text).toMatch(/active/i)
+    expect(text).toMatch(/feature-local/i)
+  })
+
+  it('requires a shared-code-path citation plus an authorable, observable representative for every collapse', () => {
+    expect(text).toMatch(/shared[- ](code[- ])?path/i)
+    expect(text).toMatch(/authorable/i)
+    expect(text).toMatch(/observab/i)
+  })
+
+  it('is wired into buildSpineResolverPrompt', () => {
+    const prompt = buildSpineResolverPrompt({ featureId: 'X1', runDir: '/run', decision: {} })
+    expect(prompt).toContain('references/value-boundary-classes.md')
+    expect(prompt).toContain('promotion_reasons')
   })
 })
 

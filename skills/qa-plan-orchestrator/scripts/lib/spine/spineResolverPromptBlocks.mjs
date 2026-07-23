@@ -57,6 +57,29 @@ export function modeStateBankBlock() {
   ]
 }
 
+// Pure (Task 4B): the value-equivalence contract block. The resolver PROPOSES
+// per-value equivalence/criticality metadata in the exact shape below;
+// deterministic orchestrator validation (valueEquivalence.mjs) resolves every
+// evidence id — free-text citations never prove collapse. The resolver reads
+// ONLY `status: active` shared rows of references/value-boundary-classes.md
+// plus feature-local candidate rows whose provenance names THIS feature.
+export function valueEquivalenceBlock() {
+  return [
+    'Value equivalence and criticality (Task 4B — emit per-value metadata on every dimension whose values you can classify):',
+    '  Each dimensions[].values[] entry uses this exact shape (role: representative | promoted | collapsed):',
+    '    { "value": "Long", "class_id": "numeric", "role": "collapsed", "reason": "same comparator branch as Integer",',
+    '      "evidence_ids": ["CHG-7"], "equivalence_status": "verified", "promotion_reasons": [], "collapsed_into": "Integer",',
+    '      "covered_by_class": "numeric", "boundaries": [],',
+    '      "feasibility": { "authoring_surfaces": ["Developer", "WebStation"], "routes": ["browser", "workstation_via_webstation"], "status": "verified", "evidence_ids": ["CAP-METRIC-EDITOR-PARITY"] },',
+    '      "observability": { "status": "verified", "oracle_kind": "order_delta", "required_probe": "distinct_values", "minimum_distinct_values": 2, "preflight_evidence_ref": "fixture-probe/CHK-12" } }',
+    '  - Promotion reason codes: R1 evidence-named, R2 standing boundary class with matching applies_when, R3 distinct oracle, R4 sibling-defect prior. A promoted value carries one or more codes PLUS evidence references.',
+    '  - A collapsed value carries a shared-code-path (or common-oracle) citation via resolvable evidence ids — change_id / design_contract_id / reviewed-knowledge id, never free text — and names an authorable, observable representative in the same class via collapsed_into.',
+    '  - Boundary classes: read skills/qa-plan-orchestrator/references/value-boundary-classes.md and use ONLY rows with status active (shared) plus feature-local candidate rows whose provenance names THIS feature. Deprecated rows are never injected.',
+    '  - Unresolved equivalence: P0/P1 blocks finalization; P2/P3 keeps one feasible representative plus one applicable boundary canary and records equivalence_status: "unverified". NEVER expand the full Cartesian product.',
+    '  - Collapsed values are non-executable equivalence claims (they ride the representative scenario\'s Iterates: line downstream), never blocked units. Legacy bare-string values remain valid where you have no classification evidence.',
+  ]
+}
+
 // Pure (Item 4.5): the capability-citation contract block. Every dimension
 // lifted from the article MUST carry `capability:<slug>#<stanza-id>` in `source`
 // (platform entries: `provenance`), its id must be the stanza id or a per-axis

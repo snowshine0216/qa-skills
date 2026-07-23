@@ -25,6 +25,53 @@ describe('validateSpineShape — Iterates ";"-in-value lint (v1, byte-preserved)
   })
 })
 
+describe('validateSpineShape — value-metadata entries (Task 4B, tolerant extension)', () => {
+  it('accepts object value entries with grounded role metadata alongside legacy strings', () => {
+    const spine = {
+      dimensions: [{
+        id: 'metric-data-type',
+        values: [
+          { value: 'Integer', role: 'representative', authorable: true, observability: { status: 'verified' } },
+          { value: 'Long', role: 'collapsed', collapsed_into: 'Integer', evidence_ids: ['CHG-7'] },
+          { value: 'DateTime', role: 'promoted', promotion_reasons: ['R1'], evidence_ids: ['github-diff#nan-guard'] },
+          'HTML',
+        ],
+      }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(true)
+    expect(r.errors).toEqual([])
+  })
+
+  it('applies the ";"-in-value lint to object entries too', () => {
+    const spine = {
+      dimensions: [{ id: 'object-type', values: [{ value: 'A; B', role: 'promoted', promotion_reasons: ['R1'], evidence_ids: ['CHG-1'] }] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/A; B/)
+  })
+
+  it('rejects an ungrounded promotion and an evidence-free collapse', () => {
+    const spine = {
+      dimensions: [{
+        id: 'd',
+        values: [
+          { value: 'X', role: 'promoted', promotion_reasons: [] },
+          { value: 'Y', role: 'collapsed', collapsed_into: 'X', evidence_ids: [] },
+        ],
+      }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/promotion reason/i)
+    expect(r.errors.join(' ')).toMatch(/collapse evidence/i)
+  })
+})
+
 describe('validateSpineShape — pre-002 grandfathering (criteria 12/13)', () => {
   const pre002 = {
     feature_key: 'X',

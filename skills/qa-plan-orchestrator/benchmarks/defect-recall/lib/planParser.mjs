@@ -80,6 +80,22 @@ function extractOracle(block) {
   return meaningful.filter((line) => indentOf(line) === maxIndent).map((line) => line.trim().replace(/^- /, '')).join(' ')
 }
 
+// Additive (Task 4B): structured `- Iterates: <dimension> = <value>; …` lines.
+// Split on the FIRST "=" only — values may carry arbitrary punctuation.
+function extractIterates(block) {
+  return block.lines
+    .filter((line) => /^\s*- Iterates:/.test(line))
+    .flatMap((line) => {
+      const body = line.replace(/^\s*- Iterates:\s*/, '')
+      const eq = body.indexOf('=')
+      if (eq < 0) return []
+      return [{
+        dimension: body.slice(0, eq).trim(),
+        values: body.slice(eq + 1).split(';').map((v) => v.trim()).filter(Boolean),
+      }]
+    })
+}
+
 function toScenario(block, commonSetups) {
   const appliesLine = block.lines.find((line) => /^\s*- Applies to:/.test(line))
   const appliesTo = appliesLine
@@ -91,6 +107,7 @@ function toScenario(block, commonSetups) {
     priority: block.priority,
     section: block.section,
     appliesTo,
+    iterates: extractIterates(block),
     searchText: expandSetupRefs(ownText, commonSetups),
     oracle: extractOracle(block),
     executable: !NON_EXECUTABLE_SECTION.test(block.section),

@@ -13,6 +13,7 @@ import {
   detectInfeasibleHighRiskRoutes, detectUnsupportedRiskKinds,
 } from './scoreFeature.mjs'
 import { computeAmplification, computeFixtureBlockRates, aggregateBlockRates } from './runAccounting.mjs'
+import { evaluateValueEquivalence } from './valueEquivalenceChecks.mjs'
 import { scanSealedKeys, computeAgreement, holdoutRefusalReasons } from './contamination.mjs'
 import { scanForSecrets } from '../sanitizeFixture.mjs'
 
@@ -89,6 +90,12 @@ export function evaluateFeatureCase({ featureDef, sealed = null, trials = [], co
       p0p1BlockedCount: routing?.blocked.filter((row) => /^P[01]$/.test(row.priority)).length ?? 0,
       p0p1Count: executable.filter((s) => /^P[01]$/.test(s.priority)).length,
     },
+    valueEquivalence: featureDef.value_equivalence
+      ? evaluateValueEquivalence({
+        trials: parsedTrials.map((trial) => ({ id: trial.id, scenarios: trial.parsed.scenarios })),
+        config: featureDef.value_equivalence,
+      })
+      : null,
     emptyChecks: first ? Math.max(...parsedTrials.map((t) => t.parsed.emptyChecks)) : 0,
     executableScenarios: first ? Math.max(...parsedTrials.map((t) => t.parsed.executableScenarios)) : 0,
     unsupportedRiskKinds: parsedTrials.length === 0

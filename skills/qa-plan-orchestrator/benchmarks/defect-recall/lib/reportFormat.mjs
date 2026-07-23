@@ -52,6 +52,35 @@ function featureGates(featureKey, spec, result) {
   if (spec.unsupported_risk_kinds_max !== undefined) {
     rows[`${p}_unsupported_risk_kinds`] = gate(result.unsupportedRiskKinds.length, `<= ${spec.unsupported_risk_kinds_max}`, result.unsupportedRiskKinds.length <= spec.unsupported_risk_kinds_max, 'count')
   }
+  return { ...rows, ...valueEquivalenceGates(p, spec, result.valueEquivalence) }
+}
+
+// Task 4B value-equivalence gates (executed-value semantics — see
+// valueEquivalenceChecks.mjs). Absent measurements read 'n/a' and FAIL, never
+// silently pass.
+function valueEquivalenceGates(p, spec, ve) {
+  const rows = {}
+  if (spec.data_type_values_per_axis_max !== undefined) {
+    const value = ve?.maxExecutedValuesPerAxis ?? null
+    rows[`${p}_data_type_values_per_axis`] = gate(value ?? 'n/a', `<= ${spec.data_type_values_per_axis_max}`, value !== null && value <= spec.data_type_values_per_axis_max, 'count')
+  }
+  if (spec.library_unauthorable_units_max !== undefined) {
+    const units = ve?.unauthorableUnits ?? null
+    rows[`${p}_library_unauthorable_units`] = gate(units ? units.length : 'n/a', `<= ${spec.library_unauthorable_units_max}`, units !== null && units.length <= spec.library_unauthorable_units_max, 'count')
+  }
+  if (spec.recomputed_initial_amplification_max !== undefined) {
+    const value = ve?.recomputedInitialAmplification ?? null
+    rows[`${p}_recomputed_initial_amplification`] = gate(value ?? 'n/a', `<= ${spec.recomputed_initial_amplification_max}`, value !== null && value <= spec.recomputed_initial_amplification_max, 'ratio')
+  }
+  if (spec.direct_value_scenarios_required) {
+    const checks = ve?.directChecks ?? []
+    if (checks.length === 0) {
+      rows[`${p}_direct_value_scenarios`] = gate('n/a', '>= 1 configured check', false, 'count')
+    }
+    for (const check of checks) {
+      rows[`${p}_direct_value_${check.id.replace(/-/g, '_')}`] = gate(check.covered, 'covered in every trial', check.covered, 'bool')
+    }
+  }
   return rows
 }
 

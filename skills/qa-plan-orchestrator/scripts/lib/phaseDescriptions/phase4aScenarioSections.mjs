@@ -43,6 +43,14 @@ BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping 
 
 UNIFORM-VALUE RULE: uniform values belong in ONE \`Iterates:\` scenario; separate per-value scenarios are allowed only when behavior or the oracle DIFFERS per value. No single value dimension may exceed 15% of the draft's executable checks without distinct-path evidence.
 
+## Value roles (mandatory when dimensions[].values[] carry role metadata)
+
+When a spine dimension's \`values[]\` entries are OBJECTS carrying \`role\` metadata (\`representative\` / \`promoted\` / \`collapsed\` — the Task 4B value-equivalence contract), the enumerate-vs-iterate choice is already decided per value; draft exactly:
+
+- **One scenario per representative.** That scenario's \`Iterates:\` line lists the representative FIRST, then every value collapsed into it (\`collapsed_into\` = the representative), e.g. \`- Iterates: metric-data-type = Integer; Long\`. The collapsed members on that line are a VISIBLE EQUIVALENCE CLAIM — the representative's execution stands in for them via the recorded shared-path evidence — not extra execution units. Never silently drop a collapsed member from the line, and never author a separate scenario for a collapsed value.
+- **One direct scenario per promoted value**, carrying its declared \`boundaries[]\` as explicit boundary checks: each boundary (e.g. \`zero-falsy\`) gets its own step and an observable verification leaf in that scenario. A promoted value never hides inside the representative's \`Iterates:\` line.
+- **Representatives are fixed upstream** — each was chosen as authorable with verified typed observability (with substitution already applied by the partitioner). Do NOT swap in a different value at drafting time; if a representative looks infeasible, that is a finding for review, not a silent rewrite.
+
 ## Risk refs (mandatory when the coverage ledger carries risk_vectors[])
 
 Declare which ledger risk vectors a scenario directly covers with a sibling first-leaf line placed with (after) the \`Applies to:\` / \`Iterates:\` lines, before the atomic action chain:

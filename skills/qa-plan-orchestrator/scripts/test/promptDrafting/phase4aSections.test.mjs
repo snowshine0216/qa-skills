@@ -78,6 +78,16 @@ describe('phase4aScenarioSections', () => {
     expect(text).toContain('/run/FEAT1/coverage_spine.json` `dimensions[]`')
   })
 
+  it('buildDimensionIterationSection teaches the value-role drafting rules (Task 4B)', () => {
+    const text = buildDimensionIterationSection({ runDir: ARGS.runDir })
+    expect(text).toContain('## Value roles')
+    expect(text).toMatch(/one scenario per representative/i)
+    expect(text).toMatch(/collapsed members/i)
+    expect(text).toMatch(/equivalence claim/i)
+    expect(text).toMatch(/one direct scenario per promoted value/i)
+    expect(text).toMatch(/boundar/i)
+  })
+
   it('buildCommonSetupSection is static and pins the CS-N grammar', () => {
     const text = buildCommonSetupSection()
     expect(text).toContain('## Common Setup (mandatory when preambles repeat)')

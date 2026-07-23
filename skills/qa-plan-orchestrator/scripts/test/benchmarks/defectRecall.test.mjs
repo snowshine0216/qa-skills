@@ -248,6 +248,41 @@ describe('contamination scan and semantic-judge calibration', () => {
   })
 })
 
+describe('value-equivalence wiring (Task 4B)', () => {
+  it('evaluateFeatureCase computes valueEquivalence when the feature carries the config', () => {
+    const result = evaluateFeatureCase({
+      featureDef: {
+        feature_key: 'SYN-VE',
+        role: 'training_regression',
+        defects: [],
+        assertion_sets: { canonical: {} },
+        value_equivalence: {
+          data_type_dimension_prefix: 'metric-data-type',
+          library_unauthorable_values: ['Long'],
+          direct_value_scenarios: [{
+            id: 'sample-direct',
+            required_concepts: { transition: [['uncheck']] },
+          }],
+        },
+      },
+      trials: [{ id: 'trial-1', markdown: SYNTHETIC_PLAN }],
+    })
+    expect(result.valueEquivalence).not.toBe(null)
+    expect(result.valueEquivalence.maxExecutedValuesPerAxis).toBe(0)
+    expect(result.valueEquivalence.unauthorableUnits).toEqual([])
+    expect(result.valueEquivalence.recomputedInitialAmplification).toBe(1)
+    expect(result.valueEquivalence.directChecks[0]).toMatchObject({ id: 'sample-direct', covered: true })
+  })
+
+  it('evaluateFeatureCase reports null valueEquivalence for unconfigured features', () => {
+    const result = evaluateFeatureCase({
+      featureDef: { feature_key: 'SYN-NOVE', role: 'training_regression', defects: [], assertion_sets: { canonical: {} } },
+      trials: [{ id: 'trial-1', markdown: SYNTHETIC_PLAN }],
+    })
+    expect(result.valueEquivalence).toBe(null)
+  })
+})
+
 describe('frozen cases.json integrity', () => {
   it('keeps canonical and paraphrase assertion sets classification-identical for training features', async () => {
     const cases = JSON.parse(await readFile(join(BENCHMARK_DIR, 'cases.json'), 'utf8'))
@@ -262,6 +297,27 @@ describe('frozen cases.json integrity', () => {
         expect(Date.parse(defect.created)).toBeLessThanOrEqual(Date.parse(feature.evidence_cutoff))
       }
     }
+  })
+
+  it('carries the Task 4B value-equivalence assertions for the two training regressions', async () => {
+    const cases = JSON.parse(await readFile(join(BENCHMARK_DIR, 'cases.json'), 'utf8'))
+    const bcin8337 = cases.features.find((f) => f.feature_key === 'BCIN-8337')
+    expect(bcin8337.value_equivalence.data_type_dimension_prefix).toBe('metric-data-type')
+    expect(bcin8337.value_equivalence.library_unauthorable_values).toContain('Long')
+    expect(cases.thresholds['BCIN-8337'].data_type_values_per_axis_max).toBe(3)
+    expect(cases.thresholds['BCIN-8337'].library_unauthorable_units_max).toBe(0)
+    expect(cases.thresholds['BCIN-8337'].recomputed_initial_amplification_max).toBe(1.5)
+    const bcin8171 = cases.features.find((f) => f.feature_key === 'BCIN-8171')
+    expect(cases.thresholds['BCIN-8171'].direct_value_scenarios_required).toBe(true)
+    const [check] = bcin8171.value_equivalence.direct_value_scenarios
+    const flat = JSON.stringify(check.required_concepts).toLowerCase()
+    expect(flat).toMatch(/datetime/)
+    expect(flat).toMatch(/zero falsy/)
+    expect(flat).toMatch(/filter/)
+    expect(flat).toMatch(/apply/)
+    expect(flat).toMatch(/execute/)
+    // Sealed holdout stays untouched: no value-equivalence config on BCED-4819.
+    expect(cases.features.find((f) => f.feature_key === 'BCED-4819').value_equivalence).toBeUndefined()
   })
 
   it('records the four roles, fixed thresholds, three-trial config, and active-knowledge digest', async () => {

@@ -10,12 +10,16 @@
       "initial_amplification_max": 1.5,
       "realized_amplification_max": 2,
       "infeasible_high_risk_routes_max": 0,
-      "empty_checks_max": 0
+      "empty_checks_max": 0,
+      "data_type_values_per_axis_max": 3,
+      "library_unauthorable_units_max": 0,
+      "recomputed_initial_amplification_max": 1.5
     },
     "BCIN-8171": {
       "known_high_risk_recall": 1,
       "known_recall_min": 0.8,
-      "contradictions_max": 0
+      "contradictions_max": 0,
+      "direct_value_scenarios_required": true
     },
     "BCED-4819": {
       "known_high_risk_recall": 1,
@@ -318,6 +322,13 @@
           "Metric-OP grid",
           "Derived-attribute grid"
         ]
+      },
+      "value_equivalence": {
+        "data_type_dimension_prefix": "metric-data-type",
+        "library_unauthorable_values": [
+          "Long"
+        ],
+        "note": "Task 4B executed-value assertions. Executed-value semantics: each Iterates: line of an executable scenario executes ONE value (its first); trailing members are equivalence claims. Long is Library-unauthorable per the frozen 2026-07-15 browser-run fixture evidence (RPT_Col/RowMetricAllDataTypes partial/unusable) as encoded in the Task 4B contract's authorable:false example; grow this list only from execution evidence, never planner inference."
       },
       "defects": [
         {
@@ -1170,6 +1181,61 @@
       "sealed_classification": null,
       "contradiction_probes": [],
       "execution_evidence": null,
+      "value_equivalence": {
+        "direct_value_scenarios": [
+          {
+            "id": "day-date-element-filter-apply-execute",
+            "note": "Task 4B: one DIRECT scenario must carry the full day/date element -> add to filter -> apply -> execute chain with the promoted DateTime value and the zero-falsy boundary check (BCIN-9176 shape, zero-falsy boundary class).",
+            "required_concepts": {
+              "precondition": [
+                [
+                  "day attribute",
+                  "date attribute",
+                  "day element",
+                  "date element",
+                  "attribute day",
+                  "day level attribute"
+                ]
+              ],
+              "transition": [
+                [
+                  "add to filter",
+                  "report filter",
+                  "to the filter",
+                  "filter qualification"
+                ],
+                [
+                  "apply"
+                ]
+              ],
+              "execution": [
+                [
+                  "execute",
+                  "run the report",
+                  "report runs",
+                  "execution"
+                ]
+              ],
+              "value": [
+                [
+                  "datetime",
+                  "date time",
+                  "date and time"
+                ]
+              ],
+              "boundary": [
+                [
+                  "zero falsy",
+                  "midnight",
+                  "00 00",
+                  "zero time component",
+                  "epoch zero"
+                ]
+              ]
+            }
+          }
+        ]
+      },
       "defects": [
         {
           "defect_key": "BCIN-9129",
