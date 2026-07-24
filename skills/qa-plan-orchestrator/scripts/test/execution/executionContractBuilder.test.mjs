@@ -324,6 +324,35 @@ describe('buildExecutionContract — canaries, gates, checks', () => {
   })
 })
 
+describe('buildExecutionContract — observable representative substitution', () => {
+  it('executes the eligible representative while retaining the declared value as an equivalence claim', () => {
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [scenario({
+        risk_refs: [sortRiskId],
+        rawText: 'From Common Setup CS-su-p2-3',
+        iterates: [{ dimension: 'metric-data-type', values: ['HTML', 'Text'] }],
+      })],
+      observableSubstitutions: { 'metric-data-type': { HTML: 'Text' } },
+    }))
+    expect(contract.campaigns[0].checks[0].values).toEqual([{
+      dimension: 'metric-data-type', executed: 'Text', claims: ['HTML'],
+    }])
+  })
+
+  it('routes an impossible observable dimension to an explicit manual gate', () => {
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [scenario({
+        risk_refs: [sortRiskId],
+        iterates: [{ dimension: 'metric-data-type', values: ['HTML'] }],
+      })],
+      observableEscalations: { 'metric-data-type': { route: 'manual', reason: 'no authorable value' } },
+      manualGates: { manual: { owner: 'qa-architect', evidence_schema: 'manual-observation-v1' } },
+    }))
+    expect(contract.campaigns[0]).toMatchObject({ route: 'manual', status: 'manual_required' })
+    expect(contract.manual_gates[0]).toMatchObject({ owner: 'qa-architect', evidence_schema: 'manual-observation-v1' })
+  })
+})
+
 describe('buildExecutionContract — deferred coverage and feedback probes', () => {
   it('passes approved deferred_coverage rows through verbatim', () => {
     const deferral = { risk_id: membershipRiskId, estimated_cost: '2 units', reason: 'budget trim', approval_role: 'qa-architect', approved_by: 'reviewer-a' }
@@ -349,7 +378,7 @@ describe('buildExecutionContract — deferred coverage and feedback probes', () 
     expect(probe.fixture).toBe('RPT_HierQuarterRegionEmployee')
     expect(probe.capability).toBe('author-hierarchy-fixture')
     // Sanitized: non-allowlisted fields dropped, canonical allowlist order kept.
-    expect(probe.evidence_required).toEqual(['surface', 'route', 'result_status', 'relative_result_ref'])
+    expect(probe.evidence_required).toEqual(['surface', 'route', 'status', 'result_ref'])
     expect(probe.targets).toEqual(['strategy-object-inventory', 'strategy-knowledge'])
     // Typed capture instruction ONLY — no inferred facts ride along.
     expect(Object.keys(probe).sort()).toEqual(['capability', 'display_id', 'evidence_required', 'fixture', 'probe_id', 'targets'])

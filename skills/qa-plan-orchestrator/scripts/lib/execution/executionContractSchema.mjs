@@ -18,7 +18,7 @@ export const RESET_KINDS = Object.freeze(['none', 'restore_fixture', 'recreate_f
 export const GATED_ROUTES = Object.freeze(['manual', 'workstation_native_editor', 'mobile'])
 export const FIXTURE_BINDINGS = Object.freeze(['bound', 'none_required', 'unbound'])
 export const ID_MIGRATION_KINDS = Object.freeze(['campaign', 'check'])
-export const PROBE_EVIDENCE_ALLOWLIST = Object.freeze(['surface', 'route', 'result_status', 'relative_result_ref', 'environment_alias', 'environment_hash', 'build', 'observed_at'])
+export const PROBE_EVIDENCE_ALLOWLIST = Object.freeze(['surface', 'route', 'status', 'result_ref', 'environment_alias', 'build', 'observed_at'])
 export const PROBE_TARGETS = Object.freeze(['strategy-object-inventory', 'strategy-knowledge'])
 export const DEFERRED_REQUIRED_FIELDS = Object.freeze(['risk_id', 'estimated_cost', 'reason', 'approval_role', 'approved_by'])
 

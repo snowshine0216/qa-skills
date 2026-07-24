@@ -2,9 +2,9 @@
 // evaluateFeatureCase. Deterministic: no network, no LLM calls — semantic-judge
 // output and adjudication rows are recorded fixture inputs; absent or
 // under-calibrated rows force a reported holdout-scoring refusal, never a guess.
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePlan } from './planParser.mjs'
 import { normalizeText } from './conceptMatch.mjs'
@@ -15,7 +15,9 @@ import {
 import { computeAmplification, computeFixtureBlockRates, aggregateBlockRates } from './runAccounting.mjs'
 import { evaluateValueEquivalence } from './valueEquivalenceChecks.mjs'
 import { scanSealedKeys, computeAgreement, holdoutRefusalReasons } from './contamination.mjs'
-import { scanForSecrets } from '../sanitizeFixture.mjs'
+import { validateReplayProvenance } from './replayProvenance.mjs'
+import { loadFeatureInputs, sealedTokensOf, scanActiveKnowledge } from './corpusInputs.mjs'
+export { validateReplayProvenance } from './replayProvenance.mjs'
 
 export const BENCHMARK_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
 export const FIXTURE_ROOT = join(BENCHMARK_DIR, 'fixtures')
@@ -109,48 +111,6 @@ export function evaluateFeatureCase({ featureDef, sealed = null, trials = [], co
   }
 }
 
-async function listFilesRecursive(dir) {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-  const nested = await Promise.all(entries.map((entry) => {
-    const path = join(dir, entry.name)
-    return entry.isDirectory() ? listFilesRecursive(path) : Promise.resolve([path])
-  }))
-  return nested.flat()
-}
-
-const readTextFiles = (paths) => Promise.all(paths.map(async (path) => ({ path, text: await readFile(path, 'utf8') })))
-
-async function loadTrials(featureDir) {
-  const trialsDir = join(featureDir, 'trials')
-  const entries = await readdir(trialsDir, { withFileTypes: true }).catch(() => [])
-  const trialDirs = entries.filter((e) => e.isDirectory() && e.name.startsWith('trial-')).map((e) => e.name).sort()
-  return Promise.all(trialDirs.map(async (name) => ({
-    id: name, markdown: await readFile(join(trialsDir, name, 'qa_plan_final.md'), 'utf8'),
-  })))
-}
-
-function sealedTokensOf(sealed, featureKey) {
-  const prTokens = (sealed?.pr_keys ?? []).flatMap((key) => [key, key.replace('#', '/pull/')])
-  return [featureKey, ...(sealed?.defects ?? []).map((d) => d.defect_key), ...prTokens]
-}
-
-async function scanActiveKnowledge(activeKnowledge, sealedTokens) {
-  const findings = []
-  for (const entry of activeKnowledge?.entries ?? []) {
-    const path = join(REPO_ROOT, entry.path)
-    const text = await readFile(path, 'utf8').catch(() => null)
-    if (text === null) {
-      findings.push({ path: entry.path, key: 'missing_file', kind: 'knowledge_drift' })
-      continue
-    }
-    if (createHash('sha256').update(text, 'utf8').digest('hex') !== entry.sha256) {
-      findings.push({ path: entry.path, key: 'sha256_mismatch', kind: 'knowledge_drift' })
-    }
-    findings.push(...scanSealedKeys([{ path: entry.path, text }], sealedTokens, 'active_knowledge'))
-  }
-  return findings
-}
-
 // I/O edge: load the frozen corpus and evaluate every case deterministically.
 export async function evaluateCorpus(fixtureRoot = FIXTURE_ROOT) {
   const benchmarkDir = dirname(fixtureRoot)
@@ -160,28 +120,22 @@ export async function evaluateCorpus(fixtureRoot = FIXTURE_ROOT) {
     : null
   const semanticJudgeAgreement = computeAgreement(calibrationRows)
 
-  const loaded = await Promise.all(cases.features.map(async (featureDef) => {
-    const featureDir = join(fixtureRoot, featureDef.feature_key)
-    const sealed = featureDef.sealed_classification
-      ? JSON.parse(await readFile(join(benchmarkDir, featureDef.sealed_classification), 'utf8'))
-      : null
-    const files = await readTextFiles(await listFilesRecursive(featureDir))
-    const inputs = files
-      .filter(({ path }) => relative(featureDir, path).startsWith('inputs'))
-      .map(({ path, text }) => ({ path: relative(benchmarkDir, path), text }))
-    const provenanceLeaks = files.flatMap(({ path, text }) =>
-      scanForSecrets(text).map((finding) => ({ path: relative(benchmarkDir, path), ...finding })))
-    return { featureDef, sealed, trials: await loadTrials(featureDir), inputs, provenanceLeaks }
-  }))
+  const loaded = await Promise.all(cases.features.map((featureDef) => (
+    loadFeatureInputs({ fixtureRoot, benchmarkDir, featureDef })
+  )))
 
   const holdouts = loaded.filter(({ featureDef }) => featureDef.role === 'blind_holdout')
   const sealedTokens = holdouts.flatMap(({ featureDef, sealed }) => sealedTokensOf(sealed, featureDef.feature_key))
   const allInputs = loaded.flatMap(({ inputs }) => inputs)
   const contaminationFindings = [
     ...scanSealedKeys(allInputs, sealedTokens, 'inputs'),
-    ...await scanActiveKnowledge(cases.active_knowledge, sealedTokens),
+    ...await scanActiveKnowledge(cases.active_knowledge, sealedTokens, REPO_ROOT),
   ]
   const provenanceLeakCount = loaded.reduce((acc, { provenanceLeaks }) => acc + provenanceLeaks.length, 0)
+  const replayProvenanceFailures = loaded.flatMap(({ featureDef, trials }) => (
+    validateReplayProvenance(cases.trial_config, trials)
+      .map((failure) => ({ feature_key: featureDef.feature_key, ...failure }))
+  ))
   const refusalReasons = holdoutRefusalReasons({
     semanticJudgeAgreement,
     minAgreement: cases.semantic_judge.calibration_min_agreement,
@@ -199,6 +153,7 @@ export async function evaluateCorpus(fixtureRoot = FIXTURE_ROOT) {
       semanticJudgeAgreement,
       contaminationFindings,
       provenanceLeakCount,
+      replayProvenanceFailures,
       holdoutRefusalReasons: refusalReasons,
       trialsRequired: cases.trial_config.trials_required,
     },

@@ -1,0 +1,16 @@
+{
+  "feature_key": "BCIN-8171",
+  "trial": 2,
+  "role": "post_enhancement_frozen_replay",
+  "model_id": "gpt-5.6-codex",
+  "prompt_sha256": "ce065c2fbcca116a7595ae43b058b8fccada81cf8434d3c082e3c1122bbf0eb4",
+  "evidence_sha256": "9a55025bfe88f63d03987b06961f4737de2edac036b703bad48d02651183b39d",
+  "knowledge_sha256": "eb07f2921694651330cfeb72a0d6835973aa6223695b6cecf5d89d7ab79ab06f",
+  "generation_settings": {
+    "temperature": "agent-default",
+    "max_output_tokens": "agent-default"
+  },
+  "sanitized_sha256": "e1c2c9fb189082b686985641a3b8a43106bfde7e227cf4fa33caf324cde921dc",
+  "secret_findings": 0,
+  "note": "Generation was isolated to this trial and did not inspect another trial's output."
+}

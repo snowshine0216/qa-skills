@@ -6,12 +6,19 @@ import { PROBE_EVIDENCE_ALLOWLIST, PROBE_TARGETS } from './executionContractSche
 
 const trimmed = (value) => String(value ?? '').trim()
 
-export const DEFAULT_PROBE_EVIDENCE = Object.freeze(['surface', 'route', 'result_status', 'relative_result_ref'])
+export const DEFAULT_PROBE_EVIDENCE = Object.freeze(['surface', 'route', 'status', 'result_ref'])
+const EVIDENCE_FIELD_ALIASES = Object.freeze({
+  result_status: 'status',
+  relative_result_ref: 'result_ref',
+})
 
 // Sanitization: keep only allowlisted entries, in canonical allowlist order;
 // an empty (or fully-rejected) request falls back to the safe default.
 const sanitizeList = (requested, allowlist, fallback) => {
-  const kept = Array.isArray(requested) ? allowlist.filter((entry) => requested.includes(entry)) : []
+  const normalized = Array.isArray(requested)
+    ? requested.map((entry) => EVIDENCE_FIELD_ALIASES[entry] ?? entry)
+    : []
+  const kept = allowlist.filter((entry) => normalized.includes(entry))
   return kept.length > 0 ? kept : [...fallback]
 }
 

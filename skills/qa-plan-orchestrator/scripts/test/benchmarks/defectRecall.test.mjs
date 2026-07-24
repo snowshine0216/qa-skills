@@ -21,6 +21,7 @@ import {
   evaluateCorpus,
   evaluateFeatureCase,
 } from '../../../benchmarks/defect-recall/lib/corpus.mjs'
+import * as corpusModule from '../../../benchmarks/defect-recall/lib/corpus.mjs'
 import { parsePlan } from '../../../benchmarks/defect-recall/lib/planParser.mjs'
 import { normalizeText, defectCoverage } from '../../../benchmarks/defect-recall/lib/conceptMatch.mjs'
 import {
@@ -221,6 +222,15 @@ describe('contamination scan and semantic-judge calibration', () => {
     expect(findings).toEqual([{ path: 'inputs/feature.json', key: 'BCED-9999', kind: 'inputs' }])
   })
 
+  it('finds sealed keys regardless of text casing', () => {
+    const findings = scanSealedKeys(
+      [{ path: 'knowledge/article.md', text: 'postmortem for bCeD-9999' }],
+      ['BCED-9999'],
+      'active_knowledge',
+    )
+    expect(findings).toEqual([{ path: 'knowledge/article.md', key: 'BCED-9999', kind: 'active_knowledge' }])
+  })
+
   it('computes adjudicated agreement and treats missing rows as zero', () => {
     expect(computeAgreement([
       { judge_verdict: 'match', adjudicated_verdict: 'match' },
@@ -245,6 +255,36 @@ describe('contamination scan and semantic-judge calibration', () => {
     expect(result.refusalReasons).toContain('semantic_judge_calibration_below_threshold')
     expect(result.knownHighRiskRecall).toBe(0)
     expect(result.directDefectIds).toEqual([])
+  })
+})
+
+describe('replay provenance integrity', () => {
+  it('accepts only trials frozen to the configured model, prompt, evidence, knowledge, settings, and plan digest', () => {
+    expect(corpusModule.validateReplayProvenance).toBeTypeOf('function')
+    const config = {
+      model_id: 'model-frozen',
+      prompt_sha256: 'a'.repeat(64),
+      evidence_sha256: 'b'.repeat(64),
+      knowledge_sha256: 'c'.repeat(64),
+      generation_settings: { temperature: 0, max_output_tokens: 1000 },
+    }
+    const trial = {
+      id: 'trial-1',
+      sha256: 'd'.repeat(64),
+      provenance: {
+        model_id: 'model-frozen',
+        prompt_sha256: 'a'.repeat(64),
+        evidence_sha256: 'b'.repeat(64),
+        knowledge_sha256: 'c'.repeat(64),
+        generation_settings: { temperature: 0, max_output_tokens: 1000 },
+        sanitized_sha256: 'd'.repeat(64),
+      },
+    }
+    expect(corpusModule.validateReplayProvenance(config, [trial])).toEqual([])
+    expect(corpusModule.validateReplayProvenance(config, [{
+      ...trial,
+      provenance: { ...trial.provenance, prompt_sha256: 'e'.repeat(64) },
+    }])).toEqual([{ trial: 'trial-1', field: 'prompt_sha256', expected: 'a'.repeat(64), actual: 'e'.repeat(64) }])
   })
 })
 
@@ -332,6 +372,19 @@ describe('frozen cases.json integrity', () => {
     for (const entry of cases.active_knowledge.entries) {
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/)
     }
+    const excludedPaths = cases.active_knowledge.excluded_for_holdout.map((entry) => entry.path).sort()
+    expect(excludedPaths).toEqual([
+      'knowledge/cross_functional/xf_association_type_parity_across_remapping_on_copy_or_move.md',
+      'knowledge/domain/context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729.md',
+      'knowledge/domain/import-prompt-progress.md',
+    ])
+    expect(cases.active_knowledge.entries.map((entry) => entry.path)).not.toEqual(
+      expect.arrayContaining(excludedPaths),
+    )
+    for (const entry of cases.active_knowledge.excluded_for_holdout) {
+      expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(entry.reason).toMatch(/sealed holdout/i)
+    }
     const holdout = cases.features.find((f) => f.role === 'blind_holdout')
     // Sealed data never sits in cases.json — only a pointer into fixtures/BCED-4819/sealed/.
     expect(holdout.defects).toBeUndefined()
@@ -366,6 +419,7 @@ describe('four-role corpus exit gate', () => {
     expect(result.BCIN_8337.initialAmplification).toBeLessThanOrEqual(1.5)
     expect(result.BCIN_8337.realizedAmplification).toBeLessThanOrEqual(2)
     expect(featureResults.flatMap(({ provenanceLeaks }) => provenanceLeaks)).toEqual([])
+    expect(result.corpus.replayProvenanceFailures).toEqual([])
     expect(featureResults.every(({ trials }) => trials.length === 3)).toBe(true)
   })
 })

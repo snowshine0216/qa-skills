@@ -12,6 +12,7 @@ import {
   evaluatePreflight,
   isObservabilityBlocking,
   planObservableSubstitution,
+  resolveObservableSubstitutions,
 } from '../../lib/execution/observabilityContract.mjs'
 
 const orderObs = {
@@ -126,6 +127,25 @@ describe('representative substitution before manual escalation (reuses valueEqui
     const { dimension: partitioned, escalation } = planObservableSubstitution(dimension, decisions, ['CHG-7'])
     expect(escalation).toBeNull()
     expect(partitioned.values.find((v) => v.value === 'Text').role).toBe('representative')
+  })
+
+  it('projects the live spine decision into the execution-contract substitution map', () => {
+    const dimension = {
+      id: 'metric-data-type', priority: 'P1',
+      values: [
+        { value: 'HTML', class_id: 'rich', authorable: false, observability: { status: 'failed' } },
+        { value: 'Text', class_id: 'rich', authorable: true, observability: { status: 'verified' } },
+      ],
+      equivalence_decisions: {
+        representatives: { rich: 'HTML' },
+        collapse_evidence: { rich: { evidence_ids: ['CHG-7'], supports: 'shared-path' } },
+        promotions: {},
+      },
+    }
+    expect(resolveObservableSubstitutions({ dimensions: [dimension] }, ['CHG-7'])).toEqual({
+      substitutions: { 'metric-data-type': { HTML: 'Text' } },
+      escalations: {},
+    })
   })
 
   it('escalates to manual only when no authorable observable representative exists', () => {

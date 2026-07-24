@@ -20,19 +20,14 @@ import {
   EXECUTION_CONTRACT_SCHEMA_VERSION, BROWSER_COVERAGE_CONTRACT_VERSION, GATED_ROUTES,
 } from './executionContractSchema.mjs'
 import { buildProbes, buildIdMigrations, normalizeDeferred } from './executionContractFeedback.mjs'
+import { applyObservableEscalations, projectObservableIterates } from './executionObservableProjection.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()
 const isP01 = (priority) => priority === 'P0' || priority === 'P1'
 
-// First-value-executed projection: Iterates value #1 executes; the rest ride
-// along as visible equivalence claims, never additional executed units.
-const projectIterates = (iterates) => (Array.isArray(iterates) ? iterates : [])
-  .filter((entry) => entry && trimmed(entry.dimension) && Array.isArray(entry.values) && entry.values.length > 0)
-  .map((entry) => ({ dimension: trimmed(entry.dimension), executed: trimmed(entry.values[0]), claims: entry.values.slice(1).map(trimmed) }))
-
-function buildChecks(metas) {
+function buildChecks(metas, substitutions) {
   return metas.flatMap((meta) => {
-    const values = projectIterates(meta.scenario.iterates)
+    const values = projectObservableIterates(meta.scenario.iterates, substitutions)
     return (Array.isArray(meta.scenario.steps) ? meta.scenario.steps : [])
       .filter((step) => trimmed(step?.action) !== '' && trimmed(step?.expected) !== '')
       .map((step) => {
@@ -91,7 +86,7 @@ function buildCampaign(metas, ctx, journeyPriority = null) {
     must_run_in_order: journeyPriority !== null || !idempotent,
     master,
     canaries: canaries.map((c) => ({ surface: c.surface, mode: c.mode, kind: isP01(priority) ? 'mandatory' : 'budget', unlock_when: 'master_pass' })),
-    checks: buildChecks(metas),
+    checks: buildChecks(metas, ctx.observableSubstitutions),
   }
 }
 
@@ -156,12 +151,14 @@ export function buildExecutionContract({
   featureId, planSha256 = null, scenarios = [], riskVectors = [], idMigrations = [],
   deferredCoverage = [], evidenceNamedCoordinates = [], fixtures = [], manualGates = {},
   selection = {}, previous = null, fixturesRequired = false,
+  observableSubstitutions = {}, observableEscalations = {},
 } = {}) {
   const riskById = indexRisksById(riskVectors)
   const changedSurfaces = uniqSorted([...riskById.values()].filter((r) => (r.change_ids ?? []).length > 0).flatMap((r) => r.coordinates))
   const ctx = {
     featureId,
     fixturesRequired,
+    observableSubstitutions,
     selectionEvidence: {
       evidenceNamed: evidenceNamedCoordinates,
       changedSurfaces,
@@ -171,7 +168,8 @@ export function buildExecutionContract({
   }
   const migrate = new Map((Array.isArray(idMigrations) ? idMigrations : []).map((m) => [trimmed(m.from_id), trimmed(m.to_id)]))
   const fixtureByScenario = indexFixturesByScenario(fixtures)
-  const metas = scenarios.map((scenario) => deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario }))
+  const plannedScenarios = applyObservableEscalations(scenarios, observableEscalations)
+  const metas = plannedScenarios.map((scenario) => deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario }))
   const { orderedUnits, singles } = partitionJourneys(metas)
   const units = [
     ...resolveExternalDependencies(orderedUnits.map((unit) => buildOrderedUnit(unit, ctx)))

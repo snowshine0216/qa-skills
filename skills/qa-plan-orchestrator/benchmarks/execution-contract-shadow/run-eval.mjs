@@ -75,7 +75,7 @@ async function main() {
 
   console.log(passed
     ? 'ALL GATES PASSED'
-    : 'GATE FAILURE -- missing snapshots stay red until the Milestone-A three-trial replays land; see table above')
+    : 'GATE FAILURE -- inspect the named shadow-gate evidence above')
   console.log(`reports written to ${REPORTS_DIR}`)
   process.exitCode = passed ? 0 : 1
 }

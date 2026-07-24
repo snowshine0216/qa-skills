@@ -3,11 +3,12 @@ import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
-import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
 import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
 import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
+import { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
+export { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
 
 // Cap on reuse candidates fed to the classifier — bounds the seed block / prompt size.
 const INVENTORY_MATCH_LIMIT = 30
@@ -53,38 +54,6 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, cla
     if (err instanceof OrchestratorSpawnSignal) throw err
     return { written: false, reason: err.message }
   }
-}
-
-/**
- * Task prompt for the qa-dep-classifier agent. The agent's own definition
- * (.claude/agents/qa-dep-classifier.agent.md) carries the full JSON schema and rules; this
- * prompt supplies the run-specific paths and reinforces the contract so the dispatch also
- * works under non-orchestrator bridges (where the agent system prompt is not applied).
- */
-export function buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches = [], knowledgeContextPath = null }) {
-  const base = [
-    'Read the QA plan and emit the test-dependency manifest as a single JSON file.',
-    '',
-    `Feature ID: ${featureId}`,
-    `Input plan (read this): ${planPath}`,
-    `Output file (write valid JSON here): ${outputPath}`,
-    ...(knowledgeContextPath ? [`Strategy-knowledge context (Phase 0 retrieval — consume if present; missing knowledge is non-fatal but must stay visible in remediation notes): ${knowledgeContextPath}`] : []),
-    '',
-    "Analyze the plan's `## Pre-Requisites` section and every scenario. Emit JSON with these arrays:",
-    '- `standalone_files`: files scenarios import, upload, or read (csv, xlsx, txt, ...).',
-    '- `strategy_objects`: platform objects that must exist before execution (reports, dashboards, applications, prompts, ...). Each carries `kind: "strategy_object"` and a `physical_base` — alias names describing the same physical object share one `physical_base` and resolve to ONE creation entry.',
-    '- `environment_prerequisites`: typed non-object prerequisites (kind `account`, `environment`, `build`, `locale`, or `manual_tool`). Accounts/users, environments, and builds go here — NEVER in `strategy_objects`.',
-    '',
-    'Rules:',
-    '- Use the fixture names declared in `## Pre-Requisites` verbatim as each object\'s `name`.',
-    '- Every entry lists the consuming `scenarios` by id; `created` is always `false`; `env_info` is always `{}` for strategy objects.',
-    '- Only include items the plan actually references — do not invent extras. Empty arrays are valid.',
-    '- Bind a creation/execution route only when authorability is verified by evidence; otherwise mark the entry `feasibility: "unverified"` with a `remediation` note — never fabricate test data that cannot exist.',
-    `- Write ONLY valid JSON to ${outputPath} — no markdown, no commentary.`,
-    '',
-    'At the very end of your response message (not the JSON file), append a `## Usage` section with token counts (record 0 if unavailable).',
-  ].join('\n')
-  return base + buildInventorySeedBlock(inventoryMatches)
 }
 
 // I/O edge: normalize the agent-written manifest in place — only strategy_object

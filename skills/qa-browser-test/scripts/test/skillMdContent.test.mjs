@@ -122,15 +122,9 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
   })
 })
 
-// Task 7 Fix Round 1 — Finding 2 (Important): staging honesty. The v3 section
-// previously claimed "enforce executes v3: the sidecar is the sole source of
-// coverage_execution_manifest.json" with no disclosure that live dispatch
-// stops at a designed gate (Finding 1). It must instead say plainly: shadow
-// is the ACTIVE Milestone-B mode; enforce validates + freezes then stops;
-// live v3 dispatch is a follow-up increment gated on explicit maintainer
-// approval; and it must name the already-implemented, already-tested v3
-// toolkit modules so the next implementer finds them instead of re-deriving.
-describe('SKILL.md Coverage Contract v3 — staging honesty (Task 7 Fix Round 1, Finding 2)', () => {
+// Enforce rollout: documentation must describe the now-live v3 path and keep
+// shadow as the reversible comparison mode, without the retired designed gate.
+describe('SKILL.md Coverage Contract v3 — enforce rollout', () => {
   const md = skillMd()
   const section = md.slice(
     md.indexOf('## Coverage Contract v3'),
@@ -141,22 +135,16 @@ describe('SKILL.md Coverage Contract v3 — staging honesty (Task 7 Fix Round 1,
     expect(section.length).toBeGreaterThan(500)
   })
 
-  it('states shadow is the active Milestone-B mode', () => {
-    expect(section).toMatch(/shadow.{0,40}(is|remains).{0,20}active Milestone-B mode/i)
+  it('states enforce is the active Milestone-B mode', () => {
+    expect(section).toMatch(/enforce.{0,40}(is|becomes).{0,20}active Milestone-B mode/i)
   })
 
-  it('does NOT claim enforce executes v3 live, with no disclosure', () => {
-    expect(section).not.toMatch(/enforce executes v3: the sidecar is the sole source/)
+  it('states enforce executes the frozen v3 manifest live', () => {
+    expect(section).toMatch(/enforce.{0,300}(executes|dispatches).{0,120}(frozen )?v3/is)
   })
 
-  it('states enforce validates and freezes the v3 manifest then stops at the designed gate', () => {
-    expect(section).toMatch(/enforce.{0,300}(validates|validate).{0,120}(freezes|freeze)/is)
-    expect(section).toMatch(/designed gate/i)
-  })
-
-  it('names live v3 dispatch as a follow-up increment gated on explicit maintainer approval', () => {
-    expect(section).toMatch(/follow-up increment/i)
-    expect(section).toMatch(/shadow.{0,5}→.{0,5}enforce approval/i)
+  it('removes the retired designed gate and follow-up wording', () => {
+    expect(section).not.toMatch(/designed gate|follow-up increment|V3_ENFORCE_DISPATCH_GATE_MESSAGE/i)
   })
 
   it('names the implemented-and-tested v3 scheduling/journal/amplification/feedback modules', () => {

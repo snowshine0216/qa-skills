@@ -12,8 +12,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  ROLLOUT_MODES, resolveRolloutMode, consumeExecutionContract, buildV3ExecutionView, buildV3Manifest,
+  ROLLOUT_MODES, resolveRolloutMode, consumeExecutionContract, buildV3ExecutionView,
+  buildV3Manifest,
 } from '../../lib/coverage-contract/executionContractV3.mjs'
+import { assertV3ManifestIntegrity } from '../../lib/coverage-contract/v3ManifestIntegrity.mjs'
 import {
   selectRunnableUnits, activationEventsAfterMasterPass, propagationEventsForFailure,
   batchStateCompatible, isRunComplete,
@@ -23,9 +25,13 @@ import { deriveUnitStatuses, aggregateV3Run } from '../../lib/coverage-contract/
 import { computeAmplificationMetrics, checkAmplificationGates } from '../../lib/coverage-contract/amplificationMetrics.mjs'
 import { selectContractMaster } from '../../lib/coverage-contract/masterMode.mjs'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
+import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import { buildCampaignSection } from '../../lib/progress-tracking/progressBuilder.mjs'
 import { reconcileV3UnitsById } from '../../lib/progress-tracking/progressReconciler.mjs'
 import { resolveExecutionContractForRun, generateCoverageExecutionManifest } from '../../lib/pipeline/runStage.mjs'
+import { FEEDBACK_ALLOWED_FIELDS } from '../../lib/coverage-contract/feedbackRecorder.mjs'
+import { PROBE_EVIDENCE_ALLOWLIST } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs'
+import { DEFAULT_PROBE_EVIDENCE } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractFeedback.mjs'
 
 const PLAN_TEXT = '# BCIN-9999 — QA Plan (final)\n\nNo Iterates: members — v3 comes from the sidecar.\n'
 const PLAN_SHA = createHash('sha256').update(PLAN_TEXT).digest('hex')
@@ -72,8 +78,8 @@ const budgetCanary = (surface) => ({ surface, mode: 'consumption', kind: 'budget
 // ── rollout mode resolution ────────────────────────────────────────────────────
 
 describe('resolveRolloutMode', () => {
-  it('defaults to off when the env carries no mode', () => {
-    expect(resolveRolloutMode({})).toBe('off')
+  it('defaults to enforce when the env carries no mode', () => {
+    expect(resolveRolloutMode({})).toBe('enforce')
     expect(ROLLOUT_MODES).toEqual(['off', 'shadow', 'enforce'])
   })
 
@@ -327,6 +333,13 @@ describe('campaign scheduling', () => {
 // ── journal + status vocabulary ───────────────────────────────────────────────
 
 describe('append-only journal and exact status vocabulary', () => {
+  it('uses one producer/consumer vocabulary for declared probe evidence', () => {
+    expect(PROBE_EVIDENCE_ALLOWLIST.every((field) => FEEDBACK_ALLOWED_FIELDS.includes(field))).toBe(true)
+    expect(DEFAULT_PROBE_EVIDENCE).toEqual(['surface', 'route', 'status', 'result_ref'])
+    expect(PROBE_EVIDENCE_ALLOWLIST).not.toContain('result_status')
+    expect(PROBE_EVIDENCE_ALLOWLIST).not.toContain('relative_result_ref')
+  })
+
   it('V3_UNIT_STATUSES is exactly the ten-state contract vocabulary', () => {
     expect(V3_UNIT_STATUSES).toEqual([
       'pending', 'running', 'pass', 'fail', 'conditional', 'deferred',
@@ -440,6 +453,18 @@ describe('v3 manifest production', () => {
     expect(manifest.execution_units.filter((u) => u.role === 'master')).toHaveLength(1)
     expect(manifest.content_hash).toMatch(/^[0-9a-f]{64}$/)
     expect(buildV3Manifest(contract).content_hash).toBe(manifest.content_hash) // deterministic
+  })
+
+  it('rejects a self-hashed manifest whose execution unit references a missing check', () => {
+    const manifest = buildV3Manifest(contractFixture([campaign(1)]))
+    const inconsistent = {
+      ...manifest,
+      execution_units: manifest.execution_units.map((unit, index) => (
+        index === 0 ? { ...unit, check_ids: ['check_missing'] } : unit
+      )),
+    }
+    const rehashed = { ...inconsistent, content_hash: freezeManifest(inconsistent).content_hash }
+    expect(() => assertV3ManifestIntegrity(rehashed)).toThrow(/missing check|check_missing/i)
   })
 
   it('buildManifest with an executionContract produces v3; without one it preserves v2 exactly', () => {

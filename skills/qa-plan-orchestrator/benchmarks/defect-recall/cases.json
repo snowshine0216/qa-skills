@@ -44,25 +44,43 @@
   },
   "semantic_judge": {
     "calibration_min_agreement": 0.9,
-    "calibration_file": null,
-    "note": "calibration_file points at recorded adjudication rows [{case_id, judge_verdict, adjudicated_verdict}] produced by an independent reviewer on a sealed calibration set. Absent (null) or below-threshold calibration forces the evaluator to refuse holdout scoring and report the refusal."
+    "calibration_file": "calibration/semantic-judge-v1.json",
+    "note": "Independent calibration review on 2026-07-24 recorded 12/12 agreement. Absent or below-threshold calibration forces the evaluator to refuse holdout scoring and report the refusal."
   },
   "trial_config": {
     "trials_required": 3,
-    "model_id": "FROZEN_AT_TASK8_REPLAY",
-    "prompt_sha256": "FROZEN_AT_TASK8_REPLAY",
-    "evidence_sha256": "FROZEN_AT_TASK8_REPLAY",
+    "model_id": "gpt-5.6-codex",
+    "prompt_sha256": "ce065c2fbcca116a7595ae43b058b8fccada81cf8434d3c082e3c1122bbf0eb4",
+    "evidence_sha256": "9a55025bfe88f63d03987b06961f4737de2edac036b703bad48d02651183b39d",
+    "knowledge_sha256": "eb07f2921694651330cfeb72a0d6835973aa6223695b6cecf5d89d7ab79ab06f",
     "generation_settings": {
-      "temperature": "FROZEN_AT_TASK8_REPLAY",
-      "max_output_tokens": "FROZEN_AT_TASK8_REPLAY"
+      "temperature": "agent-default",
+      "max_output_tokens": "agent-default"
     },
     "predictive_aggregation": "median",
-    "note": "Task 8 replays three independent generative trials per feature into fixtures/<KEY>/trials/trial-1..3/ with these fields resolved to the frozen values; the evaluator needs no changes to consume them. trial-1 currently holds the pre-improvement operator-finalized snapshot for the two training features only, so every feature reports trials incomplete — part of the intended red baseline."
+    "note": "Three independent generative trials per feature are frozen under fixtures/<KEY>/trials/trial-1..3/. replay-freeze-v1.json records the content-addressed prompt, sanitized evidence, active knowledge, and generation settings; provenance validation fails on any drift."
   },
   "active_knowledge": {
     "frozen_at": "2026-07-23T04:00:00.000Z",
     "root": "knowledge/",
-    "note": "Digest listing of every active (non-raw, non-archived) knowledge article visible to the planner at corpus freeze. The contamination scan reads these paths and rejects any sealed BCED-4819 token found in them; sha256 drift is reported as knowledge_drift.",
+    "note": "Digest listing of every active (non-raw, non-archived) knowledge article visible to the planner during the sealed holdout replay. Articles that name the sealed key are recorded under excluded_for_holdout and are not exposed to that replay. The contamination scan reads entries and rejects any remaining sealed BCED-4819 token; sha256 drift is reported as knowledge_drift.",
+    "excluded_for_holdout": [
+      {
+        "path": "knowledge/cross_functional/xf_association_type_parity_across_remapping_on_copy_or_move.md",
+        "sha256": "2d19573cde26d9b17a4cccce51cc50687a487d4f7c9021efd0ecb51e9c6f812d",
+        "reason": "Names the sealed holdout key and is excluded from every BCED-4819 replay input."
+      },
+      {
+        "path": "knowledge/domain/context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729.md",
+        "sha256": "bcc563bce4c02fdf5f3d7c59816b601cefd31f4f6ddc21f97a7902372d7564df",
+        "reason": "Names the sealed holdout key and is excluded from every BCED-4819 replay input."
+      },
+      {
+        "path": "knowledge/domain/import-prompt-progress.md",
+        "sha256": "e3d632c28f2ab8819e7a955f6ca629aa8a6c188ac3514f81b48d2159cd2425d2",
+        "reason": "Names the sealed holdout key and is excluded from every BCED-4819 replay input."
+      }
+    ],
     "entries": [
       {
         "path": "knowledge/_template.md",
@@ -75,10 +93,6 @@
       {
         "path": "knowledge/cross_functional/xf_action_button_gated_during_initial_render_not_only_inflight.md",
         "sha256": "c0a58248d5c92d25b1b474a8e4c9a5447fdd768ebb8618ad8f813d8e898c429f"
-      },
-      {
-        "path": "knowledge/cross_functional/xf_association_type_parity_across_remapping_on_copy_or_move.md",
-        "sha256": "2d19573cde26d9b17a4cccce51cc50687a487d4f7c9021efd0ecb51e9c6f812d"
       },
       {
         "path": "knowledge/cross_functional/xf_browser_refresh_on_orphaned_navigation_state.md",
@@ -253,14 +267,6 @@
         "sha256": "e7d91739fa8bf7dc1062004507b8a541949042999344247eac28c81bf3bf255d"
       },
       {
-        "path": "knowledge/domain/context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729.md",
-        "sha256": "bcc563bce4c02fdf5f3d7c59816b601cefd31f4f6ddc21f97a7902372d7564df"
-      },
-      {
-        "path": "knowledge/domain/import-prompt-progress.md",
-        "sha256": "e3d632c28f2ab8819e7a955f6ca629aa8a6c188ac3514f81b48d2159cd2425d2"
-      },
-      {
         "path": "knowledge/domain/sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211.md",
         "sha256": "9340192f1e9a1f67a44151dcbd33fee5888105f01aa3c539f7a5fe8ae005fbc6"
       },
@@ -309,11 +315,11 @@
         }
       ],
       "execution_evidence": {
-        "source": "skills/qa-browser-test/scripts/test/fixtures/coverage-contract-real-plans/BCIN-8337/provenance.json pins (frozen 2026-07-15 browser run: 77 source scenarios -> 244 browser units + 3 unsupported) and plan-constraints Diagnosis Baseline (execution efficiency: four core fixtures partial or unusable).",
+        "source": "Post-enhancement frozen trial-1 snapshot evaluated by eval:execution-contract-shadow on 2026-07-24: 8 schedulable masters + 8 mandatory canaries over 17 unique logical checks (initial/realized 0.9412). The old 2026-07-15 244/77 run remains the diagnosis baseline, not post-enhancement acceptance evidence.",
         "run_accounting": {
-          "initially_schedulable_units": 244,
-          "activated_units": 244,
-          "unique_logical_checks": 77
+          "initially_schedulable_units": 16,
+          "activated_units": 16,
+          "unique_logical_checks": 17
         },
         "unsupported_units": 3,
         "infeasible_fixtures": [

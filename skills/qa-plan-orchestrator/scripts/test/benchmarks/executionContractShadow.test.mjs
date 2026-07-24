@@ -45,6 +45,20 @@ describe('partitionScenarios (offline snapshot adapter)', () => {
     expect(excluded[0].reason).toMatch(/coordinates|fixture/i)
     expect(fixtures.some((f) => f.name === 'RPT_SortFixture')).toBe(true)
   })
+
+  it('recognizes dashboard/group/application fixture identifiers used by non-report plans', async () => {
+    const { parseQaPlan } = await import('../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs')
+    const plan = [
+      'QA Plan', '- Core', '    - Dashboard',
+      '        - <P1> Copy a dashboard group',
+      '            - Applies to: Library-Dashboard/authoring',
+      '                - Open DB_GROUP_SOURCE_01 and copy GRP_SALES_BOUND_01',
+      '                    - The group is copied once',
+    ].join('\n')
+    const result = partitionScenarios(plan, parseQaPlan(plan).scenarios)
+    expect(result.excluded).toEqual([])
+    expect(result.fixtures.map((fixture) => fixture.name)).toContain('DB_GROUP_SOURCE_01')
+  })
 })
 
 describe('evaluateShadowFeature (synthetic plan)', () => {

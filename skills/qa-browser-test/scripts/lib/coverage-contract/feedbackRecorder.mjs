@@ -158,7 +158,10 @@ export function buildFeedbackResults({ contract, attemptsByProbe = {} }) {
       environment_alias: governing.environment_alias,
       build: governing.build,
       result_ref: governing.result_ref,
-      inventory_recorded: inventoryCandidateForProbe({ probe, attempts }) != null,
+      // The v3 runner only emits sanitized feedback. A later inventory writer
+      // may consume inventoryCandidateForProbe, but this function must not
+      // claim that external persistence happened merely because a candidate exists.
+      inventory_recorded: false,
     })
     return ok
       ? { ...acc, records: [...acc.records, record] }
