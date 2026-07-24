@@ -5,9 +5,9 @@
 The canonical register is `skills/qa-plan-orchestrator/benchmarks/defect-recall/MILESTONES.md`
 (Required Approvals A1/A2/B1/C1/C2 + Named Follow-Ups). Pointers:
 
-- [ ] **Pre-replay (blocks Milestone-A holdout replay):** make the benchmark contamination scan case-insensitive; exclude the 3 active knowledge articles naming BCED-4819 from replay inputs.
-- [ ] **Milestone-A exit:** three-trial frozen-digest replays for all four features; independent QA-architect adjudication of the sealed BCED-4819 holdout; semantic-judge calibration >=0.90 recorded in cases.json. Both evals (`eval:defect-recall`, `eval:execution-contract-shadow`) are red-on-purpose until then.
-- [ ] **Enforce increment (browser-test maintainer approval):** wire live v3 Stage-6 dispatch (toolkit modules named in qa-browser-test SKILL.md), `planObservableSubstitution`, probe-evidence vocabulary reconciliation, P2/P3 master budget.
+- [x] **Pre-replay (blocks Milestone-A holdout replay):** make the benchmark contamination scan case-insensitive; exclude the 3 active knowledge articles naming BCED-4819 from replay inputs.
+- [ ] **Milestone-A exit:** frozen-digest replays and 12/12 semantic calibration are recorded; independent QA-architect adjudication of the sealed BCED-4819 holdout and authority signatures remain. `eval:execution-contract-shadow` is green; `eval:defect-recall` remains red until the holdout is independently adjudicated.
+- [ ] **Enforce approval (browser-test maintainer):** live v3 Stage-6 dispatch, observable substitution, probe vocabulary, and P2/P3 budgeting are implemented and the offline shadow gate is 40/40; live shadow canary evidence and the maintainer signature remain.
 - [ ] **Phase-7 promotion has no run-dir interlock** — two concurrent promotions on one runDir can interleave archive/write of `qa_plan_final.md` and the sidecar (pre-existing single-writer assumption; found by v0.15.48.0 adversarial review). Revisit only if concurrent promotion becomes a real pattern.
 - [ ] **Milestone-C human loop:** gap-miner retros for BCIN-8337/8171, Stage-B XF curation (no auto-publication), boundary-registry promotion decisions.
 

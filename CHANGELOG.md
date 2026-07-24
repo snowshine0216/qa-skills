@@ -1,3 +1,18 @@
+## [0.15.49.0] - 2026-07-24
+
+### Added
+- **Frozen four-feature replay evidence for the defect-recall benchmark:** three provenance-pinned trials each for BCIN-8337, BCIN-8171, BCIN-2681, and sealed BCED-4819; case-insensitive contamination scanning; a replay-freeze contract; and an independently adjudicated semantic calibration set at 12/12 agreement. The BCED-4819 semantic holdout remains pending independent QA-architect adjudication and is not self-approved by this release.
+- **Live coverage-contract-v3 execution in qa-browser-test:** immutable manifest projection, digest-bound Stage-4.5 approval, P0/P1-first scheduling, state-compatible batching, budget-aware canaries, typed failure propagation, append-only unit accounting, retry ceilings, amplification gates, and sanitized knowledge-feedback results.
+- **Observable execution projection:** Phase 7 now applies evidence-backed substitutions before contract emission and routes impossible dimensions to explicit manual gates.
+
+### Changed
+- Coverage-contract mode now defaults to `enforce` for plans carrying a valid sidecar; old plans without sidecars retain legacy execution, `shadow` remains available for comparison, and `off` is the rollback mode.
+- The four-feature offline execution-contract shadow benchmark is green at 40/40 gates with amplification at or below 1.0 and zero fixture-block rate.
+
+### Fixed
+- V3 review, approval, and execution now use and revalidate the frozen manifest instead of reopening the mutable planner sidecar; tampered, structurally inconsistent, evidence-free, or untyped terminal results fail closed.
+- Parallel result ingestion records explicit outcomes before propagating fixture/reset blocks, approval evidence survives state-save interruption, and feedback no longer claims inventory persistence before an inventory writer runs.
+
 ## [0.15.48.0] - 2026-07-23
 
 ### Added
