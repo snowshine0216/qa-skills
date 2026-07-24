@@ -4,6 +4,18 @@
 // elsewhere in the plan (i.e. no scenario uses it). BCIN-7624 regression — the
 // phase4b → phase6 review loop did not auto-fix these advisories; this post-
 // processor removes them mechanically before the draft is promoted.
+//
+// Task 3 (checklist 4, upstream fixture capability grammar, fix B1/B2): a fixture
+// row may carry trailing `Fixture: NAME` / `Provides fixture capabilities: ...`
+// annotation lines (see preRequisitesValidator.mjs — same grammar, delegated to
+// lib/fixture-capabilities.mjs, never reimplemented here). Those annotation lines
+// must share their row's fate: dead row -> its annotation lines are stripped too;
+// live row -> its annotation lines always survive. Association is by the
+// `Fixture:` line's OWN declared name (the "current" name in effect, mirroring
+// parseQaPlan#parseFixtureCapabilities's association rule), not by mere adjacency
+// to a table row.
+
+import { parseFixtureLine, parseProvidesLine } from '../../../../../lib/fixture-capabilities.mjs'
 
 const FIXTURE_TABLE_ROW = /^\|\s*([A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+)\s*\|/
 const FIXTURE_ID_TOKEN = /\b([A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+)\b/g
@@ -30,13 +42,39 @@ function partitionSection(markdown) {
   }
 }
 
+// Pure: strip table rows, tracking which fixture name (if any) is currently
+// "in scope" for trailing annotation lines. `currentFixture` is (re)established
+// by each `Fixture:` line — independent of table-row adjacency, exactly like
+// preRequisitesValidator's collectFixtureProvides — so a `Fixture:`/`Provides
+// fixture capabilities:` pair is stripped or kept as a unit based on whether
+// ITS OWN declared name is in `referenced`, not merely because it follows a
+// dead/live row. An orphan `Provides` line (no preceding `Fixture:` in this
+// section) has no name to judge and is always kept.
 function stripRowsFromSection(section, referenced) {
   const stripped = []
   const keptLines = []
+  let currentFixture = null
   for (const line of section.split('\n')) {
     const rowMatch = line.match(FIXTURE_TABLE_ROW)
-    if (rowMatch && !referenced.has(rowMatch[1])) {
-      stripped.push(rowMatch[1])
+    if (rowMatch) {
+      if (!referenced.has(rowMatch[1])) {
+        stripped.push(rowMatch[1])
+      } else {
+        keptLines.push(line)
+      }
+      continue
+    }
+    const fixtureLine = parseFixtureLine(line)
+    if (fixtureLine) {
+      currentFixture = fixtureLine.name
+      if (!referenced.has(currentFixture)) continue
+      keptLines.push(line)
+      continue
+    }
+    const providesLine = parseProvidesLine(line)
+    if (providesLine) {
+      if (currentFixture !== null && !referenced.has(currentFixture)) continue
+      keptLines.push(line)
       continue
     }
     keptLines.push(line)

@@ -182,3 +182,58 @@ describe('stripDeadFixtures', () => {
     expect(result.markdown).not.toContain('| RPT_Dead |')
   })
 })
+
+// Task 3 (checklist 4, upstream fixture capability grammar, fix B1/B2): a dead
+// fixture's `Fixture:`/`Provides fixture capabilities:` annotation lines must be
+// stripped together with its row; a live fixture's annotation lines must never
+// be stripped. Association mirrors preRequisitesValidator/parseQaPlan: a
+// `Fixture:` line names the fixture its own line and any following `Provides
+// fixture capabilities:` lines belong to.
+describe('stripDeadFixtures — capability annotation lines follow their row (Task 3, C4)', () => {
+  it("strips a dead fixture's Fixture:/Provides fixture capabilities: annotation lines together with its row", () => {
+    const md = `## Pre-Requisites
+
+### Reports
+| Name | Shape | Purpose |
+| --- | --- | --- |
+| RPT_Used | grid | used in scenario |
+Fixture: RPT_Used
+Provides fixture capabilities: column-axis
+| RPT_Dead | grid | never referenced |
+Fixture: RPT_Dead
+Provides fixture capabilities: row-axis
+
+- EndToEnd
+    * scenario
+        - Open RPT_Used
+`
+    const result = stripDeadFixtures(md)
+    expect(result.stripped).toEqual(['RPT_Dead'])
+    expect(result.markdown).not.toContain('| RPT_Dead |')
+    expect(result.markdown).not.toContain('Fixture: RPT_Dead')
+    expect(result.markdown).not.toContain('Provides fixture capabilities: row-axis')
+    // The live fixture's row AND its annotation lines survive intact.
+    expect(result.markdown).toContain('| RPT_Used |')
+    expect(result.markdown).toContain('Fixture: RPT_Used')
+    expect(result.markdown).toContain('Provides fixture capabilities: column-axis')
+  })
+
+  it("never strips a live fixture's annotation lines even when it is the only declared fixture", () => {
+    const md = `## Pre-Requisites
+
+### Reports
+| Name | Shape | Purpose |
+| --- | --- | --- |
+| RPT_Live | grid | actively used |
+Fixture: RPT_Live
+Provides fixture capabilities: column-axis; axis-cardinality=2
+
+- EndToEnd
+    * scenario
+        - Open RPT_Live
+`
+    const result = stripDeadFixtures(md)
+    expect(result.stripped).toEqual([])
+    expect(result.markdown).toBe(md)
+  })
+})

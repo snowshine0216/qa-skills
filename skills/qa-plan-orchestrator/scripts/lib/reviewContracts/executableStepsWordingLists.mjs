@@ -70,7 +70,18 @@ export const ALL_CAPS_ACRONYM_REGEX = new RegExp(`\\b(${ALL_CAPS_ACRONYM_TOKENS.
 // any line matching this shape; values inside are exempt BY CONSTRUCTION (the line
 // can only carry the pinned grammar, never free prose). Anchored to the bullet
 // marker: a prose step merely mentioning "Iterates:" mid-sentence is NOT exempt.
-export const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to):\s/;
+//
+// Task 3 (checklist 4, upstream fixture capability grammar, fix B1/B2): `Fixture:` /
+// `Provides fixture capabilities:` / `Requires fixture capabilities:` are a THIRD
+// pinned-declaration-line family, same class as Iterates:/Applies to: above — their
+// token grammar (open-vocabulary kebab-case flags, plus the one numeric
+// axis-cardinality token) lives in lib/fixture-capabilities.mjs, shared with
+// qa-browser-test's planGrammar.mjs, so both intake sides recognize the identical
+// annotation syntax. This regex only recognizes the declaration line's SHAPE (bullet
+// marker + label + colon) — it never re-parses the token grammar itself — so the
+// wording lint skips these lines exactly like Iterates:/Applies to:, without
+// duplicating fixture-capabilities.mjs's parsing logic.
+export const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to|Fixture|Provides fixture capabilities|Requires fixture capabilities):\s/;
 
 // Fixture-name convention: PREFIX_PartA[_PartB...] where PREFIX is at least two
 // uppercase letters. Examples: FX_MultiPageDashboard, USR_DashboardDesigner,
