@@ -206,4 +206,34 @@ describe('buildHeaderReviewRequest — coverage-contract v2 global structured re
     const b = buildHeaderReviewRequest({ ...args })
     expect(a.inputHashes).toEqual(b.inputHashes)
   })
+
+  it('stays under the 64 KiB ceiling for a large manifest by summarizing (not embedding) manifest units/checks', () => {
+    // A realistic v2 manifest — 283 browser + 22 unsupported units, 617 checks —
+    // whose full pretty-printed embedding blows well past the 64 KiB reviewer-prompt
+    // ceiling. The header review only judges Prerequisites/Environment header text, so
+    // it needs fixture NAMES + counts, never the per-unit/per-check arrays.
+    const bigManifest = {
+      coverage_contract_version: 2,
+      manifest_schema_version: 2,
+      expected_counts: { source_scenarios: 107, browser_units: 283, unsupported_units: 22, checks: 617, acceptance_checks: 470 },
+      execution_units: [
+        ...Array.from({ length: 22 }, (_, i) => ({ id: `u-uns-${i}`, kind: 'unsupported', source_scenario_id: `scenario-${i}`, surface: 'Mobile-Report', mode: 'consumption' })),
+        ...Array.from({ length: 283 }, (_, i) => ({ id: `u-${i}`, kind: 'browser', source_scenario_id: `scenario-${i}`, surface: 'Library-Report', mode: 'consumption', coverage_depth: 'master' })),
+      ],
+      checks: Array.from({ length: 617 }, (_, i) => ({ check_id: `${'c'.repeat(60)}${String(i).padStart(4, '0')}`, unit_id: `u-${i % 283}`, dimension: 'delivery', value: `v-${i}`, fixture_name: `FIX_${i % 6}`, coverage_depth: 'master', check_kind: i < 147 ? 'iteration' : 'acceptance' })),
+      fixture_groups: [], dependencies: [], warnings: [],
+    }
+    const { prompt } = buildHeaderReviewRequest({
+      headerText: HEADER_TEXT, manifest: bigManifest, envInfo: ENV_INFO, objects: {},
+      rubrics: headerApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    })
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+    // object_inventory ground truth (fixture names) must survive
+    expect(prompt).toContain('FIX_0')
+    expect(prompt).toContain('FIX_5')
+    // the raw per-check identity must NOT be embedded wholesale
+    expect(prompt).not.toContain(bigManifest.checks[0].check_id)
+    // counts stay available as context
+    expect(prompt).toContain('617')
+  })
 })

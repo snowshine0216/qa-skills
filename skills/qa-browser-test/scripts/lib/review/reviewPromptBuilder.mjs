@@ -289,16 +289,41 @@ ${renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample: localFin
   return { prompt, inputHashes }
 }
 
+// Pure: the header review judges ONLY the Prerequisites summary + Environment Pool
+// header text, so its manifest ground truth needs coverage counts + fixture NAMES +
+// the unsupported-unit list — never the full per-unit/per-check arrays. Embedding the
+// whole manifest scales a large plan's header prompt past the 64 KiB reviewer-prompt
+// ceiling (per-unit/per-check detail lives in the shards, reviewed separately with
+// lean per-shard slices). Summarize instead.
+function headerManifestSummary(manifest) {
+  const m = manifest ?? {}
+  const fixtureNames = [...new Set((m.checks || []).map((c) => c.fixture_name).filter(Boolean))].sort()
+  const unsupportedUnits = (m.execution_units || [])
+    .filter((u) => u.kind === 'unsupported')
+    .map((u) => ({ source_scenario_id: u.source_scenario_id, surface: u.surface, mode: u.mode }))
+  return {
+    coverage_contract_version: m.coverage_contract_version,
+    manifest_schema_version: m.manifest_schema_version,
+    expected_counts: m.expected_counts,
+    fixture_names: fixtureNames,
+    unsupported_units: unsupportedUnits,
+    warnings: m.warnings || [],
+  }
+}
+
 /**
  * Pure: build the structured HEADER review request — prompt text plus the expected
- * `input_hashes` the reviewer must echo back. Slices map 1:1 onto
- * buildProgressHeader's own three inputs (manifest, envInfo, objects) — this is the
- * whole document's global context, never sliced to a shard.
+ * `input_hashes` the reviewer must echo back. The manifest ground truth is a
+ * summary (counts + fixture names + unsupported units), not the full manifest, so a
+ * large plan's header prompt stays under the 64 KiB ceiling; envInfo and objects map
+ * onto buildProgressHeader's other inputs. This is the whole document's global
+ * context, never sliced to a shard.
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
 export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir }) {
-  const manifestSliceBytes = canonicalLeanJson(manifest ?? {})
+  const manifestSummary = headerManifestSummary(manifest)
+  const manifestSliceBytes = canonicalLeanJson(manifestSummary)
   const sourceSliceBytes = canonicalLeanJson(envInfo ?? {})
   const objectsSliceBytes = canonicalLeanJson(objects ?? {})
   const rubricBytes = canonicalLeanJson(rubrics)
@@ -324,10 +349,10 @@ separately) — judge only the rubrics below, which concern header-level content
 ${headerText}
 \`\`\`
 
-## Manifest (Ground Truth — global)
+## Manifest Summary (Ground Truth — global — coverage counts + fixture names + unsupported units; per-unit/per-check detail lives in the shards, reviewed separately)
 
 \`\`\`json
-${JSON.stringify(manifest ?? {}, null, 2)}
+${JSON.stringify(manifestSummary, null, 2)}
 \`\`\`
 
 ## Environment (Ground Truth — global)
