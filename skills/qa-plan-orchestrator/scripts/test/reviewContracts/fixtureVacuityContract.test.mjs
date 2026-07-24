@@ -116,6 +116,40 @@ Provides fixture capabilities: column-axis; axis-cardinality=1
     expect(result.failures[0]).toContain('Column C moves before column A')
   })
 
+  it('does not read ordinary sequencing prose as a move-before assertion', () => {
+    // "moves to the Data tab before the report saves" is a temporal clause, not
+    // a positional reorder. A deterministic failure here would halt the phase on
+    // a perfectly good plan — the expensive direction to be wrong in.
+    const md = planWith(
+      ['| DSH_Single | single-column grid | tests |', 'Fixture: DSH_Single', 'Provides fixture capabilities: column-axis; axis-cardinality=1'].join('\n'),
+      'DSH_Single',
+      'The dialog closes and the user moves to the Data tab before the report saves',
+    )
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('does not fail an assertion that the reorder affordance is ABSENT', () => {
+    // "Reordering is disabled" asserts something about the control, not about a
+    // resulting order — it is a legitimate scenario on a narrow fixture, and is
+    // in fact exactly the kind of boundary coverage a one-column fixture exists
+    // for. Only a claim about a resulting ORDER can be vacuous.
+    const md = planWith(
+      ['| DSH_Single | single-column grid | tests |', 'Fixture: DSH_Single', 'Provides fixture capabilities: column-axis; axis-cardinality=1'].join('\n'),
+      'DSH_Single',
+      'Reordering is disabled for this grid',
+    )
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('still fails a genuine reorder assertion that merely mentions an unrelated negative', () => {
+    const md = planWith(
+      ['| DSH_Single | single-column grid | tests |', 'Fixture: DSH_Single', 'Provides fixture capabilities: column-axis; axis-cardinality=1'].join('\n'),
+      'DSH_Single',
+      'The columns are reordered to C, A, B',
+    )
+    expect(lintVacuousAssertions(md).ok).toBe(false)
+  })
+
   it('matches a swap assertion', () => {
     const md = planWith(
       ['| DSH_Single | single-column grid | tests |', 'Fixture: DSH_Single', 'Provides fixture capabilities: column-axis; axis-cardinality=1'].join('\n'),

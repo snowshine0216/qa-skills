@@ -38,15 +38,25 @@ import { explicitAxisCardinality, isCapabilityAnnotationLine } from '../../../..
 const BULLET_RE = /^\s*[-*]\s+/
 const MINIMUM_REORDERABLE_CARDINALITY = 2
 
-// The closed assertion keyword class. `mov(e|es|ed|ing)` allows up to four
-// intervening words before the positional word ("Column C moves before column
-// A"), bounded so the match cannot span an unrelated clause.
+// The closed assertion keyword class. The move-* windows allow at most two
+// intervening words ("Column C moves just before column A"). A wider window
+// swallows ordinary temporal prose — "the user moves to the Data tab BEFORE the
+// report saves" is a sequencing clause, not a positional reorder, and failing
+// it would halt the phase on a perfectly good plan.
 export const VACUITY_ASSERTION_PATTERNS = [
   { id: 'reorder', pattern: /\breorder(?:s|ed|ing)?\b/i },
-  { id: 'move-before', pattern: /\bmov(?:e|es|ed|ing)(?:\s+\S+){0,4}\s+before\b/i },
-  { id: 'move-after', pattern: /\bmov(?:e|es|ed|ing)(?:\s+\S+){0,4}\s+after\b/i },
+  { id: 'move-before', pattern: /\bmov(?:e|es|ed|ing)(?:\s+\S+){0,2}\s+before\b/i },
+  { id: 'move-after', pattern: /\bmov(?:e|es|ed|ing)(?:\s+\S+){0,2}\s+after\b/i },
   { id: 'swap', pattern: /\bswap(?:s|ped|ping)?\b/i },
 ]
+
+// Only a claim about a RESULTING ORDER can be vacuous. A leaf asserting that the
+// affordance is absent or refused ("Reordering is disabled", "the column cannot
+// be moved") is a claim about the CONTROL — and on a one-column fixture that is
+// precisely the boundary coverage such a fixture exists for, so failing it would
+// force the author to delete a good scenario. Pinned and closed, like the class
+// above.
+const AFFORDANCE_ABSENT_RE = /\b(?:disabled|unavailable|greyed|grayed|hidden|not\s+(?:available|shown|offered|possible|permitted|allowed)|no\s+longer|cannot|can't|is\s+not|are\s+not)\b/i
 
 // Pure: bullet lines with no deeper-indented bullet following them — the plan
 // grammar's expected-outcome leaves. Capability annotations are metadata, not
@@ -65,9 +75,12 @@ function leafAssertionTexts(block) {
     .filter((text) => !isCapabilityAnnotationLine(text))
 }
 
-// Pure: the leaf assertions in this scenario that fall in the pinned class.
+// Pure: the leaf assertions in this scenario that fall in the pinned class and
+// are not affordance-absence claims.
 function vacuityCandidates(block) {
-  return leafAssertionTexts(block).filter((text) => VACUITY_ASSERTION_PATTERNS.some(({ pattern }) => pattern.test(text)))
+  return leafAssertionTexts(block)
+    .filter((text) => !AFFORDANCE_ABSENT_RE.test(text))
+    .filter((text) => VACUITY_ASSERTION_PATTERNS.some(({ pattern }) => pattern.test(text)))
 }
 
 // Pure: each bound fixture with its explicit axis cardinality (null = unknown).
