@@ -148,10 +148,22 @@ function parseSteps(lines, startIdx) {
 // appeared, every later bullet — even one that normalizes to "Fixture: ..." —
 // is ordinary tree content (see parseQaPlan.nestedSteps.test.mjs's paired
 // "at start of document" vs "after the preamble" cases).
+//
+// A bulleted line only counts as "still preamble" when it PARSES to a valid
+// annotation, not merely when it matches the anchor. A malformed anchor-only
+// bullet (e.g. a nameless "- Fixture:") is NOT swallowed as invisible metadata —
+// it ends the preamble like ordinary content, so it stays a visible (if oddly
+// named) category rather than silently emptying a scenario's category. A truly
+// broken annotation is separately flagged upstream by collectCapabilityDiagnostics
+// (malformed_fixture), so nothing genuinely malformed is lost quietly.
+function parsesAsAnnotation(line) {
+  return parseFixtureLine(line) !== null || parseProvidesLine(line) !== null || parseRequiresLine(line) !== null
+}
+
 function preambleBoundaryIndex(lines) {
   for (let i = 0; i < lines.length; i += 1) {
     if (indentLevel(lines[i]) === -1) continue
-    if (isCapabilityAnnotationLine(lines[i])) continue
+    if (parsesAsAnnotation(lines[i])) continue
     return i
   }
   return lines.length

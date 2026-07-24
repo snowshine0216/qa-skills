@@ -394,4 +394,25 @@ describe('parseQaPlan — bulleted fixture-capability annotations extend the pre
     expect(fixtures).toEqual({ Setup: { provides: [] } })
     expect(categories).not.toContain('Fixture: Setup')
   })
+
+  // A MALFORMED anchor-only bullet ("- Fixture:" with no name) must NOT be swallowed
+  // as invisible preamble metadata: it parses to null, so it ends the preamble like
+  // ordinary content and stays a visible category, rather than silently emptying the
+  // scenario's category. (A genuinely broken annotation is separately flagged by
+  // collectCapabilityDiagnostics#malformed_fixture upstream.)
+  it('does NOT swallow a malformed nameless "- Fixture:" bullet — it stays a visible category, never vanishes', () => {
+    const plan = [
+      'Feature QA Plan — Malformed Nameless Fixture Bullet',
+      '',
+      '- Fixture:',
+      '    - Scenario <P1>',
+      '        - Step',
+      '            - Result',
+    ].join('\n')
+    const { categories, fixtures, scenarios } = parseQaPlan(plan)
+    expect(fixtures).toEqual({})
+    expect(categories).toEqual(['Fixture:'])
+    expect(scenarios).toHaveLength(1)
+    expect(scenarios[0].category).toBe('Fixture:')
+  })
 })
