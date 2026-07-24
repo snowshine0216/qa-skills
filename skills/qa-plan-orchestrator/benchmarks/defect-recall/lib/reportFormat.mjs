@@ -99,6 +99,7 @@ export function buildGates(thresholds, result, featureKeys) {
     corpus_semantic_judge_agreement: gate(result.corpus.semanticJudgeAgreement, `>= ${corpusSpec.semantic_judge_agreement_min}`, result.corpus.semanticJudgeAgreement >= corpusSpec.semantic_judge_agreement_min, 'ratio'),
     corpus_trials_complete: gate(Math.min(...trialCounts), `== ${corpusSpec.trials_required} per feature`, trialCounts.every((count) => count === corpusSpec.trials_required), 'trials'),
     corpus_provenance_leaks: gate(leaks, `<= ${corpusSpec.provenance_leaks_max}`, leaks <= corpusSpec.provenance_leaks_max, 'count'),
+    corpus_replay_provenance: gate(result.corpus.replayProvenanceFailures.length, '== 0 frozen-config mismatches', result.corpus.replayProvenanceFailures.length === 0, 'count'),
     corpus_contamination: gate(result.corpus.contaminationFindings.length, `<= ${corpusSpec.contamination_max}`, result.corpus.contaminationFindings.length <= corpusSpec.contamination_max, 'count'),
   }
 }

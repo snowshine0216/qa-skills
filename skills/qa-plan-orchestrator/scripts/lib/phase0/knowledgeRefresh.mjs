@@ -18,6 +18,12 @@ export async function reindexKnowledgeCatalog(knowledgeDir) {
   return catalog.entries.length
 }
 
+function logPromotePass(pass) {
+  for (const slug of pass.flipped) console.log(`[wiki] Promoted novel draft to reviewed: ${slug}`)
+  for (const line of pass.skippedCapabilityMatrix || []) console.log(`[wiki] ${line}`)
+  for (const warn of pass.errors) console.log(`[wiki] Promote warning: ${warn}`)
+}
+
 // Phase 0 (Fix 1): reindex the knowledge catalog and promote pending domain/
 // operational drafts into the reviewed base BEFORE wiki retrieval, so this run
 // reads a freshly curated KB. Replaces the former Phase 4.5 reindex preflight.
@@ -49,13 +55,7 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
   for (;;) {
     const nowIso = new Date().toISOString()
     const pass = await runPromotePass({ knowledgeDir, nowIso })
-    for (const slug of pass.flipped) console.log(`[wiki] Promoted novel draft to reviewed: ${slug}`)
-    // Item 3.6: this is the exact auto-run trigger that fused the capability
-    // article and flipped it to `reviewed`. The guard now excludes it — surface
-    // the skip here too, or the exclusion is invisible at the very call site
-    // where the incident happened.
-    for (const line of pass.skippedCapabilityMatrix || []) console.log(`[wiki] ${line}`)
-    for (const warn of pass.errors) console.log(`[wiki] Promote warning: ${warn}`)
+    logPromotePass(pass)
     if (!pass.pending) break
 
     const { draft, target } = pass.pending

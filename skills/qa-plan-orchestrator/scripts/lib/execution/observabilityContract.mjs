@@ -77,3 +77,60 @@ export function planObservableSubstitution(dimension, decisions, evidenceInvento
     throw err
   }
 }
+
+const classOf = (value) => value?.class_id ?? value?.covered_by_class ?? value?.value
+
+function decisionsFromPartitioned(dimension) {
+  const values = (dimension?.values ?? []).filter((value) => value && typeof value === 'object' && value.role)
+  if (values.length === 0) return null
+  const representatives = Object.fromEntries(values
+    .filter((value) => value.role === 'representative')
+    .map((value) => [classOf(value), value.value]))
+  const promotions = Object.fromEntries(values
+    .filter((value) => value.role === 'promoted' && value.equivalence_status !== 'unverified')
+    .map((value) => [value.value, {
+      promotion_reasons: value.promotion_reasons,
+      evidence_ids: value.evidence_ids,
+      reason: value.reason,
+      boundaries: value.boundaries,
+    }]))
+  const boundary_canaries = Object.fromEntries(values
+    .filter((value) => value.role === 'promoted' && value.equivalence_status === 'unverified')
+    .map((value) => [classOf(value), value.value]))
+  const collapse_evidence = Object.fromEntries(values
+    .filter((value) => value.role === 'collapsed' && value.equivalence_status === 'verified')
+    .map((value) => [classOf(value), {
+      supports: /common-oracle/i.test(value.reason ?? '') ? 'common-oracle' : 'shared-path',
+      evidence_ids: value.evidence_ids,
+    }]))
+  return { priority: dimension.priority, representatives, promotions, boundary_canaries, collapse_evidence }
+}
+
+function substitutionMap(dimension) {
+  return Object.fromEntries((dimension?.values ?? [])
+    .filter((value) => value?.role === 'collapsed' && value.value !== value.collapsed_into)
+    .map((value) => [value.value, value.collapsed_into]))
+}
+
+// Pure live-call-path adapter: re-run resolver decisions through the same
+// substitution machinery used by finalization, then expose only declared→
+// executable replacements to the contract builder. Impossible dimensions are
+// retained as typed manual escalations instead of silently executing a no-op.
+export function resolveObservableSubstitutions(spine, evidenceInventory = null) {
+  return (spine?.dimensions ?? []).reduce((resolved, dimension) => {
+    const decisions = dimension.equivalence_decisions ?? decisionsFromPartitioned(dimension)
+    if (!decisions) return resolved
+    const planned = planObservableSubstitution(
+      dimension,
+      { ...decisions, priority: decisions.priority ?? dimension.priority },
+      evidenceInventory,
+    )
+    if (planned.escalation) {
+      return { ...resolved, escalations: { ...resolved.escalations, [dimension.id]: planned.escalation } }
+    }
+    const replacements = substitutionMap(planned.dimension)
+    return Object.keys(replacements).length === 0
+      ? resolved
+      : { ...resolved, substitutions: { ...resolved.substitutions, [dimension.id]: replacements } }
+  }, { substitutions: {}, escalations: {} })
+}

@@ -5,13 +5,15 @@
 // asserts none of those sealed tokens appear in any planner-input artifact
 // (fixtures/<KEY>/inputs/) or in the recorded active-knowledge digest listing's
 // article content. Exact-token containment — never fuzzy — so a finding is always
-// reproducible from the bytes.
+// reproducible from the bytes. Matching is case-insensitive because issue keys
+// remain identifying even when an article changes their casing.
 
-// Pure: exact sealed-token containment over already-loaded file texts.
+// Pure: exact sealed-token containment over already-loaded file texts,
+// independent of casing.
 export function scanSealedKeys(files, sealedTokens, kind) {
   return (files ?? []).flatMap(({ path, text }) =>
     (sealedTokens ?? [])
-      .filter((token) => typeof text === 'string' && token !== '' && text.includes(token))
+      .filter((token) => typeof text === 'string' && token !== '' && text.toLowerCase().includes(token.toLowerCase()))
       .map((token) => ({ path, key: token, kind })))
 }
 

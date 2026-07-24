@@ -24,7 +24,7 @@ import {
 } from '../../../../qa-browser-test/scripts/lib/coverage-contract/amplificationMetrics.mjs'
 import { simulateCanaryGate } from './canarySim.mjs'
 
-const FIXTURE_TOKEN_RE = /\b(?:RPT_|USR_|ENV_|DSH_|PV_|FX-)[A-Za-z0-9_-]+/g
+const FIXTURE_TOKEN_RE = /\b(?:RPT_|DB_|GRP_|APP_|USR_|ENV_|DSH_|PV_|FX-)[A-Za-z0-9_-]+/g
 const CS_HEADING_RE = /^### (CS-[\w-]+)\s*$/
 const CS_REF_RE = /\bCS-[A-Za-z0-9][A-Za-z0-9-]*/g
 const isP01 = (priority) => priority === 'P0' || priority === 'P1'

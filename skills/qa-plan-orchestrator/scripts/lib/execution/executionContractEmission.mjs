@@ -29,6 +29,7 @@ import { emitObjectsManifest } from '../objectsManifestEmitter.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
+import { resolveObservableSubstitutions } from './observabilityContract.mjs'
 
 export const EXECUTION_CONTRACT_FILENAME = 'qa_execution_contract.json'
 
@@ -80,12 +81,15 @@ async function assertGithubEvidenceUsable(runDir, featureId) {
 // evidence inventory at the promotion boundary.
 async function assertEquivalenceResolved(runDir, featureId) {
   const spine = await loadCoverageSpine(runDir, featureId)
-  if (!Array.isArray(spine?.dimensions) || spine.dimensions.length === 0) return
+  if (!Array.isArray(spine?.dimensions) || spine.dimensions.length === 0) {
+    return { substitutions: {}, escalations: {} }
+  }
   const resolves = await buildFrozenEvidenceResolver(join(runDir, 'context'), featureId)
   const { failures } = evaluateSpineFixtureGate(spine, resolves)
   if (failures.length > 0) {
     throw new Error(`phase-7 refuses promotion: value-equivalence/feasibility gate failed against the run's frozen evidence inventory — ${failures.slice(0, 5).join('; ')}`)
   }
+  return resolveObservableSubstitutions(spine, resolves)
 }
 
 // Reasons emitObjectsManifest returns when the PLAN ITSELF (not a classifier
@@ -124,7 +128,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
   if (parsed.riskVectors === null) return null
 
   await assertGithubEvidenceUsable(runDir, featureId)
-  await assertEquivalenceResolved(runDir, featureId)
+  const observablePlan = await assertEquivalenceResolved(runDir, featureId)
 
   const { manifest: rawManifest, fixturesRequired } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
   const manifest = normalizeObjectsManifest(rawManifest)
@@ -140,6 +144,8 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
     fixtures: manifest?.strategy_objects ?? [],
     fixturesRequired,
     manualGates: manualGates ?? {},
+    observableSubstitutions: observablePlan.substitutions,
+    observableEscalations: observablePlan.escalations,
     previous,
   })
   const { ok, failures } = validateExecutionContract(contract)

@@ -77,6 +77,7 @@ async function main() {
     printSection('value equivalence', valueEquivalenceLines(result, featureKeys))
     printSection('proportionality violations', proportionalityLines(result, cases.thresholds))
     printSection('contamination findings', result.corpus.contaminationFindings.map((f) => `  ${f.kind}: ${f.key} in ${f.path}`))
+    printSection('replay provenance mismatches', result.corpus.replayProvenanceFailures.map((f) => `  ${f.feature_key} ${f.trial} ${f.field}: expected ${JSON.stringify(f.expected)}, actual ${JSON.stringify(f.actual)}`))
     printSection('contradictions', featureKeys.flatMap((key) => result[key.replace(/-/g, '_')].contradictions.map((c) => `  ${key}: ${c.id} (${c.defect_key})`)))
     printSection('amplification', featureKeys.map((key) => {
       const feature = result[key.replace(/-/g, '_')]
@@ -90,7 +91,7 @@ async function main() {
     }, null, 2)}\n`, 'utf8')
     await writeFile(join(REPORTS_DIR, 'report.md'), renderReportMarkdown({ gates, result, featureKeys, passed }), 'utf8')
 
-    console.log(passed ? 'ALL GATES PASSED' : 'GATE FAILURE -- red-on-purpose until the planner improvements land; see table above')
+    console.log(passed ? 'ALL GATES PASSED' : 'GATE FAILURE -- inspect the named evidence above; sealed holdout results require independent adjudication')
     console.log(`reports written to ${REPORTS_DIR}`)
     process.exitCode = passed ? 0 : 1
   } finally {

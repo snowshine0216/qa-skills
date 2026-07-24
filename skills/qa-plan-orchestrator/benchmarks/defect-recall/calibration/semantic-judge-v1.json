@@ -1,0 +1,86 @@
+[
+  {
+    "case_id": "cal-01",
+    "reference_concept": "the checkbox remains unchecked after reopening the editor",
+    "candidate_text": "reopen the editor and verify the control stays cleared",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-02",
+    "reference_concept": "the checkbox remains unchecked after reopening the editor",
+    "candidate_text": "the dialog closes without an error",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  },
+  {
+    "case_id": "cal-03",
+    "reference_concept": "a zero timestamp is accepted rather than treated as missing",
+    "candidate_text": "submit midnight at epoch zero and verify validation accepts the value",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-04",
+    "reference_concept": "a zero timestamp is accepted rather than treated as missing",
+    "candidate_text": "verify the timezone menu contains UTC",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  },
+  {
+    "case_id": "cal-05",
+    "reference_concept": "moving a group across pages preserves selector bindings",
+    "candidate_text": "move the grouped controls to another page and confirm their target links remain intact",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-06",
+    "reference_concept": "moving a group across pages preserves selector bindings",
+    "candidate_text": "copy one ungrouped visualization inside the current page",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  },
+  {
+    "case_id": "cal-07",
+    "reference_concept": "sorting one axis does not leak state into the other axis",
+    "candidate_text": "change row sorting and verify the column sort configuration is unchanged",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-08",
+    "reference_concept": "sorting one axis does not leak state into the other axis",
+    "candidate_text": "verify descending order within a single column",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  },
+  {
+    "case_id": "cal-09",
+    "reference_concept": "a scheduled banner is hidden before its start time",
+    "candidate_text": "set the clock before the start boundary and confirm the message is absent",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-10",
+    "reference_concept": "a scheduled banner is hidden before its start time",
+    "candidate_text": "verify the banner text can be edited by an administrator",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  },
+  {
+    "case_id": "cal-11",
+    "reference_concept": "column visibility preferences survive a fresh session",
+    "candidate_text": "hide the owner column, sign out and back in, and verify it remains hidden",
+    "judge_verdict": "match",
+    "adjudicated_verdict": "match"
+  },
+  {
+    "case_id": "cal-12",
+    "reference_concept": "column visibility preferences survive a fresh session",
+    "candidate_text": "sort the owner column alphabetically in the same session",
+    "judge_verdict": "no_match",
+    "adjudicated_verdict": "no_match"
+  }
+]
