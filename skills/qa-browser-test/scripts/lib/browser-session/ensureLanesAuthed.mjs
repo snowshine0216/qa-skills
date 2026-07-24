@@ -36,16 +36,31 @@ function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
 }
 
+// Pure: the code-only failure shape every spawn failure collapses to. Carries the error CODE
+// and never the argv, so a password argument can never leak through it.
+function spawnFailure(bin, err) {
+  return { code: 1, stdout: '', stderr: `${bin} spawn failed: ${err?.code || err?.name || 'unknown'}` }
+}
+
 // I/O: default runCli — spawns the real playwright-cli. Overridable via
 // QA_BROWSER_PLAYWRIGHT_CLI_BIN (a fake-executable path) for subprocess smoke tests that
 // cannot inject a JS stub across a process boundary. Never echoes argv into stderr/stdout
 // on spawn failure — only the error CODE — so a password argument can never leak here.
+//
+// spawnSync RETURNS `.error` for ENOENT but THROWS ERR_INVALID_ARG_VALUE for an argument
+// containing a NUL byte, and that message QUOTES the offending argument — i.e. the password.
+// Uncaught, it propagated all the way to runDispatchBatchCli's `console.error(err.message)`.
+// Reachable from a `.env` carrying a raw NUL byte, so the throw is folded into the same
+// code-only shape rather than left to escape.
 function defaultRunCli(args) {
   const bin = process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN || 'playwright-cli'
-  const result = spawnSync(bin, args, { encoding: 'utf8' })
-  if (result.error) {
-    return Promise.resolve({ code: 1, stdout: '', stderr: `${bin} spawn failed: ${result.error.code || 'unknown'}` })
+  let result
+  try {
+    result = spawnSync(bin, args, { encoding: 'utf8' })
+  } catch (err) {
+    return Promise.resolve(spawnFailure(bin, err))
   }
+  if (result.error) return Promise.resolve(spawnFailure(bin, result.error))
   return Promise.resolve({ code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' })
 }
 

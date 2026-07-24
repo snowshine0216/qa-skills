@@ -136,10 +136,13 @@ async function commitOneRequest({ runDir, laneMode, events, request }) {
   try {
     await commitUnit({
       runDir, kind: 'scenario', unitId, attempt: generation, generation,
-      // resolveLaneAccounts only reports mode:'serial' at laneCount===1 — 'serial-fallback'
-      // (laneCount>1, incomplete lane creds) still uses the attempt-path layout and can
-      // still dispatch concurrently, so it counts as parallel here too.
-      parallel: laneMode !== 'serial',
+      // CRITICAL 1 follow-through: only `parallel` uses the attempt-path layout. A
+      // 'serial-fallback' batch is now narrowed by prep-batch to ONE laneless request on the
+      // shared default account with serial-shaped paths (it used to keep the attempt layout
+      // AND fan out across lanes — the same-account concurrency this whole chain forbids), so
+      // it must be committed as serial or commitUnit would look for a result that will never
+      // be at attempts/<gen>/result.json.
+      parallel: laneMode === 'parallel',
     })
     return { unit_id: unitId, outcome: 'committed' }
   } catch (err) {

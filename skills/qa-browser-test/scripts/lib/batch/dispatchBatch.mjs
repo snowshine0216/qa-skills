@@ -53,6 +53,27 @@
 // actually about to dispatch on this round, never the full configured laneCount — a partial
 // replay must not re-spend a real login attempt against every lane's account when only a
 // subset is still pending.
+//
+// POST-REVIEW FIXES (three more invariants that were violated here).
+//
+//   CRITICAL 1 — a non-parallel batch may hold at most ONE request. `serial` and
+//   `serial-fallback` both dispatch on the single shared QA_LIBRARY_DEFAULT_USER account, so
+//   a wider record would run N concurrent logins against one account. prep-batch narrows the
+//   selection; assertNoNonParallelFanout below refuses anything wider that still reaches
+//   here, and warnOnLaneFallback makes the fallback audible from this verb (it never was —
+//   formatLaneFallbackWarning's only caller lived inside the function this verb skips for a
+//   non-parallel batch).
+//
+//   IMPORTANT 3 — a crash BETWEEN bookings. Manifest-first only protects a crash before the
+//   FIRST booking; a crash between bookings leaves a unit booked, and the retry rewrites the
+//   manifest with the narrower still-pending set, erasing that unit's only launch request.
+//   Each booking is therefore recorded in the sibling ledger (bookingLedger.mjs) BEFORE it is
+//   booked, and `booked_not_launched` reports any booked attempt the current manifest no
+//   longer carries — the distinction `already_dispatched` alone cannot make.
+//
+//   IMPORTANT 4 — one merged env. The lane COUNT is read from mergeConfig(process.env,
+//   loadDotenv()), the same source the lane credentials come from; it used to read
+//   process.env, which run.sh's batch verbs never populate from `.env`.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
@@ -66,6 +87,7 @@ import { partitionExecutableScenarios } from '../scenario-execution/executableSc
 import { loadExecBriefing, buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
+import { resolveLaneAccounts, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
 import { ensureLanesAuthed } from '../browser-session/ensureLanesAuthed.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
@@ -76,6 +98,9 @@ import {
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildEligibilityInputs, buildExecutionRequests, readProgressTextOrNull } from '../pipeline/runStage.mjs'
 import { validatePreparedBatch } from './preparedBatch.mjs'
+import {
+  recordBooking, readBookingLedger, bookedNotLaunched, manifestUnitIds, manifestRequestFor,
+} from './bookingLedger.mjs'
 
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
@@ -104,6 +129,48 @@ function staleError(reason) {
 function isAlreadyDispatched(events, request) {
   return events.some((e) => e.kind === 'scenario_start' && e.stage === 'execution' &&
     e.attempt === request.generation && e.scenario_id === request.unit_id)
+}
+
+function isCommitted(events, unitId) {
+  return events.some((e) => e.kind === 'scenario_end' && e.stage === 'execution' && e.scenario_id === unitId)
+}
+
+/**
+ * Pure: CRITICAL 1 — a non-parallel batch may hold AT MOST ONE request.
+ *
+ * `serial` and `serial-fallback` both dispatch on the single shared QA_LIBRARY_DEFAULT_USER
+ * account; a wider record would fan N concurrent subagents onto that one account, which
+ * SKILL.md prohibits outright (observed as contamination in BCIN-8324). prep-batch now
+ * narrows the selection itself, so reaching here means a hand-edited record or one prepared
+ * by a pre-fix build — either way it is never safe to book. Checked against the WHOLE record,
+ * not just the pending subset: a record that fans out is defective regardless of how much of
+ * it happens to be still pending.
+ */
+function assertNoNonParallelFanout(record) {
+  if (record.lane_mode === 'parallel' || record.requests.length <= 1) return
+  const err = new Error(
+    `SERIAL_FALLBACK_FANOUT: lane_mode "${record.lane_mode}" dispatches on ONE shared account, ` +
+    `but this prepared batch holds ${record.requests.length} requests ` +
+    `(${record.requests.map((r) => r.unit_id).join(', ')}). Booking them would run that many ` +
+    `concurrent logins against a single account. Re-run prep-batch, or give every lane its own ` +
+    `QA_LANE_<k>_USER/QA_LANE_<k>_PASS to dispatch in real parallel.`
+  )
+  err.code = 'SERIAL_FALLBACK_FANOUT'
+  err.lane_mode = record.lane_mode
+  throw err
+}
+
+/**
+ * Announce a lane-account fallback from THIS verb (CRITICAL 1). The guard below skips lane
+ * auth for a non-parallel batch on the grounds that "resolveLaneAccounts already forced that
+ * fallback loud at prep time" — it did not: formatLaneFallbackWarning's only caller was
+ * inside ensureLanesAuthed, the very function being skipped, so nothing was ever printed.
+ * dispatch-batch is also a standalone verb an operator can run without prep-batch in the same
+ * shell, so it must say this for itself.
+ */
+function warnOnLaneFallback(envConfig, laneCount) {
+  const decision = resolveLaneAccounts(envConfig, laneCount)
+  if (decision.mode === 'serial-fallback') console.warn(formatLaneFallbackWarning(decision.reason))
 }
 
 // I/O: read + structurally validate the prepared batch. Throws NO_PREPARED_BATCH if the
@@ -173,6 +240,40 @@ async function revalidatePrompts({
   return entries
 }
 
+/**
+ * I/O (existsSync only): CRITICAL 2 follow-through — refuse to book a fresh attempt for a
+ * unit that already has a FINISHED but never-committed attempt at a lower generation.
+ *
+ * prep-batch's BATCH_IN_FLIGHT guard reads the prepared batch on disk, so it cannot see an
+ * in-flight attempt whose record was deleted (or that predates the guard); the systemic root
+ * cause — evaluateUnitEligibility has no in-flight/uncommitted-dispatch guard, legacy path
+ * included — is upstream of this module. So this is the last line: an uncommitted
+ * attempts/<g>/result.json below the recorded generation means a real, finished result is
+ * sitting on disk unharvested, and booking over it spends a second irreversible attempt (and
+ * a second real login) while guaranteeing commit-batch will later discard that result as
+ * `stale_generation`.
+ *
+ * Scoped to units with NO scenario_end at all: a commit is once-ever, so a legitimate
+ * retry-after-commit (whose promoted attempt file may still be on disk) is never caught here.
+ * Serial mode needs no equivalent check — a serial result lands at the CANONICAL path, which
+ * reconcileFromDisk folds into task.json, making the unit terminal and thus never selected.
+ */
+function assertNoUncommittedPriorAttempt(runDir, events, pending) {
+  const priorGenerations = (generation) => Array.from({ length: generation - 1 }, (_, i) => i + 1)
+  const offenders = pending.filter((r) => !isCommitted(events, r.unit_id) && priorGenerations(r.generation)
+    .some((g) => existsSync(attemptResultPath(runDir, 'scenario', r.unit_id, g))))
+  if (offenders.length === 0) return
+  const err = new Error(
+    `UNCOMMITTED_PRIOR_ATTEMPT: ${offenders.map((r) => r.unit_id).join(', ')} already have a finished ` +
+    `but uncommitted result at an earlier generation. Booking again would spend a second irreversible ` +
+    `attempt (and a second real login) and leave the existing result to be discarded as stale_generation. ` +
+    `Run commit-batch to harvest it, then re-run prep-batch.`
+  )
+  err.code = 'UNCOMMITTED_PRIOR_ATTEMPT'
+  err.units = offenders.map((r) => r.unit_id)
+  throw err
+}
+
 function assertPendingEligible(pending, entries, evaluate) {
   pending.forEach((r, i) => {
     const result = evaluate(entries[i].scenario)
@@ -240,20 +341,20 @@ function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
   }
 }
 
-// I/O: parallel-mode lane auth only — serial/serial-fallback dispatch on whatever single
-// (possibly lane-tagged) session prep already assigned, with no per-lane credential check
-// here (ADR: `resolveLaneAccounts` already forced that fallback loud at prep time).
+// I/O: parallel-mode lane auth only. A non-parallel batch is now provably a SINGLE request
+// on the shared default account (assertNoNonParallelFanout above rejects anything wider, and
+// warnOnLaneFallback has already announced the fallback), so there is no per-lane credential
+// set to check here.
 //
 // Lane-auth scope fix: only the lanes THIS ROUND is actually about to dispatch on
 // (`pendingLaneSessions`) are authenticated — never the full configured laneCount. A
 // partial replay (most units already booked in an earlier round) must not burn a fresh
 // real login attempt against every configured lane's account when only a subset is still
 // pending; each login attempt spends against the ~5-failed-login MSTR lockout budget.
-async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions }) {
+async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig }) {
   if (record.lane_mode !== 'parallel') return
-  const envInfo = mergeConfig(process.env, loadDotenv())
   const onlyLanes = laneNumbersForSessions(runDir, laneCount, pendingLaneSessions)
-  const result = await ensureAuth({ runDir, envInfo, lanes: laneCount, onlyLanes })
+  const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes })
   const failed = (result.lanes || []).filter((l) => l.status !== 'authed')
   if (failed.length === 0) return
   const detail = failed.map((l) => `lane ${l.lane}${l.session ? ` (${l.session})` : ''}: ${l.error ?? l.status}`).join('; ')
@@ -279,6 +380,55 @@ function buildLaunchManifest(runDir, entries, { parallel, laneSessions }) {
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
 }
 
+// I/O: which of this batch's units currently have a launch request on disk. The parallel
+// batch manifest lives at one fixed path and is REWRITTEN (narrower) by every replay, which
+// is exactly how a booked-but-unspawned unit loses its prompt; the serial shape is one file
+// per unit and is never narrowed. Used only to classify `booked_not_launched` — never to
+// decide what to book.
+async function readLaunchedUnitIds(runDir, requests, parallel) {
+  if (parallel) {
+    return new Set(manifestUnitIds(await readJson(join(runDir, 'spawn_manifest_exec_batch.json'), null)))
+  }
+  const perUnit = await Promise.all(requests.map(
+    (r) => readJson(join(runDir, `spawn_manifest_exec_${r.unit_id}.json`), null),
+  ))
+  return new Set(perUnit.flatMap(manifestUnitIds))
+}
+
+/**
+ * IMPORTANT 3: book every pending request, recording each booking in the sibling ledger
+ * FIRST so a crash inside markUnitDispatched can never leave a spent attempt with no
+ * launchable artifact on disk (see bookingLedger.mjs for why the order is not reversed).
+ */
+async function bookPendingRequests({ runDir, pending, manifest, manifestPath, batchHash, markDispatched }) {
+  for (const r of pending) {
+    await recordBooking(runDir, {
+      unit_id: r.unit_id,
+      generation: r.generation,
+      lane: r.lane ?? null,
+      batch_hash: batchHash,
+      manifest_path: manifestPath,
+      launch_request: manifestRequestFor(manifest, r.unit_id),
+    })
+    await markDispatched({
+      runDir, kind: 'scenario', unitId: r.unit_id,
+      subagent: 'qa-scenario-executor', manifestPath, attempt: r.generation,
+    })
+  }
+}
+
+/**
+ * I/O: booked attempts with no launch request in the manifest currently on disk and no
+ * commit — "booked, never launched", which `already_dispatched` alone cannot distinguish
+ * from "spawned and running". Committed units are excluded: their ledger entries are simply
+ * finished history.
+ */
+async function resolveBookedNotLaunched({ runDir, events, launchedUnitIds }) {
+  const entries = await readBookingLedger(runDir)
+  const committedUnitIds = new Set(entries.map((e) => e.unit_id).filter((id) => isCommitted(events, id)))
+  return bookedNotLaunched(entries, { launchedUnitIds, committedUnitIds })
+}
+
 /**
  * I/O: revalidate `<runDir>/batches/prepared_batch.json` end-to-end and, only if every
  * request passes every check, book scenario_start+spawn (markUnitDispatched, attempt =
@@ -296,6 +446,17 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
     throw new Error('dispatchBatch: runDir must be a non-empty string')
   }
   const { record } = await loadPreparedBatchOrThrow(runDir)
+
+  // ONE merged env (env + .env, env wins) for the lane count, the lane-account decision, and
+  // lane auth — IMPORTANT 4: the lane COUNT used to come from process.env while the
+  // credentials came from the merged config, and run.sh's batch verbs exit before sourcing
+  // the parsed env exports, so `.env` never reached process.env here at all.
+  const envConfig = mergeConfig(process.env, loadDotenv())
+  const laneCount = resolveLaneCount(envConfig)
+  // CRITICAL 1: say it out loud, then refuse to fan a shared account across lanes. Both run
+  // BEFORE any staleness check so an operator sees the real cause, not a derived symptom.
+  warnOnLaneFallback(envConfig, laneCount)
+  assertNoNonParallelFanout(record)
 
   await reconcileFromDisk(runDir)
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
@@ -327,16 +488,24 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   const pending = record.requests.filter((r) => !isAlreadyDispatched(events, r))
   const alreadyDispatched = record.requests.filter((r) => isAlreadyDispatched(events, r))
 
+  // The path shape is FROZEN with the batch: `parallel` is read back off the record's own
+  // lane_mode rather than recomputed from the live lane count, so prep and dispatch can never
+  // disagree about whether a request lands at attempts/<gen>/result.json or the canonical
+  // path. A lane-count change since prep still surfaces — as PREPARED_BATCH_STALE from the
+  // stored-lane consistency check below, which is the honest diagnosis.
+  const parallel = record.lane_mode === 'parallel'
+
   if (pending.length === 0) {
     return {
       batch_hash: record.batch_hash, manifest_path: null,
       dispatched: [], already_dispatched: alreadyDispatched.map((r) => r.unit_id),
+      booked_not_launched: await resolveBookedNotLaunched({
+        runDir, events, launchedUnitIds: await readLaunchedUnitIds(runDir, record.requests, parallel),
+      }),
     }
   }
 
   const { generationFor, evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
-  const laneCount = resolveLaneCount(process.env)
-  const parallel = laneCount > 1
 
   // (3) BEFORE (2): path attempt-correctness + existence must be checked before any
   // rebuild, since the rebuild itself would silently recreate a missing scratch dir.
@@ -357,6 +526,9 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // (4): eligibility — the check that catches an already-committed/regressed unit even
   // when its rebuilt prompt happened to hash-match.
   assertPendingEligible(pending, entries, evaluate)
+  // (4b) CRITICAL 2 follow-through: an otherwise-eligible unit whose earlier attempt finished
+  // but was never harvested must not have a second attempt booked on top of it.
+  assertNoUncommittedPriorAttempt(runDir, events, pending)
 
   // CRITICAL-1 fix: freeze each entry's lane session to the STORED, prep-time-frozen
   // `r.lane` verbatim — never recomputed from `pending.length`. A partial replay (some
@@ -366,7 +538,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
 
   // (5): lane auth, parallel mode only — scoped to the lanes actually pending this round.
-  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions })
+  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig })
 
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
   const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
@@ -386,19 +558,23 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // ordering is the bug this fixes, not the intended contract. Booking is the irreversible
   // step; the manifest is the reversible one. Reversible-first is the correct crash-safety
   // ordering, so this writes the manifest BEFORE booking.
+  //
+  // IMPORTANT 3: that ordering only covers a crash BEFORE the first booking. A crash BETWEEN
+  // bookings is covered by the per-booking ledger inside bookPendingRequests, because this
+  // manifest write is exactly what narrows away an earlier round's still-booked unit.
   await writeJson(manifestPath, manifest)
-  for (const r of pending) {
-    await markDispatched({
-      runDir, kind: 'scenario', unitId: r.unit_id,
-      subagent: 'qa-scenario-executor', manifestPath, attempt: r.generation,
-    })
-  }
+  await bookPendingRequests({
+    runDir, pending, manifest, manifestPath, batchHash: record.batch_hash, markDispatched,
+  })
 
   return {
     batch_hash: record.batch_hash,
     manifest_path: manifestPath,
     dispatched: pending.map((r) => r.unit_id),
     already_dispatched: alreadyDispatched.map((r) => r.unit_id),
+    booked_not_launched: await resolveBookedNotLaunched({
+      runDir, events, launchedUnitIds: new Set(manifestUnitIds(manifest)),
+    }),
   }
 }
 

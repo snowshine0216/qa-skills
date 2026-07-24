@@ -61,13 +61,19 @@ Batch orchestration:
   prep-batch <runDir>              Deterministically prepare the next dispatch batch's
                                    prompts/scratch dirs/lane plan and write
                                    <runDir>/batches/prepared_batch.json (no options; never
-                                   spends an attempt or appends an event — safe to re-run).
+                                   spends an attempt or appends an event). Safe to re-run
+                                   while nothing is in flight; refuses with BATCH_IN_FLIGHT
+                                   when the record on disk still has dispatched-but-
+                                   uncommitted requests (run commit-batch first, or set
+                                   QA_BROWSER_PREP_BATCH_FORCE=1 to re-prep over abandoned
+                                   attempts).
   dispatch-batch <runDir>          Revalidate a prepared batch (manifest hash, prompt
                                    hashes, paths, eligibility, lane auth) and, only if
                                    everything passes, book scenario_start/spawn events and
                                    write the launch manifest (no options; idempotent — a
                                    repeated call on an already-dispatched batch books zero
-                                   new events).
+                                   new events). Refuses SERIAL_FALLBACK_FANOUT for a
+                                   non-parallel batch holding more than one request.
   commit-batch <runDir>            Best-effort commit every request in a DISPATCHED
                                    prepared batch, independently (no options; retry-safe —
                                    a unit's failure never stops or rolls back any other,
@@ -210,8 +216,15 @@ fi
 # Deterministically prepare the next dispatch batch's prompts/scratch dirs/lane plan and
 # write <runDir>/batches/prepared_batch.json (Task 6, checklist 3, A5/A8). Standalone verb
 # (mirrors migrate-run-artifacts/ensure-lanes-authed above) — never spends an attempt or
-# appends an event, so it is always safe to re-run; an unchanged run state re-prepares a
-# byte-identical record.
+# appends an event, and an unchanged run state re-prepares a byte-identical record.
+#
+# NOTE (review CRITICAL 2): "safe to re-run" holds only while nothing is in flight. A re-prep
+# over a dispatched-but-uncommitted batch would retarget generation N+1 and strand the spent
+# attempts, so the node CLI refuses it with BATCH_IN_FLIGHT unless
+# QA_BROWSER_PREP_BATCH_FORCE=1 is set. This branch (like dispatch-batch/commit-batch) exits
+# before the parsed env exports are sourced further down, so both that override and the lane
+# count are read from lib/env.mjs's merged env (process env + .env) inside the node CLI —
+# never from the exports this branch never reaches.
 if [[ "${1:-}" == "prep-batch" ]]; then
   PREP_BATCH_RUN_DIR="${2:-}"
   if [[ -z "${PREP_BATCH_RUN_DIR}" ]]; then

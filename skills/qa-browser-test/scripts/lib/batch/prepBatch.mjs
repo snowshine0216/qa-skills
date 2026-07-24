@@ -40,8 +40,9 @@ import { partitionExecutableScenarios } from '../scenario-execution/executableSc
 import { buildExecutionPlan, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
-import { resolveLaneAccounts } from '../browser-session/laneAuth.mjs'
+import { resolveLaneAccounts, effectiveLaneCount, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
+import { assertNoInFlightBatch } from './inFlightGuard.mjs'
 import { unitResultPath, attemptResultPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildEligibilityInputs, buildExecutionRequests, readProgressTextOrNull } from '../pipeline/runStage.mjs'
@@ -71,6 +72,30 @@ function requestOutputPath(runDir, unitId, generation, parallel) {
 }
 
 /**
+ * Pure-ish (console.warn only): decide how wide this batch may actually fan out.
+ *
+ * IMPORTANT 4 (post-checklist-3 review): the lane COUNT is resolved from the SAME merged env
+ * (`env` + `.env`, env wins) the lane CREDENTIALS come from. It used to read `process.env`
+ * directly while credentials came from mergeConfig(process.env, loadDotenv()) — and run.sh's
+ * prep-batch/dispatch-batch/commit-batch branches `exit` before it sources the parsed env
+ * exports, so `.env` never reached process.env for these verbs. An operator whose `.env` said
+ * `QA_BROWSER_PARALLEL=false` got a 5-lane batch whose accounts then resolved to
+ * serial-fallback: CRITICAL 1 as the DEFAULT outcome.
+ *
+ * CRITICAL 1: a `serial-fallback` decision means every lane would resolve to the ONE shared
+ * default account, so the fan-out narrows to a single lane here — and the fallback is
+ * announced. `formatLaneFallbackWarning` previously had exactly one caller (inside
+ * ensureLanesAuthed, which dispatch skips for a non-parallel batch), so neither verb printed
+ * anything at all.
+ */
+function resolveLanePlan(envConfig) {
+  const laneCount = resolveLaneCount(envConfig)
+  const decision = resolveLaneAccounts(envConfig, laneCount)
+  if (decision.mode === 'serial-fallback') console.warn(formatLaneFallbackWarning(decision.reason))
+  return { mode: decision.mode, lanes: effectiveLaneCount(decision, laneCount) }
+}
+
+/**
  * I/O: prepare (and persist) the next dispatch batch for `runDir` — deterministic and
  * idempotent. Never appends an event, never spends an attempt: `generationFor` (from
  * buildEligibilityInputs) reflects prior REAL dispatches only (events.jsonl scenario_start),
@@ -83,10 +108,19 @@ export async function prepBatch({ runDir }) {
     throw new Error('prepBatch: runDir must be a non-empty string')
   }
 
+  // ONE merged env for every decision below — lane count, lane credentials, and the
+  // re-prep override all read from it (see resolveLanePlan for why that matters).
+  const envConfig = mergeConfig(process.env, loadDotenv())
+
   // Disk is the source of truth (per-unit rework invariant 2) — same reconcile-on-entry
   // every other stage already runs before reading task.json. A clean run (nothing new to
   // fold in since the last commit) is a true no-op here.
   await reconcileFromDisk(runDir)
+
+  // CRITICAL 2: refuse to overwrite a prepared batch that is still in flight. Runs directly
+  // after the reconcile (so a just-committed unit is already seen as committed) and before
+  // ANY of prep's own writes, so a refused re-prep leaves the run byte-identical.
+  await assertNoInFlightBatch({ runDir, envConfig })
 
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task, run } = state
@@ -115,13 +149,15 @@ export async function prepBatch({ runDir }) {
   const { testable } = buildExecutionPlan(scenarios)
   const { generationFor, evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
 
-  const laneCount = resolveLaneCount(process.env)
+  // The lane plan gates SELECTION, not just the record's label: a non-parallel plan takes
+  // exactly one unit, on no lane, with serial-shaped paths.
+  const lanePlan = resolveLanePlan(envConfig)
   const { selected, blocked } = selectEligibleUnits({
-    candidates: testable, evaluate, limit: laneCount > 1 ? laneCount : 1,
+    candidates: testable, evaluate, limit: lanePlan.lanes,
   })
 
-  const parallel = laneCount > 1 && selected.length > 0
-  const laneSessions = parallel ? laneSessionNames(runDir, Math.min(laneCount, selected.length)) : []
+  const parallel = lanePlan.lanes > 1 && selected.length > 0
+  const laneSessions = parallel ? laneSessionNames(runDir, Math.min(lanePlan.lanes, selected.length)) : []
   const briefingText = loadExecBriefing()
 
   const { entries } = selected.length > 0
@@ -139,10 +175,9 @@ export async function prepBatch({ runDir }) {
     scratch_dir: entry.scratchDir,
   }))
 
-  const laneDecision = resolveLaneAccounts(mergeConfig(process.env, loadDotenv()), laneCount)
   const record = buildPreparedBatch({
     manifestContentHash: coverageManifest?.content_hash ?? null,
-    laneMode: laneDecision.mode,
+    laneMode: lanePlan.mode,
     requests,
   })
   validatePreparedBatch(record)

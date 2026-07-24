@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/browser-session/ensureLanesAuthed.test.mjs
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensureLanesAuthed } from '../../lib/browser-session/ensureLanesAuthed.mjs'
@@ -358,5 +358,56 @@ describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () =>
     // Sanity: the stub really did receive the real password as a fill argument
     // (otherwise the leak assertions above would be vacuously true).
     expect(seenArgs.some((args) => args.includes(SENTINEL))).toBe(true)
+  })
+})
+
+// MINOR 5 (execution-verified review finding): defaultRunCli's contract is "never echoes
+// argv on spawn failure — only the error CODE — so a password argument can never leak
+// here". spawnSync RETURNS `.error` for ENOENT but THROWS ERR_INVALID_ARG_VALUE for an
+// argument containing a NUL byte, and that throw was uncaught: it propagated to
+// runDispatchBatchCli's `console.error(err.message)`, whose message quotes the offending
+// argument — i.e. the password value. Reachable from a .env carrying a raw NUL byte.
+// Exercises the REAL defaultRunCli (no injected runCli) through
+// QA_BROWSER_PLAYWRIGHT_CLI_BIN, the documented fake-executable seam.
+describe('defaultRunCli — a NUL-bearing password never reaches an error message', () => {
+  let runDir
+  let binDir
+  let savedBin
+
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'ela-nul-run-'))
+    binDir = mkdtempSync(join(tmpdir(), 'ela-nul-bin-'))
+    // A fake playwright-cli that always reports a login page, so fillCredentials actually
+    // runs and the password value reaches argv.
+    const fakeBin = join(binDir, 'fake-playwright-cli')
+    writeFileSync(fakeBin, '#!/bin/sh\necho true\n')
+    chmodSync(fakeBin, 0o755)
+    savedBin = process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN
+    process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN = fakeBin
+  })
+
+  afterEach(() => {
+    if (savedBin === undefined) delete process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN
+    else process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN = savedBin
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(binDir, { recursive: true, force: true })
+  })
+
+  it('returns a code-only failure instead of throwing an argv-quoting ERR_INVALID_ARG_VALUE', async () => {
+    const SENTINEL = 'S3ntinel-NulByte'
+    const env = baseEnv({ QA_LIBRARY_DEFAULT_PASS: `${SENTINEL}\u0000tail` })
+
+    let thrown = null
+    let result = null
+    try {
+      result = await ensureLanesAuthed({ runDir, envInfo: env, lanes: 1 })
+    } catch (err) {
+      thrown = err
+    }
+
+    expect(thrown?.message ?? '').not.toContain(SENTINEL)
+    expect(thrown).toBeNull()
+    expect(JSON.stringify(result)).not.toContain(SENTINEL)
+    expect(readFileSync(join(runDir, 'lane_auth.json'), 'utf8')).not.toContain(SENTINEL)
   })
 })

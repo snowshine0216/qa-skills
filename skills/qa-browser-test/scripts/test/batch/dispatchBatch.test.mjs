@@ -383,7 +383,11 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
 
   it('partial-validity: one bad request among good → NOTHING dispatched (validate-all-then-book)', async () => {
     setupNoProgress(runDir)
-    process.env.QA_BROWSER_LANES = '2' // both scenarios selected into one prepared batch
+    // Both scenarios selected into one prepared batch. Real per-lane accounts are required:
+    // CRITICAL 1 narrows an incomplete lane-account set to a single-request serial fallback.
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
     const { record } = await prepBatch({ runDir })
     expect(record.requests.map((r) => r.unit_id).sort()).toEqual(['scenario-01', 'scenario-02'])
 
@@ -610,6 +614,171 @@ describe('dispatchBatch — lane-auth scope: only the lanes THIS round is pendin
   })
 })
 
+// CRITICAL 1 (execution-verified review finding): assertLanesAuthedIfParallel short-circuits
+// on `record.lane_mode !== 'parallel'`, justifying itself with "resolveLaneAccounts already
+// forced that fallback loud at prep time" — it did not; formatLaneFallbackWarning's only
+// caller was inside the very function being skipped. So a multi-request serial-fallback
+// batch booked N concurrent attempts, each logging in as the ONE shared default account,
+// with zero warnings anywhere. Prep now narrows a fallback to one request; dispatch refuses
+// a wider one outright (defense-in-depth against a hand-edited or pre-fix record) and always
+// prints the fallback warning itself.
+describe('dispatchBatch — CRITICAL 1: a serial-fallback batch can never fan out', () => {
+  let runDir
+  let warnSpy
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-fallback-'))
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    warnSpy.mockRestore()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  const warnings = () => warnSpy.mock.calls.map((args) => args.join(' ')).join('\n')
+
+  it('a multi-request serial-fallback record is refused before any attempt is spent', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
+    await prepBatch({ runDir })
+
+    // Downgrade an otherwise-valid 2-request record to serial-fallback, the exact shape the
+    // pre-fix prep-batch emitted whenever lane accounts were incomplete or duplicated.
+    const path = join(runDir, 'batches', 'prepared_batch.json')
+    const record = JSON.parse(readFileSync(path, 'utf8'))
+    record.lane_mode = 'serial-fallback'
+    record.batch_hash = computeBatchHash(record)
+    writeFileSync(path, JSON.stringify(record))
+
+    const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
+    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'SERIAL_FALLBACK_FANOUT' })
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+    expect(ensureAuth).not.toHaveBeenCalled()
+  })
+
+  it('a single-request serial-fallback batch dispatches, and dispatch itself prints the fallback warning', async () => {
+    setupOne(runDir)
+    process.env.QA_BROWSER_LANES = '2' // no QA_LANE_*_USER/PASS -> serial-fallback
+    const { record } = await prepBatch({ runDir })
+    expect(record.lane_mode).toBe('serial-fallback')
+    warnSpy.mockClear()
+
+    const result = await dispatchBatch({ runDir })
+    expect(result.dispatched).toEqual(['scenario-01'])
+    expect(warnings()).toMatch(/\[LANE-ACCOUNTS\]/)
+  })
+})
+
+// IMPORTANT 3 (execution-verified review finding): the launch manifest is written before the
+// booking loop, which is the right crash-safety ordering for a crash BEFORE the first
+// booking — but a crash BETWEEN bookings leaves unit 1 booked, and the RETRY overwrites the
+// manifest with the narrower still-pending set. Unit 1 then has a spent attempt and no
+// launch request anywhere on disk, reporting only as `already_dispatched` — indistinguishable
+// from "spawned and running", because markUnitDispatched writes scenario_start AND spawn
+// before anything is actually spawned. markUnitDispatched is not crash-free: it mkdirs,
+// reads JSON, and calls countFindings(strategy_test_run_dir), whose findingsTracker rethrows
+// every non-ENOENT error (ESTALE/EIO on a wedged NFS dir is a documented failure mode here).
+describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans a booked attempt', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-orphan-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('the booked-but-unlaunched unit keeps its launch request on disk and is reported distinctly', async () => {
+    setupThree(runDir)
+    process.env.QA_BROWSER_LANES = '3'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
+    process.env.QA_LANE_3_USER = 'carol'; process.env.QA_LANE_3_PASS = 'carol-password-sentinel'
+    await prepBatch({ runDir })
+
+    const [w1, w2, w3] = laneSessionNames(runDir, 3)
+    const ensureAuth = vi.fn(async () => authedLanes([[1, w1, 'alice', 'authed'], [2, w2, 'bob', 'authed'], [3, w3, 'carol', 'authed']]))
+
+    // Crash on the SECOND booking — scenario-01 is booked, scenario-02/03 are not.
+    let bookings = 0
+    const flaky = vi.fn(async (args) => {
+      bookings += 1
+      if (bookings === 2) {
+        const err = new Error('ESTALE: stale NFS file handle')
+        err.code = 'ESTALE'
+        throw err
+      }
+      return markUnitDispatched(args)
+    })
+    await expect(dispatchBatch({ runDir, ensureAuth, markDispatched: flaky })).rejects.toMatchObject({ code: 'ESTALE' })
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+
+    // The retry narrows `pending` to scenario-02/03 and rewrites the manifest with only
+    // those two — scenario-01's prompt would be gone from every artifact on disk.
+    const replay = await dispatchBatch({ runDir, ensureAuth })
+    expect(replay.dispatched.slice().sort()).toEqual(['scenario-02', 'scenario-03'])
+    expect(replay.already_dispatched).toEqual(['scenario-01'])
+    expect(replay.booked_not_launched).toEqual(['scenario-01'])
+
+    const ledger = JSON.parse(readFileSync(join(runDir, 'batches', 'booked_attempts.json'), 'utf8'))
+    const orphan = ledger.entries.find((e) => e.unit_id === 'scenario-01')
+    expect(orphan.generation).toBe(1)
+    expect(orphan.lane).toBe(w1)
+    expect(orphan.launch_request.openclaw.args.task.length).toBeGreaterThan(0)
+    expect(orphan.launch_request.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w1)
+  })
+
+  it('a clean full dispatch reports nothing booked-but-unlaunched', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
+    await prepBatch({ runDir })
+
+    const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
+    const result = await dispatchBatch({ runDir, ensureAuth })
+    expect(result.booked_not_launched).toEqual([])
+  })
+})
+
+// CRITICAL 2 follow-through: prep-batch's BATCH_IN_FLIGHT guard reads the prepared batch on
+// disk, so it cannot see an in-flight attempt whose record has been deleted (or that predates
+// the guard). The systemic root cause the reviewer named — evaluateUnitEligibility has no
+// in-flight/uncommitted-dispatch guard, legacy path included — still stands upstream, so
+// dispatch adds its own last-line check: a unit with a finished-but-never-committed attempt at
+// a LOWER generation must not have a fresh, irreversible attempt booked on top of it. Scoped to
+// units with NO scenario_end at all, so a legitimate retry-after-commit is untouched.
+describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncommitted finished attempt', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-uncommitted-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('refuses UNCOMMITTED_PRIOR_ATTEMPT and books zero new events', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
+    const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
+
+    const { record } = await prepBatch({ runDir })
+    await dispatchBatch({ runDir, ensureAuth })
+
+    // Both units finish, and nothing is committed.
+    for (const r of record.requests) {
+      writeFileSync(r.output_path, JSON.stringify({
+        scenario_id: r.unit_id, status: 'pass', steps_total: 2, steps_pass: 2,
+      }))
+    }
+    const eventsAfterFirstRound = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+
+    // Bypass prep-batch's own BATCH_IN_FLIGHT guard the only way an operator can: the record
+    // it consults is gone.
+    rmSync(join(runDir, 'batches', 'prepared_batch.json'), { force: true })
+    const { record: reprepped } = await prepBatch({ runDir })
+    expect(reprepped.requests.every((r) => r.generation === 2)).toBe(true)
+
+    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'UNCOMMITTED_PRIOR_ATTEMPT' })
+    expect(readFileSync(join(runDir, 'events.jsonl'), 'utf8')).toBe(eventsAfterFirstRound)
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 2, spawns: 2 }) // still only round 1
+  })
+})
+
 describe('dispatchBatch — no prepared batch', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-noprep-')) })
@@ -619,6 +788,44 @@ describe('dispatchBatch — no prepared batch', () => {
     setup(runDir)
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'NO_PREPARED_BATCH' })
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+})
+
+// IMPORTANT 4 (execution-verified review finding) — the dispatch half of the same divergence
+// prepBatch.test.mjs pins: `resolveLaneCount(process.env)` vs credentials from
+// mergeConfig(process.env, loadDotenv()), while run.sh's batch verbs exit before sourcing the
+// parsed env exports so `.env` never reaches process.env. Proven with a real `.env` in a
+// non-repo cwd (lib/env.mjs's loadDotenv falls back to process.cwd() when git cannot answer),
+// so no mocking is involved anywhere.
+describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and ensure-lanes-authed', () => {
+  let runDir
+  let envHome
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-dotenv-'))
+    envHome = mkdtempSync(join(tmpdir(), 'qabt-dispatch-dotenv-home-'))
+  })
+  afterEach(() => {
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(envHome, { recursive: true, force: true })
+  })
+
+  it('a .env asking for serial dispatches exactly one unit, with no lane auth and no staleness', () => {
+    setup(runDir)
+    writeFileSync(join(envHome, '.env'), 'QA_BROWSER_PARALLEL=false\nQA_BROWSER_LANES=1\n')
+    const childEnv = { ...process.env, RUN_ID: 'DB-DOTENV' }
+    delete childEnv.QA_BROWSER_LANES
+    delete childEnv.QA_BROWSER_PARALLEL
+    const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: 15000 }
+
+    const prep = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
+    expect(prep.status).toBe(0)
+    expect(JSON.parse(prep.stdout).lane_mode).toBe('serial')
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], opts)
+    expect(r.stderr).not.toMatch(/PREPARED_BATCH_STALE/)
+    expect(r.status).toBe(0)
+    expect(JSON.parse(r.stdout).dispatched).toEqual(['scenario-01'])
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
   })
 })
 

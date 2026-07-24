@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/browser-session/laneAuth.test.mjs
 import { describe, it, expect } from 'vitest'
-import { resolveLaneAccounts, formatLaneFallbackWarning } from '../../lib/browser-session/laneAuth.mjs'
+import { resolveLaneAccounts, formatLaneFallbackWarning, effectiveLaneCount } from '../../lib/browser-session/laneAuth.mjs'
 
 describe('resolveLaneAccounts — invalid laneCount fails loud', () => {
   const invalidValues = [0, -1, 2.5, 7, '3', undefined]
@@ -193,5 +193,27 @@ describe('formatLaneFallbackWarning', () => {
     expect(msg).toContain('alice')
     expect(msg).toContain('1')
     expect(msg).toContain('2')
+  })
+})
+
+// CRITICAL 1 (post-checklist-3 review): the narrowing that stops a `serial-fallback` run —
+// every lane resolving to the ONE shared default account — from still fanning out across N
+// lanes. Callers used to size their fan-out from resolveLaneCount alone.
+describe('effectiveLaneCount', () => {
+  it('keeps the full lane count only for a genuine parallel decision', () => {
+    expect(effectiveLaneCount({ mode: 'parallel', lanes: [] }, 5)).toBe(5)
+  })
+
+  it('collapses serial-fallback to exactly one lane, whatever the configured count', () => {
+    expect(effectiveLaneCount({ mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_MISSING' } }, 5)).toBe(1)
+  })
+
+  it('collapses serial to one lane', () => {
+    expect(effectiveLaneCount({ mode: 'serial' }, 1)).toBe(1)
+  })
+
+  it('treats a missing/malformed decision as non-parallel (fail closed, never fan out)', () => {
+    expect(effectiveLaneCount(null, 5)).toBe(1)
+    expect(effectiveLaneCount({}, 5)).toBe(1)
   })
 })

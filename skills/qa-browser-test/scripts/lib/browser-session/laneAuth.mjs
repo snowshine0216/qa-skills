@@ -132,6 +132,26 @@ export function resolveLaneAccounts(envLike, laneCount) {
 }
 
 /**
+ * Pure: how many lanes may actually be USED given a decision. Only `parallel` — every lane
+ * holding its own distinct, complete account — may fan out; `serial` and `serial-fallback`
+ * both collapse to exactly one.
+ *
+ * CRITICAL 1 (post-checklist-3 review): callers used to size their fan-out from
+ * `resolveLaneCount` alone and treat this module's decision as purely informational, so a
+ * `serial-fallback` run still dispatched N concurrent lanes — every one of them logging in as
+ * the SAME shared QA_LIBRARY_DEFAULT_USER account. That is the exact contamination this
+ * module exists to prevent (SKILL.md: never a silent same-account parallel run), so the
+ * narrowing belongs here, next to the decision, not re-derived per caller.
+ *
+ * @param {{ mode: string }} decision - a resolveLaneAccounts result.
+ * @param {number} laneCount - the resolved lane count the decision was made against.
+ * @returns {number} laneCount for `parallel`, otherwise 1.
+ */
+export function effectiveLaneCount(decision, laneCount) {
+  return decision?.mode === 'parallel' ? laneCount : 1
+}
+
+/**
  * Pure: render a `serial-fallback` reason as a single operator-facing warning line.
  * Callers (Task 5/7) MUST log this — the fallback is a contract requirement to be LOUD,
  * never a silent same-account degrade. Never includes a password value (reasons only ever

@@ -3,7 +3,7 @@
 // `setup`/`setupN` (two independent pending scenarios; no depends_on so a batch can pick
 // both) — that file's helpers are module-local (not exported), so the same shapes are
 // reproduced here rather than re-derived from scratch.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, statSync,
 } from 'node:fs'
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
 import { attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
@@ -156,6 +157,27 @@ async function setupV2WithCheck(runDir, runId = 'PB-V2-CHECK') {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
 }
 
+// A complete, distinct 2-lane account set — the ONLY configuration that legitimately fans a
+// batch out across lanes. CRITICAL 1: an incomplete or duplicated set resolves to
+// `serial-fallback`, which now narrows selection to a single laneless request, so any test
+// that wants more than one request in a batch must set real per-lane accounts. Passwords are
+// obvious sentinels, never real credentials.
+function setParallelLanes(count = 2) {
+  process.env.QA_BROWSER_LANES = String(count)
+  for (let k = 1; k <= count; k += 1) {
+    process.env[`QA_LANE_${k}_USER`] = `lane-${k}-user`
+    process.env[`QA_LANE_${k}_PASS`] = `lane-${k}-password-sentinel`
+  }
+}
+
+function parallelLaneEnv(count = 2) {
+  const pairs = Array.from({ length: count }, (_, i) => [
+    [`QA_LANE_${i + 1}_USER`, `lane-${i + 1}-user`],
+    [`QA_LANE_${i + 1}_PASS`, `lane-${i + 1}-password-sentinel`],
+  ]).flat()
+  return { QA_BROWSER_LANES: String(count), ...Object.fromEntries(pairs) }
+}
+
 // Env isolation: prepBatch reads QA_BROWSER_LANES/QA_BROWSER_PARALLEL/QA_LANE_<k>_USER/PASS
 // straight from process.env (in-process, no subprocess) — save/restore around each test so
 // no test leaks lane config into the next, and so an ambient .env (loaded via lib/env.mjs's
@@ -200,6 +222,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
 
   it('includes one request per eligible unit, ordered by testable-unit order, each with the full request shape', async () => {
     setup(runDir)
+    setParallelLanes(2)
     const { record } = await prepBatch({ runDir })
     expect(record.requests.map((r) => r.unit_id)).toEqual(['scenario-01', 'scenario-02'])
     for (const r of record.requests) {
@@ -226,10 +249,11 @@ describe('prepBatch — prepared_batch.json shape', () => {
     process.env.QA_BROWSER_LANES = '2'
     const { record } = await prepBatch({ runDir })
     expect(record.lane_mode).toBe('serial-fallback')
-    // Per-request lane assignment is unaffected — it is real dispatch scheduling
-    // (buildExecutionRequests/laneScheduler), never gated by the informational lane_mode.
-    expect(record.requests).toHaveLength(2)
-    expect(record.requests.every((r) => typeof r.lane === 'string')).toBe(true)
+    // CRITICAL 1: a fallback is a fallback to ONE serial lane on the shared default
+    // account. Selection is narrowed to a single request, and that request carries no
+    // lane — it must never fan out across lane sessions that all resolve to one account.
+    expect(record.requests).toHaveLength(1)
+    expect(record.requests[0].lane).toBeNull()
   })
 
   it('reports lane_mode "parallel" once every lane has its own distinct account', async () => {
@@ -251,6 +275,7 @@ describe('prepBatch — scratch dirs', () => {
 
   it('creates every selected unit\'s attempt scratch dir on disk', async () => {
     setup(runDir)
+    setParallelLanes(2)
     await prepBatch({ runDir })
     for (const id of ['scenario-01', 'scenario-02']) {
       const dir = attemptScratchDir(runDir, 'scenario', id, 1)
@@ -439,6 +464,204 @@ describe('prepBatch — reconcile parity (Finding 2): runs reconcileProgress bef
   })
 })
 
+// CRITICAL 1 (execution-verified review finding): a `serial-fallback` decision means every
+// lane would resolve to the SAME shared QA_LIBRARY_DEFAULT_USER account. Prep used to size
+// its selection limit and lane fan-out purely from resolveLaneCount, so a 3-lane run with
+// an incomplete/duplicated lane-account set emitted 3 requests on 3 distinct lane sessions
+// while stamping lane_mode:'serial-fallback' — and dispatch then booked 3 concurrent
+// attempts that all logged in as one account (SKILL.md's hard prohibition, observed as
+// contamination in BCIN-8324). Prep must narrow to exactly ONE laneless request, and the
+// fallback must be LOUD (formatLaneFallbackWarning had exactly one caller before this fix,
+// inside the verb dispatch skips for a non-parallel batch — so nothing printed at all).
+describe('prepBatch — CRITICAL 1: a serial-fallback never fans out across lanes', () => {
+  let runDir
+  let warnSpy
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-fallback-'))
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    warnSpy.mockRestore()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  const warnings = () => warnSpy.mock.calls.map((args) => args.join(' ')).join('\n')
+
+  it('duplicated lane accounts (lanes 1 and 2 share one user) → ONE laneless request, warned loudly', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '3'
+    process.env.QA_LANE_1_USER = 'shared-account'
+    process.env.QA_LANE_1_PASS = 'lane-1-password-sentinel'
+    process.env.QA_LANE_2_USER = 'shared-account'
+    process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
+    process.env.QA_LANE_3_USER = 'distinct-account'
+    process.env.QA_LANE_3_PASS = 'lane-3-password-sentinel'
+
+    const { record } = await prepBatch({ runDir })
+
+    expect(record.lane_mode).toBe('serial-fallback')
+    expect(record.requests).toHaveLength(1)
+    expect(record.requests[0].lane).toBeNull()
+    expect(warnings()).toMatch(/\[LANE-ACCOUNTS\]/)
+    expect(warnings()).toMatch(/duplicate accounts/)
+  })
+
+  it('missing lane accounts → ONE laneless request, warned loudly with the missing var names', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '3'
+
+    const { record } = await prepBatch({ runDir })
+
+    expect(record.lane_mode).toBe('serial-fallback')
+    expect(record.requests).toHaveLength(1)
+    expect(record.requests[0].lane).toBeNull()
+    expect(warnings()).toMatch(/\[LANE-ACCOUNTS\].*QA_LANE_1_USER/s)
+  })
+
+  it('a complete, distinct lane-account set still fans out normally and prints no fallback warning', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'user-one'
+    process.env.QA_LANE_1_PASS = 'lane-1-password-sentinel'
+    process.env.QA_LANE_2_USER = 'user-two'
+    process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
+
+    const { record } = await prepBatch({ runDir })
+
+    expect(record.lane_mode).toBe('parallel')
+    expect(record.requests).toHaveLength(2)
+    expect(record.requests.every((r) => typeof r.lane === 'string')).toBe(true)
+    expect(warnings()).not.toMatch(/\[LANE-ACCOUNTS\]/)
+  })
+})
+
+// CRITICAL 2 (execution-verified review finding): prep-batch is documented as "spends no
+// attempt, appends no event — safe to re-run", but it overwrote batches/prepared_batch.json
+// unconditionally. Re-running it while a dispatched batch is still in flight retargeted
+// generation N+1, which (a) made commit-batch throw BATCH_NOT_DISPATCHED so the finished
+// gen-N results could no longer be committed through the batch verbs at all, and (b) let
+// dispatch-batch re-book a second irreversible attempt (and a second real login) for units
+// that had already produced a passing result. Re-prep must refuse while any request in the
+// existing record is dispatched-but-uncommitted.
+describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared batch', () => {
+  let runDir
+  let warnSpy
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-inflight-'))
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    warnSpy.mockRestore()
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  // Books scenario_start/spawn for every request in the prepared batch (what dispatch-batch
+  // does), then writes a genuine passing result at each request's own output_path — the
+  // exact "finished but not yet committed" state the reviewer reproduced.
+  async function dispatchAndFinish(record) {
+    for (const r of record.requests) {
+      await markUnitDispatched({
+        runDir, kind: 'scenario', unitId: r.unit_id, subagent: 'qa-scenario-executor',
+        manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: r.generation,
+      })
+      mkdirSync(dirname(r.output_path), { recursive: true })
+      writeFileSync(r.output_path, JSON.stringify({
+        scenario_id: r.unit_id, status: 'pass', steps_total: 2, steps_pass: 2,
+      }))
+    }
+  }
+
+  it('throws BATCH_IN_FLIGHT and leaves prepared_batch.json byte-identical', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'user-one'
+    process.env.QA_LANE_1_PASS = 'lane-1-password-sentinel'
+    process.env.QA_LANE_2_USER = 'user-two'
+    process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
+
+    const { record, path } = await prepBatch({ runDir })
+    expect(record.requests).toHaveLength(2)
+    await dispatchAndFinish(record)
+    const before = readFileSync(path, 'utf8')
+
+    await expect(prepBatch({ runDir })).rejects.toMatchObject({ code: 'BATCH_IN_FLIGHT' })
+    expect(readFileSync(path, 'utf8')).toBe(before)
+  })
+
+  it('the explicit QA_BROWSER_PREP_BATCH_FORCE override re-preps anyway, loudly', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'user-one'
+    process.env.QA_LANE_1_PASS = 'lane-1-password-sentinel'
+    process.env.QA_LANE_2_USER = 'user-two'
+    process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
+
+    const { record } = await prepBatch({ runDir })
+    await dispatchAndFinish(record)
+
+    process.env.QA_BROWSER_PREP_BATCH_FORCE = '1'
+    try {
+      const { record: forced } = await prepBatch({ runDir })
+      expect(forced.requests.every((r) => r.generation === 2)).toBe(true)
+    } finally {
+      delete process.env.QA_BROWSER_PREP_BATCH_FORCE
+    }
+    expect(warnSpy.mock.calls.map((a) => a.join(' ')).join('\n')).toMatch(/BATCH_IN_FLIGHT/)
+  })
+
+  it('re-prep is still a clean no-op once every dispatched request has committed', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const { record, path } = await prepBatch({ runDir })
+    await dispatchAndFinish(record)
+
+    // A committed unit is terminal — reconcileFromDisk folds the canonical result.json into
+    // task.json and appends the scenario_end that clears the in-flight condition.
+    const second = await prepBatch({ runDir })
+    expect(second.path).toBe(path)
+    expect(second.record.requests.map((r) => r.unit_id)).toEqual(['scenario-02'])
+  })
+})
+
+// IMPORTANT 4 (execution-verified review finding): run.sh's prep-batch/dispatch-batch/
+// commit-batch branches `exit` long before it sources the parsed env exports, so `.env`
+// never reaches process.env for these verbs. prepBatch read its lane COUNT from
+// process.env but its lane CREDENTIALS from mergeConfig(process.env, loadDotenv()) — an
+// operator whose .env says "serial" got a 5-lane batch whose accounts then resolved to
+// serial-fallback, i.e. CRITICAL 1 as the DEFAULT outcome. Proven in a subprocess with a
+// real .env: lib/env.mjs's loadDotenv resolves a relative '.env' against the main worktree
+// root, falling back to process.cwd() when git cannot answer — so a non-repo cwd makes the
+// temp dir's own .env the one the CLI reads, with no mocking anywhere.
+describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env as the credentials', () => {
+  let runDir
+  let envHome
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-dotenv-'))
+    envHome = mkdtempSync(join(tmpdir(), 'qabt-prep-dotenv-home-'))
+  })
+  afterEach(() => {
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(envHome, { recursive: true, force: true })
+  })
+
+  it('a .env asking for serial yields a 1-request serial batch even though process.env names no lane count', () => {
+    setup(runDir)
+    writeFileSync(join(envHome, '.env'), 'QA_BROWSER_PARALLEL=false\nQA_BROWSER_LANES=1\n')
+    const childEnv = { ...process.env, RUN_ID: 'PB-DOTENV' }
+    delete childEnv.QA_BROWSER_LANES
+    delete childEnv.QA_BROWSER_PARALLEL
+
+    const r = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
+      cwd: envHome, env: childEnv, encoding: 'utf8', timeout: 15000,
+    })
+
+    expect(r.status).toBe(0)
+    const printed = JSON.parse(r.stdout)
+    expect(printed.lane_mode).toBe('serial')
+    expect(printed.request_count).toBe(1)
+  })
+})
+
 describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-cli-')) })
@@ -447,7 +670,7 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
     setup(runDir)
     const r = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
-      env: { ...process.env, RUN_ID: 'PB-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'PB-1', ...parallelLaneEnv(2) }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'batches', 'prepared_batch.json'))).toBe(true)
