@@ -98,6 +98,29 @@ When two or more scenarios share an identical sign-in / open / navigate-to pream
 - **An empty CS block is FORBIDDEN.** A `### CS-N` heading with zero indented steps beneath it is an authoring error: the resolver silently drops every scenario step that references it, so the setup never runs and the failure is invisible downstream. Every declared `CS-N` MUST carry at least one step.
 - A scenario step references a block instead of restating it: `- From Common Setup CS-1` (optionally with trailing action text on the same step, e.g. `- From Common Setup CS-1, then click Edit`).
 
+## Fixture Capability Annotation Grammar
+
+Optional machine-readable annotations that let the deterministic Phase 5a/Phase 6 gates check a
+shape-dependent scenario's binding instead of leaving it to reviewer judgement. Three line forms,
+semicolon-separated kebab-case tokens, one annotation per line:
+
+```
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis; axis-cardinality=4
+Requires fixture capabilities: column-axis; axis-cardinality>=2
+```
+
+- `Fixture:` / `Provides fixture capabilities:` live under the fixture's `## Pre-Requisites` table;
+  `Requires fixture capabilities:` lives on the scenario that needs the shape.
+- Token vocabulary is open — presence is the whole contract — EXCEPT `axis-cardinality`, the one
+  numeric token: `=N` (exact, Provides side) and `>=N` (floor, Requires side). The other line's
+  operator, or `=`/`>=` on any other token, is grammar misuse and the token is dropped.
+- A fixture with no explicit `axis-cardinality` is UNKNOWN, never zero: the gates route it to the
+  Phase 5a reviewer as an advisory rather than failing.
+- Annotation lines are **metadata, never executable steps** — the executable-steps lint exempts
+  them, and both skills' parsers lift them out of the step stream.
+- Grammar source of truth: `lib/fixture-capabilities.mjs` (shared with qa-browser-test).
+
 ## Implementation-Heavy Wording Rules
 
 `validateExecutableSteps` rejects leaf-level lines that contain:

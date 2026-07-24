@@ -191,6 +191,34 @@ For object types where creation is non-trivial (e.g., saving a saved-object view
 state the creation invariant inline (e.g., "enter authoring mode → make changes →
 File menu → Save as saved-object view → close without saving the dashboard").
 
+**Capability annotations (Form A only, optional but load-bearing).** When a scenario depends on the
+SHAPE of a fixture rather than just its existence — reordering columns, moving a section before
+another, swapping rows — declare that shape machine-readably so the deterministic gates can check
+the binding instead of a reviewer guessing. Three line forms, each on its own line directly under
+the fixture's table (semicolon-separated, kebab-case tokens):
+
+\`\`\`
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis; axis-cardinality=4
+\`\`\`
+
+and, on the scenario that needs it:
+
+\`\`\`
+Requires fixture capabilities: column-axis; axis-cardinality>=2
+\`\`\`
+
+Token vocabulary is open (\`column-axis\`, \`row-axis\`, \`layout-axis\`, … — presence is the whole
+contract) EXCEPT \`axis-cardinality\`, the one numeric token: \`axis-cardinality=N\` states the exact
+count a fixture provides, \`axis-cardinality>=N\` states the floor a scenario needs. Using the wrong
+operator, or \`=\`/\`>=\` on any other token, is grammar misuse and the token is dropped.
+
+These annotation lines are METADATA, never executable steps — do not phrase them as actions and do
+not nest steps under them. A scenario asserting a reorder / move-before / move-after / swap outcome
+should declare \`axis-cardinality>=2\` and reference a fixture whose \`Provides\` satisfies it; a
+fixture with no explicit \`axis-cardinality\` is treated as unknown (routed to the reviewer), never
+as zero.
+
 **Form B — no fixtures required.** When the feature exercises only existing project objects
 (a UI tweak, a backend regression with no test-data dependency), emit a single line:
 
@@ -333,6 +361,8 @@ Do not report completion until every box is checked — the retry loop will fail
 
 FIXTURE NAMING — reference declared fixtures by their exact name. Every fixture row you declare in \`## Pre-Requisites\` (Form A) MUST be referenced by its exact declared name (e.g. \`RPT_BasicGrid\`, \`USR_Owner\`, \`LOC_English\`) in at least one scenario leaf that consumes it. A declared fixture that no scenario names verbatim is flagged as a dead fixture, stripped from the plan, and never emitted for creation by the dependency classifier. When several scenarios share a fixture, name it verbatim in each. Reserve role-language for objects you did NOT declare in \`## Pre-Requisites\`.
 
+FIXTURE CAPABILITIES — bind shape-dependent scenarios to a fixture that declares the shape. A scenario whose outcome depends on an axis or layout having enough members (reorder, move-before, move-after, swap) MUST carry a \`Requires fixture capabilities:\` line (e.g. \`Requires fixture capabilities: column-axis; axis-cardinality>=2\`) AND reference, verbatim, a fixture whose \`Provides fixture capabilities:\` line satisfies it. A requirement satisfied only by prose — a fixture that declares nothing — is a validation failure, and a reorder assertion over a fixture that declares \`axis-cardinality=1\` is vacuous and also fails. These annotation lines are metadata, never executable steps.
+
 ## Usage reporting (REQUIRED)
 
 At the very end of your output, append a level-2 \`## Usage\` section with your token counts. Example:
@@ -428,6 +458,8 @@ Journey Synthesis Table preservation: if <RUN_DIR>/drafts/qa_plan_phase4a_r1.md 
 JOURNEY SYNTHESIS TABLE SYNC: when you rename or retitle any scenario during canonical top-layer grouping, you MUST update every matching chain segment in the \`## Journey Synthesis Table\` in the same edit. Stale chain titles — chain segments referencing a scenario title that no longer exists in the draft — are now validator failures, not warnings. Scan every \`happy_path_chain\`, \`interruption_chain\`, and \`recovery_chain\` cell and replace any renamed title with its new title before writing <RUN_DIR>/drafts/qa_plan_phase4b_r1.md.
 
 FIXTURE NAMING — reference declared fixtures by their exact name. Every fixture row you declare in \`## Pre-Requisites\` (Form A) MUST be referenced by its exact declared name (e.g. \`RPT_BasicGrid\`, \`USR_Owner\`, \`LOC_English\`) in at least one scenario leaf that consumes it. A declared fixture that no scenario names verbatim is flagged as a dead fixture, stripped from the plan, and never emitted for creation by the dependency classifier. When several scenarios share a fixture, name it verbatim in each. Reserve role-language for objects you did NOT declare in \`## Pre-Requisites\`.
+
+FIXTURE CAPABILITIES — bind shape-dependent scenarios to a fixture that declares the shape. A scenario whose outcome depends on an axis or layout having enough members (reorder, move-before, move-after, swap) MUST carry a \`Requires fixture capabilities:\` line (e.g. \`Requires fixture capabilities: column-axis; axis-cardinality>=2\`) AND reference, verbatim, a fixture whose \`Provides fixture capabilities:\` line satisfies it. A requirement satisfied only by prose — a fixture that declares nothing — is a validation failure, and a reorder assertion over a fixture that declares \`axis-cardinality=1\` is vacuous and also fails. These annotation lines are metadata, never executable steps.
 
 ## Usage reporting (REQUIRED)
 

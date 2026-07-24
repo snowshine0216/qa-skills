@@ -42,6 +42,39 @@ The very first lines of the draft are an H1 title followed by a metadata header.
 Use the table form. Always.`
 }
 
+// Checklist 4, Task 6: the fixture-capability annotation grammar taught to the
+// Phase 4a drafter. Held as a module constant rather than inline in
+// buildPreRequisitesSection so that function stays inside the repo's
+// function-size ratchet (test-support ratchet gate) — the prompt text is data,
+// not control flow. Grammar source of truth: lib/fixture-capabilities.mjs.
+const CAPABILITY_ANNOTATION_GRAMMAR = `**Capability annotations (Form A only, optional but load-bearing).** When a scenario depends on the
+SHAPE of a fixture rather than just its existence — reordering columns, moving a section before
+another, swapping rows — declare that shape machine-readably so the deterministic gates can check
+the binding instead of a reviewer guessing. Three line forms, each on its own line directly under
+the fixture's table (semicolon-separated, kebab-case tokens):
+
+\`\`\`
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis; axis-cardinality=4
+\`\`\`
+
+and, on the scenario that needs it:
+
+\`\`\`
+Requires fixture capabilities: column-axis; axis-cardinality>=2
+\`\`\`
+
+Token vocabulary is open (\`column-axis\`, \`row-axis\`, \`layout-axis\`, … — presence is the whole
+contract) EXCEPT \`axis-cardinality\`, the one numeric token: \`axis-cardinality=N\` states the exact
+count a fixture provides, \`axis-cardinality>=N\` states the floor a scenario needs. Using the wrong
+operator, or \`=\`/\`>=\` on any other token, is grammar misuse and the token is dropped.
+
+These annotation lines are METADATA, never executable steps — do not phrase them as actions and do
+not nest steps under them. A scenario asserting a reorder / move-before / move-after / swap outcome
+should declare \`axis-cardinality>=2\` and reference a fixture whose \`Provides\` satisfies it; a
+fixture with no explicit \`axis-cardinality\` is treated as unknown (routed to the reviewer), never
+as zero.`
+
 export function buildPreRequisitesSection() {
   return `## Required: Pre-Requisites section
 
@@ -64,6 +97,8 @@ and (for saved-object views or other captured-state objects) the captured manipu
 For object types where creation is non-trivial (e.g., saving a saved-object view in the authoring surface),
 state the creation invariant inline (e.g., "enter authoring mode → make changes →
 File menu → Save as saved-object view → close without saving the dashboard").
+
+${CAPABILITY_ANNOTATION_GRAMMAR}
 
 **Form B — no fixtures required.** When the feature exercises only existing project objects
 (a UI tweak, a backend regression with no test-data dependency), emit a single line:

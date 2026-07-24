@@ -451,6 +451,18 @@ applicability heuristics, and a worked audit example.
 
 - Challenge any `Iterates:` declaration on a spine dimension whose `rationale` / design evidence shows per-value behavioral differences; demand enumeration (per-value scenarios) or a written justification for collapsing the dimension onto one iterated scenario. This is human-judgment guidance — the reviewer is the layer that reads the evidence — not a mechanical validator gate.
 
+### Fixture-capability guard (shape-dependent scenarios)
+
+Two deterministic gates run before you: a compatibility gate (every `Requires fixture capabilities:` line must bind to a referenced fixture whose `Provides` satisfies it) and a bounded vacuity lint (a reorder / move-before / move-after / swap outcome over fixtures that all declare `axis-cardinality` below 2 asserts nothing). Both of them FAIL the phase outright when the plan proves the mismatch, so do not re-litigate a deterministic failure — by the time you read the draft it has already been corrected or the run has halted.
+
+Your job is the case the gates deliberately cannot decide: a fixture that declares no explicit `axis-cardinality` is UNKNOWN, never zero, so neither gate may fail on it. Those scenarios arrive as advisories. For each one, read the evidence and judge:
+
+- Does the fixture's shape description actually supply two or more members on the axis the scenario reorders? If yes, ask for `axis-cardinality=N` to be declared on the fixture so the gate can prove it next round.
+- If the shape is genuinely a single member, the assertion is vacuous — demand the scenario be dropped or rewritten against a wider fixture.
+- If the evidence does not say, that is a Pre-Requisites gap: demand the fixture's shape be pinned before the plan is accepted.
+
+An advisory naming a fixture that definitively cannot satisfy the requirement alongside an unknown one still means the plan is under-specified — treat the named failing fixture as evidence the author picked the wrong binding.
+
 ## Required Final Step — output_file
 
 After writing all context artifacts (`review_notes_<feature-id>.md`, `review_delta_<feature-id>.md`,
