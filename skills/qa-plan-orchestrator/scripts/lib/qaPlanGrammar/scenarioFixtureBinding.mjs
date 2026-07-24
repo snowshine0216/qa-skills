@@ -5,6 +5,35 @@
 // gates must never disagree about which fixtures a scenario references.
 
 import { escapeRegex } from './regexEscape.mjs'
+import { parseCommonSetup } from '../../../../qa-browser-test/scripts/lib/test-plan/commonSetup.mjs'
+
+// The `## Common Setup` id grammar, shared verbatim with qa-browser-test's
+// commonSetup.mjs (`CS-1`, `CS-p1-1`, `CS-su-p1-1`, …).
+const CS_REF_RE = /From Common Setup (CS-[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*)/g
+
+/**
+ * Pure: the text a scenario's fixture references may live in — its own block
+ * PLUS the steps of every `## Common Setup` block it cites.
+ *
+ * The phase4a contract MANDATES hoisting a shared preamble into `## Common
+ * Setup`, so in real plans the fixture name appears only there and the scenario
+ * says just "From Common Setup CS-1". Binding on the block alone found zero
+ * fixtures for 83/83 BCIN-8337 scenarios — it would have hard-failed every one.
+ */
+export function scenarioBindingText(block, commonSetupBlocks) {
+  const citedIds = new Set([...block.matchAll(CS_REF_RE)].map((match) => match[1]))
+  if (citedIds.size === 0) return block
+  const citedText = commonSetupBlocks
+    .filter((setup) => citedIds.has(setup.id))
+    .flatMap((setup) => setup.steps.map((step) => step.action))
+    .join('\n')
+  return citedText ? `${block}\n${citedText}` : block
+}
+
+// Pure: re-export so both gates resolve Common Setup through one call.
+export function commonSetupBlocks(planText) {
+  return parseCommonSetup(planText)
+}
 
 const SCENARIO_MARKER_RE = /^\s*\*\s*/
 const PRIORITY_TAG_RE = /^<P\d+>\s*/i

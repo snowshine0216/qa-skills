@@ -11,6 +11,17 @@ import { isCapabilityAnnotationLine } from '../../../../lib/fixture-capabilities
 // grammar (lib/fixture-capabilities.mjs). Nothing here reads a golden; the plan
 // below is synthetic and follows the real 4-space nesting shape.
 
+const PRE_REQUISITES_HEADER = [
+  '# Feature QA Plan — BCIN-SYNTH',
+  '',
+  '## Pre-Requisites',
+  '',
+  '### Test Reports',
+  '',
+  '| Fixture Name | Shape Description | Purpose |',
+  '| --- | --- | --- |',
+].join('\n')
+
 const ANNOTATED_PLAN = [
   '# Feature QA Plan — BCIN-SYNTH',
   '',
@@ -50,9 +61,12 @@ function rebindScenarioTo(fixtureName) {
 }
 
 // Every step-bearing string the execution side would hand to a browser agent.
+// `expected` is a STRING, not an array — spreading it yielded one character per
+// entry, so the original assertion compared annotation text against single
+// characters and could never fail.
 function allStepText(scenarios) {
   return scenarios.flatMap((scenario) =>
-    (scenario.steps || []).flatMap((step) => [step.action, ...(step.expected || [])].filter(Boolean)),
+    (scenario.steps || []).flatMap((step) => [step.action, step.expected].filter(Boolean)),
   )
 }
 
@@ -83,6 +97,60 @@ describe('fixture capability grammar — cross-skill integration', () => {
     expect(stepText.length).toBeGreaterThan(0)
     expect(stepText.filter((text) => isCapabilityAnnotationLine(text))).toEqual([])
     expect(stepText.some((text) => text.includes('Requires fixture capabilities'))).toBe(false)
+  })
+
+  it('keeps annotations out of the step stream wherever in the scenario they are written', () => {
+    // The lift loop only consumed a CONTIGUOUS LEADING run of level-3 lines, so
+    // an annotation written after a real step — or a Fixture:/Provides: line
+    // inside a scenario, which had no lift path at all — became an executable
+    // step handed to a browser agent.
+    const md = `
+${PRE_REQUISITES_HEADER}
+| RPT_Wide | four metric columns | tests |
+Fixture: RPT_Wide
+Provides fixture capabilities: column-axis; axis-cardinality=4
+
+- EndToEnd
+    - Column reordering journeys
+        * <P1> [AC1] Reorder columns on RPT_Wide
+            - Applies to: Library-Report/authoring
+            - Requires fixture capabilities: column-axis; axis-cardinality>=2
+            - Open RPT_Wide in report editing mode
+            - Requires fixture capabilities: row-axis
+            - Fixture: RPT_Wide
+            - Provides fixture capabilities: column-axis; axis-cardinality=4
+                - Drag the fourth column ahead of the first
+                    - The columns are reordered to D, A, B, C
+`
+    const { scenarios } = parseQaPlan(md)
+    const stepText = allStepText(scenarios)
+    expect(stepText.length).toBeGreaterThan(0)
+    expect(stepText.filter((text) => isCapabilityAnnotationLine(text))).toEqual([])
+    // The stray requirement is folded into the scenario's metadata, not lost.
+    expect(scenarios[0].requires_capabilities.map((r) => r.token)).toContain('row-axis')
+  })
+
+  it('agrees across the skill boundary on the bulleted annotation shape too', () => {
+    // qa-browser-test was taught to accept column-0 bulleted annotations; the
+    // orchestrator's Pre-Requisites section terminator used to cut the section
+    // at the first such bullet, so the two skills disagreed about the plan's
+    // fixtures and the gate hard-failed a correct plan.
+    const md = `
+${PRE_REQUISITES_HEADER}
+| RPT_Wide | four metric columns | tests |
+- Fixture: RPT_Wide
+- Provides fixture capabilities: column-axis; axis-cardinality=4
+
+- EndToEnd
+    - Column reordering journeys
+        * <P1> [AC1] Reorder columns on RPT_Wide
+            - Requires fixture capabilities: column-axis; axis-cardinality>=2
+            - Open RPT_Wide in report editing mode
+                - Drag the fourth column ahead of the first
+                    - The columns are reordered to D, A, B, C
+`
+    expect(validatePreRequisites(md).fixtures).toEqual(parseQaPlan(md).fixtures)
+    expect(validateFixtureCompatibility(md)).toEqual({ ok: true, failures: [], warnings: [] })
   })
 
   it('fails the compatibility gate when the scenario binds only the under-provisioned fixture', () => {

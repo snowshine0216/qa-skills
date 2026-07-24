@@ -463,6 +463,10 @@ Your job is the case the gates deliberately cannot decide: a fixture that declar
 
 An advisory naming a fixture that definitively cannot satisfy the requirement alongside an unknown one still means the plan is under-specified — treat the named failing fixture as evidence the author picked the wrong binding.
 
+A third advisory shape says the scenario's fixtures are declared in `## Pre-Requisites` but carry no `Provides fixture capabilities:` line at all. That is not an error in the table — the row is fine — it means nobody has pinned the shape yet. Ask for the `Provides` line when the evidence supports a value, and treat a shape the evidence cannot settle as a Pre-Requisites gap.
+
+Note that a scenario may bind its fixture indirectly, by citing a `## Common Setup CS-N` block that names it; the gates resolve that reference, so do not ask an author to inline a fixture name that Common Setup already supplies.
+
 ## Required Final Step — output_file
 
 After writing all context artifacts (`review_notes_<feature-id>.md`, `review_delta_<feature-id>.md`,

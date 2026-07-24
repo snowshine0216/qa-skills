@@ -38,7 +38,7 @@
 // token. It falls out of rule 1 for free; see the dedicated test coverage.
 import { validatePreRequisites } from '../qaPlanGrammar/preRequisitesValidator.mjs'
 import { scenarioBlocks } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs'
-import { scenarioTitle, candidateFixtureNames } from '../qaPlanGrammar/scenarioFixtureBinding.mjs'
+import { scenarioTitle, candidateFixtureNames, scenarioBindingText, commonSetupBlocks } from '../qaPlanGrammar/scenarioFixtureBinding.mjs'
 import { parseRequiresLine, satisfiesRequirements } from '../../../../../lib/fixture-capabilities.mjs'
 
 // Pure: every "Requires fixture capabilities:" line anywhere in the
@@ -64,8 +64,8 @@ function classifyCandidate(unmet) {
   return unmet.every((item) => item.reason === 'unknown') ? 'advisory' : 'fails'
 }
 
-function evaluateCandidates(block, requirements, fixtures) {
-  return candidateFixtureNames(block, fixtures).map((name) => {
+function evaluateCandidates(bindingText, requirements, fixtures) {
+  return candidateFixtureNames(bindingText, fixtures).map((name) => {
     const provides = { capabilities: fixtures[name].provides }
     const { unmet } = satisfiesRequirements(provides, { requirements })
     return { name, unmet, status: classifyCandidate(unmet) }
@@ -112,14 +112,31 @@ function advisoryForScenario(title, requirements, advisoryCandidate, failingCand
   return `${routing} Also referenced, but deterministically unable to satisfy it: ${detail}.`
 }
 
+// A fixture declared as a Form-A table row but carrying no capability
+// annotation declares NOTHING — which is strictly more unknown than a fixture
+// with unknown cardinality, and rule 3 forbids failing on unknown. So this
+// routes to the reviewer. It must never claim the fixture is undeclared: it is
+// right there in the Pre-Requisites table, and saying otherwise sends the
+// author to inspect a row that is already correct.
+function unannotatedAdvisory(title, requirements, names) {
+  const reqSummary = requirements.map(describeRequirement).join(', ')
+  return `Scenario "${title}" requires fixture capabilities (${reqSummary}) but the fixture(s) it references — ${names.join(', ')} — are declared in ## Pre-Requisites without any "Provides fixture capabilities:" line, so compatibility cannot be checked; routing to Phase 5 reviewer for confirmation (fixture-capability rubric).`
+}
+
 // Pure: evaluate one scenario block's Requires↔Provides compatibility.
-function evaluateScenario(block, fixtures) {
+function evaluateScenario(block, fixtures, declared, setupBlocks) {
   const requirements = scenarioRequirements(block)
   if (requirements.length === 0) return { failures: [], warnings: [] }
 
   const title = scenarioTitle(block)
-  const candidates = evaluateCandidates(block, requirements, fixtures)
+  const bindingText = scenarioBindingText(block, setupBlocks)
+  const candidates = evaluateCandidates(bindingText, requirements, fixtures)
   if (candidates.some((candidate) => candidate.status === 'ok')) return { failures: [], warnings: [] }
+
+  if (candidates.length === 0) {
+    const unannotated = candidateFixtureNames(bindingText, Object.fromEntries(declared.map((name) => [name, true])))
+    if (unannotated.length > 0) return { failures: [], warnings: [unannotatedAdvisory(title, requirements, unannotated)] }
+  }
 
   const advisoryCandidate = candidates.find((candidate) => candidate.status === 'advisory')
   if (advisoryCandidate) {
@@ -137,8 +154,9 @@ function evaluateScenario(block, fixtures) {
  */
 export function validateFixtureCompatibility(planText) {
   const text = String(planText || '')
-  const { fixtures } = validatePreRequisites(text)
-  const results = scenarioBlocks(text).map((block) => evaluateScenario(block, fixtures))
+  const { fixtures, declared = [] } = validatePreRequisites(text)
+  const setupBlocks = commonSetupBlocks(text)
+  const results = scenarioBlocks(text).map((block) => evaluateScenario(block, fixtures, declared, setupBlocks))
   const failures = results.flatMap((result) => result.failures)
   const warnings = results.flatMap((result) => result.warnings)
   return { ok: failures.length === 0, failures, warnings }

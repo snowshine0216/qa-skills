@@ -107,7 +107,19 @@ function parseSteps(lines, startIdx) {
   for (let i = startIdx; i < lines.length; i += 1) {
     const level = indentLevel(lines[i])
     if (level < STEP_MIN_LEVEL) break
-    region.push({ level, text: stripBullet(lines[i]) })
+    const text = stripBullet(lines[i])
+    // A capability annotation is metadata anywhere in the scenario's DECLARATION
+    // level, not only in the contiguous leading run the lift loop above
+    // consumes: an annotation written after a real step used to become an
+    // executable step handed to a browser agent, falsifying the "never
+    // executable steps" contract this grammar documents.
+    //
+    // Scoped to STEP_MIN_LEVEL deliberately. Deeper down, the same words are
+    // ordinary prose — a step's expected-result text may legitimately read
+    // "Fixture: Setup" — and position is what disambiguates the two, exactly as
+    // it does for the preamble scan (see parseFixtureCapabilities).
+    if (level === STEP_MIN_LEVEL && isCapabilityAnnotationLine(text)) continue
+    region.push({ level, text })
   }
 
   const steps = []
@@ -330,6 +342,14 @@ export function parseQaPlan(markdownText) {
         j += 1
       }
 
+      // A `Requires fixture capabilities:` line outside the leading run is
+      // still a real requirement — parseSteps drops it from the step stream, so
+      // fold it in here rather than losing it silently.
+      const strayRequires = rawLines
+        .filter((rawLine) => indentLevel(rawLine) === 3)
+        .flatMap((rawLine) => parseRequiresLine(stripBullet(rawLine))?.requirements ?? [])
+        .filter((requirement) => !requiresCapabilities.some((known) => known.token === requirement.token && known.value === requirement.value))
+
       scenarios.push({
         id: `scenario-${String(scenarioCount).padStart(2, '0')}`,
         title,
@@ -339,7 +359,7 @@ export function parseQaPlan(markdownText) {
         steps,
         matrix,
         iterates,
-        requires_capabilities: requiresCapabilities,
+        requires_capabilities: [...requiresCapabilities, ...strayRequires],
         rawText: rawLines.map((l) => l.trimStart()).join('\n'),
       })
     }

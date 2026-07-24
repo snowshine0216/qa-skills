@@ -175,6 +175,80 @@ Provides fixture capabilities: column-axis; axis-cardinality=1
     expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
   })
 
+  // Review findings: the module claimed to scan only "expected-outcome" leaves,
+  // but four other line shapes qualified as leaves and were quoted back to the
+  // author as assertions. Each of these hard-failed the phase.
+  const NARROW_FIXTURE = ['| DSH_Single | single-column grid | tests |', 'Fixture: DSH_Single', 'Provides fixture capabilities: column-axis; axis-cardinality=1'].join('\n')
+
+  it('does not read an "Iterates:" declaration line as an assertion', () => {
+    const md = `
+${PRE_REQUISITES_HEADER}
+${NARROW_FIXTURE}
+
+- EndToEnd
+    - Sub
+        * <P1> Column behaviour on DSH_Single
+            - Iterates: column-operation = reorder; swap; hide
+            - Open DSH_Single
+                - Inspect the column menu
+                    - The menu lists the available operations
+`
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('does not read an "Applies to:" matrix line as an assertion', () => {
+    const md = `
+${PRE_REQUISITES_HEADER}
+${NARROW_FIXTURE}
+
+- EndToEnd
+    - Sub
+        * <P1> Column behaviour on DSH_Single
+            - Applies to: Library-Reorder-Panel/authoring
+            - Open DSH_Single
+                - Inspect the column menu
+                    - The menu renders
+`
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('does not attribute a following subcategory heading to the preceding scenario', () => {
+    // scenarioBlocks only closes a block on a column-0 bullet, so an indent-4
+    // subcategory heading bleeds into the previous scenario's block. This
+    // reproduced against the real BCIN-8337 golden, quoting a heading as an
+    // assertion and naming the wrong scenario.
+    const md = `
+${PRE_REQUISITES_HEADER}
+${NARROW_FIXTURE}
+
+- EndToEnd
+    - Checkbox default and persistence
+        * <P1> Checkbox persists on DSH_Single
+            - Open DSH_Single
+                - Toggle the checkbox
+                    - The checkbox stays checked
+    - Sort-key encoding and grid reorder
+        * <P1> Something else entirely
+            - Open DSH_Single
+                - Do a thing
+                    - A thing happens
+`
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('does not read a trailing action step directly under the scenario as an assertion', () => {
+    const md = `
+${PRE_REQUISITES_HEADER}
+${NARROW_FIXTURE}
+
+- EndToEnd
+    - Sub
+        * <P1> Column behaviour on DSH_Single
+            - From Common Setup CS-1, open DSH_Single and drag the column to reorder it
+`
+    expect(lintVacuousAssertions(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
   it('is inert on a plan with no capability annotations at all (backward compatible)', () => {
     const md = `
 ## Pre-Requisites

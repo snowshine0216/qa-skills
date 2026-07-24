@@ -234,6 +234,79 @@ Provides fixture capabilities: column-axis; axis-cardinality=3
     expect(result.failures[0]).toContain('references no fixture declared in ## Pre-Requisites')
   })
 
+  it('binds a fixture referenced only through a Common Setup block the scenario cites', () => {
+    // Review finding: real plans hoist the fixture reference into `## Common
+    // Setup` (the phase4a contract MANDATES that for shared preambles) and the
+    // scenario then says only "From Common Setup CS-1". Scanning the scenario
+    // block alone found zero candidates for 83/83 BCIN-8337 scenarios, so this
+    // gate would have hard-failed every one of them.
+    const md = `
+${PRE_REQUISITES_HEADER}
+| DSH_BasicGrid | grid | tests |
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis; axis-cardinality=3
+
+## Common Setup
+### CS-1
+    - Sign in as USR_Owner and open DSH_BasicGrid in editing mode
+
+- EndToEnd
+    * <P1> Reorder columns in the grid
+        - Requires fixture capabilities: column-axis; axis-cardinality>=2
+        - From Common Setup CS-1, then open the column menu
+            - Drag the third column left
+                - Column order updates
+`
+    expect(validateFixtureCompatibility(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('resolves the multi-segment Common Setup ids exhaustive-mode plans emit', () => {
+    const md = `
+${PRE_REQUISITES_HEADER}
+| DSH_BasicGrid | grid | tests |
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis; axis-cardinality=3
+
+## Common Setup
+### CS-su-p1-1
+    - Open DSH_BasicGrid in editing mode
+
+- EndToEnd
+    * <P1> Reorder columns in the grid
+        - Requires fixture capabilities: column-axis; axis-cardinality>=2
+        - From Common Setup CS-su-p1-1, then open the column menu
+            - Drag the third column left
+                - Column order updates
+`
+    expect(validateFixtureCompatibility(md)).toEqual({ ok: true, failures: [], warnings: [] })
+  })
+
+  it('advises rather than fails when the scenario binds no capability-declaring fixture', () => {
+    // Review finding: a Form-A table row with no `Fixture:` annotation is the
+    // ONLY shape the real plans use. Hard-failing it sent the author to inspect
+    // a table row that was already correct, and contradicted rule 3 — a fixture
+    // declaring nothing is strictly MORE unknown than one with unknown
+    // cardinality, so it must not be the one that fails deterministically.
+    const md = `
+${PRE_REQUISITES_HEADER}
+| DSH_BasicGrid | grid | tests |
+
+- EndToEnd
+    * <P1> Reorder columns on DSH_BasicGrid
+        - Requires fixture capabilities: column-axis
+        - Open DSH_BasicGrid
+            - Drag a column
+                - Column order updates
+`
+    const result = validateFixtureCompatibility(md)
+    expect(result.ok).toBe(true)
+    expect(result.failures).toEqual([])
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain('Reorder columns on DSH_BasicGrid')
+    // Must NOT claim the fixture is undeclared — it is right there in the table.
+    expect(result.warnings[0]).not.toContain('references no fixture declared')
+  })
+
   it('folds multiple "Requires fixture capabilities:" lines under one scenario into one requirement set', () => {
     const md = `
 ${PRE_REQUISITES_HEADER}

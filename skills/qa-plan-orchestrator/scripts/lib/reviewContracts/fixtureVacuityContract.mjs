@@ -32,7 +32,7 @@
 // field name would silently drop every advisory at the wiring boundary.
 import { validatePreRequisites } from '../qaPlanGrammar/preRequisitesValidator.mjs'
 import { scenarioBlocks, bulletIndent } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs'
-import { scenarioTitle, candidateFixtureNames } from '../qaPlanGrammar/scenarioFixtureBinding.mjs'
+import { scenarioTitle, candidateFixtureNames, scenarioBindingText, commonSetupBlocks } from '../qaPlanGrammar/scenarioFixtureBinding.mjs'
 import { explicitAxisCardinality, isCapabilityAnnotationLine } from '../../../../../lib/fixture-capabilities.mjs'
 
 const BULLET_RE = /^\s*[-*]\s+/
@@ -58,21 +58,44 @@ export const VACUITY_ASSERTION_PATTERNS = [
 // above.
 const AFFORDANCE_ABSENT_RE = /\b(?:disabled|unavailable|greyed|grayed|hidden|not\s+(?:available|shown|offered|possible|permitted|allowed)|no\s+longer|cannot|can't|is\s+not|are\s+not)\b/i
 
+// An expected outcome sits at least two nesting levels below its scenario
+// header (scenario → setup/action → outcome). Anything shallower is a step or a
+// declaration, never an assertion — this is what keeps a trailing action step
+// with no expected result from being quoted back at the author as a claim.
+const INDENT_UNIT = 4
+const OUTCOME_DEPTH = INDENT_UNIT * 2
+
+// `Iterates:`/`Applies to:` are pinned declaration grammar (the same class
+// executableStepsWordingLists' PINNED_METADATA_GRAMMAR_RE exempts from step
+// linting, alongside the three capability forms). They are metadata, so they are
+// never assertions — and an `Iterates:` line legitimately enumerates the word
+// "reorder" as a dimension VALUE.
+const DECLARATION_LINE_RE = /^(?:Iterates|Applies to):\s/
+
 // Pure: bullet lines with no deeper-indented bullet following them — the plan
-// grammar's expected-outcome leaves. Capability annotations are metadata, not
-// assertions, so they never count as leaves.
+// grammar's expected-outcome leaves.
+//
+// Bullets at or above the scenario header's own indent are excluded: scenarioBlocks
+// only closes a block on a column-0 bullet, so the NEXT subcategory heading
+// (indent 4) bleeds into the previous scenario's block. Without this, the lint
+// quotes a heading as an assertion and attributes it to the wrong scenario —
+// reproduced against the real BCIN-8337 golden.
 function leafAssertionTexts(block) {
   const bullets = block
     .split('\n')
     .filter((line) => BULLET_RE.test(line))
     .map((line) => ({ indent: bulletIndent(line), text: line.replace(BULLET_RE, '').trim() }))
+  if (bullets.length === 0) return []
+
+  const scenarioIndent = bullets[0].indent
   return bullets
     .filter((bullet, index) => {
       const next = bullets[index + 1]
       return !next || next.indent <= bullet.indent
     })
+    .filter((bullet) => bullet.indent >= scenarioIndent + OUTCOME_DEPTH)
     .map((bullet) => bullet.text)
-    .filter((text) => !isCapabilityAnnotationLine(text))
+    .filter((text) => !isCapabilityAnnotationLine(text) && !DECLARATION_LINE_RE.test(text))
 }
 
 // Pure: the leaf assertions in this scenario that fall in the pinned class and
@@ -84,8 +107,8 @@ function vacuityCandidates(block) {
 }
 
 // Pure: each bound fixture with its explicit axis cardinality (null = unknown).
-function boundCardinalities(block, fixtures) {
-  return candidateFixtureNames(block, fixtures).map((name) => ({
+function boundCardinalities(bindingText, fixtures) {
+  return candidateFixtureNames(bindingText, fixtures).map((name) => ({
     name,
     cardinality: explicitAxisCardinality({ capabilities: fixtures[name].provides }),
   }))
@@ -112,11 +135,13 @@ function describeAssertions(assertions) {
 // Pure: one scenario's verdict → { failures, warnings }. One message per
 // scenario (listing every matched assertion) rather than one per assertion, so
 // a scenario with several reorder leaves reports once.
-function evaluateScenario(block, fixtures) {
+function evaluateScenario(block, fixtures, setupBlocks) {
   const assertions = vacuityCandidates(block)
   if (assertions.length === 0) return { failures: [], warnings: [] }
 
-  const bound = boundCardinalities(block, fixtures)
+  // Bind through the SAME rule the compatibility gate uses (Common Setup
+  // included) so the two gates can never disagree about a scenario's fixtures.
+  const bound = boundCardinalities(scenarioBindingText(block, setupBlocks), fixtures)
   const verdict = vacuityVerdict(bound)
   if (verdict === 'skip' || verdict === 'ok') return { failures: [], warnings: [] }
 
@@ -142,7 +167,8 @@ function evaluateScenario(block, fixtures) {
 export function lintVacuousAssertions(planText) {
   const text = String(planText || '')
   const { fixtures } = validatePreRequisites(text)
-  const results = scenarioBlocks(text).map((block) => evaluateScenario(block, fixtures))
+  const setupBlocks = commonSetupBlocks(text)
+  const results = scenarioBlocks(text).map((block) => evaluateScenario(block, fixtures, setupBlocks))
   const failures = results.flatMap((result) => result.failures)
   const warnings = results.flatMap((result) => result.warnings)
   return { ok: failures.length === 0, failures, warnings }

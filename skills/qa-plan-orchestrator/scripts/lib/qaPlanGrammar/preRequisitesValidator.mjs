@@ -18,7 +18,15 @@ import { parseFixtureLine, parseProvidesLine } from '../../../../../lib/fixture-
  * Fixture-style identifier is matched as `[A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+`
  * (e.g. DSH_BasicGrid, PV_RemoveViz, USR_Owner).
  */
-const PRE_REQUISITES_SECTION_RE = /(^|\n)##\s+Pre-Requisites\s*\n([\s\S]*?)(?=\n##\s|\n-\s+[A-Z]|$)/
+// The section ends at the next `##` heading or at the plan's flush-left category
+// tree (`- EndToEnd`). A capability annotation may itself be written as a
+// flush-left bullet (`- Fixture: FX_Wide`) — qa-browser-test accepts that shape,
+// so the terminator must NOT mistake it for the start of the category tree, or
+// the two skills disagree about which fixtures a plan declares.
+const ANNOTATION_BULLET = 'Fixture:|Provides fixture capabilities:|Requires fixture capabilities:'
+const PRE_REQUISITES_SECTION_RE = new RegExp(
+  `(^|\\n)##\\s+Pre-Requisites\\s*\\n([\\s\\S]*?)(?=\\n##\\s|\\n-\\s+(?!${ANNOTATION_BULLET})[A-Z]|$)`,
+)
 const FIXTURE_TABLE_ROW_RE = /^\|\s*([A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+)\s*\|/
 const FIXTURE_REF_RE = /\b([A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+)\b/g
 
@@ -105,5 +113,9 @@ export function validatePreRequisites(markdown) {
   const planBody = markdown.slice(sectionMatch.index + sectionMatch[0].length)
   const declared = collectDeclaredFixtures(sectionBody)
   const referenced = collectReferencedFixtures(planBody)
-  return { warnings: crossReferenceWarnings(declared, referenced), fixtures: collectFixtureProvides(sectionBody) }
+  // `declared` (Form-A table-row names) is exposed alongside `fixtures`
+  // (capability-annotated names) so a consumer can tell "this fixture exists but
+  // declares no capabilities" apart from "no such fixture" — the two cases carry
+  // very different verdicts in the compatibility gate.
+  return { warnings: crossReferenceWarnings(declared, referenced), fixtures: collectFixtureProvides(sectionBody), declared: [...declared] }
 }
