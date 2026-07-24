@@ -19,8 +19,7 @@ import { mintFindingId } from './findingId.mjs'
 import { maybeRecordToInventory } from '../object-provisioning/inventorySyncHook.mjs'
 import { appendCheckEvent, isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
-import { isV2UnitId } from '../coverage-contract/executionUnitId.mjs'
-import { assertManifestReadable } from '../coverage-contract/v2ManifestGuard.mjs'
+import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { validateComponentRecord, deriveObjectStatus } from '../object-provisioning/componentReadiness.mjs'
 import {
   OBJECT_RESULT_COMPONENTS_EMPTY,
@@ -184,15 +183,12 @@ export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, 
 }
 
 async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }) {
-  // Review follow-up (fix A2, Task 3): fail closed on a v2-shaped unitId with no
-  // readable frozen manifest BEFORE any of this function's own writes — mkdir,
-  // the check journal append, result.json rewrite. Without this, the manifest
-  // guard happens only much later in commitUnitLocked's reconcileFromDisk, by
-  // which point check_journal.json is already written — a genuine mutation-before-guard bug.
-  if (isV2UnitId(unitId)) {
-    const manifestForGuard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertManifestReadable({ signal: true, manifest: manifestForGuard, hint: `runDir=${runDir} unitId=${unitId}` })
-  }
+  // Review follow-up (fix A2, Task 3): fail closed on a v2 run with no readable frozen
+  // manifest BEFORE any of this function's own writes — mkdir, the check journal append,
+  // result.json rewrite. Without this, the manifest guard happens only much later in
+  // commitUnitLocked's reconcileFromDisk, by which point check_journal.json is already
+  // written — a genuine mutation-before-guard bug.
+  await assertRunV2Manifest(runDir, { unitId })
 
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)
@@ -210,19 +206,22 @@ async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkK
 }
 
 async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false }) {
-  // Review follow-up (fix A2, Task 3): fail closed on a v2-shaped unitId with no
-  // readable frozen manifest BEFORE any of this function's own writes — mkdir,
-  // attempt promotion, the result.json rewrite, object status, events, findings.
-  // Without this, reconcileFromDisk's OWN guard (unit-commit/reconciler.mjs) still
-  // catches the same condition, but only at the very end of this function, by
-  // which point events.jsonl already has a scenario_end/object_end appended and
-  // result.json may already have been rewritten — a genuine mutation-before-guard
-  // bug. `.catch(() => null)` normalizes a corrupt-JSON manifest read to
-  // "unreadable" too, same as every other guard call site.
-  if (isV2UnitId(unitId)) {
-    const manifestForGuard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertManifestReadable({ signal: true, manifest: manifestForGuard, hint: `runDir=${runDir} unitId=${unitId}` })
-  }
+  // Review follow-up (fix A2, Task 3): fail closed on a v2 run with no readable frozen
+  // manifest BEFORE any of this function's own writes — mkdir, attempt promotion, the
+  // result.json rewrite, object status, events, findings. Without this, reconcileFromDisk's
+  // OWN guard (unit-commit/reconciler.mjs) still catches the same condition, but only at
+  // the very end of this function, by which point events.jsonl already has a
+  // scenario_end/object_end appended and result.json may already have been rewritten — a
+  // genuine mutation-before-guard bug.
+  //
+  // Final-review finding 2: the signal is RUN-scoped (runV2Guard.mjs), not
+  // `isV2UnitId(unitId)`. An OBJECT commit's unitId is an object/page name and is never
+  // v2-shaped by construction, so a unit-id-only signal skipped object commits entirely —
+  // they mutated the objects manifest (updateObjectStatusLocked, below) and appended
+  // object_end before reconcileFromDisk finally threw, leaving an entry marked terminal
+  // with no meta.json, i.e. re-dispatched against an already-created object. C2.6's
+  // component-scoped object retries make that reachable.
+  await assertRunV2Manifest(runDir, { unitId })
 
   const containerDir = kind === 'object'
     ? objectContainerDir(runDir, unitId)

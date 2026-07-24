@@ -12,6 +12,31 @@
 // which builder produced its input. manifestBuilder.mjs owns picking the field; this
 // module only ever hashes whatever shape it is handed.
 import { createHash } from 'node:crypto'
+import { isV2UnitId } from './executionUnitId.mjs'
+
+// Stable error codes for the freeze-time unit-id gate — exported so callers branch on
+// `error.code` rather than string-matching the message (same pattern as
+// manifestReconcile.mjs's UNIT_NOT_IN_MANIFEST and v2ManifestGuard.mjs's
+// V2_MANIFEST_REQUIRED).
+export const MANIFEST_UNIT_ID_INVALID = 'MANIFEST_UNIT_ID_INVALID'
+export const MANIFEST_UNIT_ID_DUPLICATE = 'MANIFEST_UNIT_ID_DUPLICATE'
+
+function freezeError(code, message) {
+  const error = new Error(`${code}: ${message}`)
+  error.code = code
+  return error
+}
+
+// Pure: ids appearing more than once, each named once, in first-occurrence order.
+function duplicateIds(ids) {
+  const seen = new Set()
+  const repeated = new Set()
+  for (const id of ids) {
+    if (seen.has(id)) repeated.add(id)
+    seen.add(id)
+  }
+  return [...repeated]
+}
 
 // Pure: deterministic serialization — object keys are sorted recursively so the hash
 // depends only on content, never incidental key-insertion order; array order is
@@ -25,7 +50,39 @@ function canonicalStringify(value) {
   return JSON.stringify(value)
 }
 
+// Pure: the freeze-time unit-id gate (final-review findings 1 and 4). Freezing is the
+// last moment before a manifest becomes the run's immutable unit-identity authority, so
+// it is where the two identity invariants have to hold:
+//   1. every id satisfies isV2UnitId — an id the grammar does not recognize is invisible
+//      to every V2_MANIFEST_REQUIRED guard, which reads the v2 signal through exactly
+//      that predicate (v2ManifestGuard.mjs). The grammar is now total over
+//      buildExecutionUnitId, so this can only fire on a hand-edited or foreign manifest;
+//      it is the backstop that keeps the two definitions from silently drifting apart.
+//   2. ids are unique — a repeated `Applies to:` coordinate (planGrammar.mjs warns
+//      `duplicate_matrix_tuple` but never rejects) otherwise yields two identical units,
+//      an inflated expected_counts.browser_units, and a double-materialized projection.
+// Fail closed: the operator's fix is a one-line plan edit, and a run frozen on a broken
+// identity set mis-reports coverage for its whole lifetime.
+function assertFreezableUnitIds(executionUnits) {
+  const ids = (executionUnits || []).map((unit) => unit?.id)
+
+  const invalid = ids.filter((id) => !isV2UnitId(id))
+  if (invalid.length > 0) {
+    throw freezeError(MANIFEST_UNIT_ID_INVALID,
+      `execution_units[].id must match the v2 grammar scenario-NN--<surface>--<mode>: ${JSON.stringify(invalid)}`)
+  }
+
+  const duplicates = duplicateIds(ids)
+  if (duplicates.length > 0) {
+    throw freezeError(MANIFEST_UNIT_ID_DUPLICATE,
+      `execution_units[].id must be unique — repeated ${JSON.stringify(duplicates)}. `
+      + 'A duplicated id comes from an "Applies to:" line declaring the same surface/mode coordinate twice; '
+      + 'remove the repeat from the plan and regenerate.')
+  }
+}
+
 export function freezeManifest(manifest) {
+  assertFreezableUnitIds(manifest?.execution_units)
   const { content_hash: _dropped, ...rest } = manifest
   const hash = createHash('sha256').update(canonicalStringify(rest)).digest('hex')
   return { ...manifest, content_hash: hash }

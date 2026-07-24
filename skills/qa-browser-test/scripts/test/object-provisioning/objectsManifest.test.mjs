@@ -341,6 +341,69 @@ describe("updateEntryStatus — Task 6: retry commit merges components[] with th
   })
 })
 
+// ── Final-review finding 3 — resolveEntryFields only ever derived when the ───
+// INCOMING update carried components[], never consulting the entry's own. So a
+// single component-less write (a legacy-shaped retry result, or reconciler's
+// legacyResultStatus/matrixObjectStatus reading a component-less result.json off
+// disk) overwrote a component-aware entry's derived status with whatever scalar
+// status it claimed — silently re-accepting an object whose components[] still
+// records a failed component. Once an entry is component-aware, components[] is
+// the ONLY authoritative readiness signal (A4's headline promise), so a
+// component-less update may never set status/created directly.
+describe('updateEntryStatus — a component-less update may not overwrite a component-aware entry', () => {
+  const PARTIAL_COMPONENTS = [componentEntry('grid', 'ready'), componentEntry('filter', 'failed')]
+
+  it('keeps the derived "partial" status when a legacy component-less result claims "created"', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'A', status: 'partial', created: false, components: PARTIAL_COMPONENTS }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', { status: 'created', created: true })
+    expect(next.strategy_objects[0].status).toBe('partial')
+    expect(next.strategy_objects[0].created).toBe(false)
+    expect(next.strategy_objects[0].components).toEqual(PARTIAL_COMPONENTS)
+  })
+
+  it('keeps the failed component visible to partialObjectsComponentGaps after the component-less update', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'A', status: 'partial', created: false, components: PARTIAL_COMPONENTS }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', { status: 'created', created: true })
+    expect(partialObjectsComponentGaps(next)).toEqual([{ id: 'A', failed_component_ids: ['filter'] }])
+  })
+
+  it('applies on a matrix (by-id) entry too', () => {
+    const manifest = {
+      schema_version: 'sub-object-v1',
+      objects: [{ id: 'S1_1', status: 'partial', created: false, components: PARTIAL_COMPONENTS }],
+    }
+    const next = updateEntryStatus(manifest, 'S1_1', { status: 'created', created: true })
+    expect(next.objects[0].status).toBe('partial')
+    expect(next.objects[0].created).toBe(false)
+  })
+
+  it('still lets a component-less update carry its OWN non-status fields through', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'A', status: 'partial', created: false, components: PARTIAL_COMPONENTS }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', { status: 'created', attempts: 3, result_path: 'objects/A/result.json' })
+    expect(next.strategy_objects[0].attempts).toBe(3)
+    expect(next.strategy_objects[0].result_path).toBe('objects/A/result.json')
+  })
+
+  it('promotes the entry to "created" once a retry supplies the missing component as ready', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'A', status: 'partial', created: false, components: PARTIAL_COMPONENTS }],
+      standalone_files: [],
+    }
+    const next = updateEntryStatus(manifest, 'A', { components: [componentEntry('filter', 'ready')] })
+    expect(next.strategy_objects[0].status).toBe('created')
+    expect(next.strategy_objects[0].created).toBe(true)
+  })
+})
+
 describe('partialObjectsComponentGaps', () => {
   it('lists failed component ids for a partial legacy entry', () => {
     const manifest = {

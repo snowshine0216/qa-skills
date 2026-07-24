@@ -8,7 +8,7 @@ import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { manifestBrowserUnits } from '../coverage-contract/manifestReconcile.mjs'
-import { assertManifestReadable, hasDeclaredV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
+import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
 
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
@@ -228,20 +228,17 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   // scenarios, or among on-disk scenarios/<id>/result.json ids — without a
   // readable frozen manifest must not silently reconcile through this
   // recovery path either. Scoped to scenario identities only (this module
-  // has no notion of test_progress.md or its marker); gated behind an early
-  // presence check so a fresh v2 run before Stage 6 dispatch (task.scenarios
-  // still empty, no scenario results on disk yet) never fires this — there
-  // is no v2 identity yet to protect.
+  // has no notion of test_progress.md or its marker); the signal is empty for
+  // a fresh v2 run before Stage 6 dispatch (task.scenarios still empty, no
+  // scenario results on disk yet), so this never fires there — there is no v2
+  // identity yet to protect. `scenarioResults` is already listed above, so it
+  // is passed in rather than re-read by the guard.
   const taskForV2Guard = await readJson(join(runDir, 'task.json'), null)
   const guardScenarioIds = [
     ...(taskForV2Guard?.scenarios || []).map((s) => s.id),
     ...scenarioResults.map((r) => r.id),
   ]
-  const v2Signal = hasDeclaredV2Signal({ scenarioIds: guardScenarioIds })
-  if (v2Signal) {
-    const manifestForV2Guard = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertManifestReadable({ signal: v2Signal, manifest: manifestForV2Guard, hint: `runDir=${runDir}` })
-  }
+  await assertRunV2Manifest(runDir, { scenarioIds: guardScenarioIds })
 
   // Task 8b: routed through updateObjectStatus(Locked) rather than the old
   // unconditional writeObjectsManifest — `locked` selects the variant that
@@ -351,8 +348,8 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // Review follow-up (fix A2, Task 3 review): `.catch(() => null)` normalizes a
     // corrupt/unparseable manifest to "absent" for this read, same as readJson's own
     // ENOENT-to-null fallback. This is the ONLY guard-relevant read in this function
-    // (see hasDeclaredV2Signal above) that reaches this point when v2Signal was false
-    // — i.e. there is no v2 identity here for THIS module to protect (that check
+    // that reaches this point when assertRunV2Manifest (above) found no v2 signal —
+    // i.e. there is no v2 identity here for THIS module to protect (that check
     // already ran and would have thrown above if it applied). A corrupt file must
     // degrade gracefully here exactly like a missing one, not raw-crash with an
     // uncaught JSON.parse SyntaxError — the caller (runStage.mjs's runExecution),

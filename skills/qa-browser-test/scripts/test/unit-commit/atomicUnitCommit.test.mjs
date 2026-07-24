@@ -744,6 +744,96 @@ describe('commitUnit — v2 fail-closed manifest guard runs before any write (fi
     seedScenario(runDir, 'scenario-01')
     await expect(commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1 })).resolves.toBeDefined()
   })
+
+  // ── Final-review finding 1 — the guard reads the v2 signal through ────────
+  // isV2UnitId, so every id the CONSTRUCTOR can emit but the grammar refused to
+  // recognize (empty mode, whitespace surface — both reachable from a real
+  // `Applies to:` line, see executionUnitId.test.mjs) walked straight past it and
+  // mutated the run: scenario_end appended, task.json rewritten to status "pass",
+  // meta.json written, all with no frozen manifest backing the unit.
+  const BYPASSING_UNIT_IDS = [
+    ['an empty mode segment', 'scenario-01--Library-Report--'],
+    ['a surface containing a space', 'scenario-01--Library Report--authoring'],
+  ]
+
+  for (const [label, unitId] of BYPASSING_UNIT_IDS) {
+    it(`fires for a constructible v2 unit id with ${label}, writing NOTHING`, async () => {
+      seedV2ScenarioResult(runDir, unitId)
+      // Deliberately: no coverage_execution_manifest.json.
+
+      const err = await commitUnit({ runDir, kind: 'scenario', unitId, attempt: 1 }).catch((e) => e)
+
+      expect(err).toBeInstanceOf(Error)
+      expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+      expect(existsSync(join(runDir, 'scenarios', unitId, 'meta.json'))).toBe(false)
+      const events = await readEvents(runDir)
+      expect(events.filter((e) => e.kind === 'scenario_end' && e.id === unitId)).toHaveLength(0)
+      expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
+    })
+  }
+})
+
+// ── Final-review finding 2 — an OBJECT commit's unitId is an object/page name, ─
+// never v2-shaped by construction, so the hoisted `isV2UnitId(unitId)` guard
+// above skipped object commits entirely. The run's v2 identity still made
+// reconcileFromDisk throw V2_MANIFEST_REQUIRED at the very end of
+// commitUnitLocked — but only AFTER updateObjectStatusLocked had marked the
+// manifest entry terminal and object_end had been appended, while meta.json was
+// never written. The unit then reads as uncommitted and gets re-dispatched
+// against an entry already marked created. C2.6's component-scoped object
+// retries make this reachable. The guard must derive the v2 signal from the RUN
+// (task.json scenario ids + on-disk scenario result ids), the way
+// reconciler.mjs's own guard does, not from the unit id alone.
+describe('commitUnit — the v2 guard covers OBJECT commits too (fix A2 review, finding 2)', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  const V2_SCENARIO_ID = 'scenario-01--Library-Report--authoring'
+
+  async function seedV2RunWithPendingObject(dir, name) {
+    writeFileSync(join(dir, 'task.json'), JSON.stringify({
+      run_id: 'R', stages: {}, scenarios: [{ id: V2_SCENARIO_ID, status: 'pending' }],
+    }))
+    await seedObject(dir, name)
+    // Deliberately: no coverage_execution_manifest.json.
+  }
+
+  it('throws V2_MANIFEST_REQUIRED without touching the objects manifest or events.jsonl', async () => {
+    await seedV2RunWithPendingObject(runDir, 'A')
+
+    const err = await commitUnit({ runDir, kind: 'object', unitId: 'A', attempt: 1 }).catch((e) => e)
+
+    expect(err).toBeInstanceOf(Error)
+    expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.strategy_objects[0].status).toBe('in_progress')
+    const events = await readEvents(runDir)
+    expect(events.filter((e) => e.kind === 'object_end' && e.id === 'A')).toHaveLength(0)
+    expect(existsSync(join(runDir, 'objects', 'A', 'meta.json'))).toBe(false)
+  })
+
+  it('still commits an object normally once the frozen manifest is present', async () => {
+    await seedV2RunWithPendingObject(runDir, 'A')
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 2,
+      execution_units: [{ id: V2_SCENARIO_ID, coverage_depth: 'master' }],
+    }))
+
+    const { meta } = await commitUnit({ runDir, kind: 'object', unitId: 'A', attempt: 1 })
+    expect(meta.object_name).toBe('A')
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(manifest.strategy_objects[0].status).toBe('created')
+  })
+
+  it('never fires for an object commit in a v1 run (no v2-shaped scenario id anywhere)', async () => {
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      run_id: 'R', stages: {}, scenarios: [{ id: 'scenario-01', status: 'pending' }],
+    }))
+    await seedObject(runDir, 'A')
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'A', attempt: 1 })).resolves.toBeDefined()
+  })
 })
 
 describe('commitUnit — finding_id stamp atomic write (F5)', () => {

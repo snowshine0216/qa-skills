@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
-import { freezeManifest, carryForwardResults } from '../../lib/coverage-contract/manifestFreeze.mjs'
+import {
+  freezeManifest, carryForwardResults,
+  MANIFEST_UNIT_ID_INVALID, MANIFEST_UNIT_ID_DUPLICATE,
+} from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 const PARSED_PLAN = {
   scenarios: [
@@ -71,6 +74,71 @@ describe('freezeManifest', () => {
     const copy = JSON.parse(JSON.stringify(manifest))
     freezeManifest(manifest)
     expect(manifest).toEqual(copy)
+  })
+})
+
+// ── Final-review findings 1 & 4 — freeze is the last moment before a manifest ─
+// becomes the run's immutable unit-identity authority, so it is where unit-id
+// integrity has to hold. Two invariants, both previously unenforced:
+//   1. every emitted id satisfies isV2UnitId — otherwise the id sails past every
+//      V2_MANIFEST_REQUIRED guard, which reads the v2 signal through that same
+//      predicate (see executionUnitId.test.mjs / atomicUnitCommit.test.mjs);
+//   2. ids are unique — a repeated `Applies to:` coordinate otherwise yields two
+//      identical units, an inflated expected_counts.browser_units, and a
+//      double-materialized projection.
+describe('freezeManifest — execution-unit id integrity gate', () => {
+  function manifestWithUnitIds(ids) {
+    return {
+      coverage_contract_version: 2,
+      source_scenarios: [],
+      execution_units: ids.map((id) => ({ id, kind: 'browser', coverage_depth: 'master' })),
+      checks: [],
+      content_hash: null,
+    }
+  }
+
+  it('rejects an id that isV2UnitId does not recognize, naming it', () => {
+    const err = (() => { try { freezeManifest(manifestWithUnitIds(['unit-1'])) } catch (e) { return e } })()
+    expect(err).toBeInstanceOf(Error)
+    expect(err.code).toBe(MANIFEST_UNIT_ID_INVALID)
+    expect(err.message).toContain('unit-1')
+  })
+
+  it('rejects a duplicated id, naming it once', () => {
+    const duplicated = 'scenario-01--Library-Report--authoring'
+    const err = (() => { try { freezeManifest(manifestWithUnitIds([duplicated, duplicated])) } catch (e) { return e } })()
+    expect(err).toBeInstanceOf(Error)
+    expect(err.code).toBe(MANIFEST_UNIT_ID_DUPLICATE)
+    expect(err.message.match(new RegExp(duplicated, 'g'))).toHaveLength(1)
+  })
+
+  it('rejects a manifest built from a plan whose "Applies to:" repeats one coordinate', () => {
+    const duplicatedCoordinate = {
+      scenarios: [{
+        id: 'scenario-01', title: 'Repeated coordinate', priority: 'P1', iterates: [],
+        matrix: [
+          { surface: 'Library-Report', mode: 'authoring' },
+          { surface: 'Library-Report', mode: 'authoring' },
+        ],
+      }],
+    }
+    expect(() => freezeManifest(buildManifest({
+      parsedPlan: duplicatedCoordinate, objectsToCreate: {}, envBuildIdentity: null, policy: {}, contractVersion: 2,
+    }))).toThrow(/MANIFEST_UNIT_ID_DUPLICATE/)
+  })
+
+  it('accepts a unit id with an empty mode segment — the lenient "Applies to:" grammar emits those', () => {
+    expect(() => freezeManifest(manifestWithUnitIds(['scenario-01--Library-Report--']))).not.toThrow()
+  })
+
+  it('accepts an unsupported (non-browser) unit alongside browser units', () => {
+    const manifest = manifestWithUnitIds(['scenario-01--Library-Report--authoring', 'scenario-01--Mobile--authoring'])
+    manifest.execution_units[1] = { ...manifest.execution_units[1], kind: 'unsupported', coverage_depth: null }
+    expect(() => freezeManifest(manifest)).not.toThrow()
+  })
+
+  it('accepts a manifest with no execution_units at all (empty plan)', () => {
+    expect(() => freezeManifest({ coverage_contract_version: 2, checks: [] })).not.toThrow()
   })
 })
 

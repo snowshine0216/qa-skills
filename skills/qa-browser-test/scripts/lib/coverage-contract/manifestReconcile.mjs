@@ -11,10 +11,18 @@ export function manifestBrowserUnits(manifest) {
   return (manifest?.execution_units || []).filter((unit) => unit.kind === 'browser')
 }
 
+// Pure: the projection entries that carry an id at all. A null/undefined hole (hand-edited
+// or truncated task.json) has nothing to reconcile against, and this module's whole contract
+// is to degrade rather than crash on a damaged projection — so holes are dropped here, once,
+// instead of raising a raw TypeError out of `entry.id` in every consumer below.
+function withIds(scenarios) {
+  return (scenarios || []).filter(Boolean)
+}
+
 // Group projection entries by id, preserving first-to-last projection order per id.
 function groupById(scenarios) {
   const grouped = new Map()
-  for (const entry of scenarios || []) {
+  for (const entry of withIds(scenarios)) {
     grouped.set(entry.id, [...(grouped.get(entry.id) || []), entry])
   }
   return grouped
@@ -46,7 +54,7 @@ export function diagnoseProjection({ manifest, scenarios }) {
   const missing = browserUnits.filter((unit) => !grouped.has(unit.id)).map((unit) => unit.id)
   const duplicates = browserUnits.filter((unit) => (grouped.get(unit.id) || []).length > 1).map((unit) => unit.id)
 
-  const projectionIds = (scenarios || []).map((entry) => entry.id)
+  const projectionIds = withIds(scenarios).map((entry) => entry.id)
   const extra = orderedUniqueIds(projectionIds.filter((id) => !browserUnitIds.has(id)))
 
   return { ok: missing.length === 0 && extra.length === 0 && duplicates.length === 0, missing, extra, duplicates }
@@ -71,7 +79,8 @@ function seedPendingEntry(unit, scenarioLookup, knownStatuses) {
  * status, seeded with that status instead — never applied to a unit already present in
  * the projection); a duplicated id collapses to its first occurrence, quarantining the
  * later ones; an id absent from the manifest browser-unit set is an extra and is
- * quarantined verbatim (never included in `scenarios`).
+ * quarantined verbatim (never included in `scenarios`); a null/undefined hole carries no
+ * id to reconcile against and is dropped (see withIds).
  */
 export function materializeProjection({ manifest, scenarios, knownStatuses = null }) {
   const browserUnits = manifestBrowserUnits(manifest)
@@ -84,7 +93,7 @@ export function materializeProjection({ manifest, scenarios, knownStatuses = nul
     return entries && entries.length > 0 ? entries[0] : seedPendingEntry(unit, scenarioLookup, knownStatuses)
   })
 
-  const quarantined = (scenarios || []).filter((entry) => {
+  const quarantined = withIds(scenarios).filter((entry) => {
     if (!browserUnitIds.has(entry.id)) return true
     return grouped.get(entry.id)[0] !== entry
   })

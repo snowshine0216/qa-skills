@@ -100,18 +100,29 @@ function mergeComponents(priorComponents, incomingComponents) {
 // stores: `{component_id, status, verification}`) — `c.verification ?? c` tolerates a caller
 // (or a hand-built test fixture) passing bare verification records directly.
 //
-// `priorEntry` (checklist 2 / Task 6) is the manifest row BEFORE this update — when supplied,
-// its own `components[]` (if any) is merged with the incoming set via mergeComponents before
+// `priorEntry` (checklist 2 / Task 6) is the manifest row BEFORE this update — its own
+// `components[]` (if any) is merged with the incoming set via mergeComponents before
 // deriving status, so a retry that omits already-ready components never loses them.
-// `priorEntry` is optional (defaults to null) so every pre-Task-6 caller of this function
-// (there are none outside this module, but the contract is documented here once) stays
-// byte-identical when it is omitted.
+// `priorEntry` is optional (defaults to null) so a caller with no row to merge against
+// stays on the incoming-only path.
+//
+// Final-review finding 3: an entry is component-aware once EITHER side carries
+// components — the prior row counts, not just the incoming update. Deriving only from
+// the incoming set let a single component-less write (a legacy-shaped retry result, or
+// reconciler.mjs re-reading a component-less result.json off disk on every later CLI
+// invocation) overwrite a component-aware entry's derived status with whatever scalar
+// status it claimed, silently re-accepting an object whose components[] still records a
+// failed component: runStage's isPending went false so it was never retried, and
+// partialObjectsComponentGaps stopped naming the failed component. `created` is derived
+// here for the same reason — a component-less update must not set it directly either,
+// or the entry reads terminal on the flag while its status says otherwise.
 function resolveEntryFields(fields, priorEntry = null) {
-  const components = fields?.components
-  if (!Array.isArray(components) || components.length === 0) return fields
-  const merged = mergeComponents(priorEntry?.components, components)
+  const incoming = Array.isArray(fields?.components) ? fields.components : []
+  const prior = Array.isArray(priorEntry?.components) ? priorEntry.components : []
+  if (incoming.length === 0 && prior.length === 0) return fields
+  const merged = mergeComponents(prior, incoming)
   const status = deriveStatusFromComponents(merged)
-  return { ...fields, components: merged, status }
+  return { ...fields, components: merged, status, created: status === 'created' }
 }
 
 // Pure: locate the object ids that belong to page `pageId` on a sub-object-v1 manifest —

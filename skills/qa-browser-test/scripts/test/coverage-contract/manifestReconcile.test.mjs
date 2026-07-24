@@ -170,6 +170,23 @@ describe('materializeProjection', () => {
     expect(manifest).toEqual(manifestCopy)
     expect(scenarios).toEqual(scenariosCopy)
   })
+
+  // Final-review finding 4: both entry points group by `entry.id` unguarded, so a
+  // null/undefined hole in a hand-edited or truncated task.json projection raised a
+  // raw TypeError out of a module whose entire contract is "never throws, degrade
+  // gracefully" (the reconcile recovery path is best-effort by design). A holed entry
+  // carries no id to reconcile against, so it is dropped, not quarantined.
+  it('drops a null/undefined projection entry instead of raising a TypeError', () => {
+    const projection = [null, ...completeProjection(), undefined]
+    const result = materializeProjection({ manifest: buildTestManifest(), scenarios: projection })
+    expect(result.scenarios).toEqual(completeProjection())
+    expect(result.quarantined).toEqual([])
+  })
+
+  it('diagnoses a projection containing a null entry without throwing', () => {
+    const diagnosis = diagnoseProjection({ manifest: buildTestManifest(), scenarios: [null, ...completeProjection()] })
+    expect(diagnosis.ok).toBe(true)
+  })
 })
 
 // Duplication fix (review follow-up, Task 2): `manifestBrowserUnits` was a private

@@ -564,6 +564,36 @@ describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () =>
     rmSync(runDir, { recursive: true, force: true })
   })
 
+  // Final-review finding 3: the pin above only covers a component-less result landing
+  // on an entry with NO prior components. The dangerous case is the opposite one — a
+  // component-aware entry (grid ready, filter failed) whose retry writes a LEGACY
+  // component-less result.json claiming "created". reconcileFromDisk re-reads that
+  // result on EVERY later CLI invocation, so the entry stays re-poisoned even without
+  // a fresh commit: status flips to 'created', the failed component stops being named
+  // by partialObjectsComponentGaps, and runStage's isPending goes false so the object
+  // is never retried.
+  it('a component-less result must NOT overwrite a component-aware entry back to "created"', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'rec-poison-'))
+    await seedRun(runDir, { manifest: {
+      strategy_objects: [{
+        name: 'A', status: 'partial', created: false,
+        components: [componentEntry('grid', 'ready'), componentEntry('filter', 'failed')],
+      }],
+      standalone_files: [],
+    } })
+    mkdirSync(join(runDir, 'objects/A'), { recursive: true })
+    await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
+
+    await reconcileFromDisk(runDir)
+
+    const manifest = await repoReadObjectsManifest(runDir)
+    const a = manifest.strategy_objects.find((o) => o.name === 'A')
+    expect(a.status).toBe('partial')
+    expect(a.created).toBe(false)
+    expect(a.components.map((c) => c.status)).toEqual(['ready', 'failed'])
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
   it('a presence-only standalone file gets a presence_only advisory marker on reconcile', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'rec-adv-'))
     await seedRun(runDir, { manifest: {

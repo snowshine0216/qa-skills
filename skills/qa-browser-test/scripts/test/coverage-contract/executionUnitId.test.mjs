@@ -98,3 +98,46 @@ describe('isV2UnitId / parseExecutionUnitId — grammar round-trip', () => {
     })
   })
 })
+
+// ── Final-review finding 1 — the grammar must be TOTAL over what the ────────
+// CONSTRUCTOR can emit, not merely over its tidiest output. planGrammar.mjs
+// parses an `Applies to:` coordinate with no "/mode" as `{surface: pair, mode:
+// ''}` (lenient, ADR 0012) and never rejects a surface with a space, and
+// manifestBuilder marks the resulting unit `kind: 'browser'` either way — so
+// those ids DO reach the run. Every place isV2UnitId is the v2 identity signal
+// (v2ManifestGuard.mjs's hasDeclaredV2Signal/hasV2ShapedHeaders, and through
+// them the V2_MANIFEST_REQUIRED guards in atomicUnitCommit/reconciler) is
+// bypassable for exactly the ids the grammar refuses to recognize.
+describe('isV2UnitId — totality over every id buildExecutionUnitId can produce', () => {
+  const CONSTRUCTIBLE_IDS = [
+    ['an empty mode — an "Applies to:" coordinate with no "/mode"', 'scenario-01', 'Library-Report', ''],
+    ['a surface containing a space', 'scenario-01', 'Library Report', 'authoring'],
+    ['a mode containing a space', 'scenario-01', 'Library-Report', 'read only'],
+    ['an empty surface', 'scenario-01', '', 'authoring'],
+    ['an empty surface AND an empty mode', 'scenario-01', '', ''],
+  ]
+
+  for (const [label, sourceId, surface, mode] of CONSTRUCTIBLE_IDS) {
+    it(`accepts an id with ${label}`, () => {
+      expect(isV2UnitId(buildExecutionUnitId(sourceId, surface, mode))).toBe(true)
+    })
+
+    it(`parses an id with ${label} back into its exact parts`, () => {
+      expect(parseExecutionUnitId(buildExecutionUnitId(sourceId, surface, mode)))
+        .toEqual({ sourceId, surface, mode })
+    })
+  }
+
+  // The one place parse cannot recover the constructor's inputs: rightmost-split
+  // (pinned above) hands the leading "--"-separated chunk of a compound MODE to
+  // the surface instead. Recognition — the property every guard depends on — is
+  // still total, so pin that half explicitly rather than leaving the id looking
+  // like a grammar gap.
+  it('still ACCEPTS an id whose mode contains "--", even though rightmost-split re-attributes it to the surface', () => {
+    const id = buildExecutionUnitId('scenario-01', 'Library-Report', 'authoring--variant')
+    expect(isV2UnitId(id)).toBe(true)
+    expect(parseExecutionUnitId(id)).toEqual({
+      sourceId: 'scenario-01', surface: 'Library-Report--authoring', mode: 'variant',
+    })
+  })
+})
