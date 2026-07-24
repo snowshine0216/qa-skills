@@ -33,6 +33,19 @@ import { resolveObservableSubstitutions } from './observabilityContract.mjs'
 
 export const EXECUTION_CONTRACT_FILENAME = 'qa_execution_contract.json'
 
+// Pure: a parity-port feature whose capability matrix is required is legitimate
+// grounds for the execution-contract sidecar even without a change-derived risk
+// ledger. Its scenarios already carry the surface matrices the campaign model
+// collapses to one master + canaries, and the parity capability matrix (captured
+// in the spine) is the risk basis. Without this carve-out such a run is
+// legacy-inert (no risk_vectors[] -> no sidecar), so the qa-browser-test consumer
+// fans every Applies-to surface coordinate into a full master — the surface
+// triplication this fix removes.
+export function isParityCapabilityRun(spine) {
+  return String(spine?.feature_type ?? '').trim() === 'parity-port'
+    && String(spine?.capability_applicability ?? '').trim() === 'required'
+}
+
 // Pure: does the Jira artifact name implementation changes (PRs/commits) that
 // GitHub evidence is expected to corroborate?
 const IMPLEMENTATION_CHANGE_PATTERNS = [
@@ -124,8 +137,12 @@ async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyF
 export async function prepareExecutionContract({ featureId, runDir, planText, sourcePath, classifyFn }) {
   const ledgerJson = await readJson(join(runDir, 'context', `coverage_ledger_${featureId}.json`), null)
   const parsed = parseRiskLedgerJson(ledgerJson || {})
-  const previous = await readExistingSidecar(join(runDir, EXECUTION_CONTRACT_FILENAME), parsed.riskVectors !== null)
-  if (parsed.riskVectors === null) return null
+  // A parity-capability run has valid execution-contract grounds even with no
+  // risk_vectors[] — its scenarios drive the master/canary surface collapse.
+  const parityRun = isParityCapabilityRun(await loadCoverageSpine(runDir, featureId))
+  const hasMachinery = parsed.riskVectors !== null || parityRun
+  const previous = await readExistingSidecar(join(runDir, EXECUTION_CONTRACT_FILENAME), hasMachinery)
+  if (parsed.riskVectors === null && !parityRun) return null
 
   await assertGithubEvidenceUsable(runDir, featureId)
   const observablePlan = await assertEquivalenceResolved(runDir, featureId)
@@ -137,7 +154,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
     featureId,
     planSha256: createHash('sha256').update(String(planText)).digest('hex'),
     scenarios: parseQaPlan(String(planText)).scenarios,
-    riskVectors: parsed.riskVectors,
+    riskVectors: parsed.riskVectors ?? [],
     idMigrations: parsed.idMigrations,
     deferredCoverage: parseDeferredCoverage(ledgerJson),
     evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,
