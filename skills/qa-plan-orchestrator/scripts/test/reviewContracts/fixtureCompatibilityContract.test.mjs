@@ -97,7 +97,61 @@ Provides fixture capabilities: column-axis
     expect(result.warnings).toHaveLength(1)
     expect(result.warnings[0]).toContain('Reorder three columns on DSH_BasicGrid')
     expect(result.warnings[0]).toContain('DSH_BasicGrid')
-    expect(result.warnings[0]).toContain('axis-cardinality')
+    // The advisory must carry the ACTUAL floor the reviewer has to confirm
+    // against, not just the bare token: an advisory that says
+    // "axis-cardinality>=undefined" tells the Phase 5 reviewer nothing.
+    expect(result.warnings[0]).toContain('axis-cardinality>=2')
+    expect(result.warnings[0]).not.toContain('undefined')
+  })
+
+  it('names only the UNMET requirements in the advisory, not the ones the candidate already satisfies', () => {
+    const md = `
+${PRE_REQUISITES_HEADER}
+| DSH_BasicGrid | grid | tests |
+Fixture: DSH_BasicGrid
+Provides fixture capabilities: column-axis
+
+- EndToEnd
+    * <P1> Reorder three columns on DSH_BasicGrid
+        - Requires fixture capabilities: column-axis; axis-cardinality>=2
+        - Open DSH_BasicGrid
+            - Drag column three left
+                - Column order updates
+`
+    const result = validateFixtureCompatibility(md)
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain('axis-cardinality>=2')
+    expect(result.warnings[0]).not.toContain('column-axis')
+  })
+
+  it('keeps the advisory verdict on a mixed advisory/fails scenario but still names the definitively-failing candidates', () => {
+    // A possibly-satisfying candidate (unknown cardinality) means we genuinely
+    // cannot fail deterministically — the advisory verdict is correct. But the
+    // reviewer must still SEE the candidate that definitively cannot satisfy,
+    // otherwise a real, provable mismatch is silently dropped from the report.
+    const md = `
+${PRE_REQUISITES_HEADER}
+| DSH_Unknown | grid | no explicit cardinality declared |
+| DSH_Below | grid | explicit cardinality below the floor |
+Fixture: DSH_Unknown
+Provides fixture capabilities: column-axis
+Fixture: DSH_Below
+Provides fixture capabilities: column-axis; axis-cardinality=1
+
+- EndToEnd
+    * <P1> Reorder columns on DSH_Unknown and on DSH_Below
+        - Requires fixture capabilities: column-axis; axis-cardinality>=2
+        - Open DSH_Unknown
+            - Drag column three left
+                - Column order updates
+`
+    const result = validateFixtureCompatibility(md)
+    expect(result.ok).toBe(true)
+    expect(result.failures).toEqual([])
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain('DSH_Unknown')
+    expect(result.warnings[0]).toContain('axis-cardinality>=2')
+    expect(result.warnings[0]).toContain('DSH_Below [axis-cardinality(below)]')
   })
 
   it('is ok (zero failures) when a plan has no capability annotations at all (backward compatible)', () => {

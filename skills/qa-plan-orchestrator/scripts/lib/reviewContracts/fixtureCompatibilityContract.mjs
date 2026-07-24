@@ -22,6 +22,14 @@
 // run.advisories via the postValidate wiring's `advisoryContext`) for the
 // Phase 5 reviewer rubric (Task 6) to pick up — `ok` stays true.
 //
+// Candidate precedence is ok > advisory > fails, and that ordering holds even
+// when a scenario references BOTH a possibly-satisfying candidate (unknown
+// cardinality) and a definitively-failing one: a candidate that might satisfy
+// means we cannot PROVE the scenario wrong, which is this gate's whole point.
+// The definitively-failing candidates are not lost, though — advisoryForScenario
+// names them and their unmet reasons inside the advisory, so the reviewer still
+// sees every provable mismatch.
+//
 // Rule 2 (axis/layout/structure requirements must bind to a DECLARING
 // fixture, never be satisfied "by prose") needs no separate code path: a
 // fixture that declares nothing has no matching capability token, so
@@ -98,9 +106,27 @@ function failureForScenario(title, requirements, candidates) {
   return `Scenario "${title}" requires fixture capabilities (${reqSummary}) unsatisfied by every referenced fixture: ${detail}.`
 }
 
-function advisoryForScenario(title, candidate) {
-  const tokens = candidate.unmet.map(describeRequirement).join(', ')
-  return `Scenario "${title}" requires ${tokens} — fixture "${candidate.name}" declares no explicit axis-cardinality yet; routing to Phase 5 reviewer for confirmation (fixture-capability rubric).`
+// Pure: the REAL requirement objects ({token, value}) behind a candidate's
+// unmet entries ({token, reason}). Rendering must go through these — an unmet
+// entry carries no `value`, so describing it directly loses the actual floor
+// ("axis-cardinality>=undefined") in the very message the Phase 5 reviewer
+// needs it in.
+function unmetRequirements(requirements, unmet) {
+  const unmetTokens = new Set(unmet.map((item) => item.token))
+  return requirements.filter((requirement) => unmetTokens.has(requirement.token))
+}
+
+// The advisory verdict itself stays (a candidate with unknown cardinality
+// MIGHT satisfy, so we cannot deterministically fail — rule 3), but any
+// candidate that definitively CANNOT satisfy is still named here: those are
+// provable mismatches the author must see, and the advisory is the only
+// channel that survives when the verdict is not a failure.
+function advisoryForScenario(title, requirements, advisoryCandidate, failingCandidates) {
+  const tokens = unmetRequirements(requirements, advisoryCandidate.unmet).map(describeRequirement).join(', ')
+  const routing = `Scenario "${title}" requires ${tokens} — fixture "${advisoryCandidate.name}" declares no explicit axis-cardinality yet; routing to Phase 5 reviewer for confirmation (fixture-capability rubric).`
+  if (failingCandidates.length === 0) return routing
+  const detail = failingCandidates.map(unmetDetail).join('; ')
+  return `${routing} Also referenced, but deterministically unable to satisfy it: ${detail}.`
 }
 
 // Pure: evaluate one scenario block's Requires↔Provides compatibility.
@@ -113,7 +139,10 @@ function evaluateScenario(block, fixtures) {
   if (candidates.some((candidate) => candidate.status === 'ok')) return { failures: [], warnings: [] }
 
   const advisoryCandidate = candidates.find((candidate) => candidate.status === 'advisory')
-  if (advisoryCandidate) return { failures: [], warnings: [advisoryForScenario(title, advisoryCandidate)] }
+  if (advisoryCandidate) {
+    const failing = candidates.filter((candidate) => candidate.status === 'fails')
+    return { failures: [], warnings: [advisoryForScenario(title, requirements, advisoryCandidate, failing)] }
+  }
 
   return { failures: [failureForScenario(title, requirements, candidates)], warnings: [] }
 }
