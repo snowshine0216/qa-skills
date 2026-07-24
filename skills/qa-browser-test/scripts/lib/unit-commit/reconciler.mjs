@@ -7,7 +7,7 @@ import { deriveStatusFromComponents } from '../object-provisioning/componentRead
 import { assertSafeUnitName } from './unitContainer.mjs'
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
-import { manifestBrowserUnits } from '../coverage-contract/manifestReconcile.mjs'
+import { manifestBrowserUnits, isV3Manifest } from '../coverage-contract/manifestReconcile.mjs'
 import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
 
@@ -365,7 +365,13 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // task.scenarios) and record it in the quarantine file for a human to inspect —
     // reconcile is best-effort by design (mirrors the LEGACY_LAYOUT/OBJECTS_* guards
     // above, which also degrade rather than corrupt state).
-    if (coverageManifest) {
+    //
+    // v3 exclusion: manifestBrowserUnits is v2 identity machinery (see manifestReconcile.mjs's
+    // SCOPE note) and reports zero units for a coverage-contract v3 manifest, which would make
+    // EVERY v3 result.json look like an orphan and get quarantined on the very first reconcile.
+    // A v3 result's id is validated against the frozen v3 manifest by v3ExecutionRuntime.mjs's
+    // ingestV3Results instead, so this check has nothing to add for v3.
+    if (coverageManifest && !isV3Manifest(coverageManifest)) {
       const manifestUnitIds = new Set(manifestBrowserUnits(coverageManifest).map((u) => u.id))
       const orphanResults = scenarioResults.filter((r) => !manifestUnitIds.has(r.id))
       if (orphanResults.length > 0) {

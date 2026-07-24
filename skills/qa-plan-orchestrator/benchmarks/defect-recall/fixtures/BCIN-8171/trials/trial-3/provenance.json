@@ -1,0 +1,16 @@
+{
+  "feature_key": "BCIN-8171",
+  "trial": "trial-3",
+  "role": "post_enhancement_frozen_replay",
+  "model_id": "gpt-5.6-codex",
+  "prompt_sha256": "ce065c2fbcca116a7595ae43b058b8fccada81cf8434d3c082e3c1122bbf0eb4",
+  "evidence_sha256": "9a55025bfe88f63d03987b06961f4737de2edac036b703bad48d02651183b39d",
+  "knowledge_sha256": "eb07f2921694651330cfeb72a0d6835973aa6223695b6cecf5d89d7ab79ab06f",
+  "generation_settings": {
+    "temperature": "agent-default",
+    "max_output_tokens": "agent-default"
+  },
+  "sanitized_sha256": "1c135362a93310d643bf87d4d06710941c1b7f401c1536b16b12050f70bdb38a",
+  "secret_findings": 0,
+  "note": "Trial 3 was generated in isolation from other replay outputs; only allowed frozen evidence and production planning references were used."
+}

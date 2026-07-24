@@ -215,11 +215,16 @@ Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
   - \`OTHER\`
 
 Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
+For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
+propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
+infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
+\`product_assertion\` for a product behavior that blocks the campaign. PASS uses \`null\`.
 
 \`\`\`json
 {
   "scenario_id": "scenario-01",
   "status": "pass|fail|blocked",
+  "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
   "steps_total": <number>,
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",

@@ -13,7 +13,11 @@ import { classifierStagingOutputPath } from './classifierPromotion.mjs'
 const ROLES = ['library', 'webstation', 'bi_web']
 // Shared verbatim across both prompts (from-scratch Rules + audit Constraints) so the
 // two modes can never drift on the completeness contract enforced by fixtureCoverage.mjs.
-const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one surface-blind binding — ALWAYS emit that one; it is the fallback every surface relies on. Do not invent a fixture or defer a value to a human. A member MAY carry ADDITIONAL bindings that each set an optional `surface` to override the fallback for that one surface (e.g. a dashboard fixture for `Library-Dashboard-ModernGridViz` while the surface-blind binding keeps serving report units) — a fixture must be usable ON the surface of the unit that binds it: a report is NOT a dataset of a dashboard. A `surface` must exactly match a surface in that scenario\'s `Applies to:` matrix, and at most one binding may exist per (member, surface).'
+// Finding 5 (review round 1): this per-run injected sentence used to say "do not invent
+// a fixture or defer a value to a human", contradicting the rewritten qa-dep-classifier
+// agent-md contract (which binds a route only when authorability is verified, else emits
+// `feasibility: "unverified"` + `remediation`). Aligned to match, kept short.
+const BINDING_RULE = 'Every `Iterates:` member declared in the plan MUST appear in exactly one surface-blind binding — ALWAYS emit that one; it is the fallback every surface relies on. Bind a route only when authorability is verified — otherwise still emit the binding, marking its fixture `feasibility: "unverified"` with a `remediation` note. A member MAY carry ADDITIONAL bindings that each set an optional `surface` to override the fallback for that one surface (e.g. a dashboard fixture for `Library-Dashboard-ModernGridViz` while the surface-blind binding keeps serving report units) — a fixture must be usable ON the surface of the unit that binds it: a report is NOT a dataset of a dashboard. A `surface` must exactly match a surface in that scenario\'s `Applies to:` matrix, and at most one binding may exist per (member, surface).'
 
 // Task 7 (fix A3 part 2): a scenario with NO `Iterates:` declaration still has ordinary
 // Given/When/Then steps that need a fixture for setup sometimes. Unlike iteration

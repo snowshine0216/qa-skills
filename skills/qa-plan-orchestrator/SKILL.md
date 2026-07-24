@@ -103,6 +103,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 ├── task.json                         ← workflow state
 ├── run.json                          ← run metadata
 ├── qa_plan_final.md                  ← promoted final plan (canonical)
+├── qa_execution_contract.json        ← machine-owned execution contract sidecar (risk-machinery runs only — see "Execution Contract Sidecar")
 ├── qa_plan_final.xmindmark           ← XMindMark companion: paste into https://markxmind.js.org/ to render as XMind
 ├── context/                          ← evidence and review artifacts
 │   ├── jira_issue_BCIN-1234.md
@@ -133,6 +134,157 @@ output/qa-plan-orchestrator/BCIN-1234/
 - Source Draft path
 
 Empty fields are omitted entirely (no "N/A" rows).
+
+## Execution Contract Sidecar (`qa_execution_contract.json`, v1)
+
+Phase 7 emits a machine-owned execution contract atomically next to `qa_plan_final.md`
+so the browser consumer never re-infers fixture, check, priority, or scheduling
+semantics from the Markdown (source: `scripts/lib/execution/executionContractBuilder.mjs`
++ `executionContractSchema.mjs` + `executionContractEmission.mjs`, wired in
+`scripts/lib/final/phase7PlanPromotion.mjs`).
+
+- **Version fields are distinct**: `execution_contract_schema_version: 1` (sidecar shape)
+  and `browser_coverage_contract_version: 3` (consumer contract). An unknown schema
+  version fails closed — nothing else in the document is interpreted.
+- **When emitted**: only for runs whose coverage ledger carries `risk_vectors[]`
+  (the risk machinery). Legacy runs promote exactly as before and write NO sidecar —
+  an old plan without the sidecar remains coverage-contract v1/v2.
+- **What it carries**: `plan_sha256` of the exact promoted plan bytes; `campaigns[]`
+  (one evidence-selected master per campaign with recorded selected/rejected reasons,
+  mandatory `master_pass`-unlocked canaries for P0/P1, `required_initial_state` /
+  `state_mutations` / `reset_strategy` / `idempotent` / `depends_on` /
+  `must_run_in_order`, and checks whose `Iterates:` values follow the
+  first-value-executed projection); `knowledge_feedback[]` typed capture probes
+  (sanitized allowlist — capture instructions only, never inferred facts);
+  `manual_gates[]` (route-specific, owner + evidence schema); approved
+  `deferred_coverage[]`; `id_migrations[]` after real semantic change.
+- **Phase 7 refuses promotion** (writes neither `qa_plan_final.md` nor the
+  sidecar — though `objects_to_create.json` may already have been resolved to
+  disk by the fixture-manifest step before schema validation refuses) when: Jira names
+  implementation changes while GitHub evidence is `unavailable`; a P0/P1
+  value-equivalence/feasibility/observability gate fails against the run's frozen
+  evidence inventory; any check has an empty action/oracle or a campaign has zero
+  checks; a state-mutating campaign lacks a real reset contract; a P0/P1 gated-route
+  campaign lacks a manual-gate owner + evidence schema (optional assignments file:
+  `context/execution_gate_assignments_<KEY>.json`, `{ "<route>": { "owner", "evidence_schema" } }`);
+  or an unapproved P2/P3 deferral exists. A sidecar that already exists but is
+  invalid — or exists on a run without risk machinery — is a hard error, never a
+  legacy-fallback signal.
+- **Consumer modes (shipped — qa-browser-test `executionContractV3.mjs`)**: rollout is
+  `off | shadow | enforce` (`QA_EXECUTION_CONTRACT_MODE`; unknown values throw, never
+  fail open). `shadow` builds/compares v3 while executing legacy; a present but
+  invalid, unsupported, or digest-mismatched sidecar fails closed; a MISSING sidecar
+  on an old plan falls back to v1/v2 (backward compatibility); rollback flips the
+  mode to `off` without deleting sidecars or run artifacts. Enforce-mode live
+  dispatch stops at a designed gate pending the browser-test maintainer's
+  `shadow → enforce` approval.
+- **Master/canary/failure/status rules (consumer semantics)**: exactly one
+  evidence-selected master unit per campaign runs first; master failure blocks that
+  campaign's dependents and non-diagnostic canaries (declared diagnostics activate
+  instead); master success unlocks mandatory P0/P1 canaries (budget canaries only
+  within budget); fixture failure blocks every consumer of that fixture; reset
+  failure blocks every campaign sharing contaminated state; auth/environment/
+  build-health failure pauses the whole run. Status vocabulary is exact:
+  `pending` runnable, `conditional` inactive canary, `deferred` approved trim,
+  `manual_required` non-browser required evidence, `blocked` missing prerequisite,
+  `unsupported` evidence-confirmed product scope. Conditional/deferred never block
+  completion; required manual gates do. An append-only journal owns all tallies.
+- **Amplification formulas (gated)**: initial amplification =
+  `(initially schedulable master units + mandatory canaries) / unique executable
+  logical checks` and must be `<= 1.5`; conditional/diagnostic canaries count only
+  when activated and realized amplification must be `<= 2.0`; P0/P1 fixture-block
+  rate is exactly 0 and total fixture-block rate `<= 5%`. Manual/unsupported rows
+  are reported separately, never in numerator or denominator.
+- **Offline shadow gate**: `npm run eval:execution-contract-shadow` builds legacy
+  and v3 schedules for the four benchmark features from committed frozen snapshots
+  without dispatching browser work; missing replay snapshots report honestly red.
+
+## Risk, Evidence, and Value Contracts (Milestones A–C)
+
+Operational summary of the contracts the risk machinery enforces; the executable
+tests plus module headers under `scripts/lib/risk/`, `scripts/lib/spine/`, and
+`scripts/lib/execution/` are the precise authority (see `references/docs-governance.md`
+"Authority precedence").
+
+- **Evidence states and precedence.** GitHub evidence is exactly one of
+  `available | legitimately_empty | pre_implementation | unavailable`
+  (`evidenceStateContract.mjs`). Auth/network/tool failure is `unavailable`, never
+  an empty result; if Jira names implementation PRs while GitHub is `unavailable`,
+  P0/P1 finalization blocks. `pre_implementation` requires a refresh before
+  execution; `--refine` retries both nonterminal states. Precedence: expected
+  behavior comes from approved Jira AC/design (a conflicting implementation or
+  observation creates a risk); change impact from verified diffs/dependencies;
+  fixture feasibility from current execution/capability evidence; inventory proves
+  existence and observed capabilities only; reviewed knowledge is a prior and never
+  overrides newer direct evidence.
+- **Bounded surfaces and Workstation routes.** Candidate surfaces are the
+  capability-matrix-supported surfaces for the feature's product family, union
+  surfaces named by Jira/design/PR/release configuration — never every company
+  platform. An N/A needs positive evidence; a silent candidate surface gets at most
+  one primary-behavior P3 presence smoke per platform family, with no value/mode
+  multiplication. Workstation routes are capability-level:
+  `workstation_via_webstation` is browser-verifiable only with confirmed WebStation
+  parity for that behavior; `workstation_native_editor` covers native-shell
+  behavior without parity and is a manual-gated route. Cross-surface journeys may
+  combine native authoring with Library/WebStation consumption as ordered
+  multi-leg campaigns.
+- **Value fallback and registry lifecycle.** The spine resolver proposes value
+  equivalence; deterministic validation resolves every cited `change_id` /
+  `design_contract_id` / reviewed-knowledge ID — free text never proves collapse.
+  P0/P1 collapse needs positive shared-path/common-oracle evidence plus reviewer
+  confirmation; unresolved P0/P1 equivalence blocks finalization, while P2/P3
+  executes one feasible representative plus one applicable boundary canary and
+  records `equivalence_status: unverified`. Promoted values carry R1–R4 reasons.
+  The standing registry (`references/value-boundary-classes.md`) is reviewed:
+  one defect creates a feature-local candidate; shared promotion needs the same
+  mechanism in two independent features or one Critical/P0 shared-component
+  incident; rows record owner/provenance/match/yield/false-positive counters;
+  review above 30% false-positive rate; deprecate after two release trains without
+  valid application unless preserved with a reason. Runtime never edits the
+  registry — gap-miner emits `boundary_class_proposals.json` beside
+  `gap_findings.json` for knowledge-curator review.
+- **Typed observability.** `observable: true` is replaced by a typed contract:
+  `oracle_kind`, `required_probe`, a measurable threshold, and
+  `preflight_evidence_ref` (`observabilityContract.mjs`). Order assertions need at
+  least two distinct values and an observable order delta. P0/P1 execution blocks
+  on false/unverified preflight; representative substitution happens before manual
+  escalation.
+- **Semantic IDs.** Risks, checks, campaigns, and feedback probes carry
+  deterministic semantic ids (`risk_`/`check_`/`campaign_`/`probe_` + 8-hex,
+  `semanticId.mjs`); sequential ordinals (`CMP-n`, `CHK-n`, `FB-n`) are
+  display-only and never carry identity. Real semantic change mints a new id plus
+  an `id_migrations[]` row; pure reorders mint nothing.
+- **Route-independent manual gates.** Routes in `manual`,
+  `workstation_native_editor`, and `mobile` are completion-blocking regardless of
+  browser progress: each gated campaign carries a `manual_gates[]` entry with
+  owner + evidence schema (P0/P1 refuses promotion without one). Required
+  non-browser gates remain completion-blocking in every rollout mode.
+- **Feedback redaction and expiry.** Phase 7 emits typed capture probes only
+  (allowlisted evidence fields, never inferred facts). Execution-side feedback
+  (`knowledge_feedback_results.json`) uses the sanitized allowlist with relative
+  `result_ref` and alias/hashed environment — no credentials, authenticated URLs,
+  cookies, tokens, raw HTTP bodies, screenshots, or unrestricted error text;
+  collection into strategy-knowledge validates first and rejects on any failure.
+  A successful run verifies only its exact surface/route/environment-alias/build;
+  one failure stays `unverified`; `unsupported` needs authoritative evidence or two
+  reproducible clean-session failures with the same diagnosis. Facts expire:
+  outside the recorded release train or after 90 days they downgrade to
+  `unverified` pending confirmation. A probe's `evidence_required` entries are
+  capture labels, not an enforced schema — the persisted record's actual fields
+  are the consumer's own sanitized allowlist (`status`, `result_ref`,
+  `environment_alias`, ...); reconciling the two vocabularies is tracked as a
+  named follow-up in `benchmarks/defect-recall/MILESTONES.md`.
+- **Milestone authorities.** Milestone A (planner quality) exits via the planner
+  maintainer plus a blind score by an independent QA architect; Milestone B
+  (execution contract) exits only on the browser-test maintainer's explicit
+  `shadow → enforce` approval; Milestone C (learning loop) exits via the knowledge
+  curator + planner maintainer. None are self-approvable by the implementer; the
+  BCED-4819 holdout adjudicator cannot be the implementation owner. Scorecard and
+  approval register: `benchmarks/defect-recall/MILESTONES.md`.
+- **Backward compatibility.** Runs without risk machinery promote exactly as
+  before and write no sidecar; old plans without a sidecar stay coverage-contract
+  v1/v2 in every mode; a present but invalid or stale sidecar fails closed rather
+  than falling back; Milestone B/C failure never rolls back Milestone A.
 
 ## Pre-Requisites Contract
 

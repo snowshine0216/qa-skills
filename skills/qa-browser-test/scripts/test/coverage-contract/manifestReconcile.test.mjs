@@ -12,7 +12,10 @@ import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import { synthesizeBindings } from '../support/coverageContractPins.mjs'
-import { diagnoseProjection, materializeProjection, assertUnitInManifest, UNIT_NOT_IN_MANIFEST, manifestBrowserUnits } from '../../lib/coverage-contract/manifestReconcile.mjs'
+import {
+  diagnoseProjection, materializeProjection, assertUnitInManifest,
+  UNIT_NOT_IN_MANIFEST, manifestBrowserUnits, isV3Manifest,
+} from '../../lib/coverage-contract/manifestReconcile.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_ROOT = join(SCRIPT_DIR, '..', 'fixtures', 'coverage-contract-real-plans')
@@ -56,6 +59,21 @@ function completeProjection() {
     { id: 'unit-6', title: 'Dashboard filters', priority: 'P2', status: 'skipped', steps_pass: 0 },
   ]
 }
+
+const V3_MANIFEST = {
+  coverage_contract_version: 3,
+  execution_units: [
+    { unit_id: 'campaign_00000001:master', campaign_id: 'campaign_00000001', role: 'master' },
+  ],
+}
+
+const V3_PROJECTION = [{
+  id: 'campaign_00000001:master',
+  title: 'CMP-1:master',
+  priority: 'P0',
+  status: 'pending',
+  v3: { campaign_id: 'campaign_00000001', role: 'master' },
+}]
 
 describe('diagnoseProjection', () => {
   it('is ok with empty missing/extra/duplicates when the projection exactly covers the browser units', () => {
@@ -186,6 +204,31 @@ describe('materializeProjection', () => {
   it('diagnoses a projection containing a null entry without throwing', () => {
     const diagnosis = diagnoseProjection({ manifest: buildTestManifest(), scenarios: [null, ...completeProjection()] })
     expect(diagnosis.ok).toBe(true)
+  })
+})
+
+describe('coverage-contract v3 boundary', () => {
+  it('recognizes only the explicit v3 contract marker', () => {
+    expect(isV3Manifest(V3_MANIFEST)).toBe(true)
+    expect(isV3Manifest(buildTestManifest())).toBe(false)
+    expect(isV3Manifest({ execution_units: V3_MANIFEST.execution_units })).toBe(false)
+  })
+
+  it('does not diagnose a campaign-keyed v3 projection with v2 identity rules', () => {
+    expect(diagnoseProjection({ manifest: V3_MANIFEST, scenarios: V3_PROJECTION }))
+      .toEqual({ ok: true, missing: [], extra: [], duplicates: [] })
+  })
+
+  it('passes a v3 projection through without dropping its campaign identity metadata', () => {
+    const result = materializeProjection({ manifest: V3_MANIFEST, scenarios: V3_PROJECTION })
+    expect(result).toEqual({ scenarios: V3_PROJECTION, quarantined: [] })
+  })
+
+  it('leaves v3 unit validation to the v3 manifest-integrity boundary', () => {
+    expect(() => assertUnitInManifest({
+      manifest: V3_MANIFEST,
+      unitId: 'campaign_00000001:master',
+    })).not.toThrow()
   })
 })
 

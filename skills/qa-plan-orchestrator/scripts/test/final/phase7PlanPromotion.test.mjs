@@ -18,9 +18,12 @@
 // keeping the whole test deterministic and offline.
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promoteAndWriteFinalPlan, writeFinalizationCompanions } from '../../lib/final/phase7PlanPromotion.mjs'
+import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
+import { validateExecutionContract } from '../../lib/execution/executionContractSchema.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
 const PLAN_BODY = [
@@ -190,5 +193,253 @@ describe('writeFinalizationCompanions', () => {
     expect(existsSync(companions.xmindmarkPath)).toBe(true)
     const record = readFileSync(join(runDir, 'context', `finalization_record_${FEATURE_ID}.md`), 'utf8')
     expect(record).toContain('## XMindMark companion')
+  })
+})
+
+// --- Task 6: qa_execution_contract.json emission + Phase-7 refusal rules ----
+// Handoff obligations: (1) refuse promotion when Jira names implementation
+// changes and GitHub evidence is `unavailable` (Task 2's
+// isFinalizationBlockedByGithubEvidence, read from the run's
+// context/evidence_state_<KEY>.json); (2) run the priority-aware
+// value-equivalence check with the run's frozen evidence inventory (the same
+// gate machinery postValidatePhase5a uses). Legacy runs (no risk_vectors[])
+// skip contract emission entirely and promote as before.
+describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  const RISK = {
+    kind: 'state-transition',
+    priority: 'P0',
+    oracle: 'grid rows re-sort by the saved hierarchical definition',
+    source_refs: [`jira_issue_${FEATURE_ID}.md#outline`],
+    preconditions: ['report-open', 'outline-enabled'],
+    transitions: ['sort-definition-saved'],
+    boundaries: [],
+    coordinates: ['Library-Report/authoring'],
+    change_ids: ['CHG-7'],
+    evidence_status: 'available',
+  }
+  const riskId = riskVectorSemanticId(RISK)
+
+  const RISK_PLAN_BODY = [
+    `${FEATURE_ID} Advanced Sort QA Plan`,
+    '- Core Functional Flows',
+    '    - Hierarchical sorting',
+    '        - <P0> Toggle hierarchical sort and apply',
+    '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
+    `            - Risk refs: ${riskId}`,
+    '            - From Common Setup CS-su-p2-3',
+    '            - Toggle the hierarchical checkbox and apply',
+    '                - Grid rows re-sort by the saved definition',
+    '',
+    '## Pre-Requisites',
+    '',
+    'No additional fixtures required.',
+    '',
+  ].join('\n')
+
+  function makeRiskRunDir({ planBody = RISK_PLAN_BODY } = {}) {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.json`), JSON.stringify({
+      risk_vectors: [{ ...RISK, id: riskId, display_id: 'RISK-1' }],
+      coordinate_universe: { supported: ['Library-Report'], evidence_named: ['Library-Report'] },
+    }))
+    return runDir
+  }
+
+  const promote = () => promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null })
+
+  it('legacy-inert: a run without risk machinery promotes as before and writes NO sidecar', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    await promote()
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('emits a valid sidecar next to qa_plan_final.md with the sha-256 of the final plan bytes', async () => {
+    makeRiskRunDir()
+    await promote()
+
+    const sidecarPath = join(runDir, 'qa_execution_contract.json')
+    expect(existsSync(sidecarPath)).toBe(true)
+    const contract = JSON.parse(readFileSync(sidecarPath, 'utf8'))
+    expect(contract.execution_contract_schema_version).toBe(1)
+    expect(contract.browser_coverage_contract_version).toBe(3)
+    expect(contract.feature_id).toBe(FEATURE_ID)
+    const finalBytes = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    expect(contract.plan_sha256).toBe(createHash('sha256').update(finalBytes).digest('hex'))
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+    expect(contract.campaigns).toHaveLength(1)
+    expect(contract.campaigns[0].risk_refs).toEqual([riskId])
+    expect(contract.campaigns[0].master.surface).toBe('Library-Report')
+    expect(contract.campaigns[0].reset_strategy).toEqual({ kind: 'restore_fixture', evidence_ref: 'setup/CS-su-p2-3' })
+    expect(contract.campaigns[0].canaries).toEqual([
+      { surface: 'Library-Dashboard', mode: 'consumption', kind: 'mandatory', unlock_when: 'master_pass' },
+    ])
+    // The Form-B plan (no fixtures required) is the ONLY state that licenses
+    // none_required — see Fix round 1 / Finding 1(b).
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+  })
+
+  // --- Fix round 1 / Finding 1(a): the primary first-run path binds real
+  // fixtures instead of shipping fixture: null + empty probes. RISK_PLAN_BODY_FORM_A
+  // carries a real Pre-Requisites fixture (Form A) matching the P0 scenario's
+  // title; a fake classifyFn stands in for the qa-dep-classifier agent dispatch
+  // (never available offline) and writes objects_to_create.json synchronously,
+  // exactly like a resumed/idempotent real dispatch would.
+  const RISK_PLAN_BODY_FORM_A = [
+    `${FEATURE_ID} Advanced Sort QA Plan`,
+    '- Core Functional Flows',
+    '    - Hierarchical sorting',
+    '        - <P0> Toggle hierarchical sort and apply',
+    '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
+    `            - Risk refs: ${riskId}`,
+    '            - From Common Setup CS-su-p2-3',
+    '            - Toggle the hierarchical checkbox and apply',
+    '                - Grid rows re-sort by the saved definition',
+    '',
+    '## Pre-Requisites',
+    '',
+    '### Test Reports',
+    '| Fixture Name | Shape Description | Purpose |',
+    '| --- | --- | --- |',
+    '| RPT_ADV_SORT | grid with a saved hierarchical sort | baseline for the sort scenario |',
+    '',
+  ].join('\n')
+
+  const fakeClassifier = (fixtureName, scenarioTitle) => async ({ outputPath }) => {
+    writeFileSync(outputPath, JSON.stringify({
+      strategy_objects: [{ name: fixtureName, kind: 'strategy_object', scenarios: [scenarioTitle], created: false, env_info: {} }],
+    }))
+    return { written: true }
+  }
+
+  it('Finding 1(a): binds real fixtures on the primary first-run path (Form-A plan) — non-null fixture + non-empty probes', async () => {
+    makeRiskRunDir({ planBody: RISK_PLAN_BODY_FORM_A })
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+      classifyFn: fakeClassifier('RPT_ADV_SORT', 'Toggle hierarchical sort and apply'),
+    })
+
+    expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(true)
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+    expect(contract.campaigns[0].fixture).toBe('RPT_ADV_SORT')
+    expect(contract.campaigns[0].fixture_binding).toBe('bound')
+    expect(contract.knowledge_feedback.length).toBeGreaterThan(0)
+    expect(contract.knowledge_feedback[0].fixture).toBe('RPT_ADV_SORT')
+  })
+
+  it('Finding 1(b): refuses promotion when a P0 campaign fixture is declared plan-wide but never resolved (unbound)', async () => {
+    makeRiskRunDir({ planBody: RISK_PLAN_BODY_FORM_A })
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+      // The classifier names a fixture for a DIFFERENT scenario — this campaign's
+      // fixture never resolves, so fixture_binding stays "unbound" on a P0 campaign.
+      classifyFn: fakeClassifier('RPT_UNRELATED', 'Some other scenario'),
+    })).rejects.toThrow(/unbound.*P0\/P1/)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  // --- Fix round 1 / Finding 3: a zero-scenario risk-machinery run must
+  // refuse promotion rather than ship a schema-valid empty sidecar.
+  it('Finding 3: refuses promotion for a zero-scenario risk-machinery run (likely parse drift), nothing written', async () => {
+    makeRiskRunDir({
+      planBody: [
+        `${FEATURE_ID} Advanced Sort QA Plan`,
+        '',
+        '## Pre-Requisites',
+        '',
+        'No additional fixtures required.',
+        '',
+      ].join('\n'),
+    })
+    await expect(promote()).rejects.toThrow(/campaigns\[\] is empty.*parse drift/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('HANDOFF 1: refuses promotion when Jira names implementation changes and GitHub evidence is unavailable', async () => {
+    makeRiskRunDir()
+    writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`),
+      '# Jira\n\nImplementation PR: https://github.com/org/repo/pull/1234\n')
+    writeFileSync(join(runDir, 'context', `evidence_state_${FEATURE_ID}.json`), JSON.stringify({
+      feature_id: FEATURE_ID,
+      sources: { github: { status: 'unavailable', failure_reason: 'fetch_error: 401' } },
+    }))
+
+    await expect(promote()).rejects.toThrow(/GitHub evidence.*unavailable/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('HANDOFF 1 counter-case: legitimately empty GitHub evidence does NOT refuse promotion', async () => {
+    makeRiskRunDir()
+    writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`),
+      '# Jira\n\nImplementation PR: https://github.com/org/repo/pull/1234\n')
+    writeFileSync(join(runDir, 'context', `evidence_state_${FEATURE_ID}.json`), JSON.stringify({
+      feature_id: FEATURE_ID,
+      sources: { github: { status: 'legitimately_empty' } },
+    }))
+    await promote()
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(true)
+  })
+
+  it('HANDOFF 2: refuses promotion when a P0/P1 collapse does not resolve against the frozen evidence inventory', async () => {
+    makeRiskRunDir()
+    writeFileSync(join(runDir, 'context', `github_traceability_${FEATURE_ID}.md`),
+      '## Change Impact Inventory\n\n| change_id | files |\n| --- | --- |\n| CHG-7 | comparator.ts |\n')
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      dimensions: [{
+        id: 'metric-data-type',
+        priority: 'P1',
+        values: [
+          { value: 'Integer', class_id: 'numeric', role: 'representative', authorable: true, equivalence_status: 'verified', observability: { status: 'verified', oracle_kind: 'order_delta', required_probe: 'distinct_values', threshold: 2, preflight_evidence_ref: 'fixture-probe/CHK-12' } },
+          { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric', equivalence_status: 'verified', evidence_ids: ['CHG-404'], collapse_supports: 'shared-path' },
+        ],
+      }],
+    }))
+
+    await expect(promote()).rejects.toThrow(/frozen evidence inventory/)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('refuses promotion when a campaign has zero executable checks (empty actions/oracles)', async () => {
+    makeRiskRunDir({
+      planBody: [
+        `${FEATURE_ID} Advanced Sort QA Plan`,
+        '- Core Functional Flows',
+        '    - Hierarchical sorting',
+        '        - <P0> Toggle hierarchical sort and apply',
+        '            - Applies to: Library-Report/authoring',
+        `            - Risk refs: ${riskId}`,
+        '            - Toggle the hierarchical checkbox and apply',
+        '',
+      ].join('\n'),
+    })
+    await expect(promote()).rejects.toThrow(/zero checks/)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+  })
+
+  it('a present but INVALID sidecar is a hard error, never a legacy fallback', async () => {
+    makeRiskRunDir()
+    writeFileSync(join(runDir, 'qa_execution_contract.json'), JSON.stringify({ execution_contract_schema_version: 99 }))
+    await expect(promote()).rejects.toThrow(/invalid/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+  })
+
+  it('a sidecar on a run WITHOUT risk machinery is a hard error (stale, would fail closed downstream)', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeFileSync(join(runDir, 'qa_execution_contract.json'), JSON.stringify({ execution_contract_schema_version: 99 }))
+    await expect(promote()).rejects.toThrow(/invalid|risk machinery/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
   })
 })

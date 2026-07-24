@@ -115,6 +115,39 @@ resolving it via Case A/B is reviewer + refactor-loop responsibility.
 
 The vocabulary validator applies the SAME hard-fail symmetrically to `Iterates:` declaration lines: an `Iterates: <dimension-id> = <value>; …` whose `dimension-id` is not a `coverage_spine.json` `dimensions[].id`, or any `<value>` not verbatim in that dimension's `values[]`, is an off-menu failure in the same `failures[]` and at the same severity as an off-menu `(token, mode)` pair — resolved by the same Case A (drafter deviated: self-heal in the refactor loop) vs Case B (spine too narrow: escalate) reviewer judgment. Separately, the spine-coverage validator now proves each dimension-value row per-value: a row mapped to a live scenario that neither names the value (enumerated substring) nor declares it on a matching `Iterates:` line fails unless it carries a justified disposition.
 
+## Risk Traceability Gate (BLOCKING when risk_vectors[] are live)
+
+When `coverage_ledger_<feature-id>.json` carries `risk_vectors[]`, `postValidatePhase6` runs the
+mechanical traceability gate (`riskTraceabilityGate.mjs`) against the final draft's `- Risk refs:`
+claims and writes `context/risk_traceability_<feature-id>.json` with one row per risk
+(`risk_id`, `scenario_titles`, `coverage`, `reason`). Legacy runs (no `risk_vectors[]`) are
+unaffected.
+
+- **P0/P1**: every P0/P1 risk must be `direct` — ONE scenario (or one explicit `Depends on:`
+  ordered journey; unrelated adjacent scenarios cannot combine) carrying the risk's
+  preconditions, transitions, boundaries when specified, a declared coordinate, and a
+  verification leaf whose observable kind matches the risk's oracle — through a VERIFIED route.
+  Risk priority is route-independent: verified WebStation parity, native-editor, mobile, or
+  manual evidence all qualify. A required manual gate without recorded evidence blocks overall
+  completion.
+- **P2/P3**: a non-direct P2/P3 risk requires an approved `deferred_coverage[]` entry in the
+  ledger JSON with ALL of `risk_id`, `estimated_cost`, `reason`, `approval_role`, `approved_by`.
+  A missing or incomplete entry is a hard failure — silent trimming is never allowed, and
+  `deferred_coverage[]` entries for P0/P1 risks are rejected outright.
+- **Dedup rule**: deduplicate only identical transition/oracle/fixture-state/route checks; no
+  single value dimension may exceed 15% of executable checks without distinct-path evidence.
+
+## Journey-Shape Rules (final-draft check)
+
+Re-verify the two structural journey rules from `phase4b-contract.md` before finalizing:
+
+1. **Picker/browse happy paths terminate in a consumption leg** (`add → apply → execute`). A
+   journey ending at "the browser lists the object" without adding/applying/executing it is an
+   incomplete happy path — extend the chain or record an evidence-backed exclusion.
+2. **Settings visible on multiple surfaces get one `save in A → reopen in B` round trip.** Each
+   multi-surface setting keeps exactly one cross-surface persistence round trip in the final
+   draft; these legs are mandatory and may not be cut below the priority budget line.
+
 ## Required `quality_delta_<feature-id>.md` Sections
 
 - `## Final Layer Audit`

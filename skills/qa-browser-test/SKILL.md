@@ -105,25 +105,24 @@ unchanged v1 path.
 
 ### Manifest Schema Versioning & Fail-Closed v2 Contract
 
-- **`manifest_schema_version`:** absent = legacy v1 (every manifest frozen before this release);
-  a resume re-derives a v1 manifest forever through the frozen `buildManifestLegacy` builder, so
-  it never spuriously hash-mismatches once the current builder's shape moves on. New manifests
-  always freeze with `manifest_schema_version: 2` via the current `buildManifest`.
-- **Checks are a tagged union:** every check carries `check_kind: 'iteration'` (per declared
-  `(dimension, value)` member) or `'acceptance'` (one per expected-bearing step, generated for
-  every zero-iteration source scenario per browser unit, content-addressed, with explicit
-  optionally surface-scoped `acceptance_fixture_bindings`). Acceptance checks never enter
-  failure-expansion.
-- **Fail-closed v2 identity:** a run carrying a `coverage_contract_version: 2` marker or a
-  v2-shaped unit id without a readable, valid frozen manifest throws `V2_MANIFEST_REQUIRED`
-  before any mutation (execution dispatch, progress reconcile, reconcile-from-disk repair).
-  Serial and parallel dispatch share one `evaluateUnitEligibility`, so a pending-but-ineligible
-  unit persists **blocked** with the identical machine-readable reason either way.
-- **Blocked persistence:** a scheduling-blocked unit's `status_reason` is `{code, detail}`
-  (`code` ∈ `DEPENDENCY_UNMET` / `SETUP_BLOCKED` / `RETRY_EXHAUSTED`). Resuming reopens
-  (returns to pending) any blocked unit whose block condition no longer holds — except
-  `RETRY_EXHAUSTED`, which stays terminal. A materialized unit outside the frozen manifest's
-  own set is never dropped: it is persisted to `quarantined_scenarios.json` for inspection.
+- **`manifest_schema_version`:** absent = legacy v1 (every manifest frozen before this release), which resumes forever through the frozen `buildManifestLegacy` builder so it never spuriously hash-mismatches as the current builder moves on. New manifests freeze with `manifest_schema_version: 2`. Freeze rejects an unrecognizable or duplicate `execution_units[].id` (`MANIFEST_UNIT_ID_INVALID` / `MANIFEST_UNIT_ID_DUPLICATE`) — a repeated `Applies to:` coordinate must be fixed in the plan.
+- **Checks are a tagged union:** `check_kind: 'iteration'` (per declared `(dimension, value)` member) or `'acceptance'` (one per expected-bearing step, for every zero-iteration source scenario per browser unit, content-addressed, with optionally surface-scoped `acceptance_fixture_bindings`). Acceptance checks never enter failure-expansion.
+- **Fail-closed v2 identity:** a run carrying a `coverage_contract_version: 2` marker or a v2-shaped unit id, without a readable valid frozen manifest, throws `V2_MANIFEST_REQUIRED` before any mutation — execution dispatch, progress reconcile, reconcile-from-disk repair, and **object commits too** (all of which share one v2-signal definition in `runV2Guard.mjs`). Serial and parallel dispatch share one `evaluateUnitEligibility`, so a pending-but-ineligible unit blocks identically either way.
+- **Blocked persistence:** a scheduling-blocked unit's `status_reason` is `{code, detail}` (`DEPENDENCY_UNMET` / `SETUP_BLOCKED` / `RETRY_EXHAUSTED` / `OBJECT_COMPONENT_NOT_READY`). Resuming reopens any blocked unit whose condition has cleared — except `RETRY_EXHAUSTED`, which stays terminal. A materialized unit outside the frozen manifest's set is never dropped; it goes to `quarantined_scenarios.json`.
+
+## Coverage Contract v3 — Planner Execution Contract Consumption
+
+When the planner ships a `qa_execution_contract.json` sidecar next to `qa_plan_final.md`
+(schema v1, `browser_coverage_contract_version: 3`), Stage 1 copies it into `context/` and
+the rollout gate decides how it is consumed.
+
+- **Rollout mode** — `QA_EXECUTION_CONTRACT_MODE` = `off` | `shadow` | `enforce` (**default**). `off` ignores the sidecar entirely (ROLLBACK: flipping back to `off` never deletes artifacts). `shadow` validates the sidecar, freezes `coverage_contract_shadow.json` for comparison, and executes legacy v1/v2. **`enforce` is the ACTIVE Milestone-B mode** for enhanced plans; old plans without a sidecar still fall back to legacy. An unknown mode value throws — never silently maps to off.
+- **Live `enforce`** — validates + digest-checks + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 3`), then executes the frozen v3 units directly without creating a legacy/v2 progress store. Stage 4.5 approval is bound to that immutable manifest digest. Runtime uses `selectRunnableUnits`, `propagationEventsForFailure`, `activationEventsAfterMasterPass`, `appendUnitEvent`, `aggregateV3Run`, `computeAmplificationMetrics`, `buildFeedbackResults`, and `writeFeedbackResults`; rollback remains a mode flip to `off` or `shadow`.
+- **Fail-closed** — a MISSING sidecar on an old plan falls back to legacy v1/v2 in every mode; a PRESENT sidecar that fails producer schema validation (cross-skill import from `qa-plan-orchestrator/.../executionContractSchema.mjs`) or digest-mismatches throws in shadow AND enforce — never partially interpreted.
+- **Scheduling** — one evidence-first master unit per campaign at its recorded coordinate (never every authoring surface); P0/P1 before P2/P3; mandatory canaries unlock only on master pass; budget canaries unlock only while realized amplification remains <= 2.0; a failed master blocks dependents/non-diagnostic canaries (declared diagnostics activate instead) but never independent P0/P1 work; fixture failure blocks that fixture's consumers; reset failure blocks campaigns sharing contaminated state; auth/environment/build-health failure pauses the run; batching is state-compatible only. Journey legs stay ordered via `depends_on`.
+- **Status vocabulary (exact)** — `pending`/`running`/`pass`/`fail`/`conditional`/`deferred`/`manual_required`/`blocked`/`unsupported`/`cancelled`. One append-only unit journal owns ALL tallies (`aggregateV3Run` derives them); conditional/deferred/blocked never block completion — pending/running/manual_required do.
+- **Amplification gates** — initial = (schedulable masters + mandatory canaries) / unique executable checks, <= 1.5; realized <= 2.0; P0/P1 fixture-block rate exactly 0%; total fixture-block rate <= 5%.
+- **Knowledge feedback** — terminal campaign states persist `knowledge_feedback_results.json` atomically, allowlisted fields only; secret scan + redaction check reject (visibly) credentials, authenticated URLs, raw bodies, screenshots, or unrestricted error text. Ladder: success verifies only the recorded scope; one failure stays `unverified`; `unsupported` needs a clean authoritative evidence ref on one failure OR two clean-session failures sharing one diagnosis. Only a successful capability-bearing object reaches the inventory hook — no fake objects, ever.
 
 ## Canonical Run Artifacts & Migration (ADR 0027)
 

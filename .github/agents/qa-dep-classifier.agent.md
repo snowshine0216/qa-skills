@@ -52,6 +52,9 @@ copy is canonicalized. The JSON itself has two arrays:
   "strategy_objects": [
     {
       "name": "QA-AttrQual-Category-Dashboard",
+      "kind": "strategy_object",
+      "physical_base": "QA-AttrQual-Category-Dashboard",
+      "aliases": [],
       "object_type": "dashboard",
       "target_location": "/Shared Reports/ISSUE_KEY/",
       "when_to_use": "One sentence describing which scenarios use this and why.",
@@ -59,9 +62,21 @@ copy is canonicalized. The JSON itself has two arrays:
       "scenarios": ["scenario-08", "scenario-10"],
       "creation_profile": "admin-shared",
       "env_info": {},
+      "feasibility": { "status": "unverified", "evidence_refs": [], "creation_route": "browser", "execution_route": "browser" },
+      "remediation": "Only when feasibility is not verified: one sentence naming what evidence or route would verify it.",
       "covers_iterates": [
         { "dimension": "metric-data-type", "values": ["Date", "String", "Char"] }
       ],
+      "created": false
+    }
+  ],
+  "environment_prerequisites": [
+    {
+      "name": "USR_LimitedACG",
+      "kind": "account",
+      "when_to_use": "Non-admin permission scenarios.",
+      "scenarios": ["scenario-21"],
+      "remediation": "Provision before execution; note the exact tool/route needed.",
       "created": false
     }
   ],
@@ -94,7 +109,20 @@ copy is canonicalized. The JSON itself has two arrays:
 - Empty arrays are valid when there are no dependencies of that type
 - Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
-- Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not invent a fixture or defer a value to a human. See "Iteration fixture bindings (v2)" below.
+- Typed prerequisite kinds are `strategy_object`, `account`, `environment`, `build`,
+  `locale`, `manual_tool`. Accounts/users, environments, builds, locales, and manual
+  tools go in `environment_prerequisites` — NEVER in `strategy_objects`.
+- Every strategy object carries `physical_base`. Alias names describing the same
+  physical object (e.g. "Flat structure", "Column-axis metric report",
+  "Metrics-on-columns Report") share one `physical_base` and resolve to ONE creation
+  entry — never one creation job per alias.
+- Every `Iterates:` member declared in the plan MUST appear in exactly one binding.
+  Bind a creation/execution route only when authorability is verified by evidence;
+  otherwise keep the binding but mark its fixture `feasibility: "unverified"` with a
+  `remediation` note — never fabricate test data that cannot exist just to satisfy
+  completeness. See "Iteration fixture bindings (v2)" and "Feasibility, routes, and
+  evidence (v3)" below.
+- Every `Iterates:` member declared in the plan MUST appear in exactly one binding; follow the verified-authorability rule above rather than fabricating an impossible fixture. See "Iteration fixture bindings (v2)" below.
 - A scenario with NO `Iterates:` declaration MAY optionally name a fixture via `acceptance_fixture_bindings[]`; never invent one it does not need. See "Acceptance fixture bindings (v2)" below.
 
 ## Iteration fixture bindings (v2)
@@ -110,10 +138,12 @@ that covers it. One `fixture_name` may appear in many bindings — a single reus
 dashboard may cover many values and/or many scenarios (many-to-one is expected). Matching is
 exact — no fuzzy normalization of dimension ids or values.
 
-Every `Iterates:` member declared in the plan MUST appear in exactly one binding; do not
-invent a fixture or defer a value to a human. A pure completeness/referential-integrity
-validator runs before Stage 3 and hard-fails the run when any declared value is unbound or a
-binding names a fixture that does not exist or does not advertise that exact coverage.
+Every `Iterates:` member declared in the plan MUST appear in exactly one binding. When no
+authorable fixture can cover a member, still bind it — to a fixture entry marked
+`feasibility: "unverified"` with a `remediation` note — rather than fabricating test data
+that cannot exist. A pure completeness/referential-integrity validator runs before Stage 3
+and hard-fails the run when any declared value is unbound or a binding names a fixture that
+does not exist or does not advertise that exact coverage.
 
 ### Optional `surface` — bind per-surface when one fixture cannot serve every surface
 
@@ -135,6 +165,51 @@ a dashboard fixture bound with `surface` for its dashboard units, or those units
 thing under test and can only ever report `DEPENDENCY_BLOCKED`. Omit `surface` whenever one fixture
 genuinely serves every surface — do not add it reflexively.
 
+## Feasibility, routes, and evidence (v3)
+
+Feasibility states: `verified`, `unverified`, `unsupported`. Creation routes: `reuse`,
+`browser`, `api`, `desktop`, `manual`. Execution routes: `browser`,
+`workstation_via_webstation`, `workstation_native_editor`, `mobile`, `api`, `manual`.
+
+- Bind a route only when authorability is verified by evidence; otherwise emit the entry
+  with `feasibility: "unverified"` plus a `remediation` note. Never silently mark a
+  fixture feasible.
+- P0/P1 finalization requires SOME verified route — not necessarily browser. A verified
+  `workstation_native_editor`, `api`, `desktop`, or `mobile` route satisfies it.
+- Use `workstation_via_webstation` ONLY when that exact capability has confirmed
+  WebStation parity evidence. Report Editor, Dashboard Editor, and native-shell behavior
+  without parity uses `workstation_native_editor` — WebStation never substitutes for them.
+- Required manual/native/mobile gates keep P0/P1 priority and block overall completion
+  until evidence exists. Do not downgrade them to make a run look finishable.
+
+Evidence is field-specific:
+
+- Consume the strategy-knowledge context named in your prompt (Phase 0 retrieval) and the
+  `## Existing Objects (inventory)` candidates. Missing knowledge is non-fatal but must
+  stay visible — record it in the affected entry's `remediation`, never assume
+  authorability silently.
+- A capability-bearing inventory match (one listing observed `capabilities`) verifies
+  REUSE and those observed capabilities only. A name-only match proves existence at
+  best — it NEVER proves capability or authorability. Never upgrade feasibility solely
+  because the same object name exists.
+- Reviewed strategy-knowledge or explicit design/dev evidence may verify authorability
+  and observability. Any field without supporting evidence stays `unverified`.
+
+Record typed observability, never `observable: true`:
+`{ "status": "verified|unverified|failed", "oracle_kind": "...", "required_probe": "...",
+"threshold": N, "preflight_evidence_ref": "..." }`. Order assertions need a
+`distinct_values` probe with at least 2 distinct values and an observable order delta.
+Degenerate representatives (constant-valued columns, single-row ordering shapes, no-op
+axes) fail their preflight — substitute an authorable, observable representative before
+deferring to a manual step.
+
+Knowledge facts you cite or record carry exact scope:
+`{ status, surface, route, environment_alias, build, observed_at, source_run,
+evidence_refs }`. A successful run verifies only that exact
+capability/surface/route/environment alias/build. One failed attempt stays `unverified`;
+`unsupported` requires authoritative evidence or two reproducible clean-session failures
+with the same diagnosed limitation. Downgrade any fact outside its release train or older
+than 90 days to `unverified` pending confirmation.
 ## Acceptance fixture bindings (v2)
 
 A scenario with NO `Iterates:` declaration still has ordinary Given/When/Then steps that may need

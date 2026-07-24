@@ -56,9 +56,15 @@ export async function maybeRecordToInventory({ runDir, unitId, result, repoRoot,
     // `deep` true on its own. A component-aware record (created or partial-with-ready) DOES
     // carry live evidence, so its location/capabilities are trustworthy inputs.
     const objectId = hasComponents ? (result.location ?? null) : null
+    // Two independent LIVE-verified capability sources, unioned: ready component ids
+    // (checklist 2 — each backed by a structured verification record) and v3
+    // `observed_capabilities` (the feedbackRecorder probe gate is their sole producer;
+    // unsupported/failed probes never reach here). Neither is a cached claim.
+    const observed = Array.isArray(result.observed_capabilities) ? result.observed_capabilities : []
+    const capabilities = [...new Set([...readyIds, ...observed])]
     const obj = resultToInventoryObject(
       { ...result, status: 'created' },
-      { ...ctx, runId: result.run_id ?? null, objectId, capabilities: readyIds, capturedAt: new Date().toISOString() },
+      { ...ctx, runId: result.run_id ?? null, objectId, capabilities, capturedAt: new Date().toISOString() },
     )
     if (!obj) return { recorded: false, reason: 'not-created' }
     await recordVerb({ repoRoot, envId, object: obj, scannedAt: obj.captured_at })

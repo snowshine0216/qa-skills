@@ -11,6 +11,7 @@ import { selectMasterMode } from './masterMode.mjs'
 import { buildSecondaryGroups } from './fixtureGroups.mjs'
 import { buildTypedDependencies } from './typedDependencies.mjs'
 import { buildAcceptanceChecks } from './acceptanceChecks.mjs'
+import { buildV3Manifest } from './executionContractV3.mjs'
 
 // Unambiguous joiner: dimension VALUES can legitimately contain spaces (e.g. a
 // metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
@@ -213,6 +214,13 @@ function buildSchema2ExpectedCounts(baseCounts, checks, acceptanceChecks) {
 // `check_kind: 'iteration'` tag; every zero-iteration source scenario additionally gets
 // one acceptance check per expected-bearing step per browser unit (acceptanceChecks.mjs).
 export function buildManifest(args) {
+  // Coverage-contract v3: a validated qa_execution_contract.json is the SOLE
+  // source of v3 units/checks — the plan-derived expansion below never runs for
+  // it (one evidence-first master per campaign, not every authoring surface),
+  // and it carries its own schema versioning. Plans without a sidecar keep
+  // v1/v2 byte-identical, so this returns before any v2 check tagging.
+  if (args?.executionContract) return buildV3Manifest(args.executionContract)
+
   const body = buildManifestBody(args)
   const contractVersion = args?.contractVersion ?? 2
 

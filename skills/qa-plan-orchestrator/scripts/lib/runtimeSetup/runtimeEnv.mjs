@@ -15,6 +15,17 @@ import { checkSourceFamily } from './sourceCommandRegistry.mjs'
 import { buildRuntimeSetupMarkdown } from './runtimeSetupReport.mjs'
 import { findRepoRoot } from './repoRootDiscovery.mjs'
 
+// Task 2 (GitHub default-on): GitHub change-impact evidence is now a default source
+// alongside Jira, not an opt-in family a caller had to name explicitly. Wraps
+// normalizeRequestedSourceFamilies (string or array input, same normalization) and then
+// guarantees 'github' is present exactly once — appended after whatever was requested,
+// never displacing an already-present entry or duplicating it.
+export function resolveRequestedSources({ requested } = {}) {
+  const normalized = normalizeRequestedSourceFamilies(requested)
+  const base = normalized.length > 0 ? normalized : ['jira']
+  return base.includes('github') ? base : [...base, 'github']
+}
+
 function buildSetupEntries(requestedSources, repoRoot) {
   const supportingSources = new Set(
     normalizeRequestedSourceFamilies(process.env.FQPO_SUPPORTING_SOURCES || '')
@@ -81,7 +92,7 @@ export async function runRuntimeSetupCli(argv = process.argv.slice(2)) {
     process.exit(1)
   }
 
-  const requestedSources = normalizeRequestedSourceFamilies(requestedSourcesArg || 'jira')
+  const requestedSources = resolveRequestedSources({ requested: requestedSourcesArg })
   const outputDir = outputDirArg || join(resolveDefaultRunDir(featureId), 'context')
   const result = await buildRuntimeSetup(featureId, requestedSources, outputDir)
 

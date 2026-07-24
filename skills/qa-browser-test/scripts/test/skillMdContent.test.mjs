@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+const skillMd = () => readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
+
 describe('SKILL.md (per-unit rework)', () => {
   const md = readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
 
@@ -233,5 +235,46 @@ describe('SKILL.md lane auth — ensure-lanes-authed verb + loud fallback (Task 
 
   it('no longer describes the silent per-lane default-account fallback', () => {
     expect(md).not.toMatch(/falls? back to (the )?(shared )?(default account|QA_LIBRARY_DEFAULT_USER)\/PASS when a lane('s| has no)/i)
+  })
+})
+
+// Enforce rollout: documentation must describe the now-live v3 path and keep
+// shadow as the reversible comparison mode, without the retired designed gate.
+describe('SKILL.md Coverage Contract v3 — enforce rollout', () => {
+  const md = skillMd()
+  const section = md.slice(
+    md.indexOf('## Coverage Contract v3'),
+    md.indexOf('## Canonical Run Artifacts'),
+  )
+
+  it('has the v3 section to check', () => {
+    expect(section.length).toBeGreaterThan(500)
+  })
+
+  it('states enforce is the active Milestone-B mode', () => {
+    expect(section).toMatch(/enforce.{0,40}(is|becomes).{0,20}active Milestone-B mode/i)
+  })
+
+  it('states enforce executes the frozen v3 manifest live', () => {
+    expect(section).toMatch(/enforce.{0,300}(executes|dispatches).{0,120}(frozen )?v3/is)
+  })
+
+  it('removes the retired designed gate and follow-up wording', () => {
+    expect(section).not.toMatch(/designed gate|follow-up increment|V3_ENFORCE_DISPATCH_GATE_MESSAGE/i)
+  })
+
+  it('names the implemented-and-tested v3 scheduling/journal/amplification/feedback modules', () => {
+    for (const symbol of [
+      'selectRunnableUnits',
+      'propagationEventsForFailure',
+      'activationEventsAfterMasterPass',
+      'appendUnitEvent',
+      'aggregateV3Run',
+      'computeAmplificationMetrics',
+      'buildFeedbackResults',
+      'writeFeedbackResults',
+    ]) {
+      expect(section).toContain(symbol)
+    }
   })
 })

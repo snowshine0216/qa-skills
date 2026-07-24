@@ -1,0 +1,17 @@
+{
+  "feature_key": "BCIN-8171",
+  "summary": "Ability to display the objects information in Library Report object browser.",
+  "issue_type": "Feature",
+  "target_release": "26.08",
+  "labels": [
+    "Committed",
+    "InternalUXReviewed_PendoEmbeddingReviewed",
+    "Library_Report",
+    "Library_and_Dashboards",
+    "WorkstationWeb"
+  ],
+  "status_at_freeze": "Ready For Validation",
+  "evidence_cutoff": "2026-07-23T04:00:00.000Z",
+  "description_digest": "Library Report object browser gains a multi-column grid presentation of object meta-information (type, owner, modified, access) with sorting, column visibility preferences, and Developer parity.",
+  "source": "Jira issue BCIN-8171 (sanitized excerpt; fetched read-only 2026-07-23)."
+}

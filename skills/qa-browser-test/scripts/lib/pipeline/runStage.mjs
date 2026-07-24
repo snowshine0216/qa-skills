@@ -66,6 +66,19 @@ import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '
 import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
+import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest } from '../coverage-contract/executionContractV3.mjs'
+import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
+import { projectV3Scenarios } from '../coverage-contract/v3DispatchProjection.mjs'
+import {
+  loadV3Runtime,
+  ingestV3Results,
+  collectV3FeedbackAttempts,
+  syncV3TaskScenarios,
+  runnableV3Scenarios,
+  stateCompatibleV3Scenarios,
+  v3Completion,
+} from '../coverage-contract/v3ExecutionRuntime.mjs'
+import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
 import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
@@ -397,6 +410,15 @@ async function runInit(state, opts) {
   await mkdir(contextDir, { recursive: true })
   if (opts.qaPlan) {
     await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
+    // Task 7 (coverage-contract v3): the planner writes qa_execution_contract.json
+    // ATOMICALLY next to qa_plan_final.md — when it exists beside the supplied
+    // plan, carry it into the run's context so the rollout gate
+    // (resolveExecutionContractForRun) can consume it. Absence is the normal
+    // old-plan case: legacy v1/v2 executes untouched.
+    const sidecarSource = join(dirname(opts.qaPlan), 'qa_execution_contract.json')
+    if (existsSync(sidecarSource)) {
+      await cp(sidecarSource, join(contextDir, 'qa_execution_contract.json'))
+    }
   }
 
   // --- Seed ingestion (Stage 1) ---
@@ -738,12 +760,52 @@ export function isCoverageContractV2(parsedPlan) {
 // see assertManifestNotStale). Throws when Stage 2's fixture coverage is incomplete —
 // ADR 0024 decision 3: Stage 3 cannot proceed until every declared Iterates: value has
 // an exact fixture binding.
-export async function generateCoverageExecutionManifest(runDir) {
+// I/O: Task 7 — the rollout gate for coverage-contract v3 (plan-constraints
+// "Execution contract, scheduling, and run accounting"). Reads the rollout
+// mode from `env` (default `enforce`), then — for shadow/enforce only — reads the
+// run's qa_execution_contract.json sidecar plus the EXACT plan bytes and hands
+// both to the pure consumption decision: absent sidecar falls back to legacy;
+// a present invalid/digest-mismatched sidecar throws (fail closed). Mode `off`
+// never reads the sidecar at all — that is the rollback position, and it never
+// deletes artifacts.
+export async function resolveExecutionContractForRun(runDir, env = process.env) {
+  const mode = resolveRolloutMode(env)
+  if (mode === 'off') return { mode, execute: 'legacy', contract: null, reason: 'rollout-off' }
+  const contract = await readJson(join(runDir, 'context', 'qa_execution_contract.json'), null)
+  const planPath = join(runDir, 'context', 'qa_plan_input.md')
+  const planBytes = existsSync(planPath) ? await readFile(planPath) : null
+  return consumeExecutionContract({ mode, contract, planBytes })
+}
+
+export async function generateCoverageExecutionManifest(runDir, env = process.env) {
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   if (!existsSync(qaPlanPath)) return null
+  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+
+  // Task 7 (coverage-contract v3): under `enforce`, the validated sidecar is
+  // the SOLE source of the frozen manifest (version 3) — the legacy plan-
+  // derived expansion below never runs. Under `shadow`, the v3 manifest is
+  // built and persisted as a comparison sidecar while the legacy path keeps
+  // owning execution. Under `off` (default — every existing caller), this
+  // block is inert and the v1/v2 behavior below is byte-identical.
+  const consumption = await resolveExecutionContractForRun(runDir, env)
+  if (consumption.contract) {
+    const freshV3 = buildV3Manifest(consumption.contract)
+    if (consumption.execute === 'v3') {
+      const existingV3 = await readJson(manifestPath, null)
+      if (existingV3) {
+        assertV3ManifestIntegrity(existingV3)
+        assertManifestNotStale(existingV3, freshV3)
+        return existingV3
+      }
+      await writeJsonAtomic(manifestPath, freshV3)
+      return freshV3
+    }
+    await writeJsonAtomic(join(runDir, 'coverage_contract_shadow.json'), freshV3)
+  }
+
   const qaPlanText = await readFile(qaPlanPath, 'utf8')
   const parsedPlan = parseQaPlan(qaPlanText)
-  const manifestPath = join(runDir, 'coverage_execution_manifest.json')
   const existing = await readJson(manifestPath, null)
 
   // ADR 0024 decision 1/12, extended (P1 #374): a v1 classification must be checked
@@ -1004,6 +1066,20 @@ async function runTestPlan(state, opts) {
   // resume/rewrite pass). No separate v2-detection code path is introduced.
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
+
+  // In enforce mode the validated machine-owned v3 manifest is already the
+  // complete execution plan. Project it directly into task state; Stage 3 does
+  // not invoke the legacy planner or create a v1/v2 progress store.
+  if (coverageManifest?.coverage_contract_version === 3) {
+    const projectedTask = { ...task, scenarios: projectV3Scenarios(coverageManifest) }
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(
+      projectedTask,
+      run,
+      'test_plan',
+      { runDir: opts.runDir },
+    )
+    return { ...state, task: completedTask, run: completedRun }
+  }
 
   // Coverage-contract v2 (Task 13, Increment 3 — "Build bounded shard context
   // and resumable planner waves"): the ENTIRE dispatch/resume/retry-budget/
@@ -1460,6 +1536,23 @@ async function dispatchShardedReview(state, opts) {
 export async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state
+
+  // Enforced v3 is a validated, digest-bound machine contract; Stage 3 did not
+  // generate editable planner prose, so the legacy qualitative plan-review loop
+  // has no artifact to review. Preserve the explicit user approval stage while
+  // completing this inapplicable reviewer stage deterministically.
+  const frozenManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  if (frozenManifest?.coverage_contract_version === 3) {
+    assertV3RolloutMode()
+    assertV3ManifestIntegrity(frozenManifest)
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(
+      task,
+      run,
+      'review',
+      { runDir: opts.runDir },
+    )
+    return { ...state, task: completedTask, run: completedRun }
+  }
 
   const iteration = task.review_iteration ?? 0
 
@@ -2295,6 +2388,103 @@ export async function buildExecutionRequests({ run }, opts) {
   return { entries }
 }
 
+function v3DispatchEntries(selected, envInfo, run, opts, events) {
+  const attemptCount = (id) => events.filter(
+    (event) => event.kind === 'scenario_start' && event.stage === 'execution' && event.scenario_id === id,
+  ).length
+  return selected.map((scenario) => {
+    const generation = attemptCount(scenario.id) + 1
+    const prompt = buildScenarioPrompt(
+      scenario,
+      envInfo,
+      '',
+      envInfo.headless,
+      opts.runDir,
+      { strategyTestRunDir: run.strategy_test_run_dir, generation },
+    )
+    return { scenario, prompt, generation }
+  })
+}
+
+async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
+  const laneCount = resolveLaneCount(process.env)
+  const entries = v3DispatchEntries(selected.slice(0, laneCount), envInfo, run, opts, events)
+  const parallel = entries.length > 1
+  const laneSessions = parallel ? laneSessionNames(opts.runDir, entries.length) : null
+  const manifest = parallel
+    ? buildScenarioBatchManifest(opts.runDir, entries.map((entry, index) => ({
+      ...entry,
+      laneSession: laneSessions[index],
+    })), { laneCount: entries.length, laneSessions })
+    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
+  const manifestPath = parallel
+    ? join(opts.runDir, 'spawn_manifest_exec_batch.json')
+    : join(opts.runDir, `spawn_manifest_exec_${entries[0].scenario.id}.json`)
+  assertRequiredEnv(manifest, process.env)
+  await writeJson(manifestPath, manifest)
+  await saveState({ ...state, task, run })
+  throw spawnSignal(manifestPath)
+}
+
+function assertV3RolloutMode(env = process.env) {
+  const mode = resolveRolloutMode(env)
+  if (mode !== 'enforce') {
+    throw new Error(
+      `coverage-contract v3 run cannot continue while rollout mode is "${mode}"; ` +
+      'the rollback is active, so start a fresh run to rebuild legacy execution artifacts'
+    )
+  }
+}
+
+async function runV3Execution(state, opts, frozenManifest) {
+  const { run } = state
+  let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
+  runtime = await ingestV3Results(opts.runDir, runtime)
+  const scenarios = syncV3TaskScenarios(state.task.scenarios, runtime)
+  const updatedTask = { ...state.task, scenarios }
+  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
+  if (runtime.document.paused) throw new Error('coverage-contract v3 execution is paused by an auth/environment/build-health failure')
+
+  const events = await readEvents(opts.runDir)
+  const attemptCount = (id) => events.filter(
+    (event) => event.kind === 'scenario_start' && event.stage === 'execution' && event.scenario_id === id,
+  ).length
+  const filteredRunnable = runnableV3Scenarios(scenarios, runtime)
+    .filter((scenario) => !opts.scenarioFilter || opts.scenarioFilter.includes(scenario.id))
+  const exhausted = filteredRunnable.filter((scenario) => attemptCount(scenario.id) >= MAX_SPAWN_ATTEMPTS)
+  const runnable = stateCompatibleV3Scenarios(
+    filteredRunnable.filter((scenario) => attemptCount(scenario.id) < MAX_SPAWN_ATTEMPTS),
+    runtime,
+  )
+  if (runnable.length > 0) {
+    if (!run.strategy_test_run_dir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+    const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+    return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
+  }
+  if (exhausted.length > 0) {
+    throw new Error(
+      `coverage-contract v3 unit "${exhausted[0].id}" produced no terminal result after ` +
+      `${MAX_SPAWN_ATTEMPTS} spawn attempts; retry cap reached`
+    )
+  }
+
+  const completion = v3Completion(runtime)
+  if (completion.aggregate.counts.manual_required > 0) {
+    throw new Error('coverage-contract v3 has unresolved manual_required units; record the manual gate result before completion')
+  }
+  if (!completion.aggregate.complete) {
+    throw new Error('coverage-contract v3 has non-terminal units but none are runnable; inspect dependency and journal state')
+  }
+  if (!completion.gates.ok) {
+    throw new Error(`coverage-contract v3 run-accounting gates failed: ${completion.gates.failures.join('; ')}`)
+  }
+  const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
+  await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
+  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), completion.metrics)
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
+  return { ...state, task: completedTask, run: completedRun }
+}
+
 async function runExecution(state, opts) {
   const { task, run } = state
   if (task.stages.execution.status === 'completed') {
@@ -2307,6 +2497,20 @@ async function runExecution(state, opts) {
     // (this probe only decides whether to bother at all). Otherwise: no reopen, no loop,
     // idempotent — return exactly as before this fix.
     if (!(await hasReopenableBlockedUnit({ task, runDir: opts.runDir }))) return state
+  }
+
+  // `.catch(() => null)` normalizes a corrupt/unparseable manifest to "absent" for this
+  // v3-detection read, exactly as the fix-A2 v2 guard a few lines below already does.
+  // readJson's `null` default only covers ENOENT — a truncated/hand-mangled file still
+  // raises a raw JSON.parse SyntaxError. Leaving that unguarded here would let it escape
+  // AHEAD of the typed V2_MANIFEST_REQUIRED decision this stage owns for exactly that
+  // shape (see unit-commit/reconciler.mjs, which explicitly defers the corrupt case to
+  // runExecution). Unreadable bytes are not a v3 manifest, so failing to detect v3 and
+  // falling through to the v2 guard is the correct, fail-closed reading.
+  const frozenCoverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+  if (frozenCoverageManifest?.coverage_contract_version === 3) {
+    assertV3RolloutMode()
+    return runV3Execution(state, opts, frozenCoverageManifest)
   }
 
   const progressBeforeReconcile = await readProgressTextOrNull(opts.runDir)
@@ -2433,7 +2637,21 @@ async function runExecution(state, opts) {
     // is therefore excluded from `executable`/`rebuiltScenarios` by
     // partitionExecutableScenarios) seeds with its true 'skipped' status instead of being
     // mislabeled 'pending'.
-    if (coverageManifest) {
+    //
+    // v2 ONLY. The projection is defined over the manifest's `kind: 'browser'`
+    // execution units; a coverage-contract v3 manifest names its units by campaign
+    // and carries no such kind, so materializing a v3 manifest yields ZERO units and
+    // silently wipes the v3 projection that runTestPlan just seeded
+    // (projectV3Scenarios). v3 owns its own unit identity through v3ExecutionRuntime,
+    // so it must pass through untouched.
+    if (coverageManifest?.coverage_contract_version === 3) {
+      // v3 owns its own unit identity (projectV3Scenarios seeds task.scenarios at
+      // test_plan; v3ExecutionRuntime maintains them from the unit journal). It has no
+      // test_progress.md to re-parse and no `kind: 'browser'` units to project, so BOTH
+      // arms below would rebuild it to zero and silently erase the v3 projection —
+      // observed as "non-terminal units but none are runnable" at execution. Pass through.
+      updatedTask = task
+    } else if (coverageManifest) {
       const knownStatuses = new Map((parsed.scenarios || []).map((s) => [s.id, s.status]))
       const materialized = await materializeAndQuarantine({
         runDir: opts.runDir, manifest: coverageManifest, scenarios: rebuiltScenarios, knownStatuses,
@@ -2833,6 +3051,16 @@ async function runExecution(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
+async function runUserPlanApprovalStage(state, opts) {
+  const manifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  if (manifest?.coverage_contract_version === 3) {
+    assertV3RolloutMode()
+    const { runV3ApprovalStage } = await import('./v3ApprovalStage.mjs')
+    return runV3ApprovalStage(state, opts)
+  }
+  return runProgressApprovalStage(state, opts)
+}
+
 async function runKnowledgeSave(state, opts) {
   const { task, run } = state
   const stage = task.stages.knowledge_save
@@ -3094,7 +3322,7 @@ const STAGE_HANDLERS = {
   profile_collection: runProfileCollection,
   test_plan: runTestPlan,
   review: runReview,
-  user_plan_approval: runProgressApprovalStage,
+  user_plan_approval: runUserPlanApprovalStage,
   object_creation: runObjectCreation,
   execution: runExecution,
   knowledge_save: runKnowledgeSave,

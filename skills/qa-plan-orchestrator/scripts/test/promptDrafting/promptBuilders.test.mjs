@@ -188,7 +188,10 @@ describe('buildSinglePhaseAgent — Phase 4a and 4b prompt content', () => {
     try {
       const agent = await buildSinglePhaseAgent('phase3', 'FEAT-LEDGER', dir, {})
       expect(agent.prompt).toContain('MANDATORY FINAL CHECK')
-      expect(agent.prompt).toContain('Every one of the 14 `## ` headings')
+      // Task 3 added `## Change Impact Inventory` + `## Risk Interaction Matrix`
+      // to the required heading list (15 -> 17; the prose previously said "14"
+      // against an actual list of 15 — the count is now accurate).
+      expect(agent.prompt).toContain('Every one of the 17 `## ` headings')
       expect(agent.prompt).toContain('no orphan candidates')
     } finally {
       await rm(dir, { recursive: true, force: true })

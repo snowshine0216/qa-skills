@@ -1,0 +1,16 @@
+{
+  "feature_key": "HOLDOUT_FEATURE",
+  "trial": "trial-1",
+  "role": "post_enhancement_frozen_replay",
+  "model_id": "gpt-5.6-codex",
+  "prompt_sha256": "ce065c2fbcca116a7595ae43b058b8fccada81cf8434d3c082e3c1122bbf0eb4",
+  "evidence_sha256": "9a55025bfe88f63d03987b06961f4737de2edac036b703bad48d02651183b39d",
+  "knowledge_sha256": "eb07f2921694651330cfeb72a0d6835973aa6223695b6cecf5d89d7ab79ab06f",
+  "generation_settings": {
+    "temperature": "agent-default",
+    "max_output_tokens": "agent-default"
+  },
+  "sanitized_sha256": "7816afc925285d535a5a1a4a080b8df26864df1d31d4d843120fc0554fa2568f",
+  "secret_findings": 0,
+  "note": "Blind holdout trial-1 generation was isolated from every other replay trial and used only the sanitized withheld-key feature input, production planning contracts, and general QA reasoning."
+}

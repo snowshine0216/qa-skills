@@ -25,6 +25,79 @@ describe('validateSpineShape — Iterates ";"-in-value lint (v1, byte-preserved)
   })
 })
 
+describe('validateSpineShape — value-metadata entries (Task 4B, tolerant extension)', () => {
+  it('accepts object value entries with grounded role metadata alongside legacy strings', () => {
+    const spine = {
+      dimensions: [{
+        id: 'metric-data-type',
+        values: [
+          { value: 'Integer', role: 'representative', authorable: true, observability: { status: 'verified' } },
+          { value: 'Long', role: 'collapsed', collapsed_into: 'Integer', evidence_ids: ['CHG-7'] },
+          { value: 'DateTime', role: 'promoted', promotion_reasons: ['R1'], evidence_ids: ['github-diff#nan-guard'] },
+          'HTML',
+        ],
+      }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(true)
+    expect(r.errors).toEqual([])
+  })
+
+  it('applies the ";"-in-value lint to object entries too', () => {
+    const spine = {
+      dimensions: [{ id: 'object-type', values: [{ value: 'A; B', role: 'promoted', promotion_reasons: ['R1'], evidence_ids: ['CHG-1'] }] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/A; B/)
+  })
+
+  it('accepts a dimension carrying a valid P0-P3 priority stamp (Finding 1, tolerant extension)', () => {
+    const spine = {
+      dimensions: [{ id: 'metric-data-type', priority: 'P1', values: ['Integer', 'HTML'] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(true)
+    expect(r.errors).toEqual([])
+  })
+
+  it('rejects a dimension priority stamp that is not P0-P3', () => {
+    const spine = {
+      dimensions: [{ id: 'metric-data-type', priority: 'urgent', values: ['Integer', 'HTML'] }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/metric-data-type/)
+    expect(r.errors.join(' ')).toMatch(/priority/i)
+  })
+
+  it('a dimension with no priority field at all remains valid (the stamp is optional at the structural level)', () => {
+    const spine = { dimensions: [{ id: 'object-type', values: ['Metric', 'Attribute'] }], platform_matrix: [] }
+    expect(validateSpineShape(spine).ok).toBe(true)
+  })
+
+  it('rejects an ungrounded promotion and an evidence-free collapse', () => {
+    const spine = {
+      dimensions: [{
+        id: 'd',
+        values: [
+          { value: 'X', role: 'promoted', promotion_reasons: [] },
+          { value: 'Y', role: 'collapsed', collapsed_into: 'X', evidence_ids: [] },
+        ],
+      }],
+      platform_matrix: [],
+    }
+    const r = validateSpineShape(spine)
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/promotion reason/i)
+    expect(r.errors.join(' ')).toMatch(/collapse evidence/i)
+  })
+})
+
 describe('validateSpineShape — pre-002 grandfathering (criteria 12/13)', () => {
   const pre002 = {
     feature_key: 'X',

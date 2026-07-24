@@ -142,6 +142,24 @@ export function buildProgressDocument({ envInfo, issueKey, prerequisites, scenar
   return sections.join('\n')
 }
 
+// Task 7 (coverage-contract v3): the campaign-execution section. Every unit
+// row is anchored on its SEMANTIC unit id (backtick-quoted, content-
+// addressable — the same `- [ ] \`<id>\`` shape updateCheckBoxById targets);
+// display ordinals are presentation only and never a reconcile key, so v3
+// semantic IDs survive round trips through the progress artifact.
+export function buildCampaignSection(view) {
+  const units = view?.units ?? []
+  if (units.length === 0) return ''
+  const lines = ['## 5. Campaign Execution (coverage-contract v3)', '']
+  for (const u of units) {
+    const kind = u.canary_kind ? `${u.role}(${u.canary_kind})` : u.role
+    const coordinate = u.mode ? `${u.surface}/${u.mode}` : `${u.surface ?? '-'}`
+    lines.push(`- [ ] \`${u.unit_id}\` ${u.display_id} ${kind} ${coordinate} ${u.priority}`)
+  }
+  lines.push('')
+  return lines.join('\n')
+}
+
 // Pure: update a scenario's result in the test execution matrix.
 // Finds the row by test number (extracted from scenarioId) and replaces it.
 // Returns the updated markdown string (or original if scenario not found).

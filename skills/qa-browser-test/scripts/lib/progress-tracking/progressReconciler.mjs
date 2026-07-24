@@ -214,3 +214,30 @@ export function reconcileChecksById(md, checkResults) {
     md,
   )
 }
+
+// ── Task 7 — coverage-contract v3 semantic-ID reconciliation ───────────────
+//
+// v3-identifier handling ONLY (the integrity fixes above are separately owned
+// and untouched): a v3 unit id is `campaign_<8hex>` or `check_<8hex>` plus an
+// optional role/coordinate suffix (`:master`, `:canary:mandatory:<surface>`).
+// Reconciliation is strictly by semantic-id CONTENT via updateCheckBoxById —
+// entries carrying any other id shape are ignored, never matched positionally.
+const V3_UNIT_ID_RE = /^(campaign|check)_[0-9a-f]{8}(:[A-Za-z0-9_/:.-]+)?$/
+
+/**
+ * Pure: tick each v3 unit's checkbox by its semantic id. Non-v3 ids are
+ * skipped; unknown-but-valid ids fall through to updateCheckBoxById's own
+ * no-op contract. Semantic ids in the markdown are preserved verbatim.
+ *
+ * @param {string} md
+ * @param {Array<{unit_id: string, status: 'pass'|'fail'|'blocked'}>} [unitResults]
+ * @returns {string}
+ */
+export function reconcileV3UnitsById(md, unitResults) {
+  return (unitResults || []).reduce(
+    (acc, result) => (V3_UNIT_ID_RE.test(result?.unit_id ?? '')
+      ? updateCheckBoxById(acc, result.unit_id, result.status)
+      : acc),
+    md,
+  )
+}

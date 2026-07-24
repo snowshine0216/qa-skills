@@ -5,6 +5,17 @@
 import { computeScratchFingerprint } from './scratchLifecycle.mjs'
 import { classifyRetry, shouldRetryCheck } from './retryClassifier.mjs'
 
+// Task 7 (coverage-contract v3): the v3 CAMPAIGN scheduler — master-first per
+// campaign, P0/P1-before-P2/P3, mandatory-canary unlock on master pass, typed
+// failure propagation, state-compatible batching — lives in
+// campaignScheduler.mjs (its own module, keeping both files under the size
+// bar) and is re-exported here so scheduler.mjs remains the single scheduling
+// import surface. The v2 machinery below is untouched by v3 runs.
+export {
+  selectRunnableUnits, activationEventsAfterMasterPass, propagationEventsForFailure,
+  batchStateCompatible, isRunComplete,
+} from './campaignScheduler.mjs'
+
 // Pure: is one typed dependency edge satisfied right now? `requires_pass` (an edge
 // genuinely tied to the producer's full success) reads `journalStatuses` — the producer
 // unit's own aggregated terminal status. `requires_artifact` (the default edge — see

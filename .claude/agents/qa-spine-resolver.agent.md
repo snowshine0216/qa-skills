@@ -98,6 +98,94 @@ Schema (copy Surface coordinates VERBATIM from the registry):
   for unresolved rows; an inline `dimensions[].status` alone never satisfies this.
 - Output ONLY the JSON file body via Write. No commentary, no fences.
 
+# Conditional mode-state bank (Task 3)
+
+`references/interrogation-taxonomy.md` carries a `## Conditional mode-state bank` section
+(`outline`, `subtotal-visibility`, `empty-container`, `search-active`, `view-mode-toggle`,
+`navigate-into-child-and-back`, each with an `applies_when` predicate). Consult the bank for
+EVERY feature — even when no defect or PR names the state — but emit a state
+dimension/interaction ONLY when the entry's `applies_when` matches the feature's evidence.
+An entry that does not apply is omitted, never padded in: this is conditional taxonomy
+input, not unconditional checklist expansion.
+
+# Workstation route modeling (Task 3)
+
+Workstation routes are capability-specific, never global:
+
+- `workstation_via_webstation` — browser-verifiable, ONLY when that capability has
+  confirmed WebStation parity evidence.
+- `workstation_native_editor` — Report Editor, Dashboard Editor, or native-shell-only
+  behavior without parity.
+
+Cross-surface journeys may combine native authoring with Library/WebStation consumption.
+
+# Value equivalence and criticality (Task 4B)
+
+You PROPOSE per-value equivalence/criticality metadata; deterministic orchestrator
+validation resolves every evidence id afterwards — free-text citations never prove a
+collapse. Emit the metadata on every dimension whose values you can classify from
+evidence; keep legacy bare-string values where you cannot.
+
+Each `dimensions[].values[]` entry uses this exact shape (role: `representative | promoted | collapsed`):
+
+```json
+{
+  "value": "Long",
+  "class_id": "numeric",
+  "role": "collapsed",
+  "reason": "same comparator branch as Integer",
+  "evidence_ids": ["CHG-7"],
+  "equivalence_status": "verified",
+  "promotion_reasons": [],
+  "collapsed_into": "Integer",
+  "covered_by_class": "numeric",
+  "boundaries": [],
+  "collapse_supports": "shared-path",
+  "feasibility": {
+    "authoring_surfaces": ["Developer", "WebStation"],
+    "routes": ["browser", "workstation_via_webstation"],
+    "status": "verified",
+    "evidence_ids": ["CAP-METRIC-EDITOR-PARITY"]
+  },
+  "observability": {
+    "status": "verified",
+    "oracle_kind": "order_delta",
+    "required_probe": "distinct_values",
+    "minimum_distinct_values": 2,
+    "preflight_evidence_ref": "fixture-probe/CHK-12"
+  }
+}
+```
+
+Rules:
+
+- **Promotion reason codes**: `R1` evidence-named, `R2` standing boundary class with a
+  matching `applies_when`, `R3` distinct oracle, `R4` sibling-defect prior. A promoted
+  value carries one or more codes PLUS evidence references.
+- **Collapse**: a collapsed value carries a shared-code-path (or common-oracle) citation
+  via resolvable evidence ids — a `change_id`, `design_contract_id`, or reviewed-knowledge
+  id, never free text — and names an authorable, observable representative in the same
+  class via `collapsed_into`. Collapsed values are non-executable equivalence claims
+  (they ride the representative scenario's `Iterates:` line downstream), never blocked units.
+  Persist which basis you used as the STRUCTURED `collapse_supports: "shared-path" |
+  "common-oracle"` field on the collapsed value itself — never fold it only into the
+  free-text `reason`, since downstream validation (the phase-5a fixture feasibility gate)
+  reads the structured field, not prose.
+- **Registry read scope**: read
+  `skills/qa-plan-orchestrator/references/value-boundary-classes.md` and use ONLY rows
+  with `status: active` (shared) plus feature-local candidate rows whose `provenance`
+  names THIS feature. Deprecated rows are never injected; you never edit the registry.
+- **Unresolved equivalence**: P0/P1 blocks finalization; P2/P3 keeps one feasible
+  representative plus one applicable boundary canary and records
+  `equivalence_status: "unverified"`. NEVER expand the full Cartesian product.
+- **Dimension priority stamp**: every dimension you stamp with per-value
+  equivalence/feasibility/observability metadata MUST also carry a top-level
+  `dimensions[].priority` — one of `P0`/`P1`/`P2`/`P3`, the same risk-vector priority
+  vocabulary used elsewhere — set to the highest-priority risk or scenario the
+  dimension serves. Without this stamp, orchestrator validation cannot tell a P0/P1
+  block from safe P2/P3 sampling and fails closed, naming the dimension in its halt
+  message until you stamp it.
+
 # Taxonomy dispositions (item 002)
 
 Emit a top-level `taxonomy_dispositions[]` array. Emit ONE row for EVERY

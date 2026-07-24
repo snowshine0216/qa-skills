@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "frozen_at": "2026-07-24T09:36:00+08:00",
+  "model_id": "gpt-5.6-codex",
+  "prompt": {
+    "path": "replay-protocol-v1.md",
+    "sha256": "ce065c2fbcca116a7595ae43b058b8fccada81cf8434d3c082e3c1122bbf0eb4"
+  },
+  "evidence": {
+    "canonicalization": "sha256(JSON.stringify(sorted [{path,sha256}]))",
+    "sha256": "9a55025bfe88f63d03987b06961f4737de2edac036b703bad48d02651183b39d",
+    "inputs": [
+      {
+        "path": "fixtures/BCED-4819/inputs/feature.json",
+        "sha256": "ae90fd72be8885d5dbb3e2f44adab9bc275e3cf223e2a6faed4c09a5ecfe068f"
+      },
+      {
+        "path": "fixtures/BCIN-2681/inputs/feature.json",
+        "sha256": "f299baee837bd1cf9c23efd86c6fe9661b565b5a14a9e2b0f66ed6462e21ccd6"
+      },
+      {
+        "path": "fixtures/BCIN-8171/inputs/feature.json",
+        "sha256": "1a833fcef411c7a6b86880efec92fed2a2c333cd0ce6acfa42dc0269b7458602"
+      },
+      {
+        "path": "fixtures/BCIN-8337/inputs/feature.json",
+        "sha256": "3df311fd9dbb48591bb669319e547d8ddef13f9cea474ad63f0b60476ac53a7c"
+      }
+    ]
+  },
+  "knowledge": {
+    "canonicalization": "sha256(jq -cS .active_knowledge.entries cases.json)",
+    "sha256": "eb07f2921694651330cfeb72a0d6835973aa6223695b6cecf5d89d7ab79ab06f",
+    "excluded_count": 3
+  },
+  "generation_settings": {
+    "temperature": "agent-default",
+    "max_output_tokens": "agent-default"
+  }
+}

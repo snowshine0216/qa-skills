@@ -140,6 +140,19 @@ describe('freezeManifest — execution-unit id integrity gate', () => {
   it('accepts a manifest with no execution_units at all (empty plan)', () => {
     expect(() => freezeManifest({ coverage_contract_version: 2, checks: [] })).not.toThrow()
   })
+
+  it('accepts v3 campaign-keyed units without imposing the v2 id grammar', () => {
+    const manifest = {
+      coverage_contract_version: 3,
+      execution_units: [
+        { unit_id: 'campaign_00000001:master', campaign_id: 'campaign_00000001', role: 'master' },
+        { unit_id: 'campaign_00000002:master', campaign_id: 'campaign_00000002', role: 'master' },
+      ],
+      checks: [],
+      content_hash: null,
+    }
+    expect(freezeManifest(manifest).content_hash).toMatch(/^[0-9a-f]{64}$/)
+  })
 })
 
 describe('carryForwardResults', () => {

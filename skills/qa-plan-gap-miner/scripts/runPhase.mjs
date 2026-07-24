@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,8 @@ import { validateInputs } from './lib/validateInputs.mjs'
 import { loadExistingPatterns } from './lib/loadExistingPatterns.mjs'
 import { dispatchGapAnalyzer } from './lib/dispatchGapAnalyzer.mjs'
 import { applyGapFindingsToFs } from './lib/applyGapFindingsToFs.mjs'
+import { buildBoundaryClassProposals } from './lib/buildBoundaryClassProposal.mjs'
+import { writeFileAtomicSync } from '../../../lib/json-io.mjs'
 import { readRunJson, writeRunJson, initRunJson, markPhase } from './lib/runManifestState.mjs'
 import { resolvePlanPair } from './lib/resolvePlanPair.mjs'
 import { validateComparePlans } from './lib/validateComparePlans.mjs'
@@ -100,6 +102,31 @@ function readBackfillKeys(filePath) {
   return keys
 }
 
+// Task 8 Step 3 (I/O edge for the PURE buildBoundaryClassProposals): findings
+// that falsify a value-equivalence claim become a REVIEWABLE sidecar beside
+// gap_findings.json. The standing boundary-class registry is never written by
+// runtime code — promotion is the knowledge curator's reviewed decision.
+function emitBoundaryProposals(findingsPath, runDir, issueKey) {
+  const findings = JSON.parse(readFileSync(findingsPath, 'utf8'))
+  const proposals = buildBoundaryClassProposals(findings.gaps_found, { issueKey })
+  const proposalsPath = join(runDir, 'boundary_class_proposals.json')
+  if (proposals.length === 0) {
+    // A --resume re-run can find zero proposals where a prior run found some
+    // (findings changed underneath it). Remove the stale file rather than
+    // leaving a re-run's gap_findings.json beside another run's proposals.
+    if (existsSync(proposalsPath)) rmSync(proposalsPath)
+    return
+  }
+  const doc = {
+    schema_version: 1,
+    feature_key: issueKey,
+    generated_at: new Date().toISOString(),
+    proposals,
+  }
+  writeFileAtomicSync(proposalsPath, `${JSON.stringify(doc, null, 2)}\n`)
+  console.log(`[phase2] ${proposals.length} boundary-class proposal(s) -> boundary_class_proposals.json (reviewable; the registry is never edited by runtime code)`)
+}
+
 async function runSingleFeature(issueKey, { resume }, repoRoot) {
   const paths = resolveInputs(issueKey, repoRoot)
   const val = validateInputs(paths, fs)
@@ -134,6 +161,7 @@ async function runSingleFeature(issueKey, { resume }, repoRoot) {
   if (existsSync(findingsPath)) {
     markPhase(paths.runDir, 'phase1', 'complete')
     await applyGapFindingsToFs({ findingsPath, paths, existing, repoRoot })
+    emitBoundaryProposals(findingsPath, paths.runDir, issueKey)
     markPhase(paths.runDir, 'phase2', 'complete')
   } else {
     const currentRun = readRunJson(paths.runDir)

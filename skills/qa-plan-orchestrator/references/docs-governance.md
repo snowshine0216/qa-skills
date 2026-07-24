@@ -49,6 +49,25 @@ Any future change to plan structure, write instructions, review instructions, ru
 - `docs/*.md` (non-archive) own supplementary long-form design material that is not a phase contract.
 - `docs/archive/*` owns historical and superseded design material.
 
+## Milestone approval authorities
+
+The defect-recall remediation ships in three milestones. Each has a designated
+exit authority, and none is self-approvable by the implementer — implementers
+may prepare evidence but may not self-approve holdout adjudication, v3
+enforcement, XF publication, or shared boundary-registry changes.
+
+| Milestone | Scope | Exit authority | Independent exit gate |
+| --- | --- | --- | --- |
+| A — Planner quality | Risk vectors, traceability, evidence states, value equivalence (Tasks 1–5, 4B) | Planner maintainer; blind score by an independent QA architect who is NOT the implementation owner | Training regressions (BCIN-8337/8171), BCIN-2681 proportionality control, sealed BCED-4819 holdout, no unresolved P0/P1 equivalence or route |
+| B — Execution contract | `qa_execution_contract.json` producer + v3 consumer (Tasks 6–7) | Browser-test maintainer | v3 tests, four-feature offline shadow gate, amplification/fixture gates, explicit `shadow → enforce` approval |
+| C — Learning loop | Feedback ingestion, boundary proposals, XF Stage-B review (Task 8) | Knowledge curator + planner maintainer | Confirmed fact reuse, failed-attempt non-promotion, reviewed boundary proposal, XF reviewer reasons |
+
+Failure in Milestone B or C never rolls back Milestone A. One person may hold
+multiple roles, but the BCED-4819 holdout adjudicator cannot be the
+implementation owner. The current scorecard and required-approvals register
+live in the benchmark: see the defect-recall MILESTONES document under
+`benchmarks/defect-recall/`.
+
 ## Authority precedence
 
 When two active documents disagree, resolve in this order:

@@ -38,4 +38,37 @@ describe('qa-spine-resolver contract (criteria 10/11/12)', () => {
   it('is byte-identical to the .claude mirror', () => {
     expect(readFileSync(CLAUDE, 'utf8')).toBe(gh)
   })
+
+  // Task 3: mode-state bank consultation + Workstation route modeling.
+  it('teaches the conditional mode-state bank consultation rule', () => {
+    expect(gh).toMatch(/mode-state bank/i)
+    expect(gh).toMatch(/even when no defect or PR names the state/i)
+    expect(gh).toMatch(/applies_when/)
+  })
+
+  it('models Workstation routes per capability (parity-gated webstation vs native editor)', () => {
+    expect(gh).toContain('workstation_via_webstation')
+    expect(gh).toContain('workstation_native_editor')
+    expect(gh).toMatch(/parity/i)
+  })
+
+  // Task 4B: value equivalence and criticality.
+  it('documents the exact per-value shape and the three roles', () => {
+    for (const field of ['class_id', 'equivalence_status', 'promotion_reasons', 'collapsed_into', 'covered_by_class', 'oracle_kind', 'preflight_evidence_ref']) {
+      expect(gh, field).toContain(field)
+    }
+    expect(gh).toMatch(/representative \| promoted \| collapsed/)
+  })
+
+  it('names the four promotion reason codes and the registry read scope', () => {
+    for (const code of ['R1', 'R2', 'R3', 'R4']) expect(gh, code).toContain(code)
+    expect(gh).toContain('value-boundary-classes.md')
+    expect(gh).toMatch(/active/i)
+    expect(gh).toMatch(/feature-local/i)
+  })
+
+  it('requires shared-code-path citations for collapses and an authorable observable representative', () => {
+    expect(gh).toMatch(/shared[- ](code[- ])?path/i)
+    expect(gh).toMatch(/authorable/i)
+  })
 })

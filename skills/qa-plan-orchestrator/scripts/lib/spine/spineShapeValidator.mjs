@@ -19,6 +19,8 @@
 // degrade policy must never sweep into a warning regardless of mode.
 import { SPINE_CONTRACT_VERSION, validateSpineV2 } from './spineCompletenessContract.mjs'
 import { SPINE_DISPOSITION_KEYS } from './spineCoverageValidator.mjs'
+import { spineValueString } from './spineValueNormalizers.mjs'
+import { collectValueMetadataErrors } from './valueEquivalence.mjs'
 
 export function validateSpineShape(spine, context = {}) {
   if (!spine || typeof spine !== 'object') return { ok: false, errors: ['spine is not an object'], warnings: [], v2Errors: [], hardErrors: [] }
@@ -40,15 +42,31 @@ export function validateSpineShape(spine, context = {}) {
 
 // The pre-002 (v1) structural checks — dispositions kebab-case per
 // SPINE_DISPOSITION_KEYS with a non-empty `reason`, no ";" in a dimension value.
+// Task 4B (tolerant extension): dimensions[].values[] entries may be bare
+// strings (legacy — unchanged) or value-metadata objects; the ";" lint applies
+// to the value STRING of both shapes, and role-carrying entries must satisfy
+// valueEquivalence.mjs's grounding rules (promoted needs R1–R4 reasons +
+// evidence, collapsed needs collapsed_into + collapse evidence unless sampled
+// `unverified`, representative needs authorable + verified typed observability).
 function validateSpineV1(spine) {
   const errors = []
   if (spine.dimensions !== undefined && !Array.isArray(spine.dimensions)) errors.push('dimensions must be an array')
   if (spine.platform_matrix !== undefined && !Array.isArray(spine.platform_matrix)) errors.push('platform_matrix must be an array')
   for (const dim of Array.isArray(spine.dimensions) ? spine.dimensions : []) {
+    // Finding 1 (review round 1, tolerant extension): dimensions[].priority is
+    // optional at the structural level (a bare/legacy dimension never carries
+    // it), but when present it must be one of the P0-P3 risk-vector priorities
+    // — the phase-5a fixture feasibility gate reads this field to tell a P0/P1
+    // block from safe P2/P3 sampling, so a typo here would silently misroute it.
+    if (dim?.priority !== undefined && !/^P[0-3]$/i.test(String(dim.priority))) {
+      errors.push(`dimension "${dim?.id ?? '(missing id)'}" has an invalid priority "${dim.priority}" (allowed: P0/P1/P2/P3)`)
+    }
     for (const value of Array.isArray(dim?.values) ? dim.values : []) {
-      if (typeof value === 'string' && value.includes(';')) {
-        errors.push(`dimension "${dim?.id ?? '(missing id)'}" value "${value}" contains ";" which is unrepresentable in the Iterates: grammar`)
+      const text = spineValueString(value)
+      if (text.includes(';')) {
+        errors.push(`dimension "${dim?.id ?? '(missing id)'}" value "${text}" contains ";" which is unrepresentable in the Iterates: grammar`)
       }
+      errors.push(...collectValueMetadataErrors(value, `dimension "${dim?.id ?? '(missing id)'}" value`))
     }
   }
   for (const key of SPINE_DISPOSITION_KEYS) {

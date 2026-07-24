@@ -2,6 +2,29 @@
 // manifest's browser execution units (fix A1). Unsupported units (`kind !==
 // 'browser'`) are never expected in the projection — only browser units carry a
 // projection entry. Neither function performs I/O or mutates its inputs.
+//
+// SCOPE: this module is coverage-contract **v2** identity machinery, and only v2.
+// A coverage-contract v3 manifest (executionContractV3.mjs's buildV3Manifest) is a
+// structurally different artifact: its `execution_units` are named by CAMPAIGN under
+// `unit_id` (`campaign_00000001:master`), never `id`, and none of them carries the
+// `kind: 'browser'` tag this module filters on. Fed through the functions below, a v3
+// manifest therefore reads as "owns zero units" — which made every caller (reconcileFromDisk,
+// showStatus, finalReportBuilder) wipe or quarantine the whole v3 projection. v3 owns its
+// unit identity end-to-end in coverage-contract/v3ExecutionRuntime.mjs, so every entry
+// point here degrades to an explicit no-op for it (see isV3Manifest) rather than pretending
+// to be its authority.
+
+/**
+ * Pure: is `manifest` a coverage-contract v3 frozen manifest — i.e. NOT this module's
+ * to project? Deliberately keyed on the explicit `coverage_contract_version: 3` marker
+ * rather than "anything that is not 2", so a legacy frozen v2 manifest that predates the
+ * version marker keeps taking the v2 path exactly as before. Exported so the one caller
+ * that reaches past this module's API into manifestBrowserUnits (unit-commit/reconciler.mjs's
+ * orphan-result quarantine) asks the same question in the same words.
+ */
+export function isV3Manifest(manifest) {
+  return manifest?.coverage_contract_version === 3
+}
 
 // Ordered browser-unit view of a manifest, manifest order preserved throughout.
 // Exported (duplication fix, review follow-up Task 2) so callers that need the same
@@ -47,6 +70,10 @@ function orderedUniqueIds(ids) {
  * in manifest order. `ok` is true iff all three are empty.
  */
 export function diagnoseProjection({ manifest, scenarios }) {
+  // v3 projections are not this module's to diagnose — see the SCOPE note above.
+  // "No drift" is the honest answer: the v3 runtime, not this module, decides whether
+  // a v3 projection matches its manifest.
+  if (isV3Manifest(manifest)) return { ok: true, missing: [], extra: [], duplicates: [] }
   const browserUnits = manifestBrowserUnits(manifest)
   const browserUnitIds = new Set(browserUnits.map((unit) => unit.id))
   const grouped = groupById(scenarios)
@@ -83,6 +110,12 @@ function seedPendingEntry(unit, scenarioLookup, knownStatuses) {
  * id to reconcile against and is dropped (see withIds).
  */
 export function materializeProjection({ manifest, scenarios, knownStatuses = null }) {
+  // v3: pass the projection through verbatim — see the SCOPE note above. Materializing
+  // against a v3 manifest would empty it (no unit carries `kind: 'browser'`), and seeding
+  // from v3 units is not possible either: this module's seedPendingEntry can only fabricate
+  // {id, title, priority, status}, while a v3 entry additionally carries the `v3` block the
+  // campaign scheduler dispatches on. Only v3DispatchProjection.mjs may build those.
+  if (isV3Manifest(manifest)) return { scenarios: scenarios || [], quarantined: [] }
   const browserUnits = manifestBrowserUnits(manifest)
   const browserUnitIds = new Set(browserUnits.map((unit) => unit.id))
   const scenarioLookup = new Map((manifest?.source_scenarios || []).map((s) => [s.id, s]))
@@ -115,6 +148,11 @@ export const UNIT_NOT_IN_MANIFEST = 'UNIT_NOT_IN_MANIFEST'
  * No-op (returns undefined) when `unitId` is a known browser unit.
  */
 export function assertUnitInManifest({ manifest, unitId }) {
+  // v3 unit identity is asserted by coverage-contract/v3ManifestIntegrity.mjs against the
+  // frozen v3 manifest, not here — see the SCOPE note above. Rejecting a legitimate
+  // `campaign_...:master` id merely because it is not a v2 browser unit would be a false
+  // positive, so this guard stands down for v3.
+  if (isV3Manifest(manifest)) return
   const browserUnitIds = new Set(manifestBrowserUnits(manifest).map((unit) => unit.id))
   if (browserUnitIds.has(unitId)) return
   const error = new Error(

@@ -43,7 +43,10 @@ import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
+import { buildFixtureFeasibilityChecks } from './fixtureFeasibilityGate.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
+import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',
@@ -85,6 +88,23 @@ export function logBypassEntries(run, phaseId, reviewDeltaContent) {
   }
 }
 
+// spec §3 (Task 2.5b): once the priority budget is reached, the coverage
+// completeness lens audit's pairing requirement (status=fail lens rows
+// MUST be paired with a BF-LENS-<id> Blocking Finding) demotes to advisory
+// — a lens gap past budget is advice, not a forced add-scenario finding.
+// No priority_budget on task.json (older runs / no ledger) -> false, so
+// the gate stays blocking — byte-identical back-compat.
+// Item 003 (RD-Q5): in the exhaustive path the 9-lens audit is ALWAYS blocking — never
+// compute/pass overBudget. The legacy path keeps the isDraftOverPriorityBudget-keyed
+// demotion for byte-equivalence (criterion 2d). The now-dead legacy demotion is a bound
+// follow-up removed when item 005 flips the default (ADR 0021).
+// Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
+// (Extracted verbatim from runPhase5aValidations in Task 5 to keep it under the
+// 50-line function limit — pure structural split, no behavior change.)
+function resolveOverLensBudget(task, afterContent) {
+  return isExhaustiveMode(task) ? false : isDraftOverPriorityBudget(afterContent, task?.priority_budget)
+}
+
 async function runPhase5aValidations(featureId, runDir, state, { reviewNotesContent, reviewDeltaContent, beforeContent, afterContent, afterPath }) {
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
   const roundProgression = validateRoundProgression({ task: state.task, phaseId: 'phase5a', producedDraftPath: afterPath, expectedDraftPath: '' })
@@ -92,21 +112,10 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
-  // spec §3 (Task 2.5b): once the priority budget is reached, the coverage
-  // completeness lens audit's pairing requirement (status=fail lens rows
-  // MUST be paired with a BF-LENS-<id> Blocking Finding) demotes to advisory
-  // — a lens gap past budget is advice, not a forced add-scenario finding.
-  // No priority_budget on task.json (older runs / no ledger) -> false, so
-  // the gate stays blocking — byte-identical back-compat.
-  // Item 003 (RD-Q5): in the exhaustive path the 9-lens audit is ALWAYS blocking — never
-  // compute/pass overBudget. The legacy path keeps the isDraftOverPriorityBudget-keyed
-  // demotion for byte-equivalence (criterion 2d). The now-dead legacy demotion is a bound
-  // follow-up removed when item 005 flips the default (ADR 0021).
-  // Item 003 fix round 1 (finding 1): reads the STICKY task.drafting_mode stamp, never live env.
-  const overLensBudget = isExhaustiveMode(state.task)
-    ? false
-    : isDraftOverPriorityBudget(afterContent, state.task?.priority_budget)
+  const overLensBudget = resolveOverLensBudget(state.task, afterContent)
   const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
+  // Task 4 risk traceability hard gate — legacy-inert; see riskTraceabilityGate.mjs.
+  const riskTraceabilityChecks = await buildRiskTraceabilityChecks({ featureId, runDir, phaseId: 'phase5a', scenarios: parseQaPlan(afterContent).scenarios, reviewNotesContent })
   await runValidations('phase5a', runDir, [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -129,6 +138,9 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent, { overBudget: overLensBudget }), advisoryContext: { run: state.run, phaseId: 'phase5a' } },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
     ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
+    ...riskTraceabilityChecks,
+    // Task 5 fixture gate + Task 4B frozen-inventory handoff — legacy-inert on untyped spines.
+    ...await buildFixtureFeasibilityChecks({ featureId, runDir, phaseId: 'phase5a' }),
     // Task 4 (fix B1): zero-or-one fixture-capability compatibility check.
     ...buildFixtureCompatibilityCheck('phase5a fixture capability compatibility', afterContent, { run: state.run, phaseId: 'phase5a' }),
     // Task 5 (fix B2): zero-or-one bounded vacuity lint.

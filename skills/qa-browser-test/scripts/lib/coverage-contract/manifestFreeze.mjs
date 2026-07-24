@@ -63,16 +63,23 @@ function canonicalStringify(value) {
 //      an inflated expected_counts.browser_units, and a double-materialized projection.
 // Fail closed: the operator's fix is a one-line plan edit, and a run frozen on a broken
 // identity set mis-reports coverage for its whole lifetime.
-function assertFreezableUnitIds(executionUnits) {
+// The id-GRAMMAR check is v2-only: a coverage-contract v3 manifest names its units
+// by campaign, not by the `scenario-NN--<surface>--<mode>` coordinate, and imposing
+// the v2 grammar on it would reject every valid v3 freeze. Uniqueness below is
+// version-independent — a repeated id corrupts counts and projection in any schema.
+function assertFreezableUnitIds(executionUnits, contractVersion) {
   const ids = (executionUnits || []).map((unit) => unit?.id)
 
-  const invalid = ids.filter((id) => !isV2UnitId(id))
+  const invalid = contractVersion === 3 ? [] : ids.filter((id) => !isV2UnitId(id))
   if (invalid.length > 0) {
     throw freezeError(MANIFEST_UNIT_ID_INVALID,
       `execution_units[].id must match the v2 grammar scenario-NN--<surface>--<mode>: ${JSON.stringify(invalid)}`)
   }
 
-  const duplicates = duplicateIds(ids)
+  // Only DEFINED ids participate in the uniqueness check. A v3 manifest keys its
+  // units elsewhere, so several units legitimately carry no `id` — treating those
+  // absent ids as "duplicates of each other" would reject every v3 freeze.
+  const duplicates = duplicateIds(ids.filter((id) => id !== null && id !== undefined))
   if (duplicates.length > 0) {
     throw freezeError(MANIFEST_UNIT_ID_DUPLICATE,
       `execution_units[].id must be unique — repeated ${JSON.stringify(duplicates)}. `
@@ -82,7 +89,7 @@ function assertFreezableUnitIds(executionUnits) {
 }
 
 export function freezeManifest(manifest) {
-  assertFreezableUnitIds(manifest?.execution_units)
+  assertFreezableUnitIds(manifest?.execution_units, manifest?.coverage_contract_version)
   const { content_hash: _dropped, ...rest } = manifest
   const hash = createHash('sha256').update(canonicalStringify(rest)).digest('hex')
   return { ...manifest, content_hash: hash }
