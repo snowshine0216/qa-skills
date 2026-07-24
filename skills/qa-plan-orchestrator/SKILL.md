@@ -143,6 +143,33 @@ Every `qa_plan_final.md` carries a `## Pre-Requisites` section as the first sect
 
 When Form A is used, Phase 7 invokes `qa-dep-classifier` to emit `objects_to_create.json` next to `qa_plan_final.md`. Form B suppresses the JSON emission.
 
+### Fixture capability annotations (optional)
+
+Form A fixtures may declare their SHAPE machine-readably so Phase 5a/Phase 6 can check
+shape-dependent scenarios deterministically instead of leaving it to reviewer judgement:
+
+```
+Fixture: RPT_WideGrid
+Provides fixture capabilities: column-axis; axis-cardinality=4
+```
+
+and, on a scenario that needs that shape:
+
+```
+Requires fixture capabilities: column-axis; axis-cardinality>=2
+```
+
+Tokens are open-vocabulary kebab-case flags except `axis-cardinality`, the one numeric token
+(`=N` provides the exact count, `>=N` requires a floor). Two gates consume them: a compatibility
+gate (a `Requires` line must bind to a referenced fixture whose `Provides` satisfies it) and a
+bounded vacuity lint (a reorder/move/swap assertion whose bound fixtures all declare
+`axis-cardinality < 2` is vacuous). A fixture with no explicit `axis-cardinality` is UNKNOWN,
+never zero — those cases route to the Phase 5a reviewer as advisories rather than failing.
+Annotations are metadata, never executable steps. Plans carrying no annotations are wholly
+unaffected — both gates append zero checks. Grammar: `lib/fixture-capabilities.mjs`, shared
+verbatim with [`qa-browser-test`](../qa-browser-test/SKILL.md); full reference in
+[`references/phase4a-contract.md`](references/phase4a-contract.md).
+
 ### Object inventory reuse (strategy-object-inventory)
 
 **When an environment is given, the classifier first searches it for reusable objects.** Before
