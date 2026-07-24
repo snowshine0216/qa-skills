@@ -23,6 +23,7 @@ import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsa
 import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { validateQualityDelta } from '../reviewContracts/qualityDeltaContract.mjs'
 import { validatePreRequisitesPlan } from '../reviewContracts/sourceAccountingContract.mjs'
+import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 import { validateBudgetBandForPhase6 } from '../promptDrafting/priorityBudget.mjs'
 import { runValidations } from './validationRunner.mjs'
@@ -106,6 +107,8 @@ function buildPhase6ValidationChecks(state, ctx) {
     // (references/review-rubric-phase6.md); this validator only reports the
     // offending pair/row.
     ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
+    // Task 4 (fix B1): zero-or-one fixture-capability compatibility check.
+    ...buildFixtureCompatibilityCheck('phase6 fixture capability compatibility', draftContent, advisoryCtx6),
   ]
 }
 

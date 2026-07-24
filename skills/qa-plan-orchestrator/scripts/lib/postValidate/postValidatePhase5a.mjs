@@ -32,6 +32,7 @@ import { validateReviewDelta } from '../reviewContracts/reviewDeltaContract.mjs'
 import { validateJourneySynthesisTablePreservation } from '../reviewContracts/journeySynthesisContract.mjs'
 import { validateExecutableSteps, validateInternalStateInvariants, validateNoDraftUsageSection } from '../reviewContracts/executableStepsContract.mjs'
 import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
+import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 import { isExhaustiveMode } from '../promptDrafting/exhaustiveDraftEnv.mjs'
 import { isDraftOverPriorityBudget } from '../promptDrafting/priorityBudget.mjs'
@@ -127,6 +128,8 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent, { overBudget: overLensBudget }), advisoryContext: { run: state.run, phaseId: 'phase5a' } },
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
     ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
+    // Task 4 (fix B1): zero-or-one fixture-capability compatibility check.
+    ...buildFixtureCompatibilityCheck('phase5a fixture capability compatibility', afterContent, { run: state.run, phaseId: 'phase5a' }),
   ])
 }
 
