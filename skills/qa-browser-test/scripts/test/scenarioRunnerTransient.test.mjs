@@ -39,4 +39,11 @@ describe('buildScenarioPrompt — transient errors block injection', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
     expect(prompt).toMatch(/do not reload|NOT reload/i)
   })
+
+  it('requires a typed failure_kind for blocked v3 result propagation', () => {
+    const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
+    expect(prompt).toMatch(/failure_kind/)
+    expect(prompt).toMatch(/product_assertion.*fixture.*reset.*auth.*environment.*build_health/s)
+    expect(prompt).toMatch(/BLOCKED.*failure_kind.*required/is)
+  })
 })

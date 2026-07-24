@@ -19,33 +19,17 @@ import { freezeManifest } from './manifestFreeze.mjs'
 
 export const ROLLOUT_MODES = Object.freeze(['off', 'shadow', 'enforce'])
 
-// Task 7 Fix Round 1 — Finding 1: the enforce-mode DESIGNED boundary. Enforce
-// today validates the sidecar, verifies the plan digest, and freezes the v3
-// manifest — but live v3 dispatch (scheduling the frozen units through the
-// browser-test run loop) is a follow-up increment, not yet wired. Without an
-// explicit gate here, runTestPlan would hand the v3 manifest to the v2-only
-// progress-store machinery, which throws a misleading v2-shaped error
-// ("no coverage-contract v2 manifest available") that looks like a bug in the
-// manifest rather than a known, designed boundary. This message is the
-// single source of truth for that boundary — imported by both the runStage
-// call site and its pinning test so the two can never drift.
-export const V3_ENFORCE_DISPATCH_GATE_MESSAGE =
-  'coverage-contract v3 enforce dispatch is not yet implemented — the v3 manifest ' +
-  'was generated and validated; live dispatch lands behind the browser-test ' +
-  'maintainer\'s shadow→enforce approval; run in shadow mode meanwhile'
-
 function rejected(message, code) {
   const err = new Error(message)
   err.code = code
   return err
 }
 
-// Pure: resolve the rollout mode from an env object. Default is `off` (legacy
-// execution, sidecar ignored — also the ROLLBACK position: flipping back to
-// off never deletes artifacts). An unknown value throws rather than silently
-// mapping to off: a typo'd `enforce` degrading to legacy would be a fail-open.
+// Pure: resolve the rollout mode from an env object. Default is `enforce`;
+// legacy plans without a sidecar still fall back safely, while an explicit
+// `off` remains the rollback position. Unknown values fail closed.
 export function resolveRolloutMode(env = {}) {
-  const raw = String(env.QA_EXECUTION_CONTRACT_MODE ?? '').trim().toLowerCase() || 'off'
+  const raw = String(env.QA_EXECUTION_CONTRACT_MODE ?? '').trim().toLowerCase() || 'enforce'
   if (!ROLLOUT_MODES.includes(raw)) {
     throw rejected(
       `QA_EXECUTION_CONTRACT_MODE "${raw}" is not one of ${ROLLOUT_MODES.join('/')} — refusing to guess`,
@@ -123,7 +107,7 @@ function masterUnitOf(campaign) {
 // semantic (campaign id + kind + coordinate), ordinals stay display-only.
 function canaryUnitsOf(campaign) {
   return (campaign.canaries ?? []).map((canary, i) => ({
-    unit_id: `${campaign.id}:canary:${canary.kind}:${canary.surface}${canary.mode ? `/${canary.mode}` : ''}`,
+    unit_id: `${campaign.id}:canary:${canary.kind}:${canary.surface}${canary.mode ? `:${canary.mode}` : ''}`,
     campaign_id: campaign.id,
     display_id: `${campaign.display_id}:canary-${i + 1}`,
     role: 'canary',
@@ -145,12 +129,17 @@ function canaryUnitsOf(campaign) {
 // canary starts `conditional` (inactive) until an unlock/activation event.
 export function buildV3ExecutionView(contract) {
   const campaigns = contract?.campaigns ?? []
+  const frozenUnits = contract?.coverage_contract_version === 3
+    && Array.isArray(contract?.execution_units)
+    ? contract.execution_units
+    : null
   return {
     coverage_contract_version: 3,
     feature_id: contract?.feature_id ?? null,
     plan_sha256: contract?.plan_sha256 ?? null,
     campaigns,
-    units: campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)]),
+    units: frozenUnits
+      ?? campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)]),
   }
 }
 
@@ -175,8 +164,10 @@ export function buildV3Manifest(contract) {
     execution_contract_schema_version: contract?.execution_contract_schema_version ?? null,
     feature_id: contract?.feature_id ?? null,
     plan_sha256: contract?.plan_sha256 ?? null,
+    campaigns: view.campaigns,
     execution_units: view.units,
     checks,
+    knowledge_feedback: contract?.knowledge_feedback ?? [],
     expected_counts: { campaigns: view.campaigns.length, units: view.units.length, checks: checks.length },
     content_hash: null,
   })

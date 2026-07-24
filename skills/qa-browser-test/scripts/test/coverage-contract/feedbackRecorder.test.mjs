@@ -171,13 +171,13 @@ describe('sanitizeFeedbackRecord', () => {
 describe('buildFeedbackResults', () => {
   const contract = { knowledge_feedback: [PROBE, { ...PROBE, probe_id: 'probe_00000002', display_id: 'FB-2', fixture: 'RPT_Other' }] }
 
-  it('only real run results populate records — probes with no attempts are omitted, never fabricated', () => {
+  it('does not claim inventory persistence before an inventory writer actually records the candidate', () => {
     const { records, rejections } = buildFeedbackResults({
       contract, attemptsByProbe: { probe_00000001: [successAttempt()] },
     })
     expect(rejections).toEqual([])
     expect(records).toHaveLength(1)
-    expect(records[0]).toMatchObject({ probe_id: 'probe_00000001', status: 'verified', inventory_recorded: true })
+    expect(records[0]).toMatchObject({ probe_id: 'probe_00000001', status: 'verified', inventory_recorded: false })
     expect(Object.keys(records[0]).sort()).toEqual([...FEEDBACK_ALLOWED_FIELDS].sort())
   })
 
