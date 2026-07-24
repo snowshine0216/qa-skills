@@ -24,6 +24,7 @@ import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewCont
 import { validateQualityDelta } from '../reviewContracts/qualityDeltaContract.mjs'
 import { validatePreRequisitesPlan } from '../reviewContracts/sourceAccountingContract.mjs'
 import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
+import { buildVacuityLintCheck } from '../reviewContracts/fixtureVacuityContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 import { validateBudgetBandForPhase6 } from '../promptDrafting/priorityBudget.mjs'
 import { runValidations } from './validationRunner.mjs'
@@ -109,6 +110,8 @@ function buildPhase6ValidationChecks(state, ctx) {
     ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
     // Task 4 (fix B1): zero-or-one fixture-capability compatibility check.
     ...buildFixtureCompatibilityCheck('phase6 fixture capability compatibility', draftContent, advisoryCtx6),
+    // Task 5 (fix B2): zero-or-one bounded vacuity lint.
+    ...buildVacuityLintCheck('phase6 fixture vacuity lint', draftContent, advisoryCtx6),
   ]
 }
 

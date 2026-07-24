@@ -38,17 +38,8 @@
 // token. It falls out of rule 1 for free; see the dedicated test coverage.
 import { validatePreRequisites } from '../qaPlanGrammar/preRequisitesValidator.mjs'
 import { scenarioBlocks } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs'
-import { escapeRegex } from '../qaPlanGrammar/regexEscape.mjs'
+import { scenarioTitle, candidateFixtureNames } from '../qaPlanGrammar/scenarioFixtureBinding.mjs'
 import { parseRequiresLine, satisfiesRequirements } from '../../../../../lib/fixture-capabilities.mjs'
-
-const SCENARIO_MARKER_RE = /^\s*\*\s*/
-const PRIORITY_TAG_RE = /^<P\d+>\s*/i
-
-// Pure: the scenario's title (first block line, marker + priority tag stripped).
-function scenarioTitle(block) {
-  const firstLine = block.split('\n')[0] || ''
-  return firstLine.replace(SCENARIO_MARKER_RE, '').replace(PRIORITY_TAG_RE, '').trim()
-}
 
 // Pure: every "Requires fixture capabilities:" line anywhere in the
 // scenario's block, folded into one requirement list. A scenario rarely
@@ -57,14 +48,6 @@ function scenarioTitle(block) {
 // contributes" convention for Provides.
 function scenarioRequirements(block) {
   return block.split('\n').flatMap((line) => parseRequiresLine(line)?.requirements ?? [])
-}
-
-// Pure: declared fixtures (from ## Pre-Requisites) verbatim-mentioned
-// (word-boundary) anywhere in this scenario's own block text — the same
-// dead-fixture/reference cross-ref semantics preRequisitesValidator.mjs uses
-// for the whole plan, scoped here to one scenario.
-function candidateFixtureNames(block, fixtures) {
-  return Object.keys(fixtures).filter((name) => new RegExp(`\\b${escapeRegex(name)}\\b`).test(block))
 }
 
 function describeRequirement(requirement) {

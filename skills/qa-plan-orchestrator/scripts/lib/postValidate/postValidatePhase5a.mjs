@@ -33,6 +33,7 @@ import { validateJourneySynthesisTablePreservation } from '../reviewContracts/jo
 import { validateExecutableSteps, validateInternalStateInvariants, validateNoDraftUsageSection } from '../reviewContracts/executableStepsContract.mjs'
 import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
+import { buildVacuityLintCheck } from '../reviewContracts/fixtureVacuityContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 import { isExhaustiveMode } from '../promptDrafting/exhaustiveDraftEnv.mjs'
 import { isDraftOverPriorityBudget } from '../promptDrafting/priorityBudget.mjs'
@@ -130,6 +131,8 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
     // Task 4 (fix B1): zero-or-one fixture-capability compatibility check.
     ...buildFixtureCompatibilityCheck('phase5a fixture capability compatibility', afterContent, { run: state.run, phaseId: 'phase5a' }),
+    // Task 5 (fix B2): zero-or-one bounded vacuity lint.
+    ...buildVacuityLintCheck('phase5a fixture vacuity lint', afterContent, { run: state.run, phaseId: 'phase5a' }),
   ])
 }
 
