@@ -1,4 +1,11 @@
-## [0.15.52.0] - 2026-07-24
+## [0.15.52.1] - 2026-07-26
+
+### Fixed
+
+- **qa-plan-orchestrator: fixed spine dimension values rendering as `[object Object]` in Phase 6 validator feedback (BCIN-8194).** `dimensions[].values[]` entries can be either bare strings (legacy) or value-metadata objects (Task 4B — `role`/`reason`/`evidence_ids` fields), but three readers stringified rich-object entries directly instead of unwrapping them via the existing `spineValueString` helper — `spineCoverageValidator.mjs` (both the `[object Object]` id in failure messages and, more seriously, the underlying vocabulary/coverage/mapping-derivation checks silently mismatching real values against the raw object), `spineTaxonomyCoverage.mjs`'s `buildValuePool` (every rich-object value collapsing into one bogus `"objectobject"` pool entry, corrupting the phase 2.5/6 taxonomy-axis completeness gate), and `capabilityProvenance.mjs`'s `carryingRows` (rich-object dimension values always failing `values-not-subset`, so capability-consumption provenance could never be proven for a Task 4B spine). All three now unwrap via `spineValueString` at the point of ingestion, matching the pattern already used elsewhere (`coverageSpine.mjs`, `spineShapeValidator.mjs`).
+- **qa-plan-orchestrator: fixed a crash on a malformed (non-array) dimension `values` field in `validateVocabulary`.** Found by adversarial ship-review of the above fix — the added `spineValueString` unwrap called `.map()` on `d.values` without the `Array.isArray` guard used everywhere else in the same diff, turning a pre-existing silent-wrongness case (a non-array `values` field, e.g. a bare string) into an uncaught `TypeError`. Now degrades to an empty menu like every other dimension reader in the file, instead of throwing.
+
+
 
 Consolidates the four friction-fix checklists (A1-A8, B1-B2) developed on one branch.
 That branch bumped VERSION four times locally (0.15.48.0-0.15.51.0); `main` independently

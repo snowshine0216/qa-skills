@@ -1,5 +1,9 @@
 # TODOS
 
+## qa-plan-orchestrator spine value-unwrapping fix — deferred residual (v0.15.52.1)
+
+- [ ] **`buildValuePool` (`spineTaxonomyCoverage.mjs`) silently drops a malformed dimension-value entry instead of failing loud.** A `dimensions[].values[]` entry that is neither a string nor an object with a string `.value` resolves to `''` via `spineValueString`, then `.filter(Boolean)` removes it from the taxonomy-axis coverage pool with no error or log — inconsistent with the same file's `resolveAxisValues`, which throws loudly on an unresolvable heading. Confirmed unreachable today: phase 2.5's `finalizeSpineContract.mjs` hard-gates on `valueEquivalence.mjs`'s `collectValueMetadataErrors` for every dimension value, for every spine, before `coverage_spine.json` is ever finalized — so no malformed entry can survive to reach this function in production. Tracked rather than fixed inline (no live risk, and this repo's CLAUDE.md discourages validating unreachable internal states) — see [issue #406](https://github.com/xuyin_mstr/qa-skills/issues/406) for the full writeup and suggested fix if the upstream gate is ever bypassed or refactored.
+
 ## qa-plan-orchestrator defect-recall program — approval-gated follow-ups (v0.15.48.0)
 
 The canonical register is `skills/qa-plan-orchestrator/benchmarks/defect-recall/MILESTONES.md`
