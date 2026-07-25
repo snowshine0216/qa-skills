@@ -56,6 +56,20 @@ function fixtureBindingFor(fixture, fixturesRequired) {
   return fixturesRequired === false ? 'none_required' : 'unbound'
 }
 
+// A non-idempotent campaign always needs a real restore-evidence pointer. A
+// shared Common Setup (CS-N) reference wins when present; absent that, the
+// scenario's OWN precondition/opening step is legitimate reset evidence too —
+// a plan author who inlines a self-contained setup instead of a shared CS-N
+// block still documented how to re-establish required_initial_state. State-
+// mutating scenarios are never batched (groupStateCompatible batches only
+// idempotent ones), so metas[0] is unambiguously THE scenario here.
+function resetStrategyFor(idempotent, setupRef, metas) {
+  if (idempotent) return { kind: 'none', evidence_ref: null }
+  if (setupRef) return { kind: 'restore_fixture', evidence_ref: `setup/${setupRef}` }
+  const scenarioId = trimmed(metas[0]?.scenario?.id)
+  return { kind: 'restore_fixture', evidence_ref: scenarioId ? `scenario/${scenarioId}#precondition` : null }
+}
+
 // One campaign from one state-compatible group (or one journey leg).
 function buildCampaign(metas, ctx, journeyPriority = null) {
   const titles = metas.map((m) => m.title)
@@ -78,9 +92,7 @@ function buildCampaign(metas, ctx, journeyPriority = null) {
     scenario_titles: titles,
     required_initial_state: uniqSorted(metas.flatMap((m) => m.requiredInitialState)),
     state_mutations: stateMutations,
-    reset_strategy: idempotent
-      ? { kind: 'none', evidence_ref: null }
-      : { kind: 'restore_fixture', evidence_ref: setupRef ? `setup/${setupRef}` : null },
+    reset_strategy: resetStrategyFor(idempotent, setupRef, metas),
     idempotent,
     depends_on: [],
     must_run_in_order: journeyPriority !== null || !idempotent,

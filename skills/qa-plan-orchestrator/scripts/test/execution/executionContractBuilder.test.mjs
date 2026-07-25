@@ -228,6 +228,18 @@ describe('buildExecutionContract — ordering, grouping, and state contracts', (
     expect(readOnly.reset_strategy).toEqual({ kind: 'none', evidence_ref: null })
   })
 
+  it('falls back to scenario-anchored reset evidence when a mutator has no Common Setup backreference', () => {
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [
+        scenario({ id: 'scenario-07', risk_refs: [sortRiskId], rawText: 'Sign in and open an existing report already in edit mode' }),
+      ],
+    }))
+    const mutator = contract.campaigns[0]
+    expect(mutator.idempotent).toBe(false)
+    expect(mutator.setup_ref).toBeNull()
+    expect(mutator.reset_strategy).toEqual({ kind: 'restore_fixture', evidence_ref: 'scenario/scenario-07#precondition' })
+  })
+
   it('models a cross-surface journey as ordered multi-leg campaigns, never substituting masters', () => {
     const legA = scenario({ risk_refs: [sortRiskId], matrix: [{ surface: 'Developer-Report', mode: 'authoring' }], route: 'workstation_native_editor' })
     const legB = scenario({
