@@ -140,3 +140,55 @@ describe('shape + purity', () => {
     for (const s of spies) expect(s).not.toHaveBeenCalled()
   })
 })
+
+// BCIN-8194 follow-up: dimensions[].values[] entries are bare strings (legacy)
+// OR value-metadata objects (coverageSpine.mjs, Task 4B — role/equivalence
+// fields). carryingRows passed d.values straight through, so checkRow's
+// `normalizeValue(v)` stringified any rich object to the literal
+// "[object Object]" -> "objectobject" — never a genuine stanza-value match —
+// so checkRow rejected EVERY rich-object-shaped row at `values-not-subset`,
+// regardless of whether the underlying value was actually on the stanza menu.
+// (dedupeConsumed's own `values.map(normalizeValue)` key-building has the same
+// coercion shape, but is unreachable via this path: a rejected row never
+// reaches `consumed`, so dedupeConsumed never sees a rich-object value pre-fix
+// either way.)
+describe('rich value-metadata objects (Task 4B shape) — spineValueString unwrapping', () => {
+  it('ACCEPTS a rich-object-shaped dimension value that is a genuine subset of the stanza (not rejected as values-empty/values-not-subset)', () => {
+    const { consumed, errors } = run({
+      dimensions: [{
+        id: 'metric-data-type',
+        values: [{ value: 'Integer', role: 'representative', reason: 'default' }],
+        source: `capability:${SLUG}#metric-data-type`,
+      }],
+    })
+    expect(errors).toEqual([])
+    expect(consumed).toEqual([{ stanzaId: 'metric-data-type', dimensionId: 'metric-data-type', values: ['Integer'] }])
+  })
+
+  it('still REJECTS a genuinely off-stanza rich-object value (values-not-subset) — the unwrap does not vacuously accept everything', () => {
+    const { consumed, errors } = run({
+      dimensions: [{
+        id: 'metric-data-type',
+        values: [{ value: 'Fabricated', role: 'representative' }],
+        source: `capability:${SLUG}#metric-data-type`,
+      }],
+    })
+    expect(consumed).toEqual([])
+    expect(errors[0].reason).toMatch(/values-not-subset/)
+  })
+
+  it('recognizes two DIFFERENT rich-object-shaped values on the same dimension id as two distinct consumed rows (not merged/dropped)', () => {
+    const { consumed, errors } = run({
+      dimensions: [
+        { id: 'metric-data-type', values: [{ value: 'Integer', role: 'representative' }], source: `capability:${SLUG}#metric-data-type` },
+        { id: 'metric-data-type', values: [{ value: 'Long', role: 'representative' }], source: `capability:${SLUG}#metric-data-type` },
+      ],
+    })
+    expect(errors).toEqual([])
+    expect(consumed).toEqual(expect.arrayContaining([
+      { stanzaId: 'metric-data-type', dimensionId: 'metric-data-type', values: ['Integer'] },
+      { stanzaId: 'metric-data-type', dimensionId: 'metric-data-type', values: ['Long'] },
+    ]))
+    expect(consumed).toHaveLength(2)
+  })
+})
