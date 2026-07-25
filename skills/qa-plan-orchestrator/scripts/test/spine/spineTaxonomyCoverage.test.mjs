@@ -40,4 +40,47 @@ describe('spineTaxonomyCoverage (leaf module)', () => {
     const errors = taxonomyErrors(spine, { taxonomyAxisValues: parseTaxonomyAxisValues(TAXONOMY) })
     expect(errors.some((e) => /render-mode/.test(e))).toBe(true)
   })
+
+  // BCIN-8194 follow-up: dimensions[].values[] entries are bare strings (legacy)
+  // OR value-metadata objects (coverageSpine.mjs, Task 4B — role/equivalence
+  // fields). buildValuePool fed raw entries straight into normalizeValue, and
+  // normalizeValue does String(richObject) internally — which stringifies to
+  // the literal "[object Object]", collapsing to "objectobject" after the
+  // alnum strip. Every rich-shaped value in every dimension collided into that
+  // one bogus pool entry, so a real axis value carried only as a rich object
+  // was invisible to computeAxisCoverage/taxonomyErrors (the phase 2.5/6 v2
+  // completeness gate).
+  describe('rich value-metadata objects (Task 4B shape) — spineValueString unwrapping', () => {
+    it('buildValuePool unwraps a rich-object value entry to its real normalized value, not "objectobject"', () => {
+      const spine = { dimensions: [{ id: 'metric-data-type', values: [{ value: 'Integer', role: 'representative', reason: 'default' }] }] }
+      const pool = buildValuePool(spine)
+      expect(pool.has('integer')).toBe(true)
+      expect(pool.has('objectobject')).toBe(false)
+    })
+
+    it('buildValuePool keeps distinct rich-object values from different dimensions distinct (no collision into one bucket)', () => {
+      const spine = {
+        dimensions: [
+          { id: 'metric-data-type', values: [{ value: 'Integer', role: 'representative' }] },
+          { id: 'object-type', values: [{ value: 'Report', role: 'representative' }] },
+        ],
+      }
+      const pool = buildValuePool(spine)
+      expect(pool.has('integer')).toBe(true)
+      expect(pool.has('report')).toBe(true)
+      expect(pool.size).toBe(2)
+    })
+
+    it('computeAxisCoverage reports an axis covered when only a rich-object dimension value proves it', () => {
+      const spine = { dimensions: [{ id: 'metric-data-type', values: [{ value: 'Integer', role: 'representative' }] }], platform_matrix: [] }
+      const cov = computeAxisCoverage(spine, parseTaxonomyAxisValues(TAXONOMY))
+      expect(cov['data-type']).toBe(true)
+    })
+
+    it('taxonomyErrors does not falsely flag data-type as uncovered when proven only by a rich-object value', () => {
+      const spine = { dimensions: [{ id: 'metric-data-type', values: [{ value: 'Integer', role: 'representative' }] }], platform_matrix: [] }
+      const errors = taxonomyErrors(spine, { taxonomyAxisValues: parseTaxonomyAxisValues(TAXONOMY) })
+      expect(errors.some((e) => /data-type/.test(e))).toBe(false)
+    })
+  })
 })

@@ -40,6 +40,23 @@ describe('validateVocabulary', () => {
     expect(r.ok).toBe(false)
     expect(r.failures.join(' ')).toMatch(/object-type = Consolidation/)
   })
+
+  // Adversarial-review finding: the spineValueString unwrap added `.map()` on
+  // `d.values`, which — unlike every for-of loop in this same file, and unlike
+  // the equivalent guard in spineTaxonomyCoverage.mjs/capabilityProvenance.mjs
+  // — was not guarded with Array.isArray. A dimension whose `values` field is a
+  // malformed non-array truthy value (e.g. a typo'd bare string) used to be
+  // silently wrong (Set of characters via string iteration) but never crashed;
+  // `.map` throws TypeError on a non-array, turning a soft-failure into a
+  // run-ending exception in a pure validator with no caller-side try/catch.
+  it('does not throw on a dimension whose values field is malformed (non-array) — degrades to an empty menu, like every other dimension reader in this file', () => {
+    const scen = [{ matrix: [], iterates: [{ dimension: 'foo', values: ['bar'] }] }]
+    const malformedDimensions = [{ id: 'foo', values: 'bar' }]
+    expect(() => validateVocabulary(scen, platformMatrix, malformedDimensions)).not.toThrow()
+    const r = validateVocabulary(scen, platformMatrix, malformedDimensions)
+    expect(r.ok).toBe(false)
+    expect(r.failures.join(' ')).toMatch(/foo = bar/)
+  })
 })
 
 describe('validateSpineCoverage', () => {
@@ -392,5 +409,92 @@ describe('augmentSpineMappingFromDraft (item 005 — exhaustive-mode mapping aug
     const scenarios = [{ title: 'Unrelated', steps: [], matrix: [], iterates: [{ dimension: 'd', values: [''] }] }]
     const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
     expect(augmented['d:']).toBe('Unrelated')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// BCIN-8194: coverageSpine.mjs documents dimensions[].values[] entries as
+// "bare strings (legacy) OR value-metadata objects (Task 4B — role/equivalence
+// fields per valueEquivalence.mjs)", and expandSpineToLedgerRows already
+// unwraps via spineValueString. This file never did, so a rich-object value
+// row rendered its id as `<dim>:[object Object]` (template-literal object
+// coercion) in every failure message, AND silently broke the underlying
+// checks that compare `v` against real strings (validateVocabulary's menu
+// Set, scenarioProvesValue's `.includes(value)`, augmentSpineMappingFromDraft's
+// title/iterates derivation) — a rich-object spine round could never pass
+// phase 6 regardless of what the draft actually proved.
+// ---------------------------------------------------------------------------
+describe('rich value-metadata objects (Task 4B shape, ADR — spineValueString unwrapping)', () => {
+  const richDimensions = [
+    {
+      id: 'email-notification-toggle-state',
+      values: [
+        { value: 'enabled', role: 'representative', reason: 'default state', evidence_ids: ['AC2'] },
+        { value: 'disabled', role: 'representative', reason: 'off state', evidence_ids: ['AC3'] },
+      ],
+    },
+  ]
+
+  it('validateVocabulary: accepts a plain-string Iterates value against a rich-object dimension menu', () => {
+    const scen = [{ matrix: [], iterates: [{ dimension: 'email-notification-toggle-state', values: ['enabled'] }] }]
+    expect(validateVocabulary(scen, [], richDimensions)).toEqual({ ok: true, failures: [] })
+  })
+
+  it('validateVocabulary: still rejects a genuinely off-menu value against a rich-object dimension menu', () => {
+    const scen = [{ matrix: [], iterates: [{ dimension: 'email-notification-toggle-state', values: ['bogus'] }] }]
+    const r = validateVocabulary(scen, [], richDimensions)
+    expect(r.ok).toBe(false)
+    expect(r.failures.join(' ')).toMatch(/email-notification-toggle-state = bogus/)
+  })
+
+  it('validateSpineCoverage: renders the actual value string (never [object Object]) for an unmapped rich-object value row', () => {
+    const spine = { dimensions: richDimensions, interactions: [] }
+    const r = validateSpineCoverage(spine, [], {})
+    expect(r.ok).toBe(false)
+    expect(r.failures.join(' ')).toMatch(/email-notification-toggle-state:enabled/)
+    expect(r.failures.join(' ')).toMatch(/email-notification-toggle-state:disabled/)
+    expect(r.failures.join(' ')).not.toMatch(/\[object Object\]/)
+  })
+
+  it('validateSpineCoverage: a scenario that Iterates the value string proves a rich-object value row', () => {
+    const spine = { dimensions: richDimensions, interactions: [] }
+    const scenarios = [{ title: 'Toggle email notification', steps: [{ action: 'toggle', expected: 'ok' }], matrix: [], iterates: [{ dimension: 'email-notification-toggle-state', values: ['enabled', 'disabled'] }] }]
+    const mapping = { 'email-notification-toggle-state:enabled': 'Toggle email notification', 'email-notification-toggle-state:disabled': 'Toggle email notification' }
+    expect(validateSpineCoverage(spine, scenarios, mapping).ok).toBe(true)
+  })
+
+  it('augmentSpineMappingFromDraft: derives a mapping entry for a rich-object dimension value (id and title, not [object Object])', () => {
+    const spine = { dimensions: richDimensions, interactions: [] }
+    const scenarios = [{ title: 'Toggle email notification', steps: [], matrix: [], iterates: [{ dimension: 'email-notification-toggle-state', values: ['enabled'] }] }]
+    const augmented = augmentSpineMappingFromDraft(spine, scenarios, {})
+    expect(augmented['email-notification-toggle-state:enabled']).toBe('Toggle email notification')
+  })
+
+  // Ship-review finding: pre-fix, a rich-object platform-leg value could never
+  // equal a string in `surfaceTokens` (a raw object is never `.has()`-found in
+  // a Set of strings), so the Applies-to fast path (line ~135) was dead for
+  // Task 4B platform-leg values regardless of whether the scenario actually
+  // applied to that surface. Post-fix the unwrapped string can match, making
+  // this branch newly reachable — pin both the positive and negative case.
+  it('platform-leg Applies-to fast path: a rich-object value matching a scenario surface is covered without further proof', () => {
+    const spine = {
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'] }],
+      dimensions: [{ id: 'platform-leg', values: [{ value: 'Library-Report', role: 'representative' }] }],
+      interactions: [],
+    }
+    const scenarios = [{ title: 'x', steps: [], matrix: [{ surface: 'Library-Report', mode: 'authoring' }], iterates: [] }]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures).toEqual([])
+  })
+
+  it('platform-leg Applies-to fast path: a rich-object value NOT matching any scenario surface still fails (fast path is not vacuous)', () => {
+    const spine = {
+      platform_matrix: [{ token: 'Library-Report', modes: ['authoring'] }, { token: 'BI-Web-Report', modes: ['consumption'] }],
+      dimensions: [{ id: 'platform-leg', values: [{ value: 'BI-Web-Report', role: 'representative' }] }],
+      interactions: [],
+    }
+    const scenarios = [{ title: 'x', steps: [], matrix: [{ surface: 'Library-Report', mode: 'authoring' }], iterates: [] }]
+    const r = validateSpineCoverage(spine, scenarios, {})
+    expect(r.failures.some((f) => f.includes('platform-leg:BI-Web-Report'))).toBe(true)
   })
 })

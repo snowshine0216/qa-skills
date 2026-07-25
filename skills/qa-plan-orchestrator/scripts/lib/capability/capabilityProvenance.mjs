@@ -15,7 +15,7 @@
 // Stanzas arrive post-`subtractUnconfirmedValues`, so an unconfirmed value can
 // never be consumed. Returns consumed {stanzaId, dimensionId, values} PAIRS —
 // never bare stanza ids, which cannot tell "cited it" from "reproduced it".
-import { normalizeValue, perAxisDimensionId } from '../spine/spineValueNormalizers.mjs'
+import { normalizeValue, perAxisDimensionId, spineValueString } from '../spine/spineValueNormalizers.mjs'
 
 const TOKEN_RE = /capability:([a-z0-9-]+)#([a-z0-9-]+)/gi
 
@@ -57,7 +57,12 @@ function checkRow({ token, kind, dimensionId, values, stanzaById, slug }) {
 function carryingRows(spine) {
   const dims = (Array.isArray(spine?.dimensions) ? spine.dimensions : [])
     .filter((d) => d && typeof d === 'object')
-    .map((d) => ({ kind: 'dimension', tokens: uniqueTokens(d.source), dimensionId: d.id, values: d.values }))
+    // d.values[] entries are bare strings (legacy) OR value-metadata objects
+    // (coverageSpine.mjs, Task 4B) — unwrap to the value STRING here, at
+    // ingestion, so every downstream consumer (checkRow's subset check,
+    // dedupeConsumed's key) compares real strings instead of stringifying a
+    // rich object to the same "[object Object]" regardless of its content.
+    .map((d) => ({ kind: 'dimension', tokens: uniqueTokens(d.source), dimensionId: d.id, values: (Array.isArray(d.values) ? d.values : []).map(spineValueString) }))
   const platforms = (Array.isArray(spine?.platform_matrix) ? spine.platform_matrix : [])
     .filter((e) => e && typeof e === 'object')
     .map((e) => ({ kind: 'platform', tokens: uniqueTokens(e.provenance), dimensionId: `platform:${e.token}`, values: [e.token] }))

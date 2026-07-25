@@ -3,7 +3,7 @@
 // composition root, delegating taxonomyErrors into validateSpineV2). Every
 // function here is pure (no I/O, no mutation).
 import { TAXONOMY_AXES } from './coverageSpine.mjs'
-import { normalizeValue } from './spineValueNormalizers.mjs'
+import { normalizeValue, spineValueString } from './spineValueNormalizers.mjs'
 
 // spec §4 (also CONTEXT.md "Spine" entry, sidecar disposition enum) is the
 // vocabulary authority: dispositions are kebab-case (`out-of-scope`, not
@@ -50,11 +50,15 @@ function resolveAxisValues(axis, rows) {
 // Pure: the DIMENSION value pool — normalized union of every
 // dimensions[].values entry. Used for every axis (RD-Q2, corrected by
 // ship-blocked fix round 1 P0-B: this pool no longer includes platform_matrix
-// token segments — see buildPlatformLegPool below).
+// token segments — see buildPlatformLegPool below). Entries are bare strings
+// (legacy) OR value-metadata objects (coverageSpine.mjs, Task 4B) — unwrap via
+// spineValueString before normalizing, else normalizeValue's internal
+// String(entry) stringifies every rich object to the same "objectobject",
+// collapsing all of them into one bogus pool member.
 export function buildValuePool(spine) {
   const dims = Array.isArray(spine?.dimensions) ? spine.dimensions : []
   const dimValues = dims.flatMap((d) => (Array.isArray(d?.values) ? d.values : []))
-  return new Set(dimValues.map(normalizeValue).filter(Boolean))
+  return new Set(dimValues.map(spineValueString).map(normalizeValue).filter(Boolean))
 }
 
 // Pure (RD-Q2, corrected by ship-blocked fix round 1 P0-B): the platform-leg-
