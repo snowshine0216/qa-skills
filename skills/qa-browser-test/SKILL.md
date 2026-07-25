@@ -27,6 +27,10 @@ subagents load only the topic files they need (lazy retrieval).
 
 **Changelog:** 2026-05-04 — per-unit rework. Existing run dirs are not resumable; re-run from `--qa-plan`. See [docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md](../../docs/superpowers/specs/2026-05-04-qa-browser-test-per-unit-rework-design.md). 2026-07 — coverage-contract v2 (ADR 0024): a `qa_plan_final.md` that declares any `Iterates:` member activates a frozen `coverage_execution_manifest.json` (`coverage_contract_version: 2`) generated at Stage 3; see **Coverage Contract v2** below. Plans with no `Iterates:` members are unaffected (v1 behavior, byte-identical). 2026-07-23 — canonical sharded run artifacts (ADR 0027): every NEW v2 run stores progress as the `test_progress/` directory and every new object manifest as `objects_to_create/`; legacy monoliths stay readable, but mutating one requires the explicit `migrate-run-artifacts` verb — see **Canonical Run Artifacts & Migration** below. 2026-07-23 — manifest identity authority + schema-versioned tagged checks: the frozen manifest owns unit/check identity (freeze-time seeding, quarantine, manifest-derived denominators), every v2 mutation path fails closed without a readable frozen manifest (`V2_MANIFEST_REQUIRED`), and `manifest_schema_version` lets a pre-existing v1 manifest resume forever without spurious staleness — see **Manifest Schema Versioning & Fail-Closed v2 Contract** below.
 
+## Documentation
+
+Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Use the [workflow overview](docs/workflow-diagram.html) for the execution path and the [execution-and-recovery technical zoom-in](docs/execution-and-recovery.html) for frozen identity, recovery decisions, and resume boundaries. These repository documents are the stable references; do not link to mutable run output.
+
 ## Pipeline
 
 | Stage | Name | Description | Output |

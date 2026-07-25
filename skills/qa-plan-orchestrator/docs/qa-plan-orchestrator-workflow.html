@@ -112,6 +112,11 @@
   .card ul li strong { color: #cbd5e1; font-weight: 600; }
 
   .footer { text-align: center; color: #475569; font-size: 10px; margin-top: 16px; }
+  @media (max-width: 600px) {
+    body { padding: 16px; }
+    .header { flex-wrap: wrap; }
+    .cards-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -119,7 +124,7 @@
   <div class="header">
     <div class="title-block">
       <h1><span class="dot"></span>qa-plan-orchestrator · Workflow &amp; Skill Dependencies</h1>
-      <p>13-step pipeline (0 · 0.5 · 1 · 2 · 2.5 · 3 · 4a · 4b · 4.5 · 5a · 5b · 6 · 7) · P2.5 coverage spine · priority budget · P6 spine/budget gates · --refine pipeline · cost-tracked hooks · post-run improvement-suggester &amp; GitHub issue filing</p>
+      <p>Start here: evidence becomes a source plan. 13 unconditional phases; 14 executed when conditional Phase 4c runs. Exhaustive mode is Phase 4a → Phase 4c → Phase 4b · coverage spine · review gates · final-plan sidecar</p>
     </div>
     <div class="toolbar">
       <div class="toolbar-actions" id="toolbarActions">
@@ -173,7 +178,8 @@
       <line x1="510" y1="660" x2="510" y2="710" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 2→2.5 -->
       <line x1="510" y1="790" x2="510" y2="840" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 2.5→3 -->
       <line x1="510" y1="920" x2="510" y2="970" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>   <!-- 3→4a -->
-      <line x1="510" y1="1050" x2="510" y2="1100" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 4a→4b -->
+      <line x1="510" y1="1050" x2="510" y2="1060" stroke="#64748b" stroke-width="1.5"/> <!-- 4a→conditional 4c -->
+      <line x1="510" y1="1088" x2="510" y2="1100" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- conditional 4c→4b -->
       <line x1="510" y1="1180" x2="510" y2="1230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 4b→4.5 -->
       <line x1="510" y1="1310" x2="510" y2="1360" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 4.5→5a -->
       <line x1="510" y1="1440" x2="510" y2="1490" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/> <!-- 5a→5b -->
@@ -194,7 +200,7 @@
 
       <!-- Phase 2.5 → qa-spine-resolver -->
       <line x1="660" y1="740" x2="1040" y2="740" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
-      <text x="850" y="732" fill="#fb7185" font-size="8" text-anchor="middle">feature-type routing T0→T3 decided first · resolver dispatched with evidence</text>
+      <text x="850" y="732" fill="#fb7185" font-size="8" text-anchor="middle">operator or persisted feature decision required first · unknown/unconfirmed → halt</text>
       <!-- registry → resolver (read) -->
       <line x1="1235" y1="806" x2="1235" y2="756" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead-violet)"/>
 
@@ -341,7 +347,7 @@
       <rect x="360" y="710" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="710" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
       <text x="510" y="730" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 2.5 · Coverage Spine Resolver</text>
-      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">dims: matrix → sibling QA plans (manifest-selected only) → taxonomy</text>
+      <text x="510" y="746" fill="#94a3b8" font-size="9" text-anchor="middle">operator/persisted feature + capability decision; no inference</text>
       <text x="510" y="760" fill="#94a3b8" font-size="9" text-anchor="middle">⚑ qa-spine-resolver → coverage_spine.json</text>
       <text x="510" y="774" fill="#94a3b8" font-size="9" text-anchor="middle">validateSpineShape · sibling provenance tokens validated</text>
       <text x="510" y="786" fill="#64748b" font-size="8" text-anchor="middle">operator_overrides {added, excluded} merged forward · digest gate on re-entry</text>
@@ -358,17 +364,23 @@
       <!-- Phase 4a -->
       <rect x="360" y="970" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="970" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-      <text x="510" y="990" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4a · Subcategory Draft</text>
-      <text x="510" y="1006" fill="#94a3b8" font-size="9" text-anchor="middle">single-pass agent write · deterministic validators</text>
-      <text x="510" y="1020" fill="#94a3b8" font-size="9" text-anchor="middle">Applies-to lines selected from spine platform_matrix</text>
-      <text x="510" y="1034" fill="#94a3b8" font-size="9" text-anchor="middle">budget directive: aim ≤ N scenarios</text>
+      <text x="510" y="990" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4a · Candidate Draft</text>
+      <text x="510" y="1006" fill="#94a3b8" font-size="9" text-anchor="middle">Exhaustive: shards draft each relevant spine value</text>
+      <text x="510" y="1020" fill="#94a3b8" font-size="9" text-anchor="middle">legacy: single-pass subcategory draft · deterministic validators</text>
+      <text x="510" y="1034" fill="#94a3b8" font-size="9" text-anchor="middle">Applies-to lines selected from spine platform_matrix</text>
       <text x="510" y="1046" fill="#64748b" font-size="8" text-anchor="middle">→ drafts/qa_plan_phase4a_r{N}.md</text>
+
+      <!-- Conditional Phase 4c connector: only on the exhaustive branch. -->
+      <rect x="450" y="1062" width="120" height="26" rx="6" fill="#0f172a"/>
+      <rect x="450" y="1062" width="120" height="26" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="510" y="1079" fill="#fbbf24" font-size="8" font-weight="600" text-anchor="middle">4c · Compression</text>
+      <text x="675" y="1078" fill="#fbbf24" font-size="8" text-anchor="start">exhaustive mode only</text>
 
       <!-- Phase 4b -->
       <rect x="360" y="1100" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="1100" width="300" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
       <text x="510" y="1122" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 4b · Top-Category Draft</text>
-      <text x="510" y="1140" fill="#94a3b8" font-size="9" text-anchor="middle">groups into 10 canonical top-layer labels</text>
+      <text x="510" y="1140" fill="#94a3b8" font-size="9" text-anchor="middle">after Compression (Phase 4c) in exhaustive mode</text>
       <text x="510" y="1154" fill="#94a3b8" font-size="9" text-anchor="middle">canonical layering validators · checklist stubs</text>
       <text x="510" y="1168" fill="#94a3b8" font-size="9" text-anchor="middle">→ drafts/qa_plan_phase4b_r{N}.md</text>
 
@@ -411,7 +423,7 @@
       <rect x="360" y="1750" width="300" height="80" rx="6" fill="#0f172a"/>
       <rect x="360" y="1750" width="300" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
       <text x="510" y="1770" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 7 · Finalization</text>
-      <text x="510" y="1786" fill="#94a3b8" font-size="9" text-anchor="middle">promote → qa_plan_final.md (+ .xmindmark/.xmind)</text>
+      <text x="510" y="1786" fill="#94a3b8" font-size="9" text-anchor="middle">promote → qa_plan_final.md + Execution Contract v3 sidecar</text>
       <text x="510" y="1800" fill="#94a3b8" font-size="9" text-anchor="middle">objects_to_create.json (inventory-reuse aware)</text>
       <text x="510" y="1814" fill="#94a3b8" font-size="9" text-anchor="middle">Feishu notify (default) · Teams if NOTIFY_TEAMS=true</text>
       <text x="510" y="1826" fill="#64748b" font-size="8" text-anchor="middle">parity-map persist · refine baseline · inject wiki</text>
@@ -579,7 +591,7 @@
       <rect x="260" y="2020" width="540" height="80" rx="6" fill="#0f172a"/>
       <rect x="260" y="2020" width="540" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
       <text x="530" y="2040" fill="white" font-size="12" font-weight="600" text-anchor="middle">output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/</text>
-      <text x="530" y="2057" fill="#94a3b8" font-size="9" text-anchor="middle">qa_plan_final.md · qa_plan_final.xmindmark (+.xmind) · coverage_spine.json</text>
+      <text x="530" y="2057" fill="#94a3b8" font-size="9" text-anchor="middle">qa_plan_final.md · qa_plan_final.xmindmark (+.xmind) · qa_execution_contract.json · coverage_spine.json</text>
       <text x="530" y="2071" fill="#94a3b8" font-size="9" text-anchor="middle">context/ · drafts/ · objects_to_create.json · xf_audit.json · task.json · run.json</text>
       <text x="530" y="2085" fill="#94a3b8" font-size="9" text-anchor="middle">cost_events.jsonl · cost_report.md · improvement_suggestions.md · refine_evidence_manifest.json</text>
 
@@ -600,6 +612,18 @@
 
   <div class="cards-grid">
     <div class="card">
+      <div class="card-header"><div class="card-dot cyan"></div><h3>First-run guide</h3></div>
+      <ul>
+        <li>• <strong>Audience:</strong> QA engineers turning issue evidence into a reviewable source plan.</li>
+        <li>• <strong>Evidence date:</strong> 2026-07-24 (Asia/Shanghai); refresh source evidence before treating a plan as current.</li>
+        <li>• <strong>Inputs:</strong> issue key, source evidence, optional Figma/Confluence links, and operator feature-type decisions.</li>
+        <li>• <strong>Outputs:</strong> final plan, spine, drafts, fixture intent, and—when risk machinery applies—the v3 sidecar.</li>
+        <li>• <strong>Resume boundary:</strong> resume the planner from its <code>task.json</code>; use <code>--refine</code> for deliberate final-plan edits or new evidence.</li>
+        <li>• <strong>Human gates:</strong> typed halts, UX access, capability decisions, and final review stay visible; never edit immutable promoted artifacts to bypass them.</li>
+        <li>• Technical detail: <a href="coverage-to-final-plan.html" style="color:#22d3ee;">coverage-to-final-plan zoom-in</a>.</li>
+      </ul>
+    </div>
+    <div class="card">
       <div class="card-header"><div class="card-dot rose"></div><h3>Dedicated Subagents</h3></div>
       <ul>
         <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>sibling QA plans</strong> (deterministically ranked + current-key-excluded pages from the Confluence <code>0_Feature</code> index, reading <em>only</em> the Phase-1 manifest's selected page/XMind artifacts — never a raw directory glob) → interrogation-taxonomy backstop; selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code> citing <code>sibling:&lt;page-id&gt;#…</code> provenance tokens, validated before <code>source_accounting.sibling_plans</code> can read <code>used</code></li>
@@ -618,9 +642,9 @@
       <ul>
         <li>• <strong>P0</strong> — reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only</li>
         <li>• <strong>P0.5</strong> — Figma preflight gate (only with <code>--figma-url</code>): authenticated → pass · <code>--allow-provisional-ux</code> → PROVISIONAL · else <strong>HALT exit 3</strong>; operator logs in and <code>--resume</code>s</li>
-        <li>• <strong>P2.5</strong> — feature-type routing <strong>T0</strong> operator → <strong>T1</strong> parity-map → <strong>T2</strong> typed Jira link → <strong>T3</strong> keyword (seeds default only, never auto-decides); dimensions sourced capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen; on re-entry, the current sibling manifest digest is compared against the persisted spine — matching → reuse, changed → dispatch to a UUID-scoped <code>coverage_spine_resolution_attempts/</code> file (never <code>coverage_spine.json</code> directly) and only swap in after provenance validates, malformed manifest → fail before dispatch (spine untouched)</li>
+        <li>• <strong>P2.5</strong> — feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen; on re-entry, the current sibling manifest digest is compared against the persisted spine — matching → reuse, changed → dispatch to a UUID-scoped <code>coverage_spine_resolution_attempts/</code> file (never <code>coverage_spine.json</code> directly) and only swap in after provenance validates, malformed manifest → fail before dispatch (spine untouched)</li>
         <li>• <strong>P3</strong> — ledger seeded from spine rows; every wiki article dispositioned in <strong>## Prior Knowledge Applied</strong> (validator-gated); then <strong>priority budget</strong> → task.priority_budget</li>
-        <li>• <strong>P4a / P4b</strong> — single-pass write; <em>no</em> reviewer; deterministic validators only; Applies-to selected from spine <code>platform_matrix</code>; budget directive "aim ≤ N"</li>
+        <li>• <strong>P4a / conditional P4c / P4b</strong> — legacy runs go 4a → 4b; exhaustive runs go 4a → 4c compression → 4b. There is <em>no</em> reviewer in this branch; deterministic validators retain Applies-to values selected from spine <code>platform_matrix</code>.</li>
         <li>• <strong>P4.5</strong> — retrieves XF reservoir (catalog already fresh from P0), then <strong>mergeXfInjections</strong> creates next draft round</li>
         <li>• <strong>P5a / P5b</strong> — reviewer ⟶ refactor loop until accept; fresh-spawn attempts cap <strong>5</strong> (<code>FQPO_PHASE_MAX_ATTEMPTS</code>; cached-resume revalidations don't count); removals need a coverage-preservation sidecar</li>
         <li>• <strong>P6</strong> — final synthesis + <strong>spine gate</strong> (vocabulary + coverage) + <strong>budget band</strong> (≤1× pass · ≤1.25× warn · &gt;1.25× fail)</li>
@@ -989,7 +1013,7 @@
   </div>
 
   <div class="footer">
-    qa-plan-orchestrator v2 · 13 steps (0 → 7 incl. 0.5 · 2.5 · 4.5) · coverage spine (ADR 0013) · feature-type routing (ADR 0014) · Surface coordinates (ADR 0015) · priority budget · --refine pipeline · output under output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/
+    qa-plan-orchestrator v2 · 13 unconditional phases; 14 executed when conditional Phase 4c runs · exhaustive order Phase 4a → Phase 4c → Phase 4b · coverage spine · --refine pipeline · output under output/qa-plan-orchestrator/&lt;ISSUE_KEY&gt;/
   </div>
 </div>
 

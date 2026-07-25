@@ -27,6 +27,10 @@ Two modes:
 
 Both modes run the same three-phase shape: Phase 0 (validate + scaffold), Phase 1 (emit spawn manifest, exit), Phase 2 (transform subagent output).
 
+## Documentation
+
+Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). See the [workflow overview](docs/workflow-diagram.html) for the happy path and the [learning-loop technical zoom-in](docs/learning-loop.html) for validation, review, publication, and reuse boundaries. These repository documents are the stable references; do not link to mutable run output.
+
 ## Usage
 
 ```bash
