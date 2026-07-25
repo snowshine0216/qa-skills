@@ -20,13 +20,20 @@ playwright-cli click 'ol.mstrd-folderPath li:has-text("Level2-NoPerm") span.mstr
 
 Evidence: an earlier run unit USR_NoMidLevelPerm, chain 2608_ShareFolder > RestrictedMid > Level2-NoPerm(Denied all) > Level3 > FLD_DeepRestrictedMidLevel(View). Leaf opened with no .mstrd-MessageBox across 10 polls/40s and again across 6 polls/24s on re-navigation. Crumb click -> "(User 'USR_NoMidLevelPerm' does not have Read access to the Folder object '0A6696FAC749D99686815698CDC5AFAF' ...)". Screenshots 007-leaf-opens-full-breadcrumb.png, 008-clicked-denied-midlevel-crumb.png, 009-need-permission-details-midlevel-oid.png, 010-direct-deeplink-denied-midlevel.png.
 
-## In the Library 'Browse Folders' (library-sidebar-content-discovery) sidebar tree, folder rows are '.mstrd-FolderTreeRow' (NOT '.mstrd-DossierItemRow'); their context menu offers 'Copy Link' (the folder-URL copy) and 'New Folder' — the folder-URL action is labelled 'Copy Link', not 'Copy URL'.
+## Library 'Browse Folders' (Content Discovery) folder tree — selectors, context menu, and reading the copied link. Open the panel: click the navbar-sidebar-show link then [data-feature-id="library-sidebar-content-discovery"] (role=tab, label 'Browse Folders'); it renders .mstrd-folderPanel. Folder rows are div.mstrd-FolderTreeRow[role=treeitem] (NOT .mstrd-DossierItemRow); each name is wrapped in div.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName.mstrd-ContextMenu-trigger, and the row id embeds the object path GUIDs (treelist-<n>-node-<selfOid>-<parentOid>-...). The folder-URL action is labelled **'Copy Link', NOT 'Copy URL'** (test plans naming it 'Copy URL' should click 'Copy Link'). Full menu on a user folder: New Folder, Rename, Copy to..., Move to..., Delete, [Create Shortcut,] Manage Access, Copy Link; a personal root like My Reports shows only New Folder + Copy Link.
 
 ```text
-const row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>/My Reports/.test(r.textContent)); const rr=row.getBoundingClientRect(); const cx=Math.round(rr.left+rr.width/2),cy=Math.round(rr.top+rr.height/2); row.querySelector('.ant-dropdown-trigger').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,button:2,buttons:2,clientX:cx,clientY:cy})); /* then click .ant-dropdown-menu-item with text 'Copy Link' */
+// open the sidebar reliably via JS (plain playwright-cli click toggled unreliably):
+[...document.querySelectorAll('[data-feature-id="navbar-sidebar-show"]')].find(e=>e.tagName==='A').click();
+document.querySelector('[data-feature-id="library-sidebar-content-discovery"]').click();
+// open a folder-row context menu: dispatch a synthetic contextmenu on the row's name-wrapper trigger
+const trig=[...document.querySelectorAll('.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName')].find(t=>t.textContent.trim()==='My Reports'); const r=trig.getBoundingClientRect();
+trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window,clientX:Math.round(r.x+r.width/2),clientY:Math.round(r.y+r.height/2)}));
+// then click .ant-dropdown-menu-item with text 'Copy Link'.
+// clipboard.readText() is permission-denied — read the copied value by paste (inject a textarea, real-click it, press Meta+v) OR by hooking navigator.clipboard.writeText BEFORE clicking.
 ```
 
-Evidence: Library 26.07 tec-l-1265449, Browse Folders sidebar tree as aexpm. Right-click on My Reports folder row opened a 2-item antd dropdown: 'New Folder' and 'Copy Link' — there is NO 'Copy URL' item.
+Evidence: Library 26.07 tec-l-1265449, Browse Folders (Content Discovery) as aexpm (scenario-02/03). A synthetic contextmenu on a folder row's .ant-dropdown-trigger name-wrapper opens a 2-item antd dropdown on a personal root ('New Folder','Copy Link') or the full menu on a user folder; there is NO 'Copy URL' item. Row ids embed path GUIDs (e.g. shortcut row oid 814F5C59..., sibling FLD_ShortcutTarget EAC2136...).
 
 ## A folder deep-link opened immediately after Copy Link can hit a transient 'Server Error' MessageBox on the FIRST navigation; it is NOT a broken URL — dismiss OK, wait ~8s, re-goto the identical URL once and it loads the folder.
 
@@ -35,17 +42,6 @@ playwright-cli --raw eval '() => {const b=[...document.querySelectorAll(".mstrd-
 ```
 
 Evidence: First goto of a freshly copied folder deep-link (/app/BDC.../folder/4E3D...?type=8) rendered a '.mstrd-MessageBox' reading 'Server Error — Sorry, an error has occurred.' with bc=null across 8 polls/24s. Dismissing OK, waiting 8s, and re-navigating the SAME URL rendered breadcrumb 'MicroStrategy Tutorial > My Reports' with mb=null and 36 content rows.
-
-## Library 'Browse Folders' (Content Discovery) is a sidebar role=tab [data-feature-id="library-sidebar-content-discovery"] (label 'Browse Folders'); selecting it opens a left folder panel (.mstrd-folderPanel) whose rows are .mstrd-FolderTreeRow, each name wrapped in .ant-dropdown-trigger.mstrd-ContextMenu-trigger. The folder-row right-click context menu contains 'New Folder' and 'Copy Link' (NOT 'Copy URL').
-
-```text
-// open sidebar reliably via JS (plain playwright-cli click toggled unreliably):
-[...document.querySelectorAll('[data-feature-id="navbar-sidebar-show"]')].find(e=>e.tagName==='A').click();
-document.querySelector('[data-feature-id="library-sidebar-content-discovery"]').click();
-// folder-row menu: dispatch contextmenu on row .ant-dropdown-trigger -> .ant-dropdown-menu-item = ['New Folder','Copy Link']
-```
-
-Evidence: an earlier run scenario-02; Library 26.07 tec-l-1265449, user aexpm
 
 ## Folder-row 'Copy Link' copies a deep link of shape /app/<projectId>/folder/<folderId>?type=8 and does NOT surface any toast/notification (no .ant-notification.* container appears; polled 6x over 3s). The copy fires navigator.clipboard.writeText(url) with no visible confirmation.
 
@@ -65,22 +61,6 @@ playwright-cli tab-new '<copied-url>'; tab-select <i>; poll: document.querySelec
 ```
 
 Evidence: an earlier run scenario-02; Library 26.07 tec-l-1265449
-
-## Library Browse Folders tree rows are div.mstrd-FolderTreeRow with an .ant-dropdown-trigger.mstrd-ContextMenu-trigger name wrapper; the row id embeds self+ancestor GUIDs, and the context-menu copy item is 'Copy Link' (not 'Copy URL').
-
-```text
-row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>r.id.includes('<oid>')); trig=row.querySelector('.ant-dropdown-trigger'); trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window})); // then click .ant-dropdown-menu-item:has-text('Copy Link')
-```
-
-Evidence: Library Browse Folders (Content Discovery) tree on 26.07 tec-l-1265449. Each folder tree row is div.mstrd-FolderTreeRow[role=treeitem]; its name wrapper is div.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName.mstrd-ContextMenu-trigger. The row id embeds the object path GUIDs: treelist-<n>-node-<selfOid>-<parentOid>-... so the shortcut row carried its OWN oid 814F5C59D14386BC07EEE9955B53C556 and the sibling real folder FLD_ShortcutTarget carried EAC2136ECB43E3F20B4CF1B12CAABAA4. Dispatching a synthetic contextmenu MouseEvent(button:2,buttons:2,bubbles:true) on the trigger opened an antd .ant-dropdown-menu with items: New Folder, Rename, Copy to..., Move to..., Delete, Manage Access, Copy Link. The copy-link item is labelled 'Copy Link', NOT 'Copy URL'.
-
-## Library Browse-Folders folder-tree context menu offers 'New Folder' + 'Copy Link' (not 'Copy URL'); open it via synthetic contextmenu on .ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName; recover the copied link by paste (clipboard read is blocked).
-
-```text
-const trig=[...document.querySelectorAll('.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName')].find(t=>t.textContent.trim()==='My Reports'); const r=trig.getBoundingClientRect(); trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window,clientX:Math.round(r.x+r.width/2),clientY:Math.round(r.y+r.height/2)})); /* then click .ant-dropdown-menu-item with text 'Copy Link'; paste via injected textarea + playwright-cli press 'Meta+v' */
-```
-
-Evidence: an earlier run scenario-03 on tec-l-1265449, Library 26.07, user aexpm. In the Content Discovery > Browse Folders panel, each folder tree row exposes a div.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName whose textContent is the folder name. A synthetic contextmenu MouseEvent(button:2,buttons:2,bubbles:true) on that trigger opens an antd .ant-dropdown-menu with exactly two items: 'New Folder' and 'Copy Link'. There is NO item literally named 'Copy URL' (test plans that name it 'Copy URL' should click 'Copy Link'). 'Copy Link' writes the folder deep link to the clipboard; navigator.clipboard.readText() is denied, so read it by injecting a textarea, real-clicking it, and pressing Meta+v.
 
 ## On 26.07 the Library Browse Folders 'Copy Link' for a folder SHORTCUT copies the shortcut's OWN oid with ?type=18 (not the real target folder oid); opening it lands on the shortcut placeholder node ('No Files'), not the target folder -- the 'copied shortcut link uses real folder identity' behavior (follow-up PR #23882) is NOT present on this surface, and it disagrees with the BI Web Share dialog which does emit the target oid.
 
