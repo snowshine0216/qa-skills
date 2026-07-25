@@ -8,3 +8,30 @@ row.querySelector('.ant-dropdown-trigger').dispatchEvent(new MouseEvent('context
 ```
 
 Evidence: On the Library Home list (ag-Grid), playwright right-click retries and fails actionability because an <a class="mstrd-DossierItemRow-linkOverlay"> anchor sits on top of the row and intercepts pointer events. elementFromPoint on the row name resolves to that anchor, whose parent is div.ant-dropdown-trigger.mstrd-DossierItemRow-dossierLink. Dispatching a synthetic MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true}) on the .ant-dropdown-trigger element opened the antd context-menu portal (.ant-dropdown / .ant-dropdown-menu-item) showing a '2 items' header plus Open in New Tab / Edit in New Tab / Remove from Favorites / New Group / Move to Group / Create Snapshot. Clicking .ant-dropdown-menu-item:has-text('Create Snapshot') fired the action.
+## In Browse Folders the folder-tree row context menu opens via a synthetic contextmenu MouseEvent on .ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName; a personal system folder yields only a 2-item menu while a user-created folder yields the full 8-item object menu.
+
+```text
+const t=[...document.querySelectorAll('.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName')].find(e=>e.textContent.trim()==='FLD_MyReports'); const r=t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,button:2,buttons:2,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+```
+
+Evidence: Content Discovery > Browse Folders, tec-l-1265449 build 26.07. Personal root 'My Reports' folder-tree row menu = only New Folder / Copy Link (2 items). A user-created child folder 'FLD_MyReports' row menu = New Folder | Rename, Copy to..., Move to..., Delete | Create Shortcut, Manage Access, Copy Link (8 items, 3 divider sections).
+## The 'Copy URL' action renders as an inline menu item labelled 'Copy Link' at the tail of the last divider section directly after 'Manage Access'; there is NO 'Share' submenu and NO nested .ant-dropdown-menu-sub wrapping it.
+
+```text
+// verify flat Copy-URL: no Share submenu
+const dd=[...document.querySelectorAll('.ant-dropdown')].find(e=>!e.className.includes('hidden')&&e.offsetHeight>0);
+dd.querySelectorAll('.ant-dropdown-menu-submenu').length===0 && [...dd.querySelectorAll('.ant-dropdown-menu-item')].some(i=>/Copy Link/.test(i.textContent))
+```
+
+Evidence: FLD_MyReports folder context menu, tec-l-1265449 26.07: item labelled 'Copy Link' (not 'Copy URL'); it is the last item of the 3rd divider section, immediately after 'Manage Access'. dd.querySelectorAll('.ant-dropdown-menu-submenu').length===0, '.ant-dropdown-menu-sub'.length===0; the Copy Link item is a single .ant-dropdown-menu-item.ant-dropdown-menu-item-only-child.
+## The Library Home 'Create New' menu (button data-feature-id=navbar-create-new) exposes exactly five create options in 26.07: Mosaic Model (create-new-data-model), Dashboard (create-new-dashboard—navbar), Report (create-new-report), Document (create-new-document), Upload Dashboard (upload-mstr-dashboard). There is NO 'AI Bot' / Assistant / Agent / Chatbot create entry point anywhere in Library Home (menu, sidebar, or navbar). When probing for AI Bot presence, a bare textContent match for 'ai bot|aibot|chatbot' returns TRUE via non-visible <script> bundle text (iSession assignment + mobile bundle desc) — the same false-positive trap as the 'Loading Data' string. Gate on visible aria-label/data-feature-id attributes, not raw textContent.
+
+```text
+# Enumerate the real Create New options (attribute-scoped, not textContent):
+playwright-cli click '[data-feature-id="navbar-create-new"]'
+playwright-cli --raw eval '() => [...document.querySelectorAll("[data-feature-id^=\"create-new\"],[data-feature-id=\"upload-mstr-dashboard\"]")].map(e=>({fid:e.getAttribute("data-feature-id"), t:e.textContent.trim()}))'
+# AI Bot absence check — ignore <script> false positives, require a visible attribute hit:
+playwright-cli --raw eval '() => [...document.querySelectorAll("*")].filter(e=>e.offsetHeight>0 && /ai bot|assistant|chatbot|agent/i.test(e.getAttribute&&(e.getAttribute("aria-label")||e.getAttribute("data-feature-id")||""))).length'  // => 0
+```
+
+Evidence: an earlier run unit BOT_AIBot; Library 26.07 tec-l-1265449

@@ -74,6 +74,23 @@ playwright-cli press Escape        # CORRECT
 ```
 
 Evidence: an earlier run scenario-17 lane qa-an earlier run-w4: `playwright-cli key Escape` printed the full usage/help text and did NOT press Escape. The intended verb is `press`.
+## The FIRST symptom of a namespace-level 503 on this lab is an authenticated-looking 'Access Denied - You don't have the required permissions to access Strategy Workstation' page, NOT a gateway error. It reads exactly like a privilege/ACL failure and invites a wrong root cause. Hard-reload before concluding anything: the same URL then returns a bare 'no healthy upstream' body. Recovery is two-staged - the gateway comes back first, and BI Web still reports 'There are no projects connected to this web server.' for another minute or two while the I-Server reconnects.
+
+```text
+# Do NOT conclude 'privilege problem' from this page while signed in as an admin:
+#   "Access Denied  You don't have the required permissions to access Strategy Workstation."
+# A hash-only goto will NOT re-fetch the SPA. Force a real reload with a cache-busting query:
+playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/workstation/?r=1#/users"
+playwright-cli --raw eval '() => /no healthy upstream/.test(document.body.innerText||"")'   # => true means OUTAGE, not privileges
+
+# Two-stage recovery poll (gateway first, then I-Server project reconnect):
+playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb"
+playwright-cli --raw eval '() => ({t:document.title, np:/no projects connected/i.test(document.body.innerText||"")})'
+# np:true  -> I-Server still reconnecting, keep polling every 45s
+# np:false -> fully recovered; expect to be LOGGED OUT and re-run the login flow
+```
+
+Evidence: an earlier run unit USR_NoMidLevelPerm, ~09:10Z. Sequence observed verbatim: Workstation 'Access Denied ...' while signed in as administrator -> hard reload -> 'no healthy upstream' -> 5 x 30s polls to gateway recovery -> BI Web 'There are no projects connected to this web server.' -> 2 x 45s polls -> projects listed. Session was logged out by the outage. Screenshot 002-access-denied-after-save-route.png.
 ## Session setup — viewport resize
 
 On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:

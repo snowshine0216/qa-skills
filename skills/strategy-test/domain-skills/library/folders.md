@@ -1,0 +1,239 @@
+**Purpose:** Durable notes for folders on library.
+**Related:** [./README.md](./README.md)
+
+**More folder findings** (permissions & access, error surfaces, localization, a11y, deployment, edge cases): [./folders/permissions-errors-and-edge-cases.md](./folders/permissions-errors-and-edge-cases.md)
+
+## Library deep-path expansion IGNORES a denied intermediate ancestor. A user with an explicit 'Denied all' ACE on a middle folder but View on the leaf opens the leaf normally and gets the COMPLETE ancestor breadcrumb, including the name of the folder they cannot read. The denied crumb is rendered as a fully-enabled span[role=link].mstrd-folderPath-clickable with no aria-disabled and no visual difference from crumbs the user can open; the 'Need Permission' error only fires when that crumb is actually clicked. So a breadcrumb crumb rendering is NOT evidence the user can open it, and the breadcrumb discloses names of unreadable folders.
+
+```text
+# leaf deep link as the mid-level-denied user -> OPENS, full chain, no dialog
+# /app/<proj>/folder/<leafId>
+playwright-cli --raw eval '() => ({mb:(document.querySelector(".mstrd-MessageBox")||{}).innerText||null, bc:((document.querySelector("ol.mstrd-folderPath")||{}).innerText||"").replace(/\s+/g," ")})'
+# => {mb:null, bc:"MicroStrategy Tutorial > ... > RestrictedMid > Level2-NoPerm > Level3 > FLD_DeepRestrictedMidLevel"}
+
+# the denied crumb looks identical to a permitted one:
+# <li class="mstrd-folderPath-listItem"><span class="mstrd-folderPath-clickable" tabindex="0" role="link">Level2-NoPerm</span>...
+# NOTE the crumb has NO <a> - 'li:has-text("X") a' matches nothing. Use span.mstrd-folderPath-clickable:
+playwright-cli click 'ol.mstrd-folderPath li:has-text("Level2-NoPerm") span.mstrd-folderPath-clickable'
+# -> Need Permission, details name the MID-LEVEL oid, breadcrumb truncates to that level
+```
+
+Evidence: an earlier run unit USR_NoMidLevelPerm, chain 2608_ShareFolder > RestrictedMid > Level2-NoPerm(Denied all) > Level3 > FLD_DeepRestrictedMidLevel(View). Leaf opened with no .mstrd-MessageBox across 10 polls/40s and again across 6 polls/24s on re-navigation. Crumb click -> "(User 'USR_NoMidLevelPerm' does not have Read access to the Folder object '0A6696FAC749D99686815698CDC5AFAF' ...)". Screenshots 007-leaf-opens-full-breadcrumb.png, 008-clicked-denied-midlevel-crumb.png, 009-need-permission-details-midlevel-oid.png, 010-direct-deeplink-denied-midlevel.png.
+
+## In the Library 'Browse Folders' (library-sidebar-content-discovery) sidebar tree, folder rows are '.mstrd-FolderTreeRow' (NOT '.mstrd-DossierItemRow'); their context menu offers 'Copy Link' (the folder-URL copy) and 'New Folder' — the folder-URL action is labelled 'Copy Link', not 'Copy URL'.
+
+```text
+const row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>/My Reports/.test(r.textContent)); const rr=row.getBoundingClientRect(); const cx=Math.round(rr.left+rr.width/2),cy=Math.round(rr.top+rr.height/2); row.querySelector('.ant-dropdown-trigger').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,button:2,buttons:2,clientX:cx,clientY:cy})); /* then click .ant-dropdown-menu-item with text 'Copy Link' */
+```
+
+Evidence: Library 26.07 tec-l-1265449, Browse Folders sidebar tree as aexpm. Right-click on My Reports folder row opened a 2-item antd dropdown: 'New Folder' and 'Copy Link' — there is NO 'Copy URL' item.
+
+## A folder deep-link opened immediately after Copy Link can hit a transient 'Server Error' MessageBox on the FIRST navigation; it is NOT a broken URL — dismiss OK, wait ~8s, re-goto the identical URL once and it loads the folder.
+
+```text
+playwright-cli --raw eval '() => {const b=[...document.querySelectorAll(".mstrd-MessageBox button")].filter(e=>/^OK$/i.test(e.textContent.trim())); if(b.length){b[0].click();return {clicked:true};} return {clicked:false};}'  # then sleep 8; playwright-cli goto <sameURL>
+```
+
+Evidence: First goto of a freshly copied folder deep-link (/app/BDC.../folder/4E3D...?type=8) rendered a '.mstrd-MessageBox' reading 'Server Error — Sorry, an error has occurred.' with bc=null across 8 polls/24s. Dismissing OK, waiting 8s, and re-navigating the SAME URL rendered breadcrumb 'MicroStrategy Tutorial > My Reports' with mb=null and 36 content rows.
+
+## Library 'Browse Folders' (Content Discovery) is a sidebar role=tab [data-feature-id="library-sidebar-content-discovery"] (label 'Browse Folders'); selecting it opens a left folder panel (.mstrd-folderPanel) whose rows are .mstrd-FolderTreeRow, each name wrapped in .ant-dropdown-trigger.mstrd-ContextMenu-trigger. The folder-row right-click context menu contains 'New Folder' and 'Copy Link' (NOT 'Copy URL').
+
+```text
+// open sidebar reliably via JS (plain playwright-cli click toggled unreliably):
+[...document.querySelectorAll('[data-feature-id="navbar-sidebar-show"]')].find(e=>e.tagName==='A').click();
+document.querySelector('[data-feature-id="library-sidebar-content-discovery"]').click();
+// folder-row menu: dispatch contextmenu on row .ant-dropdown-trigger -> .ant-dropdown-menu-item = ['New Folder','Copy Link']
+```
+
+Evidence: an earlier run scenario-02; Library 26.07 tec-l-1265449, user aexpm
+
+## Folder-row 'Copy Link' copies a deep link of shape /app/<projectId>/folder/<folderId>?type=8 and does NOT surface any toast/notification (no .ant-notification.* container appears; polled 6x over 3s). The copy fires navigator.clipboard.writeText(url) with no visible confirmation.
+
+```text
+// captured clipboard value for FLD_MyReports:
+// https://<host>/MicroStrategyLibrary/app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/4E3D12B45342AA982D7DE69E43DDE0BB?type=8
+// Verify what is copied (clipboard.readText is permission-denied): hook writeText BEFORE clicking:
+window.__c=[]; const o=navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText=t=>{window.__c.push(t);return o(t);};
+```
+
+Evidence: an earlier run scenario-02; Library 26.07 tec-l-1265449
+
+## Opening the copied folder deep link (/app/<proj>/folder/<id>?type=8) in a new tab resolves to exactly that folder inside the Browse Folders view: breadcrumb ol.mstrd-folderPath reads 'MicroStrategy Tutorial > My Reports' and the right pane lists the folder contents. It does NOT land on the parent or project root. The URL is SPA-rewritten to /app but the breadcrumb is the reliable oracle.
+
+```text
+playwright-cli tab-new '<copied-url>'; tab-select <i>; poll: document.querySelector('ol.mstrd-folderPath').innerText  // => 'MicroStrategy Tutorial > My Reports'
+```
+
+Evidence: an earlier run scenario-02; Library 26.07 tec-l-1265449
+
+## Library Browse Folders tree rows are div.mstrd-FolderTreeRow with an .ant-dropdown-trigger.mstrd-ContextMenu-trigger name wrapper; the row id embeds self+ancestor GUIDs, and the context-menu copy item is 'Copy Link' (not 'Copy URL').
+
+```text
+row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>r.id.includes('<oid>')); trig=row.querySelector('.ant-dropdown-trigger'); trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window})); // then click .ant-dropdown-menu-item:has-text('Copy Link')
+```
+
+Evidence: Library Browse Folders (Content Discovery) tree on 26.07 tec-l-1265449. Each folder tree row is div.mstrd-FolderTreeRow[role=treeitem]; its name wrapper is div.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName.mstrd-ContextMenu-trigger. The row id embeds the object path GUIDs: treelist-<n>-node-<selfOid>-<parentOid>-... so the shortcut row carried its OWN oid 814F5C59D14386BC07EEE9955B53C556 and the sibling real folder FLD_ShortcutTarget carried EAC2136ECB43E3F20B4CF1B12CAABAA4. Dispatching a synthetic contextmenu MouseEvent(button:2,buttons:2,bubbles:true) on the trigger opened an antd .ant-dropdown-menu with items: New Folder, Rename, Copy to..., Move to..., Delete, Manage Access, Copy Link. The copy-link item is labelled 'Copy Link', NOT 'Copy URL'.
+
+## Library Browse-Folders folder-tree context menu offers 'New Folder' + 'Copy Link' (not 'Copy URL'); open it via synthetic contextmenu on .ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName; recover the copied link by paste (clipboard read is blocked).
+
+```text
+const trig=[...document.querySelectorAll('.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName')].find(t=>t.textContent.trim()==='My Reports'); const r=trig.getBoundingClientRect(); trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window,clientX:Math.round(r.x+r.width/2),clientY:Math.round(r.y+r.height/2)})); /* then click .ant-dropdown-menu-item with text 'Copy Link'; paste via injected textarea + playwright-cli press 'Meta+v' */
+```
+
+Evidence: an earlier run scenario-03 on tec-l-1265449, Library 26.07, user aexpm. In the Content Discovery > Browse Folders panel, each folder tree row exposes a div.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName whose textContent is the folder name. A synthetic contextmenu MouseEvent(button:2,buttons:2,bubbles:true) on that trigger opens an antd .ant-dropdown-menu with exactly two items: 'New Folder' and 'Copy Link'. There is NO item literally named 'Copy URL' (test plans that name it 'Copy URL' should click 'Copy Link'). 'Copy Link' writes the folder deep link to the clipboard; navigator.clipboard.readText() is denied, so read it by injecting a textarea, real-clicking it, and pressing Meta+v.
+
+## On 26.07 the Library Browse Folders 'Copy Link' for a folder SHORTCUT copies the shortcut's OWN oid with ?type=18 (not the real target folder oid); opening it lands on the shortcut placeholder node ('No Files'), not the target folder -- the 'copied shortcut link uses real folder identity' behavior (follow-up PR #23882) is NOT present on this surface, and it disagrees with the BI Web Share dialog which does emit the target oid.
+
+```text
+navigator.clipboard.writeText=(t)=>{window.__copiedLink=t;return Promise.resolve()}; /* click Copy Link */ window.__copiedLink // => .../folder/814F5C59D14386BC07EEE9955B53C556?type=18 (shortcut oid, not target EAC2136...)
+```
+
+Evidence: FLD_Shortcut (folder shortcut, oty 18, oid 814F5C59D14386BC07EEE9955B53C556) points at FLD_ShortcutTarget (folder, oty 8, oid EAC2136ECB43E3F20B4CF1B12CAABAA4), both under Shared Reports>0_Lizhu>2608_an earlier run_ShareFolder. Intercepted the Library Browse Folders 'Copy Link' output by hooking navigator.clipboard.writeText (clipboard.readText is permission-denied in the headless context). The copied value was https://.../MicroStrategyLibrary/app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/814F5C59D14386BC07EEE9955B53C556?type=18 -- i.e. it carries the SHORTCUT's OWN oid plus ?type=18, NOT the target folder oid. Opening that copied link resolved WITHOUT error but the Browse Folders tree selected the FLD_Shortcut shortcut node itself (breadcrumb '...2608_an earlier run_ShareFolder > FLD_Shortcut', main pane 'No Files'), not FLD_ShortcutTarget. Positive control: the bare target deep link folder/EAC2136ECB43E3F20B4CF1B12CAABAA4 resolved to FLD_ShortcutTarget cleanly (breadcrumb '...> FLD_ShortcutTarget', selected node oid EAC2136...). Note the object-creation phase separately found the BI Web Share dialog copied link for the same shortcut carries the TARGET oid (folderID=EAC2136...), so the two surfaces disagree.
+
+**Update (2026-07-25, product-owner):** EXPECTED behavior after the shortcut change — with the target-folder privilege the shortcut link locates to the shortcut and shows the items under the shortcut folder (the tested target was empty); without privilege it is gated. Not a defect.
+
+## A transient 503 on /api/sessions/userInfo at Library home load silently wedges the sidebar toggle (stays collapsed, width 0, no error on click); the fix is to dismiss the Server Error box and reload /app until console errors are 0, NOT to keep clicking the toggle.
+
+```text
+// dismiss the Server Error MessageBox (OK is a div, not a button):
+[...document.querySelectorAll('.mstrd-MessageBox .mstrd-ActionLinkContainer,.mstrd-MessageBox [role=button]')].find(b=>/^ok$/i.test(b.textContent.trim())).click();
+// then playwright-cli goto <lib>/app; wait for 0 console errors; THEN click a[data-feature-id=navbar-sidebar-show] -> width 240, aria-label 'Hide Sidebar'
+```
+
+Evidence: an earlier run scenario-03 on tec-l-1265449. On first /app load a transient 503 on GET /api/sessions/userInfo raised the generic 'Server Error / Sorry, an error has occurred.' MessageBox AND left the left nav sidebar permanently un-expandable: clicking the a[data-feature-id=navbar-sidebar-show] toggle did nothing — aria-label stayed 'Show Sidebar' and .mstrd-SidebarContainer width stayed 0 across 5 polls. After the MessageBox OK (its OK is a div.mstrd-ActionLinkContainer, NOT a <button>) and a fresh goto /app that returned 0 console errors, the same toggle click expanded the sidebar to width 240 (aria-label flipped to 'Hide Sidebar') and library-sidebar-content-discovery became visible.
+
+## Library last-used-blade is stored in appusersPreferences value at [guid].sidebar.selectedMenu, NOT under any key whose name matches /blade|sidebar|nav/i.
+
+```text
+JSON.parse(localStorage.getItem('/MicroStrategyLibrary/appusersPreferences'))[Object.keys(...)[0]].sidebar.selectedMenu  // => 'CONTENT_DISCOVERY' | 'FAVORITES' | 'RECENTS' | 'BOOKMARKS'
+```
+
+Evidence: Library 26.07 tec-l-1265449 as aexpm. Object.entries(localStorage).filter(([k])=>/blade|sidebar|nav/i.test(k)) returns [] — no top-level localStorage key name contains blade/sidebar/nav. The last-used-blade lives NESTED inside the value of key '/MicroStrategyLibrary/appusersPreferences' at [userGuid].sidebar.selectedMenu (observed value 'CONTENT_DISCOVERY' while Browse Folders tab aria-selected=true).
+
+## Opening a folder deep-link auto-switches the Library sidebar from any other selected view (e.g. Favorites) to Content Discovery/Browse Folders and auto-opens the folder panel without a click.
+
+```text
+playwright-cli goto '<host>/MicroStrategyLibrary/app/<proj>/folder/<folderId>?type=8'; then [...document.querySelectorAll('[data-feature-id^="library-sidebar-"][role=tab]')].find(e=>e.getAttribute('aria-selected')==='true').getAttribute('data-feature-id') === 'library-sidebar-content-discovery'
+```
+
+Evidence: Sidebar was on Favorites (library-sidebar-favorites aria-selected=true). Navigated to folder deep-link /app/BDC337.../folder/4E3D12B4...?type=8 in the same tab. After load: active nav tab flipped to library-sidebar-content-discovery (aria-selected=true, class mstrd-PredefinedMenuSection-item--selected), library-sidebar-favorites went aria-selected=false, .mstrd-folderPanel present, FLD_MyReports .mstrd-FolderTreeRow rendered, breadcrumb 'MicroStrategy Tutorial > My Reports' — all with NO further click.
+
+## Opening a folder deep link: the RELIABLE identity oracle is the ol.mstrd-folderPath breadcrumb, not the sidebar tree selection state — tree highlight (aria-selected) is context-dependent. For the personal "My Reports" root the tree re-renders collapsed to top level with NO aria-selected/highlight; for a NESTED folder (e.g. FLD_Shallow under Shared Reports) the deep link DOES auto-expand the full ancestor chain and highlight the target node (aria-selected=true, bg rgb(14,111,249)) scrolled into view (see the "nested-folder deep link ... DOES highlight" finding below). So never assert folder identity on tree selection; always use the breadcrumb.
+
+```text
+playwright-cli --raw eval '() => ({bc:((document.querySelector("ol.mstrd-folderPath")||{}).innerText||"").replace(/\s+/g," ").trim(), treeSel:[...document.querySelectorAll(".mstrd-FolderTreeRow")].map(r=>r.getAttribute("aria-selected"))})'
+```
+
+Evidence: scenario-07 an earlier run, Library 26.07 tec-l-1265449, user aexpm. Opened deep link /app/BDC3377F.../folder/4E3D12B45342AA982D7DE69E43DDE0BB?type=8 with an active session; folder opened correctly (breadcrumb 'MicroStrategy Tutorial > My Reports', 6 content rows) but the sidebar Browse Folders tree re-rendered (id treelist-183 -> treelist-605) collapsed to top level with BOTH rows aria-selected='false' and no highlight class/background on the My Reports node.
+
+## A folder deep link forces Content Discovery / Browse Folders and lands in the target folder regardless of the last-used blade — it overrides (and rewrites) the persisted sidebar.selectedMenu rather than restoring the prior blade.
+
+```text
+playwright-cli goto '<host>/MicroStrategyLibrary/app/<proj>/folder/<fld>?type=8'; // then breadcrumb ol.mstrd-folderPath === 'MicroStrategy Tutorial > My Reports' && content-discovery tab aria-selected==='true'
+```
+
+Evidence: Library 26.07 tec-l-1265449 as aexpm. With the persisted blade (appusersPreferences[guid].sidebar.selectedMenu) pre-set to FAVORITES, then RECENTS, then BOOKMARKS (each verified aria-selected=true before nav), opening the FLD_MyReports deep link /app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/4E3D12B45342AA982D7DE69E43DDE0BB?type=8 in all 3 cases: selectedMenu rewritten to CONTENT_DISCOVERY, content-discovery tab aria-selected=true, .mstrd-folderPanel present, breadcrumb 'MicroStrategy Tutorial > My Reports', My Reports FolderTreeRow present, no .mstrd-MessageBox, 0 console errors, no delay.
+
+## When the FLD_MyReports hidden-Folder-Browser deep-link test is run as aexpm/USR_Sharer (the folder OWNER), FLD_MyReports is fully resolvable, so the A/B control is unconfounded and the original folder can be used directly — no need to substitute FLD_Shallow (that substitution was only required for the Administrator, who cannot read FLD_MyReports).
+
+```text
+AB_ON=/app/config/5409B9D4EE544D2D966EBC8C549FEB5D/BDC3377F7A465C4B51CA23A3ABAA951E/folder/0F241A3AD642F3B2E13A738935C66097?type=8  # opens crumb 'MicroStrategy Tutorial > My Reports > FLD_MyReports' as aexpm
+HIDDEN=/app/config/0D5E6D633EE440CE9661A79C7F0C0D67/.../folder/0F241A3AD642F3B2E13A738935C66097?type=8  # falls back to home (crumb null)
+```
+
+Evidence: an earlier run scenario-10 run as aexpm (USR_Sharer), owner of FLD_MyReports (0F241A3AD642F3B2E13A738935C66097). Config-scoped deep link on ENV_FolderBrowserHidden app 0D5E6D633EE440CE9661A79C7F0C0D67 (/app/config/<app>/BDC3377F7A465C4B51CA23A3ABAA951E/folder/0F241A3AD642F3B2E13A738935C66097?type=8) fell back to Library home across 8 polls/32s: ol.mstrd-folderPath=null, .mstrd-MessageBox=null, .mstrd-folderPanel absent, .mstrd-FolderTreeRow count 0, /My Reports/ absent from body, Home/Favorites tiles painted (bodyLen 940). Byte-identical URL on ENV_CustomAppConfig 5409B9D4EE544D2D966EBC8C549FEB5D (Browse Folders ON) OPENED cleanly: crumb 'MicroStrategy Tutorial > My Reports > FLD_MyReports', .mstrd-folderPanel present, content-discovery feature id present.
+
+## Library Browse-Folders Copy Link carries the source object's type marker (folder=type=8, shortcut=type=18) but a folder-shortcut link still selects the shortcut's OWN node, not the target folder - it does NOT resolve through to the target (breadcrumb ends at the shortcut name, not the target).
+
+```text
+// shortcut copied link -> selected tree node oid == shortcut oid, not target oid
+[...document.querySelectorAll('.mstrd-FolderTreeRow[aria-selected="true"]')].map(r=>r.id) // => treelist-*-node-814F5C59...(shortcut oid); breadcrumb ends 'FLD_Shortcut', not 'FLD_ShortcutTarget'
+```
+
+Evidence: an earlier run tec-l-1265449 Library 26.07, user aexpm. FLD_MyReports(My Reports oid 4E3D12B45342AA982D7DE69E43DDE0BB) Copy Link -> /app/<proj>/folder/4E3D...?type=8, opened -> breadcrumb ends 'My Reports' (resolves). FLD_Shortcut(oid 814F5C59D14386BC07EEE9955B53C556) points at FLD_ShortcutTarget(oid EAC2136ECB43E3F20B4CF1B12CAABAA4). Shortcut Copy Link -> /app/<proj>/folder/814F5C59...?type=18 (shortcut OWN oid + type=18). Opened -> tree selects node oid 814F5C59... (the shortcut itself), breadcrumb ends 'FLD_Shortcut', pane 'No Files'; does NOT resolve to FLD_ShortcutTarget. Positive control: direct folder/EAC2136...?type=8 -> breadcrumb ends 'FLD_ShortcutTarget' (also 'No Files' - target genuinely empty), so breadcrumb/selected-node is the only discriminator.
+
+**Update (2026-07-25, product-owner):** EXPECTED — same as above; the shortcut link resolving to the shortcut node is the intended behavior, not a defect.
+
+## Auth is enforced BEFORE folder resolution: a logged-out user opening an inaccessible/non-existent folder deep link sees the login page first (never a folder error), and only after authenticating does the correct resolution error surface. For a non-resolvable folder GUID the post-login error is 'item ... cannot be found' / details 'The object does not exist in the metadata', with breadcrumb falling back to the project root.
+
+```text
+playwright-cli goto '<host>/MicroStrategyLibrary/app/<proj>/folder/<badOid>?type=8'  # logged out -> /auth/ui/loginPage; after login -> .mstrd-MessageBox 'The item you are trying to access cannot be found ... The object does not exist in the metadata.'
+```
+
+Evidence: Logged-out (cookies+storage cleared) session opened deep link /app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/A1B2C3D4E5F607182930415263748596?type=8; redirected to bare /auth/ui/loginPage (title 'Log in - Library', empty search/hash/sessionStorage) BEFORE any folder-resolution error. After login as aexpm, landed on /app breadcrumb 'MicroStrategy Tutorial' and a Server Error MessageBox rendered: 'The item you are trying to access cannot be found. It may have been deleted.' with Show details -> 'The object does not exist in the metadata.'
+
+## Library 26.07 folder 'Copy Link' copies the folder deep link silently with NO confirmation toast; the test plan's expected 'folder-URL-copied confirmation' (localized string 4971) never renders, so there is no toast text to compare against. Also the menu item is labelled 'Copy Link', not 'Copy URL'.
+
+```text
+navigator.clipboard.writeText=(t)=>{window.__copied=t}; /* click .ant-dropdown-menu-item:has-text('Copy Link') */ document.querySelectorAll('div.ant-notification').length /* => 0 */
+```
+
+Evidence: scenario-11 an earlier run, Library 26.07 tec-l-1265449, user aexpm. Right-clicked FLD_MyReports (oid 0F241A3AD642F3B2E13A738935C66097) folder-tree row -> menu item is 'Copy Link' (no 'Copy URL'). Clicked it: navigator.clipboard.writeText received /app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/0F241A3AD642F3B2E13A738935C66097?type=8, but polled div.ant-notification (all positions), span.mstrd-Notification-message, and .mstrd-FloatNotifications for ~7s -> notifContainers=0, bottomRight=false, msgSpans=[]. No confirmation toast rendered.
+
+**Update (2026-07-25, product-owner):** the confirmation toast IS present in the LATEST build; this tested env (26.07 tec-l-1265449) lags behind. Build-lag on the test env, not a product defect.
+
+## A nested-folder deep link (FLD_Shallow) DOES auto-expand the full ancestor chain in the Browse Folders tree AND highlights the target node (aria-selected=true, blue bg rgb(14,111,249)) scrolled into view - contradicting the earlier categorical claim that folder deep links never set aria-selected/highlight on the tree node.
+
+```text
+playwright-cli --raw eval '() => { const t=[...document.querySelectorAll(".mstrd-FolderTreeRow")].find(r=>r.id.includes("F6A6993D114205388A6C778CD1DF319D")); const rr=t.getBoundingClientRect(); return {sel:t.getAttribute("aria-selected"), bg:getComputedStyle(t).backgroundColor, top:Math.round(rr.top)}; }' // => {sel:"true", bg:"rgb(14, 111, 249)", top:548}
+```
+
+Evidence: scenario-15 an earlier run, Library 26.07 tec-l-1265449, user aexpm. Deep link /app/BDC3377F.../folder/F6A6993D114205388A6C778CD1DF319D?type=8 (FLD_Shallow) opened with active session.
+
+## Making navigator.clipboard undefined does NOT create a truly unsupported clipboard context for Library Browse-Folders 'Copy Link' — the action gracefully falls back to document.execCommand('copy'), so NO error notice surfaces and the context menu closes normally (does not stay open for retry).
+
+```text
+Object.defineProperty(navigator,'clipboard',{configurable:true,get:()=>undefined}); /* click Copy Link */ // app calls document.execCommand('copy'); no .ant-notification; .ant-dropdown removed
+```
+
+Evidence: Library 26.07 tec-l-1265449, Browse Folders, user aexpm. Set navigator.clipboard=undefined via Object.defineProperty, opened My Reports folder-row context menu, clicked 'Copy Link'. Hooked document.execCommand: it was called with 'copy' (execCalls:['copy']); zero errors thrown; div.ant-notification never appeared across 4s of 200ms polls; the .ant-dropdown menu closed (removed from DOM, finalItems:[]) exactly like a normal successful click.
+
+**Update (2026-07-25, product-owner):** EXPECTED — the graceful execCommand fallback succeeding silently is acceptable for this feature.
+
+## Library folder-URL error conditions render THREE distinct surfaces but the 5xx access-check failure has NO error surface (silent). Not-found (bogus GUID folder id) => MessageBox 'Server Error / The item you are trying to access cannot be found... / The object does not exist in the metadata.'. Invalid params (non-hex folder id) => MessageBox 'Invalid URL / Please double check the shared link. / <id> is not a valid value for Object ID'. A 500 on GET /api/folders/{id} => NO MessageBox/toast/banner, just a silent 'No Files' empty state indistinguishable from an empty folder.
+
+```text
+playwright-cli route '**/api/folders/<oid>*' --status 500 --content-type application/json --body '{"code":"ERR001","message":"Internal Server Error"}'; playwright-cli goto '<host>/MicroStrategyLibrary/app/<proj>/folder/<oid>?type=8'  # => breadcrumb still shows folder name, contentRows=0, '.mstrd-MessageBox' absent, '.ant-notification' count 0, empty-state text 'No Files'. Restore with: playwright-cli unroute
+```
+
+Evidence: scenario-13 an earlier run, Library 26.07 tec-l-1265449 as aexpm. Probed 4 folder-URL error conditions on project BDC3377F7A465C4B51CA23A3ABAA951E.
+
+**Update (2026-07-25, product-owner):** EXPECTED — for this feature some error cases surface the iServer-returned error directly, and a silent 'No Files' fallback on a folder-CONTENTS 500 (GET /api/folders/{leaf}) is accepted; not a defect.
+
+## Library deep-path with a DENIED intermediate ancestor — RESOLVED (earlier mis-recorded as dependency-blocked/unrunnable as aexpm). Run as the denied principal (e.g. USR_NoMidLevelPerm, password 1). The leaf opens normally; Library DISCLOSES the denied ancestor's name as a fully-clickable breadcrumb crumb (a click-time 'Need Permission' gate fires only on click), whereas MicroStrategy Web redacts the denied level to '[ ... ]'. So Library is MORE disclosive than BI Web here. Selectors: see the 'deep-path expansion IGNORES a denied intermediate ancestor' finding.
+
+Evidence: BCDA-10101 scenario-18 re-run 2026-07-25 as USR_NoMidLevelPerm (guid 29D6D3D2F64E5D119FD3069E238AF027) in a dedicated session; leaf opened with full breadcrumb, denied crumb click -> 'Need Permission', BI Web same path redacted the mid level.
+
+## Shipped Library folder-sharing diverges from the an earlier run approved design on 4 surfaces: (1) menu label is 'Copy Link' not the design's 'Copy URL'; (2) copied URL appends '?type=8' to the design pattern /app/{proj}/folder/{id}; (3) NO 'Folder URL copied to clipboard' toast fires (design string 4971 never renders); (4) error pages are generic mstrmojo MessageBoxes ('Server Error'/'Invalid URL'), not the design's dedicated friendly folder pages, and the not-found box lacks the specified 'Back to Browse Folders' link.
+
+```text
+Copy Link -> clipboard '.../app/BDC3377F.../folder/D3C7D461...?type=8'; div.ant-notification count 0; bogus GUID -> MessageBox 'Server Error / The item you are trying to access cannot be found... / The object does not exist in the metadata' (no 'Back to Browse Folders'); non-hex id -> MessageBox 'Invalid URL / Please double check the shared link. / <id> is not a valid value for Object ID'
+```
+
+Evidence: Library 26.07 tec-l-1265449 as aexpm, compared against approved design SoR confluence_raw_6422626439 (an earlier run). Menu enum, copied URL, and two live error pages captured this run.
+
+**Update (2026-07-25, product-owner):** these divergences are ACCEPTED/expected — 'Copy Link' label, the ?type=8 suffix, the toast (present in the latest build), and generic-vs-friendly error pages (iServer error handling). Not defects.
+
+## A Library folder deep-link builds the Browse Folders ancestor tree atomically: every ancestor level already carries its child rows at the instant it first renders expanded; no level is ever visible expanded-while-empty.
+
+```text
+() => { const rows=[...document.querySelectorAll('.mstrd-FolderTreeRow')].map(r=>({n:r.textContent.trim(),lvl:+r.getAttribute('aria-level'),exp:r.getAttribute('aria-expanded')})); const empties=rows.filter((r,i)=>r.exp==='true' && !(rows[i+1] && rows[i+1].lvl===r.lvl+1)).map(r=>r.n); return {empties}; } // empties===[] at every 60ms sample
+```
+
+Evidence: scenario-17 an earlier run, Library 26.07 tec-l-1265449 as aexpm. Opened FLD_Deep deep-link /app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/801248BCA1467B48D2131BACD7BA3B83?type=8 (8-level chain Tutorial>Shared Reports>0_Lizhu>2608_an earlier run_ShareFolder>Level1>Level2>Level3>Level4>FLD_Deep) from a pre-collapsed Browse Folders tree, with a 60ms-interval sampler recording every .mstrd-FolderTreeRow's aria-level/aria-expanded. Sampler saw exactly 2 distinct states: empty tree for ~3s, then a SINGLE render at t=2974ms showing the whole ancestor chain fully expanded (Shared Reports[+],0_Lizhu[+],2608_ShareFolder[+],Level1[+]..Level4[+]) with FLD_Deep aria-selected=true. Per-frame 'expanded node with no child row' check was empty in EVERY frame.
+
+## Browse Folders tree rows expand via clicking span.mstrd-FolderTreeRow-button > .mstrd-FolderTreeRow-toggleIcon (there is NO ant-tree-switcher); expansion state is on the row's aria-expanded attr and the row id encodes self+parent GUIDs as treelist-<n>-node-<selfGuid>-<parentGuid>-...; a deep (8-level) folder deep-link /app/<proj>/folder/<leafGuid>?type=8 auto-expands EVERY ancestor level and marks the leaf aria-selected=true (bg rgb(14,111,249)).
+
+```text
+const r=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(x=>x.id.includes('<guid>')); r.querySelector('.mstrd-FolderTreeRow-toggleIcon').click(); /* aria-expanded flips false->true; children rows appear at aria-level+1 */
+```
+
+Evidence: Library 26.07 tec-l-1265449 Browse Folders sidebar as aexpm; walked Shared Reports>0_Lizhu>2608_an earlier run_ShareFolder>Level1>Level2>Level3>Level4>FLD_Deep (8 levels).
+
+## Library-FolderBrowsing read-access-bypass (IS2) — RESOLVED (earlier dependency-blocked): run as USR_NoFolderPerm (password 1). The suspected bypass does NOT reproduce — a read-denied folder is EXCLUDED from the Browse Folders tree, its deep-link raises a 'Need Permission' gate, and Copy Link / Copy URL is correctly WITHHELD (no context menu on a folder the user cannot read). A readable folder as the same user still shows the full menu incl. Copy Link, proving the affordance is specifically gated, not globally broken.
+
+Evidence: BCDA-10101 scenario-22 re-run 2026-07-25 as USR_NoFolderPerm (guid A5F571954F476C0C138196833E53CBB7).
+
+## [AC4] embedded-Library / cross-domain folder browsing — product owner verified in the embedding PLAYGROUND that an embedded Library configured to a folder opens as expected with no new cross-domain requirement. Not browser-testable in this single-host lab (no separate-origin Embedding-SDK host page); confirmed externally, treated as expected.
+
+Evidence: BCDA-10101, product-owner verdict 2026-07-25 (playground). This env probe: window.top===window.self (isEmbedded:false), origin = the Library host itself.

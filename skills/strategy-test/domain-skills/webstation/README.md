@@ -1,8 +1,21 @@
 **Purpose:** Map of the Webstation surface (Workstation SPA at `/MicroStrategyLibrary/apps/workstation`) — iframe structure, entry page, credential slot, and cross-links to editor-UI topics.
-**Related:** [./metric-editor.md](./metric-editor.md), [./custom-application-banner.md](./custom-application-banner.md), [./application-url-pattern.md](./application-url-pattern.md), [./user-authoring.md](./user-authoring.md), [./attribute-editor.md](./attribute-editor.md), [./schema-lock.md](./schema-lock.md), [../library/README.md](../library/README.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md)
+**Related:** [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md), [../library/README.md](../library/README.md), [./application-url-pattern.md](./application-url-pattern.md), [./attribute-editor.md](./attribute-editor.md), [./custom-application-banner.md](./custom-application-banner.md), [./environment-settings.md](./environment-settings.md), [./metric-editor.md](./metric-editor.md), [./schema-lock.md](./schema-lock.md), [./user-authoring.md](./user-authoring.md)
 
 > **App slug renamed: `admin-modeling` → `workstation`.** Current builds (verified 26.x on tec-l-1183620, Jun 2026) serve the SPA at `/MicroStrategyLibrary/apps/workstation`. The old `/apps/admin-modeling` path returns **HTTP 404 once authenticated** (an unauthenticated `curl` still 303-redirects to login first — that 303 is NOT proof the app exists; confirm with an authenticated request or the in-pod `apps/` listing). Hash routes (`#/objects`, `#/schemas`, `#/create-user`, editor `windowId`/`ctx` shapes) are unchanged. Older lab builds may still use `admin-modeling`.
+## On Strategy ONE July 2026 (tec-l-1265449) the Workstation SPA is served ONLY at /MicroStrategyLibrary/apps/workstation/ WITH a trailing slash. Both /apps/workstation (no slash) and the legacy /apps/admin-modeling return an authenticated HTTP 404 page, which reads as 'Workstation web is not deployed' and can send a unit down a dead-end BI-Web fallback. The reliable discovery route is the Library sidebar entry [data-feature-id="library-sidebar-admin-link"] (labelled 'Workstation'), which opens the app IN A NEW TAB - so after clicking it you must playwright-cli tab-list / tab-select the new tab; the original tab keeps rendering /MicroStrategyLibrary/app and looks like the click did nothing.
 
+```text
+# 404 on this build:
+#   https://<host>/MicroStrategyLibrary/apps/workstation
+#   https://<host>/MicroStrategyLibrary/apps/admin-modeling
+# WORKS (trailing slash):
+playwright-cli goto "https://<host>/MicroStrategyLibrary/apps/workstation/#/users"
+# Or discover it from Library (opens a NEW tab):
+playwright-cli click '[data-feature-id="library-sidebar-admin-link"]'
+playwright-cli tab-list && playwright-cli tab-select 1
+```
+
+Evidence: an earlier run Stage 5 unit USR_Sharer: goto /apps/workstation and /apps/admin-modeling both returned document.title 'HTTP Status 404 - Not Found'; the Library sidebar link opened tab 1 at /apps/workstation/#/user-connections and that URL shape then worked for every later navigation.
 ## URL shape
 
 ```

@@ -2,7 +2,20 @@
 **Related:** [../SKILL.md](../SKILL.md), [../domain-skills/library/hierarchy-browse.md](../domain-skills/library/hierarchy-browse.md), [../domain-skills/library/api-patterns.md](../domain-skills/library/api-patterns.md)
 
 > **Exception, not the norm.** The SKILL.md non-negotiable forbids REST/`fetch()` calls during browser tests. The single allowed exception is **mocking a server response to simulate an error state when no browser-only path exists** — and it requires explicit user confirmation before enabling. Everything below is for that exception.
+## For SIMULATING an HTTP STATUS (e.g. a real 500/403 on the folder access-check), use playwright-cli's native context-level 'route <pattern>' verb rather than the Response.prototype.json/.text monkey-patch. Unlike the prototype patch (which only corrupts the decoded BODY and is wiped by every full navigation/goto), a context route survives navigation and returns a genuine status code the app branches on. Restore with 'playwright-cli unroute'. Discovering the target endpoint: install a non-failing Response.prototype.json logger that pushes this.url, then trigger a CLIENT-SIDE folder click (a goto wipes the logger). The Library folder access-check is GET /api/folders/{oid}?type=3,8,55,18,14084,10,1024,257&extraInclusion=CARDS.
 
+```text
+playwright-cli route '**/api/folders/<oid>*' --status 500 --content-type application/json --body '{"code":"ERR001","message":"Internal Server Error"}'; playwright-cli route-list; # ...navigate...; playwright-cli unroute  # verify served via: playwright-cli requests | grep 'api/folders/<oid>' => [500]
+```
+
+Evidence: scenario-13 an earlier run, playwright-cli route verb on tec-l-1265449.
+## To distinguish a TRUE network-drop from an HTTP-error in the Library Browse-Folders tree, use 'playwright-cli network-state-set offline' (then 'online') rather than a route 500. They exercise DIFFERENT app error branches: offline lazy-expand => 'Server Error / The server is currently unreachable. / Try Again' (retry branch, recoverable in-place once online), whereas route --status 500 on the same folder oid => 'Application Error / Sorry, an error has occurred / OK / Send Email' (no retry). The lazy child-fetch endpoint is the same folder access-check GET /api/folders/{oid}?type=3,8,55,18,14084,10,1024,257&extraInclusion=CARDS used for the initial deep-link; expanding a collapsed .mstrd-FolderTreeRow fires it for that node's oid.
+
+```text
+playwright-cli network-state-set offline; /* click row .mstrd-FolderTreeRow-toggleIcon for an uncached collapsed folder */ => MessageBox 'The server is currently unreachable.' + 'Try Again'; playwright-cli network-state-set online; /* click Try Again */ => tree restores. Restore-online BEFORE clicking Try Again or the retry re-fails.
+```
+
+Evidence: Library 26.07 tec-l-1265449 as aexpm, scenario-50 attempt 1. Used playwright-cli 'network-state-set offline|online' (native context toggle) to simulate a true network drop for a Browse-Folders lazy child-node expand, contrasted with the 'route --status 500' body-level mock.
 ## Why `window.fetch` / XHR wrapping does NOT work in this app
 
 MicroStrategy's frontend captures a **closed-over reference** to the original `fetch` at module init. Overriding `window.fetch` (or wrapping `XMLHttpRequest.prototype.send`) AFTER the page has loaded has no effect — the framework's request layer already holds its own reference.

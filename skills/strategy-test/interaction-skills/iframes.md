@@ -1,6 +1,19 @@
 **Purpose:** Cross-origin/iframe isolation in MicroStrategy SPAs — the workstation editor runs inside its own iframe, which breaks naive assumptions about locale inheritance, modal parentage, and `contentDocument` access.
 **Related:** [../domain-skills/webstation/custom-application-banner.md](../domain-skills/webstation/custom-application-banner.md), [../domain-skills/webstation/attribute-editor.md](../domain-skills/webstation/attribute-editor.md), [../domain-skills/webstation/schema-lock.md](../domain-skills/webstation/schema-lock.md), [./dialogs.md](./dialogs.md), [../domain-skills/library/system-status-banner.md](../domain-skills/library/system-status-banner.md)
+## In the Workstation user editor's ag-Grid pickers (User Groups > Manage User Group), clicking the row's .ag-group-checkbox / .ag-selection-checkbox WRAPPER is a silent no-op - the element exists, the click throws nothing, and aria-selected stays "false". Only the real <input class="ag-input-field-input ag-checkbox-input"> nested two divs deeper actuates selection. Click the input, then read back row aria-selected==="true".
 
+```text
+// WRONG - resolves, clicks, returns {clicked:true}, but aria-selected stays "false"
+row.querySelector(".ag-group-checkbox").click();
+
+// RIGHT - the real input is nested: .ag-group-checkbox > .ag-selection-checkbox > .ag-checkbox > .ag-wrapper > input.ag-checkbox-input
+playwright-cli --raw eval '() => { const d=document.querySelector("#userEditorWindow").contentDocument; const r=d.querySelector(".ag-row[row-id=\"<ROW_ID>\"]"); r.querySelector("input.ag-checkbox-input").click(); }'
+// ALWAYS read back - this is the only signal the click landed:
+playwright-cli --raw eval '() => { const d=document.querySelector("#userEditorWindow").contentDocument; const r=d.querySelector(".ag-row[row-id=\"<ROW_ID>\"]"); return {sel:r.getAttribute("aria-selected"), checked:r.querySelector("input.ag-checkbox-input").checked}; }'
+// => {"sel":"true","checked":true}
+```
+
+Evidence: an earlier run unit USR_FreshSession, Workstation web /apps/workstation/#/users, iframe #userEditorWindow. Clicking .ag-group-checkbox on row-id 511A307646C419C8E36F389B59456D35/3D0F5EF8978D4AE086012C196BF01EBA (AI Consumer Users) returned {clicked:true, tag:"SPAN", cls:"ag-group-checkbox "} but the row read back aria-selected="false". Clicking input.ag-checkbox-input on the same row gave aria-selected="true", checked=true; after Update the assigned grid rendered 'AI Consumer Users' at row-id 0.
 ## The boundary
 
 The workstation SPA at `/MicroStrategyLibrary/apps/workstation` renders each editor UI **inside its own iframe**. The Library shell wraps them but does not share JS execution context, locale state, or event listeners. Iframe ids are stable and route-dependent:

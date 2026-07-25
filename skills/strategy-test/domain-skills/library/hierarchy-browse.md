@@ -132,6 +132,30 @@ document.querySelector('.report-filter-container').textContent.endsWith('Pays ou
 ```
 
 Evidence: Signed in under French (France) locale (htmlLang=fr, title 'Bibliotheque'). In the Report Editor ALL OBJECTS Data Explorer the Customers hierarchy and its attributes rendered with localized labels (Clients / Pays ou reside le client / Region du client / Ville du client). Added the 'France' element of 'Pays ou reside le client' (Customer Country) to the Report Filter. The committed qualification card kept the LOCALIZED attribute label exactly: aria-label 'Attribut, Pays ou reside le client.' with element chip 'France', filter heading 'Filtres de rapport', and NO empty-predicate/alert dialog. The localized object-browser label round-tripped intact into the filter.
+## On the Library folder deep-link route /app/<projectId>/folder/<folderId>, the folder breadcrumb (ol.mstrd-folderPath) renders BEFORE the .mstrd-MessageBox error dialog mounts. A probe that exits as soon as a breadcrumb is present therefore reports a MALFORMED deep link as a successful folder load. Gate on the MessageBox first and grant a grace window of ~5 extra polls after the breadcrumb appears before declaring success. Also note the error dialog's detail line is COLLAPSED behind a 'Show details' toggle that is NOT a <button> element - a `.mstrd-MessageBox button` selector silently matches nothing, and every malformation then looks identical.
+
+```text
+// Probe a Library folder deep link. MessageBox check MUST come first;
+// the breadcrumb renders early and races the error dialog.
+() => {
+  const mb = document.querySelector('.mstrd-MessageBox');
+  const bc = document.querySelector('ol.mstrd-folderPath');
+  return { mb: mb ? mb.innerText : null, bc: bc ? bc.innerText.replace(/\n/g, ' ') : null };
+}
+// On a malformed link a bare-breadcrumb exit fires at ~4s with
+// bc='MicroStrategy Tutorial' and mb=null, i.e. a false PASS;
+// the MessageBox only mounts at ~10s.
+
+// Expand the collapsed detail line - 'button' alone does NOT match the toggle:
+() => {
+  const b = [...document.querySelectorAll('.mstrd-MessageBox button, .mstrd-MessageBox [role=button], .mstrd-MessageBox a')]
+    .filter(e => /details/i.test(e.innerText || ''));
+  if (b.length) b[0].click();
+  return b.length;
+}
+```
+
+Evidence: an earlier run Stage 5, unit URL_InvalidParams, Library 26.07 on tec-l-1265449. Control /folder/EDBA2B16A841C59EBD9531B9F94F6DDF rendered ol.mstrd-folderPath='MicroStrategy Tutorial > Shared Reports > 0_Lizhu' at ~8s with mb=null. Malformed /folder/DEADBEEF ALSO rendered ol.mstrd-folderPath='MicroStrategy Tutorial' (the default landing crumb) before .mstrd-MessageBox='Invalid URL...' appeared at ~10s - so a breadcrumb-first probe returns a false PASS on the malformed URL. Separately, a `.mstrd-MessageBox button` filter on /details/i returned zero nodes and left the detail collapsed for candidates C2 and C3; re-running with the `button, [role=button], a` union clicked it successfully and revealed the differentiating text.
 ## Navigation contract — single-click, no expand chevron
 
 Hierarchy browse is a single-click drill, not a tree-expand. Each click replaces the panel contents with the next level:

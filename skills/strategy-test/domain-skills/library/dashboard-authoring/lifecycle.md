@@ -65,6 +65,20 @@ playwright-cli --raw eval '() => {
 ```
 
 Evidence: an earlier run Stage-5 object creation; Library 26.07 on tec-l-1183620; Save-As copy of dashboard mordenGridColumnSets (5883ABC46940C1DDA52C40B04DA9B229) -> BCIN8337-Dashboard-ModernGridViz (BFC91D3B95413E4A67FBEE86BD531A80) into Public Objects/Reports/an earlier run.
+## Dashboard (dossier) Change Journal is readable in Workstation with type=55 (reports use type=3); Save-with-comment writes a 'Change'/'Save Objects' row with the comment verbatim in the comments column.
+
+```text
+goto /apps/workstation/#/properties/<objId>?type=55&projectId=<pid>&tab=changeJournal ; document.getElementById('changeJournal').contentDocument.querySelectorAll('.ag-center-cols-container .ag-row .ag-cell[col-id]') -> objectName/changeType/user/transactionType/date/comments
+```
+
+Evidence: Saved dashboard D01 (A7CCE0B94B4AAB317932FFBA3B6DC352, MicroStrategy Tutorial proj BDC3377F7A465C4B51CA23A3ABAA951E) with a comment. Change Journal read via Workstation URL /apps/workstation/#/properties/<objId>?type=55&projectId=<pid>&tab=changeJournal (iframe#changeJournal). Top row: objectName=D01, changeType=Change, user=aexpm, transactionType='Save Objects', comment verbatim 'BCED-5432 QA round1: set Titles to 2 Lines on Visualization 1'.
+## The Library dashboard editor's top-right Save button is `div.item.btn.save-button` (a DIV, not a <button>); button:has-text('Save') matches nothing.
+
+```text
+playwright-cli --raw eval '() => { document.querySelector(".item.btn.save-button").click(); return "saved"; }'
+```
+
+Evidence: Library 26.07 dashboard editor top-right Save control. A `button:has-text('Save')` selector matched ZERO elements; the actual node is a DIV.
 ## Create a dashboard
 
 Canonical path (Template picker → `Blank Dashboard`, then attach a dataset after the editor opens) is in [`./create-flow.md`](./create-flow.md). Standard with-dataset flow:

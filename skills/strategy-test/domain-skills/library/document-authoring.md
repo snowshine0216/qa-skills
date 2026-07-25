@@ -1,6 +1,13 @@
 **Purpose:** Verified workflows for creating and configuring Documents in Library — template selection, dataset addition, prompt handling, and Save As to a specific folder.
 **Related:** [./report-authoring.md](./report-authoring.md), [./report-editor.md](./report-editor.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md)
+## In the Library RWD document Save dialog (mstrmojo SaveAsEditor, widget key 'mstr-rwd-save-as-editor'), typing the Name via playwright-cli fill/type + Tab does NOT commit to the widget's own name model: the input DOM value shows the typed name but the widget saves under the default 'New Document', producing a Confirm Overwrite for the wrong object. Set the widget's name property directly (mstrmojo.all['mstr-rwd-save-as-editor'].name) then click Save. Also: RWD Document Save/Save As shows only a Confirm Overwrite dialog on a name collision and NO user-comment / change-journal dialog after confirming - so Document objects are not wired to the Save comment prompt.
 
+```text
+playwright-cli --raw eval '() => { const o=mstrmojo.all["mstr-rwd-save-as-editor"]; o.name="DOC_Editable"; const i=document.getElementById(o.editorNode?o.editorNode.id:"mstr95"); return o.name; }'
+# then click the dialog Save button; on collision a 'Confirm Overwrite' appears (Yes/No), NO comment dialog follows.
+```
+
+Evidence: an earlier run unit DOC_Editable; Library 26.07 RWD document editor
 ## Create a new document
 
 From Library home: Create New → Document → Select Project dialog → template picker iframe.

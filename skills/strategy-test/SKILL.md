@@ -165,6 +165,8 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 - `domain-skills/bi-web/folder-enumeration.md` — folder enumeration
 - `domain-skills/library/dashboard-authoring/advanced-sort.md` — advanced sort
 - `domain-skills/library/metric-editor.md` — metric editor
+- `domain-skills/library/folders.md` — folders
+- `domain-skills/webstation/environment-settings.md` — environment settings
 
 ### Entry check (every session)
 

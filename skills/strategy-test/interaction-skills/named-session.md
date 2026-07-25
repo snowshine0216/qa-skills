@@ -17,6 +17,24 @@ playwright-cli --raw eval '() => ({ menuOpen: !!document.querySelector(".mstrmoj
 ```
 
 Evidence: an earlier run scenario-13. `playwright-cli rightclick <sel>` is not a real verb; run bare it prints 'Unknown command: rightclick' to stderr and exits 1. Invoked as `playwright-cli rightclick <sel> >/dev/null 2>&1` it is indistinguishable from a successful gesture, and the follow-up probe returned {menuOpen:false, advSortPresent:false} — i.e. the exact DOM signature of an absent control. Re-running as `playwright-cli click <sel> right` opened .mstrmojo-xtab-menu with 21 items including 'Advanced Sort ...'.
+## Two bootstrap traps. (1) `playwright-cli open --no-headless` is NOT a valid flag (the verb is `--headed`); the invalid flag prints the usage block and opens NOTHING, and the very next call fails with 'The browser <name> is not open'. (2) labs.microstrategy.com hosts serve a self-signed cert, so the first goto dies with net::ERR_CERT_AUTHORITY_INVALID - there is no CLI flag for this. Fix it at open time with a --config JSON setting browser.contextOptions.ignoreHTTPSErrors. In that config, do NOT set browserName:'chromium' (not installed -> 'Browser "chromium" is not installed'); pin the Chrome channel via launchOptions.channel='chrome' instead. Config applies at open only, so the session must be re-opened, not re-configured.
+
+```text
+cat > "$SCRATCH/pw-cli.config.json" <<'JSON'
+{
+  "browser": {
+    "contextOptions": { "ignoreHTTPSErrors": true, "viewport": { "width": 1680, "height": 1050 } },
+    "launchOptions": { "channel": "chrome", "args": ["--ignore-certificate-errors"] }
+  }
+}
+JSON
+
+# --headed (NOT --no-headless); --config only takes effect on open
+playwright-cli -s="$QA_BROWSER_PW_SESSION" --config="$SCRATCH/pw-cli.config.json" open --headed
+export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
+```
+
+Evidence: an earlier run Stage-5 bootstrap on tec-l-1265449 (labs.microstrategy.com self-signed cert), playwright-cli v1.60.0-alpha
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

@@ -1,6 +1,17 @@
 **Purpose:** Map of the BI Web surface (`/MicroStrategy`) — URL shape, entry page, credential slot.
 **Related:** [../../interaction-skills/login.md](../../interaction-skills/login.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md), [../library/README.md](../library/README.md), [../webstation/README.md](../webstation/README.md), [./folder-enumeration.md](./folder-enumeration.md)
+## The documented `playwright-cli click 'input[type=submit]'` for the BI Web server-login form now fails Playwright strict mode: the form renders TWO submit inputs, id 3054 value='Login' and id 3001 value='Cancel'. The call errors with a locator-ambiguity dump and presses nothing - which reads like a stalled login, not a selector bug. Target by value instead. The same shape recurs on the license-compliance interstitial (Continue / Apply / OK / Cancel all present as submit/button inputs), where only input[value="Continue"] advances to Home.
 
+```text
+playwright-cli fill '#Uid' "$QA_BI_DEFAULT_USER"
+playwright-cli fill '#Pwd' "$QA_BI_DEFAULT_PASS"
+playwright-cli click 'input[value="Login"]'      # NOT input[type=submit] -> strict-mode violation (Login + Cancel)
+sleep 7
+playwright-cli click 'input[value="Continue"]'   # license-compliance interstitial; page stays 'Login. Strategy' until dismissed
+playwright-cli --raw eval '() => document.title'  # expect 'Home. Strategy'
+```
+
+Evidence: an earlier run Stage-5 BI Web project login on tec-l-1265449 (Strategy ONE July 2026)
 ## URL shape
 
 ```

@@ -125,6 +125,15 @@ Evidence: daniel sql report (E8DCF814A44EEC23C5EB77A32C59716B/9D3F04067E42E947CF
 ```
 
 Evidence: Discriminating oracle for certify Save-As variants, run two ways in one session. (A) Editor title bar, same surface back-to-back: goto <src>/edit -> .mstrd-CertifiedIcon[aria-label='Certified'] count = 1 (RPT_CertifiedSource); goto <new>/edit -> count = 0 (BCIN8324_S17_CertifiedOff). (B) Library global search listing, PER ROW in a single render pass: RPT_CertifiedSource=1, BCIN8324_S16_CertifiedOn=1 (sibling's checked variant), BCIN8324_S17_CertifiedOff=0, S14_TemplateOn/S15_TemplateOff/S13/S12/S11/S10/S01=0. Row scope = .mstrd-GlobalSearchResultListItem; name via .mstrd-GlobalSearchResultListItem-link.
+## Library-FolderBrowsing 'consumption' mobile scenarios are not browser-executable — they require a native mobile app environment (ENV_MobileLibrary) the playwright-cli desktop session cannot provide.
+
+```text
+body.innerText after search 'DSH_FolderLinkText' -> 'Dashboards (7) ... DSH_FolderLinkText By aexpm Modified 5min ago DSH_FolderLinkText By Administrator Modified 19hr ago'
+```
+
+Evidence: Scenario steps 2-4 require 'a mobile device running ENV_MobileLibrary', tapping a folder link, and observing native-app symptoms (ANR dialog, crash-to-home-screen, app force-close). These are native Android/iOS MicroStrategy Library app behaviors. The qa-browser-test executor drives only a desktop playwright-cli Chrome session; a mobile-emulation viewport cannot reproduce ANR/force-close/home-screen-crash outcomes, so any 'pass' from viewport emulation would be false. Verified DSH_FolderLinkText prerequisite exists via Global Search (2 hits: aexpm 5min ago, Administrator 19hr ago).
+
+**Update (2026-07-25, product-owner):** the correct path is DEVICE testing, not a browser dead-end. The product owner ran these on the real Library Mobile app, found the issue, and logged it separately. So: mark such scenarios blocked in the browser executor AND route them to device/manual mobile QA (do NOT fake via viewport emulation, and do NOT treat the browser block as final coverage).
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

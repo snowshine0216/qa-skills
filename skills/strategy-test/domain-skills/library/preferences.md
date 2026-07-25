@@ -1,6 +1,19 @@
 **Purpose:** User preferences on the Library surface — specifically the language preference quirk that does NOT apply to the active session without re-login.
 **Related:** [../../interaction-skills/login.md](../../interaction-skills/login.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+## The Library language preference is a SHARED per-user server setting; when multiple concurrent lanes all authenticate as the same aexpm user and each changes locale, the language a lane observes after re-login is whichever lane saved LAST, not the one this lane saved — a cross-lane race.
 
+```text
+playwright-cli --raw eval '() => ({htmlLang:document.documentElement.lang, title:document.title})'  // saved fr, re-login rendered ja
+```
+
+Evidence: Set aexpm language preference to French (France) 0000040C..., saved, signed out and back in; the re-loaded UI came up in JAPANESE (htmlLang='ja', title 'ライブラリ'), not French.
+## In a non-English (Japanese) Library UI locale almost every navbar/sidebar affordance aria-label localizes (サイドバーを非表示, 通知, アカウント, グループを追加, 閉じる) BUT the project-selector control keeps a RAW ENGLISH aria-label 'Select project' (should be プロジェクトを選択). The folder context menu is fully localized including the folder-URL item ('リンクをコピー', class folder-context-menu-copy-url) and no confirmation toast renders in either locale, so the only raw-English leak on the folder-browsing chrome is this project-selector accessible label.
+
+```text
+document.querySelector('span[aria-label="Select project"]').getAttribute('aria-label') // => 'Select project' (raw English while the rest of the shell is Japanese); folder menu item .folder-context-menu-copy-url textContent === 'リンクをコピー'
+```
+
+Evidence: an earlier run scenario-42, Library 26.07 tec-l-1265449 as aexpm, UI locale = Japanese (option 000004114F95EF3956E52781700C1E7A) after sign-out/sign-in. Browse Folders (フォルダーを参照) open. Screenshots 003-japanese-home.png, 004-japanese-folder-context-menu.png, 005-japanese-folder-opened-content.png.
 ## Language preference — requires re-login
 
 Changing the user's language preference in MicroStrategy Library does **NOT** apply to the active session. The server persists the new preference immediately on save, but the UI continues rendering in the previously-loaded language bundle until the user signs out and signs back in.

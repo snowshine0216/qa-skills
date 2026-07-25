@@ -2,7 +2,56 @@
 **Related:** [../SKILL.md](../SKILL.md), [./named-session.md](./named-session.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
 
 > **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
+## A logged-out Library deep link redirects to a BARE /auth/ui/loginPage that carries NO return path anywhere client-side (empty search, empty hash, empty sessionStorage, no redirect/return key in localStorage) - yet after login the app still lands on the deep-link target. The return target is stashed SERVER-SIDE in the session, so any probe that asserts the login URL carries a return/redirect parameter will wrongly conclude the login-then-redirect flow is broken. Assert on the POST-LOGIN rendered breadcrumb instead of on the login URL.
 
+```text
+# Logged-out deep link -> login -> target. Do NOT gate on the login URL.
+# Observed verbatim after goto /app/<proj>/folder/<folderId> with no session cookie:
+#   href     = https://<host>/MicroStrategyLibrary/auth/ui/loginPage
+#   search   = ""   hash = ""   sessionStorage = []   localStorage(redirect|return|target|url|route) = []
+playwright-cli --raw eval '() => ({href:location.href, search:location.search, hash:location.hash, ss:Object.keys(sessionStorage)})'
+# After submitting the login form, location.href is rewritten to /MicroStrategyLibrary/app
+# (SPA rewrite) - so the URL proves nothing either way. The ONLY reliable signal is the breadcrumb:
+playwright-cli --raw eval '() => document.querySelector("ol.mstrd-folderPath").innerText.replace(/\s+/g," ").trim()'
+# => "MicroStrategy Tutorial > Shared Reports > 0_Lizhu > 2608_an earlier run_ShareFolder"  (redirect DID work)
+```
+
+Evidence: an earlier run unit USR_FreshSession. Fresh playwright-cli session (no cookies) -> goto /MicroStrategyLibrary/app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/D9C1877D1C46F3EC852C6EB907C4524F -> within ~3s redirected to bare /auth/ui/loginPage, still bare after 8 polls over 24s. Logged in as USR_FreshSession/1 -> landed on /MicroStrategyLibrary/app with breadcrumb 'MicroStrategy Tutorial > Shared Reports > 0_Lizhu > 2608_an earlier run_ShareFolder', no .mstrd-MessageBox, stable across 6 polls over 24s. Screenshots 008-loggedout-deeplink-redirects-to-login.png, 009-after-login-landed-on-target-folder.png, 010-target-folder-carousel-dismissed.png.
+## BI Web (/MicroStrategy) keeps a SEPARATE session from Library and has a DIFFERENT login form: fields are input[name=Uid] / input[name=Pwd] (not username/password) and the submit is input[value=Login] (name='3054'). A browser context with no BI Web session lands on a guest session and hits the 'public-reports' privilege wall on any evt=2001 URL, which looks like an ACL problem rather than 'you are not logged in'. The login form is not linked from the wall - reach it via the welcome page's project link URL shape.
+
+```text
+# The privilege wall is what an UNAUTHENTICATED BI Web context looks like:
+#   "Access denied ... The following privilege is required ...: public-reports"
+# Get the real login form (evt=3010 + loginReq=true), project name URL-encoded:
+playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb?evt=3010&src=mstrWeb.3010&loginReq=true&Server=<SRV>&ServerAlias=<SRV>&Project=MicroStrategy+Tutorial&Port=34952"
+playwright-cli fill 'input[name=Uid]' "$USER"
+playwright-cli fill 'input[name=Pwd]' "$PASS" --submit    # -> title 'Home. Strategy'
+
+# Discover the exact link (Server/Port vary per env) from the welcome page:
+playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb"
+playwright-cli --raw eval '() => [...document.querySelectorAll("a")].map(a=>a.getAttribute("href")).filter(h=>h&&/evt=3010/.test(h))'
+# NOTE: evt=3007 is NOT logout here - it returns 'Error page ... unknown runtime error'.
+```
+
+Evidence: an earlier run unit USR_NoMidLevelPerm. A freshly re-opened headless context hit the public-reports wall on evt=2001 both before AND after a successful Library login as administrator; only after the evt=3010 form login did the same evt=2001 URL render the folder listing (title 'RestrictedMid. Strategy').
+## The Library login page's submit control is <input type=submit id="loginButton" name=""> - the NAME IS EMPTY, so input[name=loginButton] matches ZERO elements. The page also carries THREE forms (#loginForm visible, #miscLoginForm and #changePwdForm hidden), so a bare input[name=username] / input[name=password] matches 3 elements each and is a strict-mode violation that can bind to a hidden form. Scope every login fill to #loginForm and submit from the password field.
+
+```text
+# WRONG - matches nothing (name is empty; loginButton is the ID)
+# playwright-cli click 'input[name=loginButton]'
+# WRONG - 3 matches each (visible #loginForm + hidden #miscLoginForm + #changePwdForm)
+# playwright-cli fill 'input[name=username]' "$USER"
+
+# RIGHT - scope to the visible form, submit from the password field
+playwright-cli fill '#loginForm input[name=username]' "$USER"
+playwright-cli fill '#loginForm input[name=password]' "$PASS" --submit
+
+# proof:
+playwright-cli --raw eval '() => ({byName: document.querySelectorAll("input[name=loginButton]").length, byId: document.querySelectorAll("#loginButton").length, users: document.querySelectorAll("input[name=username]").length})'
+# => {"byName":0,"byId":1,"users":3}
+```
+
+Evidence: an earlier run unit USR_NoMidLevelPerm. DOM probe of https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/auth/ui/loginPage returned loginButtonCount 0, and the element dump showed {tag:'INPUT', id:'loginButton', name:'', type:'submit'}; usernameMatches 3, passwordMatches 3. Screenshot 006-login-usr-nomidlevelperm.png.
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:

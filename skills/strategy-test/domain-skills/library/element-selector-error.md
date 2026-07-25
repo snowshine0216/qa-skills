@@ -1,6 +1,21 @@
 **Purpose:** Known error behavior for on-canvas element selectors (checkbox-style) in Library dashboards — race condition between "(All)" deselect and individual element selection.
 **Related:** [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [../../interaction-skills/waits.md](../../interaction-skills/waits.md)
+## Library folder deep-link is /MicroStrategyLibrary/app/<projectId>/folder/<folderId> (Browse Folders itself never changes location.href, so the URL cannot be copied from the UI). A non-existent folder GUID surfaces a modal .mstrd-MessageBox[role=alertdialog] 'Server Error / The item you are trying to access cannot be found. It may have been deleted.' whose 'Show details' reveals 'The object does not exist in the metadata.' The MessageBox ROOT has offsetHeight 0, so the usual visible-element filter (offsetHeight>0) on [role=alertdialog] returns EMPTY and reads as 'no error dialog' — gate on the inner .mstrd-MessageBox-text instead.
 
+```text
+# folder deep-link (works; SPA then rewrites location back to /app)
+playwright-cli goto "$LIB/app/<projectId>/folder/<folderId>"
+
+# WRONG - offsetHeight>0 filter drops the MessageBox root, returns []
+[...document.querySelectorAll('[role=alertdialog]')].filter(e=>e.offsetHeight>0)
+
+# RIGHT - read the inner text node's box
+document.querySelector('.mstrd-MessageBox').innerText
+// => 'Server Error\nThe item you are trying to access cannot be found. It may have been deleted.\nShow details\nOK'
+// after clicking 'Show details': '... The object does not exist in the metadata.'
+```
+
+Evidence: an earlier run Stage 5 (FLD_NonExistent fixture) on tec-l-1265449, Library 26.x, project MicroStrategy Tutorial BDC3377F7A465C4B51CA23A3ABAA951E. Control: /app/BDC3377F7A465C4B51CA23A3ABAA951E/folder/EDBA2B16A841C59EBD9531B9F94F6DDF rendered breadcrumb 'MicroStrategy Tutorial > Shared Reports > 0_Lizhu' in ~7s. Same route with the never-issued GUID DEADBEEFDEADBEEFDEADBEEFDEADBEEF raised the Server Error MessageBox in ~9s (screenshots 001/002). The GENERIC object route /app/<projectId>/<GUID> with the same GUID differs: it shows a bare centred spinner and an EMPTY document.body.innerText for ~20-25s before rendering 'Page cannot be loaded / Page 1 of 0' plus the same MessageBox - a 20s+ poll budget is required there, a 10s one reads as a blank hang (screenshots 003/004). BI Web servlet evt=2001&folderID=<same GUID> confirms server-side non-existence with the inline banner 'An error has occurred on this page. The object does not exist in the metadata.' (screenshot 005).
 ## Error: "Cannot retrieve elements of a locked attribute"
 
 Rapidly unchecking **(All)** and then clicking a specific element on an on-canvas checkbox selector triggers `alertdialog "Application Error"` with the message:
