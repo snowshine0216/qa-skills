@@ -349,6 +349,48 @@ Per-phase, executed and shown — never "should work".
 
 ---
 
+## Implementation findings (added 2026-07-27, after Phases 1–2 shipped)
+
+Two things in this plan did not survive contact with the code. Both were verified against the
+run's on-disk artifacts before being recorded here.
+
+**F1 — Phase 3a has no join key and was NOT implemented.**
+Step 3a and verification row 3a assume Stage 5's object queue can be reconciled against the frozen
+`coverage_execution_manifest.json`. There is no join key between those two artifacts:
+
+- The manifest's only object vocabulary is the LOGICAL `fixture` / `fixture_name` — a capability
+  class. BCIN-8194's manifest carries exactly five: `DOC_Subscribable`, `DSH_SnapshotCapable`,
+  `RPT_Subscribable`, `SUB_EmailBursting`, `SUB_MigratedSnapshot`.
+- `objects_to_create` carries 21 CONCRETE object names (`DSH_GrossRevenue`, `CLI_BIWeb`,
+  `SUB_SnapshotByFormat`, `USR_FullPrivilege`, …). The two sets are **disjoint**, and each concrete
+  name occurs **0 times** anywhere in the manifest.
+- Objects join to work via `scenarios: ["scenario-068", …]`. Those ids also occur **0 times** in the
+  manifest. The only `scenario-NN` strings there are four free-text `reset_strategy.evidence_ref`
+  values, in a different (2-digit) numbering scheme.
+
+A name-keyed reconcile would therefore mark **all 21** objects `out_of_scope` and Stage 5 would
+dispatch nothing — the exact opposite of the intent. `CLI_BIWeb` is genuinely stale (A6 is a real
+observation), but its staleness is only visible in the pre-v3 `scenario-NNN` vocabulary, because this
+run's objects store predates its v3 manifest regeneration. The correct fix is either a manifest
+schema change carrying object references (which this plan lists as out of scope) or a reconcile at
+manifest-REGEN time rather than at Stage-5 dispatch time. Deliberately not implemented; implementing
+it on a fabricated join would have been a severe regression.
+
+**F2 — Verification row 1a's arithmetic contradicts the chosen predicate.**
+Row 1a asserts "the 4 Library units stay runnable and the 5 Android/iOS units block". Under the
+decision of record — same `fixture` AND same unit `surface` — a failure whose origin surface is
+`Android-Subscription` cannot block an `iOS-Subscription` unit. The plan's own prose already flags
+this for the canary row ("its own `surface` (`iOS-Subscription`) differs … the predicate must read
+the **unit's** `surface`"), which contradicts that same row's ✅ in the A1 table.
+
+The implemented and tested behavior, seeded from the 9 real units: **2 block** (the two other
+Android-Subscription units) and **7 are recovered** (4 Library + 3 iOS, including the cross-surface
+canary). This converges on the same end state as A3 — the iOS masters are dispatched and discover
+their own fixture failure, producing their own evidence, instead of inheriting Android's. The A1
+table's ✅/❌ column is unreliable for the iOS rows; the rule stated in step 1a is what shipped.
+
+---
+
 ## Out of scope (required)
 
 - **Re-running or resuming BCIN-8194.** Its `task.json` has hand-set stage statuses (HANDOFF landmine 1); a
