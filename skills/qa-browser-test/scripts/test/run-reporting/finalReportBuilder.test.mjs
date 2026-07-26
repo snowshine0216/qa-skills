@@ -98,6 +98,34 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).not.toContain('Waived Gates')
   })
 
+  // Phase 1c (BCIN-8194): knowledge_save skipping is how the run silently lost all
+  // findings for days. A skip must be impossible to miss in the report.
+  it('renders a loud warning with the reason when knowledge_save was skipped', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-8194',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      knowledgeSaveSkipped: 'strategy-test run is unusable: directory does not exist',
+    })
+    expect(prompt).toContain('Knowledge Capture')
+    expect(prompt).toContain('directory does not exist')
+  })
+
+  it('omits the knowledge-capture warning when knowledge_save was not skipped', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(prompt).not.toContain('Knowledge Capture')
+  })
+
   it('treats an omitted gateWaivers argument as no waivers', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-2681',

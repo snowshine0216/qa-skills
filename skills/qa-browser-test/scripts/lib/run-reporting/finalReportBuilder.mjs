@@ -103,9 +103,24 @@ function formatGateWaiverSection(gateWaivers) {
   ].join('\n')
 }
 
+// Phase 1c (BCIN-8194): a skipped knowledge_save means this run captured NOTHING durable —
+// exactly the failure that went unnoticed for days because the skip was a silent 40ms no-op.
+// When it happens, the report says so at the top, with the reason.
+function formatKnowledgeSaveSection(reason) {
+  if (!reason) return ''
+  return [
+    '',
+    '### Knowledge Capture — NOT SAVED',
+    `This run did not persist its knowledge: ${reason}`,
+    'Findings recorded during execution may be lost. Say so plainly; do not present this run',
+    'as having contributed knowledge.',
+    '',
+  ].join('\n')
+}
+
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
-  coverageStatus = null, checkResults = [], gateWaivers = [],
+  coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -179,7 +194,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 - ${counts.split('\n').join('\n- ')}
 - Duration: <minutes>
 - Test environment: <library URL from environment.json>
-${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
+${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
 ## Pass / Fail / Blocked Matrix
 (one row per scenario)
 
