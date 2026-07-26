@@ -85,31 +85,23 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   // Item 3.5: stanzas arrive POST-`subtractUnconfirmedValues`, so an
   // unconfirmed article value can neither drive per-axis expansion nor be
   // credited as consumed.
+  await finalizePhase({ spine, featureId, runDir, env, task, state, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, decisionContext, pendingReview, wasFinalized, rerunRequested, spinePath, manifest: manifestState.manifest })
+}
+
+async function finalizePhase(args) {
+  const { spine, featureId, runDir, env, task, state, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, decisionContext, pendingReview, wasFinalized, rerunRequested, spinePath, manifest } = args
   const article = await readCapabilityArticleOrFail({ capabilityMatrixPaths, decision, featureId })
-
-  const freshAuthoring = !wasFinalized
-  const finalized = await finalizeAndValidateSpineResult({
-    spine, stanzas: article.stanzas, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, env,
-    decisionContext, pendingReview, freshAuthoring, degradeV2: wasFinalized && rerunRequested, spinePath,
-    siblingFeedbackAttempted: task.phase2_5_sibling_feedback_round === 1,
-  })
-
+  const finalized = await finalizeAndValidateSpineResult({ spine, stanzas: article.stanzas, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, env, decisionContext, pendingReview, freshAuthoring: !wasFinalized, degradeV2: wasFinalized && rerunRequested, spinePath, siblingFeedbackAttempted: task.phase2_5_sibling_feedback_round === 1 })
   if (finalized.diagnostics.siblingConsumption && task.phase2_5_sibling_feedback_round !== 1) {
-    await writeSiblingCitationFeedback(runDir, manifestState.manifest)
+    await writeSiblingCitationFeedback(runDir, manifest)
     task.phase2_5_sibling_feedback_round = 1
     task.phase2_5_sibling_feedback_pending = true
     await saveState(state)
     return runPhase2_5(featureId, runDir, env)
   }
-
-  const finalizedSpine = finalized.diagnostics.siblingConsumption
-    ? recordSiblingCitationWarning(finalized.spine)
-    : finalized.spine
-  if (finalized.diagnostics.siblingConsumption) {
-    console.warn('[phase2.5] SIBLING_EVIDENCE_NOT_CITED: resolver did not cite after 1 feedback round; proceeding with the advisory recorded.')
-  }
+  const finalizedSpine = finalized.diagnostics.siblingConsumption ? recordSiblingCitationWarning(finalized.spine) : finalized.spine
+  if (finalized.diagnostics.siblingConsumption) console.warn('[phase2.5] SIBLING_EVIDENCE_NOT_CITED: resolver did not cite after 1 feedback round; proceeding with the advisory recorded.')
   task.phase2_5_sibling_feedback_pending = false
-
   await writeJsonAtomic(spinePath, finalizedSpine)
   advancePhase2_5State({ task, decision, pendingReview })
   await saveState(state)
