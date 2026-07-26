@@ -2,7 +2,7 @@
 // by similarity. validateVocabulary enforces (token, mode) tuple membership against
 // the spine's platform_matrix menu. validateSpineCoverage proves every spine value
 // row + declared interaction maps to a scenario or a justified disposition.
-import { spineValueString } from './spineValueNormalizers.mjs'
+import { isSpineValueEntry, malformedSpineValueMessage, spineValueString } from './spineValueNormalizers.mjs'
 
 export function validateVocabulary(scenarios, platformMatrix, dimensions) {
   const byToken = new Map((platformMatrix || []).map((e) => [e.token, new Set(e.modes || [])]))
@@ -128,7 +128,11 @@ const PLATFORM_DIMENSION_ID = 'platform-leg'
 function dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }) {
   const failures = []
   for (const d of spineObj.dimensions || []) {
-    for (const raw of d.values || []) {
+    for (const [index, raw] of (d.values || []).entries()) {
+      if (!isSpineValueEntry(raw)) {
+        failures.push(`malformed spine value: ${malformedSpineValueMessage(d.id, index)}`)
+        continue
+      }
       const v = spineValueString(raw)
       const id = `${d.id}:${v}`
       if (disposed.has(id)) continue

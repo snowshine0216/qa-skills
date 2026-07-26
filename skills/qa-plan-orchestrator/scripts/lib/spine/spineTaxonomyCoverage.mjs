@@ -3,7 +3,7 @@
 // composition root, delegating taxonomyErrors into validateSpineV2). Every
 // function here is pure (no I/O, no mutation).
 import { TAXONOMY_AXES } from './coverageSpine.mjs'
-import { normalizeValue, spineValueString } from './spineValueNormalizers.mjs'
+import { isSpineValueEntry, malformedSpineValueMessage, normalizeValue, spineValueString } from './spineValueNormalizers.mjs'
 
 // spec §4 (also CONTEXT.md "Spine" entry, sidecar disposition enum) is the
 // vocabulary authority: dispositions are kebab-case (`out-of-scope`, not
@@ -57,8 +57,13 @@ function resolveAxisValues(axis, rows) {
 // collapsing all of them into one bogus pool member.
 export function buildValuePool(spine) {
   const dims = Array.isArray(spine?.dimensions) ? spine.dimensions : []
-  const dimValues = dims.flatMap((d) => (Array.isArray(d?.values) ? d.values : []))
-  return new Set(dimValues.map(spineValueString).map(normalizeValue).filter(Boolean))
+  const values = dims.flatMap((dimension) => (Array.isArray(dimension?.values) ? dimension.values.map((entry, index) => {
+    if (!isSpineValueEntry(entry)) {
+      throw new Error(`MALFORMED_SPINE_VALUE: ${malformedSpineValueMessage(dimension.id, index)}`)
+    }
+    return normalizeValue(spineValueString(entry))
+  }) : []))
+  return new Set(values.filter(Boolean))
 }
 
 // Pure (RD-Q2, corrected by ship-blocked fix round 1 P0-B): the platform-leg-
