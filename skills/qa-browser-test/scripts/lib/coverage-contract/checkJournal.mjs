@@ -118,6 +118,15 @@ export const V3_TERMINAL_UNIT_STATUSES = Object.freeze(['pass', 'fail', 'blocked
 // untouched. `reason` carries typed propagation causes ('fixture', 'reset',
 // 'master-failed', activation reasons) so metrics/aggregation can derive
 // fixture-block rates from the journal alone.
+//
+// `attempt` records WHICH execution attempt of this unit produced the event, so
+// ingestV3Results can tell a superseding result from a re-read of the same one
+// (a corrected executor bumps meta.json's attempt; the journal must be able to
+// see that). It defaults to 1 — a journal written before this field existed
+// reads as attempt 1, which is what those events were. A DERIVED event (one unit
+// blocked because ANOTHER failed) is recorded as attempt 0: it is not an
+// execution attempt of this unit at all, so any real result the unit later
+// produces (attempt >= 1) legitimately supersedes it.
 export function appendUnitEvent(journal, event) {
   const base = Array.isArray(journal) ? journal : []
   if (!event || typeof event.unit_id !== 'string' || event.unit_id.length === 0) {
@@ -136,9 +145,20 @@ export function appendUnitEvent(journal, event) {
     unit_id: event.unit_id,
     status: event.status,
     reason: event.reason ?? null,
+    attempt: Number.isInteger(event.attempt) ? event.attempt : 1,
     evidence: event.evidence != null ? redactEvidenceObject(event.evidence) : null,
     ts: event.ts ?? new Date().toISOString(),
   }]
+}
+
+// Pure: the attempt a unit's latest journal event claims. An event written before
+// the `attempt` field existed counts as attempt 1.
+export function journaledAttempt(journal, unitId) {
+  const list = journal || []
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    if (list[i].unit_id === unitId) return Number.isInteger(list[i].attempt) ? list[i].attempt : 1
+  }
+  return 0
 }
 
 // Pure: the most recent event journaled for one check_id, or null.

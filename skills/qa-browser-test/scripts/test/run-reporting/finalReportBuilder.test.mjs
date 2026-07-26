@@ -60,6 +60,55 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('lesson1')
     expect(prompt).toContain('/abs/run/final_report.md')
   })
+
+  // Phase 2a (BCIN-8194): a waived run-accounting gate must be LOUD in the customer-facing
+  // report. A run that completed only because a human waived a gate is not the same as a
+  // run that passed it, and the report is where that distinction has to survive.
+  it('renders each applied gate waiver with its gate, reason and approver', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-8194',
+      runDir: '/abs/run',
+      summary: { total: 2, pass: 1, fail: 0, blocked: 1 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      gateWaivers: [{
+        gate: 'p0p1_fixture_block',
+        reason: 'no Android client exists on tec-l-1183620',
+        approved_by: 'qa-lead',
+        waived_at: '2026-07-27T00:00:00.000Z',
+      }],
+    })
+    expect(prompt).toContain('Waived Gates')
+    expect(prompt).toContain('p0p1_fixture_block')
+    expect(prompt).toContain('no Android client exists on tec-l-1183620')
+    expect(prompt).toContain('qa-lead')
+  })
+
+  it('omits the waived-gates section entirely when no gate was waived', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 2, pass: 2, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      gateWaivers: [],
+    })
+    expect(prompt).not.toContain('Waived Gates')
+  })
+
+  it('treats an omitted gateWaivers argument as no waivers', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+    })
+    expect(prompt).not.toContain('Waived Gates')
+  })
 })
 
 describe('buildFinalReportManifest', () => {

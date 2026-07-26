@@ -11,6 +11,7 @@ import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
+import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -171,6 +172,36 @@ export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsByI
   return redactEvidenceObject(sidecar)
 }
 
+// Pure: coverage-contract v3 — the parsedById source for a v3 "enforce" run, which
+// never creates test_progress.md (Phase 2b). Built entirely from the frozen
+// coverage_execution_manifest.json already on disk: buildV3ExecutionView projects it
+// into units[] (title-relevant fields are terse/synthetic — display_id/role — not the
+// real natural-language scenario name) + campaigns[] (which DOES carry the real
+// `scenario_titles[]`, and each check's `action`/`oracle`). buildJoinRecord only ever
+// reads `.title`, `.priority`, and `.steps[].action` off the object this returns —
+// `.expected` (one aggregate string) and `.uses` (named object aliases) have no v3
+// equivalent and are deliberately left ABSENT here rather than fabricated;
+// buildJoinRecord's own `parsedScenario?.expected ?? ''` / `parsedScenario?.uses || []`
+// defaults already degrade an absent field to empty, exactly as intended.
+export function buildV3ParsedScenarios(manifest) {
+  const view = buildV3ExecutionView(manifest)
+  const campaignById = new Map(view.campaigns.map((c) => [c.id, c]))
+  const checkById = new Map((manifest?.checks ?? []).map((c) => [c.check_id, c]))
+  return new Map(view.units.map((unit) => {
+    const campaign = campaignById.get(unit.campaign_id)
+    const titles = (campaign?.scenario_titles ?? []).filter(Boolean)
+    const steps = (unit.check_ids ?? []).flatMap((id) => {
+      const check = checkById.get(id)
+      return check ? [{ action: check.action }] : []
+    })
+    return [unit.unit_id, {
+      title: titles.length > 0 ? titles.join(' | ') : unit.display_id,
+      priority: unit.priority ?? 'P2',
+      steps,
+    }]
+  }))
+}
+
 export function buildReproManifest({ runDir, sidecarPath }) {
   const finalReportPath = join(runDir, 'final_report.md')
   const outputFile = join(runDir, 'reverification_report.md')
@@ -249,18 +280,33 @@ export async function runReproReport({ runId, runDir }) {
     return { manifestPath: null, reportPath }
   }
 
-  let progressText
-  try {
-    ;({ assembledText: progressText } = await readProgress(runDir))
-  } catch (err) {
-    if (err.code !== 'PROGRESS_MISSING') throw err
-    throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${err.message}`)
+  // Coverage-contract v3 "enforce" runs never create test_progress.md by design
+  // (execution is journaled per-unit, not tracked in a markdown checklist) — a v3
+  // run must never fall into the test_progress.md-required branch below. Detection
+  // mirrors the existing idiom throughout runStage.mjs / manifestReconcile.mjs:
+  // `coverage_contract_version === 3` on the frozen coverage_execution_manifest.json,
+  // read the same soft-optional way runStage.mjs always reads it (missing/corrupt ->
+  // null -> not v3 -> unchanged v1/v2 path below).
+  const coverageManifest = await readJsonSafe(join(runDir, 'coverage_execution_manifest.json'), null)
+  const isV3Run = coverageManifest?.coverage_contract_version === 3
+
+  let parsedById
+  if (isV3Run) {
+    parsedById = buildV3ParsedScenarios(coverageManifest)
+  } else {
+    let progressText
+    try {
+      ;({ assembledText: progressText } = await readProgress(runDir))
+    } catch (err) {
+      if (err.code !== 'PROGRESS_MISSING') throw err
+      throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${err.message}`)
+    }
+    // Read-only report over a settled run: degrade an unreadable Status rather than
+    // crash. Nothing here dispatches, so the re-execution risk that justifies the
+    // throw on the dispatch path cannot occur.
+    const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
+    parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
   }
-  // Read-only report over a settled run: degrade an unreadable Status rather than
-  // crash. Nothing here dispatches, so the re-execution risk that justifies the
-  // throw on the dispatch path cannot occur.
-  const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
-  const parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
   // readObjectsManifest here is the object-provisioning FACADE (never the
   // repository's throwing version) — it already converts the benign
   // OBJECTS_MISSING case to `null` and propagates every other error

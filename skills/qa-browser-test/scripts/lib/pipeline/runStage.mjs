@@ -77,7 +77,9 @@ import {
   runnableV3Scenarios,
   stateCompatibleV3Scenarios,
   v3Completion,
+  appliedGateWaivers,
 } from '../coverage-contract/v3ExecutionRuntime.mjs'
+import { readGateWaiver } from '../coverage-contract/gateWaiver.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
 import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
@@ -165,6 +167,13 @@ function parseArgs(argv) {
     else if (rest[i] === '--attempt') { opts.attempt = rest[++i] }
     else if (rest[i] === '--generation') { opts.generation = rest[++i] }
     else if (rest[i] === '--parallel') { opts.parallel = rest[++i] === 'true' }
+    // waive-gate flags (Phase 2a) — a waiver must name the gate, say why, and name a human.
+    else if (rest[i] === '--gate') { opts.gate = rest[++i] }
+    else if (rest[i] === '--reason') { opts.reason = rest[++i] }
+    else if (rest[i] === '--approved-by') { opts.approvedBy = rest[++i] }
+    // reingest-unit flag (Phase 1b) — the explicit escape hatch that replaces hand-editing
+    // coverage_v3_unit_journal.json.
+    else if (rest[i] === '--unit-id') { opts.unitId = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -2468,7 +2477,12 @@ async function runV3Execution(state, opts, frozenManifest) {
     )
   }
 
-  const completion = v3Completion(runtime)
+  // Phase 2a: an explicitly recorded, attributed waiver (coverage_v3_gate_waiver.json,
+  // written only by the `waive-gate` verb) may excuse a gate the run cannot satisfy —
+  // BCIN-8194's 4 P1 fixture blocks were irreducible because no Android client exists on
+  // the host. Absent file => no waiver => byte-identical to the pre-waiver behavior.
+  const gateWaiver = await readGateWaiver(opts.runDir)
+  const completion = v3Completion(runtime, gateWaiver)
   if (completion.aggregate.counts.manual_required > 0) {
     throw new Error('coverage-contract v3 has unresolved manual_required units; record the manual gate result before completion')
   }
@@ -2478,9 +2492,15 @@ async function runV3Execution(state, opts, frozenManifest) {
   if (!completion.gates.ok) {
     throw new Error(`coverage-contract v3 run-accounting gates failed: ${completion.gates.failures.join('; ')}`)
   }
+  const appliedWaivers = appliedGateWaivers(gateWaiver, completion.gates)
+  for (const waiver of appliedWaivers) {
+    console.log(`[execution] GATE WAIVED: ${waiver.gate} — ${waiver.reason} (approved by ${waiver.approved_by})`)
+  }
   const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
   await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
-  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), completion.metrics)
+  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), {
+    ...completion.metrics, gate_waivers: appliedWaivers,
+  })
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
@@ -3241,6 +3261,10 @@ async function runFinalReport(state, opts) {
     findingsSection,
     coverageStatus,
     checkResults,
+    // Phase 2a: gates the execution stage recorded as waived. Read back from the metrics
+    // artifact (the authoritative record of what was ACTUALLY waived) rather than the raw
+    // waiver file, so a waiver for a gate that never violated is not reported as one.
+    gateWaivers: (await readJson(join(opts.runDir, 'coverage_v3_metrics.json'), null))?.gate_waivers ?? [],
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
@@ -3397,6 +3421,15 @@ async function main() {
     // THIRD (final) step in the prep-batch -> dispatch-batch -> commit-batch lifecycle.
     const { runCommitBatchCli } = await import('../batch/commitBatch.mjs')
     await runCommitBatchCli(opts)
+    return
+  }
+  if (opts.stage === 'waive-gate' || opts.stage === 'reingest-unit') {
+    // Operator verbs for coverage-contract v3 (BCIN-8194 Phases 2a/1b) — they touch exactly
+    // one artifact each (coverage_v3_gate_waiver.json / coverage_v3_unit_journal.json) and
+    // never spend an attempt or reopen a stage, so like reconcile/prep-batch above they
+    // bypass the task.json/run.json stage-handler flow entirely.
+    const { runWaiveGateCli, runReingestUnitCli } = await import('../coverage-contract/v3AdminCli.mjs')
+    await (opts.stage === 'waive-gate' ? runWaiveGateCli(opts) : runReingestUnitCli(opts))
     return
   }
 
