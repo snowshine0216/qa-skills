@@ -127,6 +127,16 @@ describe('readCurrentSiblingManifestState', () => {
     expect(state.errors.length).toBeGreaterThan(0)
   })
 
+  it('rejects a traversal-shaped generation_id before it can name an attempt path', async () => {
+    const repoRoot = makeTempDir()
+    const runDir = join(repoRoot, 'run')
+    const { manifest, manifestPathAbs } = await seedValidManifest({ repoRoot, runDir, featureId: 'BCIN-X4B' })
+    writeFileSync(manifestPathAbs, JSON.stringify({ ...manifest, generation_id: '../outside' }))
+    const state = await readCurrentSiblingManifestState({ featureId: 'BCIN-X4B', runDir, repoRoot })
+    expect(state.status).toBe('invalid')
+    expect(state.errors.join(' ')).toMatch(/generation_id/)
+  })
+
   it('reports ok with a stable digest for a real, valid schema_version 2 manifest', async () => {
     const repoRoot = makeTempDir()
     const runDir = join(repoRoot, 'run')

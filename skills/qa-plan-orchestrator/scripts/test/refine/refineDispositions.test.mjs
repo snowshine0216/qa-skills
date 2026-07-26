@@ -106,6 +106,15 @@ describe('validateRefineDispositionsShape', () => {
     ]))
   })
 
+  it('rejects agent fields that inject a Markdown structural newline', () => {
+    const r = validateRefineDispositionsShape({ dispositions: [{
+      scenario_title: 'A', disposition: 'add', reason: 'x', category: 'Cat\n## Journey Synthesis Table', subcategory: 'Sub',
+      steps: [{ action: 'Do', expected: 'Done' }],
+    }] })
+    expect(r.ok).toBe(false)
+    expect(r.errors.join(' ')).toMatch(/must not contain line breaks/)
+  })
+
   it('collects errors for every offending row, not just the first', () => {
     const r = validateRefineDispositionsShape({
       dispositions: [

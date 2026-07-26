@@ -26,6 +26,10 @@ function prefixDigest(digest) {
   return digest ? `sha256:${digest}` : null
 }
 
+function isSafeGenerationId(generationId) {
+  return typeof generationId === 'string' && generationId.length > 0 && !/[\\/]/.test(generationId) && generationId !== '.' && generationId !== '..'
+}
+
 // I/O: three-way manifest diagnosis (absent/error/ok) PLUS full structural
 // validation (spec §7's path/hash/bijection checks via validateSiblingManifest)
 // for a schema_version 2 manifest only. A pre-Wave-F2 v1-shaped manifest (no
@@ -43,6 +47,9 @@ export async function readCurrentSiblingManifestState({ featureId, runDir, repoR
   }
   if (diag.value?.schema_version !== 2) {
     return { status: 'legacy', manifest: diag.value, manifestPath, digest: null, errors: [] }
+  }
+  if (!isSafeGenerationId(diag.value.generation_id)) {
+    return { status: 'invalid', manifest: diag.value, manifestPath, digest: null, errors: ['generation_id must be a non-empty path-safe name'] }
   }
   const { ok, errors, digest } = await validateSiblingManifest({ manifest: diag.value, repoRoot })
   return { status: ok ? 'ok' : 'invalid', manifest: diag.value, manifestPath, digest, errors }
@@ -122,7 +129,7 @@ async function markAttemptInvalid(paths, errors) {
 async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory, roundFeedbackPath = null }) {
   const generationId = manifestState?.manifest?.generation_id || 'no-generation'
   const rejectedCount = await rejectedAttemptCount({ runDir, manifestState })
-  const attemptId = attemptIdFactory({ manifestDigest: manifestState.digest, generationId, rejectedCount })
+  const attemptId = attemptIdFactory({ manifestDigest: manifestState.digest, generationId, rejectedCount: rejectedCount + (roundFeedbackPath ? 1 : 0) })
   const paths = attemptPaths({ runDir, manifestState, attemptId })
   const prompt = buildSpineResolverPrompt({
     featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug,

@@ -30,6 +30,9 @@ function validateDispositionRowShape(d, i) {
   if (!String(d.scenario_title || '').trim()) errors.push(`${where}.scenario_title is required`)
   if (!KNOWN_DISPOSITIONS.has(d.disposition)) errors.push(`${where}.disposition "${d.disposition}" is not one of add|merge-into|supersede|no-change`)
   if (!String(d.reason || '').trim()) errors.push(`${where}.reason is required`)
+  for (const [field, value] of Object.entries(d)) {
+    if (typeof value === 'string' && /[\r\n]/.test(value)) errors.push(`${where}.${field} must not contain line breaks`)
+  }
   if ((d.disposition === 'merge-into' || d.disposition === 'supersede') && !String(d.target_title || '').trim()) {
     errors.push(`${where}.target_title is required for disposition "${d.disposition}"`)
   }
@@ -42,6 +45,8 @@ function validateDispositionRowShape(d, i) {
       d.steps.forEach((step, stepIndex) => {
         if (!step || typeof step !== 'object' || !String(step.action || '').trim() || !String(step.expected || '').trim()) {
           errors.push(`${where}.steps[${stepIndex}] must contain non-empty action and expected values`)
+        } else if (/[\r\n]/.test(step.action) || /[\r\n]/.test(step.expected)) {
+          errors.push(`${where}.steps[${stepIndex}] action and expected must not contain line breaks`)
         }
       })
     }

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
 
@@ -18,7 +18,7 @@ export async function normalizeManifestFile(outputPath) {
   }
   try {
     const normalized = normalizeObjectsManifest(manifest)
-    if (normalized !== manifest) await writeFile(outputPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
+    if (normalized !== manifest) await writeJsonAtomic(outputPath, normalized)
   } catch (err) {
     console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to normalize/write ${outputPath}: ${err.message}`)
   }
