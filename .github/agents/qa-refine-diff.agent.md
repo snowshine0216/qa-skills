@@ -34,6 +34,7 @@ this task. **Do NOT spawn or dispatch any subagents.**
       "target_title": "… (for merge-into/supersede)", "reason": "…",
       "category": "… (for add — existing baseline section name, or a canonical top layer)",
       "subcategory": "… (for add — existing baseline section name, or a fitting sub-label)",
+      "steps": [{ "action": "…", "expected": "…" }],
       "new_matrix": ["Library-Report/authoring"] }
   ]
 }
@@ -52,7 +53,9 @@ this task. **Do NOT spawn or dispatch any subagents.**
   a fitting `subcategory`. Task 5.4's apply step (`applyRefine`/`buildAddBlock`) reuses a
   baseline section whose `category`+`subcategory` match exactly and appends a brand-new
   section otherwise — a missing or generic `category`/`subcategory` always lands the
-  scenario in an unhelpful catch-all ("Refine Additions").
+  scenario in an unhelpful catch-all ("Refine Additions"). Every `add` MUST include a
+  non-empty `steps` array. Each entry has a concrete `action` and its observable
+  `expected` result; an `add` with no steps is rejected.
 - `merge-into` — the new evidence enriches an existing scenario; name its `target_title`.
 - `supersede` — a differently-scoped scenario replaces an existing one.
 - `no-change` — evidence changes nothing for this scenario.

@@ -65,6 +65,25 @@ export function validateRequiredCapabilityConsumption({ decisionContext, account
   }
 }
 
+// Pure and deliberately soft: selecting sibling artifacts creates an evidence
+// opportunity, not a hard requirement that every resolver must use one. It is
+// only actionable when selected evidence was available yet source accounting
+// proves none of it was cited. The I/O caller owns the one bounded feedback
+// redispatch; this contract merely reports the observable condition.
+export function validateSiblingConsumption({ manifest, accounting, attempted = false }) {
+  const selectedArtifactCount = (manifest?.selected || [])
+    .flatMap((selection) => Array.isArray(selection?.artifact_ids) ? selection.artifact_ids : [])
+    .filter(Boolean)
+    .length
+  const siblingAccounting = (accounting || []).find((entry) => entry?.source === 'sibling_plans')
+  if (selectedArtifactCount === 0 || siblingAccounting?.outcome !== 'empty') return null
+  return {
+    code: 'SIBLING_EVIDENCE_NOT_CITED',
+    attempted: Boolean(attempted),
+    message: `The sibling manifest selected ${selectedArtifactCount} artifact(s), but source_accounting.sibling_plans is empty; cite a selected sibling token when it grounds a dimension or interaction.`,
+  }
+}
+
 // Pure (spec §8, plan Task 17): unknown/rejected/failed/stale-generation
 // sibling provenance tokens must FAIL Phase 2.5 validation, never be silently
 // accepted. `context.siblingProvenanceErrors` is the caller's

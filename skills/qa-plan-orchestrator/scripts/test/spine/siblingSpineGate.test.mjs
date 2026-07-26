@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -8,6 +9,7 @@ import {
   readCurrentSiblingManifestState,
   decideSiblingSpineGate,
   resolveSiblingSpine,
+  deterministicAttemptId,
   SIBLING_RANKER_VERSION,
 } from '../../lib/spine/siblingSpineGate.mjs'
 
@@ -319,5 +321,140 @@ describe('resolveSiblingSpine', () => {
       })).rejects.toThrow(/PHASE_2_5_SIBLING_ATTEMPT_INVALID/)
     })
     expect(existsSync(join(runDir, 'coverage_spine_resolution_attempts', 'gen-1', `${attemptId}.invalid.json`))).toBe(true)
+  })
+})
+
+describe('deterministicAttemptId', () => {
+  it('derives the same attempt id from the manifest digest and generation, with the rejected count suffix', () => {
+    expect(deterministicAttemptId({ manifestDigest: 'a1b2c3', generationId: 'gen-7', rejectedCount: 0 }))
+      .toBe('e35d5774d9b50ebc-r0')
+  })
+
+  it('changes the attempt id only when the generation inputs or rejected count change', () => {
+    const baseline = deterministicAttemptId({ manifestDigest: 'a1b2c3', generationId: 'gen-7', rejectedCount: 0 })
+    expect(deterministicAttemptId({ manifestDigest: 'a1b2c3', generationId: 'gen-7', rejectedCount: 0 })).toBe(baseline)
+    expect(deterministicAttemptId({ manifestDigest: 'a1b2c3', generationId: 'gen-7', rejectedCount: 1 })).not.toBe(baseline)
+    expect(deterministicAttemptId({ manifestDigest: 'a1b2c3', generationId: 'gen-8', rejectedCount: 0 })).not.toBe(baseline)
+  })
+})
+
+describe('resolveSiblingSpine default attempt identity', () => {
+  const routing = { feature_type: 'enhancement' }
+
+  async function resolveManifestAttemptPath(args) {
+    try {
+      await resolveSiblingSpine(args)
+    } catch (error) {
+      if (!error.manifestPath) throw error
+      const manifest = JSON.parse(readFileSync(error.manifestPath, 'utf8'))
+      return manifest.requests[0].openclaw.args.output_file
+    }
+    throw new Error('expected the orchestrator bridge to request an attempt')
+  }
+
+  it('reuses the same default attempt path for two resumes with the same manifest', async () => {
+    const repoRoot = makeTempDir()
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(runDir, { recursive: true })
+    await seedValidManifest({ repoRoot, runDir, featureId: 'BCIN-R7', generationId: 'gen-convergent' })
+    const manifestState = await readCurrentSiblingManifestState({ featureId: 'BCIN-R7', runDir, repoRoot })
+    const args = {
+      featureId: 'BCIN-R7', runDir, routing, capabilityMatrixPaths: [], capabilitySlug: 'reports',
+      spine: { spine_contract_version: 2, sibling_manifest_digest: 'sha256:stale-digest', dimensions: [] }, manifestState, env: {},
+    }
+
+    await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator' }, async () => {
+      const first = await resolveManifestAttemptPath(args)
+      const second = await resolveManifestAttemptPath(args)
+      expect(second).toBe(first)
+      expect(first).toMatch(/coverage_spine_resolution_attempts\/gen-convergent\/.+-r0\.json$/)
+    })
+  })
+
+  it('advances the default attempt path after an invalid attempt is rejected', async () => {
+    const repoRoot = makeTempDir()
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(runDir, { recursive: true })
+    await seedValidManifest({ repoRoot, runDir, featureId: 'BCIN-R8', generationId: 'gen-rejected' })
+    const manifestState = await readCurrentSiblingManifestState({ featureId: 'BCIN-R8', runDir, repoRoot })
+    const digest = createHash('sha256').update(`${manifestState.digest}:gen-rejected`).digest('hex').slice(0, 16)
+    const initialPath = join(runDir, 'coverage_spine_resolution_attempts', 'gen-rejected', `${digest}-r0.json`)
+    mkdirSync(join(runDir, 'coverage_spine_resolution_attempts', 'gen-rejected'), { recursive: true })
+    writeFileSync(initialPath, JSON.stringify({ feature_key: 'BCIN-R8', dimensions: [{ id: 'd', values: ['v'], source: 'sibling:unknown#page' }] }))
+    const args = {
+      featureId: 'BCIN-R8', runDir, routing, capabilityMatrixPaths: [], capabilitySlug: 'reports',
+      spine: { spine_contract_version: 2, sibling_manifest_digest: 'sha256:stale-digest', dimensions: [] }, manifestState, env: {},
+    }
+
+    await withEnvOverride({ SPAWN_BRIDGE: 'orchestrator' }, async () => {
+      await expect(resolveSiblingSpine(args)).rejects.toThrow(/PHASE_2_5_SIBLING_ATTEMPT_INVALID/)
+      const nextPath = await resolveManifestAttemptPath(args)
+      expect(existsSync(initialPath.replace(/\.json$/, '.invalid.json'))).toBe(true)
+      expect(nextPath).not.toBe(initialPath)
+      expect(nextPath).toMatch(/-r1\.json$/)
+    })
+  })
+})
+
+describe('resolveSiblingSpine subprocess resume', () => {
+  const runner = `
+    import { readFile } from 'node:fs/promises'
+    import { resolveSiblingSpine } from '${new URL('../../lib/spine/siblingSpineGate.mjs', import.meta.url).href}'
+    const input = JSON.parse(await readFile(process.argv[1], 'utf8'))
+    try {
+      const spine = await resolveSiblingSpine(input)
+      process.stdout.write('RESOLVED:' + JSON.stringify(spine) + '\\n')
+    } catch (error) {
+      if (error.manifestPath) {
+        process.stdout.write('SPAWN_MANIFEST: ' + error.manifestPath + '\\n')
+        process.exit(0)
+      }
+      throw error
+    }
+  `
+
+  function runResume(configPath) {
+    return spawnSync(process.execPath, ['--input-type=module', '--eval', runner, configPath], {
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+  }
+
+  it('resumes from a materialized deterministic attempt instead of dispatching a second time', async () => {
+    const repoRoot = makeTempDir()
+    const runDir = join(repoRoot, 'run')
+    const featureId = 'BCIN-R9'
+    mkdirSync(runDir, { recursive: true })
+    await seedValidManifest({ repoRoot, runDir, featureId, generationId: 'gen-subprocess' })
+    const manifestState = await readCurrentSiblingManifestState({ featureId, runDir, repoRoot })
+    const configPath = join(repoRoot, 'resume-input.json')
+    writeFileSync(configPath, JSON.stringify({
+      featureId, runDir, decision: { feature_type: 'enhancement' }, capabilityMatrixPaths: [], capabilitySlug: 'reports',
+      spine: { spine_contract_version: 2, sibling_manifest_digest: 'sha256:stale-digest', dimensions: [] }, manifestState, env: {},
+    }))
+
+    const first = runResume(configPath)
+    expect(first.status, first.stderr).toBe(0)
+    expect(first.stdout).toMatch(/^SPAWN_MANIFEST: /m)
+    const manifestPath = first.stdout.match(/^SPAWN_MANIFEST: (.+)$/m)[1]
+    const attemptPath = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.args.output_file
+    expect(attemptPath).toMatch(/coverage_spine_resolution_attempts\/gen-subprocess\/.+-r0\.json$/)
+
+    mkdirSync(join(runDir, 'coverage_spine_resolution_attempts', 'gen-subprocess'), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({
+      feature_key: featureId,
+      dimensions: [{ id: 'd1', values: ['a'], source: 'sibling:111#page (sibling plan)' }],
+      platform_matrix: [],
+    }))
+
+    const second = runResume(configPath)
+    expect(second.status, second.stderr).toBe(0)
+    expect(second.stdout).not.toMatch(/SPAWN_MANIFEST/)
+    const resolved = JSON.parse(second.stdout.match(/^RESOLVED:(.+)$/m)[1])
+    expect(resolved).toMatchObject({
+      dimensions: [{ id: 'd1', values: ['a'], source: 'sibling:111#page (sibling plan)' }],
+      sibling_manifest_digest: `sha256:${manifestState.digest}`,
+      sibling_ranker_version: SIBLING_RANKER_VERSION,
+    })
   })
 })

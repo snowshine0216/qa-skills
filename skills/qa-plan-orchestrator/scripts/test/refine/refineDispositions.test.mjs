@@ -54,7 +54,7 @@ describe('validateRefineDispositionsShape', () => {
         { scenario_title: 'A <P1>', disposition: 'no-change', reason: 'evidence does not touch it' },
         { scenario_title: 'B <P1>', disposition: 'merge-into', target_title: 'A <P1>', reason: 'late figma shows same flow' },
         { scenario_title: 'C <P1>', disposition: 'supersede', target_title: 'A <P1>', reason: 'differently scoped now' },
-        { scenario_title: 'D <P2>', disposition: 'add', reason: 'new evidence', category: 'Cat', subcategory: 'Sub' },
+        { scenario_title: 'D <P2>', disposition: 'add', reason: 'new evidence', category: 'Cat', subcategory: 'Sub', steps: [{ action: 'Do the new thing', expected: 'The new thing works' }] },
       ],
     }
     expect(validateRefineDispositionsShape(json)).toEqual({ ok: true, errors: [] })
@@ -84,6 +84,16 @@ describe('validateRefineDispositionsShape', () => {
     expect(r.errors).toEqual(expect.arrayContaining([
       expect.stringMatching(/category is required/),
       expect.stringMatching(/subcategory is required/),
+    ]))
+  })
+
+  it('rejects an add row with no executable action and expected-result steps', () => {
+    const r = validateRefineDispositionsShape({
+      dispositions: [{ scenario_title: 'A', disposition: 'add', reason: 'x', category: 'Cat', subcategory: 'Sub', steps: [] }],
+    })
+    expect(r.ok).toBe(false)
+    expect(r.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(/steps.*at least one/i),
     ]))
   })
 

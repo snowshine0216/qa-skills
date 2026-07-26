@@ -27,7 +27,7 @@ import { mergeOperatorOverrides } from './coverageSpine.mjs'
 import { applySpineValueSanitizer, sanitizePlatformMatrixTokens, expandPerAxisDimensions } from './spineValueTransforms.mjs'
 import { validateCapabilityProvenance } from '../capability/capabilityProvenance.mjs'
 import { extractSiblingProvenance, validateSiblingProvenance } from '../sibling/provenance.mjs'
-import { SPINE_CONTRACT_VERSION, validateRequiredCapabilityConsumption } from './spineCompletenessContract.mjs'
+import { SPINE_CONTRACT_VERSION, validateRequiredCapabilityConsumption, validateSiblingConsumption } from './spineCompletenessContract.mjs'
 import { deriveSourceAccounting } from './spineSourceAccounting.mjs'
 import { carryForwardOrchestratorOwnedFields } from './spineCoveragePreservation.mjs'
 import { stampPendingReviewIfPresent } from './spinePendingReviewStamp.mjs'
@@ -112,7 +112,7 @@ function attachAccounting({ spine, mode, sourceAccounting }) {
 
 // Step 9: validateRequiredCapabilityConsumption + validateSpineShape, then
 // assemble the { ok, spine, diagnostics } result.
-function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, capability, decisionContext, sourceAccounting }) {
+function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, siblingManifest, capability, decisionContext, sourceAccounting, siblingFeedbackAttempted }) {
   const validationContext = {
     featureType: decision?.feature_type ?? null,
     capabilityApplicability: decision?.capability_applicability ?? null,
@@ -122,6 +122,11 @@ function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sib
   }
   const validation = validateSpineShape(finalSpine, validationContext)
   const requiredConsumption = validateRequiredCapabilityConsumption({ decisionContext, accounting: sourceAccounting })
+  const siblingConsumption = validateSiblingConsumption({
+    manifest: siblingManifest.manifest,
+    accounting: sourceAccounting,
+    attempted: siblingFeedbackAttempted,
+  })
 
   const ok = validation.ok && capability.errors.length === 0 && !requiredConsumption
   return {
@@ -132,6 +137,7 @@ function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sib
       errors: validation.errors,
       capabilityErrors: capability.errors,
       requiredConsumption,
+      siblingConsumption,
       siblingErrors: sibling.errors,
       // Additive (beyond the plan's minimum diagnostics shape): callers that
       // need to replicate a v1-vs-v2-vs-sibling-hard-error degrade policy
@@ -151,7 +157,7 @@ const emptyResult = (errors) => ({
 
 export function finalizeSpineContract({
   candidateSpine, priorSpine, operatorOverrides, decisionContext,
-  capabilityArticle = {}, siblingManifest = {}, taxonomy = {}, mode,
+  capabilityArticle = {}, siblingManifest = {}, taxonomy = {}, mode, siblingFeedbackAttempted = false,
 }) {
   // Guard first: a null/non-object candidate can't be merged/sanitized (every
   // pipeline step below assumes an object) — mirror validateSpineShape's own
@@ -173,5 +179,5 @@ export function finalizeSpineContract({
   const withAccounting = attachAccounting({ spine: reconciled, mode, sourceAccounting })
   const finalSpine = stampPendingReviewIfPresent({ spine: withAccounting, decisionContext, consumed: capability.consumed })
 
-  return buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, capability, decisionContext, sourceAccounting })
+  return buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, siblingManifest, capability, decisionContext, sourceAccounting, siblingFeedbackAttempted })
 }

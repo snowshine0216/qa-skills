@@ -57,6 +57,19 @@ describe('validateVocabulary', () => {
     expect(r.ok).toBe(false)
     expect(r.failures.join(' ')).toMatch(/foo = bar/)
   })
+
+  it('accepts an Iterates value from an object-form spine menu without changing the source spine', () => {
+    const objectDimensions = [{ id: 'object-type', values: [{ value: 'Metric', source: 'resolver' }] }]
+    const scenario = [{ matrix: [], iterates: [{ dimension: 'object-type', values: ['Metric'] }] }]
+    expect(validateVocabulary(scenario, platformMatrix, objectDimensions)).toEqual({ ok: true, failures: [] })
+    expect(objectDimensions).toEqual([{ id: 'object-type', values: [{ value: 'Metric', source: 'resolver' }] }])
+  })
+
+  it('accepts string and object-form values together in an Iterates spine menu', () => {
+    const mixedDimensions = [{ id: 'object-type', values: ['Metric', { value: 'Attribute', source: 'resolver' }] }]
+    const scenario = [{ matrix: [], iterates: [{ dimension: 'object-type', values: ['Metric', 'Attribute'] }] }]
+    expect(validateVocabulary(scenario, platformMatrix, mixedDimensions)).toEqual({ ok: true, failures: [] })
+  })
 })
 
 describe('validateSpineCoverage', () => {
@@ -244,6 +257,26 @@ describe('validateSpineCoverage — per-value proof (item 003, ADR 0018)', () =>
     ]
     const mapping = { 'object-type:Metric': 'Sort Metric', 'object-type:Attribute': 'Sort Attribute', 'subtotal-x-hierarchy': 'any placeholder title' }
     expect(validateSpineCoverage(spine, scenarios, mapping).ok).toBe(true)
+  })
+
+  it('covers a string-form value from its mapped scenario', () => {
+    const stringSpine = { dimensions: [{ id: 'object-type', values: ['Metric'] }], interactions: [] }
+    const scenarios = [{ title: 'Sort Metric', steps: [], matrix: [], iterates: [{ dimension: 'object-type', values: ['Metric'] }] }]
+    expect(validateSpineCoverage(stringSpine, scenarios, { 'object-type:Metric': 'Sort Metric' })).toEqual({ ok: true, failures: [] })
+  })
+
+  it('covers an object-form value from its mapped scenario without mutating the spine', () => {
+    const objectSpine = { dimensions: [{ id: 'object-type', values: [{ value: 'Metric', source: 'resolver' }] }], interactions: [] }
+    const scenarios = [{ title: 'Sort Metric', steps: [], matrix: [], iterates: [{ dimension: 'object-type', values: ['Metric'] }] }]
+    expect(validateSpineCoverage(objectSpine, scenarios, { 'object-type:Metric': 'Sort Metric' })).toEqual({ ok: true, failures: [] })
+    expect(objectSpine).toEqual({ dimensions: [{ id: 'object-type', values: [{ value: 'Metric', source: 'resolver' }] }], interactions: [] })
+  })
+
+  it('covers mixed string and object-form values from their mapped scenarios', () => {
+    const mixedSpine = { dimensions: [{ id: 'object-type', values: ['Metric', { value: 'Attribute', source: 'resolver' }] }], interactions: [] }
+    const scenarios = [{ title: 'Sort values', steps: [], matrix: [], iterates: [{ dimension: 'object-type', values: ['Metric', 'Attribute'] }] }]
+    const mapping = { 'object-type:Metric': 'Sort values', 'object-type:Attribute': 'Sort values' }
+    expect(validateSpineCoverage(mixedSpine, scenarios, mapping)).toEqual({ ok: true, failures: [] })
   })
 
   // Review finding 2 (latent, item 003): per-value proof must be robust to duplicate

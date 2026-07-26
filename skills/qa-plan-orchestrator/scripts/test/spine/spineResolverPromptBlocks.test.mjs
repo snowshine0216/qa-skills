@@ -35,6 +35,22 @@ describe('spineResolverPromptBlocks (leaf module)', () => {
     const block = capabilityBlock({ capabilityMatrixPaths: ['p.md'], capabilitySlug: 'advanced-sort' })
     expect(block.join(' ')).toMatch(/capability:advanced-sort#<stanza-id>/)
   })
+
+  it('gives sibling evidence a complete dimension example and rejects uncited use', () => {
+    const text = siblingPlansBlock({
+      featureId: 'F1',
+      runDir: '/run',
+      repoRoot: '/repo',
+      siblingManifest: {
+        selected: [{ artifact_ids: ['123456789#page'] }],
+        artifacts: [{ artifact_id: '123456789#page', path: 'a.md', status: 'usable' }],
+      },
+    }).join('\n')
+    expect(text).toContain('"id"')
+    expect(text).toContain('"values"')
+    expect(text).toContain('"source": "sibling:123456789#page — <why>"')
+    expect(text).toMatch(/rejected/i)
+  })
 })
 
 // Task 3: the conditional mode-state bank + Workstation route modeling.

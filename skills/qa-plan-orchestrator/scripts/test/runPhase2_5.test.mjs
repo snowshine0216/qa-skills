@@ -940,6 +940,53 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     expect(sib.outcome).toBe('empty')
   })
 
+  it('(d2) selected-but-uncited sibling evidence gets one feedback redispatch, then warns and proceeds', async () => {
+    const featureId = 'BCIN-GATE-D2'
+    const runDir = makeRunDir(base, featureId)
+    const { digest } = await seedRealManifest(featureId, runDir)
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
+      ...BASELINE_SPINE,
+      feature_key: featureId,
+      spine_contract_version: 2,
+      sibling_manifest_digest: `sha256:${digest}`,
+    }))
+
+    const previousBridge = process.env.SPAWN_BRIDGE
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    let feedbackDispatch
+    try {
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+    } catch (err) {
+      feedbackDispatch = err
+    }
+    try {
+      expect(feedbackDispatch?.manifestPath).toBeTruthy()
+      const feedback = readFileSync(join(runDir, 'context', 'phase2_5_round_feedback.md'), 'utf8')
+      expect(feedback).toMatch(/SIBLING_EVIDENCE_NOT_CITED/)
+      expect(feedback).toContain('sibling:111#page')
+      const request = JSON.parse(readFileSync(feedbackDispatch.manifestPath, 'utf8')).requests[0].openclaw
+      expect(request.args.task).toContain('phase2_5_round_feedback.md')
+      expect(readTask(runDir)).toMatchObject({ phase2_5_sibling_feedback_round: 1, phase2_5_sibling_feedback_pending: true })
+
+      // The feedback resolver still omits sibling tokens. The existing attempt
+      // output is consumed on resume; no third dispatch is allowed.
+      writeFileSync(request.args.output_file, JSON.stringify({ ...BASELINE_SPINE, feature_key: featureId }))
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+      } finally {
+        warnSpy.mockRestore()
+      }
+
+      const sibling = readSpine(runDir).source_accounting.find((entry) => entry.source === 'sibling_plans')
+      expect(sibling.reason).toBe('resolver did not cite after 1 feedback round')
+      expect(readTask(runDir)).toMatchObject({ phase2_5_sibling_feedback_round: 1, phase2_5_sibling_feedback_pending: false })
+    } finally {
+      if (previousBridge === undefined) delete process.env.SPAWN_BRIDGE
+      else process.env.SPAWN_BRIDGE = previousBridge
+    }
+  })
+
   it('(e) malformed manifest -> fails before dispatch, existing spine untouched', async () => {
     const featureId = 'BCIN-GATE-E'
     const runDir = makeRunDir(base, featureId)

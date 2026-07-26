@@ -3,6 +3,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
+import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
@@ -90,6 +91,37 @@ async function normalizeManifestFile(outputPath) {
   }
 }
 
+function parseClassifierManifest(text) {
+  try {
+    return validateClassifierManifest(JSON.parse(text))
+  } catch {
+    return null
+  }
+}
+
+function validateClassifierManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object'
+    || !Array.isArray(manifest.standalone_files)
+    || !Array.isArray(manifest.strategy_objects)) return null
+  return normalizeObjectsManifest(manifest)
+}
+
+async function promoteStagedClassifierOutput({ stagedPath, outputPath, responseLog }) {
+  let stagedOutput
+  try {
+    stagedOutput = await readFile(stagedPath, 'utf8')
+  } catch (err) {
+    return { written: false, error: `qa-dep-classifier staging output could not be read: ${err.message}` }
+  }
+  const manifest = parseClassifierManifest(stagedOutput)
+  if (!manifest) {
+    return { written: false, error: 'qa-dep-classifier staging output is not a valid objects manifest' }
+  }
+  await writeJsonAtomic(outputPath, manifest)
+  await writeFileAtomic(responseLog, stagedOutput)
+  return { written: true }
+}
+
 // Resolve the env-id whose inventory Phase 7 searches. An explicit QA_ENV_ID wins; otherwise the
 // host label of the configured env URL. Returns null when no environment is given — the signal
 // that the classifier should skip the inventory search and emit fresh.
@@ -148,6 +180,10 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
     await unlink(outputPath)
   }
 
+  const runDir = dirname(outputPath)
+  const stagedPath = join(runDir, '.staging', 'objects-to-create', 'classifier-output.json')
+  if (existsSync(stagedPath) && isManifestStale(stagedPath, planPath)) await unlink(stagedPath)
+
   // Pass the plan text so the inventory search can rank reuse candidates by the declared fixtures.
   const planText = existsSync(planPath) ? await readFile(planPath, 'utf8') : ''
   const inventoryMatches = await resolveInventoryMatches({ featureId, planText })
@@ -155,27 +191,28 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   // time when present; its absence is non-fatal (and the prompt says so).
   const wikiKnowledgePath = join(dirname(outputPath), 'context', `wiki_knowledge_${featureId}.md`)
   const knowledgeContextPath = existsSync(wikiKnowledgePath) ? wikiKnowledgePath : null
-  const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches, knowledgeContextPath })
-  const responseLog = join(dirname(outputPath), 'objects_classifier_output.md')
+  const prompt = buildDepClassifierPrompt({ planPath, outputPath: stagedPath, featureId, inventoryMatches, knowledgeContextPath })
+  const responseLog = join(runDir, 'objects_classifier_output.md')
 
   // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal on the first pass
   // (writing a manifest the outer loop dispatches) and returns a completed result on the
   // resume pass. Under other bridges it runs the agent inline and returns its text output.
-  const result = await runSingleAgent('qa-dep-classifier', prompt, responseLog, {
+  const result = await runSingleAgent('qa-dep-classifier', prompt, stagedPath, {
     agentName: 'qa-dep-classifier',
     phaseId: 'phase7',
   })
 
-  // Orchestrator resume path: the dispatched agent wrote objects_to_create.json directly.
-  if (existsSync(outputPath)) return { written: true }
+  const promoted = await promoteStagedClassifierOutput({ stagedPath, outputPath, responseLog })
+  if (promoted.written) return promoted
 
   // Non-orchestrator inline path: the bridge returns the JSON as text — persist it.
-  const json = extractJsonObject(typeof result?.output === 'string' ? result.output : '')
-  if (json) {
-    await writeFile(outputPath, `${JSON.stringify(json, null, 2)}\n`, 'utf8')
+  const manifest = validateClassifierManifest(extractJsonObject(typeof result?.output === 'string' ? result.output : ''))
+  if (manifest) {
+    await writeJsonAtomic(outputPath, manifest)
+    await writeFileAtomic(responseLog, result.output)
     return { written: true }
   }
-  return { written: false, error: 'qa-dep-classifier produced no objects_to_create.json' }
+  return { written: false, error: promoted.error ?? 'qa-dep-classifier produced no valid staging output' }
 }
 
 function extractJsonObject(text) {

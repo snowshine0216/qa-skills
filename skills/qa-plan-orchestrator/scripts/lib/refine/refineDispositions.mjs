@@ -36,6 +36,15 @@ function validateDispositionRowShape(d, i) {
   if (d.disposition === 'add') {
     if (!String(d.category || '').trim()) errors.push(`${where}.category is required for disposition "add"`)
     if (!String(d.subcategory || '').trim()) errors.push(`${where}.subcategory is required for disposition "add"`)
+    if (!Array.isArray(d.steps) || d.steps.length === 0) {
+      errors.push(`${where}.steps must contain at least one { action, expected } entry for disposition "add"`)
+    } else {
+      d.steps.forEach((step, stepIndex) => {
+        if (!step || typeof step !== 'object' || !String(step.action || '').trim() || !String(step.expected || '').trim()) {
+          errors.push(`${where}.steps[${stepIndex}] must contain non-empty action and expected values`)
+        }
+      })
+    }
   }
   return errors
 }
