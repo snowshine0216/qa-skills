@@ -77,7 +77,10 @@ import {
   runnableV3Scenarios,
   stateCompatibleV3Scenarios,
   v3Completion,
+  appliedGateWaivers,
 } from '../coverage-contract/v3ExecutionRuntime.mjs'
+import { readGateWaiver } from '../coverage-contract/gateWaiver.mjs'
+import { bindStrategyTestRun, assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
 import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
@@ -165,6 +168,13 @@ function parseArgs(argv) {
     else if (rest[i] === '--attempt') { opts.attempt = rest[++i] }
     else if (rest[i] === '--generation') { opts.generation = rest[++i] }
     else if (rest[i] === '--parallel') { opts.parallel = rest[++i] === 'true' }
+    // waive-gate flags (Phase 2a) — a waiver must name the gate, say why, and name a human.
+    else if (rest[i] === '--gate') { opts.gate = rest[++i] }
+    else if (rest[i] === '--reason') { opts.reason = rest[++i] }
+    else if (rest[i] === '--approved-by') { opts.approvedBy = rest[++i] }
+    // reingest-unit flag (Phase 1b) — the explicit escape hatch that replaces hand-editing
+    // coverage_v3_unit_journal.json.
+    else if (rest[i] === '--unit-id') { opts.unitId = rest[++i] }
   }
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
@@ -528,7 +538,11 @@ async function runInit(state, opts) {
     throw new Error(`strategy-test-run begin payload missing ok/run_dir: ${result.stdout}`)
   }
 
-  const runWithPath = { ...updatedRun, strategy_test_run_dir: payload.run_dir }
+  // Phase 1c: store the ABSOLUTE run dir plus the checkout it was created in. Storing it
+  // repo-root-relative is what stranded BCIN-8194 — resolveRepoRoot() returns the WORKTREE
+  // root inside a worktree, so when that worktree was deleted every later stage resolved
+  // the same relative path against the main repo, where it had never existed.
+  const runWithPath = bindStrategyTestRun(updatedRun, { runDir: payload.run_dir, repoRoot })
 
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
@@ -618,8 +632,7 @@ async function runDependencyClassification(state, opts) {
   // Read the envs structure written in Stage 1 so the classifier knows which roles are configured
   const envInfoForDep = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
 
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runDependencyClassification: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'dependency_classification' })
 
   // Task 8: create the staging directory ahead of dispatch so the prompt's "the directory
   // already exists; do not create it" instruction (depClassifierBuilder.mjs) holds true —
@@ -1145,8 +1158,7 @@ async function runTestPlan(state, opts) {
     feedback = await readFile(join(opts.runDir, 'review_feedback.md'), 'utf8')
   } catch { /* no feedback — first write */ }
 
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runTestPlan: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'test_plan' })
 
   // Build prompt: rewrite prompt if feedback exists, otherwise fresh prompt.
   // v1 only (coverageManifest is always null here — the v2 branch above already
@@ -1667,8 +1679,7 @@ export async function runReview(state, opts) {
   // Read the objects manifest for review context
   const objectsToCreate = await readObjectsManifest(opts.runDir)
 
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runReview: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'review' })
 
   const rubrics = buildRubrics()
   const prompt = buildReviewPrompt({
@@ -1762,8 +1773,7 @@ export async function runObjectCreation(state, opts) {
   {
     const { isSubObjectV1, parseMatrix, pageBuildUnits } = await import('../test-plan/subObjectV1.mjs')
     if (isSubObjectV1(objectsToCreate)) {
-      const strategyTestRunDir = run.strategy_test_run_dir
-      if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+      const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'object_creation' })
       const model = parseMatrix(objectsToCreate)
       const headless = task.flags?.headless ?? true
       const units = pageBuildUnits(model)
@@ -1915,8 +1925,7 @@ export async function runObjectCreation(state, opts) {
   // 2. AskUserQuestion for env_info on each strategy object
   // 3. Spawning qa-standalone-file-creator subagents for files
   // 4. Driving browser directly for strategy objects
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runObjectCreation: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'object_creation' })
   const standaloneRequests = standaloneFiles.map(
     (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir })
   )
@@ -2457,7 +2466,7 @@ async function runV3Execution(state, opts, frozenManifest) {
     runtime,
   )
   if (runnable.length > 0) {
-    if (!run.strategy_test_run_dir) throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+    await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
     const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
     return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
   }
@@ -2468,7 +2477,12 @@ async function runV3Execution(state, opts, frozenManifest) {
     )
   }
 
-  const completion = v3Completion(runtime)
+  // Phase 2a: an explicitly recorded, attributed waiver (coverage_v3_gate_waiver.json,
+  // written only by the `waive-gate` verb) may excuse a gate the run cannot satisfy —
+  // BCIN-8194's 4 P1 fixture blocks were irreducible because no Android client exists on
+  // the host. Absent file => no waiver => byte-identical to the pre-waiver behavior.
+  const gateWaiver = await readGateWaiver(opts.runDir)
+  const completion = v3Completion(runtime, gateWaiver)
   if (completion.aggregate.counts.manual_required > 0) {
     throw new Error('coverage-contract v3 has unresolved manual_required units; record the manual gate result before completion')
   }
@@ -2478,9 +2492,15 @@ async function runV3Execution(state, opts, frozenManifest) {
   if (!completion.gates.ok) {
     throw new Error(`coverage-contract v3 run-accounting gates failed: ${completion.gates.failures.join('; ')}`)
   }
+  const appliedWaivers = appliedGateWaivers(gateWaiver, completion.gates)
+  for (const waiver of appliedWaivers) {
+    console.log(`[execution] GATE WAIVED: ${waiver.gate} — ${waiver.reason} (approved by ${waiver.approved_by})`)
+  }
   const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
   await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
-  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), completion.metrics)
+  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), {
+    ...completion.metrics, gate_waivers: appliedWaivers,
+  })
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }
@@ -3066,21 +3086,32 @@ async function runKnowledgeSave(state, opts) {
   const stage = task.stages.knowledge_save
   if (stage?.status === 'completed' || stage?.status === 'skipped') return state
 
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) {
-    const reason = 'run.strategy_test_run_dir is missing — Stage 1 must complete first'
-    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: reason })
-    return { ...state, task: skippedTask, run: skippedRun }
-  }
-
   const repoRoot = resolveRepoRoot()
   const stCli = join(repoRoot, 'bin', 'strategy-test-run')
-  const costReportPath = join(strategyTestRunDir, 'cost_report.json')
 
-  // Idempotent: if finalize already ran, mark completed without re-running.
-  if (existsSync(costReportPath)) {
+  // Idempotent: if finalize already ran, mark completed without re-running. This MUST come
+  // before the Phase 1c usability check below: a finalized run is deliberately no longer
+  // `active`, so asserting usability first would turn every legitimate resume into a skip.
+  // resolveStrategyTestRunDir is the non-throwing read (absolute wins; legacy relative
+  // resolves against this checkout).
+  const boundRunDir = resolveStrategyTestRunDir(run, repoRoot)
+  if (boundRunDir !== null && existsSync(join(boundRunDir, 'cost_report.json'))) {
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
+  }
+
+  // Phase 1c (BCIN-8194): this skip is how the run silently lost every finding. A binding
+  // that is missing, stranded in a deleted worktree, or no longer active must be LOUD —
+  // recorded in task.json with its real reason AND printed — never a 40ms no-op nobody sees.
+  let strategyTestRunDir
+  try {
+    strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot, stage: 'knowledge_save' })
+  } catch (err) {
+    console.error(`[knowledge_save] SKIPPED — this run captured no durable knowledge:\n${err.message}`)
+    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(task, run, 'knowledge_save', {
+      runDir: opts.runDir, status: 'skipped', skipped_reason: err.message.split('\n')[0].slice(0, 300),
+    })
+    return { ...state, task: skippedTask, run: skippedRun }
   }
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
@@ -3241,6 +3272,14 @@ async function runFinalReport(state, opts) {
     findingsSection,
     coverageStatus,
     checkResults,
+    // Phase 2a: gates the execution stage recorded as waived. Read back from the metrics
+    // artifact (the authoritative record of what was ACTUALLY waived) rather than the raw
+    // waiver file, so a waiver for a gate that never violated is not reported as one.
+    gateWaivers: (await readJson(join(opts.runDir, 'coverage_v3_metrics.json'), null))?.gate_waivers ?? [],
+    // Phase 1c: a skipped knowledge_save means nothing durable was captured. Surface it.
+    knowledgeSaveSkipped: task.stages.knowledge_save?.status === 'skipped'
+      ? (task.stages.knowledge_save.skipped_reason ?? 'knowledge_save was skipped')
+      : null,
   })
   const manifest = buildFinalReportManifest(opts.runDir, prompt)
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
@@ -3397,6 +3436,15 @@ async function main() {
     // THIRD (final) step in the prep-batch -> dispatch-batch -> commit-batch lifecycle.
     const { runCommitBatchCli } = await import('../batch/commitBatch.mjs')
     await runCommitBatchCli(opts)
+    return
+  }
+  if (opts.stage === 'waive-gate' || opts.stage === 'reingest-unit') {
+    // Operator verbs for coverage-contract v3 (BCIN-8194 Phases 2a/1b) — they touch exactly
+    // one artifact each (coverage_v3_gate_waiver.json / coverage_v3_unit_journal.json) and
+    // never spend an attempt or reopen a stage, so like reconcile/prep-batch above they
+    // bypass the task.json/run.json stage-handler flow entirely.
+    const { runWaiveGateCli, runReingestUnitCli } = await import('../coverage-contract/v3AdminCli.mjs')
+    await (opts.stage === 'waive-gate' ? runWaiveGateCli(opts) : runReingestUnitCli(opts))
     return
   }
 

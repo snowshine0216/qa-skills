@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../../lib/run-context/workflowState.mjs'
+import { seedStrategyTestRun } from '../helpers/strategyTestRun.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -79,7 +80,7 @@ function seedEnforceRunDir(runId) {
     stages: { ...baseTask.stages, init: { status: 'completed', started_at: null, completed_at: null } },
   }
   writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy-enforce-gate' }))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId }) }))
   return runDir
 }
 

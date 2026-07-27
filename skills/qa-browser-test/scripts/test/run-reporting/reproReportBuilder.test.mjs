@@ -386,7 +386,8 @@ describe('buildReproManifest', () => {
 })
 
 import { makeRunDirFixture } from '../helpers/reproFixture.mjs'
-import { listAttemptsDirsForTest } from '../../lib/run-reporting/reproReportBuilder.mjs'
+import { makeV3RunDirFixture } from '../helpers/reproFixtureV3.mjs'
+import { listAttemptsDirsForTest, buildV3ParsedScenarios } from '../../lib/run-reporting/reproReportBuilder.mjs'
 
 describe('listAttemptsDirsForTest (ENOTDIR guard)', () => {
   let dir
@@ -572,3 +573,170 @@ describe('runReproReport (edge I/O)', () => {
     expect(blockedStep).toBeDefined()
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 2b — coverage-contract v3: Stage 8.6 (runReproReport) must work on a v3
+// "enforce" run, which never creates test_progress.md. buildJoinRecord/buildSidecar
+// stay unchanged; only parsedById's SOURCE changes for a v3 run — from parsed
+// test_progress.md to the frozen coverage_execution_manifest.json's execution view
+// (buildV3ExecutionView) + campaigns (for the real scenario_titles).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const V3_MANIFEST_MINIMAL = {
+  coverage_contract_version: 3,
+  execution_contract_schema_version: 1,
+  feature_id: 'BCIN-TEST',
+  plan_sha256: 'deadbeef',
+  campaigns: [
+    {
+      id: 'campaign_aaa11111', display_id: 'CMP-1', priority: 'P1', fixture: 'FIX_A',
+      scenario_titles: ['Snapshot Type column shows correctly'],
+      master: { surface: 'Library-Report', mode: 'consumption' },
+      checks: [{ id: 'check_a1', action: 'Do the A thing', oracle: 'A thing works' }],
+    },
+    {
+      id: 'campaign_bbb22222', display_id: 'CMP-2', priority: 'P2', fixture: 'FIX_B',
+      scenario_titles: [],
+      master: { surface: 'Library-Report', mode: 'authoring' },
+      checks: [{ id: 'check_b1', action: 'Do the B thing', oracle: 'B thing works' }],
+    },
+  ],
+  execution_units: [
+    {
+      unit_id: 'campaign_aaa11111:master', campaign_id: 'campaign_aaa11111', display_id: 'CMP-1:master',
+      role: 'master', canary_kind: null, unlock_when: null, surface: 'Library-Report', mode: 'consumption',
+      priority: 'P1', route: 'browser', fixture: 'FIX_A', check_ids: ['check_a1'], depends_on_campaigns: [],
+      initial_status: 'pending',
+    },
+    {
+      unit_id: 'campaign_bbb22222:master', campaign_id: 'campaign_bbb22222', display_id: 'CMP-2:master',
+      role: 'master', canary_kind: null, unlock_when: null, surface: 'Library-Report', mode: 'authoring',
+      priority: 'P2', route: 'browser', fixture: 'FIX_B', check_ids: ['check_b1'], depends_on_campaigns: [],
+      initial_status: 'pending',
+    },
+  ],
+  checks: [
+    { check_id: 'check_a1', campaign_id: 'campaign_aaa11111', action: 'Do the A thing', oracle: 'A thing works' },
+    { check_id: 'check_b1', campaign_id: 'campaign_bbb22222', action: 'Do the B thing', oracle: 'B thing works' },
+  ],
+}
+
+describe('buildV3ParsedScenarios (pure — coverage-contract v3 parsedScenario source)', () => {
+  it('derives title from campaign.scenario_titles, priority from the unit, and steps[].action from campaign checks via unit.check_ids', () => {
+    const parsedById = buildV3ParsedScenarios(V3_MANIFEST_MINIMAL)
+    const a = parsedById.get('campaign_aaa11111:master')
+    expect(a.title).toBe('Snapshot Type column shows correctly')
+    expect(a.priority).toBe('P1')
+    expect(a.steps).toEqual([{ action: 'Do the A thing' }])
+  })
+
+  it('falls back to unit.display_id for title when campaign.scenario_titles is empty (never fabricates a title)', () => {
+    const parsedById = buildV3ParsedScenarios(V3_MANIFEST_MINIMAL)
+    const b = parsedById.get('campaign_bbb22222:master')
+    expect(b.title).toBe('CMP-2:master')
+  })
+
+  it('leaves expected and uses ABSENT (no v3 equivalent) rather than fabricating them', () => {
+    const parsedById = buildV3ParsedScenarios(V3_MANIFEST_MINIMAL)
+    const a = parsedById.get('campaign_aaa11111:master')
+    expect(a.expected).toBeUndefined()
+    expect(a.uses).toBeUndefined()
+  })
+
+  it('joins multiple scenario_titles with " | " rather than picking one arbitrarily', () => {
+    const manifest = {
+      ...V3_MANIFEST_MINIMAL,
+      campaigns: [{ ...V3_MANIFEST_MINIMAL.campaigns[0], scenario_titles: ['Title one', 'Title two'] }],
+    }
+    const parsedById = buildV3ParsedScenarios(manifest)
+    expect(parsedById.get('campaign_aaa11111:master').title).toBe('Title one | Title two')
+  })
+})
+
+describe('runReproReport — coverage-contract v3 (no test_progress.md by design)', () => {
+  let dir
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'repro-v3-')) })
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+  const V3_CAMPAIGNS = [
+    { id: 'campaign_aaa11111', displayId: 'CMP-1', priority: 'P1', fixture: 'FIX_A', title: 'Snapshot Type column shows correctly', surface: 'Library-Report', mode: 'consumption', checkId: 'check_a1', action: 'Do the A thing', oracle: 'A thing works', status: 'fail', reason: 'product_assertion' },
+    { id: 'campaign_bbb22222', displayId: 'CMP-2', priority: 'P2', fixture: 'FIX_B', title: 'Email Notification toggle hides fields', surface: 'Library-Report', mode: 'authoring', checkId: 'check_b1', action: 'Do the B thing', oracle: 'B thing works', status: 'blocked', reason: 'fixture' },
+    { id: 'campaign_ccc33333', displayId: 'CMP-3', priority: 'P1', fixture: 'FIX_C', title: 'Passing snapshot canary', surface: 'Library-Report', mode: 'consumption', checkId: 'check_c1', action: 'Do the C thing', oracle: 'C thing works', status: 'pass' },
+  ]
+
+  // Case 1 — v3 fixture run resolves, writes the sidecar with one entry per
+  // failed/blocked unit, and writes the spawn manifest, with NO test_progress.md
+  // ever created (v3 "enforce" runs never create one by design).
+  it('resolves and writes reverification_data.json + spawn_manifest_repro_report.json for a v3 run with no test_progress.md', async () => {
+    const runDir = makeV3RunDirFixture(dir, { runId: 'BCIN-9001', campaigns: V3_CAMPAIGNS })
+    expect(existsSync(join(runDir, 'test_progress.md'))).toBe(false)
+
+    const { manifestPath, reportPath } = await runReproReport({ runId: 'BCIN-9001', runDir })
+    expect(manifestPath).toBe(join(runDir, 'spawn_manifest_repro_report.json'))
+    expect(existsSync(manifestPath)).toBe(true)
+    expect(reportPath).toBe(join(runDir, 'reverification_report.md'))
+    expect(existsSync(join(runDir, 'reverification_data.json'))).toBe(true)
+
+    const sidecar = JSON.parse(await readFile(join(runDir, 'reverification_data.json'), 'utf8'))
+    expect(sidecar.scenarios.map(s => s.scenario_id).sort()).toEqual(['campaign_aaa11111:master', 'campaign_bbb22222:master'])
+    expect(sidecar.counts).toEqual({ failed: 1, blocked: 1 })
+
+    const failEntry = sidecar.scenarios.find(s => s.scenario_id === 'campaign_aaa11111:master')
+    expect(failEntry.status).toBe('fail')
+    expect(failEntry.title).toBe('Snapshot Type column shows correctly')
+    expect(failEntry.priority).toBe('P1')
+    expect(failEntry.codes).toEqual(['OPERATION_ABSENT'])
+    expect(failEntry.uses).toEqual([])
+    expect(failEntry.expected).toBe('')
+  })
+
+  // Case 3 — a v3 run with ZERO failed/blocked scenarios still takes the existing
+  // early-return path (never even looks at coverage_execution_manifest.json for this).
+  it('short-circuits with the "No failed or blocked scenarios" report for a v3 run with zero fail/blocked units', async () => {
+    const allPassCampaigns = V3_CAMPAIGNS.map(c => ({ ...c, status: 'pass', reason: undefined }))
+    const runDir = makeV3RunDirFixture(dir, { runId: 'BCIN-9002', campaigns: allPassCampaigns })
+    const { manifestPath, reportPath } = await runReproReport({ runId: 'BCIN-9002', runDir })
+    expect(manifestPath).toBeNull()
+    expect(existsSync(join(runDir, 'spawn_manifest_repro_report.json'))).toBe(false)
+    const report = await readFile(reportPath, 'utf8')
+    expect(report).toContain('No failed or blocked scenarios in this run.')
+  })
+
+  // Case 4 — a v3 run whose journal has a terminal blocked unit with reason
+  // 'fixture' appears in the sidecar with status 'blocked'.
+  it('a terminal blocked unit (journal reason "fixture") appears in the sidecar with status blocked and a 🚫 step marker', async () => {
+    const runDir = makeV3RunDirFixture(dir, { runId: 'BCIN-9003', campaigns: V3_CAMPAIGNS })
+    const journal = JSON.parse(await readFile(join(runDir, 'coverage_v3_unit_journal.json'), 'utf8'))
+    const blockedEvent = journal.events.find(e => e.unit_id === 'campaign_bbb22222:master')
+    expect(blockedEvent.status).toBe('blocked')
+    expect(blockedEvent.reason).toBe('fixture')
+
+    const { manifestPath } = await runReproReport({ runId: 'BCIN-9003', runDir })
+    expect(manifestPath).not.toBeNull()
+    const sidecar = JSON.parse(await readFile(join(runDir, 'reverification_data.json'), 'utf8'))
+    const blocked = sidecar.scenarios.find(s => s.scenario_id === 'campaign_bbb22222:master')
+    expect(blocked).toBeDefined()
+    expect(blocked.status).toBe('blocked')
+    expect(sidecar.counts.blocked).toBe(1)
+    const blockedStep = blocked.steps.find(s => s.marker === '🚫')
+    expect(blockedStep).toBeDefined()
+  })
+
+  // v1/v2 regression pin, v3-detection variant: a run that DOES carry a
+  // coverage_execution_manifest.json but with coverage_contract_version: 2 (not 3)
+  // must NOT be misdetected as v3 — it still requires test_progress.md and still
+  // throws the same message when that file is missing.
+  it('a v2-manifest run (coverage_contract_version: 2) is never misdetected as v3 — still throws mentioning test_progress.md', async () => {
+    const runDir = makeRunDirFixture(dir, { runId: 'BCIN-9004', scenarios: [{ id: 'scenario-11', status: 'fail' }] })
+    unlinkSync(join(runDir, 'test_progress.md'))
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ coverage_contract_version: 2, execution_units: [] }), 'utf8')
+    await expect(runReproReport({ runId: 'BCIN-9004', runDir })).rejects.toThrow(/test_progress\.md/)
+  })
+})
+
+// v1/v2 regression pin (case 2 of the phase 2b spec) — ALREADY COVERED by the
+// pre-existing test above, 'throws a clear error when test_progress.md is missing
+// and there are fail/blocked scenarios' (describe('runReproReport (edge I/O)')):
+// it builds a v1/v2-style run (makeRunDirFixture — no coverage_execution_manifest.json
+// at all), deletes test_progress.md, and asserts the throw still mentions
+// test_progress.md. Reused as-is rather than duplicated.
