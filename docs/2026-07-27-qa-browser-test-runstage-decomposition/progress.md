@@ -205,7 +205,12 @@ All six are under the 200-line module cap; none needed splitting.
   new physical homes) grows each already-oversized, `deferred`-assigned
   module by 2 lines. Without this correction `npm run ratchet:qbt` reports
   `GROWN module` for both and `--update` refuses to run (it refuses on any
-  live regression, not just stale-entry pruning).
+  live regression, not just stale-entry pruning). This deviates from the
+  ratchet's normal "shrinks and never grows" contract; the repository owner
+  ruled explicitly to keep it as a one-off. Full writeup, including why it
+  cannot recur in Slices 2-8, is recorded as
+  `docs/2026-07-27-qa-browser-test-runstage-decomposition/discovered-defects.md`
+  D2.
 - `test-support/qbt-ratchet/assignments.json`: added
   `coverage-contract/eligibilityInputs.mjs: "deferred"` — its
   `buildEligibilityInputs` function-level violation is inherited from
@@ -257,3 +262,26 @@ All six are under the 200-line module cap; none needed splitting.
   permitted `export` keyword additions, filtered out of the added side by
   the brief's own grep (`export ` lines are excluded). No statement
   changed.
+
+### Standing rule: byte-identity outranks the birth-size rule for relocated functions
+
+`eligibilityInputs.mjs` is born containing `buildEligibilityInputs` at 78
+lines — over the "never create a new module that contains a function over
+50 lines" constraint. That constraint and the byte-identity rule ("a moved
+function body must be byte-identical modulo import lines") are mutually
+exclusive here: `buildEligibilityInputs` was already 78 lines inside
+`runStage.mjs` before this slice touched it, and no line inside it may be
+split, reflowed, or otherwise edited to bring it under 50 without violating
+byte-identity. The brief resolved this in favor of byte-identity, and
+review confirmed it as the correct call — not a silent pass, because the
+sanctioned mechanism (Step 9's baseline **rename**: `path` changes from
+the old to the new physical home, `lines: 78` preserved unchanged) keeps
+the violation fully visible and counted; the total number of tracked
+oversized-function violations across the repo is unchanged by the move,
+only the recorded location moves with the code. This is the standing rule
+for Slices 2-8: when an oversized function is *relocated* rather than
+newly authored, byte-identity wins over the ≤50-line birth rule, and a
+baseline rename (path changes, line count preserved) — never a quiet
+baseline drop, and never an in-flight split of the function to satisfy the
+birth rule — is the correct and only sanctioned mechanism for carrying its
+violation forward. Do not re-litigate this in a later slice.
