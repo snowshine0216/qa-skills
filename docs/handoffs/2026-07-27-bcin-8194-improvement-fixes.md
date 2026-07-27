@@ -16,7 +16,8 @@ open question or explicitly ordered last.
   merged. Commits: `cab60d91` frozen-fixture drift guards (Task A) · `7c9746d8` Phase 4a/4b/4c.
 - **Phase 3a — implemented and shipped this session.** Worktree
   `.claude/worktrees/qa-bcin8194-stage5-reconcile`, branch
-  `worktree-qa-bcin8194-stage5-reconcile` off `main` at `e1ffecaa`. PR: **[fill in after opening]**.
+  `worktree-qa-bcin8194-stage5-reconcile` off `main` at `e1ffecaa`. PR:
+  [#428](https://github.com/xuyin_mstr/qa-skills/pull/428). Not merged — awaiting review.
   All 11 commits, in order: `4d3c071d` checkpoint (handoff+plan) · `bcec47c2`/`b6d77484` Step 1
   (provenance stamp) · `de081c87` Step 2 (`v3ObjectReconcile.mjs`) · `649c6a7b`/`f4b0399c` Step 3
   (Stage 5 wiring) · `6ee9010c` Step 4 (status vocabulary) · `913da857` Step 5 (recovery verb) ·
