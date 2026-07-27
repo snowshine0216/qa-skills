@@ -2,24 +2,11 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { findOpenAttempt } from '../../../../../lib/cost-tracker/lifecycle.mjs'
 import { isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
+// One table, both directions. S6's completeness gate needs gate -> phase, this
+// module needs phase -> gate, and a second hand-written copy of either would
+// drift into a silently unjoinable expectation.
+import { PHASE_TO_GATE } from './phasePipeline.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
-
-const PHASE_TO_GATE = {
-  phase0: 'phase_0_runtime_setup',
-  phase0_5: 'phase_0_5_ux_preflight',
-  phase1: 'phase_1_evidence_gathering',
-  phase2: 'phase_2_artifact_index',
-  phase2_5: 'phase_2_5_coverage_spine',
-  phase3: 'phase_3_coverage_mapping',
-  phase4a: 'phase_4a_subcategory_draft',
-  phase4c: 'phase_4c_compress',
-  phase4b: 'phase_4b_top_category_draft',
-  phase4_5: 'phase_4_5_xf_audit',
-  phase5a: 'phase_5a_review_refactor',
-  phase5b: 'phase_5b_checkpoint_refactor',
-  phase6: 'phase_6_quality_refactor',
-  phase7: 'phase_7_finalization',
-}
 
 // Item 003 fix round 3 (finding 1): phase4c is round-tracked — omitting it pinned the
 // cost-tracker attempt number for phase4c at 1 across every round.

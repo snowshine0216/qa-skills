@@ -1,0 +1,152 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs, runReportCli } from '../../lib/trace/runReportCli.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = resolve(HERE, '..', '..', '..')
+const CLI = 'scripts/lib/trace/runReportCli.mjs'
+
+const T0 = '2026-07-24T08:46:16.000Z'
+const T1 = '2026-07-24T08:46:20.000Z'
+const GENERATED_AT = '2026-07-24T14:00:00.000Z'
+
+const stageLine = (stage, lifecycle) => JSON.stringify({
+  schema_version: 1, kind: 'stage', ts: T0, run_id: null, stage, attempt: 1, lifecycle, reason: null, error: null,
+})
+const costLine = (stage, kind, lifecycle, timestamp) => JSON.stringify({ kind, stage, attempt: 1, timestamp, lifecycle })
+
+let root
+
+function seedRun(feature, runId, { finalizedAt = '2026-07-24T13:23:42.000Z', traced = true } = {}) {
+  const runDir = join(root, 'output', 'qa-plan-orchestrator', feature, 'runs', runId)
+  mkdirSync(runDir, { recursive: true })
+  writeFileSync(join(runDir, 'cost_events.jsonl'),
+    `${costLine('phase0', 'start', 'open', T0)}\n${costLine('phase0', 'end', 'close', T1)}\n`, 'utf8')
+  if (traced) {
+    writeFileSync(join(runDir, 'trace.jsonl'), `${stageLine('phase0', 'open')}\n${stageLine('phase0', 'close')}\n`, 'utf8')
+  }
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_key: runId, started_at: T0, finalized_at: finalizedAt }), 'utf8')
+  return runDir
+}
+
+const collect = () => {
+  const lines = []
+  return { io: { log: (line) => lines.push(String(line)), error: (line) => lines.push(String(line)) }, lines }
+}
+
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'qpo-run-report-')) })
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+describe('parseArgs', () => {
+  it('accepts a run dir, a feature, and a pinned generation time', () => {
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', GENERATED_AT]))
+      .toMatchObject({ runDir: '/a', generatedAt: GENERATED_AT })
+    expect(parseArgs(['--feature', 'BCIN-8194'])).toMatchObject({ feature: 'BCIN-8194' })
+  })
+
+  it('requires exactly one of --run-dir and --feature', () => {
+    expect(parseArgs([]).error).toBeTruthy()
+    expect(parseArgs(['--run-dir', '/a', '--feature', 'BCIN-1']).error).toBeTruthy()
+  })
+
+  it('rejects an unknown option instead of ignoring it', () => {
+    expect(parseArgs(['--nope']).error).toMatch(/Unknown option/)
+  })
+})
+
+describe('runReportCli — single run', () => {
+  it('writes the report and prints the status and gate verdict', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-aaaaaaaa')
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)).toBe(0)
+    expect(lines.join('\n')).toMatch(/finalized\s+pass/)
+    expect(JSON.parse(readFileSync(join(runDir, 'run_report.json'), 'utf8')).run.feature).toBe('BCIN-8194')
+  })
+
+  it('exits 1 when the gate fails, so a caller can act on it', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-bbbbbbbb', { traced: false })
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)).toBe(1)
+    expect(lines.join('\n')).toMatch(/untraced_stage/)
+  })
+
+  it('exits 2 on a usage error', () => {
+    const { io } = collect()
+
+    expect(runReportCli([], io)).toBe(2)
+  })
+
+  it('exits 3 when the run directory does not exist', () => {
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--run-dir', join(root, 'nope')], io)).toBe(3)
+    expect(lines.join('\n')).toMatch(/NO_RUN_DIR/)
+  })
+})
+
+describe('runReportCli — feature mode enumerates by DIRECTORY', () => {
+  // Plan decision 13: `latest` is written only on finalize, so enumerating
+  // through it would make every mid-flight and every abandoned run invisible —
+  // and three such runs are on disk right now.
+  it('reports every run of the feature, including one with no latest pointer', () => {
+    seedRun('BCIN-8194', '20260717T011413Z-aaaaaaaa')
+    seedRun('BCIN-8194', '20260724T084616Z-bbbbbbbb', { finalizedAt: null })
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--feature', 'BCIN-8194', '--generated-at', GENERATED_AT, '--main-root', root], io)).toBe(0)
+    const output = lines.join('\n')
+    expect(output).toMatch(/20260717T011413Z-aaaaaaaa/)
+    expect(output).toMatch(/20260724T084616Z-bbbbbbbb/)
+  })
+
+  it('renders an unfinalized, months-stale run as abandoned and evaluates it', () => {
+    seedRun('BCIN-8194', '20260724T084616Z-cccccccc', { finalizedAt: null, traced: false })
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--feature', 'BCIN-8194', '--generated-at', '2026-12-01T00:00:00.000Z', '--main-root', root], io)).toBe(1)
+    expect(lines.join('\n')).toMatch(/abandoned/)
+  })
+
+  it('renders an unfinalized, fresh run as in_progress and does NOT fail the gate on it', () => {
+    seedRun('BCIN-8194', '20260724T084616Z-dddddddd', { finalizedAt: null, traced: false })
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--feature', 'BCIN-8194', '--generated-at', T1, '--main-root', root], io)).toBe(0)
+    expect(lines.join('\n')).toMatch(/in_progress\s+not_yet_evaluated/)
+  })
+
+  it('exits 3 when the feature has no runs at all', () => {
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--feature', 'BCIN-00000', '--main-root', root], io)).toBe(3)
+    expect(lines.join('\n')).toMatch(/NO_RUNS_FOUND/)
+  })
+})
+
+// Per CLAUDE.md: the main guard and the real process exit path get their own
+// subprocess test rather than being mocked away.
+describe('subprocess entry point', () => {
+  it('runs as a real process, exits 0, and leaves run_report.json on disk', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-eeeeeeee')
+    const result = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', GENERATED_AT], {
+      cwd: SKILL_ROOT, encoding: 'utf8',
+    })
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toMatch(/finalized/)
+    expect(JSON.parse(readFileSync(join(runDir, 'run_report.json'), 'utf8')).report_schema_version).toBe(1)
+  })
+
+  it('exits 2 with usage on stderr when given no target', () => {
+    const result = spawnSync(process.execPath, [CLI], { cwd: SKILL_ROOT, encoding: 'utf8' })
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toMatch(/Usage/)
+  })
+})
