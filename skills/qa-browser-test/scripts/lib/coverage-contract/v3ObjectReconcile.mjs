@@ -88,7 +88,9 @@ export function assertObjectsFreshForV3({ objectsToCreate, manifest }) {
     throw rejected(
       `objects_to_create is stale for this v3 run — source_plan_sha256 (${stamped ?? 'absent'}) `
       + `!= frozen manifest plan_sha256 (${frozen ?? 'absent'}); the plan moved out from under `
-      + 'Stage 2 (dependency_classification); re-run `reset-dependency-classification` before dispatching',
+      + 'Stage 2 (dependency_classification); run '
+      + '`node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs reset-dependency-classification <runDir>` '
+      + 'before dispatching',
       OBJECTS_TO_CREATE_STALE,
     )
   }

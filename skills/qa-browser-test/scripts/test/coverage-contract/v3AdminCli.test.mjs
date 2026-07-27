@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { runResetDependencyClassificationCli } from '../../lib/coverage-contract/v3AdminCli.mjs'
+import { canonicalObjectsDirectory } from '../../lib/object-provisioning/objectsRecovery.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -123,5 +124,30 @@ describe('runResetDependencyClassificationCli', () => {
     // Assert: task.json was actually updated
     const updated = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(updated.stages.dependency_classification.status).toBe('pending')
+  })
+
+  it('Task 9 Fix A: confirmation output names the canonical objects directory and warns Stage 2 will refuse to overwrite it', () => {
+    const task = {
+      ...defaultTask('R4', '/path/to/plan.md', null, {}),
+      status: 'in_progress',
+      stages: {
+        ...defaultTask('R4', '/path/to/plan.md', null, {}).stages,
+        dependency_classification: { status: 'completed', started_at: '2026-07-27T00:01:00Z', completed_at: '2026-07-27T00:02:00Z' },
+      },
+    }
+    const runObj = { run_id: 'R4', strategy_test_run_dir: '/st', started_at: '2026-07-27T00:00:00Z' }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(runObj))
+
+    const result = run(['reset-dependency-classification', runDir])
+    expect(result.status).toBe(0)
+
+    // Same confirmation output, not a separate stdout.write call: names the exact
+    // canonical directory (via canonicalObjectsDirectory, so it can never drift from the
+    // real dirname) and tells the operator Stage 2 will refuse to overwrite it as-is.
+    const objectsDir = canonicalObjectsDirectory(runDir)
+    expect(result.stdout).toContain(objectsDir)
+    expect(result.stdout).toMatch(/left (in place|untouched)/i)
+    expect(result.stdout).toContain('OBJECTS_ALREADY_EXISTS')
   })
 })

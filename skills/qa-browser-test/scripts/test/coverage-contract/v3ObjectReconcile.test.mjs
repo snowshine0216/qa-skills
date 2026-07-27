@@ -73,6 +73,14 @@ describe('assertObjectsFreshForV3', () => {
     }
     expect(thrown).not.toBeNull()
     expect(thrown.code).toBe(OBJECTS_TO_CREATE_STALE)
+    // Task 9 Fix B: the operator has never run the verb yet (wrong tense to say
+    // "re-run"), and the suggested next step must be a copy-pasteable command —
+    // the real invocation form (see v3AdminCli.test.mjs's own subprocess dispatch),
+    // not a bare, argument-less verb name.
+    expect(thrown.message).not.toMatch(/re-run/)
+    expect(thrown.message).toContain(
+      'run `node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs reset-dependency-classification <runDir>`',
+    )
   })
 
   it('2. throws when either side is absent — never treats two absent values as a match', () => {
