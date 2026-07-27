@@ -1929,7 +1929,7 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.standalone_files || []),
       ...(objectsToCreate.strategy_objects || []),
     ]
-    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.created === true)
+    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.status === 'out_of_scope' || o.created === true)
     if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
       const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
       if (zeroEntries.length > 0) {

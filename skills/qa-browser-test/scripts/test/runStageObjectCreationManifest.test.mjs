@@ -638,4 +638,30 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
     const persisted = await repoReadObjectsManifest(runDir)
     expect(persisted.strategy_objects.every(o => o.status === 'pending')).toBe(true)
   })
+
+  it('5. a v3 run whose only object is reconciled to out_of_scope in THIS invocation finishes completed, not skipped (real work happened — the reconcile persisted a status change)', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+    // Single strategy_object, bound only to scenario-02/Integer — 'Sort by date' iterates
+    // ONLY Date, so this binding is unreachable and reconcileObjectsToCreate demotes the
+    // object to out_of_scope inside THIS runObjectCreation call (same invocation, not a
+    // pre-seeded fixture). After that persist, standaloneFiles.length === 0 &&
+    // strategyObjects.length === 0 — the zero-pending branch — must still report
+    // 'completed', because real reconcile work happened and was persisted.
+    await installObjectsManifest(runDir, v3ObjectsToCreate({
+      strategy_objects: [
+        { name: 'QA-Fixture-Solo', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s2'], status: 'pending', env_info: { role: 'library' } },
+      ],
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-02', dimension: 'metric-data-type', value: 'Integer', fixture_name: 'QA-Fixture-Solo' },
+      ],
+    }), { expectedFormat: 'missing' })
+
+    const result = await runObjectCreation(buildState(runDir), { runDir })
+    expect(result.task.stages.object_creation.status).toBe('completed')
+    expect(result.task.stages.object_creation.skipped_reason).toBeUndefined()
+
+    const persisted = await repoReadObjectsManifest(runDir)
+    const fixture = persisted.strategy_objects.find(o => o.name === 'QA-Fixture-Solo')
+    expect(fixture.status).toBe('out_of_scope')
+  })
 })
