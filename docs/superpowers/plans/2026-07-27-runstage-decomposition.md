@@ -72,6 +72,16 @@ Slices 1–8 are all the same shape. Each slice's task spells out its own symbol
 
 `--close-batch slice-N` is only a meaningful gate for **slice-8**, where `runStage.mjs` itself must reach the absolute limits. For slices 1–7 the biting gates are the full suite plus `npm run ratchet:qbt`, which fails on any newly oversized module or function, any new cycle, and any new reverse dependency the extraction introduces. Do not report a vacuous `--close-batch slice-3` as evidence.
 
+### Two conventions added during execution
+
+These emerged from a contradiction in this plan's own constraints and were ruled on by the repository owner. They bind every remaining slice.
+
+**Relocation-born module entries are sanctioned baseline additions.** Byte-identity forbids splitting a function, but `runObjectCreation` (268 AST lines) and `runExecution` (565) each exceed the 200-line *module* limit on their own — so any module housing one is born oversized, with no prior entry to rename. Adding an `oversizedModules` entry for such a module is categorically distinct from absorbing a genuine regression, and is permitted, provided each instance is recorded at its slice naming the source function and its line count. This does **not** sanction raising an existing entry's `lines`.
+
+Such modules go in the **`relocated`** batch — not `slice-8` (which is reserved for `runStage.mjs` alone, so the terminal gate stays passable) and not `deferred` (which means the 45 pre-existing oversized modules this project never touches).
+
+**Lower `runStage.mjs`'s recorded `lines` at every slice close.** `pruneBaseline` never lowers a still-present entry, so without this the file's shrink is invisible to its own gate and leaves regrowth headroom unprotected. This hand-edit tightens the gate and is the mirror image of the contested one that loosens it.
+
 ---
 
 ## Task 1: Scope registry
@@ -751,7 +761,7 @@ Expected output: `{"modules":46,"functions":49,"cycles":3,"reverseDeps":2,"facad
 
 - [ ] **Step 3: Write `assignments.json`**
 
-Every violation path must be assigned to a known batch or the gate fails. `runStage.mjs` belongs to `slice-8`, where it must finally reach the absolute limits; the other 45 oversized modules are explicitly deferred and out of scope for this project.
+Every violation path must be assigned to a known batch or the gate fails. `runStage.mjs` belongs to `slice-8`, where it must finally reach the absolute limits; the other 45 oversized modules are explicitly deferred and out of scope for this project. (A third batch, `relocated`, was added during execution for modules born oversized by a byte-identically relocated function — see The Extraction Procedure.)
 
 ```bash
 node --input-type=module -e "
@@ -1130,6 +1140,10 @@ Open the PR for Slice 1 before starting Slice 2.
 
 ## Tasks 7–13: Slices 2–8
 
+> **Every line number below is stale.** They were measured at `origin/main` `e1ba0190`. Slice 1 removed 419 lines from `runStage.mjs` and Slice 2 removed another 425; each later slice shifts them again. **Locate every symbol by name and re-measure before cutting.** Treat the line numbers as historical orientation only.
+>
+> **The symbol groupings are also unverified.** They were derived from a declaration map, not a call graph, and two have already proved wrong: Slice 2's findings helpers turned out to serve later-slice stages rather than `runObjectCreation`, and `runObjectCreation` depended on an unlisted local (`spawnSignal`) whose naive import-back would have re-created the cycle Slice 1 removed. Before cutting, map each listed symbol's real callers and its own dependencies, and escalate anything the list does not cover rather than improvising.
+
 Each of these is one PR and follows **The Extraction Procedure** above in full: measure before, move verbatim, check no new module is born oversized, hand-edit the baseline for every renamed oversized function, run the gate, run the full suite, verify byte-identity with `git diff -M`, log progress, commit.
 
 For each slice below, the symbols listed are the complete set to move — a symbol not listed stays in `runStage.mjs` until its own slice.
@@ -1144,7 +1158,9 @@ For each slice below, the symbols listed are the complete set to move — a symb
 
 **Watch:** `runObjectCreation` has **3 direct importers** (`skills/qa-browser-test/scripts/test/*`) plus 1 subprocess test file. Repoint the 3 import statements in the same commit; the subprocess test needs no change because the path is stable.
 
-**Expected new-module size:** ~500 lines, so it must split. Seam: the stage driver (`runObjectCreation`) in `objectCreationStage.mjs`, and the four findings/zero-finding helpers in `object-provisioning/objectCreationFindings.mjs`. `runObjectCreation` itself stays over 200 in its own file until Slice 8 work reduces it — baseline it under `slice-8`, not `deferred`, since it is `runStage.mjs` code merely relocated.
+**Expected new-module size:** ~500 lines, so it must split. Seam: the stage driver (`runObjectCreation`) in `objectCreationStage.mjs`, and the findings/zero-finding helpers in their own module. `runObjectCreation` is 268 AST lines and cannot be split without breaking byte-identity, so its module is **born oversized** — a relocation-born entry, assigned to the `relocated` batch (see The Extraction Procedure).
+
+> **Corrected after execution.** This paragraph originally sent the helpers to `object-provisioning/objectCreationFindings.mjs` and assigned the new module to `slice-8` "until Slice 8 work reduces it." Both were wrong. Three of the four helpers (`buildFindingsSectionForReport`, `hasAnyScenarioResult`, `findJustCompletedZeroFindingsScenario`) are called from `runFinalReport` and `runExecution`, not from `runObjectCreation`, so they went to `unit-commit/findingsSummary.mjs` beside the existing `findingsTracker.mjs`. And nothing in slices 3–8 touches `runObjectCreation`, so parking it in `slice-8` made the terminal gate permanently unpassable. Also: `runObjectCreation` calls `spawnSignal`, an unlisted local dependency, which was hoisted to `pipeline/spawnSignal.mjs` as an authorized 8th symbol.
 
 ### Task 8 — Slice 3: review and gate routing
 
@@ -1208,7 +1224,7 @@ For each slice below, the symbols listed are the complete set to move — a symb
 **Move to `stageDispatch.mjs`:** `STAGE_HANDLERS` (3409) and the verb-dispatch chain out of `main` (3425, 195 lines), leaving `main` as load-state → dispatch → save-state.
 **Move to `legacyMeta.mjs`:** `writeScenarioMeta` (3679), `writeObjectMeta` (3701), `verifyScenarioMeta` (3729).
 **Move to `sharedSession.mjs`:** `closeSharedSession` (3376), `closeOnceIfNeeded` (3389).
-**Move to `pipeline/resumePolicy.mjs`:** `shouldRetrySkipped` (293), `liftSkippedToPending` (300), `spawnSignal` (186).
+**Move to `pipeline/resumePolicy.mjs`:** `shouldRetrySkipped`, `liftSkippedToPending`. (`spawnSignal` was listed here originally; Slice 2 already hoisted it to `pipeline/spawnSignal.mjs` because `runObjectCreation` depended on it. It is no longer in `runStage.mjs`.)
 **Move to `environment/profileCollectionStage.mjs`:** `runProfileCollection` (678, 72 lines).
 
 **Baseline hand-edits:** `main` (195), `parseArgs` (77), `runProfileCollection` (72).
