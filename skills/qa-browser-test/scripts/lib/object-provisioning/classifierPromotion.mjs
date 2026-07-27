@@ -14,7 +14,9 @@
 // promotion deletes it.
 
 import { readFile, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { installObjectsManifest, readObjectsManifest } from './objectsRepository.mjs'
 import { canonicalObjectsDirectory } from './objectsRecovery.mjs'
@@ -54,6 +56,19 @@ function normalizeForComparison(aggregate) {
   return assembleObjectsAggregate(partitionObjectsAggregate(aggregate, DEFAULT_OBJECTS_POLICY))
 }
 
+// I/O: BCIN-8194 Phase 3a Step 1 (plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md)
+// — the plan revision objects_to_create was derived from, so a later step
+// can compare it against the frozen v3 manifest's plan_sha256. Reuses
+// verifyPlanDigest's exact hash pattern (executionContractV3.mjs):
+// createHash('sha256').update(planBytes ?? '').digest('hex'), including its
+// same "absent plan file hashes as empty" fallback — never a separate hash
+// dialect for the same provenance concept.
+async function resolveSourcePlanSha256(runDir) {
+  const planPath = join(runDir, 'context', 'qa_plan_input.md')
+  const planBytes = existsSync(planPath) ? await readFile(planPath) : null
+  return createHash('sha256').update(planBytes ?? '').digest('hex')
+}
+
 function parseStagingJson(raw, runDir, stagingPath) {
   try {
     return JSON.parse(raw)
@@ -88,7 +103,12 @@ function enforceSizePolicy(aggregate, runDir, stagingPath) {
  *    CLASSIFIER_OUTPUT_TOO_LARGE (leaves the file in place, never installs);
  *    at/above 128 KiB appends a `classifier_output_size_warning` event and
  *    proceeds.
- * 3. Calls repository `installObjectsManifest(runDir, aggregate, {
+ * 2.5. Stamps `source_plan_sha256` (sha256 of `context/qa_plan_input.md`,
+ *    verifyPlanDigest's exact hash pattern) onto a NEW aggregate object via
+ *    spread — BCIN-8194 Phase 3a Step 1. Rides through objectsLayout.mjs
+ *    untouched as opaque top-level metadata; a later step compares it
+ *    against the frozen v3 manifest's plan_sha256 to gate staleness.
+ * 3. Calls repository `installObjectsManifest(runDir, stampedAggregate, {
  *    expectedFormat: 'missing' })` — the only call in this module that ever
  *    touches `objects_to_create/`, always under its own withCommitLock. A
  *    conflicting pre-existing aggregate (or a pre-existing legacy monolith)
@@ -119,10 +139,16 @@ export async function promoteClassifierOutput(runDir, stagingPath) {
     })
   }
 
-  await installObjectsManifest(runDir, aggregate, { expectedFormat: 'missing' })
+  // BCIN-8194 Phase 3a Step 1: stamp plan provenance onto a NEW object (never
+  // mutate the parsed `aggregate` in place) so the installed store and the
+  // "expected" normalized comparison below both see the same stamped shape.
+  const sourcePlanSha256 = await resolveSourcePlanSha256(runDir)
+  const stampedAggregate = { ...aggregate, source_plan_sha256: sourcePlanSha256 }
+
+  await installObjectsManifest(runDir, stampedAggregate, { expectedFormat: 'missing' })
 
   const installed = await readObjectsManifest(runDir)
-  const expected = normalizeForComparison(aggregate)
+  const expected = normalizeForComparison(stampedAggregate)
   if (canonicalLeanJson(installed) !== canonicalLeanJson(expected)) {
     throw objectsError(
       'CLASSIFIER_PROMOTION_VERIFICATION_FAILED',
