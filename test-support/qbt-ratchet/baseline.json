@@ -6,11 +6,11 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
-      "lines": 601
+      "lines": 603
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
-      "lines": 220
+      "lines": 222
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs",
@@ -262,7 +262,7 @@
       "lines": 63
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
       "name": "buildEligibilityInputs",
       "lines": 78
     },
@@ -434,11 +434,6 @@
   ],
   "cycles": [
     [
-      "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
-      "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
-      "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs"
-    ],
-    [
       "skills/qa-browser-test/scripts/lib/object-provisioning/advisoryClaims.mjs",
       "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs"
     ],
@@ -449,18 +444,7 @@
       "skills/qa-browser-test/scripts/lib/object-provisioning/objectsStore.mjs"
     ]
   ],
-  "reverseDeps": [
-    {
-      "from": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
-      "to": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "kind": "static"
-    },
-    {
-      "from": "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
-      "to": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "kind": "static"
-    }
-  ],
+  "reverseDeps": [],
   "unresolvableDynamic": [],
   "facadeRoutedImports": [
     {

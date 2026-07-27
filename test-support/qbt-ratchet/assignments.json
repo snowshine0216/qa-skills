@@ -15,6 +15,7 @@
     "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/browser-session/sessionBootstrap.mjs": "deferred",
+    "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/gateRouter.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs": "deferred",
