@@ -39,7 +39,7 @@ export async function resolveAuditJson({ runDir, featureId, task, draftMarkdown,
     })
     const round = getNextPhaseRound(task, 'phase4_5') || 1
     const agentId = `xf-audit-${featureId}-r${round}`
-    await runSingleAgent(agentId, prompt, outputFile, { phaseId: 'phase4_5', agentName: 'qa-xf-auditor', timeout: 90_000 })
+    await runSingleAgent(agentId, prompt, outputFile, { phaseId: 'phase4_5', runDir, agentName: 'qa-xf-auditor', timeout: 90_000 })
     // Under SPAWN_BRIDGE=orchestrator the call throws OrchestratorSpawnSignal which
     // runPhaseCli relays as SPAWN_MANIFEST. Control returns here only after --resume.
     auditJson = JSON.parse(await readFile(auditPath, 'utf8'))

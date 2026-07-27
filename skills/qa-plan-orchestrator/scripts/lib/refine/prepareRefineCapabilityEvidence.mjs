@@ -71,7 +71,7 @@ async function dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, 
     )
   }
   const draftPath = join(runDir, 'context', `capability_matrix_draft_${featureId}.md`)
-  await runSingleAgent(`refine-capability-draft-${featureId}`, rendered.prompt, draftPath, { phaseId: 'refine', agentName: 'qa-capability-draft-resolver' })
+  await runSingleAgent(`refine-capability-draft-${featureId}`, rendered.prompt, draftPath, { phaseId: 'refine', runDir, agentName: 'qa-capability-draft-resolver' })
 }
 
 export async function prepareRefineCapabilityEvidence({ decisionContext, runDir, featureId, env, currentPendingReview }) {

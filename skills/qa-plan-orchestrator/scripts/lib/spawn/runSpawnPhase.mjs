@@ -143,7 +143,7 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
       inputDraftPath: agent.inputDraftPath,
       outputDraftPath: agent.outputDraftPath,
     })
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
+    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, runDir, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task, { exhaustiveDraft: isExhaustiveMode(state.task) })
     await seedOutputDraftCopy({
@@ -151,7 +151,7 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
       outputDraftPath: agent.outputDraftPath,
     })
     const _spawnStart = Date.now()
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId })
+    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, runDir })
     phaseDurationMs = Date.now() - _spawnStart
   }
   return phaseDurationMs

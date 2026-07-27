@@ -23,7 +23,7 @@ export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, dec
   let spine = await loadExistingSpineOrThrow(spinePath, featureId)
   if (!spine) {
     const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
-    await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', agentName: 'qa-spine-resolver' })
+    await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', runDir, agentName: 'qa-spine-resolver' })
     // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed
     // by runPhaseCli as SPAWN_MANIFEST); control returns here only after --resume.
     spine = await loadExistingSpineOrThrow(spinePath, featureId)

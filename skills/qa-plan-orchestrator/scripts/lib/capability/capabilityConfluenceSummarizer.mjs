@@ -103,14 +103,14 @@ export function makeConfluenceSummarizer({ runSingleAgent, runDir, featureId, ph
     async select({ reference, hits }) {
       const prompt = buildConfluenceSelectPrompt({ reference, hits })
       const res = await runSingleAgent(`capability-confl-select-${featureId}`, prompt, selectPath, {
-        phaseId, agentName: 'qa-capability-summarizer',
+        phaseId, runDir, agentName: 'qa-capability-summarizer',
       })
       return { selectedIds: parseSelectedIds(outputText(res)) }
     },
     async summarize({ reference, pages }) {
       const prompt = buildConfluenceSummarizePrompt({ reference, pages })
       const res = await runSingleAgent(`capability-confl-summary-${featureId}`, prompt, summaryPath, {
-        phaseId, agentName: 'qa-capability-summarizer',
+        phaseId, runDir, agentName: 'qa-capability-summarizer',
       })
       return { summaryMarkdown: outputText(res) }
     },

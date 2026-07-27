@@ -82,7 +82,7 @@ async function planAndDispatchPhase4aShards(featureId, runDir, state) {
       outputFile: outputFragmentPath,
     }
   })
-  const results = await runSourceFamilyAgents(agents)   // throws on first dispatch; precomputed on resume
+  const results = await runSourceFamilyAgents(agents, { runDir, phaseId: 'phase4a' })   // throws on first dispatch; precomputed on resume
   return { shards, round, results, shardCeilingWarnings }
 }
 

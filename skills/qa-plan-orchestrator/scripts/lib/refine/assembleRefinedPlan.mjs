@@ -35,7 +35,7 @@ async function obtainRefineDispositions({ featureId, finalPath, runDir, disposit
     featureId, finalPath, contextDir: join(runDir, 'context'),
     spinePath: join(runDir, 'coverage_spine.json'), dispositionsPath, spineStatus,
   })
-  await runSingleAgent(`refine-${featureId}`, prompt, dispositionsPath, { phaseId: 'refine', agentName: 'qa-refine-diff' })
+  await runSingleAgent(`refine-${featureId}`, prompt, dispositionsPath, { phaseId: 'refine', runDir, agentName: 'qa-refine-diff' })
   // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal; control
   // returns here only after --resume, once the agent has written dispositionsPath.
   return loadExistingDispositionsOrThrow(dispositionsPath)

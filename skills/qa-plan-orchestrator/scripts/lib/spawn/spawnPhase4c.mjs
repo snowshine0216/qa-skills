@@ -82,7 +82,7 @@ async function dispatchAndApplyPhase4cGroups(featureId, runDir, { candidateDraft
     prompt: prependSpawnRoundFeedback(buildCompressGroupPrompt({ featureId, runDir, group: g, round, candidateDraft }), compressRoundFeedback),
     outputFile: join(runDir, `compress_group_${g.gid}_r${round}.json`),
   }))
-  const results = await runSourceFamilyAgents(agents)   // throws on first dispatch; precomputed on resume
+  const results = await runSourceFamilyAgents(agents, { runDir, phaseId: 'phase4c' })   // throws on first dispatch; precomputed on resume
 
   const dispositions = results.map((r, i) => {
     // Item 003 fix round 1 (finding 3): parse via parseCompressDispositionResult so an

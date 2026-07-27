@@ -266,3 +266,68 @@ describe('tracePhaseSpawnPause — the second exit site', () => {
     await expect(tracePhaseSpawnPause(missing, 'phase7', '/tmp/m.json')).resolves.toBeUndefined()
   })
 })
+
+// S5: the stage close is also where an LLM call this stage dispatched becomes
+// knowably finished. spawnAgents' cache-hit hook is NOT on every resume path —
+// resolveOrDispatchSpine returns the spine it just read and never re-enters
+// runSingleAgent — so without this wiring those calls read as
+// dispatched-and-never-finished forever. The wiring is pinned here, not only in
+// llmSweep's own tests, because deleting the one call site would leave every
+// sweep unit test green.
+describe('endPhaseTrace closes the stage\'s open llm calls', () => {
+  const dispatched = (stage, attempt, outputPath) => JSON.stringify({
+    schema_version: 1, kind: 'llm', ts: '2026-07-24T10:18:17.913Z', run_id: 'r', stage, attempt,
+    call_id: `${stage}::${attempt}::a::${outputPath.split('/').pop()}`,
+    lifecycle: 'dispatched', reason: null, agent_name: null, model: null, model_source: 'unnamed',
+    manifest_path: '/m.json', prompt_path: null, output_path: outputPath,
+    tokens: null, token_source: null, verdict: null, stop_reason: null, retry_count: null,
+  })
+
+  it('completes a dispatched call on close when its artifact landed', async () => {
+    const runDir = makeRunDir({ 'phase4a_output_r1.md': '# draft\n' })
+    try {
+      const outputPath = join(runDir, 'phase4a_output_r1.md')
+      writeFileSync(join(runDir, 'trace.jsonl'), dispatched('phase4a', 1, outputPath) + '\n', 'utf8')
+
+      await endPhaseTrace({ runDir, stage: 'phase4a', featureId: FEATURE, attempt: 1, task: {} })
+
+      const llm = readTrace(runDir).filter((r) => r.kind === 'llm')
+      expect(llm.map((r) => r.lifecycle)).toEqual(['dispatched', 'completed'])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('marks it failed on close when the artifact never landed', async () => {
+    const runDir = makeRunDir()
+    try {
+      const outputPath = join(runDir, 'never_written.md')
+      writeFileSync(join(runDir, 'trace.jsonl'), dispatched('phase4a', 1, outputPath) + '\n', 'utf8')
+
+      await endPhaseTrace({ runDir, stage: 'phase4a', featureId: FEATURE, attempt: 1, task: {} }, new Error('boom'))
+
+      const closing = readTrace(runDir).filter((r) => r.kind === 'llm').at(-1)
+      expect(closing.lifecycle).toBe('failed')
+      expect(closing.reason).toContain('never_written.md')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does NOT sweep on a spawn pause — the subagent has not run yet', async () => {
+    const runDir = makeRunDir({ 'phase4a_output_r1.md': '# stale draft from an earlier round\n' })
+    try {
+      const outputPath = join(runDir, 'phase4a_output_r1.md')
+      writeFileSync(join(runDir, 'trace.jsonl'), dispatched('phase4a', 1, outputPath) + '\n', 'utf8')
+
+      await endPhaseTrace(
+        { runDir, stage: 'phase4a', featureId: FEATURE, attempt: 1, task: {} },
+        new OrchestratorSpawnSignal(join(runDir, '.orch-phase4a-manifest.json')),
+      )
+
+      expect(readTrace(runDir).filter((r) => r.kind === 'llm').map((r) => r.lifecycle)).toEqual(['dispatched'])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+})

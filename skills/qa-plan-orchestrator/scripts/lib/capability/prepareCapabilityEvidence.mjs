@@ -64,7 +64,7 @@ export async function dispatchCapabilityDraftResolver({ decisionContext, runDir,
     )
   }
   const draftPath = join(runDir, 'context', `capability_matrix_draft_${featureId}.md`)
-  await runSingleAgent(`capability-draft-${featureId}`, rendered.prompt, draftPath, { phaseId: 'phase2_5', agentName: 'qa-capability-draft-resolver' })
+  await runSingleAgent(`capability-draft-${featureId}`, rendered.prompt, draftPath, { phaseId: 'phase2_5', runDir, agentName: 'qa-capability-draft-resolver' })
 }
 
 // I/O edge: prepares (and, on first entry, dispatches) remote capability

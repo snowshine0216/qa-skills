@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { callBridge, resolveBridge } from '../../../../lib/spawn-bridge.mjs'
+import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
 
 export class OrchestratorSpawnSignal extends Error {
   constructor(manifestPath) {
@@ -16,15 +17,59 @@ async function writeManifestFile(manifestPath, manifest) {
 
 // Persist the prompt next to the planned output file so the cost-tracker can
 // later estimate input tokens when the subagent fails to report usage.
-// Best-effort: any write failure is swallowed so we never break dispatch.
+// Best-effort: a write failure never blocks dispatch — but it is REPORTED
+// (S5) rather than swallowed, because this sidecar is the only input-token
+// signal there is and one leg of the triple the llm record joins.
 async function writePromptSidecars(agents) {
-  await Promise.all(agents.map(async (agent) => {
-    if (!agent?.outputFile || typeof agent?.prompt !== 'string') return
+  return Promise.all(agents.map(async (agent) => {
+    if (!agent?.outputFile || typeof agent?.prompt !== 'string') {
+      return { agent, written: false, reason: 'agent spec carries no outputFile or no prompt string' }
+    }
     try {
       await mkdir(dirname(agent.outputFile), { recursive: true })
       await writeFile(`${agent.outputFile}.prompt.txt`, agent.prompt, 'utf8')
-    } catch { /* sidecar is informational — never block dispatch */ }
+      return { agent, written: true, reason: null }
+    } catch (error) {
+      return { agent, written: false, reason: `${error.name}: ${error.message}` }
+    }
   }))
+}
+
+// Trace context. `runDir` is threaded from the caller, never derived from an
+// output path or read from the environment: a record written into the wrong run
+// is worse than no record, and only the caller knows which run it is in.
+const traceCtx = (opts, manifestPath) => ({
+  runDir: opts?.runDir ?? null,
+  phaseId: opts?.phaseId,
+  manifestPath,
+})
+
+// The dispatch half of every call on this manifest, written just before the
+// process exits on OrchestratorSpawnSignal. Awaited, so the append lands first.
+async function onDispatch({ runDir, phaseId, manifestPath }, agents) {
+  const sidecars = await writePromptSidecars(agents)
+  if (!runDir) return
+  for (const { agent, written, reason } of sidecars) {
+    await recordPromptSidecar(runDir, { phaseId, outputFile: agent.outputFile, written, reason })
+    await recordLlmDispatch(runDir, {
+      phaseId,
+      agentId: agent.agentId,
+      agentName: agent.agentName ?? null,
+      outputFile: agent.outputFile,
+      manifestPath,
+      promptWritten: written,
+    })
+  }
+}
+
+// The completion half, written by the RESUMED process that finds the output on
+// disk. It re-derives the same manifest path and the same call_id the
+// dispatching process used — that identity is what makes the two rows one call.
+async function onCompletion({ runDir, phaseId, manifestPath }, entries) {
+  if (!runDir) return
+  for (const entry of entries) {
+    await recordLlmCompletion(runDir, { phaseId, manifestPath, ...entry })
+  }
 }
 
 async function readExistingOutputIfReady(outputFile) {
@@ -73,14 +118,18 @@ async function runAgentsSequentially(agents, opts = {}) {
 // OrchestratorSpawnSignal. All other bridges run agents sequentially via runAgentsSequentially.
 export async function runSourceFamilyAgents(agents, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
+    const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
+    const trace = traceCtx(opts, manifestPath)
     const precomputed = await Promise.all(
       agents.map(async (a) => ({
         agentId: a.agentId,
+        agentName: a.agentName ?? null,
         outputFile: a.outputFile,
         output: await readExistingOutputIfReady(a.outputFile),
       }))
     )
     if (precomputed.every((entry) => entry.output !== null)) {
+      await onCompletion(trace, precomputed)
       return precomputed.map((entry) => ({
         agentId: entry.agentId,
         outputFile: entry.outputFile,
@@ -88,9 +137,8 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
         output: entry.output,
       }))
     }
-    const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
     await writeManifestFile(manifestPath, buildOrchManifest(agents))
-    await writePromptSidecars(agents)
+    await onDispatch(trace, agents)
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runAgentsSequentially(agents, opts)
@@ -99,8 +147,16 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
 // I/O: Phases 3–6 — run a single agent
 export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   if (resolveBridge() === 'orchestrator') {
+    // Hoisted above the readiness check so the RESUMED process names the same
+    // manifest the dispatching one wrote, without having to write it again.
+    const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
+    const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
+    const trace = traceCtx(opts, manifestPath)
+    const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
+
     const existingOutput = await readExistingOutputIfReady(outputFile)
     if (existingOutput !== null) {
+      await onCompletion(trace, [{ agentId, agentName: opts.agentName ?? null, outputFile, output: existingOutput }])
       return {
         agentId,
         outputFile,
@@ -108,11 +164,8 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
         output: existingOutput,
       }
     }
-    const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
-    const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
-    const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
     await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
-    await writePromptSidecars([agentSpec])
+    await onDispatch(trace, [agentSpec])
     throw new OrchestratorSpawnSignal(manifestPath)
   }
   return runOneAgent(agentId, prompt, outputFile, opts)
