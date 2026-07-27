@@ -1,0 +1,523 @@
+{
+  "oversizedModules": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/commitBatch.mjs",
+      "lines": 202
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "lines": 601
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
+      "lines": 220
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs",
+      "lines": 237
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/gateRouter.mjs",
+      "lines": 241
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs",
+      "lines": 253
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+      "lines": 230
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ObjectReconcile.mjs",
+      "lines": 244
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/environment/envParser.mjs",
+      "lines": 435
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+      "lines": 229
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+      "lines": 362
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs",
+      "lines": 230
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs",
+      "lines": 271
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRecovery.mjs",
+      "lines": 226
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs",
+      "lines": 387
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsStore.mjs",
+      "lines": 240
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
+      "lines": 730
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressPlanningStage.mjs",
+      "lines": 349
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "lines": 3744
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
+      "lines": 421
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressEditPolicy.mjs",
+      "lines": 286
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressMdWriter.mjs",
+      "lines": 307
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressReconciler.mjs",
+      "lines": 243
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressStore.mjs",
+      "lines": 629
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
+      "lines": 386
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/reviewRubrics.mjs",
+      "lines": 257
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/shardReviewResult.mjs",
+      "lines": 295
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/shardedReviewStage.mjs",
+      "lines": 401
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-artifacts/migrateObjectsArtifact.mjs",
+      "lines": 276
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-artifacts/migrateProgressArtifact.mjs",
+      "lines": 315
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+      "lines": 412
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs",
+      "lines": 301
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs",
+      "lines": 275
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
+      "lines": 337
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+      "lines": 333
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "lines": 592
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+      "lines": 205
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "lines": 376
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
+      "lines": 216
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/shardContext.mjs",
+      "lines": 217
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/subObjectV1.mjs",
+      "lines": 245
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanBuilder.mjs",
+      "lines": 546
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+      "lines": 481
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
+      "lines": 406
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs",
+      "lines": 202
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs",
+      "lines": 254
+    }
+  ],
+  "oversizedFunctions": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "name": "dispatchBatch",
+      "lines": 136
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
+      "name": "prepBatch",
+      "lines": 83
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/browser-session/sessionBootstrap.mjs",
+      "name": "buildSessionPreflightBlock",
+      "lines": 74
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
+      "name": "runGithubIssuesStage",
+      "lines": 62
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/environment/envParser.mjs",
+      "name": "buildEnvs",
+      "lines": 53
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/environment/envParserCli.mjs",
+      "name": "main",
+      "lines": 64
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/auditReportBuilder.mjs",
+      "name": "buildAuditReport",
+      "lines": 66
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+      "name": "buildAuditPrompt",
+      "lines": 62
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+      "name": "buildDepClassifierPrompt",
+      "lines": 59
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+      "name": "buildObjectCreatorPrompt",
+      "lines": 138
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+      "name": "buildPageBuilderPrompt",
+      "lines": 104
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/seedNormalizer.mjs",
+      "name": "normalizeSeed",
+      "lines": 76
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
+      "name": "consumeApprovalResult",
+      "lines": 55
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
+      "name": "runLegacyApproval",
+      "lines": 52
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressPlanningStage.mjs",
+      "name": "runProgressPlanningStage",
+      "lines": 63
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "buildEligibilityInputs",
+      "lines": 78
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "generateCoverageExecutionManifest",
+      "lines": 119
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "main",
+      "lines": 195
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "parseArgs",
+      "lines": 77
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runDependencyClassification",
+      "lines": 125
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runExecution",
+      "lines": 565
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runFinalReport",
+      "lines": 154
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runInit",
+      "lines": 169
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runKnowledgeSave",
+      "lines": 52
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runObjectCreation",
+      "lines": 268
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runProfileCollection",
+      "lines": 72
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runReview",
+      "lines": 176
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runTestPlan",
+      "lines": 119
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "name": "runV3Execution",
+      "lines": 59
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
+      "name": "parseTestProgress",
+      "lines": 76
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressReconciler.mjs",
+      "name": "reconcileProgress",
+      "lines": 114
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
+      "name": "buildHeaderReviewRequest",
+      "lines": 63
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
+      "name": "buildLocalReviewRequest",
+      "lines": 65
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/review/reviewRubrics.mjs",
+      "name": "formatReviewPrompt",
+      "lines": 62
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+      "name": "main",
+      "lines": 108
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs",
+      "name": "defaultTask",
+      "lines": 57
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs",
+      "name": "buildFinalReportPrompt",
+      "lines": 137
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
+      "name": "runReproReport",
+      "lines": 66
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+      "name": "aggregateRunUsage",
+      "lines": 72
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "name": "buildScenarioManifest",
+      "lines": 59
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "name": "buildScenarioPrompt",
+      "lines": 54
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "name": "parseQaPlan",
+      "lines": 130
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/shardContext.mjs",
+      "name": "buildShardContext",
+      "lines": 55
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanBuilder.mjs",
+      "name": "buildTestPlanPrompt",
+      "lines": 79
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanBuilder.mjs",
+      "name": "buildTestPlanPromptV2",
+      "lines": 57
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+      "name": "commitUnitLocked",
+      "lines": 274
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",
+      "name": "withCommitLock",
+      "lines": 54
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
+      "name": "reconcileFromDisk",
+      "lines": 195
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs",
+      "name": "runStage",
+      "lines": 70
+    }
+  ],
+  "cycles": [
+    [
+      "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
+      "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs"
+    ],
+    [
+      "skills/qa-browser-test/scripts/lib/object-provisioning/advisoryClaims.mjs",
+      "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs"
+    ],
+    [
+      "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs",
+      "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRecovery.mjs",
+      "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs",
+      "skills/qa-browser-test/scripts/lib/object-provisioning/objectsStore.mjs"
+    ]
+  ],
+  "reverseDeps": [
+    {
+      "from": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "to": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "kind": "static"
+    },
+    {
+      "from": "skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs",
+      "to": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "kind": "static"
+    }
+  ],
+  "unresolvableDynamic": [],
+  "facadeRoutedImports": [
+    {
+      "file": "skills/qa-browser-test/scripts/lib/coverage-contract/checkJournal.mjs",
+      "line": 15,
+      "name": "redactEvidenceObject",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+      "physicalHome": "lib/redaction.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/defect-detection/defectTriage.mjs",
+      "line": 5,
+      "name": "redactEvidenceObject",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+      "physicalHome": "lib/redaction.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/object-provisioning/legacyObjectAdapter.mjs",
+      "line": 13,
+      "name": "classifyAdvisoryClaims",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs",
+      "physicalHome": "skills/qa-browser-test/scripts/lib/object-provisioning/advisoryClaims.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
+      "line": 10,
+      "name": "redactEvidenceObject",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+      "physicalHome": "lib/redaction.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "line": 36,
+      "name": "isCapabilityAnnotationLine",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+      "physicalHome": "lib/fixture-capabilities.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "line": 36,
+      "name": "parseFixtureLine",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+      "physicalHome": "lib/fixture-capabilities.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "line": 36,
+      "name": "parseProvidesLine",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+      "physicalHome": "lib/fixture-capabilities.mjs"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "line": 36,
+      "name": "parseRequiresLine",
+      "importedFrom": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+      "physicalHome": "lib/fixture-capabilities.mjs"
+    }
+  ]
+}
