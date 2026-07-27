@@ -28,7 +28,9 @@
     "learnings:reindex": "node skills/fix-script-failure/bin/learnings-reindex --root skills/fix-script-failure/learnings",
     "learnings:replay": "node skills/fix-script-failure/bin/learnings-replay --root skills/fix-script-failure/learnings",
     "ratchet:qpo": "node test-support/qpo-ratchet/cli.mjs",
-    "ratchet:qpo:close": "node test-support/qpo-ratchet/cli.mjs --close-batch"
+    "ratchet:qpo:close": "node test-support/qpo-ratchet/cli.mjs --close-batch",
+    "ratchet:qbt": "node test-support/qpo-ratchet/cli.mjs --scope qbt",
+    "ratchet:qbt:close": "node test-support/qpo-ratchet/cli.mjs --scope qbt --close-batch"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",
