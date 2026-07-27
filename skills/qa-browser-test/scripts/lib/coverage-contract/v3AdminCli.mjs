@@ -17,6 +17,8 @@ import { readJson } from '../../../../../lib/json-io.mjs'
 import { addWaiver, readGateWaiver, writeGateWaiver } from './gateWaiver.mjs'
 import { loadV3Runtime, ingestV3Results } from './v3ExecutionRuntime.mjs'
 import { deriveUnitStatuses } from './statusAggregate.mjs'
+import { loadState, saveState, resetStage } from '../run-context/workflowState.mjs'
+import { canonicalObjectsDirectory } from '../object-provisioning/objectsRecovery.mjs'
 
 function fail(message) {
   const error = new Error(message)
@@ -54,4 +56,23 @@ export async function runReingestUnitCli(opts) {
   const next = await ingestV3Results(opts.runDir, runtime, { reingestUnitIds: [opts.unitId] })
   const after = deriveUnitStatuses(next.view, next.document.events).get(opts.unitId)
   process.stdout.write(`Re-ingested ${opts.unitId}: ${before ?? 'unknown'} -> ${after ?? 'unknown'}\n`)
+}
+
+export async function runResetDependencyClassificationCli(opts) {
+  const { taskPath, runPath, task, run } = await loadState(opts.runDir)
+  const resetTask = resetStage(task, 'dependency_classification')
+  await saveState({ taskPath, runPath, task: resetTask, run })
+  // Task 9 Fix A / brief finding 1: by design (Q1) this verb resets stage status only —
+  // it never deletes the stale objects_to_create/ store — so the operator needs to be
+  // told, in this SAME confirmation output, that re-running Stage 2 will very likely hit
+  // installObjectsManifest's OBJECTS_ALREADY_EXISTS guard against that still-present
+  // directory unless it is removed first. canonicalObjectsDirectory gives the exact path
+  // so this can never drift from the real dirname.
+  const objectsDir = canonicalObjectsDirectory(opts.runDir)
+  process.stdout.write(
+    `Reset dependency_classification to pending for ${opts.runDir}\n`
+    + `${objectsDir} is left in place — re-running Stage 2 will refuse to overwrite it `
+    + `(OBJECTS_ALREADY_EXISTS) with a newly-classified aggregate unless it is removed `
+    + `first; remove ${objectsDir} before re-running dependency_classification.\n`,
+  )
 }

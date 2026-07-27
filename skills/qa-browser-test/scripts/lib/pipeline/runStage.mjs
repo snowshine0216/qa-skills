@@ -94,6 +94,7 @@ import { resolveRequirements, buildObjectEntryLookup } from '../coverage-contrac
 import { deriveStatusFromComponents, hasFailedComponent } from '../object-provisioning/componentReadiness.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
+import { assertObjectsFreshForV3, reconcileObjectsToCreate, everyReferencedObjectDemoted } from '../coverage-contract/v3ObjectReconcile.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 
@@ -1858,6 +1859,47 @@ export async function runObjectCreation(state, opts) {
     }
   }
 
+  // BCIN-8194 Phase 3a Step 3: v3 freshness gate + reconcile, before computing pending lists.
+  // A v3 run's objects_to_create (Stage 2 / dependency_classification output) must be stamped
+  // with the SAME plan revision the frozen manifest was built from (Task 1's
+  // source_plan_sha256 stamp vs. the manifest's plan_sha256) — assertObjectsFreshForV3 throws
+  // typed OBJECTS_TO_CREATE_STALE, uncaught, when it is not (fail closed: blocks Stage 5
+  // entirely rather than dispatching against a plan that moved out from under Stage 2). A
+  // v1/v2 manifest (or none — e.g. run pre-dates v3, or is still mid Stage 3) makes both
+  // assertObjectsFreshForV3 and reconcileObjectsToCreate no-ops (see v3ObjectReconcile.mjs).
+  const frozenManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  if (frozenManifest?.coverage_contract_version === 3) {
+    assertObjectsFreshForV3({ objectsToCreate, manifest: frozenManifest })
+    const qaPlanPath = join(opts.runDir, 'context', 'qa_plan_input.md')
+    const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
+    const parsedPlan = parseQaPlan(qaPlanText)
+    const reconciled = reconcileObjectsToCreate({ objectsToCreate, manifest: frozenManifest, parsedPlan })
+    // Unlike the profiles-merge block above, reconcileObjectsToCreate ALWAYS returns a NEW
+    // top-level object for a v3 manifest (it spreads strategy_objects/standalone_files
+    // through .map() unconditionally, even when no individual entry's status actually
+    // changed) — verified against v3ObjectReconcile.mjs and its tests. A bare `reconciled !==
+    // objectsToCreate` would therefore be true on every v3 entry into this stage, forcing an
+    // unnecessary commit-lock write on every resume. Compare by value instead, matching the
+    // sibling block's own JSON.stringify style.
+    if (JSON.stringify(reconciled) !== JSON.stringify(objectsToCreate)) {
+      const transform = (current) => reconcileObjectsToCreate({ objectsToCreate: current, manifest: frozenManifest, parsedPlan })
+      const updated = await updateObjectStatus(opts.runDir, transform)
+      objectsToCreate = updated ?? reconciled
+      // Safety net: if every referencing iteration binding's object got marked out_of_scope in
+      // this reconcile call, log a diagnostic. This is the "mass-descope" case where the entire
+      // iteration_fixture_bindings set becomes unreachable against the plan/manifest crosswalk —
+      // worth a human look before trusting the run's Stage 5 outcome as clean (Fix E).
+      if (everyReferencedObjectDemoted(objectsToCreate)) {
+        await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+          'v3 reconcile marked every fixture-bound object out_of_scope in this run — the entire ' +
+          'iteration_fixture_bindings set is unreachable against the current plan/manifest crosswalk.',
+          'This is unusual and worth a human look before trusting this run\'s Stage 5 outcome as ' +
+          'genuinely clean — verify the plan/manifest are actually in sync (not a reconcile defect) ' +
+          'before proceeding.'))
+      }
+    }
+  }
+
   // Per-object attempt count, from events.jsonl `object_start` events (one per real
   // dispatch — markUnitDispatched/runStageMarkDispatched.mjs) — mirrors the execution
   // stage's scenario-side attemptCount (buildEligibilityInputs, above). Checklist 2 / Task 6
@@ -1874,7 +1916,7 @@ export async function runObjectCreation(state, opts) {
   // Per-unit rework: status enum is the source of truth. Treat the legacy
   // boolean `created: true` as equivalent to status='created' for backward compat
   // with fixtures and runs that pre-date the manifest status migration.
-  const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed'])
+  const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'out_of_scope'])
   // Checklist 2 / Task 6 (fix A4): a partial/failed entry whose authoritative components[]
   // carries at least one validated 'failed' component is RETRYABLE — up to the same
   // MAX_SPAWN_ATTEMPTS object_start budget scenarios already use — instead of permanently
@@ -1899,7 +1941,7 @@ export async function runObjectCreation(state, opts) {
       ...(objectsToCreate.standalone_files || []),
       ...(objectsToCreate.strategy_objects || []),
     ]
-    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.created === true)
+    const anyCreated = allItems.some(o => o.status === 'created' || o.status === 'partial' || o.status === 'failed' || o.status === 'out_of_scope' || o.created === true)
     if (anyCreated && process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS === '1') {
       const zeroEntries = await collectZeroFindingObjectEntries(opts.runDir, allItems)
       if (zeroEntries.length > 0) {
@@ -3454,6 +3496,15 @@ async function main() {
     // bypass the task.json/run.json stage-handler flow entirely.
     const { runWaiveGateCli, runReingestUnitCli } = await import('../coverage-contract/v3AdminCli.mjs')
     await (opts.stage === 'waive-gate' ? runWaiveGateCli(opts) : runReingestUnitCli(opts))
+    return
+  }
+  if (opts.stage === 'reset-dependency-classification') {
+    // Operator verb for BCIN-8194 Phase 5 (stale fixture reconcile recovery) — unlike waive-gate
+    // and reingest-unit above, this verb DOES touch task.json/run.json: it resets the
+    // dependency_classification stage to pending via the standard state helpers. This allows
+    // a fresh Stage 2 run when objects_to_create has gone stale relative to the current plan.
+    const { runResetDependencyClassificationCli } = await import('../coverage-contract/v3AdminCli.mjs')
+    await runResetDependencyClassificationCli(opts)
     return
   }
 

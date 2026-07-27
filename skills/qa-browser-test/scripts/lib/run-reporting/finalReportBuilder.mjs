@@ -222,8 +222,13 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
  component table — component | status | verified field | observed value | verified_at |
  evidence ref — one row per component; a cached field (location, object_id, row/column
  count) with no matching live-verification record is \`advisory — no live evidence\`, never
- an authoritative outcome. If all objects are status:created, emit "All Stage 5 objects
- created cleanly." instead.)
+ an authoritative outcome. An out_of_scope object must NEVER be listed here — it is
+ descoped-as-stale (its Stage-5 fixture binding no longer matches the current plan), not a
+ defect in the object and not a test failure. If all objects are status:created or
+ out_of_scope, emit "All Stage 5 objects created cleanly." instead — a run where every
+ object is created or correctly descoped as out_of_scope has nothing outstanding. Optionally
+ note the count of out_of_scope objects in one line so a human reviewer sees they exist,
+ without cluttering the failure listing.)
 
 ## Cost Summary
 

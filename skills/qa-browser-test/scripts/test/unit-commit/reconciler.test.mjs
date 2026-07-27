@@ -193,6 +193,25 @@ describe('reconcileFromDisk', () => {
     expect(task.stages.object_creation.items_total).toBe(2)
   })
 
+  // Task 4, Part C: an out_of_scope object (Task 3's v3 reconcile demotion for a stale
+  // fixture binding) represents real, terminal, resolved work — Task 3's own anyCreated
+  // fix (f4b0399c) already treats it as equivalent to created/partial/failed for "real
+  // work happened" accounting. items_completed must count it too, or a v3 run with
+  // descoped objects under-reports progress in task.json / the handoff.
+  it('counts an out_of_scope entry in items_completed alongside created (BCIN-8194 Phase 3a)', async () => {
+    await seedRun(runDir, { manifest: {
+      strategy_objects: [
+        { name: 'A', status: 'created' },
+        { name: 'B', status: 'out_of_scope' },
+      ],
+      standalone_files: [],
+    } })
+    await reconcileFromDisk(runDir)
+    const task = await readJson(join(runDir, 'task.json'))
+    expect(task.stages.object_creation.items_completed).toBe(2)
+    expect(task.stages.object_creation.items_total).toBe(2)
+  })
+
   it('recomputes task.json.scenarios[] from scenarios/<id>/result.json', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })

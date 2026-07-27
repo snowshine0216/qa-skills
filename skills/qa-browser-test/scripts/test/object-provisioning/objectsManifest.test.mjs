@@ -66,8 +66,27 @@ describe('objectsManifest', () => {
     }
     expect(summarizeStatus(manifest)).toEqual({
       total: 5,
-      pending: 1, in_progress: 1, created: 1, partial: 1, failed: 1,
+      pending: 1, in_progress: 1, created: 1, partial: 1, failed: 1, out_of_scope: 0,
     })
+  })
+
+  // Task 4, Part B: once STATUSES includes 'out_of_scope' (Part A), isValidStatus
+  // treats it as valid on the legacy branch, so `s = 'out_of_scope'` and
+  // `counts[s] += 1` executes against a key that must exist on the count-object
+  // literal — otherwise counts.out_of_scope is undefined and `undefined + 1`
+  // silently produces NaN in the returned summary instead of throwing.
+  it('counts an out_of_scope entry as its own bucket, never NaN, and keeps total correct', () => {
+    const manifest = {
+      strategy_objects: [
+        { name: 'A', status: 'created' },
+        { name: 'B', status: 'out_of_scope' },
+      ],
+      standalone_files: [],
+    }
+    const counts = summarizeStatus(manifest)
+    expect(counts.out_of_scope).toBe(1)
+    expect(Number.isNaN(counts.out_of_scope)).toBe(false)
+    expect(counts.total).toBe(2)
   })
 
   it('isValidStatus rejects unknown values', () => {
@@ -78,7 +97,7 @@ describe('objectsManifest', () => {
   })
 
   it('STATUSES is the exhaustive enum list', () => {
-    expect(STATUSES).toEqual(['pending', 'in_progress', 'created', 'partial', 'failed'])
+    expect(STATUSES).toEqual(['pending', 'in_progress', 'created', 'partial', 'failed', 'out_of_scope'])
   })
 
   // Dead facade export removed (release review): objectsManifest.mjs no
@@ -117,6 +136,18 @@ describe('objectsManifest — sub-object-v1 (matrix) mode', () => {
     expect(counts.total).toBe(3)
     // 'planned' (DB1, V1_1) maps to pending bucket; 'pending' (S1_1) too → pending 3
     expect(counts.pending).toBe(3)
+  })
+
+  // Task 4, Part B: sub-object-v1 objects can never carry iteration_fixture_bindings or be
+  // routed through reconcileObjectsToCreate (verified: the matrix path in runStage.mjs's
+  // runObjectCreation returns/throws-spawn-signal before the v3 reconcile block ever runs,
+  // and reconcileObjectsToCreate only ever maps strategy_objects[]/standalone_files[]), so
+  // 'out_of_scope' can never appear in RUNTIME_TERMINAL's input here in practice. The
+  // out_of_scope:0 key is still added to this branch's count-object literal defensively, for
+  // a uniform summarizeStatus output shape across both branches — pinned here.
+  it('summarizeStatus always includes an out_of_scope key on the matrix branch, even with none present (uniform shape)', () => {
+    const counts = summarizeStatus(matrixManifest())
+    expect(counts.out_of_scope).toBe(0)
   })
   it('legacy manifests still work unchanged', () => {
     const legacy = { strategy_objects: [{ name: 'A', status: 'created' }], standalone_files: [] }
@@ -531,6 +562,18 @@ describe('incompleteObjectsAtHandoff', () => {
   it('returns an empty array for an empty manifest', () => {
     expect(incompleteObjectsAtHandoff({ strategy_objects: [], standalone_files: [] })).toEqual([])
     expect(incompleteObjectsAtHandoff({ schema_version: 'sub-object-v1', objects: [] })).toEqual([])
+  })
+
+  // Task 4, Part A: out_of_scope is a Task-3-introduced terminal status (a v3 reconcile
+  // demotes an object whose bindings are unreachable against a fresh manifest crosswalk) —
+  // it must be handled at handoff exactly like created/partial/failed, never flagged as
+  // "left in non-terminal status". Confirmed live bug per f4b0399c's repro before this fix.
+  it('does NOT flag an out_of_scope object as incomplete at handoff', () => {
+    const manifest = {
+      strategy_objects: [{ name: 'Stale-Fixture-Object', status: 'out_of_scope' }],
+      standalone_files: [],
+    }
+    expect(incompleteObjectsAtHandoff(manifest)).toEqual([])
   })
 })
 

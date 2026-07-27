@@ -7,10 +7,11 @@
 // Global Constraints: "warn at 128 KiB aggregate classifier output and fail
 // at 256 KiB."
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
 import {
   promoteClassifierOutput,
   classifierStagingOutputPath,
@@ -19,6 +20,22 @@ import { readObjectsManifest, replaceObjectsManifest } from '../../lib/object-pr
 import { canonicalObjectsDirectory } from '../../lib/object-provisioning/objectsRecovery.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
+
+// BCIN-8194 Phase 3a Step 1: every promotion now stamps `source_plan_sha256`
+// (see the new "plan provenance stamp" describe block below), using the same
+// createHash('sha256').update(planBytes ?? '').digest('hex') pattern
+// verifyPlanDigest (executionContractV3.mjs) already uses. None of the
+// makeRunDir() fixtures below create a context/qa_plan_input.md file, so
+// every pre-existing aggregate-equality assertion in this file must expect
+// the hash of an ABSENT plan — sha256("") — folded in.
+const EMPTY_PLAN_SHA256 = createHash('sha256').update('').digest('hex')
+
+function writePlanContext(runDir, text) {
+  const planPath = join(runDir, 'context', 'qa_plan_input.md')
+  mkdirSync(dirname(planPath), { recursive: true })
+  writeFileSync(planPath, text, 'utf8')
+  return planPath
+}
 
 const dirs = []
 function makeRunDir(prefix) {
@@ -84,8 +101,8 @@ describe('promoteClassifierOutput — happy path', () => {
     const result = await promoteClassifierOutput(runDir, stagingPath)
 
     expect(result.canonicalDirectory).toBe(canonicalObjectsDirectory(runDir))
-    expect(result.aggregate).toEqual(FIXTURE)
-    expect(await readObjectsManifest(runDir)).toEqual(FIXTURE)
+    expect(result.aggregate).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
+    expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(existsSync(stagingPath)).toBe(false)
   })
 
@@ -96,7 +113,7 @@ describe('promoteClassifierOutput — happy path', () => {
 
     await promoteClassifierOutput(runDir, stagingPath)
 
-    expect(await readObjectsManifest(runDir)).toEqual(FIXTURE)
+    expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     // The canonical store's own bytes are lean, regardless of the staging file's whitespace.
     const manifestJson = readFileSync(join(canonicalObjectsDirectory(runDir), 'manifest.json'), 'utf8')
     expect(manifestJson).toBe(manifestJson.trim() + '\n')
@@ -147,7 +164,7 @@ describe('promoteClassifierOutput — size policy (plan-shared-context.md: warn 
 
     const result = await promoteClassifierOutput(runDir, stagingPath)
 
-    expect(result.aggregate).toEqual(big)
+    expect(result.aggregate).toEqual({ ...big, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(existsSync(stagingPath)).toBe(false)
     const events = await readEvents(runDir)
     const warning = events.find((e) => e.kind === 'classifier_output_size_warning')
@@ -184,7 +201,7 @@ describe('promoteClassifierOutput — concurrent promotions (Task 7 locked-insta
 
     expect(a.status).toBe('fulfilled')
     expect(b.status).toBe('fulfilled')
-    expect(await readObjectsManifest(runDir)).toEqual(FIXTURE)
+    expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(existsSync(stagingPathA)).toBe(false)
     expect(existsSync(stagingPathB)).toBe(false)
   })
@@ -213,5 +230,123 @@ describe('promoteClassifierOutput — concurrent promotions (Task 7 locked-insta
     const aWon = a.status === 'fulfilled'
     expect(existsSync(stagingPathA)).toBe(!aWon)
     expect(existsSync(stagingPathB)).toBe(aWon)
+  })
+})
+
+// BCIN-8194 Phase 3a Step 1 (plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md,
+// Steps #1): stamp objects_to_create with the plan provenance it was derived
+// from, at promotion time, so a later step can compare it against the frozen
+// v3 manifest's plan_sha256. Reuses verifyPlanDigest's exact hash pattern
+// (executionContractV3.mjs) — createHash('sha256').update(planBytes ?? '').
+describe('promoteClassifierOutput — plan provenance stamp (BCIN-8194 Phase 3a Step 1)', () => {
+  it('stamps source_plan_sha256 matching sha256(context/qa_plan_input.md), built via spread (never mutating aggregate)', async () => {
+    const runDir = makeRunDir('classifier-promo-stamp-')
+    const planPath = writePlanContext(runDir, '# QA Plan\n\nScenario: does a thing.\n')
+    const expectedHash = createHash('sha256').update(readFileSync(planPath)).digest('hex')
+    const stagingPath = classifierStagingOutputPath(runDir)
+    const stagingSourceJson = JSON.stringify(FIXTURE)
+    writeStaging(stagingPath, FIXTURE)
+
+    const result = await promoteClassifierOutput(runDir, stagingPath)
+
+    // The shared FIXTURE constant (used across this whole file) must never
+    // be mutated in place — the stamp is added via spread onto a new object.
+    expect(JSON.stringify(FIXTURE)).toBe(stagingSourceJson)
+    expect(FIXTURE.source_plan_sha256).toBeUndefined()
+
+    expect(result.aggregate.source_plan_sha256).toBe(expectedHash)
+    expect(result.aggregate).toEqual({ ...FIXTURE, source_plan_sha256: expectedHash })
+  })
+
+  it('never mutates the INTERNAL aggregate object parsed from the staging bytes — the stamp must land via spread onto a new object, not an in-place write', async () => {
+    // The previous test's "never mutating aggregate" proof only observed the
+    // external FIXTURE constant, which promoteClassifierOutput never gets a
+    // reference to — it re-parses the staging file's own bytes into its own
+    // `aggregate` object via JSON.parse, so mutating THAT internal object in
+    // place (e.g. `aggregate.source_plan_sha256 = hash; return aggregate`
+    // instead of `{ ...aggregate, source_plan_sha256: hash }`) could never
+    // touch the external FIXTURE and would slip past that assertion. Spy on
+    // the global JSON.parse to capture the actual return value of the parse
+    // call that reads the staging bytes, then assert THAT object was left
+    // untouched.
+    const runDir = makeRunDir('classifier-promo-stamp-nomutate-internal-')
+    writePlanContext(runDir, '# QA Plan\n\nScenario: does a thing.\n')
+    const stagingPath = classifierStagingOutputPath(runDir)
+    const stagingSourceJson = JSON.stringify(FIXTURE)
+    writeStagingRaw(stagingPath, stagingSourceJson)
+
+    const originalParse = JSON.parse.bind(JSON)
+    const parsedFromStagingBytes = []
+    const parseSpy = vi.spyOn(JSON, 'parse').mockImplementation((text, reviver) => {
+      const value = originalParse(text, reviver)
+      // Only capture the specific call parsing the exact staging bytes this
+      // test wrote — every other JSON.parse call in the promotion path
+      // (e.g. re-reading the installed canonical store) parses different,
+      // already-stamped text and must not be confused with it.
+      if (text === stagingSourceJson) parsedFromStagingBytes.push(value)
+      return value
+    })
+
+    let result
+    try {
+      result = await promoteClassifierOutput(runDir, stagingPath)
+    } finally {
+      parseSpy.mockRestore()
+    }
+
+    expect(parsedFromStagingBytes).toHaveLength(1)
+    const internalAggregate = parsedFromStagingBytes[0]
+    // This is the object a mutate-in-place implementation would have
+    // written the stamp onto directly — proving it is untouched is the
+    // actual "never mutating aggregate" guarantee.
+    expect(internalAggregate.source_plan_sha256).toBeUndefined()
+    expect(result.aggregate.source_plan_sha256).toBeTruthy()
+  })
+
+  it('the post-install verification comparison still passes — installed store and returned aggregate agree, stamp included', async () => {
+    const runDir = makeRunDir('classifier-promo-stamp-verify-')
+    const planPath = writePlanContext(runDir, 'plan revision A')
+    const expectedHash = createHash('sha256').update(readFileSync(planPath)).digest('hex')
+    const stagingPath = classifierStagingOutputPath(runDir)
+    writeStaging(stagingPath, FIXTURE)
+
+    const result = await promoteClassifierOutput(runDir, stagingPath)
+    const installed = await readObjectsManifest(runDir)
+
+    expect(installed.source_plan_sha256).toBe(expectedHash)
+    expect(canonicalLeanJson(result.aggregate)).toBe(canonicalLeanJson(installed))
+  })
+
+  it('falls back to sha256("") when context/qa_plan_input.md is absent — same planBytes ?? \'\' fallback verifyPlanDigest uses', async () => {
+    const runDir = makeRunDir('classifier-promo-stamp-noplan-')
+    const stagingPath = classifierStagingOutputPath(runDir)
+    writeStaging(stagingPath, FIXTURE)
+
+    const result = await promoteClassifierOutput(runDir, stagingPath)
+
+    expect(result.aggregate.source_plan_sha256).toBe(EMPTY_PLAN_SHA256)
+  })
+
+  it('is idempotent: re-promoting identical staged content against the same plan bytes succeeds for both callers', async () => {
+    const runDir = makeRunDir('classifier-promo-stamp-idempotent-')
+    const planPath = writePlanContext(runDir, 'stable plan bytes, unchanged between both promotions')
+    const expectedHash = createHash('sha256').update(readFileSync(planPath)).digest('hex')
+    const stagingPathA = join(runDir, '.staging', 'objects-to-create', 'classifier-output-a.json')
+    const stagingPathB = join(runDir, '.staging', 'objects-to-create', 'classifier-output-b.json')
+    writeStaging(stagingPathA, FIXTURE)
+    writeStaging(stagingPathB, FIXTURE)
+
+    const [a, b] = await Promise.allSettled([
+      promoteClassifierOutput(runDir, stagingPathA),
+      promoteClassifierOutput(runDir, stagingPathB),
+    ])
+
+    expect(a.status).toBe('fulfilled')
+    expect(b.status).toBe('fulfilled')
+    expect(a.value.aggregate.source_plan_sha256).toBe(expectedHash)
+    expect(b.value.aggregate.source_plan_sha256).toBe(expectedHash)
+    expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: expectedHash })
+    expect(existsSync(stagingPathA)).toBe(false)
+    expect(existsSync(stagingPathB)).toBe(false)
   })
 })
