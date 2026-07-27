@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
@@ -9,6 +9,7 @@ import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, formatOverflowSidecar } from '../phaseDescriptions/phase5a.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { collectCollapseEvidenceTopicalityAdvisories } from '../spine/collapseEvidenceTopicality.mjs'
 
 // Batch-5: split out of promptBuilders.mjs -- the two public per-phase agent-descriptor
 // builders. buildSinglePhaseReviewAgent was 61 lines (over the 50-line limit); its
@@ -55,7 +56,22 @@ async function buildPhase5aReviewDescription(featureId, runDir, task, paths) {
     if (overflowPairs.length > 0) {
       await writeFile(overflowSidecarPath, formatOverflowSidecar(overflowPairs), 'utf8')
     }
-    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
+    const collapseAdvisoryPath = await writeCollapseEvidenceAdvisories(featureId, runDir)
+    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
+}
+
+async function writeCollapseEvidenceAdvisories(featureId, runDir) {
+  const path = join(runDir, 'context', 'collapse_evidence_advisories.md')
+  let spine = {}
+  try { spine = JSON.parse(await readFile(join(runDir, 'coverage_spine.json'), 'utf8')) } catch { /* legacy/no-spine */ }
+  const names = await readdir(join(runDir, 'context')).catch(() => [])
+  const entries = await Promise.all(names.map(async (name) => [name, await readFile(join(runDir, 'context', name), 'utf8').catch(() => '')]))
+  const advisories = collectCollapseEvidenceTopicalityAdvisories({ spine, artifacts: new Map(entries) })
+  const body = advisories.length === 0
+    ? '# Collapse evidence topicality advisories\n\n_no off-topic collapse evidence detected_\n'
+    : `# Collapse evidence topicality advisories\n\n${advisories.map((advisory) => `- ${advisory.code}: ${advisory.message}`).join('\n')}\n`
+  await writeFile(path, body, 'utf8')
+  return path
 }
 
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5b branch: the phase5b review

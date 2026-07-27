@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { unitResultPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
+import { unitResultPath, unitMetaPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { buildV3ExecutionView } from './executionContractV3.mjs'
 import { assertV3ManifestIntegrity } from './v3ManifestIntegrity.mjs'
-import { appendUnitEvent } from './checkJournal.mjs'
+import { appendUnitEvent, journaledAttempt } from './checkJournal.mjs'
 import { deriveUnitStatuses, aggregateV3Run } from './statusAggregate.mjs'
 import {
   activationEventsAfterMasterPass,
@@ -17,6 +17,7 @@ import {
   checkAmplificationGates,
 } from './amplificationMetrics.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
+import { waivedGateIds } from './gateWaiver.mjs'
 
 export const V3_JOURNAL_FILENAME = 'coverage_v3_unit_journal.json'
 const TERMINAL = new Set(['pass', 'fail', 'blocked', 'unsupported', 'cancelled', 'deferred'])
@@ -53,9 +54,14 @@ function normalizedResult(result) {
   return { status, failureKind }
 }
 
+// A derived event is recorded at attempt 0 — it is not an execution attempt of the
+// unit it lands on, so the unit's own later result (attempt >= 1) supersedes it and
+// ingestV3Results will re-ingest. That is what makes a falsely-propagated block
+// self-correcting instead of permanent.
 function appendDerived(events, event, sourceUnitId) {
   return appendUnitEvent(events, {
     ...event,
+    attempt: 0,
     ...(TERMINAL.has(event.status) && event.evidence == null
       ? { evidence: { derived_from: sourceUnitId, reason: event.reason } }
       : {}),
@@ -75,12 +81,13 @@ function activateCanariesWithinBudget(view, events, masterId) {
   }, events)
 }
 
-function appendOwnResult(view, document, unit, result) {
+function appendOwnResult(view, document, unit, result, attempt) {
   const { status, failureKind } = normalizedResult(result)
   let events = appendUnitEvent(document.events, {
     unit_id: unit.unit_id,
     status,
     reason: failureKind,
+    attempt,
     evidence: evidenceOf(result),
   })
   if (status === 'pass' && unit.role === 'master') {
@@ -93,7 +100,14 @@ function applyFailurePropagation(view, document, unit, result) {
   const { status, failureKind } = normalizedResult(result)
   if (status === 'fail' || status === 'blocked') {
     const statuses = deriveUnitStatuses(view, document.events)
-    const propagated = propagationEventsForFailure(view, statuses, { unit_id: unit.unit_id, failure_kind: failureKind })
+    const propagated = propagationEventsForFailure(view, statuses, {
+      unit_id: unit.unit_id,
+      failure_kind: failureKind,
+      // Opt-in escape hatch: a result may declare `fixture_block_scope: "global"` to
+      // fan a fixture failure out across every surface, as the scheduler did
+      // unconditionally before Phase 1a. Absent means surface-scoped.
+      fixture_block_scope: result.fixture_block_scope,
+    })
     const events = propagated.events.reduce(
       (all, event) => appendDerived(all, event, unit.unit_id),
       document.events,
@@ -109,15 +123,42 @@ export async function loadV3Runtime(runDir, manifest) {
   return { view, document }
 }
 
-export async function ingestV3Results(runDir, runtime) {
+// The attempt a unit's on-disk artifacts claim. meta.json is written by the unit-commit
+// boundary (atomicUnitCommit) and is the authoritative per-unit attempt counter; a unit
+// whose meta.json predates that field, or has none at all, counts as attempt 1.
+async function onDiskAttempt(unitDir) {
+  const meta = await readJson(unitMetaPath(unitDir), null)
+  return Number.isInteger(meta?.attempt) ? meta.attempt : 1
+}
+
+// A unit is re-ingested when its on-disk attempt EXCEEDS the attempt its latest journal
+// event claims. Before Phase 1b the gate was "not already terminal", which meant a
+// corrected executor could write a new result.json, bump the attempt and run write-meta —
+// all exiting 0 — and the correction never reached the journal; the only remedy was to
+// hand-edit coverage_v3_unit_journal.json. The journal is append-only last-event-wins, so
+// a corrective event was always legal; only this gate was wrong.
+//
+// Equal or lower attempt is a no-op, which keeps an ordinary resume idempotent and makes a
+// stale restored copy of result.json unable to overwrite newer journaled truth.
+function supersedes(document, unitId, attempt) {
+  return attempt > journaledAttempt(document.events, unitId)
+}
+
+export async function ingestV3Results(runDir, runtime, { reingestUnitIds = [] } = {}) {
+  const forced = new Set(reingestUnitIds)
   const rows = await Promise.all(runtime.view.units.map(async (unit) => {
-    const result = await readJson(unitResultPath(scenarioContainerDir(runDir, unit.unit_id)), null)
-    return { unit, result }
+    const unitDir = scenarioContainerDir(runDir, unit.unit_id)
+    const result = await readJson(unitResultPath(unitDir), null)
+    return { unit, result, attempt: result ? await onDiskAttempt(unitDir) : 1 }
   }))
   const initialStatuses = deriveUnitStatuses(runtime.view, runtime.document.events)
-  const fresh = rows.filter(({ unit, result }) => result && !TERMINAL.has(initialStatuses.get(unit.unit_id)))
+  const fresh = rows.filter(({ unit, result, attempt }) => result && (
+    !TERMINAL.has(initialStatuses.get(unit.unit_id))
+    || forced.has(unit.unit_id)
+    || supersedes(runtime.document, unit.unit_id, attempt)
+  ))
   const recorded = fresh.reduce(
-    (document, { unit, result }) => appendOwnResult(runtime.view, document, unit, result),
+    (document, { unit, result, attempt }) => appendOwnResult(runtime.view, document, unit, result, attempt),
     runtime.document,
   )
   const document = fresh.reduce(
@@ -170,8 +211,20 @@ export function stateCompatibleV3Scenarios(scenarios, runtime) {
   return scenarios.filter((scenario) => allowed.has(scenario.v3?.campaign_id))
 }
 
-export function v3Completion(runtime) {
+// `waiverDocument` is the parsed coverage_v3_gate_waiver.json (read at the I/O boundary by
+// the caller, so this stays pure). Absent/empty means no waiver, which is today's behavior
+// exactly. A waived gate does not fail the run, but it is never silent: it comes back in
+// `gates.waived` and the caller records the full attributed entries in the metrics artifact.
+export function v3Completion(runtime, waiverDocument) {
   const aggregate = aggregateV3Run(runtime.view, runtime.document.events)
   const metrics = computeAmplificationMetrics(runtime.view, runtime.document.events)
-  return { aggregate, metrics, gates: checkAmplificationGates(metrics) }
+  return { aggregate, metrics, gates: checkAmplificationGates(metrics, waivedGateIds(waiverDocument)) }
+}
+
+// Pure: the attributed waiver entries that actually waived a real violation — what belongs
+// in coverage_v3_metrics.json. A waiver for a gate that did not violate is not reported,
+// because nothing was waived.
+export function appliedGateWaivers(waiverDocument, gates) {
+  const waived = new Set(gates?.waived ?? [])
+  return (waiverDocument?.waivers ?? []).filter((entry) => waived.has(entry?.gate))
 }

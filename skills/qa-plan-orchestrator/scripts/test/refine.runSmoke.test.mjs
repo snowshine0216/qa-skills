@@ -160,6 +160,7 @@ describe('runRefine — add + merge-into apply subprocess smoke (synthetic late-
           reason: 'new evidence introduces this flow via the late figma capture',
           category: 'Cat',
           subcategory: 'Sub',
+          steps: [{ action: 'Reset the sort', expected: 'The default sort is restored' }],
           new_matrix: ['Library-Report/authoring'],
         },
       ],

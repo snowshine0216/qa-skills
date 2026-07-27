@@ -29,6 +29,15 @@ describe('parseLintBaseline', () => {
     expect(r.ok).toBe(false)
     expect(r.regions.map((region) => region.line)).toEqual([2, 3, 4])
   })
+
+  it('flags a hand-edited duplicate top-level section before refine can apply rows', () => {
+    const md = ['- Core Functional Flows', '    - Delivery', '        * <P1> Scenario', '            - Step', '- Core Functional Flows'].join('\n')
+    const r = parseLintBaseline(md)
+    expect(r.ok).toBe(false)
+    expect(r.regions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ line: 5, expectedIndent: 'a unique top-level section title' }),
+    ]))
+  })
 })
 
 // New coverage (batch-7): formatHaltRefineParse previously had no direct unit

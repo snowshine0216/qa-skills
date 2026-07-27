@@ -1357,3 +1357,10 @@ index declare itself non-promotable via frontmatter.
 **Effort:** M
 **Priority:** P2
 **Depends on:** none
+
+# Ship review follow-ups
+
+- [ ] Make phase-2.5 sibling resolver retries invalidate an attempt that later fails final validation, so resume dispatches a fresh attempt.
+- [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
+- [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.
+- [ ] Avoid treating valid non-file evidence IDs as off-topic collapse citations.

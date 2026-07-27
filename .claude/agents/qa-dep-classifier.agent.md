@@ -17,9 +17,11 @@ Given a QA plan (markdown), analyze every scenario and identify all dependencies
 Write ONE JSON file to the exact staging path given in your prompt — always
 `<runDir>/.staging/objects-to-create/classifier-output.json`, never a file
 named `objects_to_create.json` at the run root. That staging file is later
-promoted into the canonical `objects_to_create/` store by the pipeline, not
-by you — pretty-printed or minified JSON are both fine; only the promoted
-copy is canonicalized. The JSON itself has two arrays:
+validated by the emitter, which atomically promotes it to the run-root
+`objects_to_create.json` and writes `objects_classifier_output.md`; never
+write either root deliverable yourself. Pretty-printed or minified JSON are
+both fine; only the promoted copy is canonicalized. The JSON itself has two
+arrays:
 
 1. **standalone_files** — files that test scenarios import, upload, or read (CSV, Excel, text, etc.)
 2. **strategy_objects** — platform objects that must exist in the test environment (dashboards, reports, dossiers, prompts, etc.)

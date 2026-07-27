@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runObjectCreation } from '../lib/pipeline/runStage.mjs'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
 function buildState(runDir, overrides = {}) {
   const task = defaultTask('R1', '/p.md', null, {})
@@ -11,7 +12,7 @@ function buildState(runDir, overrides = {}) {
     task.stages[k] = { ...task.stages[k], status: 'completed' }
   }
   const run = defaultRun('R1')
-  run.strategy_test_run_dir = '/tmp/strategy-test/runs/R1'
+  run.strategy_test_run_dir = seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'R1' })
   return {
     taskPath: join(runDir, 'task.json'),
     runPath: join(runDir, 'run.json'),

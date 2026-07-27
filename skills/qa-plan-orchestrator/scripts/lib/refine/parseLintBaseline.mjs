@@ -8,6 +8,8 @@
 // this at the very top, before the UX gate or the no-op gate, and halts
 // (HALT_REFINE_PARSE, exit 4 on stderr) rather than auto-fixing a hand-edit.
 import { BULLET_RE } from '../scenarioOps/scenarioBlockEngine.mjs'
+import { parseSectionTree } from '../scenarioOps/sectionLocator.mjs'
+import { findDuplicateTopLevelSections } from './lintRefinedPlan.mjs'
 
 export function parseLintBaseline(markdown) {
   const lines = String(markdown || '').split('\n')
@@ -18,6 +20,9 @@ export function parseLintBaseline(markdown) {
     if (m[1].length % 4 !== 0) {
       regions.push({ line: idx + 1, expectedIndent: 'a multiple of 4 spaces', got: `${m[1].length} spaces` })
     }
+  })
+  findDuplicateTopLevelSections(parseSectionTree(lines)).forEach((node) => {
+    regions.push({ line: node.start + 1, expectedIndent: 'a unique top-level section title', got: `duplicate section "${node.title}"` })
   })
   return { ok: regions.length === 0, regions }
 }

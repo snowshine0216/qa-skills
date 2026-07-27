@@ -10,9 +10,9 @@
 // makes the guard cover object commits, which previously mutated the objects manifest
 // and events.jsonl before reconcileFromDisk's own guard finally fired.
 import { existsSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { listUnitDirNames } from './unitContainer.mjs'
 import { isV2UnitId } from '../coverage-contract/executionUnitId.mjs'
 import { assertManifestReadable, hasDeclaredV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 
@@ -28,7 +28,7 @@ const MANIFEST_FILE = 'coverage_execution_manifest.json'
 export async function readRunScenarioIds(runDir) {
   const task = await readJson(join(runDir, 'task.json'), null).catch(() => null)
   const taskIds = (task?.scenarios || []).map((scenario) => scenario?.id)
-  const dirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  const dirs = await listUnitDirNames(runDir)
   const resultIds = dirs.filter((id) => existsSync(join(runDir, 'scenarios', id, 'result.json')))
   return [...taskIds, ...resultIds]
 }

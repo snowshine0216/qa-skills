@@ -25,6 +25,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { classifierStagingOutputPath } from '../lib/object-provisioning/classifierPromotion.mjs'
+import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -68,7 +69,7 @@ function setupRunDir(qaPlanContent = '# QA Plan\n- Core\n  - Basic\n    - Scenar
   const run = {
     run_id: 'TEST-001',
     started_at: '2026-01-01T00:00:00Z',
-    strategy_test_run_dir: '/tmp/test-st-run-dir',
+    strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'TEST-001' }),
   }
   writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
@@ -228,7 +229,9 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
       const prompt = manifest.requests[0].openclaw.args.task
-      expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /tmp/test-st-run-dir')
+      // Seeded by setupRunDir() via seedStrategyTestRun — the fixture no longer binds
+      // to a stub path, so the expected value tracks the real seeded dir per-test.
+      expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${join(runDir, '.strategy-test-run')}`)
       expect(prompt).toContain('## Preflight (do this first)')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
@@ -246,7 +249,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
       const prompt = manifest.requests[0].openclaw.args.task
-      expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /tmp/test-st-run-dir')
+      expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${join(runDir, '.strategy-test-run')}`)
       expect(prompt).not.toContain('WIKI_INJECTED')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
@@ -286,7 +289,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       const run = {
         run_id: 'TEST-002',
         started_at: '2026-01-01T00:00:00Z',
-        strategy_test_run_dir: '/tmp/test-st-run-dir',
+        strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'TEST-002' }),
       }
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
       // Seed 1 spawn event to simulate prior test_plan spawn

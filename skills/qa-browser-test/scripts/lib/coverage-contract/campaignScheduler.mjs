@@ -63,9 +63,12 @@ function dependentsOf(view, campaignId) {
 const blockEvent = (unitId, reason) => ({ unit_id: unitId, status: 'blocked', reason })
 const notTerminal = (statuses) => (u) => !TERMINAL.has(statuses.get(u.unit_id))
 
-function fixtureFailureEvents(view, statuses, failed) {
+function fixtureFailureEvents(view, statuses, failed, fixtureBlockScope) {
+  const sameFixture = (u) => u.unit_id !== failed.unit_id && u.fixture != null && u.fixture === failed.fixture
+  const isGlobal = fixtureBlockScope === 'global'
+  const matchesScope = (u) => isGlobal || u.surface === failed.surface
   return (view.units ?? [])
-    .filter((u) => u.unit_id !== failed.unit_id && u.fixture != null && u.fixture === failed.fixture)
+    .filter((u) => sameFixture(u) && matchesScope(u))
     .filter(notTerminal(statuses))
     .map((u) => blockEvent(u.unit_id, 'fixture'))
 }
@@ -98,14 +101,21 @@ function productFailureEvents(view, statuses, failed) {
 // Pure: typed failure propagation. Product assertion failure stops that
 // campaign's dependents and non-diagnostic canaries — declared diagnostics
 // activate instead — and never touches independent P0/P1 work. Fixture failure
-// blocks every non-terminal consumer of that fixture. Reset failure blocks
-// every campaign sharing the contaminated state. Auth / environment /
-// build-health failures pause the WHOLE run (no per-unit events).
-export function propagationEventsForFailure(view, statuses, { unit_id, failure_kind }) {
+// blocks every non-terminal consumer of that fixture ON THE SAME SURFACE as the
+// failed unit (read from the unit itself, never its campaign — a canary's
+// surface may legitimately differ from its campaign master's). Passing
+// `fixture_block_scope: 'global'` on the failure opts back into the old
+// fixture-name-only fan-out across every surface; any other value (including
+// absent) is surface-scoped. Reset failure blocks every campaign sharing the
+// contaminated state. Auth / environment / build-health failures pause the
+// WHOLE run (no per-unit events).
+export function propagationEventsForFailure(view, statuses, { unit_id, failure_kind, fixture_block_scope }) {
   if (RUN_PAUSING_FAILURES.has(failure_kind)) return { pauseRun: true, events: [] }
   const failed = (view?.units ?? []).find((u) => u.unit_id === unit_id)
   if (!failed) return { pauseRun: false, events: [] }
-  if (failure_kind === 'fixture') return { pauseRun: false, events: fixtureFailureEvents(view, statuses, failed) }
+  if (failure_kind === 'fixture') {
+    return { pauseRun: false, events: fixtureFailureEvents(view, statuses, failed, fixture_block_scope) }
+  }
   if (failure_kind === 'reset') return { pauseRun: false, events: resetFailureEvents(view, statuses, failed) }
   return { pauseRun: false, events: productFailureEvents(view, statuses, failed) }
 }

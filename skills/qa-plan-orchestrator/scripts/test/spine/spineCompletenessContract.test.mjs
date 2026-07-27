@@ -16,6 +16,7 @@ import {
   deriveSourceAccounting,
   validateSpineV2,
   validateRequiredCapabilityConsumption,
+  validateSiblingConsumption,
   carryForwardOrchestratorOwnedFields,
 } from '../../lib/spine/spineCompletenessContract.mjs'
 import * as contractModule from '../../lib/spine/spineCompletenessContract.mjs'
@@ -29,6 +30,33 @@ describe('spineCompletenessContract — constants (criteria 1, 6, 11)', () => {
     expect(CONTRACT_SOURCES).toEqual(['capability_matrix', 'sibling_plans', 'taxonomy_backstop'])
     expect(SOURCE_ACCOUNTING_OUTCOMES).toEqual(['used', 'empty', 'unreachable', 'not-applicable'])
     expect(SPINE_CONTRACT_VERSION).toBe(2)
+  })
+})
+
+describe('spineCompletenessContract — selected sibling consumption advisory', () => {
+  const accounting = [
+    { source: 'capability_matrix', outcome: 'not-applicable' },
+    { source: 'sibling_plans', outcome: 'empty', reason: 'no cited artifact' },
+    { source: 'taxonomy_backstop', outcome: 'used' },
+  ]
+  const selectedManifest = {
+    selected: [{ page_id: '123456789', artifact_ids: ['123456789#page'] }],
+  }
+
+  it('emits a soft SIBLING_EVIDENCE_NOT_CITED diagnostic when selected artifacts are unused', () => {
+    expect(validateSiblingConsumption({ manifest: selectedManifest, accounting, attempted: false })).toMatchObject({
+      code: 'SIBLING_EVIDENCE_NOT_CITED',
+      attempted: false,
+    })
+  })
+
+  it('does not diagnose absent selections or sibling evidence that was consumed', () => {
+    expect(validateSiblingConsumption({ manifest: { selected: [] }, accounting, attempted: false })).toBeNull()
+    expect(validateSiblingConsumption({
+      manifest: selectedManifest,
+      accounting: accounting.map((row) => row.source === 'sibling_plans' ? { ...row, outcome: 'used' } : row),
+      attempted: true,
+    })).toBeNull()
   })
 })
 

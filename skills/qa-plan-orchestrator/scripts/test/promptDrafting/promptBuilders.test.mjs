@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -83,6 +83,27 @@ describe('buildSinglePhaseReviewAgent', () => {
       const agent = await buildSinglePhaseReviewAgent('phase5a', 'TEST-2', dir, {})
       expect(agent.prompt).toContain('do NOT edit or write the draft file')
       expect(agent.prompt).toContain('report-only')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('writes an actual collapse-evidence advisory sidecar and names it in the Phase 5a reviewer input', async () => {
+    const featureId = 'TEST-COLLAPSE-ADVISORY'
+    const dir = await makeRunDir(featureId)
+    try {
+      await writeFile(join(dir, 'coverage_spine.json'), JSON.stringify({
+        dimensions: [{ id: 'render-surface', values: [{
+          value: 'Dashboard', role: 'collapsed', reason: 'dashboard rendering mechanism', evidence_ids: ['design.md#document'],
+        }] }],
+      }))
+      await writeFile(join(dir, 'context', 'design.md'), '## document\nThe Document editor persists document definitions only.\n')
+
+      const agent = await buildSinglePhaseReviewAgent('phase5a', featureId, dir, {})
+      const sidecarPath = join(dir, 'context', 'collapse_evidence_advisories.md')
+
+      expect(agent.prompt).toContain(sidecarPath)
+      await expect(readFile(sidecarPath, 'utf8')).resolves.toMatch(/COLLAPSE_EVIDENCE_OFF_TOPIC/)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

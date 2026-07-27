@@ -109,7 +109,7 @@ describe('applyRefine — add places a LEADING-tag scenario and it round-trips (
     const { plan } = applyRefine({ baseline: BCIN8337_LEADING_BASELINE, dispositions: { dispositions: [
       { scenario_title: '<P2> [regression] Re-verify column-axis metric sort after the row-context fix', disposition: 'add', reason: 'new evidence', category: 'EndToEnd', subcategory: 'End-to-End Column-Axis Metric Sort Journeys', new_matrix: ['Library-Report/authoring'] },
     ] } })
-    expect(plan).toContain('- <P2> [regression] Re-verify column-axis metric sort after the row-context fix')
+    expect(plan).toContain('* <P2> [regression] Re-verify column-axis metric sort after the row-context fix')
   })
 
   it('round-trips: the just-added leading-tag scenario is itself findable by a later merge-into', () => {

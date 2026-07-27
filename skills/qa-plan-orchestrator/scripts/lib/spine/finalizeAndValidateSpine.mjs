@@ -165,9 +165,9 @@ function enforceSpineFinalizationPolicy(diagnostics, { degradeV2, spinePath, fea
  * may re-derive source_accounting from current inputs, but must NEVER
  * silently upgrade a grandfathered pre-002 spine.
  */
-export async function finalizeAndValidateSpine({
+export async function finalizeAndValidateSpineResult({
   spine, stanzas, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, env,
-  decisionContext, pendingReview, freshAuthoring, degradeV2, spinePath,
+  decisionContext, pendingReview, freshAuthoring, degradeV2, spinePath, siblingFeedbackAttempted = false,
 }) {
   const inputs = await buildFinalizerInputs({ spine, capabilitySlug, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, stanzas, env })
 
@@ -184,10 +184,15 @@ export async function finalizeAndValidateSpine({
     siblingManifest: inputs.siblingManifestInputs,
     taxonomy: inputs.taxonomyInputs,
     mode: freshAuthoring ? 'fresh' : 'refine',
+    siblingFeedbackAttempted,
   })
 
   reportSpineDiagnostics(result.diagnostics)
   enforceSpineFinalizationPolicy(result.diagnostics, { degradeV2, spinePath, featureId, freshAuthoring })
 
-  return result.spine
+  return result
+}
+
+export async function finalizeAndValidateSpine(args) {
+  return (await finalizeAndValidateSpineResult(args)).spine
 }

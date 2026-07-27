@@ -1,18 +1,22 @@
-// Phase 2.5 sibling-manifest digest gate + attempt-scoped dispatch (spec §8,
-// plan Task 17). Extracted from runPhase2_5.mjs to keep both files under the
-// ~200-line guideline (CLAUDE.md). I/O edge: reads the sibling manifest,
-// dispatches the resolver to an attempt file, renames a rejected attempt.
+// Phase 2.5 sibling-manifest digest gate + attempt-scoped dispatch (spec §8).
+// I/O edge: reads the sibling manifest, dispatches the resolver to an attempt file, and renames a rejected attempt.
 // All DECISIONS are delegated to the pure scripts/lib/sibling/provenance.mjs
 // and scripts/lib/sibling/manifest.mjs — this module only wires them to disk.
-import { randomUUID } from 'node:crypto'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { validateSiblingManifest } from '../sibling/manifest.mjs'
 import { extractSiblingProvenance, validateSiblingProvenance, decideSpineSiblingRefresh } from '../sibling/provenance.mjs'
 import { buildSpineResolverPrompt } from './spineResolverInputs.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
+import { readManifestJson } from './siblingManifestReader.mjs'
 
 export const SIBLING_RANKER_VERSION = 'sibling-ranker-v1'
+
+export function deterministicAttemptId({ manifestDigest, generationId, rejectedCount }) {
+  const digest = createHash('sha256').update(`${manifestDigest}:${generationId}`).digest('hex').slice(0, 16)
+  return `${digest}-r${rejectedCount}`
+}
 
 function toRepoRelative(repoRoot, absPath) {
   return relative(repoRoot, absPath).split(sep).join('/')
@@ -22,19 +26,8 @@ function prefixDigest(digest) {
   return digest ? `sha256:${digest}` : null
 }
 
-async function readManifestJson(manifestPathAbs) {
-  let raw
-  try {
-    raw = await readFile(manifestPathAbs, 'utf8')
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return { status: 'absent', value: null, error: null }
-    return { status: 'error', value: null, error: err.message }
-  }
-  try {
-    return { status: 'ok', value: JSON.parse(raw), error: null }
-  } catch (err) {
-    return { status: 'error', value: null, error: `not valid JSON: ${err.message}` }
-  }
+function isSafeGenerationId(generationId) {
+  return typeof generationId === 'string' && generationId.length > 0 && !/[\\/]/.test(generationId) && generationId !== '.' && generationId !== '..'
 }
 
 // I/O: three-way manifest diagnosis (absent/error/ok) PLUS full structural
@@ -54,6 +47,9 @@ export async function readCurrentSiblingManifestState({ featureId, runDir, repoR
   }
   if (diag.value?.schema_version !== 2) {
     return { status: 'legacy', manifest: diag.value, manifestPath, digest: null, errors: [] }
+  }
+  if (!isSafeGenerationId(diag.value.generation_id)) {
+    return { status: 'invalid', manifest: diag.value, manifestPath, digest: null, errors: ['generation_id must be a non-empty path-safe name'] }
   }
   const { ok, errors, digest } = await validateSiblingManifest({ manifest: diag.value, repoRoot })
   return { status: ok ? 'ok' : 'invalid', manifest: diag.value, manifestPath, digest, errors }
@@ -93,6 +89,17 @@ function attemptPaths({ runDir, manifestState, attemptId }) {
   }
 }
 
+async function rejectedAttemptCount({ runDir, manifestState }) {
+  const generationId = manifestState?.manifest?.generation_id || 'no-generation'
+  const dir = join(runDir, 'coverage_spine_resolution_attempts', generationId)
+  try {
+    return (await readdir(dir)).filter((name) => name.endsWith('.invalid.json')).length
+  } catch (err) {
+    if (err?.code === 'ENOENT') return 0
+    throw err
+  }
+}
+
 async function readAttemptSpine(attemptPath) {
   try {
     return { ok: true, value: JSON.parse(await readFile(attemptPath, 'utf8')) }
@@ -119,13 +126,16 @@ async function markAttemptInvalid(paths, errors) {
 // This function NEVER writes coverage_spine.json itself — "a failed
 // re-resolution never deletes/truncates the last valid spine" (spec §8) holds
 // structurally, not by special-casing the write site.
-async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory }) {
-  const attemptId = attemptIdFactory()
+async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory, roundFeedbackPath = null }) {
+  const generationId = manifestState?.manifest?.generation_id || 'no-generation'
+  const rejectedCount = await rejectedAttemptCount({ runDir, manifestState })
+  const attemptId = attemptIdFactory({ manifestDigest: manifestState.digest, generationId, rejectedCount: rejectedCount + (roundFeedbackPath ? 1 : 0) })
   const paths = attemptPaths({ runDir, manifestState, attemptId })
   const prompt = buildSpineResolverPrompt({
     featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug,
     siblingManifest: manifestState.manifest,
     outputPath: paths.path,
+    roundFeedbackPath,
   })
   // Under SPAWN_BRIDGE=orchestrator with no cached output yet, this throws
   // OrchestratorSpawnSignal (relayed by runPhaseCli as SPAWN_MANIFEST);
@@ -164,13 +174,13 @@ async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPa
 // the spine to carry forward into the caller's existing
 // sanitize/expand/validate/write pipeline; never writes coverage_spine.json.
 export async function resolveSiblingSpine({
-  featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env = process.env, refine,
-  attemptIdFactory = randomUUID,
+  featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env = process.env, refine, siblingFeedbackRedispatch = false,
+  attemptIdFactory = deterministicAttemptId,
 }) {
   const force = Boolean(env.FQPO_FORCE_SIBLING_FETCH)
   // `gate` is the spec §8 reuse/resolve/grandfather/fail verdict — distinct from
   // `decision`, which is the feature's two-field ask-once answer (ADR 0025).
-  const gate = decideSiblingSpineGate({ spine, manifestState, force, refine })
+  const gate = siblingFeedbackRedispatch ? 'resolve' : decideSiblingSpineGate({ spine, manifestState, force, refine })
 
   if (gate === 'fail') {
     throw new Error(
@@ -180,5 +190,8 @@ export async function resolveSiblingSpine({
     )
   }
   if (gate === 'reuse' || gate === 'grandfather') return spine
-  return dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory })
+  return dispatchAttempt({
+    featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory,
+    roundFeedbackPath: siblingFeedbackRedispatch ? join(runDir, 'context', 'phase2_5_round_feedback.md') : null,
+  })
 }

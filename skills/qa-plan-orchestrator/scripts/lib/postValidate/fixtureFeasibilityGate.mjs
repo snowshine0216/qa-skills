@@ -20,6 +20,13 @@ import { COLLAPSE_SUPPORTS } from '../spine/valueEquivalence.mjs'
 
 const isIdToken = (id) => typeof id === 'string' && id.length > 0 && !/\s/.test(id)
 
+// Shared artifact.md#fragment splitter. Consumers may resolve the base to
+// their own immutable artifact map and use the fragment to focus a citation.
+export function splitArtifactReference(id) {
+  const [base, fragment] = String(id ?? '').replace(/^context\//, '').split('#')
+  return { base, fragment }
+}
+
 async function readArtifactContents(contextDir, fileNames) {
   const entries = await Promise.all(fileNames.map(async (name) => {
     try { return [name, await readFile(join(contextDir, name), 'utf8')] } catch { return [name, ''] }
@@ -38,7 +45,7 @@ export async function buildFrozenEvidenceResolver(contextDir, featureId) {
   return (id) => {
     if (typeof id !== 'string' || id.trim().length === 0) return false
     if (isIdToken(id) && (changeIds.has(id) || contractIds.has(id))) return true
-    const [base, fragment] = id.replace(/^context\//, '').split('#')
+    const { base, fragment } = splitArtifactReference(id)
     const content = contents.get(base) ?? contents.get(`${base}.md`)
     if (content === undefined || content === '') return false
     return fragment === undefined || content.includes(fragment)

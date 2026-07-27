@@ -551,6 +551,14 @@ The **three-step per-unit commit pattern** documented above under **Post-Dispatc
 
 `commit-batch` reports `{ batch_hash, outcomes: [{ unit_id, outcome, detail? }] }`, `outcome` one of `committed` / `already_committed` / `missing_result` / `invalid_result` / `stale_generation`. Exit `0` **iff** every outcome is `committed`/`already_committed`; `1` if some unit is still unresolved (retry-safe — re-run once fixed); `2` on a batch-level failure.
 
+### Operator Recovery Verbs (`waive-gate` / `reingest-unit` / `rebind`)
+
+Three explicit repairs for a run that would otherwise be stuck or silently wrong. Each replaces a hand-edit of a run artifact — see `reference/cli-flags.md`'s **Operator Recovery Verbs** table for the full per-verb contract.
+
+1. `waive-gate <runDir> --gate <id> --reason <text> --approved-by <who>` — records an attributed waiver for one v3 run-accounting gate into `coverage_v3_gate_waiver.json`. Use when a gate is irreducibly unsatisfiable (e.g. `p0p1FixtureBlockMax` is a frozen `0`, but the host has no Android client, so those P1 units can only ever block — without a waiver the run can never complete and `execution` never records its terminal `end` event). Both `--reason` and `--approved-by` are required; an unknown gate id writes nothing. A waived gate is re-stated in `coverage_v3_metrics.json`'s `gate_waivers[]` and rendered as **Waived Gates** in the final report — never silent, and the underlying metric is never rewritten.
+2. `reingest-unit <runDir> --unit-id <unit_id>` — forces one already-terminal unit's current `result.json` into the journal as a corrective event. Ordinary ingestion does this automatically when the unit's on-disk `meta.json` `attempt` exceeds its latest journal event's attempt; reach for the verb only when the correction reuses the same attempt number.
+3. `bin/strategy-test-run rebind <qaRunDir> --run-dir <path>` — re-points a stranded run at a live strategy-test run dir (most often after the worktree the run began in was deleted). Validates the target the same way a stage boundary does, so it can never swap one dead path for another. **Without it, `capture-finding` degrades to a silent no-op and the run keeps executing while recording nothing.**
+
 ### Stage 6 Preflight Warm-Up
 
 Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/browser-session/sessionBootstrap.mjs`.

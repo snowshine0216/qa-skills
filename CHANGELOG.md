@@ -1,3 +1,11 @@
+## [0.15.52.2] - 2026-07-26
+
+### Fixed
+
+- **qa-plan-orchestrator: harden BCIN-8194 plan generation.** Refine and XF changes now target markdown sections using shared grammar-aware placement, generated refine additions require executable steps, and the final refined plan receives a structural lint.
+- **qa-plan-orchestrator: make sibling-spine generation converge and enforce evidence use.** Retry attempts are generation-scoped and deterministic, selected sibling plans receive one citation-feedback redispatch before an advisory, and collapse review checks citation topicality.
+- **qa-plan-orchestrator: make fixture classification atomic and value-form compatible.** Classifier output is validated in staging before promotion, while Phase 6 accepts both legacy string and metadata-object spine values.
+
 ## [0.15.52.1] - 2026-07-26
 
 ### Fixed
