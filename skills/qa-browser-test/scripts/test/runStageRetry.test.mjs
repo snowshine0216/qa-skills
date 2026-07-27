@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun, updateStageStatus, saveState, loadState } from '../lib/run-context/workflowState.mjs'
+import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
 // We test the retry guard logic by directly invoking runStage via subprocess.
 // For pure-function tests, we import the helpers.
@@ -133,7 +134,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-MAX'), strategy_test_run_dir: '/tmp/st-stub' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-MAX' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 3)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
@@ -165,7 +166,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-BELOW'), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-BELOW' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 1)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
@@ -192,7 +193,7 @@ describe('spawn retry guard', () => {
           stages: { ...base.stages, init: { status: 'completed', started_at: null, completed_at: null } },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-EV'), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-EV'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-EV' }) }))
 
         spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
 
@@ -244,7 +245,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-MAX'),
-          strategy_test_run_dir: '/tmp/st-stub',
+          strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-EXEC-MAX' }),
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
@@ -289,7 +290,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-BELOW'),
-          strategy_test_run_dir: '/tmp/fake-st-run',
+          strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-EXEC-BELOW' }),
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
@@ -336,7 +337,7 @@ describe('spawn retry guard', () => {
           scenarios: [{ id: 'scenario-01', title: 'Scenario A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] }],
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-ATTEMPT2'), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-ATTEMPT2'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-ATTEMPT2' }) }))
         // Simulate 1 prior dispatch: scenario_start with attempt:1 already written
         appendStartEvents(runDir, 'scenario-01', 1)
 
@@ -386,7 +387,7 @@ describe('spawn retry guard', () => {
         }
         const run = {
           ...defaultRun('RETRY-EXEC-INDEP'),
-          strategy_test_run_dir: '/tmp/fake-st-run',
+          strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-EXEC-INDEP' }),
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
@@ -439,7 +440,7 @@ describe('spawn retry guard', () => {
           ],
         }
         writeFileSync(join(dir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: seedStrategyTestRun(join(dir, '.strategy-test-run'), { runId }) }))
       }
 
       it('parallel (default lanes) refuses to dispatch the depends_on consumer — established baseline', () => {
@@ -511,7 +512,7 @@ describe('spawn retry guard', () => {
         scenarios: [{ id: 'scenario-01', title: 'Scenario A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, lessons_captured: 0, screenshots: [] }],
       }))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({
-        ...defaultRun(runId), strategy_test_run_dir: '/tmp/fake-st-run',
+        ...defaultRun(runId), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId }),
       }))
       writeFileSync(join(runDir, 'test_progress.md'), TEST_PROGRESS)
       writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
@@ -628,7 +629,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-MAX'), strategy_test_run_dir: '/tmp/st-stub' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-RV-MAX' }) }))
         writeSpawnEvents(runDir, 'review', 'qa-test-reviewer', 3)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
@@ -662,7 +663,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-BELOW'), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-RV-BELOW' }) }))
         writeSpawnEvents(runDir, 'review', 'qa-test-reviewer', 1)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
@@ -704,7 +705,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-MAX'), strategy_test_run_dir: '/tmp/st-stub' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-DC-MAX' }) }))
         writeSpawnEvents(runDir, 'dependency_classification', 'qa-dep-classifier', 3)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
@@ -734,7 +735,7 @@ describe('spawn retry guard', () => {
           },
         }
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
-        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-BELOW'), strategy_test_run_dir: '/tmp/fake-st-run' }))
+        writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-DC-BELOW' }) }))
         writeSpawnEvents(runDir, 'dependency_classification', 'qa-dep-classifier', 1)
 
         const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })

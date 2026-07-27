@@ -530,4 +530,13 @@ describe('rich value-metadata objects (Task 4B shape, ADR — spineValueString u
     const r = validateSpineCoverage(spine, scenarios, {})
     expect(r.failures.some((f) => f.includes('platform-leg:BI-Web-Report'))).toBe(true)
   })
+
+  it('validateSpineCoverage reports malformed entries distinctly instead of an ambiguous dimension-colon row', () => {
+    const spine = { dimensions: [{ id: 'metric-data-type', values: [{ value: 500 }] }], interactions: [] }
+    const result = validateSpineCoverage(spine, [], {})
+    expect(result).toEqual({
+      ok: false,
+      failures: ['malformed spine value: dimension "metric-data-type" value at index 0 must be a string or an object with a string "value" property'],
+    })
+  })
 })

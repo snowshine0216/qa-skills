@@ -41,6 +41,13 @@ describe('spineTaxonomyCoverage (leaf module)', () => {
     expect(errors.some((e) => /render-mode/.test(e))).toBe(true)
   })
 
+  it('buildValuePool fails loud with the dimension and index for a malformed value entry', () => {
+    const spine = { dimensions: [{ id: 'metric-data-type', values: ['Integer', { value: 500 }] }] }
+    expect(() => buildValuePool(spine)).toThrow(
+      'MALFORMED_SPINE_VALUE: dimension "metric-data-type" value at index 1 must be a string or an object with a string "value" property',
+    )
+  })
+
   // BCIN-8194 follow-up: dimensions[].values[] entries are bare strings (legacy)
   // OR value-metadata objects (coverageSpine.mjs, Task 4B — role/equivalence
   // fields). buildValuePool fed raw entries straight into normalizeValue, and

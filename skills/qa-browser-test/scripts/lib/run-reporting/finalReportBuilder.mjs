@@ -83,9 +83,44 @@ ${rows}
 `
 }
 
+// Phase 2a (BCIN-8194): a run that completed only because a human waived a run-accounting
+// gate must never read like a run that satisfied it. Every applied waiver is rendered in
+// the report with its gate, its reason and the person who approved it. No waivers => the
+// section is absent entirely, so an ordinary run's report is unchanged.
+function formatGateWaiverSection(gateWaivers) {
+  const applied = gateWaivers ?? []
+  if (applied.length === 0) return ''
+  const rows = applied
+    .map((w) => `- \`${w.gate}\` — ${w.reason} (approved by ${w.approved_by}${w.waived_at ? ` on ${w.waived_at}` : ''})`)
+    .join('\n')
+  return [
+    '',
+    '### Waived Gates',
+    'This run did NOT satisfy the following run-accounting gates; it completed under an',
+    'explicit, recorded waiver. State this plainly — do not present a waived gate as passed.',
+    rows,
+    '',
+  ].join('\n')
+}
+
+// Phase 1c (BCIN-8194): a skipped knowledge_save means this run captured NOTHING durable —
+// exactly the failure that went unnoticed for days because the skip was a silent 40ms no-op.
+// When it happens, the report says so at the top, with the reason.
+function formatKnowledgeSaveSection(reason) {
+  if (!reason) return ''
+  return [
+    '',
+    '### Knowledge Capture — NOT SAVED',
+    `This run did not persist its knowledge: ${reason}`,
+    'Findings recorded during execution may be lost. Say so plainly; do not present this run',
+    'as having contributed knowledge.',
+    '',
+  ].join('\n')
+}
+
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
-  coverageStatus = null, checkResults = [],
+  coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -159,7 +194,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 - ${counts.split('\n').join('\n- ')}
 - Duration: <minutes>
 - Test environment: <library URL from environment.json>
-${formatCoverageStatusSection(coverageStatus)}
+${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
 ## Pass / Fail / Blocked Matrix
 (one row per scenario)
 

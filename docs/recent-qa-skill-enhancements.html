@@ -3,60 +3,768 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recent QA skill enhancements · 2026-07-10 to 2026-07-24</title>
+  <title>QA skills · 78 PRs traced · 2026-07-10 → 2026-07-24</title>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
   <style>
-    :root{--bg:#020617;--panel:#0f172a;--line:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--cyan:#22d3ee;--green:#34d399;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--orange:#fb923c}*{box-sizing:border-box}body{margin:0;padding:32px;background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.6}.container{max-width:1440px;margin:auto}.header-row,.toolbar,.toolbar-actions,.metric-row,.status-row{display:flex;align-items:center}.header-row{gap:12px}.pulse-dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.48;transform:scale(1.2)}}h1,h2,h3,p{margin:0}h1{font-size:22px;letter-spacing:-.03em}h2{font-size:15px;color:#f8fafc}h3{font-size:12px;color:#f8fafc}.subtitle{max-width:1050px;margin:8px 0 0 23px;color:var(--muted);font-size:11px}.toolbar{gap:6px;margin-left:auto}.toolbar-actions{display:none;gap:6px}.toolbar.expanded .toolbar-actions{display:flex}.toolbar button{border:1px solid #334155;border-radius:6px;padding:6px 9px;background:rgba(30,41,59,.85);color:#cbd5e1;font:inherit;font-size:11px;cursor:pointer}.toolbar-toggle{font-size:18px!important;border:0!important;background:transparent!important}.section{margin-top:20px;padding:18px;border:1px solid var(--line);border-radius:14px;background:rgba(15,23,42,.6)}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}.eyebrow{color:var(--cyan);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.small{color:var(--muted);font-size:10px}.metric-row{gap:12px;align-items:stretch;flex-wrap:wrap}.metric{min-width:155px;flex:1;padding:14px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.72)}.metric b{display:block;font-size:26px;line-height:1.1;color:#f8fafc}.metric span{display:block;margin-top:5px;color:var(--muted);font-size:10px}.metric.cyan{border-color:#155e75}.metric.green{border-color:#166534}.metric.amber{border-color:#854d0e}.metric.violet{border-color:#5b21b6}.callout{margin-top:14px;padding:12px 14px;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;background:rgba(120,53,15,.18);color:#cbd5e1;font-size:11px}.timeline{position:relative;display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:12px;padding-top:16px}.timeline:before{content:'';position:absolute;left:3%;right:3%;top:29px;border-top:1px solid #475569}.time{position:relative;padding-top:28px}.time:before{content:'';position:absolute;top:20px;left:0;width:17px;height:17px;border-radius:50%;background:var(--panel);border:2px solid var(--cyan)}.time:nth-child(2):before{border-color:var(--violet)}.time:nth-child(3):before{border-color:var(--green)}.time:nth-child(4):before{border-color:var(--orange)}.time:nth-child(5):before{border-color:var(--amber)}.time strong{font-size:11px}.time p{margin-top:5px;color:var(--muted);font-size:10px}.flow{display:grid;grid-template-columns:1fr 44px 1fr;gap:12px;align-items:stretch}.flow-box{padding:15px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.65)}.flow-box ul,.panel ul{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:10px}.arrow{display:grid;place-items:center;color:var(--cyan);font-size:26px}.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.panel{padding:15px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.65)}.panel.qpo{border-top:3px solid var(--cyan)}.panel.gap{border-top:3px solid var(--violet)}.panel.browser{border-top:3px solid var(--green)}.contract{overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(2,6,23,.65)}svg{display:block;min-width:950px;width:100%;height:auto}.status-grid{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:10px}.status{padding:11px;border:1px solid #334155;border-radius:8px;background:rgba(2,6,23,.65)}.status-row{justify-content:space-between;gap:8px}.status b{font-size:10px}.badge{padding:2px 5px;border-radius:4px;font-size:8px;font-weight:700;white-space:nowrap}.good{color:#bbf7d0;background:rgba(22,101,52,.35)}.red{color:#fecdd3;background:rgba(136,19,55,.35)}.blocked{color:#fde68a;background:rgba(133,77,14,.35)}.status p{margin-top:5px;color:var(--muted);font-size:9px}.recovery{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}.recovery-card{padding:15px;border:1px solid #854d0e;border-radius:10px;background:rgba(120,53,15,.13)}.recovery-card p,.issue p{margin-top:7px;color:var(--muted);font-size:10px}.issue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.issue{padding:12px;border:1px solid #4c1d2c;border-radius:9px;background:rgba(136,19,55,.1)}.issue h3{color:#fecdd3}.next{display:grid;grid-template-columns:1fr 1fr;gap:12px}.next article{padding:14px;border-radius:10px;background:rgba(2,6,23,.65);border:1px solid #334155}.next ol{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:10px}a{color:#67e8f9}.footer{text-align:center;margin:18px 0 0;color:#64748b;font-size:10px}@media(max-width:900px){body{padding:16px}.panels,.recovery,.next{grid-template-columns:1fr}.status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.timeline{grid-template-columns:1fr}.timeline:before{display:none}.time{padding-top:0}.time:before{display:none}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}h1{font-size:18px}}@media(max-width:520px){.status-grid{grid-template-columns:1fr}.header-row{align-items:flex-start}.toolbar{margin-left:0}.header-row{flex-wrap:wrap}.contract svg{min-width:0!important}}@media(max-width:1100px){.contract svg{min-width:0!important}}@media print{.toolbar{display:none!important}body{padding:12px}.section{break-inside:avoid}}
+    :root{--bg:#020617;--panel:#0f172a;--line:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;--cyan:#22d3ee;--green:#34d399;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--orange:#fb923c}
+    *{box-sizing:border-box}
+    body{margin:0;padding:32px;background:var(--bg);color:var(--text);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;line-height:1.62}
+    .container{max-width:1180px;margin:auto}
+    h1,h2,h3,h4,p{margin:0}
+    h1{font-size:22px;letter-spacing:-.03em}
+    h2{font-size:15px;color:#f8fafc}
+    h3{font-size:12.5px;color:#f8fafc}
+    h4{font-size:11.5px;color:#f8fafc}
+    a{color:#67e8f9;text-decoration:none;border-bottom:1px dotted rgba(103,232,249,.4)}
+    a:hover{border-bottom-style:solid}
+    code{padding:1px 4px;border-radius:3px;background:rgba(148,163,184,.13);font-size:11px;overflow-wrap:anywhere;word-break:break-word}
+    /* header */
+    .header-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .pulse-dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);animation:pulse 2s infinite}
+    @keyframes pulse{50%{opacity:.48;transform:scale(1.2)}}
+    .subtitle{max-width:1000px;margin:8px 0 0 23px;color:var(--muted);font-size:11px}
+    .toolbar{display:flex;align-items:center;gap:6px;margin-left:auto}
+    .toolbar-actions{display:none;gap:6px}
+    .toolbar.expanded .toolbar-actions{display:flex}
+    .toolbar button{border:1px solid #334155;border-radius:6px;padding:6px 9px;background:rgba(30,41,59,.85);color:#cbd5e1;font:inherit;font-size:11px;cursor:pointer}
+    .toolbar-toggle{font-size:18px!important;border:0!important;background:transparent!important}
+    /* sections */
+    .section{margin-top:20px;padding:18px;border:1px solid var(--line);border-radius:14px;background:rgba(15,23,42,.6)}
+    .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+    .eyebrow{color:var(--cyan);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+    .small{color:var(--muted);font-size:10px}
+    p.body{color:#cbd5e1;font-size:11.5px}
+    p.body+p.body{margin-top:9px}
+    .callout{margin-top:14px;padding:12px 14px;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;background:rgba(120,53,15,.18);color:#cbd5e1;font-size:11px}
+    .callout.rose{border-left-color:var(--rose);background:rgba(136,19,55,.16)}
+    .callout.cyan{border-left-color:var(--cyan);background:rgba(8,51,68,.34)}
+    .callout.green{border-left-color:var(--green);background:rgba(6,78,59,.24)}
+    /* metrics */
+    .metric-row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+    .metric{min-width:132px;flex:1;padding:13px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.72)}
+    .metric b{display:block;font-size:23px;line-height:1.1;color:#f8fafc}
+    .metric span{display:block;margin-top:5px;color:var(--muted);font-size:9.5px}
+    .metric.cyan{border-color:#155e75}.metric.green{border-color:#166534}.metric.amber{border-color:#854d0e}
+    .metric.violet{border-color:#5b21b6}.metric.rose{border-color:#881337}
+    /* chains */
+    .chain{position:relative;margin-top:14px;padding-left:20px;border-left:2px solid #334155}
+    .chain.a{border-left-color:var(--cyan)}.chain.b{border-left-color:var(--green)}.chain.c{border-left-color:var(--violet)}
+    .chain.d{border-left-color:var(--rose)}.chain.e{border-left-color:var(--orange)}.chain.f{border-left-color:var(--amber)}
+    .pr{position:relative;margin-bottom:14px;padding:13px 15px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.62)}
+    .pr:before{content:'';position:absolute;left:-27px;top:19px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid #475569}
+    .chain.a .pr:before{border-color:var(--cyan)}.chain.b .pr:before{border-color:var(--green)}
+    .chain.c .pr:before{border-color:var(--violet)}.chain.d .pr:before{border-color:var(--rose)}
+    .chain.e .pr:before{border-color:var(--orange)}.chain.f .pr:before{border-color:var(--amber)}
+    .pr-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin-bottom:9px;padding-bottom:8px;border-bottom:1px dashed #1e293b}
+    .pr-num{flex:none;font-weight:700;font-size:12px;color:#f8fafc;border-bottom:0}
+    .pr-title{flex:1 1 320px;font-size:11.5px;color:#e2e8f0}
+    .pr-meta{flex:none;color:var(--dim);font-size:9.5px;white-space:nowrap}
+    .pr dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 12px;margin:0}
+    .pr dt{font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding-top:2px}
+    .pr dd{margin:0;color:#cbd5e1;font-size:11px}
+    dt.bg{color:var(--dim)}dt.ok{color:var(--green)}dt.to{color:var(--amber)}dt.gt{color:var(--rose)}dt.nx{color:var(--cyan)}
+    /* compact rows */
+    table{width:100%;border-collapse:collapse;font-size:10.5px}
+    th{text-align:left;padding:7px 9px;border-bottom:1px solid #334155;color:var(--cyan);font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;vertical-align:bottom}
+    td{padding:7px 9px;border-bottom:1px solid #16202f;color:#cbd5e1;vertical-align:top}
+    tbody tr:last-child td{border-bottom:0}
+    td.n{white-space:nowrap;font-weight:600;color:#f8fafc}
+    .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:rgba(2,6,23,.55)}
+    .tw table{min-width:640px}
+    /* badges */
+    .badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:8.5px;font-weight:700;white-space:nowrap}
+    .good{color:#bbf7d0;background:rgba(22,101,52,.35)}
+    .red{color:#fecdd3;background:rgba(136,19,55,.35)}
+    .warn{color:#fde68a;background:rgba(133,77,14,.35)}
+    .info{color:#a5f3fc;background:rgba(21,94,117,.35)}
+    .neut{color:#cbd5e1;background:rgba(51,65,85,.5)}
+    /* grids */
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .card{padding:14px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.62)}
+    .card.rose{border-color:#4c1d2c;background:rgba(136,19,55,.1)}
+    .card.amber{border-color:#854d0e;background:rgba(120,53,15,.12)}
+    .card.green{border-color:#166534;background:rgba(6,78,59,.12)}
+    .card p{margin-top:7px;color:var(--muted);font-size:10.5px}
+    .card ul,.card ol{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:10.5px}
+    .card li{margin-bottom:4px}
+    ul.lede{margin:10px 0 0;padding-left:18px;color:#cbd5e1;font-size:11px}
+    ul.lede li{margin-bottom:5px}
+    /* legend */
+    .legend{display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 12px;padding:13px 15px;border:1px dashed #334155;border-radius:10px;background:rgba(2,6,23,.5)}
+    .legend div:nth-child(odd){font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding-top:2px}
+    .legend div:nth-child(even){color:var(--muted);font-size:10.5px}
+    .footer{text-align:center;margin:18px 0 0;color:var(--dim);font-size:10px}
+    @media(max-width:900px){body{padding:16px}.grid2,.grid3{grid-template-columns:1fr}.pr dl,.legend{grid-template-columns:1fr}.pr dt{padding-top:6px}h1{font-size:18px}.toolbar{margin-left:0}}
+    @media print{.toolbar{display:none!important}body{padding:12px}.section,.pr{break-inside:avoid}}
   </style>
 </head>
 <body>
   <main class="container" id="report-container">
     <header>
-      <div class="header-row"><span class="pulse-dot" aria-hidden="true"></span><h1>QA skill enhancement window</h1><div class="toolbar"><div class="toolbar-actions" id="export-actions"><button onclick="copyAsImage(this)">📋 Copy</button><button onclick="downloadPNG(this)">🖼️ PNG</button><button onclick="downloadPDF(this)">📄 PDF</button></div><button class="toolbar-toggle" onclick="toggleToolbar(this)" aria-label="Show export options" aria-controls="export-actions" aria-expanded="false">⋯</button></div></div>
-      <p class="subtitle">Executive evidence summary · 2026-07-10 00:00:00 through 2026-07-24 23:59:59 Asia/Shanghai · selected by Git commit timestamp (%cI) · evidence as of 2026-07-24.</p>
+      <div class="header-row">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <h1>QA skills — 78 pull requests, traced</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions" id="export-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="toggleToolbar(this)" aria-label="Show export options" aria-controls="export-actions" aria-expanded="false">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">2026-07-10 → 2026-07-24 (Asia/Shanghai). Every PR merged to <code>main</code> in the window, traced as background → achievement → accepted trade-off → gotcha discovered → what it left for the next PR. Evidence re-verified against the working tree on 2026-07-26; measurements in this report were executed, not transcribed.</p>
     </header>
 
-    <section class="section" aria-labelledby="executive-summary">
-      <div class="section-head"><div><p class="eyebrow">Decision view</p><h2 id="executive-summary">Executive Summary</h2></div><span class="small">Scope: qa-plan-orchestrator · qa-plan-gap-miner · qa-browser-test</span></div>
-      <div class="metric-row"><article class="metric cyan"><b>396</b><span>non-merge scoped commits selected once</span></article><article class="metric green"><b>380</b><span>runtime capability changes</span></article><article class="metric violet"><b>16</b><span>documentation-track commits, kept out of capability total</span></article><article class="metric amber"><b>21</b><span>cross-skill commits; counted once in aggregate</span></article></div>
-      <p class="callout">The window delivered a tighter plan-to-execution contract: evidence-led planning, reusable learning with a human publication boundary, and browser execution that is immutable at the identity boundary but resumable through owned state. The documentation branch is deliberately a separate track; it does not inflate functional-enhancement metrics.</p>
+    <!-- ============ THESIS ============ -->
+    <section class="section" aria-labelledby="thesis">
+      <div class="section-head"><div><p class="eyebrow">What this window actually was</p><h2 id="thesis">The finding, stated first</h2></div><span class="small">28 fix · 21 feat · 12 docs · 17 other</span></div>
+
+      <p class="body"><b>Most of the engineering in these fifteen days was not adding capability. It was discovering that capability which had already shipped — and whose tests were green — had been failing silently in production the whole time.</b></p>
+
+      <p class="body">The pattern repeats with uncomfortable regularity. A skill emits an artifact. A downstream consumer reads it. The two disagree about a glyph, a path, a generation number, a key name, or a JSON shape. The consumer catches the mismatch, swallows it, and returns a plausible default. Nothing throws. Every test passes. The run reports success. The output is quietly wrong, and stays wrong for days or weeks until somebody reads the artifacts by hand.</p>
+
+      <p class="body">The most direct evidence: <b>22 of the 78 PRs (28%) exist to fix a PR merged earlier in the same 15-day window.</b> Not to extend it — to repair something it broke or left silently broken. And a second, sharper number from the post-mortem work: when ten improvement items were written from run symptoms and then verified against code, <b>five of the ten did not survive verification</b> — two were wrong outright, three had the right symptom and the wrong root cause, including the single highest-leverage item in the set.</p>
+
+      <p class="callout rose"><b>The conclusion this drives to:</b> the missing primitive is not more unit tests, and not more careful review. It is <b>a typed error record at every function call that can fail independently</b>. The <code>qa-plan-orchestrator</code> alone runs <b>3,830 test cases across 417 test files</b> — and it still shipped a run where <code>enrichConfluencePageTitle</code> failed on <i>every single invocation</i> with zero signal, because that failure lives at an I/O boundary under a swallowed <code>catch</code> where no pure-function test can see it. There are <b>19 such swallowing catch sites</b> in that skill's library today (measured: 19 of 175 total catch sites are empty or comment-only).</p>
     </section>
 
-    <section class="section" aria-labelledby="capability-timeline"><div class="section-head"><div><p class="eyebrow">Capability progression</p><h2 id="capability-timeline">Capability Timeline</h2></div><span class="small">Merge commits: 14 integration markers excluded from counts</span></div>
-      <div class="timeline"><article class="time"><strong>Jul 10–16</strong><p>Planner structural coverage, parity and sibling-retrieval work established evidence and replay foundations.</p></article><article class="time"><strong>Jul 17–20</strong><p>Capability acquisition, feature decisions, fixture feasibility and risk traceability became explicit contracts.</p></article><article class="time"><strong>Jul 21–22</strong><p>Orchestrator domains were decomposed; browser progress/object stores became canonical and sharded.</p></article><article class="time"><strong>Jul 23</strong><p>Frozen execution identity, tagged checks, component readiness, lane preparation and safe retries matured together.</p></article><article class="time"><strong>Jul 24</strong><p>Batch lifecycle and v3 enforcement landed; the 10-commit documentation branch captured the operational model.</p></article></div>
+    <!-- ============ AT A GLANCE ============ -->
+    <section class="section" aria-labelledby="glance">
+      <div class="section-head"><div><p class="eyebrow">Measured, not estimated</p><h2 id="glance">The window at a glance</h2></div><span class="small">git log · gh pr list · executed 2026-07-26</span></div>
+      <div class="metric-row">
+        <article class="metric cyan"><b>78</b><span>PRs merged to main</span></article>
+        <article class="metric cyan"><b>619</b><span>non-merge commits</span></article>
+        <article class="metric green"><b style="font-size:19px">+278.9k / −39.6k</b><span>lines across 2,012 distinct files</span></article>
+        <article class="metric violet"><b>21</b><span>releases · 0.15.31.13 → 0.15.52.0</span></article>
+        <article class="metric violet"><b>16</b><span>ADRs written (0012 → 0027)</span></article>
+        <article class="metric rose"><b>22</b><span>PRs fixing an in-window predecessor</span></article>
+      </div>
+      <p class="callout">Three skills carry the bulk: <code>qa-plan-orchestrator</code> (planning), <code>qa-browser-test</code> (execution), and the <code>strategy-test</code>/<code>strategy-knowledge</code> pair (durable learning). <code>defects-analysis</code> and <code>qa-summary</code> appear because the silent-failure sweep that started in the planner turned out to reach them too.</p>
     </section>
 
-    <section class="section" aria-labelledby="before-after"><div class="section-head"><div><p class="eyebrow">Operating model</p><h2 id="before-after">Before and After</h2></div></div>
-      <div class="flow"><article class="flow-box"><h3>Earlier operational shape</h3><ul><li>Plan prose, execution projections, and migration history were easier to confuse.</li><li>Review and object readiness had fewer bounded, typed recovery paths.</li><li>Learning and benchmark evidence were fragmented across skill-local materials.</li></ul></article><div class="arrow" aria-hidden="true">→</div><article class="flow-box"><h3>Current contract-driven shape</h3><ul><li>Planner emits evidence, coverage spine, final plan and v3 sidecar where applicable.</li><li>Gap miner drafts findings and XF articles; a human reviewer owns publication.</li><li>Browser runner freezes identity, gates readiness, records typed batches, and preserves a safe resume/new-run split.</li></ul></article></div>
+    <!-- ============ LEGEND ============ -->
+    <section class="section" aria-labelledby="legend-sec">
+      <div class="section-head"><div><p class="eyebrow">How to read a record</p><h2 id="legend-sec">Record shape</h2></div></div>
+      <div class="legend">
+        <div class="bg" style="color:var(--dim)">Background</div><div>The state of the world that made this PR necessary — usually a defect observed on a real run, not a roadmap item.</div>
+        <div class="ok" style="color:var(--green)">Achieved</div><div>What the PR verifiably delivered, with the measurement where one exists.</div>
+        <div class="to" style="color:var(--amber)">Trade-off</div><div>A cost knowingly accepted and stated in the PR — not an oversight. These are the decisions worth arguing with.</div>
+        <div class="gt" style="color:var(--rose)">Gotcha</div><div>Something the work uncovered that was <i>not</i> what anyone expected to find. This column is where the learning is.</div>
+        <div class="nx" style="color:var(--cyan)">Left open →</div><div>What the PR could not finish, and which PR (if any) picked it up.</div>
+      </div>
+      <p class="callout cyan">Six causal chains follow. Chains are ordered by how much they teach, not by size. Inside a chain, PRs are chronological — the rail on the left is the chain of causation, and every downward step is a problem the step above created or failed to close.</p>
     </section>
 
-    <section class="section" aria-labelledby="by-skill"><div class="section-head"><div><p class="eyebrow">Grouped by capability, not raw commit dump</p><h2 id="by-skill">Enhancements by Skill</h2></div></div>
-      <div class="panels"><article class="panel qpo"><h3>qa-plan-orchestrator</h3><ul><li>Coverage spine, exhaustive generation/compression, risk vectors and fixture-capability gates.</li><li>Capability evidence acquisition, parity-map isolation, frozen replay and observable benchmark inputs.</li><li>Execution-contract emission connects accepted source scope to browser execution.</li></ul></article><article class="panel gap"><h3>qa-plan-gap-miner</h3><ul><li>Clear plan-vs-plan versus plan-vs-defects modes with deterministic transforms.</li><li>Draft findings, boundary proposals and XF articles are separated from human publication.</li><li>Review rubric and writer outputs were corrected to match the real contracts.</li></ul></article><article class="panel browser"><h3>qa-browser-test</h3><ul><li>Canonical sharded progress, immutable approval digests and frozen v2/v3 identity checks.</li><li>Tagged checks, component readiness, lane authentication, scratch isolation and bounded batch verbs.</li><li>Typed outcomes and reconciliation fail closed instead of fabricating progress.</li></ul></article></div>
+    <!-- ============ CHAIN A ============ -->
+    <section class="section" aria-labelledby="chain-a">
+      <div class="section-head"><div><p class="eyebrow">Chain A · qa-plan-orchestrator · 28 PRs</p><h2 id="chain-a">Planner recall: from 0.021 to 0.208, and an honest stop</h2></div><span class="small">Jul 11 → Jul 24</span></div>
+
+      <p class="body">The arc worth studying. The planner produced QA plans that read well and missed entire dimensions of the feature under test. A golden-oracle benchmark was built to <i>measure</i> that miss rather than argue about it. The measurement came back at <b>recall 0.021</b>. Five successive PRs attacked it structurally. The number reached <b>0.208</b>. Then the chain stopped — because the only remaining lever was renaming spine dimensions to match the answer key's exact strings, which is overfitting to the oracle. <b>That refusal is the most valuable artifact in the chain</b>, and it is why the benchmark still reads RED rather than green.</p>
+
+      <div class="chain a">
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/316">#316 / #317</a><span class="pr-title">Structural coverage, dedup, and refine pipeline</span><span class="pr-meta">v0.15.32.0 · Jul 12 · 100+ files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Plan prose had no structural coverage contract. Duplicate scenarios were routine, and late-arriving evidence (a Figma capture that lands after planning) had no re-entry path into a finished plan.</dd>
+            <dt class="ok">Achieved</dt><dd>The <code>Applies to:</code> matrix grammar, mechanical dedup, and a <code>--refine</code> pipeline that can fold new evidence into an existing plan.</dd>
+            <dt class="to">Trade-off</dt><dd>Shipped with the live golden-oracle acceptance <i>unfilled</i> — spec §6 carried placeholders instead of numbers. The capability landed before its own measurement did.</dd>
+            <dt class="gt">Gotcha</dt><dd>Consolidation candidates logged in the run ledger included a <b>cross-process runDir lock</b> — a pipeline-wide concurrency hazard that predates this work and is still not closed.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/320">#320</a> fills in the numbers. They are bad.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/320">#320</a><span class="pr-title">Fill spec §6 golden-oracle acceptance numbers from the live BCIN-8337 run</span><span class="pr-meta">v0.15.32.3 · Jul 12 · docs</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>#316's acceptance numbers were placeholders. Until they were filled, nobody knew whether the new grammar helped.</dd>
+            <dt class="ok">Achieved</dt><dd>A clean, trusted win on dedup: <b>0% duplication vs ~25%</b>, at <b>26% fewer scenarios</b>. The grammar did what it promised.</dd>
+            <dt class="to">Trade-off</dt><dd>The same run reported <b>recall 0.0833, calibration 0.684, verdict <code>untrusted</code></b>. The trust gate <i>correctly refused to certify recall</i> and the PR shipped that refusal rather than quietly reporting the dedup win alone.</dd>
+            <dt class="gt">Gotcha</dt><dd>Root cause of the low recall was a <b>methodology mismatch, not a plan defect</b>: the golden decomposes the feature as an enumerated ~96-cell input matrix, while the plan samples behaviorally. Judge and human calibration agreed the misses were genuine — which means the bar itself was in question from day one.</dd>
+            <dt class="nx">Left open →</dt><dd>The entire <a href="https://github.com/xuyin_mstr/qa-skills/pull/326">#326</a>–<a href="https://github.com/xuyin_mstr/qa-skills/pull/330">#330</a> remediation chain.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/324">#324</a><span class="pr-title">Golden-oracle recall credit + refine UX-evidence gate (rolls up #321, #322, #323)</span><span class="pr-meta">Jul 12 · 91 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Recall credit was all-or-nothing, so a plan that declared a dimension but sampled it got no credit; and <code>--refine</code> had no gate forcing UX evidence to actually be present.</dd>
+            <dt class="ok">Achieved</dt><dd>Rubric v3 with calibration pinned to a frozen plan snapshot (ADR 0017), plus the <code>Iterates:</code> grammar chained across <i>both</i> the planner and the browser skill so a declared iteration is executable, not just prose.</dd>
+            <dt class="to">Trade-off</dt><dd>Live calibration replay measured <b>83.3% against a 90% bar</b> in a single trial. The mechanism was proven and the trust flag correctly computed <code>trusted:false</code> — the PR shipped with certification explicitly deferred to an operator acceptance step.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>The follow-up tuning attempt was a documented negative result.</b> Sharpening rubric Rule 2's decision-order produced an <i>identical</i> 20/24 disagreement set. The real cause was that the judge never classifies <code>multi-form</code> as sibling-repeated in the first place — a name-detection gap, not a rule-ordering gap. The speculative edit was <b>reverted because it showed no measured benefit</b>.</dd>
+            <dt class="nx">Left open →</dt><dd>Judge-lane recalibration under a new ADR. Still open at window close.</dd>
+          </dl>
+        </article>
+
+        <div class="tw" style="margin-bottom:14px">
+          <table>
+            <thead><tr><th style="width:64px">PR</th><th style="width:200px">What it added</th><th>What it left for the next one</th></tr></thead>
+            <tbody>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/326">#326</a></td><td>Parity capability-matrix knowledge lane (Loss 1)</td><td>The lane retrieves evidence; nothing yet forces the spine to be <i>complete</i> against it.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/327">#327</a></td><td>Mechanical spine-completeness contract</td><td>Completeness is now checked, but generation still stops at a budget before it is checked.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/328">#328</a></td><td>Pipeline inversion — generate exhaustively, <i>then</i> compress; budget becomes a diagnostic, not a limiter (ADR 0021)</td><td>Credit for a compressed scenario is still judge-dependent and therefore untrusted.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/329">#329</a></td><td>Deterministic oracle credit + split recall (ADR 0022) — credit "trusted by construction"</td><td>Deterministic credit only fires on textual match; nested golden taxonomies still score zero.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/330">#330</a></td><td>Live acceptance re-run — surfaced <b>3 more validator defects</b> and an honest Q1 gate result</td><td>The gate result was reported as it came out, not tuned into a pass.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/332">#332</a><span class="pr-title">parity-recall-fix — five-item roll-up, opened as a review surface</span><span class="pr-meta">Jul 14 · 100+ files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Five items (#326–#330) each landed behind its own drift + verify + review gate. Someone had to decide whether the aggregate was actually acceptable.</dd>
+            <dt class="ok">Achieved</dt><dd>A structural close of the recall gap: knowledge lane → mechanical spine contract → pipeline inversion → deterministic credit → acceptance re-run. Deliberately <b>not auto-merged</b>; opened as an operator review surface.</dd>
+            <dt class="to">Trade-off</dt><dd>The 49 residual misses were <b>not</b> treated as one problem. They were decomposed into three: lever-eligible coverage (~4–6 leaves), scope boundary (~40), and untrusted calibration.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>~40 of 49 "misses" are scope boundaries, not misses.</b> The golden xmind is the full Advanced-Sort capability matrix — roughly 2× the ticket's column-axis-only scope. Which means <b>0.70 may simply be the wrong bar against a golden this broad</b>, and the PR says so rather than chasing the number.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/334">#334</a> for the deterministic layer; the bar question is still an operator decision.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/334">#334</a> <span class="badge neut">→ #335 → #336</span><span class="pr-title">Residual deterministic contract layer (Tasks 1–7)</span><span class="pr-meta">Jul 15 · 41 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The roll-up's residual needed a deterministic scoring layer that does not depend on a live judge.</dd>
+            <dt class="ok">Achieved</dt><dd>Tasks 1–7 landed TDD and green, with all manifest-emission, receipt-ownership, scoring and diagnosis code in place so the live cycle is turnkey.</dd>
+            <dt class="to">Trade-off</dt><dd>Tasks 8/10/11 (live judge dispatch) and Task 9 were explicitly <b>deferred, not silently skipped</b> — Task 9 because another session held active ownership of the article it needed to edit. Two modules were flagged as exceeding the 200-line ideal rather than being quietly excused.</dd>
+            <dt class="gt">Gotcha</dt><dd><b><a href="https://github.com/xuyin_mstr/qa-skills/pull/335">#335</a> regressed the capability-matrix block and <a href="https://github.com/xuyin_mstr/qa-skills/pull/336">#336</a> had to restore it</b> — a follow-up commit inside the same chain broke a block the chain had just built, one day later.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/337">#337</a>, the fresh regen.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/337">#337</a> <span class="badge red">RESIDUAL OPEN</span><span class="pr-title">BCIN-8337 fresh exhaustive regen — recall 0.021 → 0.208</span><span class="pr-meta">Jul 15 · 5 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Everything structural had landed. This was the run that would say whether it worked.</dd>
+            <dt class="ok">Achieved</dt><dd><b>Recall 0.021 → 0.208 — a ~10× improvement</b>, achieved entirely through structural change, with the full acceptance record and covered/residual classification committed.</dd>
+            <dt class="to">Trade-off</dt><dd><b>The 0.70 bar was declared not honestly reachable, and the chain stopped there.</b> The HANDOFF's "regen and re-score once" lever was deliberately <i>not pulled</i>, because the only change that moves the number is overfitting.</dd>
+            <dt class="gt">Gotcha</dt><dd>The mechanism is precise and worth knowing: <code>declarationCredits</code> credits a golden leaf only when a plan's <code>Iterates:</code> <code>(base, value)</code> normalize-equals the leaf's <code>(penultimate, last)</code> segment. The golden exposes <code>metric data type</code> flat (→ 20 leaves credit) but <b>nests</b> the other 76 (<code>objects type &gt; attribute &gt; multi-form</code>). A faithful source-driven spine produces no textual match. <b>Renaming spine dimensions to the oracle's strings = overfitting to the answer key → declined.</b></dd>
+            <dt class="nx">Left open →</dt><dd>Two genuine remediations, both upstream: recalibrate the judge lane under a new ADR, or evolve <code>declarationCredits</code> to credit nested-taxonomy leaves from flat declarations (a scorer change, TDD, no plan regen needed). <b>Neither has shipped.</b></dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/345">#345</a><span class="pr-title">Ask-once two-field decision model + sharded fail-closed parity map</span><span class="pr-meta">Jul 16 · 32 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The planner re-asked the same feature-classification questions every run, and a correction did not gate stale capability evidence.</dd>
+            <dt class="ok">Achieved</dt><dd>One shared <code>resolveDecisionContext</code> used by both the fresh and refine legs — the drift between two call sites <i>was</i> the defect. Parity map sharded to <code>references/parity-map/&lt;KEY&gt;.json</code>, so parallel features write different files and need no lock.</dd>
+            <dt class="to">Trade-off</dt><dd>Signed off explicitly: <b>the first run of every un-mapped feature now halts (~100%)</b>. Ask-once amortizes it to one declaration per feature, ever. The escape hatch that degraded the halt to a warning was <b>deleted</b>, because self-heal requires a complete valid answer.</dd>
+            <dt class="gt">Gotcha</dt><dd>The replaced code was a <b>fail-open read-modify-write</b> that clobbered a corrupt map back to a fresh base — meaning a single corruption <b>could erase every persisted answer</b> and silently break the "ask once" guarantee for every feature at once.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/349">#349</a> (trust boundary, fusion guard, remote fallback) and <a href="https://github.com/xuyin_mstr/qa-skills/pull/350">#350</a> (benchmarks).</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/349">#349</a><span class="pr-title">Remote-capability fallback lane + shared spine finalizer</span><span class="pr-meta">Jul 17 · 74 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Capability evidence had no path when local sources were absent, and fresh/refine finalization had drifted apart — the same class of bug #345 had just fixed once.</dd>
+            <dt class="ok">Achieved</dt><dd>A trust anchor built on <b>tool-lessness rather than cryptography</b>: <code>qa-capability-draft-resolver</code> ships <code>tools: []</code>, so the only agent in reach cannot write a file, cannot forge a receipt, and there is nothing for a signature to defend (ADR 0025 §4). <code>finalizeSpineContract.mjs</code> collapses fresh and refine into one pipeline that differs only in what failure <i>means</i>.</dd>
+            <dt class="to">Trade-off</dt><dd>Receipt signing, key registry, key rotation, content-addressed bundles and per-slug locks were all <b>deliberately not built</b>, and a scoped forbidden-machinery gate proves zero hits. Item 4.5 (converting the pre-existing <code>qa-spine-resolver</code> to <code>tools: []</code>) was deferred because it touches the flow every plan run depends on.</dd>
+            <dt class="gt">Gotcha</dt><dd>The finalizer exists specifically because <b>two drifting call sites is how #345's Gap 2 became possible in the first place</b>. Extracting the shared rule is the structural fix; fixing the two sites would have been the symptomatic one.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/350">#350</a> — and a benchmark corpus that could not see any of this.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/350">#350</a> <span class="badge red">SHIPPED RED, DELIBERATELY</span><span class="pr-title">Three capability benchmark suites + ADR/docs close-out</span><span class="pr-meta">Jul 17 · 86 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd><b>Gap 6: the benchmark corpus could not see any of the other five gaps.</b> <code>qa-plan-v2</code> had 14 cases across phases 3–7 — zero decision-model cases, zero capability-article cases, zero phase-2.5 integration cases.</dd>
+            <dt class="ok">Achieved</dt><dd><code>feature-decision</code>: all gates pass, 37 cases, <code>silent_misdecision_rate 0</code>, pinning the operator's verified false positives <i>verbatim</i> as throws. <code>phase2_5-integration</code>: 21 deterministic scenarios green.</dd>
+            <dt class="to">Trade-off</dt><dd><b>Operator decision, 2026-07-17: ship the capability-article suite RED</b> rather than trim real feature-coverage content or loosen the manifest to force a pass. That gate is still red today, by design.</dd>
+            <dt class="gt">Gotcha</dt><dd>Scored against the real flagship article, <b>18 of its 37 machine-block values have no verbatim grounding</b> in the independently-authored source corpus. They cluster into three named failure modes — author's own taxonomy invented as capability, inference from counting a worked example, and grounding in a <i>different feature's</i> documentation. <b>The corpus was hand-built from 13 legacy source snapshots and never derived from the article it checks — which is the whole point.</b> A corpus copied from its subject would score 1.0 while omitting every fact the subject missed.</dd>
+            <dt class="nx">Left open →</dt><dd>The article stays <code>status: draft</code>, un-promoted — the safe state the design intends. Authorship debt is now measured instead of assumed.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/352">#352</a><span class="pr-title">Reach the UX page via chrome MCP or a manual-login browser (ADR 0026)</span><span class="pr-meta">Jul 17 · 28 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Phase 0.5 needs a real look at the design page. It is a deterministic script step; the chrome MCP is agent-side. A script cannot call it.</dd>
+            <dt class="ok">Achieved</dt><dd>The probe became a subagent that reports <b>raw markers only</b> — the pure <code>decidePreflight</code> stays the sole judge, so <b>an agent cannot talk its way past the gate</b>. Verified live against the real Figma URL: three markers fire, the gate produces <code>HALT_UX_PREFLIGHT</code>/exit 3.</dd>
+            <dt class="to">Trade-off</dt><dd>Stated plainly rather than buried: SKILL.md had previously <i>rejected</i> the chrome MCP because its tools can block ~300s when the extension is absent, and a subagent cannot impose a hard timeout on an MCP call. Mitigated by calling <code>list_connected_browsers</code> at most once, plus an env escape.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>Three separate ways to pass a login wall as authenticated, all found in code the previous review round had just added.</b> (1) <code>parseProbeResult</code> trusted any <code>reached:true</code> object while <i>discarding a co-reported failure</i> — the agent said the page never rendered and the gate passed it. (2) Loose JSON recovery anchored on the text's last <code>}</code>, so an agent that correctly reported a wall and then <i>illustrated</i> a success shape had its illustration picked. (3) A retained stale artifact passed with no live session. Each was reproduced before fixing and has a regression test that fails on pre-fix code.</dd>
+            <dt class="nx">Left open →</dt><dd>Nothing in this PR — but it is the clearest single demonstration in the window that <b>a gate is only as good as its parser's error handling.</b></dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/361">#361</a> <span class="badge warn">BLOCKER #4 NOT RESOLVED</span><span class="pr-title">Make capability-matrix evidence acquirable for any parity feature</span><span class="pr-meta">Jul 18 · 49 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The capability lane only worked when evidence already existed locally. Any new parity feature started blind.</dd>
+            <dt class="ok">Achieved</dt><dd>The acquisition lane, correct where it runs — Tavily works, HTTP works against <code>community.strategy.com</code> (317 KB, hash-verified).</dd>
+            <dt class="to">Trade-off</dt><dd>The PR states its own failure in its own heading: <b>"blocker #4 is NOT resolved on the author's machine."</b> <code>npm run canary:capability-fetch</code> against live services exits 1 with <code>CANARY_NO_GROUNDED_ARTIFACT</code>.</dd>
+            <dt class="gt">Gotcha</dt><dd>The product-docs host resolves to a <b>private IP under corporate split-horizon DNS</b>, so the SSRF guard correctly refuses it. <b>"That guard is right; do not weaken it."</b> A correct security control cannot distinguish this environment from an attack — the fix is environmental, not code. Separately, <code>www2.microstrategy.com</code> 302-redirects to <code>www2.strategy.com</code>, so an earlier allowlist widening never unlocked the docs it targeted.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/369">#369</a> (7-step reachability), <a href="https://github.com/xuyin_mstr/qa-skills/pull/370">#370</a> (live Confluence summarizer dispatch), <a href="https://github.com/xuyin_mstr/qa-skills/pull/372">#372</a> (seven defects from the first live BCIN-8194 run), <a href="https://github.com/xuyin_mstr/qa-skills/pull/373">#373</a> (text-extraction + budget fidelity).</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/401">#401</a> <span class="badge info">LAST PR IN WINDOW</span><span class="pr-title">Emit v3 sidecar for parity-port runs to collapse surface triplication</span><span class="pr-meta">Jul 24 · 3 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Parity-port runs triplicated every scenario across surfaces, inflating the executable set threefold for no coverage gain.</dd>
+            <dt class="ok">Achieved</dt><dd>A v3 sidecar carrying execution scheduling, so the surface collapse happens without regenerating the plan.</dd>
+            <dt class="to">Trade-off</dt><dd>Stated in the PR: the parity sidecar carries <b>execution scheduling but no risk ledger</b> — no risk-based master selection, no risk traceability. Layerable later without reverting.</dd>
+            <dt class="gt">Gotcha</dt><dd>Two regeneration caveats that will bite anyone who regenerates: GitHub evidence status must be <code>legitimately_empty</code> (not <code>unavailable</code>) or the phase-7 gate blocks when Jira names PRs; and a fresh regen must regenerate <code>objects_to_create.json</code> because the stale manifest keys on <code>scenario-001</code> while the current parser emits <code>scenario-01</code>. <b>An off-by-one in an ID format silently unbinds every P0/P1 campaign fixture.</b></dd>
+            <dt class="nx">Left open →</dt><dd>Regenerating BCIN-8194's plan and manifest to realize the smaller executable set — the workstream's next phase, not yet done.</dd>
+          </dl>
+        </article>
+
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="contract-map"><div class="section-head"><div><p class="eyebrow">Artifact boundaries</p><h2 id="contract-map">Cross-Skill Integration and Contract Map</h2></div></div>
-      <div class="contract"><svg viewBox="0 0 1180 330" role="img" aria-label="Planning evidence flows to source plan, human-reviewed learning, frozen browser identity, durable results and future planning feedback"><defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0L0 0 0 40" fill="none" stroke="#1e293b" stroke-width=".5"/></pattern><marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#64748b"/></marker></defs><rect width="1180" height="330" fill="url(#grid)"/><g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"><path d="M260 120H340"/><path d="M550 120H630"/><path d="M840 120H920"/></g><path d="M445 190V265H180V190" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/><g font-family="JetBrains Mono,monospace" text-anchor="middle"><g><rect x="50" y="75" width="210" height="115" rx="8" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5"/><text x="155" y="108" fill="white" font-size="13" font-weight="700">Plan orchestrator</text><text x="155" y="132" fill="#94a3b8" font-size="9">evidence + coverage spine</text><text x="155" y="150" fill="#94a3b8" font-size="9">source plan + v3 sidecar</text></g><g><rect x="340" y="75" width="210" height="115" rx="8" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/><text x="445" y="108" fill="white" font-size="13" font-weight="700">Gap miner</text><text x="445" y="132" fill="#94a3b8" font-size="9">draft findings + XF articles</text><text x="445" y="150" fill="#fb7185" font-size="9">human publication boundary</text></g><g><rect x="630" y="75" width="210" height="115" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/><text x="735" y="108" fill="white" font-size="13" font-weight="700">Browser test</text><text x="735" y="132" fill="#94a3b8" font-size="9">frozen execution identity</text><text x="735" y="150" fill="#94a3b8" font-size="9">approval + batches</text></g><g><rect x="920" y="75" width="210" height="115" rx="8" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5"/><text x="1025" y="108" fill="white" font-size="13" font-weight="700">Durable evidence</text><text x="1025" y="132" fill="#94a3b8" font-size="9">results + feedback</text><text x="1025" y="150" fill="#94a3b8" font-size="9">future-plan input</text></g><text x="445" y="290" fill="#a78bfa" font-size="9">dashed feedback is evidence for a future decision; it never edits a frozen run</text></g></svg></div>
+    <!-- ============ CHAIN B ============ -->
+    <section class="section" aria-labelledby="chain-b">
+      <div class="section-head"><div><p class="eyebrow">Chain B · qa-browser-test · 14 PRs</p><h2 id="chain-b">Execution contract: from prose plan to frozen identity</h2></div><span class="small">Jul 14 → Jul 24</span></div>
+
+      <p class="body">The browser skill's job is to turn a markdown QA plan into browser actions and honest verdicts. Nearly every defect in this chain is the same shape: <b>a producer and a consumer of the same artifact disagreed, and the disagreement was swallowed rather than raised.</b> The chain's endpoint — a frozen, digest-bound execution manifest with typed batch outcomes — exists because prose-shaped state proved incapable of failing loudly.</p>
+
+      <div class="chain b">
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/343">#343</a><span class="pr-title">Coverage-contract v2 — manifest-authoritative <code>Applies to</code> / <code>Iterates</code> execution (ADR 0024)</span><span class="pr-meta">v0.15.33.7 · Jul 16 · 100+ files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The planner had learned to declare coverage structurally (#316, #324). The browser skill still executed from prose, so a declared dimension was not an executed one.</dd>
+            <dt class="ok">Achieved</dt><dd>A manifest-authoritative journal with a run-level <code>O_EXCL</code> commit lock — every check/journal/event write serializes, <code>appendCheckEvent</code> throws before any write on a stale-generation append, and <code>artifact_ready</code> events write atomically with no observe-before-finalize window. Concurrency assessed CLEAN.</dd>
+            <dt class="to">Trade-off</dt><dd><b>Three additive capabilities were built and unit-tested but deliberately not wired into the live loop</b> — v2 checkbox reconciliation, fingerprint-gated resume, secondary-canary batching — with the explicit argument that none can produce a false pass today.</dd>
+            <dt class="gt">Gotcha</dt><dd>The ship adversarial pass returned <b>BREAKS</b> on a stale-manifest resume P0 before it returned clean. The v2→v1 mid-run downgrade was left as a wedge that <i>fails loud</i> — chosen over a silent path.</dd>
+            <dt class="nx">Left open →</dt><dd>The unwired capabilities, and every glyph/path/generation mismatch below.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/353">#353</a> <span class="badge red">12 of 14 verdicts lost</span><span class="pr-title">mark-check template must be runnable + generation-stamped</span><span class="pr-meta">v0.15.34.5 · Jul 17 · 6 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Stage 6 executors are <i>taught</i> a command template and copy it verbatim. Nobody had checked that the taught command actually runs.</dd>
+            <dt class="ok">Achieved</dt><dd>The emitted path is now absolute (derived from <code>import.meta.dirname</code>, so CWD cannot matter) and the dispatch generation threads all the way to the emitted command. Both pinned by tests that <b>assert the emitted script token exists on disk</b> — an assertion that would have caught this on day one.</dd>
+            <dt class="to">Trade-off</dt><dd>None material; this is a pure defect fix.</dd>
+            <dt class="gt">Gotcha</dt><dd>Two silent losses, both measured on a live run. (1) The template emitted a <i>skill-relative</i> path next to an <i>absolute</i> runDir and never said which directory to stand in → <code>MODULE_NOT_FOUND</code>, exit 1. <b>Three of five lanes hit it.</b> (2) The template omitted <code>--generation</code>, which defaults to 1, while the journal's <code>STALE_GENERATION</code> guard rejects anything below the max → <b>12 of 14 units committed at generation 1 while the run was at generation 2, losing their verdicts silently when piped.</b></dd>
+            <dt class="nx">Left open →</dt><dd>A false <code>pass</code> was recorded and caught in the same run — a scenario tested <i>lane residue</i> from a previous object while claiming it tested a dashboard. Mechanism: <code>playwright-cli</code> has no <code>navigate</code> verb, only <code>goto</code>; the wrong verb exits 1, leaves the page where it was, and piping swallows it. <b>This fabricates false coverage rather than a false absence.</b></dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a> <span class="badge red">Five silent losses in one PR</span><span class="pr-title">BCIN-8324 Tier A — parse correctness, cost attribution, credential contract</span><span class="pr-meta">v0.15.36.0 · Jul 17 · 27 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>A completed BCIN-8324 run was read by hand. Almost nothing about it was what the artifacts claimed.</dd>
+            <dt class="ok">Achieved</dt><dd>Five independent silent-loss classes fixed with real-run evidence for each, plus a round-trip test that pins <b>every status label the writer emits to a successful read</b>.</dd>
+            <dt class="to">Trade-off</dt><dd>Deferred with evidence rather than dropped: cost attribution still lands only for the <i>final</i> batch (<code>spawn_manifest_exec_batch.json</code> is a fixed name each batch overwrites) — strictly better than attributing nothing, but not the stated goal. And the run-id scan still blocks 54 findings; narrowing the gate was offered in planning and <b>explicitly not selected</b>.</dd>
+            <dt class="gt">Gotcha</dt><dd>Read the blast radii together — this is the single best exhibit in the window.
+              <ul class="lede" style="margin-top:6px">
+                <li><b>Writer/reader glyph mismatch.</b> The reconciler <i>writes</i> <code>🚫 Blocked</code>; the reader only knew <code>⛔</code>. Every reconciled blocked scenario read back as <code>pending</code> and was re-dispatched. <b>18 scenarios in a real run</b>, all silently re-run.</li>
+                <li><b>Parallel cost attribution.</b> Scenario prompts resolved from a serial-only filename while parallel (the default) writes one shared manifest → <b>all 67 executors</b> degraded to <code>prompt_not_found</code>.</li>
+                <li><b><code>trap</code> findings discarded.</b> The prompt <i>teaches</i> <code>trap</code>; <code>DURABLE_TYPES</code> omitted it → <b>all 58 silently dropped</b>. Promotable findings went 64 → 99 once fixed.</li>
+                <li><b>Unbounded login retry.</b> The bootstrap told every executor to "perform the login flow and continue" with no cap — while all lanes share one account the server disables after ~5 failed logins. Capped at one attempt.</li>
+                <li><b>A false dispatch contract.</b> The docs claimed lanes share no mutable state and a batch is "always safe to run concurrently". Both false — and the <code>depends_on</code> gate is not weak on v1 plans, it is <b>inert</b>: <code>**Depends on:**</code> is v2-only, so <code>[].every()</code> is vacuously true.</li>
+              </ul>
+            </dd>
+            <dt class="nx">Left open →</dt><dd>The batch-name collision (plan item B3) and the run-id scan, which <a href="https://github.com/xuyin_mstr/qa-skills/pull/359">#359</a> attacks from the other end.</dd>
+          </dl>
+        </article>
+
+        <div class="tw" style="margin-bottom:14px">
+          <table>
+            <thead><tr><th style="width:64px">PR</th><th style="width:210px">What it added</th><th>What it left for the next one</th></tr></thead>
+            <tbody>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/331">#331</a></td><td><code>parseSteps</code> captures deeply-nested QA-plan step regions</td><td>Parsing is now correct; nothing yet guarantees the parsed steps are <i>executable</i>.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/344">#344</a></td><td>Grant the <code>Edit</code> tool to browser subagents</td><td>A one-line capability gap that had been silently limiting every executor.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/351">#351</a></td><td>Stage-6 mark-check <i>evidence</i> contract</td><td>The contract exists; <a href="https://github.com/xuyin_mstr/qa-skills/pull/353">#353</a> found the template implementing it could not run.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/355">#355</a></td><td>Surface-scoped fixture bindings — unblocks dashboard coverage</td><td>Unblocks the <i>mechanism</i> only. Creating the dashboard fixtures is still manual, and the base carries no Text or HTML metric at all.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/371">#371</a></td><td>Dispatch, findings attribution and per-lane auth from the BCIN-8171 run</td><td>Caveat stated: unit tests verify the command-block <i>shape</i>, not end-to-end auth. A live multi-lane smoke is still owed.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/394">#394</a></td><td>Canonical sharded run artifacts (ADR 0027)</td><td>Sharding fixes scale; <a href="https://github.com/xuyin_mstr/qa-skills/pull/396">#396</a> and <a href="https://github.com/xuyin_mstr/qa-skills/pull/400">#400</a> follow within 36 hours.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/395">#395</a></td><td>Spawn budget parsing made comment-aware</td><td>A commented-out budget line was being parsed as live configuration.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/396">#396</a></td><td>Reconcile browser-test progress from results</td><td>Progress is now derived from results rather than asserted independently.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/398">#398</a></td><td>Enforce frozen QA execution contracts (v3)</td><td>Enforcement is real — and it is exactly what the BCIN-8194 run then hit with no override path.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a> <span class="badge red">83 of 83 scenarios bound zero fixtures</span><span class="pr-title">Friction fixes A1–A8 + planner fixture capability gates B1–B2</span><span class="pr-meta">Jul 24 · 100+ files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>Eight accumulated friction items across the browser skill, plus two new gates in the planner asserting that a scenario's fixtures are actually capable of what it asks.</dd>
+            <dt class="ok">Achieved</dt><dd>Both gates proven <b>inert</b> (zero check entries appended) on all five real plans, goldens byte-identical to <code>main</code> across the whole branch, and a cross-skill integration test asserting <b>both skills' fixture→provides maps are equal</b> — so a divergent copy of the grammar in either skill breaks the build.</dd>
+            <dt class="to">Trade-off</dt><dd>Named and not fixed: <code>evaluateUnitEligibility</code> still has no in-flight guard, so the legacy Stage-6 dispatch path lacks the protection the new batch verbs have. Recorded as a pre-existing systemic gap, not a regression.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>The most consequential finding in the PR was in the new gate itself.</b> Real plans hoist fixture references into <code>## Common Setup</code> blocks, which the new gate could not see — so <b>83 of 83 BCIN-8337 scenarios and 44 of 65 BCIN-8171 scenarios bound zero fixtures</b>. Every one would have hard-failed the moment Phase 4a began emitting the <code>Requires</code> lines these prompts now ask for. <b>A correctness gate shipped without this fix would have broken every existing plan in the repo.</b></dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/400">#400</a> — and then the BCIN-8194 run, which produced the ten improvement items in the next section.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/400">#400</a><span class="pr-title">Summarize manifest in header review prompt (64 KiB ceiling)</span><span class="pr-meta">Jul 24 · 2 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>At 617-check run sizes, the review prompt exceeded the model's input ceiling.</dd>
+            <dt class="ok">Achieved</dt><dd>The header prompt now carries a manifest summary rather than the manifest.</dd>
+            <dt class="to">Trade-off</dt><dd>A lean slice is less complete than the full manifest — accepted because the header review does not need per-check detail.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>Per-shard <i>local</i> review prompts can still exceed the ceiling</b>, because the shard body <i>is</i> the review target (35–42 KiB at 617-check sizes) and cannot be lean-sliced. Fixing it needs smaller shards or a review-prompt redesign.</dd>
+            <dt class="nx">Left open →</dt><dd>Tracked separately. Still open.</dd>
+          </dl>
+        </article>
+
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="benchmark-health"><div class="section-head"><div><p class="eyebrow">Exact manual vocabulary</p><h2 id="benchmark-health">Benchmark Health</h2></div><a class="small" href="../skills/qa-plan-orchestrator/docs/BENCHMARKS.md">open operator manual →</a></div>
-      <div class="status-grid"><article class="status"><div class="status-row"><b>capability-acquisition</b><span class="badge good">GREEN · current</span></div><p>Persisted capability evidence replay passed.</p></article><article class="status"><div class="status-row"><b>capability-article</b><span class="badge red">RED · known</span></div><p>Two protected authorship-debt gates remain red; do not weaken baseline.</p></article><article class="status"><div class="status-row"><b>defect-recall</b><span class="badge red">RED · known</span></div><p>Sealed BCED-4819 holdout gates are an intentional reviewed debt.</p></article><article class="status"><div class="status-row"><b>execution-contract-shadow</b><span class="badge good">GREEN · current</span></div><p>Frozen snapshots and sidecars passed all gates.</p></article><article class="status"><div class="status-row"><b>feature-decision</b><span class="badge good">GREEN · current</span></div><p>Decision routing and parity-map persistence passed.</p></article><article class="status"><div class="status-row"><b>phase2_5-integration</b><span class="badge good">GREEN · current</span></div><p>21 deterministic capability scenarios passed.</p></article><article class="status"><div class="status-row"><b>qa-plan-v2</b><span class="badge blocked">INCOMPLETE</span></div><p>Threshold calibration and canonical phase packs are unfinished; fixture freshness is separately <b>STALE</b> and authentication is <b>BLOCKED</b>.</p></article><article class="status"><div class="status-row"><b>sibling-retrieval</b><span class="badge good">GREEN · current</span></div><p>Offline corpus passed; live refresh placeholder remains <b>INCOMPLETE</b>.</p></article></div>
-      <p class="callout">A baseline-protected RED · known is not permission to normalize a new failure. qa-plan-v2 is canonically INCOMPLETE; its fixture STALE and authentication BLOCKED signals remain subordinate evidence, not green results.</p>
+    <!-- ============ CHAIN C ============ -->
+    <section class="section" aria-labelledby="chain-c">
+      <div class="section-head"><div><p class="eyebrow">Chain C · strategy-test / strategy-knowledge · 8 PRs</p><h2 id="chain-c">Knowledge durability: the 143 findings that were never saved</h2></div><span class="small">Jul 15 → Jul 21</span></div>
+
+      <p class="body">Every QA run generates findings — selector traps, product behaviours, environment quirks. A durability gate decides which findings are safe to write into shared knowledge. This chain is what happened when that gate was <b>correct in intent and silently over-rejecting in practice</b>, and when the sync pipeline was found to be capable of promoting a claim it had already been told was false.</p>
+
+      <div class="chain c">
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/359">#359</a> <span class="badge red">143 findings recovered</span><span class="pr-title">Scrub run_id before the durable gate</span><span class="pr-meta">v0.15.37.2 · Jul 17 · 27 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The durable-knowledge gate refuses any finding whose text contains a run identifier — a correct rule, since run ids do not belong in shared docs. Findings were being rejected in bulk and nobody knew.</dd>
+            <dt class="ok">Achieved</dt><dd><code>planConsolidation</code> now applies <code>scrubRunId()</code> <b>before</b> dedupe and evaluation, so the text reaching the gate genuinely carries no run id. <b>The invariant is satisfied, not waived.</b> Verified on the real run: promoting 143 findings introduces <b>zero</b> new run-id occurrences.</dd>
+            <dt class="to">Trade-off</dt><dd>The obvious alternative — narrow the gate to check the claim but not the evidence — was <b>rejected</b>, because it would let run identifiers reach durable docs, which is the exact thing the rule exists to prevent.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>It failed silently by construction, and re-running could never recover.</b> <code>synced_at</code> is stamped on accepted <i>and</i> rejected findings alike, so a re-sync reconsiders nothing; and the "0 of N promoted" warning cannot fire on a re-sync because <code>candidate_count</code> is 0 by then. The run's own <code>sync_report.json</code> recorded <code>skipped_count: 147</code> <b>with no warning at all</b>.</dd>
+            <dt class="nx">Left open →</dt><dd>Two things found by reading the staged output, both deliberately <i>not</i> auto-promoted — see below.</dd>
+          </dl>
+        </article>
+
+        <div class="grid2" style="margin-bottom:14px">
+          <article class="card rose">
+            <h4>The pipeline was about to promote a claim it knew was false</h4>
+            <p>A finding asserted a page shipped with a saved Advanced Sort rule. Scenario-53 had already refuted it by opening the modal to three empty slots — a sibling lane had deleted the rule and the deletion persisted server-side. The correction's <code>type</code> was <code>stale</code>, which the spec rejects, <b>so the pipeline would have promoted the false claim and dropped the fix.</b> Filed P1: this class ships known-false content into shared knowledge.</p>
+          </article>
+          <article class="card amber">
+            <h4>83 findings held back to avoid rebuilding a monolith</h4>
+            <p>83 findings targeted a flat <code>report-authoring.md</code> that had been turned into a 12 KB index earlier the same day. Auto-promoting them would have rebuilt the exact monolith the split dismantled — <b>152 KB, 90 sections, 5× the largest existing topic file</b>, with 27 duplicating a curated sub-topic. Their <code>proposed_destination</code> predates the split. Re-routing is an editorial decision the design reserves for humans.</p>
+          </article>
+        </div>
+
+        <div class="tw" style="margin-bottom:14px">
+          <table>
+            <thead><tr><th style="width:64px">PR</th><th style="width:210px">What it added</th><th>What it left for the next one</th></tr></thead>
+            <tbody>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/357">#357</a></td><td>Split the two domain-skills files over the 250-line ceiling</td><td>Created the index/sub-topic shape that <a href="https://github.com/xuyin_mstr/qa-skills/pull/359">#359</a>'s 83 findings would have destroyed.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/358">#358</a></td><td>Advanced Sort domain knowledge from the live run</td><td>Records a false-defect signature: on a metric-on-top crosstab the group-cell menu offers no quick-sort, and the leaf header is the <i>attribute</i> element — coherent product behaviour that reads as <code>UI_CONTROL_ABSENT</code>. Any quick-sort scenario must pin a metric-innermost page.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/368">#368</a></td><td>Re-route the 83 findings into curated sub-topics</td><td><b>The systemic gap stays open.</b> The sync — including the <code>write-meta</code> path run on every unit commit — re-inflates a split index, and <b>re-bit three times in one session</b> until the findings were archived out by hand. A code fix should refuse promotion into a flat file when a <code>&lt;topic&gt;/</code> folder exists beside it. Not written.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/377">#377</a></td><td>Sharded object inventory behind a locked repository boundary</td><td>Known residual: a non-directory hand-planted at <code>.inventory-rollback</code> still breaks <code>promoteStaging</code> with a codeless <code>ENOTDIR</code>. It fails <i>safe</i> and is unreachable except by hand — recorded rather than fixed.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/348">#348</a></td><td><code>queryCore</code> keyword tokens no longer hard-filter by <code>object_type</code></td><td>A retrieval filter was silently excluding valid matches.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="bcin-recovery"><div class="section-head"><div><p class="eyebrow">Read-only recovery decision</p><h2 id="bcin-recovery">BCIN-8194 Recovery</h2></div><a class="small" href="../skills/qa-browser-test/docs/execution-and-recovery.html">open recovery diagram →</a></div>
-      <div class="recovery"><article class="recovery-card"><h3>Current primary snapshot — do not combine with history</h3><p><b>617 checks / 14 shard files</b>; 107 source scenarios, 305 units (283 browser, 22 unsupported), digest-bound approval, zero result files. It is externally mutable but read-only for this review, and is paused before Stage 5 / Stage 6.</p><p>The historic <b>147 checks / 9 shards</b> state is explicitly pre-regeneration only. It records stale earlier volume, not current execution scope.</p></article><article class="recovery-card"><h3>Safe decision</h3><p>Resume only if the frozen manifest hash/content hash, ordered IDs, mappings, dependencies, fixture bindings and check definitions still match; then complete fresh sharded review and approval after resolving environment prerequisites.</p><p>Do not regenerate merely to repair browser instructions. Any identity or scope change stops this run and creates a new run. Lower volume requires a new run under a tighter policy, never an edited approval.</p></article></div>
+    <!-- ============ CHAIN D ============ -->
+    <section class="section" aria-labelledby="chain-d">
+      <div class="section-head"><div><p class="eyebrow">Chain D · cross-skill · 8 PRs</p><h2 id="chain-d">The silent-failure sweep: guards, parsers, and a test suite lying about itself</h2></div><span class="small">Jul 19 → Jul 22</span></div>
+
+      <p class="body">This chain started as a two-file parser fix in <code>defects-analysis</code> and ended up rewriting how the whole repo decides whether a CLI entry point should run. It is the chain that most directly justifies per-call error analysis, because <b>every defect in it produced a successful-looking exit code.</b></p>
+
+      <div class="chain d">
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/379">#379</a><span class="pr-title">Correct PR-impact parsers and Jira base URL resolution</span><span class="pr-meta">Jul 21 · 7 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/378">#378</a> had just stopped ADF serialization leaking into PR links. Reading the resulting reports showed the risk ratings were wrong too.</dd>
+            <dt class="ok">Achieved</dt><dd>Parsing and URL resolution moved out of bash heredocs into <code>lib/</code> modules with a testable seam, and one shared <code>resolveJiraBaseUrl</code> used by both call sites so they cannot drift apart again.</dd>
+            <dt class="to">Trade-off</dt><dd><code>MEDIUM</code> is now returned <b>only</b> when no rating is stated at all — a deliberate choice to make absence visible rather than plausible.</dd>
+            <dt class="gt">Gotcha</dt><dd>Two, and the framing matters. (1) The parser flattened all four PRs to <code>MEDIUM</code>, <b>masking that one was HIGH risk</b> — the PR whose blast radius reached shared prompt infrastructure and an app-wide component. <b>"A wrong-but-plausible value is worse than a missing one: <code>MEDIUM</code> reads as a real assessment, so nothing looks broken."</b> (2) Both call sites resolved the Jira base URL from <code>JIRA_SERVER</code> only, while this repo's <code>.env</code> defines <code>JIRA_BASE_URL</code> — so <b>every defect link in every generated report pointed at a non-existent host.</b></dd>
+            <dt class="nx">Left open →</dt><dd>A defect this PR itself shipped, caught two days later by <a href="https://github.com/xuyin_mstr/qa-skills/pull/381">#381</a>.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/381">#381</a> <span class="badge red">27 of 171 files mis-rated</span><span class="pr-title">Five latent qa-summary pipeline bugs from the BCIN-8038 run</span><span class="pr-meta">Jul 21 · 16 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>A real qa-summary run produced a report that looked fine. Five things underneath it were not.</dd>
+            <dt class="ok">Achieved</dt><dd>All four gates green; full vitest <b>912 files / 9,772 tests</b>, zero failures. Risk reclassification measured against <b>all 171</b> real impact files, with the largest swings checked against the source documents by hand.</dd>
+            <dt class="to">Trade-off</dt><dd>Two things named and deliberately left: <code>parseRiskLevel</code> takes the <i>first</i> stated rating rather than the maximum (exactly 1 of 171 files affected — a policy decision beyond this consolidation), and <b>12 other <code>.mjs</code> files carry the same broken main guard</b>, recorded rather than swept in.</dd>
+            <dt class="gt">Gotcha</dt><dd>Two findings that reframe the whole chain.
+              <ul class="lede" style="margin-top:6px">
+                <li><b><code>phase1.sh</code> exited 0 and printed nothing.</b> Its main guard compared <code>fileURLToPath(import.meta.url)</code> (symlink-resolved) against <code>process.argv[1]</code> (as typed). Through the <code>.claude/skills/qa-summary</code> symlink these never match, so <b>the guard never fired and the process exited 0 having done nothing.</b> Phase 1 was the <i>only</i> phase using strict equality — its six siblings use the symlink-immune form, which is exactly why phase 1 alone looked inert.</li>
+                <li><b>A defect shipped two days earlier in #379.</b> <code>parseRiskLevel</code> required a colon, but the shape the subagent most often emits has none — so <b>27 of 171 real impact files fell to the <code>MEDIUM</code> default, and for 12 the declared value was genuinely HIGH or LOW.</b> Corpus distribution went from MEDIUM-dominated to 68 / 60 / 43.</li>
+              </ul>
+            </dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/382">#382</a> — because the main-guard bug is repo-wide.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/382">#382</a> <span class="badge red">3 tests pinned the bug as correct</span><span class="pr-title">Make CLI main guards fire when reached through a symlink</span><span class="pr-meta">Jul 21 · 24 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/380">#380</a> had already recorded this as "D1, a real production defect, recorded unfixed": every <code>import.meta.url</code> main guard silently no-ops through a symlink, and <code>run.sh</code> uses logical <code>pwd</code> which preserves symlink spelling — <b>so a symlinked skill install would make every phase a silent, success-reporting no-op.</b></dd>
+            <dt class="ok">Achieved</dt><dd>A shared <code>lib/isMainModule.mjs</code> comparing <i>real</i> paths, consolidating a pattern <b>18 other files already hand-rolled inline</b>. All 18 fixed entry points driven through a symlinked repo from a scratch cwd, and <b>all 18 confirmed to fail that test before the fix</b>.</dd>
+            <dt class="to">Trade-off</dt><dd>Fix, not delete: every one of the 18 has a real <code>main()</code>, so nothing was removed. Substring matching was rejected — two skills may each own an <code>entry.mjs</code>, so <code>argv[1].includes('entry.mjs')</code> can fire the wrong one (pinned by its own test).</dd>
+            <dt class="gt">Gotcha</dt><dd><b>Three existing tests were pinning the bug as expected behaviour.</b> One asserted verbatim that a symlinked invocation "exits 0 with ZERO output, not even usage" — <i>including the directory-symlink shape, which is the realistic trigger.</i> <b>The defect was known, characterized, and encoded as correct. It was never fixed.</b></dd>
+            <dt class="nx">Left open →</dt><dd>31 more files fragile in other spellings — picked up immediately by <a href="https://github.com/xuyin_mstr/qa-skills/pull/384">#384</a>.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/384">#384</a><span class="pr-title">Finish the symlink-fragile main guard sweep — 30 more entry points</span><span class="pr-meta">Jul 21 · 35 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>#382 fixed the 18 it could see. A wider grep found more.</dd>
+            <dt class="ok">Achieved</dt><dd>30 more entry points fixed across <b>four additional broken spellings</b> none of which the original grep matched — 21 template-literal, 4 <code>new URL(...).pathname</code>, 2 <code>fileURLToPath</code>, 3 <code>resolve()</code>-wrapped.</dd>
+            <dt class="to">Trade-off</dt><dd>~18 files still hand-roll the same correct comparison inline. They work, so replacing them is cleanup rather than a fix, and was left out to keep the diff to actual defects.</dd>
+            <dt class="gt">Gotcha</dt><dd><b>Scope was 30, not 31 — because each file was verified rather than the list trusted.</b> <code>runtimeEnv.mjs</code> was on the list but already had a fallback that fires regardless of symlinks. Separately, the template-literal spelling carries a <i>second</i> bug: it builds a file URL by concatenation instead of <code>pathToFileURL</code>, so <b>a single space anywhere in the path breaks it too</b>.</dd>
+            <dt class="nx">Left open →</dt><dd>Nothing in this sweep. But see <a href="https://github.com/xuyin_mstr/qa-skills/pull/393">#393</a>: the Jira base URL had to be fixed a <i>third</i> time on Jul 22.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/376">#376</a> <span class="badge red">3 of 4 gates silently skipped</span><span class="pr-title">Resolve the open issue backlog: five stale, one real (#374)</span><span class="pr-meta">v0.15.39.5 · Jul 20 · 24 files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>An issue described flaky gap-miner tests. Investigation found <b>three distinct defects, the most serious of which the issue did not name.</b></dd>
+            <dt class="ok">Achieved</dt><dd><b>D1:</b> <code>npm test</code> was an <code>&amp;&amp;</code> chain, so one unhandled worker error <b>silently skipped 3 of 4 gates</b>. A measured run <b>passed 8,536/8,536 tests, exited 1, and ran only the first gate</b> — a real isolation-gate regression could have hidden behind a red everyone reads as "the known flake". <b>D2:</b> six tests let spawns outlive them (three 30s spawns inside a 30s test — a 90s worst case that can never fit at any load). <b>D3:</b> <code>run.sh --help</code> sourced nvm to print a static heredoc; hoisted, ~19× faster, byte-identical.</dd>
+            <dt class="to">Trade-off</dt><dd>The retry-on-signal-kill fix the issue proposed was deliberately sequenced <b>last</b>, because shipping it first would have masked D2 and made it unobservable.</dd>
+            <dt class="gt">Gotcha</dt><dd>The new spawn-budget gate is <b>a floor, not a proof of absence</b> — helper-wrapped spawns (the dominant repo pattern), hoisted options objects and timeout-less spawns are all invisible to it. Enumerated in the module header rather than papered over. And two contract tests were <b>repaired rather than relaxed</b>, both having caught a genuine weakening this branch itself introduced.</dd>
+            <dt class="nx">Left open →</dt><dd><b>A fully green exit code is still not achieved.</b> vitest 3.2.4 vendors birpc with a hardcoded 60s timeout and no config knob; <code>dangerouslyIgnoreUnhandledErrors</code> was considered and rejected because it would also swallow genuine unhandled rejections. This PR removed that error's power to <i>skip gates</i>; it does not stop it reddening a passing run.</dd>
+          </dl>
+        </article>
+
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="latent-issues"><div class="section-head"><div><p class="eyebrow">Evidence-backed review findings</p><h2 id="latent-issues">Latent Issues</h2></div></div>
-      <div class="issue-grid"><article class="issue"><h3>Stale capability-routing documentation</h3><p>Recent workflow corrections show prior routing/contract wording drifted from implemented capability and fixture rules. Keep docs tied to the actual sidecar and gate contracts.</p></article><article class="issue"><h3>Phase-count drift</h3><p>The current overview distinguishes 13 unconditional phases from 14 when conditional Phase 4c executes; older “13-step pipeline” wording was inaccurate.</p></article><article class="issue"><h3>Gap-miner rubric/writer drift</h3><p>The Jul 24 documentation fixes separate the writers and align the five-question human rubric with draft article and boundary-proposal outputs.</p></article><article class="issue"><h3>Benchmark evidence is multi-state</h3><p>qa-plan-v2 is INCOMPLETE because threshold calibration and canonical phase packs remain unfinished; its STALE fixture and BLOCKED authentication evidence remain subordinate. Known reds and the sibling-retrieval INCOMPLETE refresh placeholder must remain distinct from current greens.</p></article><article class="issue"><h3>BCIN external regeneration/state inconsistency</h3><p>The current externally mutable snapshot and pre-regeneration backup have different counts. The recovery evidence forbids combining them and requires identity comparison beyond count equality.</p></article><article class="issue"><h3>Review prompt bloat and locked volume</h3><p>The current browser recovery evidence calls for a no-bloat decision path. The locked 617-check volume may be resumed, but reducing it is a new-run decision—not a repair of this approval.</p></article></div>
+    <!-- ============ CHAIN E ============ -->
+    <section class="section" aria-labelledby="chain-e">
+      <div class="section-head"><div><p class="eyebrow">Chain E · repo structure · 8 PRs</p><h2 id="chain-e">Decomposition and the ratchet that admits it isn't done</h2></div><span class="small">Jul 21 → Jul 22</span></div>
+
+      <p class="body">Nine batches of module decomposition across the planner, then five pure-move restructures across the other skills. The instructive part is not the refactor — it is <b>how the incompleteness was encoded so it could not be forgotten.</b></p>
+
+      <div class="chain e">
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/380">#380</a><span class="pr-title">Module decomposition batches 1–4 of 9, plus the enforcing ratchet</span><span class="pr-meta">v0.15.42.0 · Jul 21 · 100+ files</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The planner had modules at 968, 1,018 and 2,900 lines. The project's own guideline is 200.</dd>
+            <dt class="ok">Achieved</dt><dd>Batches 1–4 plus a ratchet that <b>enforces no regression</b>.</dd>
+            <dt class="to">Trade-off</dt><dd>The PR's own heading: <b>"⚠️ The decomposition is not finished."</b> The acceptance criteria are explicitly not met, and <b>the ratchet baseline ships deliberately non-empty to record exactly that</b> — batch 5 with 9 violations, batch 8 with 15, <code>runPhase.mjs</code> still at 2,900 lines.</dd>
+            <dt class="gt">Gotcha</dt><dd>D1, recorded unfixed and later escalated into all of Chain D: <b>every <code>import.meta.url</code> main guard silently no-ops through a symlink, so a symlinked skill install would make every phase a silent, success-reporting no-op.</b> "Worth fixing on its own" — and it was, twice, in <a href="https://github.com/xuyin_mstr/qa-skills/pull/382">#382</a> and <a href="https://github.com/xuyin_mstr/qa-skills/pull/384">#384</a>.</dd>
+            <dt class="nx">Left open →</dt><dd><a href="https://github.com/xuyin_mstr/qa-skills/pull/385">#385</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/388">#388</a>.</dd>
+          </dl>
+        </article>
+
+        <article class="pr">
+          <div class="pr-head"><a class="pr-num" href="https://github.com/xuyin_mstr/qa-skills/pull/386">#386</a><span class="pr-title">Make the tracked handoff complete and accurate after #385</span><span class="pr-meta">Jul 21 · 1 file</span></div>
+          <dl>
+            <dt class="bg">Background</dt><dd>The handoff document had gone stale <i>within the same workstream</i> — it still said stage 1 was unmerged and carried pre-restructure paths.</dd>
+            <dt class="ok">Achieved</dt><dd>Every batch violation list <b>regenerated from the ratchet rather than transcribed</b>, and every file path, npm script and shell snippet in the document verified to resolve against the live tree.</dd>
+            <dt class="to">Trade-off</dt><dd>None — this is pure documentation repair, and the PR argues it is load-bearing: <b>"A handoff with a broken command is worse than no handoff."</b></dd>
+            <dt class="gt">Gotcha</dt><dd>Three traps recorded that had nearly caused real damage: <code>VERSION</code> is the release authority and <code>package.json</code>'s version deliberately is <b>not</b> (sitting at 0.15.7.0 — "I nearly got this wrong shipping #380"); a broken <code>${SCRIPT_DIR}/*.mjs</code> path in <code>run.sh</code> is a <b>silent</b> no-op, not an error; and reviews found <b>2 Critical defects in the ratchet itself</b>, plus a real regression at pre-landing <i>after</i> everything else was green.</dd>
+            <dt class="nx">Left open →</dt><dd>The four verification techniques it documents — differential fuzz against the pre-batch tree, running the pre-batch suite unmodified against post-batch code, mutation testing to prove a test can fail, and a <code>node --check</code>/NUL-byte sweep — <b>are the techniques that caught every real defect on this project</b>, and are not yet automated.</dd>
+          </dl>
+        </article>
+
+        <div class="tw">
+          <table>
+            <thead><tr><th style="width:64px">PR</th><th style="width:210px">What it added</th><th>What it left for the next one</th></tr></thead>
+            <tbody>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/385">#385</a></td><td>Restructure stage 1/5 — domain grouping for planner lib and test</td><td>Made <a href="https://github.com/xuyin_mstr/qa-skills/pull/386">#386</a> necessary within hours.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/388">#388</a></td><td>Batches 5–9, final</td><td>Three defects recorded and not fixed by policy: <code>check:fixtures</code> permanently red since the stage-1 restructure (stale paths in a committed baseline), ~35 dead imports, 106 residual facade-routed imports in test/benchmark files.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/389">#389</a>–<a href="https://github.com/xuyin_mstr/qa-skills/pull/392">#392</a></td><td>Restructure stages 2–5 (browser-test, knowledge, defects-analysis, qa-summary) as pure moves</td><td><b>24 runtime path-climb sites</b> in stage 5 alone, 9 of them <i>inside phase functions</i> rather than at module top. Every climb bumped by exactly +1, and one chained-constant trap correctly left unchanged. All 24 proven to resolve to the same absolute directory <b>by execution</b>, not by inspection.</td></tr>
+              <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/393">#393</a></td><td>defects-analysis repo-root resolution (JIRA base URL)</td><td><b>The third time in this window the Jira base URL had to be fixed</b> (#379, #381, #393).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="next-work"><div class="section-head"><div><p class="eyebrow">Prioritized follow-up</p><h2 id="next-work">Immediate Next Work</h2></div></div><div class="next"><article><h3>Immediate Next Work</h3><ol><li>Resolve qa-plan-v2 fixture freshness and establish the authenticated runtime/session; then run its authoritative evaluation.</li><li>Keep capability-article and defect-recall baseline debt explicit; adjudicate the named owners without relaxing gates.</li><li>For BCIN-8194, capture a fresh identity snapshot, resolve environment slots/placeholders, then issue sharded review and a new immutable approval.</li></ol></article><article><h3>Later Improvements</h3><ol><li>Replace the documented sibling-retrieval live refresh placeholder with a reviewed implementation and evidence record.</li><li>Make capability routing, phase terminology, writer contracts and diagrams reviewable together to prevent drift.</li><li>Offer a new, lower-volume browser run only through a deliberately tighter policy and a distinct run identity.</li></ol></article></div></section>
+    <!-- ============ SILENT FAILURE INVENTORY ============ -->
+    <section class="section" aria-labelledby="inventory">
+      <div class="section-head"><div><p class="eyebrow">The evidence, consolidated</p><h2 id="inventory">Silent-failure inventory</h2></div><span class="small">Every row: measured on a real run, not hypothesised</span></div>
 
-    <section class="section" aria-labelledby="evidence-sources"><div class="section-head"><div><p class="eyebrow">Selection and provenance</p><h2 id="evidence-sources">Evidence Sources</h2></div></div><p class="small">Selection method: <code>git log --since='2026-07-10T00:00:00+08:00' --until='2026-07-24T23:59:59+08:00' --date=iso-strict --pretty=format:'%H%x09%cI%x09%P%x09%s' -- skills/qa-plan-orchestrator skills/qa-plan-gap-miner skills/qa-browser-test</code>. Merge commits were excluded from enhancement counts. A documentation-track commit changes only documentation or its documentation-contract tests; a runtime capability commit has another changed path. Shared files were included only when the same commit touched a scoped skill; cross-skill commits are shown in their relevant groups but counted once in totals.</p><p class="small" style="margin-top:9px">Primary sources: <a href="qa-plan-testing-lifecycle.md">lifecycle guide</a> · <a href="../skills/qa-plan-orchestrator/docs/BENCHMARKS.md">benchmark operator manual</a> · <a href="../skills/qa-plan-orchestrator/docs/benchmark-map.html">benchmark map</a> · <a href="../skills/qa-browser-test/docs/execution-and-recovery.html">BCIN recovery diagram</a> · approved <a href="superpowers/specs/2026-07-24-qa-skills-documentation-refresh-design.md">documentation-refresh design</a>. As of 2026-07-24, Asia/Shanghai.</p></section>
-    <p class="footer">Self-contained report · export controls capture this report only · no BCIN artifacts were modified</p>
+      <p class="body">Each of these produced a <b>successful-looking outcome</b>. No exception surfaced, no exit code changed, no test failed. Each was found by a human reading artifacts.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th style="width:56px">PR</th><th style="width:240px">What failed silently</th><th style="width:210px">Measured blast radius</th><th>Why nothing caught it</th></tr></thead>
+          <tbody>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/353">#353</a></td><td>Taught <code>mark-check</code> command emitted a skill-relative path with no CWD contract</td><td><b>3 of 5 lanes</b> hit <code>MODULE_NOT_FOUND</code></td><td>The template was a string. No test asserted the string it produced was runnable.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/353">#353</a></td><td>Template omitted <code>--generation</code>; default 1 is below the journal max</td><td><b>12 of 14 units</b> lost their verdicts</td><td>The rejection was correct and the exit code was swallowed by a pipe.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a></td><td>Writer emits <code>🚫 Blocked</code>; reader only knew <code>⛔</code></td><td><b>18 scenarios</b> read back <code>pending</code>, silently re-dispatched</td><td>Writer and reader were tested separately. No round-trip test existed.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a></td><td>Prompt filename resolved for serial mode while parallel is the default</td><td><b>All 67 executors</b> → <code>prompt_not_found</code></td><td><code>prompt_not_found</code> was a tolerated state, not an error.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a></td><td>Prompt <i>teaches</i> <code>trap</code>; <code>DURABLE_TYPES</code> omitted it</td><td><b>All 58 trap findings dropped</b>; promotable 64→99</td><td>The allowlist and the prompt were never asserted equal.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/359">#359</a></td><td>Durable gate rejected findings whose <i>evidence</i> named the run</td><td><b>143 findings</b> discarded; <code>skipped_count: 147</code> logged with no warning</td><td><code>synced_at</code> stamps rejects too, so re-sync reconsiders nothing and the "0 of N" warning can never fire.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/376">#376</a></td><td><code>npm test</code> as an <code>&amp;&amp;</code> chain</td><td><b>3 of 4 gates skipped</b> on a run passing 8,536/8,536</td><td>The red was attributed to a known flake, so nobody read past it.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/379">#379</a></td><td>Risk parser flattened every PR to <code>MEDIUM</code></td><td>A <b>HIGH</b>-risk PR reported as MEDIUM</td><td>A plausible default is indistinguishable from an assessment.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/379">#379</a></td><td>Jira base URL fell through to a placeholder host</td><td><b>Every link in every report</b> pointed at a non-existent host</td><td>URL construction never fails; only clicking does.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/381">#381</a></td><td><code>parseRiskLevel</code> required a colon the subagent rarely emits</td><td><b>27 of 171</b> files defaulted; <b>12</b> genuinely HIGH/LOW</td><td>Shipped <i>by</i> #379 two days earlier — the fix introduced the defect.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/381">#381</a></td><td><code>phase1.sh</code> main guard never fired through a symlink</td><td>Exited <b>0</b>, printed nothing, did nothing</td><td>Exit 0 with no output is the signature of success.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/382">#382</a></td><td>Same guard bug across the repo</td><td><b>18 CLIs</b> silently no-op; <b>3 tests pinned it as correct</b></td><td>The behaviour was characterized and encoded as expected.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/384">#384</a></td><td>Four more guard spellings the first grep missed</td><td><b>30 more</b> entry points</td><td>The fix was pattern-matched, so it inherited the pattern's blind spots.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a></td><td>New fixture gate could not see <code>## Common Setup</code> hoisting</td><td><b>83 of 83</b> + <b>44 of 65</b> scenarios bound zero fixtures</td><td>Caught only because the gate was proven <i>inert</i> on real plans before shipping.</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/352">#352</a></td><td>Three ways to pass a login wall as authenticated</td><td>Gate passed on a page the agent said never rendered</td><td>The parser discarded a co-reported failure and coerced absence into "fine".</td></tr>
+            <tr><td class="n"><a href="https://github.com/xuyin_mstr/qa-skills/pull/345">#345</a></td><td>Fail-open read-modify-write on the parity map</td><td>One corruption could <b>erase every persisted answer</b></td><td>Recovering to a fresh base looks like resilience.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="callout rose"><b>Read the "why nothing caught it" column as one sentence:</b> in every case the failing operation had a defined, plausible, non-throwing result, and nothing downstream distinguished "this succeeded" from "this returned the default because it failed". That distinction is exactly what a typed per-call error record provides, and nothing else in the stack does.</p>
+    </section>
+
+    <!-- ============ WHY TESTS DIDN'T CATCH IT ============ -->
+    <section class="section" aria-labelledby="why-tests">
+      <div class="section-head"><div><p class="eyebrow">The uncomfortable measurement</p><h2 id="why-tests">Why 3,830 tests did not catch any of this</h2></div><span class="small">measured in-tree, 2026-07-26</span></div>
+
+      <div class="metric-row">
+        <article class="metric green"><b>3,830</b><span>test cases in qa-plan-orchestrator</span></article>
+        <article class="metric green"><b>417</b><span>test files</span></article>
+        <article class="metric rose"><b>19 / 175</b><span>catch sites that swallow (empty or comment-only)</span></article>
+        <article class="metric rose"><b>[ ]</b><span><code>run.json.validation_history</code> on a run with 4 rejected rounds</span></article>
+      </div>
+
+      <div class="grid3" style="margin-top:14px">
+        <article class="card rose">
+          <h4>1 · The failures live where unit tests cannot reach</h4>
+          <p><code>enrichConfluencePageTitle</code> has failed on <b>every invocation</b> for BCIN-8194 — <code>confluence_page_title</code> is absent from <code>run.json</code>, with zero signal. It fails at an <b>I/O boundary under a swallowed catch</b>. A pure-function test cannot see it, and adding a thousand more will not change that.</p>
+        </article>
+        <article class="card rose">
+          <h4>2 · The evidence is destroyed before anyone can read it</h4>
+          <p><code>run.sh</code> captures each phase's combined output, greps it for two markers, and <b>discards the rest on success</b>. Which means the obvious remediation — "add more log lines" — <b>would change nothing</b>. The log line would be written and then thrown away.</p>
+        </article>
+        <article class="card rose">
+          <h4>3 · The structured failure record is empty</h4>
+          <p>Verified in-tree: BCIN-8194's <code>run.json</code> has <code>validation_history: []</code> on a run with <b>4 <code>.rejected-*</code> rounds</b> and 2 halts on disk. The rejected rounds are preserved; the record that would let anyone analyse them was never populated.</p>
+        </article>
+      </div>
+
+      <p class="callout">Two more structural facts worth internalising. <b>Each phase is its own OS process</b> — <code>run.sh</code> loops <code>node runPhase.mjs</code>, so there is no shared process to hold a tracer in memory; any trace must be append-only JSONL on disk. And <b>the LLM call is invisible to node by construction</b>: node emits <code>SPAWN_MANIFEST:</code> and exits, the agent dispatches the subagent, and <code>--resume</code> re-enters a <i>fresh process</i>. Honest tracing can capture manifest hash, prompt path, output path, wall-clock delta, attempt number and validation verdict. It <b>cannot</b> capture model ID, true token count, stop reason or internal retries without a receipt convention that does not exist yet. <b>Any dashboard that shows "LLM calls" without saying which fields are measured and which are inferred will mislead within a month.</b></p>
+    </section>
+
+    <!-- ============ DIAGNOSIS ACCURACY ============ -->
+    <section class="section" aria-labelledby="diagnosis">
+      <div class="section-head"><div><p class="eyebrow">The strongest argument for per-call error records</p><h2 id="diagnosis">Half of the post-hoc diagnoses were wrong</h2></div><span class="small">source: BCIN-8194 improvement-fixes plan</span></div>
+
+      <p class="body">After the BCIN-8194 browser run, ten ranked improvement items were written from observed run symptoms — the normal, reasonable way to do a retrospective. Each was then <b>re-verified against code and on-disk artifacts</b> before planning. <b>Five of the ten did not survive.</b></p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th style="width:88px">Verdict</th><th style="width:180px">Item</th><th>What the symptom-based diagnosis said vs what verification found</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge red">WRONG CAUSE</span></td><td>Items 6 + 7 — <code>RUN_NOT_ACTIVE</code></td><td><b>The highest-leverage finding in the set, and it was misdiagnosed.</b> The items guessed "a run-registration step skipped or mis-keyed during Stage 1/init". The real chain: <code>run.json</code> stores <code>strategy_test_run_dir</code> as a <b>repo-root-relative</b> path; Stage 1 resolves it against the <i>worktree</i> root; that worktree no longer exists; later stages ran from the main repo where the path never existed; <code>ENOENT</code> → <code>RUN_NOT_ACTIVE</code>. One fix closes both items. <b>Corollary: <code>capture-finding</code> degraded silently for days — the 37 zero-rows in the Findings Captured table are the visible tip.</b></td></tr>
+            <tr><td><span class="badge red">WRONG CAUSE</span></td><td>Item 3 — 13h47m stage</td><td>Asked whether 13h47m was "active compute, a stall, or idle waiting". In fact the stage's <code>end</code> event is written on the <i>next</i> <code>--resume</code>, so <code>duration_ms</code> is resume-to-resume wall clock and <b>includes operator idle by construction</b>. The fix is to generalize existing span-vs-active machinery, <b>not to hunt a phantom 13-hour stall</b>.</td></tr>
+            <tr><td><span class="badge red">WRONG CAUSE</span></td><td>Item 9 — missing usage keys</td><td>Proposed one fix for what are <b>two different failures</b>. Shard keys point at real markdown and the agent simply never appends a <code>## Usage</code> block (agent-side fix). <code>dep-classifier</code> points at <code>objects_to_create.json</code> — <b>JSON can never be parsed by a markdown usage parser, so that key is structurally unreachable</b> and would stay missing forever even with a perfect agent. The single proposed fix would have silently kept failing on half the problem.</td></tr>
+            <tr><td><span class="badge warn">DOESN'T SURVIVE</span></td><td>Item 2 — Stage 5 serialism</td><td>Argued serial dispatch was "an oversight" and that one concurrent object proved the framework already supported parallelism. But serialism is an <b>explicit documented contract in three places</b>, and the one concurrent object was a <i>non-browser</i> agent — which is exactly why it could overlap safely. The real constraint is the per-lane account machinery Stage 6 had to build. The opportunity is real (~4h44m → potentially &lt;1h30m); <b>the work is a port, not deleting an <code>await</code>.</b></td></tr>
+            <tr><td><span class="badge warn">DOESN'T SURVIVE</span></td><td>Item 10 — CMP-20 example</td><td>Claimed CMP-20 "is a documentation-review check with no mobile-client dependency at all". Its master surface <b>is</b> <code>Android-Subscription</code> in the frozen manifest, so a surface-equality predicate keeps it blocked, correctly, per its own declaration. The general finding is right; <b>this instance is not evidence for it.</b></td></tr>
+            <tr><td><span class="badge good">CONFIRMED</span></td><td>Item 4 — no terminal end event</td><td>Confirmed as real but <b>a symptom of the gate throw, not its own bug</b>: <code>finishStageWithEvent</code> sits <i>after</i> the throw, so the call is not missing — it was never reached. The proposed "audit for a missing call" would have found nothing.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="callout rose"><b>This is the argument.</b> Five of ten items were wrong, and the errors were not careless — they were the best inferences available from symptoms alone. Every single correction came from reading code and on-disk state <i>by hand</i>, which does not scale and does not survive a deleted worktree. <b>A typed error record at each failing call would have answered all five mechanically:</b> "which path did <code>readRunState</code> try, and what errno came back" ends the <code>RUN_NOT_ACTIVE</code> guess in one line.</p>
+    </section>
+
+    <!-- ============ STILL BROKEN ============ -->
+    <section class="section" aria-labelledby="still-broken">
+      <div class="section-head"><div><p class="eyebrow">Known open, as of 2026-07-26</p><h2 id="still-broken">What is still broken</h2></div><span class="small">and these two plans are only a partial view</span></div>
+
+      <div class="grid2">
+        <article class="card rose">
+          <h4>qa-browser-test — v3 pipeline gaps</h4>
+          <ul>
+            <li><b>Cross-surface fixture blocks.</b> Propagation keys on fixture <i>name</i> and ignores <code>surface</code>. Measured: <b>9 units derivatively blocked from one origin; 4 of those 9 falsely, including one P1.</b> A canary's own surface differs from its master's, so the predicate must read the <i>unit's</i> surface.</li>
+            <li><b>Corrections cannot land.</b> <code>ingestV3Results</code> computes initial statuses once and drops any already-terminal unit. A corrected executor can write a new result, bump attempt, run <code>write-meta</code>, exit 0 — <b>and the correction never reaches the journal.</b> This run's 6 corrections were hand-appended.</li>
+            <li><b>The completion gate has no override.</b> <code>p0p1FixtureBlockMax</code> is a frozen 0 with no waiver path. <b>4 P1 fixture blocks are real and irreducible</b> (no Android client on this host), so the rate is non-zero regardless of how good the predicate gets.</li>
+            <li><b>Stage 8.6 can never run on a v3 run.</b> It hard-throws <code>PROGRESS_MISSING</code>, and a v3-enforce run never creates <code>test_progress.md</code> by design.</li>
+            <li><b>Stale fixtures still dispatch.</b> Nothing reconciles the object queue against the frozen manifest; one fixture was dispatched and failed in <b>69 ms</b>.</li>
+          </ul>
+        </article>
+        <article class="card rose">
+          <h4>qa-plan-orchestrator — no run trace at all</h4>
+          <ul>
+            <li><b>No machine-readable record exists.</b> The pipeline emits ~200 artifacts per run with no ledger of what produced what. The BCIN-8194 audit workbook is a <b>hand-built one-off</b> — <code>grep -rl "artifact_map"</code> returns zero hits; no code produces it.</li>
+            <li><b>Phase logs are captured and discarded on success</b> (see previous section).</li>
+            <li><b>19 swallowing catch sites</b>, two of which are the ones that killed <code>confluence_page_title</code>.</li>
+            <li><b><code>validation_history: []</code></b> on a run with 4 rejected rounds and 2 halts.</li>
+            <li><b><code>--refine</code> is a second, divergent finalization path.</b> Verified: <code>refine.mjs</code> contains <b>zero</b> references to wiki save or knowledge injection, and <code>knowledge/raw/qa-plan-orchestrator/</code> has no BCIN-8194 entry despite that run provably going through <code>--refine</code>.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="grid3" style="margin-top:12px">
+        <article class="card amber">
+          <h4>Benchmarks in a non-green state</h4>
+          <p><code>capability-article</code> <b>RED by design</b> (authorship debt, operator decision, do not weaken the baseline). <code>defect-recall</code> RED on sealed holdout gates. <code>qa-plan-v2</code> <b>INCOMPLETE</b> — threshold calibration and canonical phase packs unfinished; its STALE fixture and BLOCKED authentication are subordinate evidence, not results. <code>sibling-retrieval</code> green offline with a live-refresh <b>placeholder</b>.</p>
+        </article>
+        <article class="card amber">
+          <h4>Recall stopped honestly, not successfully</h4>
+          <p>0.021 → <b>0.208</b> against a 0.70 bar. The only lever that moves it further is renaming spine dimensions to the oracle's exact strings. Two genuine remediations are known and <b>neither has shipped</b>: recalibrate the judge lane under a new ADR, or evolve <code>declarationCredits</code> to credit nested-taxonomy leaves from flat declarations.</p>
+        </article>
+        <article class="card amber">
+          <h4>Carried debt, named in PRs</h4>
+          <p>Per-shard review prompts still exceed the 64 KiB ceiling (<a href="https://github.com/xuyin_mstr/qa-skills/pull/400">#400</a>). <code>check:fixtures</code> permanently red since the stage-1 restructure (<a href="https://github.com/xuyin_mstr/qa-skills/pull/388">#388</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a>). <code>npm test</code> cannot exit 0 on a fully passing run (vendored birpc timeout, <a href="https://github.com/xuyin_mstr/qa-skills/pull/376">#376</a>). <code>evaluateUnitEligibility</code> has no in-flight guard (<a href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a>). The knowledge sync still re-inflates split indexes (<a href="https://github.com/xuyin_mstr/qa-skills/pull/368">#368</a>).</p>
+        </article>
+      </div>
+
+      <p class="callout"><b>Decisions still owed to the operator</b>, all of which gate named steps: whether draft articles should be excluded from retrieval or SKILL.md corrected to document that they are retrievable; whether subagents should write an explicit output receipt (without it, model identity and retry count stay permanently unobservable); whether a waived gate marks a run <code>completed</code> or <code>completed_with_waiver</code>; whether the planner or the browser skill owns the fixture→surface binding; and whether <code>mail_sink</code> becomes a first-class environment role.</p>
+    </section>
+
+    <!-- ============ HOW TO EVALUATE ============ -->
+    <section class="section" aria-labelledby="evaluate">
+      <div class="section-head"><div><p class="eyebrow">The ask: how do I judge these skills?</p><h2 id="evaluate">An evaluation scorecard</h2></div><span class="small">current value → what good looks like</span></div>
+
+      <p class="body">Test count is not the metric. <a href="https://github.com/xuyin_mstr/qa-skills/pull/376">#376</a> proved a repo can report <b>8,536/8,536 passing while silently skipping three of four gates</b>. Here are seven metrics that would have caught something in this window, with today's measured values.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th style="width:210px">Metric</th><th style="width:150px">Today</th><th>Why it discriminates</th></tr></thead>
+          <tbody>
+            <tr><td class="n">Silent-catch ratio</td><td><span class="badge red">19 / 175 = 10.9%</span><br><span class="small">qa-plan-orchestrator lib</span></td><td>Directly counts places where a failure becomes indistinguishable from success. Cheap to measure, trivially ratchetable, and every entry is a candidate root cause for the next mystery.</td></tr>
+            <tr><td class="n">Diagnosis survival rate</td><td><span class="badge red">5 / 10 = 50%</span><br><span class="small">BCIN-8194 improvement items</span></td><td>What fraction of symptom-derived improvement items survive verification against code. Below ~80% means you are spending engineering on the wrong causes. This is the metric that most directly measures observability.</td></tr>
+            <tr><td class="n">In-window regression rate</td><td><span class="badge warn">22 / 78 = 28%</span></td><td>PRs whose job is to fix a PR from the same 15-day window. High values mean changes are landing faster than their consequences are observable.</td></tr>
+            <tr><td class="n">Escape-detection latency</td><td><span class="badge red">days</span><br><span class="small">143 findings; <code>capture-finding</code></span></td><td>Time between a silent failure starting and anyone noticing. Today it is bounded only by when a human next reads artifacts by hand.</td></tr>
+            <tr><td class="n">Gate-inertness proof</td><td><span class="badge good">practised</span><br><span class="small"><a href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a></span></td><td>Does a new correctness gate get proven inert on all existing real inputs before shipping? This practice is what caught "83 of 83 scenarios bind zero fixtures" <i>before</i> it broke every plan in the repo. Keep it.</td></tr>
+            <tr><td class="n">Honest-red discipline</td><td><span class="badge good">strong</span><br><span class="small"><a href="https://github.com/xuyin_mstr/qa-skills/pull/350">#350</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/337">#337</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/361">#361</a></span></td><td>How often does a red gate get shipped red rather than loosened? This window shipped a benchmark red by explicit operator decision, refused to overfit recall to an answer key, and published a canary failure in a PR heading. <b>This is the healthiest signal in the whole dataset — protect it.</b></td></tr>
+            <tr><td class="n">Trace coverage</td><td><span class="badge red">0%</span></td><td>Fraction of independently-failing call sites emitting a typed outcome record. Currently zero: no trace layer exists. Everything above is a proxy for this one.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="callout green"><b>What is genuinely working, and should not be disturbed:</b> measuring instead of asserting (recall, dedup, calibration are all numbers, not adjectives); refusing to overfit when the only remaining lever is the answer key; shipping benchmarks red rather than loosening them; stating accepted costs in the PR that accepts them; proving a gate inert before shipping it; and reproducing each defect <i>before</i> fixing it, with a regression test that fails on pre-fix code. Those habits are why this report can be written from PR bodies at all.</p>
+    </section>
+
+    <!-- ============ LESSONS ============ -->
+    <section class="section" aria-labelledby="lessons">
+      <div class="section-head"><div><p class="eyebrow">What to take away</p><h2 id="lessons">Seven lessons, each paid for</h2></div></div>
+      <div class="grid2">
+        <article class="card">
+          <h4>1 · A plausible default is worse than a crash</h4>
+          <p><b>"A wrong-but-plausible value is worse than a missing one: <code>MEDIUM</code> reads as a real assessment, so nothing looks broken."</b> (<a href="https://github.com/xuyin_mstr/qa-skills/pull/379">#379</a>.) The same shape recurs in <code>prompt_not_found</code>, in <code>pending</code>, in a fresh parity-map base, and in exit 0. <b>Design the fallback to be visibly a fallback.</b></p>
+        </article>
+        <article class="card">
+          <h4>2 · Producer and consumer must be asserted equal</h4>
+          <p>Glyph sets (<a href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a>), type allowlists vs prompt vocabulary (<a href="https://github.com/xuyin_mstr/qa-skills/pull/356">#356</a>), scenario-id formats (<a href="https://github.com/xuyin_mstr/qa-skills/pull/401">#401</a>), fixture grammars across two skills (<a href="https://github.com/xuyin_mstr/qa-skills/pull/399">#399</a>). Testing each side separately proves nothing. <b>#399's cross-skill test asserting both maps are <i>equal</i> is the pattern to copy.</b></p>
+        </article>
+        <article class="card">
+          <h4>3 · Two call sites implementing one rule will drift</h4>
+          <p>The fresh/refine divergence was diagnosed as the defect in <a href="https://github.com/xuyin_mstr/qa-skills/pull/345">#345</a> and structurally removed in <a href="https://github.com/xuyin_mstr/qa-skills/pull/349">#349</a> by extracting a shared finalizer, so the legs differ only in <i>what failure means</i>, never in the rule. Fixing the two sites would have been the symptomatic repair.</p>
+        </article>
+        <article class="card">
+          <h4>4 · A test can encode the bug</h4>
+          <p>Three tests asserted verbatim that a symlinked CLI "exits 0 with ZERO output, not even usage" (<a href="https://github.com/xuyin_mstr/qa-skills/pull/382">#382</a>). <b>The defect was known, characterized, and encoded as correct.</b> When a test documents surprising behaviour, ask whether it is documenting a contract or a defect.</p>
+        </article>
+        <article class="card">
+          <h4>5 · Verify the list, don't trust it</h4>
+          <p><a href="https://github.com/xuyin_mstr/qa-skills/pull/384">#384</a>'s scope was 30, not 31, because each file was checked. <a href="https://github.com/xuyin_mstr/qa-skills/pull/376">#376</a> found three defects in an issue that named one, and corrected two of the issue's own framings. <b>The BCIN-8194 items were 50% wrong.</b> Re-derive before you implement.</p>
+        </article>
+        <article class="card">
+          <h4>6 · A negative result is a result — record it</h4>
+          <p><a href="https://github.com/xuyin_mstr/qa-skills/pull/324">#324</a>'s rubric tuning produced an identical disagreement set, so <b>the speculative edit was reverted and the real cause named</b>. <a href="https://github.com/xuyin_mstr/qa-skills/pull/337">#337</a> declined to move a number by overfitting. Both are more valuable than the green they could have manufactured.</p>
+        </article>
+        <article class="card" style="grid-column:1/-1">
+          <h4>7 · The thing you cannot observe is the thing you will misdiagnose — so instrument the call, not the function</h4>
+          <p>Every lesson above is downstream of this one. 3,830 unit tests could not see an I/O boundary under a swallowed catch. Adding log lines would not help, because the logs are discarded on success. Backfilling from mtimes cannot recover <i>why</i> a catch fired — it can show <code>confluence_page_title</code> is missing but <b>cannot tell you whether the fetch 401'd, timed out, or was never configured</b>. The only thing that answers that is a typed record written at the moment the call fails, by the code that failed. <b>And the guarantee that makes such a layer safe — fire-and-forget, never break the run — is exactly what makes its own loss silent. A post-run completeness gate is therefore not an enhancement to that design; it <i>is</i> the design.</b></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ METHOD ============ -->
+    <section class="section" aria-labelledby="method">
+      <div class="section-head"><div><p class="eyebrow">Provenance</p><h2 id="method">Method, scope, and what this report does not cover</h2></div></div>
+      <p class="small"><b>Selection.</b> <code>gh pr list --state all</code> filtered to <code>mergedAt</code> within 2026-07-09T16:00Z → 2026-07-24T16:00Z (= 2026-07-10 00:00 → 2026-07-24 24:00 Asia/Shanghai): 78 PRs. Commit and diffstat totals from <code>git log --since --until --no-merges --numstat</code> on <code>main</code>. Chain links were derived by parsing in-window PR references out of PR bodies, then read individually — not inferred from branch names.</p>
+      <p class="small" style="margin-top:8px"><b>Verified in-tree on 2026-07-26, not transcribed:</b> the 19-of-175 swallowing-catch count (AST-style brace matching over <code>skills/qa-plan-orchestrator/scripts/lib</code>); 3,830 test cases across 417 files; <code>run.json.validation_history === []</code>, <code>wiki_query_texts === ["BCIN-8194"]</code> and <code>confluence_page_title</code> absent; <code>refine.mjs</code> containing zero wiki/knowledge-injection references; 4 <code>.rejected-*</code> rounds on disk. All other quantities (67 executors, 58 traps, 143 findings, 18 scenarios, 27 of 171, 83 of 83, 12 of 14, 8,536/8,536) are quoted from the PR that measured them.</p>
+      <p class="small" style="margin-top:8px"><b>Two corrections to the source plans</b>, offered because they change the argument's strength rather than weaken it: the run-trace plan cites "14 empty/comment-only catch blocks" — the measured count in this worktree is <b>19</b>; and it cites "417 qpo tests", which is <b>417 test <i>files</i> containing 3,830 test cases</b>. Both make the case stronger, not weaker.</p>
+      <p class="small" style="margin-top:8px"><b>Scope limits.</b> Roughly 70 of the 78 PRs appear in a chain above; the remainder (<a href="https://github.com/xuyin_mstr/qa-skills/pull/319">#319</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/333">#333</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/338">#338</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/339">#339</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/340">#340</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/341">#341</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/354">#354</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/360">#360</a>, <a href="https://github.com/xuyin_mstr/qa-skills/pull/387">#387</a>) are single-purpose docs, dependency or environment work with no downstream chain. The two source plans are explicitly a <b>partial</b> view of exposed problems; nothing here should be read as a complete defect inventory. The run-trace plan declares <code>Status: awaiting approval</code>; the BCIN-8194 plan declares no status. <b>Neither is implemented</b> — verified in-tree: <code>lib/run-trace/</code> does not exist, <code>fixtureFailureEvents</code> still filters on <code>u.fixture === failed.fixture</code> with no surface term, and there is no <code>waive-gate</code>, <code>reingest-unit</code> or <code>STRATEGY_TEST_RUN_UNUSABLE</code> anywhere in the tree.</p>
+      <p class="small" style="margin-top:8px"><b>Sources.</b> <a href="qa-plan-testing-lifecycle.md">lifecycle guide</a> · <a href="../skills/qa-plan-orchestrator/docs/BENCHMARKS.md">benchmark operator manual</a> · <a href="../skills/qa-plan-orchestrator/docs/benchmark-map.html">benchmark map</a> · <a href="../skills/qa-browser-test/docs/execution-and-recovery.html">BCIN recovery diagram</a> · ADRs 0012–0027 under <code>docs/adr/</code> · <code>plans/2026-07-26-run-trace-observability.md</code> · <code>plans/2026-07-26-bcin-8194-improvement-fixes.md</code>.</p>
+    </section>
+
+    <p class="footer">Self-contained report · export controls capture this report only · no BCIN run artifacts were modified in producing it</p>
   </main>
   <script>
     function toggleToolbar(button){const toolbar=button.parentElement;const open=toolbar.classList.toggle('expanded');button.setAttribute('aria-expanded',String(open))}

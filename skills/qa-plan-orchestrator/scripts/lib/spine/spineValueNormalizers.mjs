@@ -33,6 +33,20 @@ export function spineValueString(entry) {
   return typeof entry?.value === 'string' ? entry.value : ''
 }
 
+// Pure: distinguish a valid (including empty) value string from the empty
+// fallback returned by spineValueString for malformed entries. Callers that
+// own validation can therefore fail loud instead of silently discarding bad
+// shape data.
+export function isSpineValueEntry(entry) {
+  return typeof entry === 'string' || (entry !== null && typeof entry === 'object' && typeof entry.value === 'string')
+}
+
+// Pure: stable, actionable shape diagnostic shared by the independent
+// taxonomy and phase-6 coverage validation boundaries.
+export function malformedSpineValueMessage(dimensionId, index) {
+  return `dimension "${dimensionId}" value at index ${index} must be a string or an object with a string "value" property`
+}
+
 // Pure: the canonical per-axis dimension id. expandPerAxisDimensions generates
 // ids with this; capabilityProvenance validates against it. Same function, so a
 // stanza axis containing ";" can never produce a mismatch.

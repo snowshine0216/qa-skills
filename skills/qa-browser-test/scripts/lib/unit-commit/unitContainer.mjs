@@ -1,4 +1,36 @@
 import { join } from 'node:path'
+import { readdir, stat } from 'node:fs/promises'
+
+// The names under a run's scenarios/ that are really unit containers.
+//
+// Every caller of this used to be `readdir(scenarios/)` over raw NAMES, then opened
+// `<name>/result.json`. readJson only swallows ENOENT, so ANY stray file in scenarios/
+// raised ENOTDIR and took the whole stage down. macOS drops a .DS_Store into every folder
+// Finder visits — BCIN-8194's run directory has four — and `.DS_Store` being gitignored
+// does nothing here, because this reads the filesystem, not git.
+//
+// Enumerating DIRECTORIES rather than names fixes the whole class (Thumbs.db, editor swap
+// files, stray notes), not just the one filename that happened to bite. A symlink is
+// resolved with stat() so a link to a real unit directory still counts, while a link to a
+// file does not. A missing scenarios/ is an un-executed run, not an error: [].
+export async function listUnitDirNames(runDir) {
+  let entries
+  try {
+    entries = await readdir(join(runDir, 'scenarios'), { withFileTypes: true })
+  } catch {
+    return []
+  }
+  const checked = await Promise.all(entries.map(async (entry) => {
+    if (entry.isDirectory()) return entry.name
+    if (!entry.isSymbolicLink()) return null
+    try {
+      return (await stat(join(runDir, 'scenarios', entry.name))).isDirectory() ? entry.name : null
+    } catch {
+      return null
+    }
+  }))
+  return checked.filter((name) => name !== null)
+}
 
 export function assertSafeUnitName(id, label) {
   if (!id || /[/\\]/.test(id) || id.split(/[/\\]/).includes('..')) {
