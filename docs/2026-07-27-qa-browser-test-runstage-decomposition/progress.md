@@ -894,6 +894,9 @@ three Slice-7 functions it no longer directly precedes-with-content. This
 mirrors Slice 4's `seedAwarePrompt.mjs` NOTE: comment precedent (a
 section/context comment that documents something now physically distant
 is left exactly where it was, under the no-comment-improvement rule).
+Recorded as (one site of) **D4** in `discovered-defects.md` — see
+"Post-review corrections" below, where D4 was extended to five more sites
+the same review pass found.
 
 ### `runStage.mjs` line count
 
@@ -917,6 +920,20 @@ byte-identity-protected function it houses (119 lines each) was already an
 `oversizedFunctions` baseline violation before this slice touched it, so
 both new paths still needed a batch assignment even though neither tripped
 `oversizedModules`.
+
+**The margin on `manifestGeneration.mjs` is tight: 198 lines, 2 under the
+200-line cap** (`testPlanStage.mjs` has more room, at 170/200 even before
+the post-review fix below). Recorded rather than left for the next editor
+to discover by tripping it. Not split further now: 174 of its 198 lines
+are byte-frozen relocated content (the four moved functions plus their
+comments), and every available split separates a function from its sole
+caller (`resolveExecutionContractForRun` is called only by
+`generateCoverageExecutionManifest`; `assertManifestNotStale` likewise)
+without touching the actual size driver, the already-tracked 119-line
+`generateCoverageExecutionManifest` `oversizedFunctions` entry. The tight
+margin is self-correcting: the next edit that adds a line here trips the
+ratchet at 201 and is forced to shrink the function itself, which is the
+intended end state, not a symptom to route around with a cosmetic split.
 
 `isCoverageContractV2` and `resolveExecutionContractForRun` were already
 declared `export` at their original locations — no `export` keyword needed
@@ -1016,15 +1033,71 @@ via `spawnSync` — none of them `import` any of the six names from
 `export { runReview }` was needed for `runTestPlan`: nothing dynamically
 resolves it off `runStage.mjs`'s own namespace, unlike `runReview`.
 
+### Post-review corrections (one more dead import, D4 widened to five more sites, two recorded-only observations — no behavior changed)
+
+The repository owner reviewed Slice 5 and directed one correction plus
+three record-only items:
+
+1. **A ninth dead import, missed on the first sweep.**
+   `import { readFile } from 'node:fs/promises'` at `runStage.mjs:13`
+   had exactly four live use-lines in the base file (324, 355, 631, 643)
+   and all four sat inside the six moved spans. The first-pass sweep
+   checked every name that appeared *on a removed line*, which missed
+   this one because its only surviving trace was the import declaration
+   itself, on a line that was never touched. `readFile` is not one of the
+   8 pre-existing dead imports tracked on the separate PR #433 branch —
+   leaving it would have made this slice silently create a ninth, against
+   that branch's inventory of exactly eight. Deleted (whole-line — no
+   other name shared it), re-measured (`runStage.mjs`: 1638 -> **1637**
+   lines), `oversizedModules` baseline entry lowered to match. **Corrected
+   the review process, not just the file**: re-ran a generalized
+   whole-file audit — every remaining imported binding in `runStage.mjs`
+   (115 names via `ratchet:qbt --report`'s `importedBindings`, multi-line
+   `import {...}` statements handled as full spans, not just their first
+   line) checked for at least one non-import occurrence. Exactly nine
+   names returned zero: the 8 already-known cross-branch dead imports
+   (`basename`, `beginStage`, `defaultRun`, `defaultTask`, `finishStage`,
+   `isDebugMode`, `objectContainerDir`, `updateStageStatus`) plus this
+   one. No further slice-5-caused dead imports exist.
+2. **D4 widened from one site to six.** The same review pass found four
+   more stale references to the moved coverage-contract-v2 functions —
+   `runStage.mjs:275` ("through the `validateFixtureCoverage` gate
+   below"), `runStage.mjs:595` ("`generateCoverageExecutionManifest`,
+   above" — inside a *different*, untouched function, outside the
+   section-overview comment block entirely, so fixing that comment alone
+   would not have covered this site), and three **production** modules
+   misattributing the moved functions' home to `runStage.mjs`:
+   `coverage-contract/manifestBuilder.mjs:207`,
+   `coverage-contract/v2ManifestGuard.mjs:82`,
+   `coverage-contract/manifestSchemaVersion.mjs:8`. None fixed — same
+   comment-only-edit-is-out-of-scope reasoning as the original D4 site.
+   All six enumerated together in `discovered-defects.md` so a follow-up
+   PR fixes the whole set in one pass instead of rediscovering them one at
+   a time.
+3. **Cross-domain observation, recorded, not fixed (out of scope).**
+   `testPlanStage.mjs` reaches back into `../pipeline/` three times
+   (`progressPlanningStage.mjs`, `stageLimits.mjs`, `spawnSignal.mjs`) —
+   most notably its direct delegate, `runProgressPlanningStage`, is itself
+   a stage driver that still lives in `pipeline/`. The two halves of the
+   test-plan stage (the dispatcher and the v2 planner-wave state machine
+   it delegates to) now sit in different domain directories. Inherited
+   from earlier slices' placement of `progressPlanningStage.mjs`, not
+   introduced here, and `progressPlanningStage.mjs` itself is out of this
+   slice's scope (it was never a `runStage.mjs` mover — it already lived
+   in `pipeline/` before Slice 5 touched anything).
+4. **Margin recorded, not treated as a defect.** See "The margin on
+   `manifestGeneration.mjs` is tight" above.
+
 ### Verification
 
 - `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
-  assigned.` (exit 0).
+  assigned.` (exit 0), both before and after the post-review fix.
 - Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
   `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
   4 skipped (6191)` — the 2 failures are both in
   `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and out of
-  scope, matching the known-good tally exactly.
+  scope, matching the known-good tally exactly. Re-run after the
+  post-review fix with the identical result.
 - The five repointed test files plus the two subprocess `runTestPlan`
   drivers run green in isolation:
   `npx vitest run test/bcin8194Compat.e2e.test.mjs
@@ -1036,16 +1109,19 @@ resolves it off `runStage.mjs`'s own namespace, unlike `runReview`.
   passed | 4 skipped (153)`.
 - `node --input-type=module -e "import('.../runStage.mjs')"` resolves with
   no import errors (STAGE_HANDLERS' `test_plan: runTestPlan` still wires
-  correctly to the newly-imported symbol).
+  correctly to the newly-imported symbol), both before and after the
+  post-review fix.
 - Byte-identity: reconstruction diff (the base `HEAD` file minus the six
   moved spans, collapsing consecutive blank-line separators, compared
   against the post-move file) shows **only** import-line differences — the
   ten dead-import removals, the one `formatProblemEntry` partial-line
-  removal, and the one new `runTestPlan` import line. Nothing else differs
-  anywhere in the file. Confirmed by script (not by eye): a scan of the
-  final `runStage.mjs` for two-or-more consecutive blank lines returns zero
-  matches. Two collapse points occurred, both predicted before editing from
-  the gap structure: the removal of `isCoverageContractV2` through
+  removal, the one new `runTestPlan` import line, and (after the
+  post-review fix) the eleventh removal, `readFile`. Nothing else differs
+  anywhere in the file, before or after the fix. Confirmed by script (not
+  by eye): a scan of the final `runStage.mjs` for two-or-more consecutive
+  blank lines returns zero matches, both before and after the fix. Two
+  collapse points occurred, both predicted before editing from the gap
+  structure: the removal of `isCoverageContractV2` through
   `assertManifestNotStale` (four adjacent spans separated only by
   single-blank-line separators) left five blank lines in a row where the
   section-overview comment (kept) meets the three kept Slice-7 functions —
