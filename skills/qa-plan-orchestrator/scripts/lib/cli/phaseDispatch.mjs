@@ -16,6 +16,7 @@ import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { runPhase0 } from '../phase0/runPhase0.mjs'
 import { runSpawnPhase } from '../spawn/runSpawnPhase.mjs'
 import { runPhase7 } from '../final/phase7Finalization.mjs'
+import { beginPhaseTrace, endPhaseTrace, tracePhaseSpawnPause } from './phaseTrace.mjs'
 
 /**
  * Handle the result of injectKnowledge. Encapsulates all four branches:
@@ -42,6 +43,11 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
       state.run.wiki_pending_manifest_path = result.manifestPath
       await saveState(state)
     }
+    // This branch exits the process ITSELF, from inside the dispatch, so
+    // dispatchPhase's catch never sees it — and process.exit does not flush a
+    // pending async fs write. tracePhaseSpawnPause writes synchronously, and is
+    // awaited here only because deriving the attempt reads the run dir.
+    await tracePhaseSpawnPause(runDir, 'phase7', result.manifestPath)
     process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
     process.exit(0)
     return
@@ -108,11 +114,10 @@ async function injectPhase7WikiKnowledge(featureId, runDir, state) {
   }
 }
 
-// The phase-id -> handler dispatch table runPhaseCli's outer try wraps.
-// Throws (including OrchestratorSpawnSignal, from any runSpawnPhase branch)
-// propagate straight up to runPhaseCli's own catch, unmodified — no new
-// try/catch wraps this dispatch.
-export async function dispatchPhase(phaseId, featureId, runDir, dryRun) {
+// The phase-id -> handler routing table. Throws (including
+// OrchestratorSpawnSignal, from any runSpawnPhase branch) propagate straight up
+// to runPhaseCli's own catch, unmodified.
+async function routePhase(phaseId, featureId, runDir, dryRun) {
   if (phaseId === 'phase0') {
     await runPhase0(featureId, runDir)
   } else if (phaseId === 'phase0_5') {
@@ -150,4 +155,25 @@ export async function dispatchPhase(phaseId, featureId, runDir, dryRun) {
   } else {
     throw new Error(`Unsupported phase: ${phaseId}`)
   }
+}
+
+// Dispatch, bracketed by a stage trace (S3).
+//
+// The catch here OBSERVES and rethrows the identical value — it never converts
+// one. That distinction is the whole reason this file previously carried no
+// try/catch at all: OrchestratorSpawnSignal is not a failure. runPhase.mjs
+// catches it, prints SPAWN_MANIFEST and exits 0, so a naive
+// catch -> record-fail -> rethrow would classify every normal spawn pause as a
+// phase failure. endPhaseTrace makes that distinction; see phaseTrace.mjs for
+// why a spawn is recorded as a PAUSE (open, no terminal row) rather than as a
+// stage verdict.
+export async function dispatchPhase(phaseId, featureId, runDir, dryRun) {
+  const trace = await beginPhaseTrace(phaseId, featureId, runDir)
+  try {
+    await routePhase(phaseId, featureId, runDir, dryRun)
+  } catch (error) {
+    await endPhaseTrace(trace, error)
+    throw error
+  }
+  await endPhaseTrace(trace, null)
 }
