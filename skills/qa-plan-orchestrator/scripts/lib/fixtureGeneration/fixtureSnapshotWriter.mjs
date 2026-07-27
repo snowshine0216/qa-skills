@@ -50,6 +50,9 @@ export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/workflowState/requestRequirements.mjs',
   'scripts/lib/workflowState/runStateIO.mjs',
   'scripts/lib/workflowState/runtimeInputNormalization.mjs',
+  // S3: runStateIO.saveState folds the on-disk validation_history forward, so
+  // this module is now in runtimeEnv.mjs's import closure.
+  'scripts/lib/workflowState/validationHistory.mjs',
   'scripts/lib/runtimeSetup/runtimeSetupReport.mjs',
   'scripts/lib/runtimeSetup/sourceCommandRegistry.mjs',
   'scripts/lib/workflowState/workflowStateDefaults.mjs',

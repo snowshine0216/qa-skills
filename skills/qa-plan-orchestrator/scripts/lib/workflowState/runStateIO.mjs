@@ -11,6 +11,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
 import { resolveRunDir } from '../../../../../lib/run-trace/resolveRunDir.mjs'
+import { mergeTraceWriteFailures, STICKY_FLAG_KEY } from '../../../../../lib/run-trace/stickyFlag.mjs'
+import { mergeValidationHistory } from './validationHistory.mjs'
 import { defaultTask, defaultRun } from './workflowStateDefaults.mjs'
 import { applyRequestModel } from './requestModel.mjs'
 import { syncTaskDraftState } from './draftDiscovery.mjs'
@@ -115,10 +117,34 @@ export async function loadState(featureId, runDir, options = {}) {
 // old content stays at taskPath/runPath until the new content is fully durable and
 // rename(2) swaps it in atomically. Mutation semantics (task.updated_at set in place)
 // are intentionally UNCHANGED by this fix — only the write mechanism moved.
+// Two fields reach run.json from modules that do NOT hold this state object:
+// the sticky trace-write flag (lib/run-trace/stickyFlag.mjs, written from inside
+// a failed trace write) and validation_history (validationHistory.mjs, written
+// from inside runValidations, which then throws). saveState persists the
+// IN-MEMORY run that loadState read at the START of the phase, so without this
+// fold the phase's own end-of-phase save silently drops both. Higher count /
+// longer history wins in each direction: losses and rounds accumulate, they
+// never reset.
+//
+// Best-effort by design. A run.json that cannot be read is left to the write
+// below rather than turned into a save failure — reconciling a report must not
+// become a way to lose state.
+async function foldDiskOnlyFields(run, runPath) {
+  let onDisk = null
+  try {
+    onDisk = await readJson(runPath, null)
+  } catch {
+    return
+  }
+  if (!onDisk || typeof onDisk !== 'object') return
+  Object.assign(run, mergeValidationHistory(mergeTraceWriteFailures(run, onDisk[STICKY_FLAG_KEY]), onDisk))
+}
+
 export async function saveState({ taskPath, runPath, task, run }) {
   const timestamp = nowIso()
   task.updated_at = timestamp
   run.updated_at = timestamp
+  await foldDiskOnlyFields(run, runPath)
   if (!Array.isArray(run.blocking_issues)) run.blocking_issues = []
   if (!Array.isArray(run.advisories)) run.advisories = []
   if (!Array.isArray(run.bypass_audit_log)) run.bypass_audit_log = []
