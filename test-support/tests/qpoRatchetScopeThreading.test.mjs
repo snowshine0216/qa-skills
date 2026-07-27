@@ -1,0 +1,67 @@
+// test-support/tests/qpoRatchetScopeThreading.test.mjs
+// Pins that the measurement core is genuinely scope-parameterized and that
+// the qpo default is unchanged. Without the second assertion in each pair a
+// scope argument that is accepted and then ignored would pass silently —
+// and would report every other skill as having zero production files.
+
+import { describe, it, expect } from 'vitest'
+import { repoRoot } from '../testRoots.mjs'
+import { QPO_SCOPE, QBT_SCOPE } from '../qpo-ratchet/scopes.mjs'
+import { isProductionModule, listProductionModules } from '../qpo-ratchet/scope.mjs'
+import { resolveSpecifier, buildImportGraph } from '../qpo-ratchet/importGraph.mjs'
+import { buildInventory } from '../qpo-ratchet/inventory.mjs'
+
+const REPO_ROOT = repoRoot()
+const QBT_RUNSTAGE = 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'
+const QPO_RUNPHASE = 'skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs'
+
+describe('isProductionModule is scope-parameterized, qpo by default', () => {
+  it('defaults to qpo', () => {
+    expect(isProductionModule(QPO_RUNPHASE)).toBe(true)
+    expect(isProductionModule(QBT_RUNSTAGE)).toBe(false)
+  })
+
+  it('accepts an explicit qbt scope', () => {
+    expect(isProductionModule(QBT_RUNSTAGE, QBT_SCOPE)).toBe(true)
+    expect(isProductionModule(QPO_RUNPHASE, QBT_SCOPE)).toBe(false)
+  })
+
+  it('still excludes the scope-relative test subtree and .test.mjs files', () => {
+    expect(isProductionModule('skills/qa-browser-test/scripts/test/foo.mjs', QBT_SCOPE)).toBe(false)
+    expect(isProductionModule('skills/qa-browser-test/scripts/lib/a.test.mjs', QBT_SCOPE)).toBe(false)
+    expect(isProductionModule('skills/qa-browser-test/scripts/lib/fixtures/a.mjs', QBT_SCOPE)).toBe(false)
+  })
+})
+
+describe('listProductionModules honours the scope', () => {
+  it('lists qa-browser-test production modules including runStage.mjs', async () => {
+    const files = await listProductionModules(REPO_ROOT, QBT_SCOPE)
+    expect(files).toContain(QBT_RUNSTAGE)
+    expect(files.every((f) => f.startsWith('skills/qa-browser-test/scripts/'))).toBe(true)
+    expect(files.some((f) => f.includes('/scripts/test/'))).toBe(false)
+  })
+})
+
+describe('resolveSpecifier honours the scope', () => {
+  it('resolves a qbt-internal relative import only under the qbt scope', () => {
+    const from = 'skills/qa-browser-test/scripts/lib/batch/prepBatch.mjs'
+    expect(resolveSpecifier(from, '../pipeline/runStage.mjs', QBT_SCOPE)).toBe(QBT_RUNSTAGE)
+    expect(resolveSpecifier(from, '../pipeline/runStage.mjs')).toBeNull()
+  })
+})
+
+describe('the graph and inventory reach qa-browser-test under the qbt scope', () => {
+  it('buildImportGraph produces real edges, not an empty graph', async () => {
+    const files = await listProductionModules(REPO_ROOT, QBT_SCOPE)
+    const graph = await buildImportGraph(REPO_ROOT, files, QBT_SCOPE)
+    expect(graph.edges.length).toBeGreaterThan(100)
+  })
+
+  it('buildInventory measures runStage.mjs rather than reporting zero files', async () => {
+    const inventory = await buildInventory(REPO_ROOT, QBT_SCOPE)
+    expect(inventory.totals.files).toBeGreaterThan(100)
+    const runStage = inventory.modules.find((m) => m.path === QBT_RUNSTAGE)
+    expect(runStage).toBeDefined()
+    expect(runStage.lines).toBeGreaterThan(1000)
+  })
+})

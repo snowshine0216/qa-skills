@@ -35,6 +35,7 @@
 
 import { resolveSpecifier, resolveRelativeSpecifierPath } from './importGraph.mjs'
 import { diffFindings } from './graphAnalysis.mjs'
+import { QPO_SCOPE } from './scopes.mjs'
 
 /**
  * Pure. Resolves `name` as imported from `modulePath` against `factsByPath`
@@ -117,23 +118,23 @@ const unresolvable = (reason, visited, modulePath) => ({ kind: 'unresolvable', r
  * imports and out-of-scope/external import sources are skipped. Returns
  * `{ facadeRoutedImports, unresolvableChains }`, both sorted by file/line/name.
  */
-export function deriveFacadeFindings(modules) {
+export function deriveFacadeFindings(modules, scope = QPO_SCOPE) {
   const factsByPath = new Map(modules.map((m) => [m.path, m.exportBindings]))
-  const classified = modules.flatMap((m) => analyzeModuleImports(m, factsByPath))
+  const classified = modules.flatMap((m) => analyzeModuleImports(m, factsByPath, scope))
   return {
     facadeRoutedImports: classified.filter((c) => c.type === 'facade').map(stripType).sort(compareFindings),
     unresolvableChains: classified.filter((c) => c.type === 'unresolvable').map(stripType).sort(compareFindings),
   }
 }
 
-function analyzeModuleImports(module, factsByPath) {
+function analyzeModuleImports(module, factsByPath, scope) {
   return module.importedBindings
     .filter((b) => b.kind !== 'namespace')
-    .flatMap((binding) => analyzeBinding(module.path, binding, factsByPath))
+    .flatMap((binding) => analyzeBinding(module.path, binding, factsByPath, scope))
 }
 
-function analyzeBinding(fromPath, binding, factsByPath) {
-  const target = resolveSpecifier(fromPath, binding.source)
+function analyzeBinding(fromPath, binding, factsByPath, scope) {
+  const target = resolveSpecifier(fromPath, binding.source, scope)
   if (!target) return [] // external or out-of-scope target: nothing to check
   const resolution = resolveImportedNamePhysicalHome(binding.imported, target, factsByPath)
   const base = { file: fromPath, line: binding.line, name: binding.imported, importedFrom: target }

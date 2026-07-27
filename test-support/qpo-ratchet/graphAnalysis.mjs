@@ -5,21 +5,17 @@
 // and reverse-dependency checks can run after every single extraction in the
 // nine-batch decomposition without touching the filesystem.
 
+import { QPO_SCOPE } from './scopes.mjs'
+
 // Central dispatchers + CLI roots: nothing else in production scope may
 // import these. runPhase2_5.mjs and runPhase4_5.mjs are deliberately NOT
 // included — they are phase drivers that runPhase.mjs legitimately dispatches
 // to, so being imported (by runPhase.mjs, or reachable from it) is their
 // normal job, not a reverse dependency. runPhase.mjs and refine.mjs are
 // themselves the central dispatchers/CLI roots that nothing else may import.
-export const CENTRAL_ENTRYPOINTS = [
-  'skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs',
-  'skills/qa-plan-orchestrator/scripts/lib/refine.mjs',
-  // every top-level CLI root under scripts/:
-  'skills/qa-plan-orchestrator/scripts/canary-capability-fetch.mjs',
-  'skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs',
-  'skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs',
-  'skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs',
-]
+/** @deprecated for new code — pass `scope.entrypoints` explicitly.
+ * Retained as the qpo default for `deriveFindings`. */
+export const CENTRAL_ENTRYPOINTS = QPO_SCOPE.entrypoints
 
 /**
  * Pure. Returns one canonical representative cycle per non-trivial strongly-
