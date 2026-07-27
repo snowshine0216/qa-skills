@@ -24,7 +24,7 @@ import { defaultTask, defaultRun, loadState, saveState } from '../../lib/run-con
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { extractUnitBlocks } from '../../lib/progress-tracking/progressFragment.mjs'
 import { runProgressPlanningStage, computeRewriteRequestId } from '../../lib/pipeline/progressPlanningStage.mjs'
-import { runReview } from '../../lib/pipeline/runStage.mjs'
+import { runReview } from '../../lib/review/reviewStage.mjs'
 import { MAX_GATE_ROUNDS_PER_SHARD } from '../../lib/coverage-contract/gateRouter.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))

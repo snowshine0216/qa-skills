@@ -28,9 +28,6 @@ import { partitionExecutableScenarios } from '../scenario-execution/executableSc
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../test-plan/testPlanBuilder.mjs'
 import { runProgressPlanningStage } from './progressPlanningStage.mjs'
 import { runProgressApprovalStage } from './progressApprovalStage.mjs'
-import { buildRubrics, parseReviewResult, buildRewriteFeedback } from '../review/reviewRubrics.mjs'
-import { buildReviewPrompt } from '../review/reviewPromptBuilder.mjs'
-import { runShardedReviewStage, legacyReviewResultFile, reviewResultSummaryFile } from '../review/shardedReviewStage.mjs'
 import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
 // top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
@@ -41,7 +38,7 @@ import { planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
 import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
-import { readProgressOrNull, readProgressTextOrNull, resolveProgressPath } from '../progress-tracking/progressRead.mjs'
+import { readProgressTextOrNull, resolveProgressPath } from '../progress-tracking/progressRead.mjs'
 import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
 import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { loadRegistry, deleteProfile, saveRegistry } from '../environment/profileRegistry.mjs'
@@ -49,7 +46,7 @@ import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAgentCompleteEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAgentCompleteEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -59,7 +56,6 @@ import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
 import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
-import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
 import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest } from '../coverage-contract/executionContractV3.mjs'
@@ -81,9 +77,6 @@ import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract
 import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
 import { freezeManifest, carryForwardResults } from '../coverage-contract/manifestFreeze.mjs'
-import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
-import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_SHARD } from '../coverage-contract/gateRouter.mjs'
-import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../review/reviewExhaustion.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
@@ -98,6 +91,15 @@ import { MAX_SPAWN_ATTEMPTS } from './stageLimits.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
 import { runObjectCreation } from '../object-provisioning/objectCreationStage.mjs'
 import { buildFindingsSectionForReport, hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
+import { runReview } from '../review/reviewStage.mjs'
+// Re-exported (not just imported) because runReview used to be declared directly in
+// this file with its own `export` keyword — reviewExhaustionCleanup.test.mjs and
+// review/reviewExhaustion.test.mjs both resolve it off runStage.mjs's own module
+// namespace, and Slice 3 (see docs/2026-07-27-qa-browser-test-runstage-decomposition/)
+// relocated the declaration without changing either call site.
+export { runReview }
+import { materializeReviewResultSnapshot } from '../review/reviewDispatch.mjs'
+import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -178,27 +180,6 @@ function parseArgs(argv) {
   // Also read from env vars (set by run.sh)
   if (!opts.scenarioFilter && process.env.SCENARIO_FILTER) { opts.scenarioFilter = process.env.SCENARIO_FILTER }
   return opts
-}
-
-// I/O: materialize the current review_result.md — v1's root legacy artifact, or
-// (Task 14) v2's derived reviews/test-plan/review_result.md — as an immutable
-// content-addressed snapshot. Neither literal filename is embedded here anymore:
-// both paths are resolved through shardedReviewStage.mjs (legacyReviewResultFile /
-// reviewResultSummaryFile), the module that now owns both review-result artifact
-// names (repositoryBoundary.test.mjs's ALLOWLIST). Mirrors runReview's own
-// format check — a v2 manifest with a still-legacy-monolith progress store (the
-// transitional shape) uses the ROOT artifact, exactly like runReview's v1 branch
-// does for it. Throws when no review_result.md exists yet for the run's format (a
-// run that has never completed the review stage) — the call site is best-effort
-// (`.catch(() => null)`).
-async function materializeReviewResultSnapshot(runDir) {
-  const progress = await readProgress(runDir).catch((err) => {
-    if (err.code === 'PROGRESS_MISSING') return null
-    throw err
-  })
-  const path = progress?.format === 'sharded' ? reviewResultSummaryFile(runDir) : legacyReviewResultFile(runDir)
-  const bytes = await readFile(path, 'utf8')
-  return materializeDerivedSnapshot({ runDir, stem: 'review_result', extension: 'md', bytes })
 }
 
 // True when caller asked us to retry stages that were previously skipped.
@@ -1064,538 +1045,6 @@ async function runTestPlan(state, opts) {
   throw spawnSignal(manifestPath)
 }
 
-// --- Coverage-contract v2: deterministic, non-waivable structural gate (Task 5, ADR
-// 0024 decision 10). Reads the frozen manifest (if any) and, when a projection has
-// been written, validates it exhaustively via coverageValidator.validateProjection.
-// v1 runs have no coverage_execution_manifest.json — `gate` stays null and the
-// entire review flow below is byte-for-byte the pre-Task-5 v1 behavior.
-//
-// Task 15's "layered gate execution order" happens by construction here, not by
-// an extra explicit call: readProgressOrNull, for a canonical/sharded run, routes
-// through progress-tracking/progressRepository.mjs -> progressStore.mjs's
-// validateCanonicalProgress FIRST — full structural/header/manifest-owned-field
-// parity against the manifest (repository duplicate/membership failures throw
-// their own typed PROGRESS_* errors right there, before this function ever gets
-// a `testPlanMd` string back). Only once that has already succeeded does this
-// function assemble/parse the text and run the UNCHANGED, independently-rendered
-// coverageValidator.validateProjection. `progress` (the full repository read,
-// format included) is returned alongside `gate` so callers needing v1-vs-sharded
-// routing (routeShardedGateViolation) don't need a second, redundant read.
-async function runCoverageGate(runDir) {
-  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  if (!manifest) return { manifest: null, gate: null, qaPlanText: null, progress: null }
-
-  const progress = await readProgressOrNull(runDir)
-  if (progress === null) return { manifest, gate: null, qaPlanText: null, progress: null }
-
-  const parsedTestProgress = parseTestProgress(progress.assembledText)
-
-  const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
-  const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
-  const parsedSourcePlan = parseQaPlan(qaPlanText)
-
-  const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
-  return { manifest, gate, qaPlanText, progress }
-}
-
-// A structural violation is never a matter of reviewer taste and is NEVER waivable —
-// it always resets test_plan + review so the planner regenerates the projection to
-// match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
-// guard, not by review_iteration: a mechanical defect must not consume — or be
-// forgiven by exhausting — the qualitative rewrite-round budget.
-//
-// v1 (no manifest) and the TRANSITIONAL shape (a v2 manifest whose progress has not
-// yet migrated off the legacy monolith — progressRepository.mjs's documented
-// coexistence case) both stay on this WHOLE-DOCUMENT reset path, UNCHANGED by Task
-// 15 (see the hard rule: "V1 gate behavior must stay unchanged"). There is no
-// per-shard layout to route against for either shape — a legacy monolith has no
-// `progress.shards` at all. Only a genuinely canonical/sharded run (progress.format
-// === 'sharded', checked by this function's caller, runReview) takes the newer
-// routeShardedGateViolation path below.
-async function handleGateViolation(state, opts, gate) {
-  const { task, run } = state
-  const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')
-  const feedback = `## Coverage Gate Violations (non-waivable)
-
-test_progress.md does not exactly match coverage_execution_manifest.json. This is a
-structural defect, not a matter of reviewer taste — it can never be waived by any
-operator choice. Regenerate the projection so every unit, check, fixture, dependency,
-count, and oracle matches the manifest exactly.
-
-${detail}
-`
-  await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
-  await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-    `coverage gate violation (${gate.violations.length} violation(s))`,
-    'Resetting test_plan for regeneration — non-waivable structural defect.',
-  ))
-  let resetTask = resetStage(task, 'test_plan')
-  resetTask = resetStage(resetTask, 'review')
-  await saveState({ ...state, task: resetTask, run })
-  return { ...state, task: resetTask, run }
-}
-
-// ── Task 15 (Increment 3, "Route structural gate failures by ownership") ────
-//
-// Only reached when progress is genuinely canonical/sharded — validateCanonicalProgress
-// has ALREADY proven every manifest-owned field and the header valid by this point
-// (readProgressOrNull -> progressRepository.readProgress -> progressStore.
-// validateCanonicalProgress; a structural/parity defect there throws its own typed
-// PROGRESS_* error before this ever runs — "repository duplicate/membership failures
-// occur BEFORE coverageValidator runs"). coverageValidator.validateProjection is its
-// OWN independent re-derivation on top of that (see coverageValidator.mjs's module
-// comment: "a bug in the renderer and a bug in the validator can never silently
-// cancel out") — this function is what happens when THAT still finds a violation.
-//
-// classifyGateViolations (gateRouter.mjs) buckets every violation by ownership:
-//   - shardDefects    -> a SCOPED planner rewrite request, persisted the SAME way
-//                        shardedReviewStage.mjs's own review-FAIL rewrites are
-//                        (appendReviewRewriteRequestedEvent, tagged
-//                        `requestedBy: 'gate'`) and picked up by the SAME wave
-//                        machine (progressPlanningStage.runProgressPlanningStage,
-//                        via runTestPlan's loadPendingRewriteRequests) on the next
-//                        test_plan dispatch. The ONLY bucket that may ever consume
-//                        PLANNER retry budget.
-//
-//                        This is what closes the v2 reset<->no-op loop: the OLD
-//                        handleGateViolation reset test_plan/review unconditionally
-//                        with NO rewriteRequests ever recorded for a sharded run — the
-//                        wave machine saw every shard already-promoted (not pristine,
-//                        so not in the base wave) and no active rewriteRequests (so
-//                        nothing in the rewrite wave either), and completed as a
-//                        silent no-op WITHOUT ever dispatching a fix or burning an
-//                        attempt. The SAME violation then re-fired on every resume,
-//                        forever, with the reset never actually bounded by anything.
-//
-//                        A SECOND, narrower loop survives that first fix alone: a
-//                        planner-UNFIXABLE shard defect (e.g. a check_id the
-//                        manifest itself declares twice for one unit — Checks is
-//                        manifest-owned/immutable to the planner) still lets the
-//                        planner "successfully" promote an edit (Setup text
-//                        changes; the defect cannot) — the digest drifts, every
-//                        gate re-check looks like a brand-new occurrence, and a
-//                        fresh requestId/round would be minted forever, one
-//                        planner spawn per cycle, never converging. gateRouter.
-//                        mjs's buildShardRewriteRequests closes THIS one too — a
-//                        per-shard GATE-round cap (MAX_GATE_ROUNDS_PER_SHARD,
-//                        independent of shardedReviewStage.mjs's own review-round
-//                        cap — see the origin-marker note below). Once a shard's
-//                        `exhausted` entry comes back non-empty, this function
-//                        escalates it into the SAME STOP path as
-//                        sourceBlockers/internalDefects below — never a 4th
-//                        dispatch.
-//   - sourceBlockers / internalDefects -> STOP. Neither is fixable by any shard
-//                        rewrite (a source blocker lives in the ORIGINAL QA plan
-//                        text; an internal defect names no unit at all, or a unit
-//                        this progress layout does not recognize — both point at a
-//                        bug upstream of the projection, not a planner-fixable prose
-//                        defect). Written to gate_block.json and thrown as a typed,
-//                        non-retried Error — never auto-retried, mirroring
-//                        dispatchShardedReview's `blocked` outcome for a header FAIL.
-//                        A shard whose gate-round budget is exhausted (above) STOPs
-//                        through this exact same path too.
-//
-// Origin marker (Task 15 post-review fix, Important 2): a gate-driven rewrite is
-// persisted via the SAME `review_rewrite_requested` event kind shardedReviewStage.
-// mjs's own review-FAIL rewrites use (progressPlanningStage.mjs's
-// persistRewriteRequestEvents is the ONLY path able to re-dispatch an
-// already-promoted shard through the wave machine, for either origin) — but every
-// event now carries `requested_by: 'gate'`, and unit-commit/rewriteRequestEvents.
-// mjs's shared round-counting helpers filter by it. gateRouter.mjs's own
-// MAX_GATE_ROUNDS_PER_SHARD cap and shardedReviewStage.mjs's MAX_REVIEW_ROUNDS_PER_SHARD
-// cap are therefore fully independent: a gate-driven round never consumes a
-// review round, and vice versa (see gateRouter.test.mjs's and
-// shardedReviewStage.test.mjs's origin-scoping tests). The PLANNER attempt budget
-// (`planner_rewrite_dispatched` events keyed on requestId, MAX_PLANNER_ATTEMPTS)
-// was always independent of both and stays so — it is what bounds each
-// INDIVIDUAL gate round's own retries; MAX_GATE_ROUNDS_PER_SHARD is what bounds
-// the TOTAL NUMBER of gate rounds a shard may ever go through before escalating.
-async function routeShardedGateViolation(state, opts, gate, progress) {
-  const { task, run } = state
-  const runDir = opts.runDir
-  const { shardDefects, sourceBlockers, internalDefects } = classifyGateViolations(gate.violations, progress)
-
-  if (sourceBlockers.length > 0 || internalDefects.length > 0) {
-    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects })
-  }
-
-  const events = await readEvents(runDir)
-  const { requests, exhausted } = buildShardRewriteRequests(shardDefects, progress, events)
-
-  if (exhausted.length > 0) {
-    return await stopOnUnroutableGateViolation(runDir, { sourceBlockers: [], internalDefects: [], exhaustedShardRounds: exhausted })
-  }
-
-  for (const r of requests) {
-    if (!r.isNew) continue
-    await appendReviewRewriteRequestedEvent(runDir, {
-      requestId: r.requestId, shardId: r.shardId, allowedUnitIds: r.allowedUnitIds,
-      feedback: r.feedback, reviewRound: r.reviewRound, baseShardSha256: r.baseShardSha256,
-      requestedBy: r.requestedBy, timestamp: nowIso(),
-    })
-  }
-
-  await debugAppend(runDir, formatProblemEntry(nowIso(),
-    `coverage gate violation (${gate.violations.length} violation(s)) routed to ${requests.length} shard(s): ${requests.map((r) => r.shardId).join(', ')}`,
-    'Scoped rewrite request(s) recorded — the next test_plan wave dispatches ONLY the affected shard(s) and consumes planner retry budget, never a whole-document reset.',
-  ))
-
-  let resetTask = resetStage(task, 'test_plan')
-  resetTask = resetStage(resetTask, 'review')
-  await saveState({ ...state, task: resetTask, run })
-  return { ...state, task: resetTask, run }
-}
-
-// I/O: persist a non-waivable, non-retried STOP for gate violations that name no
-// shard able to own the fix (a source blocker: the SOURCE plan itself needs a human
-// edit; an internal defect: an unexplained aggregate-only mismatch or a unit this
-// progress layout does not recognize — a manifest-freeze/scaffold bug, not a
-// planner-fixable prose defect) OR for a shard whose GATE-round budget is exhausted
-// (a defect the planner has proven, MAX_GATE_ROUNDS_PER_SHARD times, it cannot fix —
-// see routeShardedGateViolation's Critical-1 note). Mirrors dispatchShardedReview's
-// `review_block.json` audit-record-then-throw shape for a header FAIL. Never touches
-// task/run — nothing is reset, so a re-invocation of this stage hits the identical
-// STOP again rather than silently retrying something that can never be fixed by
-// another planner pass.
-async function stopOnUnroutableGateViolation(runDir, { sourceBlockers, internalDefects, exhaustedShardRounds = [] }) {
-  const classification = sourceBlockers.length > 0
-    ? 'source_blocker'
-    : internalDefects.length > 0
-      ? 'internal_defect'
-      : 'gate_round_exhausted'
-  await writeJson(join(runDir, 'gate_block.json'), {
-    classification, sourceBlockers, internalDefects, exhaustedShardRounds, timestamp: nowIso(),
-  })
-  await debugAppend(runDir, formatProblemEntry(nowIso(),
-    `coverage gate violation cannot be routed to any shard (${classification}: ${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ${exhaustedShardRounds.length} shard(s) exhausted their gate-round budget)`,
-    'Non-waivable and never auto-retried. Resolve the underlying source plan or manifest/scaffold defect before re-running. See gate_block.json.',
-  ))
-  throw new Error(
-    `gate_blocked: coverage gate violation cannot be fixed by any shard rewrite (${classification}) — ` +
-    `${sourceBlockers.length} source blocker(s), ${internalDefects.length} internal defect(s), ` +
-    `${exhaustedShardRounds.length} shard(s) exhausted their ${MAX_GATE_ROUNDS_PER_SHARD}-round gate-fix budget. See gate_block.json.`
-  )
-}
-
-// Emits the review_exhausted operator-choice spawn manifest and waits (via
-// spawnSignal, resumed on the next invocation) for review_exhaustion_result.json.
-async function promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath }) {
-  const manifestPath = join(opts.runDir, 'spawn_manifest_review_exhaustion.json')
-  const spawnManifest = {
-    type: 'review_exhausted',
-    iteration: task.review_iteration ?? 0,
-    score: reviewResult?.rawScore ?? null,
-    verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
-    findings,
-    choices: ['retry_batch', 'proceed_at_risk', 'stop'],
-    result_file: resultPath,
-  }
-  await writeJson(manifestPath, spawnManifest)
-  await appendSpawnEvent(opts.runDir, {
-    stage: 'review', subagent: 'orchestrator', attempt: task.review_iteration ?? 0,
-    manifest_path: manifestPath, timestamp: nowIso(),
-  })
-  throw spawnSignal(manifestPath)
-}
-
-// Grants another full 3-round rewrite batch (operator chose "retry_batch").
-async function grantReviewExhaustionBatch(state, opts, priorResult) {
-  const { task, run } = state
-  let resetTask = resetStage(task, 'test_plan')
-  resetTask = resetStage(resetTask, 'review')
-  resetTask = { ...resetTask, review_iteration: 0, review_batches_granted: (task.review_batches_granted ?? 0) + 1 }
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:exhaustion_retry_batch', {
-    operator: priorResult?.operator ?? 'unknown',
-    batchesGranted: resetTask.review_batches_granted,
-  }))
-  await saveState({ ...state, task: resetTask, run })
-  return { ...state, task: resetTask, run }
-}
-
-// Persists the audited waiver and completes the review stage (operator chose
-// "proceed_at_risk"). Only reached when decideReviewExhaustion already confirmed the
-// deterministic gate is clean — only qualitative findings are ever waived here.
-async function grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult }) {
-  const { task, run } = state
-  const waiver = buildWaiverRecord({
-    operator: priorResult?.operator,
-    findings,
-    manifestHash: manifest?.content_hash ?? null,
-    reviewHash: hashReviewText(reviewText || ''),
-    timestamp: nowIso(),
-  })
-  await writeJson(join(opts.runDir, 'review_waiver.json'), waiver)
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:proceed_at_risk', waiver))
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-  return { ...state, task: completedTask, run: completedRun }
-}
-
-// review_exhausted operator-choice flow (Task 5, ADR 0024 decision 10 / plan D9).
-// Mirrors runProgressApprovalStage's file-signal pattern: emit a spawn manifest describing
-// the three choices, then read the operator's answer from review_exhaustion_result.json
-// on the next resume. decideReviewExhaustion (reviewExhaustion.mjs) is the pure
-// decision core — in particular it re-checks `gateOk` itself, so a deterministic
-// violation can never be waived here regardless of what the result file claims.
-async function handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk }) {
-  const { task } = state
-  const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
-  const resultPath = join(opts.runDir, 'review_exhaustion_result.json')
-  const priorResult = await readJson(resultPath, null)
-
-  const decision = decideReviewExhaustion({ skipConfirm, gateOk, choice: priorResult?.choice ?? null })
-  const findings = extractFailingFindings(reviewResult, buildRubrics())
-
-  if (decision.action === 'prompt') {
-    return promptReviewExhaustion(opts, { task, reviewResult, findings, resultPath })
-  }
-
-  if (decision.action === 'stop') {
-    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `review exhausted — stopping (${decision.reason})`,
-      'No auto-proceed. Resolve manually (fix the plan, or re-run interactively) before retrying.',
-    ))
-    throw new Error(`review_exhausted: ${decision.reason}`)
-  }
-
-  // Consume the operator's answer. ENOENT is the only benign outcome (already gone on a
-  // re-entry); a real failure — EACCES, EBUSY — must propagate. Swallowing it left the
-  // answer file on disk to be silently re-consumed on the next resume, with nothing
-  // reported anywhere (P1 #374).
-  await unlink(resultPath).catch((error) => {
-    if (error.code !== 'ENOENT') throw error
-  })
-
-  return decision.action === 'retry_batch'
-    ? grantReviewExhaustionBatch(state, opts, priorResult)
-    : grantReviewExhaustionWaiver(state, opts, { reviewText, findings, manifest, priorResult })
-}
-
-// Coverage-contract v2 review dispatch (Task 14, Increment 3 — "Add structured
-// per-shard qualitative review"): translates runShardedReviewStage's decision
-// into the SAME task/run bookkeeping shape every other stage handler owns —
-// shardedReviewStage.mjs itself never touches task.stages or resetStage, mirroring
-// the split established between runProgressPlanningStage (the state machine) and
-// runTestPlan (the caller that owns stage completion).
-//   - 'passed'          -> finishStageWithEvent (review stage completes).
-//   - 'rewrite_required' -> reset test_plan + review to pending (mirrors the v1
-//                           FAIL branch below). No separate persistence needed —
-//                           runShardedReviewStage already appended a
-//                           `review_rewrite_requested` event for every entry in
-//                           result.rewriteRequests before returning; the NEXT
-//                           test_plan wave reconstructs them straight from that
-//                           event log (loadPendingRewriteRequests, above).
-//   - 'blocked'         -> a non-waivable stop. Never resets planner shards, never
-//                           retried with identical header content. Task 15 owns any
-//                           richer gate-routing/operator-choice flow for this
-//                           outcome — Task 14 records the decision
-//                           (review_block.json) and throws.
-async function dispatchShardedReview(state, opts) {
-  const { task, run } = state
-  const result = await runShardedReviewStage(state, opts)
-
-  if (result.status === 'passed') {
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-    return { ...state, task: completedTask, run: completedRun }
-  }
-
-  if (result.status === 'blocked') {
-    await writeJson(join(opts.runDir, 'review_block.json'), {
-      classification: result.classification, findings: result.findings, timestamp: nowIso(),
-    })
-    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `header/global qualitative review blocked (classification: ${result.classification})`,
-      'Non-waivable — never retried with identical header content. Resolve the underlying source data or builder defect before re-running.'))
-    throw new Error(`review_blocked: header review failed — classification "${result.classification}". See review_block.json for findings.`)
-  }
-
-  // result.status === 'rewrite_required' — events already persisted by
-  // runShardedReviewStage; nothing left to write here.
-  let resetTask = resetStage(task, 'test_plan')
-  resetTask = resetStage(resetTask, 'review')
-  await saveState({ ...state, task: resetTask, run })
-  return { ...state, task: resetTask, run }
-}
-
-// Exported for in-process regression coverage of the review loop's failure paths
-// (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
-// runObjectCreation stage handlers above. STAGE_HANDLERS remains the production caller.
-export async function runReview(state, opts) {
-  const { task, run } = state
-  if (task.stages.review.status === 'completed') return state
-
-  // Enforced v3 is a validated, digest-bound machine contract; Stage 3 did not
-  // generate editable planner prose, so the legacy qualitative plan-review loop
-  // has no artifact to review. Preserve the explicit user approval stage while
-  // completing this inapplicable reviewer stage deterministically.
-  const frozenManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
-  if (frozenManifest?.coverage_contract_version === 3) {
-    assertV3RolloutMode()
-    assertV3ManifestIntegrity(frozenManifest)
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(
-      task,
-      run,
-      'review',
-      { runDir: opts.runDir },
-    )
-    return { ...state, task: completedTask, run: completedRun }
-  }
-
-  const iteration = task.review_iteration ?? 0
-
-  // Deterministic, non-waivable structural gate — ALWAYS checked first, on every
-  // entry (fresh dispatch or resume), before any qualitative review logic runs.
-  // v1 runs (no manifest) are a complete no-op here (gate stays null). `progress`
-  // (whenever gate is non-null, progress is too — see runCoverageGate) is reused
-  // below instead of a second, redundant readProgress call.
-  const { manifest, gate, qaPlanText, progress } = await runCoverageGate(opts.runDir)
-  if (gate && !gate.ok) {
-    // Task 15: only a genuinely canonical/sharded progress store gets the
-    // ownership-routed treatment (scoped shard rewrite, or a typed STOP for a
-    // source blocker/internal defect) — v1 (no manifest) and the TRANSITIONAL
-    // shape (a v2 manifest whose progress has not yet migrated off the legacy
-    // monolith — progressRepository.mjs's documented coexistence case) both stay
-    // on the pre-existing whole-document handleGateViolation path, unchanged.
-    return progress?.format === 'sharded'
-      ? await routeShardedGateViolation(state, opts, gate, progress)
-      : await handleGateViolation(state, opts, gate)
-  }
-
-  // Coverage-contract v2 (Task 14, Increment 3 — "Add structured per-shard
-  // qualitative review"): the ENTIRE per-target dispatch/settle/promote state
-  // machine lives in shardedReviewStage.mjs — a narrow call, not a second copy
-  // of it here (mirrors runTestPlan's own delegation to runProgressPlanningStage).
-  // A manifest alone is not sufficient — progressRepository.mjs's own contract
-  // allows a TRANSITIONAL state where a v2 manifest exists but progress is still
-  // the legacy monolithic test_progress.md (not yet migrated to the canonical
-  // sharded store — reviewExhaustion.test.mjs's fixtures are exactly this shape).
-  // Only a genuinely canonical/sharded progress store gets the structured
-  // per-shard/header review; everything else (v1, and this transitional shape)
-  // falls through untouched to the pre-existing Markdown review loop below.
-  if (manifest && progress?.format === 'sharded') {
-    return await dispatchShardedReview(state, opts)
-  }
-
-  // Read spawn events once — used for retry guard and attempt numbering below.
-  const rvSpawnCount = (await readEvents(opts.runDir))
-    .filter(e => e.kind === 'spawn' && e.stage === 'review').length
-
-  // Resume check: if stage is in_progress and review output exists, parse and decide
-  if (task.stages.review.status === 'in_progress') {
-    const reviewPath = legacyReviewResultFile(opts.runDir)
-    const reviewExists = await fileExists(reviewPath)
-    if (reviewExists) {
-      const reviewText = await readFile(reviewPath, 'utf8')
-      const reviewResult = parseReviewResult(reviewText)
-
-      if (reviewResult && reviewResult.verdict === 'PASS') {
-        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-        return { ...state, task: completedTask, run: completedRun }
-      }
-
-      // Fail-closed fix (Task 5): unparseable reviewer output used to be silently
-      // treated as PASS. It is now always an ERROR — subject to the same 3-round
-      // retry/exhaustion flow as an ordinary FAIL, never a silent completion.
-      if (!reviewResult) {
-        console.log(`[review:parse] Could not extract scores from review output. Treating as an ERROR, not PASS.`)
-        await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-          'Could not parse review result — treated as an error, not PASS.',
-          'Reviewer must return a ```json block with "scores" and "findings".',
-        ))
-      }
-
-      if (iteration >= 3) {
-        return await handleReviewExhausted(state, opts, { reviewText, reviewResult, manifest, gateOk: gate ? gate.ok : true })
-      }
-
-      // FAIL (or unparseable) and iterations < 3: write feedback and reset for rewrite
-      console.log(reviewResult
-        ? `[review] FAIL (score ${reviewResult.rawScore}, iteration ${iteration + 1}/3). Resetting for rewrite.`
-        : `[review] Unparseable output (iteration ${iteration + 1}/3). Resetting for rewrite.`)
-      const feedback = reviewResult
-        ? buildRewriteFeedback(reviewResult)
-        : '## Review Feedback (Error: unparseable reviewer output)\n\nYour previous review response could not be parsed. Return a ```json code block containing "scores" (per rubric id) and "findings".'
-      await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
-
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:loop', {
-        score: reviewResult?.rawScore ?? null,
-        verdict: reviewResult?.verdict ?? 'UNPARSEABLE',
-        iteration: iteration + 1,
-        failingCriteria: reviewResult
-          ? Object.entries(reviewResult.scores).filter(([, v]) => v < 7).map(([k]) => k).join(', ')
-          : '(unparseable)',
-      }))
-
-      // Reset stages for rewrite
-      let resetTask = resetStage(task, 'test_plan')
-      resetTask = resetStage(resetTask, 'review')
-      resetTask = { ...resetTask, review_iteration: iteration + 1 }
-
-      await saveState({ ...state, task: resetTask, run })
-      return { ...state, task: resetTask, run }
-    }
-
-    // Review output missing after prior spawn — check retry limit
-    if (rvSpawnCount >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `review stage failed after ${rvSpawnCount} spawn attempts. Missing: review_result.md`
-      await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
-        'Subagent failed to write output file — check absolute path and directory permissions.'))
-      throw new Error(msg)
-    }
-    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `review output missing after spawn attempt ${rvSpawnCount}. Missing: review_result.md`,
-      `Re-emitting spawn manifest (attempt ${rvSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
-    ))
-  }
-
-  // Read the test plan for review
-  const testPlanMd = (await readProgress(opts.runDir)).assembledText
-
-  // Read the objects manifest for review context
-  const objectsToCreate = await readObjectsManifest(opts.runDir)
-
-  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'review' })
-
-  const rubrics = buildRubrics()
-  const prompt = buildReviewPrompt({
-    testPlanText: testPlanMd, rubrics, objectsToCreate, strategyTestRunDir,
-    manifest, sourcePlanText: qaPlanText,
-  })
-
-  // Debug: review dispatch
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'review:dispatch', {
-    rubricCount: rubrics.length,
-    iteration,
-    coverageContractV2: !!manifest,
-  }))
-
-  const spawnManifest = {
-    requests: [{
-      openclaw: {
-        agentName: 'qa-test-reviewer',
-        args: {
-          label: 'test-plan-review',
-          task: prompt,
-          output_file: legacyReviewResultFile(opts.runDir),
-          output_format: 'markdown',
-        },
-      },
-    }],
-  }
-
-  const manifestPath = join(opts.runDir, 'spawn_manifest_review.json')
-  await writeJson(manifestPath, spawnManifest)
-
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'review', { runDir: opts.runDir })
-  await appendSpawnEvent(opts.runDir, {
-    stage: 'review', subagent: 'qa-test-reviewer',
-    attempt: rvSpawnCount + 1,
-    manifest_path: manifestPath, timestamp: nowIso(),
-  })
-
-  await saveState({ ...state, task: updatedTask, run: updatedRun })
-  throw spawnSignal(manifestPath)
-}
-
 // user_plan_approval (Task 16, Increment 3 — "Bind whole-plan user approval to
 // an immutable snapshot"): the ENTIRE dispatch/resume/digest-binding/feedback-
 // routing state machine lives in pipeline/progressApprovalStage.mjs — a narrow
@@ -1640,16 +1089,6 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   await writeJson(manifestPath, manifest)
   await saveState({ ...state, task, run })
   throw spawnSignal(manifestPath)
-}
-
-function assertV3RolloutMode(env = process.env) {
-  const mode = resolveRolloutMode(env)
-  if (mode !== 'enforce') {
-    throw new Error(
-      `coverage-contract v3 run cannot continue while rollout mode is "${mode}"; ` +
-      'the rollback is active, so start a fresh run to rebuild legacy execution artifacts'
-    )
-  }
 }
 
 async function runV3Execution(state, opts, frozenManifest) {

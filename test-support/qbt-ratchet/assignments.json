@@ -45,6 +45,7 @@
     "skills/qa-browser-test/scripts/lib/progress-tracking/progressStore.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/review/reviewRubrics.mjs": "deferred",
+    "skills/qa-browser-test/scripts/lib/review/reviewStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/review/shardReviewResult.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/review/shardedReviewStage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/run-artifacts/migrateObjectsArtifact.mjs": "deferred",
