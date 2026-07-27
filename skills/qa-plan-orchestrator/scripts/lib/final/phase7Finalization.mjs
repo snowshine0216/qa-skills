@@ -16,8 +16,18 @@ import { notifyFeishu, notifyTeams } from '../notify/notify.mjs'
 import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { selectPromotionSource, promoteAndWriteFinalPlan, writeFinalizationCompanions } from './phase7PlanPromotion.mjs'
+import { recordFailedStep } from '../trace/stepTrace.mjs'
 
 export { selectPromotionSource }
+
+// S4: both hooks below already print, so S3's tee persists them to
+// logs/phase7-r<n>.log — but a log line is not a record, and the S6 reducer
+// reads trace.jsonl. A finalization that lost the capability-draft promote or
+// the Teams card is a fact about the run, and the run report has to carry it.
+// (The Feishu leg is not converted here: its catch already writes a durable
+// run.json.notification_pending entry, so it was never silent.)
+export const CAPABILITY_DRAFT_REVIEW_STEP = 'capability_draft_review_hook'
+export const TEAMS_NOTIFY_STEP = 'teams_notify'
 
 export async function runPhase7(featureId, runDir, dryRun = false) {
   const state = await loadState(featureId, runDir)
@@ -77,6 +87,7 @@ async function applyPostFinalizationHooks({ featureId, runDir, state, pendingRev
       })
     } catch (error) {
       console.log(`CAPABILITY_DRAFT_REVIEW_HOOK_FAILED: ${error.message}`)
+      await recordFailedStep(runDir, { phaseId: 'phase7', name: CAPABILITY_DRAFT_REVIEW_STEP, error })
     }
   }
 
@@ -116,6 +127,7 @@ async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendi
       await notifyTeams(featureId, summaryFile, '', dryRun, pendingReview)
     } catch (error) {
       console.log(`TEAMS_NOTIFY_FAILED: ${error.message}`)
+      await recordFailedStep(runDir, { phaseId: 'phase7', name: TEAMS_NOTIFY_STEP, error })
     }
   }
 }
