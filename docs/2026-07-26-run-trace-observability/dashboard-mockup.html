@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>run-trace · qa-skills observability mockup</title>
+<style>
+:root{
+  --ink:#08090a; --panel:#0e1113; --panel2:#12171a; --panel3:#171d21;
+  --rule:#1d2428; --rule-hi:#2b353a;
+  --text:#d9dee0; --dim:#7d8b91; --dimmer:#4d5a60; --faint:#333e43;
+  --amber:#ffb02e; --red:#ff5f46; --green:#7ee787; --cyan:#5cc6d6; --plum:#c88fd6;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+  --slab:"Superclarendon","Bookman Old Style","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--text);font:12px/1.5 var(--mono);
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:998;
+  background:radial-gradient(ellipse 120% 80% at 50% -10%,rgba(255,176,46,.045),transparent 60%)}
+
+.rig{display:flex;align-items:stretch;justify-content:space-between;border-bottom:1px solid var(--rule-hi);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));position:sticky;top:0;z-index:50}
+.brand{padding:14px 20px;border-right:1px solid var(--rule);display:flex;align-items:baseline;gap:12px}
+.brand h1{font:600 15px/1 var(--slab);letter-spacing:.02em}
+.brand h1 em{font-style:normal;color:var(--amber)}
+.brand .sub{color:var(--dimmer);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.gauges{display:flex}
+.gauge{padding:11px 20px;border-left:1px solid var(--rule);min-width:114px;display:flex;flex-direction:column;justify-content:center}
+.gauge .k{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--dimmer)}
+.gauge .v{font:500 19px/1.25 var(--slab)}
+.gauge .v small{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.gauge.warn .v{color:var(--amber)} .gauge.bad .v{color:var(--red)}
+
+.crumbs{display:flex;align-items:center;gap:8px;padding:9px 20px;border-bottom:1px solid var(--rule);
+  background:var(--panel);font-size:11px;position:sticky;top:56px;z-index:49}
+.crumbs button{background:none;border:none;color:var(--dim);font:inherit;cursor:pointer;padding:2px 6px;border-radius:2px}
+.crumbs button:hover{color:var(--text);background:var(--panel3)}
+.crumbs .sep{color:var(--faint)} .crumbs .here{color:var(--amber);padding:2px 6px}
+.crumbs .lvl{color:var(--dimmer);font-size:9px;letter-spacing:.14em;margin-right:4px}
+
+.banner{display:flex;align-items:center;gap:14px;margin:16px 20px 0;padding:11px 14px;
+  border:1px solid rgba(255,176,46,.3);border-left:2px solid var(--amber);
+  background:linear-gradient(90deg,rgba(255,176,46,.07),rgba(255,176,46,.015))}
+.banner .ico{color:var(--amber);font-size:14px} .banner .msg{flex:1}
+.banner .msg b{color:var(--amber);font-weight:500} .banner .msg span{color:var(--dim)}
+.banner .note{display:block;color:var(--dimmer);font-size:10.5px;margin-top:3px}
+
+.btn{background:var(--panel3);border:1px solid var(--rule-hi);color:var(--text);font:inherit;
+  padding:5px 12px;cursor:pointer;border-radius:2px;white-space:nowrap;transition:.12s}
+.btn:hover{border-color:var(--amber);color:var(--amber)}
+.btn.ghost{background:none;color:var(--dim)} .btn.ghost:hover{color:var(--text);border-color:var(--rule-hi)}
+.btn.danger:hover{border-color:var(--red);color:var(--red)}
+
+main{padding:0 20px 80px}
+.sect{margin-top:22px}
+.sect-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:9px}
+.sect-hd h2{font:500 13px/1 var(--slab)} .sect-hd .cnt{color:var(--dimmer);font-size:10px}
+.sect-hd .spacer{flex:1}
+.filters{display:flex;gap:6px}
+.chip{font-size:10px;padding:3px 9px;border:1px solid var(--rule-hi);border-radius:10px;color:var(--dim);
+  cursor:pointer;background:none;font-family:var(--mono)}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed=true]{background:rgba(255,176,46,.12);border-color:rgba(255,176,46,.45);color:var(--amber)}
+
+table{width:100%;border-collapse:collapse}
+thead th{text-align:left;font-weight:400;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dimmer);padding:7px 10px;border-bottom:1px solid var(--rule-hi);white-space:nowrap}
+thead th.num,td.num{text-align:right}
+tbody tr{border-bottom:1px solid var(--rule)}
+tbody tr.clickable{cursor:pointer} tbody tr.clickable:hover{background:var(--panel2)}
+tbody td{padding:8px 10px;vertical-align:middle}
+.key{font-weight:500;color:var(--text)} .muted{color:var(--dim)} .fainter{color:var(--dimmer)}
+
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.ok{background:var(--green);box-shadow:0 0 7px rgba(126,231,135,.55)}
+.dot.warn{background:var(--amber);box-shadow:0 0 7px rgba(255,176,46,.55)}
+.dot.bad{background:var(--red);box-shadow:0 0 7px rgba(255,95,70,.55)}
+.dot.skip{background:transparent;border:1px dashed var(--faint);width:7px;height:7px}
+.trend{font-size:11px;white-space:nowrap}
+.trend.up{color:var(--green)} .trend.down{color:var(--red)} .trend.flat{color:var(--dimmer)}
+
+.tag{display:inline-block;font-size:9.5px;padding:1.5px 7px;border-radius:2px;border:1px solid var(--rule-hi);
+  color:var(--dim);letter-spacing:.03em;white-space:nowrap}
+.tag.red{border-color:rgba(255,95,70,.4);color:var(--red);background:rgba(255,95,70,.07)}
+.tag.amber{border-color:rgba(255,176,46,.4);color:var(--amber);background:rgba(255,176,46,.07)}
+.tag.green{border-color:rgba(126,231,135,.35);color:var(--green);background:rgba(126,231,135,.06)}
+.tag.cyan{border-color:rgba(92,198,214,.4);color:var(--cyan);background:rgba(92,198,214,.07)}
+.tag.plum{border-color:rgba(200,143,214,.4);color:var(--plum);background:rgba(200,143,214,.07)}
+
+/* derivation provenance on tags */
+.tag .by{font-size:8px;opacity:.65;margin-left:5px;letter-spacing:.08em}
+
+.inferred td{color:var(--dimmer);font-style:italic}
+.inferred td:first-child{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.14) 3px 4px)}
+.fid{font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;border:1px dashed var(--faint);
+  color:var(--dimmer);padding:1px 5px;border-radius:2px;font-style:normal}
+.fid.rec{border-style:solid;border-color:rgba(92,198,214,.35);color:var(--cyan)}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--dimmer);font-size:10px;margin-top:9px}
+.legend i{font-style:normal;display:flex;align-items:center;gap:6px}
+.swatch{width:22px;height:11px;border:1px solid var(--faint);display:inline-block}
+.swatch.inf{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.22) 3px 4px)}
+.swatch.rec{background:var(--panel3);border-color:rgba(92,198,214,.35)}
+
+/* ── phase accordion (L2) ── */
+.ph{border-bottom:1px solid var(--rule)}
+.ph-hd{display:grid;grid-template-columns:16px 96px 1fr 74px 58px 62px 128px 90px;gap:10px;
+  align-items:center;padding:9px 10px;cursor:pointer}
+.ph-hd:hover{background:var(--panel2)}
+.ph.open .ph-hd{background:var(--panel2)}
+.ph-hd .nm{font-weight:500}
+.ph-hd .desc{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-hd .caret{color:var(--faint);font-size:9px;transition:transform .15s}
+.ph.open .ph-hd .caret{transform:rotate(90deg);color:var(--amber)}
+.ph-bd{display:none;padding:4px 10px 18px 42px;background:linear-gradient(180deg,var(--panel2),transparent 70%)}
+.ph.open .ph-bd{display:block}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+@media(max-width:900px){.io{grid-template-columns:1fr}}
+.io h4,.dec h4{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
+  margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.flist{list-style:none}
+.flist li{padding:3px 0;display:flex;gap:8px;align-items:baseline}
+.flist a{color:var(--cyan);text-decoration:none;cursor:pointer;border-bottom:1px dotted rgba(92,198,214,.35)}
+.flist a:hover{color:var(--amber);border-bottom-color:var(--amber)}
+.flist .sz{color:var(--dimmer);font-size:10px;margin-left:auto;white-space:nowrap}
+.flist .ext{color:var(--faint);font-size:9.5px}
+.dec{margin-top:14px}
+.dec dl{display:grid;grid-template-columns:158px 1fr;gap:5px 12px;font-size:11px}
+.dec dt{color:var(--dimmer)} .dec dd{color:var(--text)}
+.skipnote{color:var(--dim);font-size:11px;padding:8px 11px;border-left:2px solid var(--faint);background:rgba(125,139,145,.04)}
+
+.card{border:1px solid var(--rule);background:var(--panel)}
+.card-hd{padding:9px 13px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:9px}
+.card-hd h3{font:500 11.5px/1 var(--slab)} .card-hd .spacer{flex:1}
+.card-bd{padding:13px}
+.kv{display:grid;grid-template-columns:132px 1fr;gap:5px 12px;font-size:11px}
+.kv dt{color:var(--dimmer)} .kv dd{color:var(--text);word-break:break-all}
+.kv dd.null{color:var(--faint);font-style:italic}
+.grid2{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+
+.callout{border-left:2px solid var(--red);background:rgba(255,95,70,.05);padding:9px 12px;margin:10px 0;font-size:11px;line-height:1.65}
+.callout.amber{border-left-color:var(--amber);background:rgba(255,176,46,.05)}
+.callout.cyan{border-left-color:var(--cyan);background:rgba(92,198,214,.05)}
+.callout b{font-weight:500;color:var(--text)}
+.callout code{background:var(--panel3);padding:1px 5px;border-radius:2px;color:var(--amber);font-size:10.5px}
+
+/* ── artifact viewer (L3) ── */
+.viewer{border:1px solid var(--rule-hi);background:var(--ink)}
+.viewer-hd{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);
+  background:var(--panel2);flex-wrap:wrap}
+.viewer-hd .path{color:var(--cyan);font-size:11px}
+.viewer-hd .meta{color:var(--dimmer);font-size:10px}
+.viewer-hd .spacer{flex:1}
+.rounds{display:flex;gap:4px}
+.rounds .chip{font-size:9.5px;padding:2px 8px}
+.viewer-bd{max-height:440px;overflow:auto;padding:14px 16px;font-size:11px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.viewer-bd .h{color:var(--amber);font-weight:500}
+.viewer-bd .k2{color:var(--plum)}
+.viewer-bd .s{color:var(--green)}
+.viewer-bd .c{color:var(--dimmer);font-style:italic}
+.viewer-bd .n{color:var(--cyan)}
+.viewer-ft{padding:7px 12px;border-top:1px solid var(--rule);color:var(--dimmer);font-size:10px;display:flex;gap:14px;align-items:center}
+
+.vocab{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 11px}
+.vocab .chip[aria-pressed=true]{background:rgba(255,95,70,.14);border-color:rgba(255,95,70,.5);color:var(--red)}
+textarea{width:100%;background:var(--ink);border:1px solid var(--rule-hi);color:var(--text);font:inherit;
+  padding:9px;resize:vertical;min-height:60px;border-radius:2px}
+textarea:focus{outline:none;border-color:var(--amber)}
+.anno{border-top:1px solid var(--rule);padding:10px 0;font-size:11px}
+.anno:first-of-type{border-top:none}
+.anno .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.anno .when{color:var(--dimmer);font-size:10px;margin-left:auto}
+.anno .anchor{color:var(--dimmer);font-size:10px;margin-top:5px}
+.anno.orphan{opacity:.72} .anno.orphan .body{color:var(--dim)}
+.scope{font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:1px 6px;border-radius:2px;
+  border:1px solid var(--rule-hi);color:var(--dimmer)}
+.scope.feature{border-color:rgba(200,143,214,.4);color:var(--plum)}
+.scope.run{border-color:rgba(92,198,214,.4);color:var(--cyan)}
+
+.veil{position:fixed;inset:0;background:rgba(4,5,6,.8);z-index:200;display:none;align-items:center;justify-content:center}
+.veil[open]{display:flex}
+.sheet{width:min(560px,92vw);border:1px solid var(--rule-hi);background:var(--panel);box-shadow:0 40px 90px rgba(0,0,0,.7)}
+.sheet-hd{padding:14px 18px;border-bottom:1px solid var(--rule)}
+.sheet-hd h3{font:500 14px/1.2 var(--slab)} .sheet-hd p{color:var(--dim);font-size:11px;margin-top:5px}
+.sheet-bd{padding:16px 18px;max-height:52vh;overflow:auto}
+.sheet-ft{padding:12px 18px;border-top:1px solid var(--rule);display:flex;gap:9px;justify-content:flex-end;align-items:center}
+.sheet-ft .left{margin-right:auto;color:var(--dimmer);font-size:10.5px}
+.pick{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:11px}
+.pick:last-child{border-bottom:none} .pick input{accent-color:var(--amber)}
+.pick .sz{margin-left:auto;color:var(--dim)} .pick .lock{color:var(--dimmer);font-size:10px}
+
+.hidden{display:none!important}
+.foot{color:var(--dimmer);font-size:10px;padding:26px 20px 0;border-top:1px solid var(--rule);margin-top:34px;line-height:1.8}
+.foot b{color:var(--dim);font-weight:400}
+</style>
+</head>
+<body>
+
+<header class="rig">
+  <div class="brand"><h1>run<em>·</em>trace</h1><span class="sub">qa-skills observability</span></div>
+  <div class="gauges">
+    <div class="gauge"><span class="k">Features</span><span class="v">20 <small>/ 4 skills</small></span></div>
+    <div class="gauge"><span class="k">Runs indexed</span><span class="v">34 <small>· 9 inferred</small></span></div>
+    <div class="gauge bad"><span class="k">Needs attention</span><span class="v">6</span></div>
+    <div class="gauge warn"><span class="k">Archive disk</span><span class="v">78<small>M / 75M cap</small></span></div>
+  </div>
+</header>
+
+<nav class="crumbs" id="crumbs"></nav>
+<main>
+
+<!-- ═══ L0 ═══ -->
+<section id="L0">
+  <div class="banner">
+    <span class="ico">▲</span>
+    <div class="msg"><b>Bulk archive is over the 75 MB soft cap</b> <span>— 78 MB across 34 snapshots.</span>
+      <span class="note">Nothing has been removed. Compression and deletion are manual only; the committed run records in <code style="color:var(--dim)">runs/</code> are never touched by either.</span></div>
+    <button class="btn" onclick="openSheet()">Review archive…</button>
+  </div>
+
+  <div class="sect">
+    <div class="sect-hd"><h2>All features</h2><span class="cnt" id="l0count"></span><span class="spacer"></span>
+      <div class="filters">
+        <button class="chip" aria-pressed="true" onclick="setFilter(this,'attn')">Needs attention</button>
+        <button class="chip" aria-pressed="false" onclick="setFilter(this,'all')">All</button>
+        <button class="chip" aria-pressed="false" onclick="setFilter(this,'anno')">Open annotations</button>
+      </div></div>
+    <table>
+      <thead><tr><th style="width:20px"></th><th>Feature</th><th>Type</th><th class="num">Runs</th><th>Latest run</th>
+        <th class="num">Scen</th><th class="num">Δ</th><th>Trend</th><th>Flags <span style="text-transform:none;letter-spacing:0">(all rule-derived)</span></th><th class="num">Anno</th></tr></thead>
+      <tbody id="l0body"></tbody>
+    </table>
+    <div class="legend">
+      <i><span class="swatch rec"></span> recorded</i>
+      <i><span class="swatch inf"></span> <em>inferred</em> — reconstructed, fields may be unknowable</i>
+      <i><span class="tag">tag<span class="by">RULE</span></span> deterministic predicate — same run always yields the same tag</i>
+      <i><span class="tag plum">narrative<span class="by">LLM</span></span> generated prose, never a data source</i>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ L1 ═══ -->
+<section id="L1" class="hidden">
+  <div class="sect">
+    <div class="sect-hd"><h2 id="l1title">BCIN-8194 · run timeline</h2><span class="cnt">2 runs · qa-plan-orchestrator · parity-port</span></div>
+    <div class="callout amber">
+      <b>Comparability warning.</b> These runs differ in more than output: skill <code>VERSION</code> moved
+      0.15.31 → 0.15.52, <code>--refine</code> ran only on the later run, and a Figma seed URL was present only
+      on the later run. Deltas below are <b>not</b> attributable to plan-quality improvement alone.
+    </div>
+    <table>
+      <thead><tr><th style="width:20px"></th><th>Run ID</th><th>Started</th><th>Duration</th><th class="num">Scen</th>
+        <th class="num">Spine dims</th><th class="num">Rejected</th><th class="num">Halts</th><th>Validators</th><th>Provenance</th><th>Fidelity</th></tr></thead>
+      <tbody id="l1body"></tbody>
+    </table>
+    <div class="sect" style="margin-top:24px">
+      <div class="sect-hd"><h2>Metric deltas · 20260717 → 20260724</h2><span class="cnt">v1 metric set · all rule-derived</span></div>
+      <table><thead><tr><th>Metric</th><th class="num">Earlier</th><th class="num">Later</th><th class="num">Δ</th><th>Attribution</th></tr></thead>
+        <tbody id="l1delta"></tbody></table>
+    </div>
+    <div class="card" style="margin-top:22px">
+      <div class="card-hd"><h3>Run narrative</h3><span class="spacer"></span><span class="tag plum">LLM-generated</span></div>
+      <div class="card-bd" style="color:var(--dim);line-height:1.75;font-size:11.5px">
+        The 07-24 run widened scenario coverage while the spine narrowed, which usually indicates
+        re-expansion inside fewer dimensions rather than genuinely new coverage. The run's one clear
+        regression is knowledge capture: it finalized through <code style="color:var(--amber)">--refine</code>
+        and therefore saved nothing back to the wiki, while still consuming a wiki article the previous
+        run had produced.
+        <div class="callout cyan" style="margin-bottom:0;margin-top:11px">
+          <b>Advisory only.</b> This paragraph is written by an LLM from the rule-derived metrics above. It is
+          never read back by any filter, tag, gate, or metric — remove it and nothing else in this
+          dashboard changes.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ L2 ═══ -->
+<section id="L2" class="hidden">
+  <div class="sect">
+    <div class="sect-hd"><h2 id="l2title">20260724T084616Z-bd9fc994</h2>
+      <span class="cnt">BCIN-8194 · 200 artifacts · 16 stages · ordered by phase</span><span class="spacer"></span>
+      <div class="filters">
+        <button class="chip" aria-pressed="true" onclick="setPhaseFilter(this,'all')">All phases</button>
+        <button class="chip" aria-pressed="false" onclick="setPhaseFilter(this,'exc')">Exceptions only</button>
+      </div></div>
+
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <div class="card-hd"><h3>Phase ledger</h3><span class="spacer"></span>
+            <span class="fainter" id="phcount"></span>
+            <button class="btn ghost" style="font-size:10px;padding:3px 9px" onclick="toggleAll()">Expand all</button></div>
+          <div id="phases"></div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-hd"><h3>Completeness gate</h3><span class="spacer"></span><span class="tag red">3 violations</span></div>
+          <div class="card-bd"><dl class="kv">
+            <dt>Untraced stages</dt><dd><span class="tag amber">refine</span> ran 2026-07-25, emitted no stage record</dd>
+            <dt>Steps never closed</dt><dd class="null">none</dd>
+            <dt>Declared, missing</dt><dd><span class="tag red">knowledge/raw/…/BCIN-8194/</span> expected after finalize, absent</dd>
+            <dt>LLM w/o output</dt><dd class="null">none</dd>
+            <dt>Degraded queries</dt><dd><span class="tag amber">phase0 wiki</span> 1 of 3 candidate texts</dd>
+          </dl></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h3>Run record</h3><span class="spacer"></span><span class="fid rec">recorded</span></div>
+        <div class="card-bd"><dl class="kv">
+          <dt>run_key</dt><dd>bd9fc994-d048-4602…</dd>
+          <dt>started_at</dt><dd>2026-07-24T08:46:16Z</dd>
+          <dt>finalized_at</dt><dd>2026-07-24T13:23:42Z</dd>
+          <dt>feature_type</dt><dd><span class="tag cyan">parity-port</span> tier T0</dd>
+          <dt>routing source</dt><dd>parity-map · decided</dd>
+          <dt>legacy reference</dt><dd>MicroStrategy Web History List subscription</dd>
+          <dt>drafting_mode</dt><dd><span class="tag">legacy</span> <span class="fainter">→ phase4c gate closed</span></dd>
+          <dt>skill VERSION</dt><dd>0.15.52 · e15cd3f1</dd>
+          <dt>flags</dt><dd>--confluence-url, --refine</dd>
+          <dt>bulk archive</dt><dd>15.0 MB · retained</dd>
+        </dl></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ L3 ═══ -->
+<section id="L3" class="hidden">
+  <div class="sect">
+    <div class="sect-hd"><h2 id="l3title">artifact</h2><span class="cnt" id="l3sub"></span></div>
+    <div class="grid2">
+      <div>
+        <div class="viewer">
+          <div class="viewer-hd">
+            <span class="path" id="vpath"></span>
+            <span class="meta" id="vmeta"></span>
+            <span class="spacer"></span>
+            <div class="rounds" id="vrounds"></div>
+          </div>
+          <div class="viewer-bd" id="vbody"></div>
+          <div class="viewer-ft">
+            <span>rendered in-dashboard — no directory lookup</span>
+            <span id="vsha"></span>
+            <span class="spacer" style="flex:1"></span>
+            <span class="fid rec">recorded</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-hd"><h3>Produced by</h3><span class="spacer"></span><span id="vagent" class="tag cyan"></span></div>
+          <div class="card-bd"><dl class="kv" id="vprov"></dl></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-hd"><h3>Annotate</h3><span class="spacer"></span><span class="scope run">run scope</span></div>
+          <div class="card-bd">
+            <div class="fainter" style="font-size:10px">ANCHOR</div>
+            <div class="muted" style="font-size:10.5px;word-break:break-all" id="vanchor"></div>
+            <div class="vocab">
+              <button class="chip" aria-pressed="false" onclick="tog(this)">expected</button>
+              <button class="chip" aria-pressed="true" onclick="tog(this)">real-defect</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">false-positive</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">regression</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">flaky</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">data-quality</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">scope-gap</button>
+              <button class="chip" aria-pressed="true" onclick="tog(this)">needs-followup</button>
+              <button class="chip" aria-pressed="false" onclick="tog(this)">wont-fix</button>
+            </div>
+            <textarea placeholder="What's unexpected here? — appended to feedback/qa-plan-orchestrator/BCIN-8194.jsonl"></textarea>
+            <div style="display:flex;gap:8px;margin-top:10px"><button class="btn">Save annotation</button><button class="btn ghost">Pin to feature</button></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-hd"><h3>Annotations</h3><span class="spacer"></span><span class="fainter">3 · 1 orphaned</span></div>
+          <div class="card-bd">
+            <div class="anno"><div class="hd"><span class="tag red">real-defect</span><span class="scope feature">feature</span><span class="when">2026-07-24</span></div>
+              <div class="body">Snapshot subscription email toggle isn't covered for the disabled→enabled transition. Plan says it is; the scenario only asserts the initial state.</div>
+              <div class="anchor">scenario · risk_7c1e93af · follows BCIN-8194 across runs</div></div>
+            <div class="anno"><div class="hd"><span class="tag amber">data-quality</span><span class="scope run">run</span><span class="when">2026-07-24</span></div>
+              <div class="body">phase5a burned 3 rounds on the same acceptance-gate failure. Round feedback isn't reaching the re-spawn.</div>
+              <div class="anchor">stage · phase5a · run 20260724T084616Z-bd9fc994</div></div>
+            <div class="anno orphan"><div class="hd"><span class="tag plum">orphaned</span><span class="scope feature">feature</span><span class="when">2026-07-17</span></div>
+              <div class="body">Marked <em>false-positive</em>: the "email notification disabled" case duplicates CS-3.</div>
+              <div class="anchor">scenario · <s>risk_2b8f01d4</s> — semantic ID changed; case rewritten in the 07-24 run.<br>
+                <span style="color:var(--plum)">Candidate via id_migrations → risk_9ad4c110</span></div>
+              <div style="margin-top:8px;display:flex;gap:7px">
+                <button class="btn ghost" style="font-size:10px;padding:3px 9px">Re-anchor</button>
+                <button class="btn ghost" style="font-size:10px;padding:3px 9px">Dismiss</button></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="foot">
+  <b>Mockup.</b> Real values from this repo — BCIN-8194's actual feature_type (<code>parity-port</code>, tier T0,
+  source <code>parity-map</code>), its 12 real spine dimensions, the sibling ranker's real 164→5 selection,
+  the real reason phase4c was skipped (<code>drafting_mode: legacy</code>), and its 4 rejected rounds / 2 halts.<br>
+  <b>Not implemented:</b> numbers are static; nothing writes to disk. Purpose is to settle information
+  architecture before Step 9 builds it against live data.
+</div>
+</main>
+
+<div class="veil" id="veil"><div class="sheet">
+  <div class="sheet-hd"><h3>Bulk archive · 78 MB across 34 snapshots</h3>
+    <p>Soft cap 75 MB. Nothing is removed automatically — ever. Choose what to act on.</p></div>
+  <div class="sheet-bd">
+    <div class="pick"><input type="checkbox" checked><span>BCIN-8194 · 20260717T011413Z-6d796d22</span><span class="sz">17.0 MB</span></div>
+    <div class="pick"><input type="checkbox" checked><span>BCDA-9155 · 20260506T021238Z-aafc26eb</span><span class="sz">5.8 MB</span></div>
+    <div class="pick"><input type="checkbox"><span>BCIN-3830 · 20260523T050113Z-ed15d199</span><span class="sz">5.4 MB</span></div>
+    <div class="pick"><input type="checkbox" disabled><span style="color:var(--dim)">BCIN-8194 · 20260724T084616Z-bd9fc994</span><span class="lock">latest run — protected</span><span class="sz">15.0 MB</span></div>
+    <div class="callout amber" style="margin-top:12px;margin-bottom:0"><b>Compress</b> gzips in place (~85 % saving, reversible).
+      <b>Delete</b> is irreversible and asks you to type the run ID. Neither touches <code>runs/…json</code>.</div>
+  </div>
+  <div class="sheet-ft"><span class="left">2 selected · 22.8 MB → ~3.4 MB compressed</span>
+    <button class="btn ghost" onclick="closeSheet()">Cancel</button>
+    <button class="btn danger">Delete…</button><button class="btn">Compress</button></div>
+</div></div>
+
+<script>
+/* ─── L0 ─────────────────────────────────────────────── */
+const FEATURES=[
+ {k:'BCIN-8194',t:'parity-port',runs:2,last:'2026-07-24',scen:190,d:+31,st:'bad',flags:[['red','3 gate violations'],['amber','refine untraced']],anno:3,attn:1,inf:0},
+ {k:'BCIN-8337',t:'parity-port',runs:3,last:'2026-07-15',scen:190,d:0,st:'warn',flags:[['amber','dup run_key']],anno:2,attn:1,inf:0},
+ {k:'BCIN-8171',t:'new-surface',runs:1,last:'2026-07-14',scen:59,d:null,st:'warn',flags:[['amber','1 halt']],anno:1,attn:1,inf:1},
+ {k:'BCED-4819',t:'parity-port',runs:3,last:'2026-05-26',scen:74,d:-6,st:'bad',flags:[['red','scenario count regressed'],['amber','dup run_key']],anno:0,attn:1,inf:1},
+ {k:'BCIN-8038',t:'enhancement',runs:1,last:'2026-07-06',scen:66,d:null,st:'warn',flags:[['amber','wiki save missing']],anno:1,attn:1,inf:1},
+ {k:'BCIN-7624',t:'enhancement',runs:2,last:'2026-05-18',scen:41,d:+4,st:'warn',flags:[['amber','dup run_key']],anno:0,attn:1,inf:1},
+ {k:'BCIN-8211',t:'new-surface',runs:1,last:'2026-06-18',scen:48,d:null,st:'ok',flags:[],anno:1,attn:0,inf:1},
+ {k:'BCIN-8099',t:'parity-port',runs:1,last:'2026-06-17',scen:88,d:null,st:'ok',flags:[],anno:2,attn:0,inf:1},
+ {k:'BCIN-8324',t:'enhancement',runs:1,last:'2026-06-22',scen:52,d:null,st:'ok',flags:[],anno:0,attn:0,inf:1},
+ {k:'BCVE-8234',t:'new-surface',runs:1,last:'2026-06-22',scen:37,d:null,st:'ok',flags:[],anno:0,attn:0,inf:1},
+ {k:'BCDA-9155',t:'enhancement',runs:1,last:'2026-05-06',scen:63,d:null,st:'ok',flags:[],anno:0,attn:0,inf:1},
+ {k:'BCIN-3830',t:'parity-port',runs:1,last:'2026-05-23',scen:71,d:null,st:'ok',flags:[],anno:0,attn:0,inf:1},
+];
+const SPARK=[[52,59],[44,48,52],[63],[80,76,74],[66],[37,41],[48],[88],[52],[37],[63],[71]];
+function spark(v,st){if(v.length<2)return '<span class="fainter">—</span>';
+ const w=54,h=13,mn=Math.min(...v),mx=Math.max(...v),r=(mx-mn)||1;
+ const p=v.map((x,i)=>`${(i/(v.length-1))*w},${h-((x-mn)/r)*h}`).join(' ');
+ const c=st==='bad'?'var(--red)':st==='warn'?'var(--amber)':'var(--green)';
+ return `<svg width="${w}" height="${h}"><polyline points="${p}" fill="none" stroke="${c}" stroke-width="1.2"/></svg>`}
+function delta(d){if(d===null)return '<span class="trend flat">—</span>';if(d===0)return '<span class="trend flat">0</span>';
+ return `<span class="trend ${d>0?'up':'down'}">${d>0?'+':''}${d}</span>`}
+let filter='attn';
+function renderL0(){
+ const rows=FEATURES.map((f,i)=>({f,i})).filter(({f})=>filter==='all'?1:filter==='anno'?f.anno>0:f.attn===1);
+ document.getElementById('l0count').textContent=`${rows.length} shown · ${FEATURES.length} total`;
+ document.getElementById('l0body').innerHTML=rows.map(({f,i})=>`
+  <tr class="clickable ${f.inf?'inferred':''}" onclick="go('L1','${f.k}')">
+   <td><span class="dot ${f.st}"></span></td><td class="key">${f.k}</td>
+   <td><span class="tag">${f.t}</span></td><td class="num">${f.runs}</td><td class="muted">${f.last}</td>
+   <td class="num">${f.scen}</td><td class="num">${delta(f.d)}</td><td>${spark(SPARK[i],f.st)}</td>
+   <td>${f.flags.map(([c,t])=>`<span class="tag ${c}">${t}<span class="by">RULE</span></span>`).join(' ')||'<span class="fainter">—</span>'}</td>
+   <td class="num">${f.anno?`<span class="tag plum">${f.anno}</span>`:'<span class="fainter">0</span>'}</td></tr>`).join('');
+}
+function setFilter(b,f){document.querySelectorAll('#L0 .filters .chip').forEach(c=>c.setAttribute('aria-pressed','false'));
+ b.setAttribute('aria-pressed','true');filter=f;renderL0()}
+
+/* ─── L1 ─────────────────────────────────────────────── */
+const RUNS=[
+ {id:'20260724T084616Z-bd9fc994',start:'2026-07-24 08:46',dur:'4h 37m',scen:190,dims:12,rej:4,halt:2,val:'22 / 24',prov:'v0.15.52 · e15cd3f1 · --refine',fid:'recorded',st:'bad'},
+ {id:'20260717T011413Z-6d796d22',start:'2026-07-17 01:14',dur:'~35h',scen:159,dims:11,rej:null,halt:null,val:'unknown',prov:'v0.15.31 · unknown',fid:'inferred',st:'warn'}];
+const DELTAS=[
+ ['Scenario count','159','190','+31','<span class="muted">mixed — spine dims 11 → 12 but a normalize pass rewrote values; not pure coverage growth</span>'],
+ ['Spine dimensions','11','12','+1','<span class="muted">3 .bak rewrites: 11dim → pre-evidencefix → pre-normalize</span>'],
+ ['Sibling plans used','unknown','5 of 164','—','<span class="fainter">earlier run inferred; ranker v1 not recorded then</span>'],
+ ['Rejected rounds','unknown','4','—','<span class="fainter">earlier run inferred; not comparable</span>'],
+ ['Wiki articles applied','0','1','+1','<span class="muted">self-citation — retrieved its own 07-18 article (finding #8)</span>'],
+ ['Wiki articles saved','1','0','−1','<span class="tag red">regression</span> <span class="muted">--refine finalize skips injectKnowledge (finding #3)</span>']];
+function renderL1(k){
+ document.getElementById('l1title').textContent=`${k} · run timeline`;
+ document.getElementById('l1body').innerHTML=RUNS.map(r=>`
+  <tr class="clickable ${r.fid==='inferred'?'inferred':''}" onclick="go('L2','${r.id}')">
+   <td><span class="dot ${r.st}"></span></td><td class="key">${r.id}</td><td class="muted">${r.start}</td>
+   <td class="muted">${r.dur}</td><td class="num">${r.scen}</td><td class="num">${r.dims}</td>
+   <td class="num">${r.rej??'<span class="fainter">?</span>'}</td><td class="num">${r.halt??'<span class="fainter">?</span>'}</td>
+   <td class="muted">${r.val}</td><td class="muted">${r.prov}</td>
+   <td><span class="fid ${r.fid==='recorded'?'rec':''}">${r.fid}</span></td></tr>`).join('');
+ document.getElementById('l1delta').innerHTML=DELTAS.map(d=>`<tr><td class="key">${d[0]}</td>
+  <td class="num muted">${d[1]}</td><td class="num">${d[2]}</td><td class="num">${d[3]}</td><td>${d[4]}</td></tr>`).join('');
+}
+
+/* ─── L2 · EVERY phase, ordered ───────────────────────── */
+const PHASES=[
+{id:'phase0',nm:'Runtime Setup',st:'warn',dur:'4.1 s',att:1,art:4,agent:'qa-wiki-compiler (opt)',exc:1,
+ desc:'Catalog reindex · task state · wiki knowledge retrieval',
+ in:[['task.json','10.4 KB'],['knowledge/_catalog.json','shared']],
+ out:[['context/runtime_setup_BCIN-8194.json','2.1 KB'],['context/runtime_setup_BCIN-8194.md','3.3 KB'],['context/wiki_knowledge_BCIN-8194.md','6.7 KB']],
+ dec:[['wiki query texts','["BCIN-8194"] — 1 of 3 candidates'],['feature_summary enrich','ok · 96 chars from jira'],
+      ['confluence_title enrich','<span class="tag red">failed · HTTP 401</span>'],['articles retrieved','1 · self-citation'],['catalog','current, hash matched']]},
+{id:'phase0_5',nm:'UX Evidence Preflight',st:'ok',dur:'1.9 s',att:1,art:3,agent:'uxAccessProbe.mjs (browser)',exc:0,
+ desc:'Gate the run on Figma/UX evidence',
+ in:[['seed figma URL','—']],out:[['ux_access_probe_BCIN-8194.json','151 B'],['context/figma_metadata_BCIN-8194.md','—'],['context/figma_frames/','dir']],
+ dec:[['probe verdict','accessible'],['provisional UX','not used']]},
+{id:'phase1',nm:'Evidence Gathering',st:'ok',dur:'19 m 26 s',att:1,art:87,agent:'4 × source-family (parallel)',exc:0,
+ desc:'Jira · Confluence · GitHub · Figma source families in parallel',
+ in:[['.orch-phase1-manifest.json','20.6 KB']],
+ out:[['context/jira_issue_BCIN-8194.md','—'],['context/jira_related_issues_BCIN-8194.md','—'],['context/confluence_design_BCIN-8194.md','—'],['context/github_diff_BCIN-8194.md','—'],['context/github_traceability_BCIN-8194.md','—'],['context/figma_metadata_BCIN-8194.md','—']],
+ dec:[['families completed','4 / 4'],['disallowed tools','browser, generic web fetch (per family)'],['approved skills','jira-cli · confluence · github · browser']]},
+{id:'sibling',nm:'Sibling QA plan fetch',st:'ok',dur:'42 s',att:1,art:7,agent:'sibling-ranker-v1 (deterministic)',exc:0,
+ desc:'Rank the Confluence QA-plan corpus, hydrate the top matches as drafting exemplars',
+ in:[['index page 4895441192','Confluence'],['profile_hash fc251814…','from jira artifact']],
+ out:[['context/sibling_plans_BCIN-8194/_fetch.json','SEL'],['…/generations/fc251814…/','dir']],
+ dec:[['candidates considered','164'],['selected','5'],['rejected','159'],['outcome','used'],['degraded','false'],
+      ['ranker','sibling-ranker-v1 · config bf983246…'],['top pick','F43008 — disable export formats at Dashboard level']]},
+{id:'phase2',nm:'Artifact Index',st:'ok',dur:'0.3 s',att:1,art:1,agent:'(deterministic script)',exc:0,
+ desc:'Build the artifact lookup table from context/',
+ in:[['context/','36 files']],out:[['context/artifact_lookup_BCIN-8194.md','—']],dec:[['indexed','36 artifacts']]},
+{id:'phase2_5',nm:'Coverage Spine Resolver',st:'ok',dur:'13 m 12 s',att:1,art:16,agent:'qa-spine-resolver',exc:0,
+ desc:'Feature-type routing + coverage spine (ADR 0025) + capability-evidence lane',
+ in:[['coverage_spine.json.prompt.txt','12.3 KB'],['parity map','legacy reference']],
+ out:[['coverage_spine.json','SPINE'],['coverage_spine.json.bak-11dim-…','30.1 KB'],['coverage_spine.json.bak-pre-evidencefix-…','33.7 KB'],['coverage_spine.json.bak-pre-normalize-…','34.5 KB']],
+ dec:[['feature_type','<span class="tag cyan">parity-port</span>'],['tier','T0'],['source','parity-map · decided'],
+      ['legacy reference','MicroStrategy Web History List subscription'],['dimensions','12'],['rewrites','3 (.bak chain)'],['type_unconfirmed','false']]},
+{id:'phase3',nm:'Coverage Mapping',st:'ok',dur:'70 m',att:1,art:5,agent:'general-purpose (phase3)',exc:0,
+ desc:'Generate the coverage ledger from evidence artifacts',
+ in:[['phase3_output.md.prompt.txt','15.8 KB']],
+ out:[['phase3_output.md','4.2 KB'],['context/coverage_ledger_BCIN-8194.json','—'],['context/coverage_ledger_BCIN-8194.md','—'],['context/evidence_state_BCIN-8194.json','—'],['context/risk_traceability_BCIN-8194.json','—']],
+ dec:[['prior knowledge','1 slug dispositioned'],['risk gate','passed']]},
+{id:'phase4a',nm:'Subcategory Draft',st:'ok',dur:'21 m 04 s',att:1,art:6,agent:'general-purpose (phase4a)',exc:0,
+ desc:'Produce the subcategory-only QA plan draft',
+ in:[['phase4a_output_r1.md.prompt.txt','36.9 KB']],
+ out:[['phase4a_output_r1.md','5.5 KB'],['phase4a_subcategory_breakdown.json','3.4 KB']],
+ dec:[['shards','1'],['subcategories','emitted']]},
+{id:'phase4c',nm:'Compress / dedupe',st:'skip',dur:'—',att:0,art:0,agent:'qa-compress',exc:0,
+ desc:'Merge same-behavior exhaustive candidates — conditional phase',
+ skip:'Not dispatched. The gate requires <code>task.json → drafting_mode: "exhaustive"</code>; this run carries <code>drafting_mode: "legacy"</code>, so <code>FQPO_EXHAUSTIVE_DRAFT</code> was never in play and the <code>qa-compress</code> agent was never spawned. This is a correct skip, not a failure — but the Excel showed only "0" with no reason.',
+ dec:[['gate','closed'],['drafting_mode','legacy'],['agent spawned','no'],
+      ['note','deduplication still ran — as the <b>duplicate gate</b> inside phase5a rounds, a different mechanism. See phase5a.']]},
+{id:'phase4b',nm:'Top-Category Draft',st:'ok',dur:'20 m 21 s',att:1,art:5,agent:'general-purpose (phase4b)',exc:0,
+ desc:'Group phase4a output into canonical top-layer labels',
+ in:[['phase4b_output_r1.md.prompt.txt','14.9 KB']],out:[['phase4b_output_r1.md','4.4 KB']],
+ dec:[['canonical labels','applied']]},
+{id:'phase4_5',nm:'XF Audit',st:'ok',dur:'13 m 05 s',att:1,art:6,agent:'qa-xf-auditor',exc:0,
+ desc:'Audit the draft against the cross-functional pattern reservoir',
+ in:[['xf_audit.json.prompt.txt','245.3 KB'],['xf_feature_keyword_bag.json','7.2 KB']],
+ out:[['xf_audit.json','35.2 KB'],['xf_audit_summary.json','249 B'],['xf_audit_feedback.jsonl','182 B']],
+ dec:[['verdicts','APPLIED / ALREADY_COVERED / SKIPPED'],['reservoir','partitioned by keyword bag']]},
+{id:'phase5a',nm:'Review & Refactor',st:'bad',dur:'1 h 55 m',att:3,art:23,agent:'qa-reviewer + qa-refactor',exc:1,
+ desc:'Audit context artifacts, refactor draft, produce review notes — 3 rounds',
+ in:[['phase5a_review_output_r{1,2,3}.md.prompt.txt','15.4 KB each']],
+ out:[['phase5a_review_output_r1.md','2.9 KB'],['phase5a_review_output_r2.md','2.7 KB'],['phase5a_review_output_r3.md','2.7 KB'],
+      ['phase5a_review_output_r1.md.rejected-…','3.6 KB'],['phase5a_review_output_r2.md.rejected-…','2.3 KB'],['phase5a_review_output_r3.md.rejected-…','2.7 KB'],
+      ['context/duplicate_candidates_BCIN-8194_r1.md','DEDUPE'],['context/duplicate_candidates_BCIN-8194_r2.md','—'],['context/duplicate_candidates_BCIN-8194_r3.md','—'],
+      ['context/phase5a_round_feedback.md','—'],['halt_phase5a.md','764 B']],
+ dec:[['rounds','3 of 5 attempts consumed'],['rejected outputs','3 archived'],
+      ['duplicate gate','ran per round — r1/r2/r3 overlap sidecars'],['halt','1 · validation-failed'],
+      ['repeat failure','<span class="tag red">same acceptance-gate failure all 3 rounds</span>']]},
+{id:'phase5b',nm:'Checkpoint Refactor',st:'ok',dur:'8 m',att:1,art:9,agent:'qa-reviewer + qa-refactor',exc:0,
+ desc:'Evaluate shipment-readiness checkpoints, refactor draft',
+ in:[['phase5b_review_output_r1.md.prompt.txt','2.4 KB']],
+ out:[['phase5b_review_output_r1.md','2.8 KB'],['context/checkpoint_audit_BCIN-8194.md','—'],['context/checkpoint_delta_BCIN-8194.md','—']],
+ dec:[['checkpoints','evaluated'],['xf reconciliation','written']]},
+{id:'phase6',nm:'Quality Refactor',st:'bad',dur:'26 m',att:2,art:10,agent:'general-purpose (phase6)',exc:1,
+ desc:'Final layering, few-shot cleanup, promotion-readiness',
+ in:[['phase6_output_r1.md.prompt.txt','7.6 KB']],
+ out:[['phase6_output_r1.md','2.9 KB'],['phase6_output_r1.md.rejected-…','2.9 KB'],['halt_phase6.md','6.6 KB'],
+      ['context/quality_delta_BCIN-8194.md','—'],['context/gesture_lint_BCIN-8194.md','—'],['context/phase6_round_feedback.md','—']],
+ dec:[['rounds','2'],['halt','1 · e2e journey minimum'],['advisory','downgraded — run continued'],
+      ['journey types','2 of 3 covered, N/A justified']]},
+{id:'phase7',nm:'Finalization',st:'ok',dur:'17 m',att:1,art:12,agent:'qa-dep-classifier + qa-wiki-compiler',exc:0,
+ desc:'Promote best draft · dependency classify · capability-draft promote gate · notify',
+ in:[['objects_classifier_output.md.prompt.txt','2.2 KB']],
+ out:[['qa_plan_final.md','60.3 KB'],['qa_plan_final.xmind','19.5 KB'],['qa_plan_final.xmindmark','40.7 KB'],
+      ['objects_to_create.json','24.9 KB'],['qa_execution_contract.json','68.7 KB'],['finalization_record.json','251 B']],
+ dec:[['promoted','qa_plan_final.md'],['capability-draft gate','no pending drafts'],['feishu','sent'],['wiki injection','ran — 1 article']]},
+{id:'refine',nm:'Refine cycle',st:'warn',dur:'~26 m',att:1,art:6,agent:'qa-refine-diff + qa-spine-resolver',exc:1,
+ desc:'Diff hand-edited plan against new evidence, re-resolve spine, re-promote',
+ in:[['refine_dispositions.json.prompt.txt','783 B'],['refine_spine_resolution.json.prompt.txt','2.2 KB']],
+ out:[['qa_plan_final_pre-refine_….md','56.8 KB'],['refine_dispositions_pre-refine_….json','20.7 KB'],
+      ['refine_spine_resolution_pre-refine_….json','18.1 KB'],['refine_evidence_manifest.json','3.9 KB']],
+ dec:[['dispositions','add / merge-into / supersede / no-change'],['spine','re-resolved'],
+      ['wiki injection','<span class="tag red">never called — finding #3</span>'],
+      ['stage record','<span class="tag amber">none emitted — untraced</span>']]},
+];
+let phFilter='all';
+function renderL2(id){
+ document.getElementById('l2title').textContent=id;
+ const list=PHASES.filter(p=>phFilter==='all'||p.exc);
+ document.getElementById('phcount').textContent=`${list.length} of ${PHASES.length} stages`;
+ document.getElementById('phases').innerHTML=list.map((p,i)=>`
+  <div class="ph" id="ph-${p.id}">
+   <div class="ph-hd" onclick="togPhase('${p.id}')">
+    <span class="caret">▶</span>
+    <span class="nm"><span class="dot ${p.st}"></span>${p.id}</span>
+    <span class="desc">${p.nm} — ${p.desc}</span>
+    <span class="muted">${p.dur}</span>
+    <span class="num muted">${p.att||'—'}×</span>
+    <span class="num">${p.art||'<span class="fainter">0</span>'}</span>
+    <span class="fainter" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.agent}</span>
+    <span>${p.st==='bad'?'<span class="tag red">exception</span>':p.st==='warn'?'<span class="tag amber">attention</span>':p.st==='skip'?'<span class="tag">skipped</span>':'<span class="tag green">passed</span>'}</span>
+   </div>
+   <div class="ph-bd">
+    ${p.skip?`<div class="skipnote"><b style="color:var(--text)">Why skipped:</b> ${p.skip}</div>`:''}
+    ${(p.in||p.out)?`<div class="io">
+      <div><h4>Inputs</h4><ul class="flist">${(p.in||[]).map(f=>`<li><a onclick="event.stopPropagation();openArt('${f[0]}','${p.id}')">${f[0]}</a><span class="sz">${f[1]}</span></li>`).join('')||'<li class="fainter">—</li>'}</ul></div>
+      <div><h4>Outputs &amp; artifacts</h4><ul class="flist">${(p.out||[]).map(f=>`<li><a onclick="event.stopPropagation();openArt('${f[0]}','${p.id}')">${f[0]}</a><span class="sz">${f[1]}</span></li>`).join('')||'<li class="fainter">—</li>'}</ul></div>
+    </div>`:''}
+    <div class="dec"><h4>Decisions &amp; outcomes</h4><dl>${p.dec.map(d=>`<dt>${d[0]}</dt><dd>${d[1]}</dd>`).join('')}</dl></div>
+   </div>
+  </div>`).join('');
+}
+function togPhase(id){document.getElementById('ph-'+id).classList.toggle('open')}
+function toggleAll(){const any=document.querySelector('.ph:not(.open)');document.querySelectorAll('.ph').forEach(e=>e.classList.toggle('open',!!any))}
+function setPhaseFilter(b,f){document.querySelectorAll('#L2 .filters .chip').forEach(c=>c.setAttribute('aria-pressed','false'));
+ b.setAttribute('aria-pressed','true');phFilter=f;renderL2(document.getElementById('l2title').textContent)}
+
+/* ─── L3 · inline artifact viewer ─────────────────────── */
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const ART={
+ 'SPINE':{path:'coverage_spine.json',meta:'19,051 B · 2026-07-25T09:24Z',sha:'sha256 3c9f…a12b',agent:'qa-spine-resolver',
+  prov:[['phase','phase2_5'],['prompt','coverage_spine.json.prompt.txt · 12,313 B'],['manifest','.orch-phase2_5-spine-BCIN-8194-manifest.json'],
+        ['attempt','1 of 1'],['rewrites','3 · .bak-11dim → .bak-pre-evidencefix → .bak-pre-normalize'],['verdict','<span class="tag green">post-validation passed</span>']],
+  body:`<span class="k2">"feature_key"</span>: <span class="s">"BCIN-8194"</span>,
+<span class="k2">"feature_type"</span>: <span class="s">"parity-port"</span>,
+<span class="k2">"legacy_reference"</span>: <span class="s">"MicroStrategy Web History List subscription"</span>,
+<span class="k2">"source"</span>: <span class="s">"parity-map"</span>,  <span class="k2">"tier"</span>: <span class="s">"T0"</span>,  <span class="k2">"decided"</span>: <span class="n">true</span>,
+<span class="k2">"type_unconfirmed"</span>: <span class="n">false</span>,
+<span class="k2">"dimensions"</span>: [
+  { <span class="k2">"id"</span>: <span class="s">"email-notification-toggle-state"</span>,   <span class="k2">"values"</span>: [<span class="s">"enabled"</span>, <span class="s">"disabled"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"subscribe-to-email-privilege"</span>,     <span class="k2">"values"</span>: [<span class="s">"granted"</span>, <span class="s">"not-granted"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"snapshot-type-display-label"</span>,      <span class="k2">"values"</span>: [<span class="s">"Snapshot"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"subscription-creation-mode"</span>,       <span class="k2">"values"</span>: [<span class="s">"create"</span>, <span class="s">"edit"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"subscription-content-type"</span>,        <span class="k2">"values"</span>: [<span class="s">"Dashboard"</span>, <span class="s">"Report"</span>, <span class="s">"Document"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"android-server-version-gate"</span>,      <span class="k2">"values"</span>: [<span class="s">"&gt;=26.08"</span>, <span class="s">"&lt;26.08"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"android-email-privilege"</span>,          <span class="k2">"values"</span>: [<span class="s">"granted"</span>, <span class="s">"not-granted"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"android-subscription-list-label"</span>,  <span class="k2">"values"</span>: [<span class="s">"Snapshot"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"ios-subscription-feature"</span>,         <span class="k2">"values"</span>: [<span class="s">"toggle-present"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"delivery-type-change-in-edit"</span>,     <span class="k2">"values"</span>: [<span class="s">"email-to-snapshot"</span>, <span class="s">"snapshot-to-email"</span>, <span class="s">"locked"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"history-list-platform-support"</span>,    <span class="k2">"values"</span>: [<span class="s">"Library"</span>, <span class="s">"Workstation"</span>] },
+  { <span class="k2">"id"</span>: <span class="s">"subscribe-history-list-privilege"</span>, <span class="k2">"values"</span>: [<span class="s">"granted"</span>, <span class="s">"not-granted"</span>] }
+],
+<span class="c">// + interactions, platform_matrix, taxonomy_dispositions, source_accounting</span>`},
+ 'SEL':{path:'context/sibling_plans_BCIN-8194/_fetch.json',meta:'schema v2 · 2026-07-24T09:07:57Z',sha:'profile fc251814…',agent:'sibling-ranker-v1',
+  prov:[['phase','sibling fetch (within phase1→2_5 boundary)'],['ranker','sibling-ranker-v1'],['config hash','bf983246950ee50d…'],
+        ['index page','4895441192'],['generation','e9690108-ca88-496a-946f-cd3846ef9bd5'],['outcome','<span class="tag green">used</span>'],['degraded','false']],
+  body:`<span class="k2">"outcome"</span>: <span class="s">"used"</span>,  <span class="k2">"degraded"</span>: <span class="n">false</span>,  <span class="k2">"ranker_version"</span>: <span class="s">"sibling-ranker-v1"</span>,
+<span class="k2">"index_page_id"</span>: <span class="s">"4895441192"</span>,
+<span class="k2">"count"</span>: <span class="n">164</span>,   <span class="c">// considered</span>
+<span class="k2">"usable_artifact_count"</span>: <span class="n">5</span>,
+
+<span class="h">selected (5)</span>
+  <span class="n">5158043649</span>  F43008: Ability to have option to disable exports formats at Dashboard level
+  <span class="n">5087821826</span>  F43862: User-defined delimiter for Dashboards exports and subscriptions in Library
+  <span class="n">4902813697</span>  F43011: Allow users to add their own filters on-the-fly in iOS and Android Library
+  <span class="n">4952817676</span>  F38737: Predictable PDF exports of dashboards by removing the default margin
+  <span class="n">5083892170</span>  F42331: Allow users send content execution to background via snapshot in Library
+
+<span class="h">rejected (159)</span>  <span class="c">— full list with per-candidate scores in the file</span>
+<span class="h">failures (0)</span>
+
+<span class="c">// This is the detail the Excel never showed: 164 candidates were ranked</span>
+<span class="c">// deterministically and 159 discarded. None of that survived into artifact_map.xlsx.</span>`},
+ 'DEDUPE':{path:'context/duplicate_candidates_BCIN-8194_r1.md',meta:'round 1 of 3 · phase5a',sha:'—',agent:'duplicate gate (deterministic)',
+  prov:[['phase','phase5a · round 1'],['mechanism','scenarioOps/duplicateGate.mjs'],
+        ['written by','promptDrafting/phaseAgentBuilders.mjs:50'],
+        ['NOT phase4c','<span class="tag amber">different mechanism — qa-compress never ran</span>'],
+        ['threshold','token-overlap ≥ 0.60'],['rounds','r1 · r2 · r3']],
+  body:`<span class="c">- overlap sidecar consumed by the phase5a re-spawn prompt</span>
+
+- <span class="s">"An iOS user without the email privilege saves the subscription with email
+  notification disabled even when the toggle appears on"</span>
+  ~ <span class="s">"Cancelling an edit as a privilege-restricted user leaves the saved
+  email-notification value unchanged"</span>   <span class="h">(overlap 0.61)</span>
+
+- <span class="s">"Snapshot persists as an Email delivery carrying the library-snapshot
+  discriminator and notification-suppression flag"</span>
+  ~ <span class="s">"[AC5] A user without the Subscribe to email privilege sees Snapshot
+  without the Email option or the notification toggle"</span>   <span class="h">(overlap 0.62)</span>
+
+- <span class="s">"The Snapshot type and Email Notification labels are localized in the
+  active interface language"</span>
+  ~ <span class="s">"The snapshot type selector and Email Notification toggle are reachable
+  by keyboard and screen reader"</span>   <span class="h">(overlap 0.62)</span>`}
+};
+const DEFAULT_ART={path:'',meta:'',sha:'',agent:'—',prov:[['note','Mockup — only three artifacts carry real bodies here. In the built dashboard every file in the phase ledger renders inline.']],
+  body:'<span class="c">Artifact body renders here — markdown, JSON, JSONL and plain text all render\ninline with no directory lookup.\n\nThe three wired examples in this mockup are:\n  · coverage_spine.json          (phase2_5)\n  · sibling_plans/_fetch.json    (sibling fetch)\n  · duplicate_candidates_r1.md   (phase5a dedupe)</span>'};
+function openArt(name,phase){
+ const a=ART[name]||{...DEFAULT_ART,path:name};
+ document.getElementById('l3title').textContent=(a.path||name).split('/').pop();
+ document.getElementById('l3sub').textContent=`${phase} · artifact`;
+ document.getElementById('vpath').textContent=a.path||name;
+ document.getElementById('vmeta').textContent=a.meta||'';
+ document.getElementById('vsha').textContent=a.sha||'';
+ document.getElementById('vbody').innerHTML=a.body;
+ document.getElementById('vagent').textContent=a.agent;
+ document.getElementById('vprov').innerHTML=a.prov.map(p=>`<dt>${p[0]}</dt><dd>${p[1]}</dd>`).join('');
+ document.getElementById('vanchor').textContent=`artifact · ${a.path||name} · run 20260724T084616Z-bd9fc994`;
+ const r=document.getElementById('vrounds');
+ r.innerHTML=name==='DEDUPE'
+  ?['r1','r2','r3'].map((x,i)=>`<button class="chip" aria-pressed="${i===0}">${x}</button>`).join('')
+  :name==='SPINE'?['current','bak-pre-normalize','bak-pre-evidencefix','bak-11dim'].map((x,i)=>`<button class="chip" aria-pressed="${i===0}">${x}</button>`).join(''):'';
+ go('L3',a.path||name);
+}
+
+/* ─── nav ─────────────────────────────────────────────── */
+let path=[{lvl:'L0',label:'All features'}];
+function go(t,label){
+ const idx={L0:0,L1:1,L2:2,L3:3}[t];
+ path=path.slice(0,idx);
+ const L={L0:'All features',L1:label||'BCIN-8194',L2:label||'20260724T084616Z-bd9fc994',L3:label||'artifact'};
+ path.push({lvl:t,label:L[t]});
+ ['L0','L1','L2','L3'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==t));
+ if(t==='L1')renderL1(label||'BCIN-8194');
+ if(t==='L2')renderL2(label||'20260724T084616Z-bd9fc994');
+ renderCrumbs();window.scrollTo({top:0,behavior:'instant'});
+}
+function renderCrumbs(){
+ const N={L0:'L0 · FEATURES',L1:'L1 · TIMELINE',L2:'L2 · RUN',L3:'L3 · ARTIFACT'};
+ document.getElementById('crumbs').innerHTML=`<span class="lvl">${N[path[path.length-1].lvl]}</span>`+
+  path.map((p,i)=>i===path.length-1?`<span class="here">${p.label}</span>`
+   :`<button onclick="go('${p.lvl}','${p.label.replace(/'/g,"\\'")}')">${p.label}</button><span class="sep">›</span>`).join('');
+}
+function tog(b){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true')}
+function openSheet(){document.getElementById('veil').setAttribute('open','')}
+function closeSheet(){document.getElementById('veil').removeAttribute('open')}
+document.getElementById('veil').addEventListener('click',e=>{if(e.target.id==='veil')closeSheet()});
+renderL0();renderCrumbs();
+</script>
+</body>
+</html>
