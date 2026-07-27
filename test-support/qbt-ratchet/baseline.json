@@ -78,7 +78,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "lines": 3744
+      "lines": 2900
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",

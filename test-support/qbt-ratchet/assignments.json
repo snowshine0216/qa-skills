@@ -8,6 +8,7 @@
     "slice-6",
     "slice-7",
     "slice-8",
+    "relocated",
     "deferred"
   ],
   "assignments": {
@@ -26,7 +27,7 @@
     "skills/qa-browser-test/scripts/lib/environment/envParserCli.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/auditReportBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs": "deferred",
-    "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs": "slice-8",
+    "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs": "deferred",

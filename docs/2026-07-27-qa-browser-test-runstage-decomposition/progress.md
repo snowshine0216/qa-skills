@@ -286,6 +286,37 @@ baseline drop, and never an in-flight split of the function to satisfy the
 birth rule — is the correct and only sanctioned mechanism for carrying its
 violation forward. Do not re-litigate this in a later slice.
 
+### Standing rule: relocation-born oversized-module entries are sanctioned additions
+
+The plan's constraint set is internally inconsistent at one specific point:
+it demands byte-identical movement (a function cannot be split to shrink
+it), new modules that are never oversized, and a baseline that never grows.
+All three cannot hold whenever a single relocated function is, on its own,
+already larger than the 200-line module cap — the module built to house it
+is born oversized, with no prior baseline entry to rename from (unlike the
+function-level violation, which does have a prior entry to rename, per the
+Slice 1 rule above).
+
+The repository owner ruled: a **relocation-born module entry** — a new
+`oversizedModules` entry for a module that is oversized *solely* because a
+byte-identically relocated function exceeds the 200-line limit on its own —
+is a **sanctioned addition** to the baseline, categorically distinct from
+absorbing a genuine regression. It is not the same operation as raising an
+existing entry's `lines` (that remains the contested, one-off edit ruled on
+separately in D2 — this rule does not reopen or extend that ruling). Each
+relocation-born addition must be recorded here, at its slice, naming the
+source function and its line count, so the addition stays auditable rather
+than silent.
+
+**Instances:**
+- **Slice 2:** `object-provisioning/objectCreationStage.mjs`, 371 lines,
+  born oversized by `runObjectCreation` (268 AST lines) relocated from
+  `runStage.mjs`.
+- **Slice 7 (Task 12), expected:** `runExecution` is 565 AST lines on its
+  own — already larger than the 200-line module cap before any surrounding
+  code joins it. Whatever module houses it will be the next instance of
+  this rule; expect it, do not re-litigate it when it lands.
+
 ## Slice 2 — extract the object-creation stage
 
 Pure structural movement: `runObjectCreation` and its three private helpers
@@ -300,9 +331,11 @@ a new `unit-commit/findingsSummary.mjs` instead, beside the existing
 ### An eighth symbol: `spawnSignal`
 
 `runObjectCreation` throws `spawnSignal(...)` three times. `spawnSignal` is
-a small, unexported, module-private helper in `runStage.mjs`, used at 8
-other call sites that stay behind — so it could not simply move with
-`runObjectCreation`, and could not be imported back either:
+a small, unexported, module-private helper in `runStage.mjs`. Re-verified by
+grep against the pre-move file: 13 total matches (1 definition + 12 real
+throw sites). 3 throw sites are inside `runObjectCreation` and left with it;
+the other **9** stay behind in `runStage.mjs` — so it could not simply move
+with `runObjectCreation`, and could not be imported back either:
 `runStage.mjs` is the QBT ratchet's sole registered entrypoint
 (`test-support/qpo-ratchet/scopes.mjs` `QBT_SCOPE`), so a domain module
 importing `spawnSignal` back from it would be simultaneously a new
@@ -327,6 +360,23 @@ that direction unavailable rather than merely unused. Both instances
 should be revisited together, not separately, once Slice 8 closes
 `runStage.mjs`'s own violations. Not acted on in this slice.
 
+**Second note for the same sweep — pre-existing duplication of this exact
+helper.** `pipeline/spawnSignal.mjs` is a genuinely new, shared home, but it
+is not the *only* copy of this helper in the tree: `pipeline/v3ApprovalStage.mjs:15`,
+`pipeline/progressPlanningStage.mjs:51`, `pipeline/progressApprovalStage.mjs:134`,
+and `review/shardedReviewStage.mjs:76` each already carry their own private,
+unexported local definition of `spawnSignal` — duplication, not a shared
+import, was the codebase's ambient pattern for this helper before this
+slice touched anything. That is **4** pre-existing duplicates, not 3 (an
+earlier draft of this note undercounted by missing
+`review/shardedReviewStage.mjs`) — **5** definitions of the same helper
+exist in the tree in total, counting the new shared one. None of the four
+were touched by this slice; each is a candidate to be repointed at
+`pipeline/spawnSignal.mjs` in the same post-Slice-8 sweep that resolves the
+domain-to-`pipeline/` import-direction question above, since fixing the
+import direction is a prerequisite for collapsing the duplicates. Not acted
+on in this slice.
+
 ### `runStage.mjs` line count
 
 | | lines | oversized fns |
@@ -338,14 +388,19 @@ should be revisited together, not separately, once Slice 8 closes
 
 | module | lines | oversized fns |
 |---|---|---|
-| `object-provisioning/objectCreationStage.mjs` | 371 | `runObjectCreation=268` (expected — baseline rename, assigned `slice-8`) |
+| `object-provisioning/objectCreationStage.mjs` | 371 | `runObjectCreation=268` (relocation-born, see standing rule above; assigned batch `relocated`) |
 | `unit-commit/findingsSummary.mjs` | 89 | none |
 | `pipeline/spawnSignal.mjs` | 13 | none |
 
-`objectCreationStage.mjs` is over the 200-line module cap — expected and
-pre-authorized by the brief ("`runObjectCreation` itself stays over 200 in
-its own file until Slice 8 work reduces it"). Not split further; no third
-module invented.
+`objectCreationStage.mjs` is over the 200-line module cap — a
+relocation-born entry per the standing rule recorded at the end of Slice 1
+above, not the brief's original ("`runObjectCreation` itself stays over 200
+in its own file until Slice 8 work reduces it") — the repository owner
+ruled that claim false: nothing in Slices 3-8 touches `runObjectCreation`,
+so parking its violation under `slice-8` would leave it there forever and
+the project's terminal gate (`ratchet:qbt:close slice-8`) could never pass.
+See "Post-review corrections" below for the reassignment this produced.
+Not split further; no third module invented.
 
 ### Baseline/assignments edits
 
@@ -355,13 +410,14 @@ module invented.
   `.../object-provisioning/objectCreationStage.mjs`, `lines: 268`
   unchanged (sanctioned rename, per the Slice 1 standing rule).
 - Also added a brand-new `oversizedModules` entry —
-  `object-provisioning/objectCreationStage.mjs`, `lines: 371` — since the
-  whole-file violation for a freshly created module has no prior baseline
-  entry to rename from (unlike the function-level one).
-- `test-support/qbt-ratchet/assignments.json`: added
-  `object-provisioning/objectCreationStage.mjs: "slice-8"` — it is
-  `runStage.mjs` code merely relocated, and Slice 8 is where the
-  entrypoint's own violations are meant to close, per the brief.
+  `object-provisioning/objectCreationStage.mjs`, `lines: 371` — a
+  relocation-born addition per the standing rule recorded at the end of
+  Slice 1 above (the whole-file violation for a freshly created module has
+  no prior baseline entry to rename from, unlike the function-level one).
+- `test-support/qbt-ratchet/assignments.json`: originally added
+  `object-provisioning/objectCreationStage.mjs: "slice-8"` on the (false)
+  premise that Slice 8 work would reduce it. **Corrected in post-review —
+  see below**: reassigned to a new `relocated` batch instead.
 - `findingsSummary.mjs` and `spawnSignal.mjs` needed no baseline or
   assignments edits — both are fully compliant (no oversized module, no
   oversized function).
@@ -375,6 +431,62 @@ same commit, import-line only, no assertion or fixture touched:
 `runStageProfilesSnapshot.test.mjs`, `runStageObjectCreationManifest.test.mjs`.
 A repo-wide grep confirmed no other file imports any of the eight moved
 symbols from `runStage.mjs`.
+
+### Post-review corrections (baseline/assignments/documentation only — no code moved)
+
+The repository owner reviewed Slice 2 and ruled on three matters, none of
+which touch executable code:
+
+1. **New `relocated` batch; `slice-8` means `runStage.mjs` alone.**
+   `npm run ratchet:qbt:close slice-8` failed against `objectCreationStage.mjs`
+   (371 lines) and `runObjectCreation` (268) — proof the brief's "stays over
+   200 until Slice 8 work reduces it" claim was false, since nothing in
+   Slices 3-8 touches `runObjectCreation`. Added `"relocated"` to
+   `assignments.json`'s `batches` array and reassigned
+   `skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs`
+   from `slice-8` to `relocated` (assignments are path-keyed, so this one
+   change moves both the module- and function-level violations for that
+   path together). `deferred` was deliberately not used instead: the plan
+   defines `deferred` as the 45 pre-existing oversized modules this project
+   never touches, and putting relocated code there would blur the record
+   for whoever eventually picks those up. `runStage.mjs` itself stays in
+   `slice-8`, so the terminal gate now measures only what it should — the
+   entrypoint's own remaining violations — and can eventually pass.
+2. **`runStage.mjs`'s baseline `lines` was still `3744`, four slices' worth
+   of shrinkage behind the actual file.** `pruneBaseline` never lowers a
+   still-present entry — it only removes entries that dropped out of
+   violation entirely — so the 844 lines of headroom this project has
+   already earned back sat unprotected: a regression could regrow
+   `runStage.mjs` by up to 844 lines before the ratchet would notice.
+   Measured the actual current count directly (`wc -l` and the ratchet's
+   own `countModuleLines`, cross-checked, both `2900`) rather than trusting
+   the `2900` already recorded in this doc's own line-count table above,
+   and lowered `baseline.json`'s `runStage.mjs` `oversizedModules` entry
+   from `3744` to `2900`. This is a hand-edit in the opposite direction
+   from D2's contested one — it tightens the gate, never loosens it.
+   **Standing practice for every remaining slice close**: after each
+   slice's `runStage.mjs` line-count drop is confirmed, lower its baseline
+   `lines` to the file's freshly measured actual count in the same commit,
+   so each slice's shrink becomes a ratchet-protected floor instead of
+   slack the next regression could spend.
+3. **The plan document (`docs/superpowers/plans/2026-07-27-runstage-decomposition.md`)
+   was stale at Task 13**, which still instructed Slice 8 to move
+   `spawnSignal` out of `runStage.mjs` — it no longer lives there as of
+   this slice (see "An eighth symbol" above). The repository owner is
+   correcting the plan document directly; this is a record-only note, not
+   an instruction to edit that file from here.
+4. **No D3 discovered-defect entry for the 8 pre-Slice-1 dead imports**
+   (`basename`, `beginStage`, `defaultRun`, `defaultTask`, `finishStage`,
+   `isDebugMode`, `objectContainerDir`, `updateStageStatus` — see Slice 1's
+   fix-report addendum above). A reviewer suggested one, but they are
+   already being resolved independently and externally: **PR #433**,
+   "refactor(qa-browser-test): drop 8 dead imports from runStage.mjs" (open,
+   5 additions / 6 deletions, touching only `runStage.mjs`), fixes exactly
+   these on a separate branch off `main`. Whichever of that PR and this
+   decomposition project lands second will meet a small, expected merge
+   conflict confined to `runStage.mjs`'s import block — both branches edit
+   the same handful of lines for the same reason. Not a defect to record
+   here; a known, low-risk merge-order fact.
 
 ### Verification
 
