@@ -82,4 +82,24 @@ describe('assembleRefinedPlan', () => {
     expect(result.auditSidecar.removed).toEqual([])
     expect(result.dispositionsPath).toBe(dispositionsPath)
   })
+
+  it('rejects assembled output that duplicates a top-level section before preservation gates', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-lint-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [{ scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' }],
+    }, null, 2))
+    const duplicateBaseline = [
+      '- Core Functional Flows',
+      '    - Delivery',
+      '        * <P1> Existing scenario A',
+      '            - Verify delivery',
+      '- Core Functional Flows',
+    ].join('\n')
+
+    await expect(assembleRefinedPlan({
+      featureId: FEATURE_ID, runDir, finalPath: join(runDir, 'qa_plan_final.md'),
+      baseline: duplicateBaseline, decisionContext: DECISION_CONTEXT,
+    })).rejects.toThrow(/REFINE_VALIDATION_FAILED: Duplicate top-level section/)
+  })
 })

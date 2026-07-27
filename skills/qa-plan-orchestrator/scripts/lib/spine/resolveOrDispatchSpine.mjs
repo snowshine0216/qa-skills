@@ -19,7 +19,7 @@ import { runSingleAgent } from '../spawnAgents.mjs'
  * attempt is available); 'fail' throws before any dispatch, preserving the
  * existing spine untouched.
  */
-export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, env }) {
+export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, env, siblingFeedbackRedispatch = false }) {
   let spine = await loadExistingSpineOrThrow(spinePath, featureId)
   if (!spine) {
     const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
@@ -34,7 +34,7 @@ export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, dec
     // evidence was requested" — the only signal this integration treats as an
     // explicit evidence-refresh request is FQPO_FORCE_SIBLING_FETCH (spec §8).
     spine = await resolveSiblingSpine({
-      featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env,
+      featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env, siblingFeedbackRedispatch,
     })
   }
   return spine

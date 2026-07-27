@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { emitObjectsManifest } from '../lib/objectsManifestEmitter.mjs'
 import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
@@ -81,14 +81,34 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
 
-    const manifestPath = join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json')
+    const manifestPath = join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json')
     expect(existsSync(manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
-    expect(manifest.requests[0].openclaw.args.output_file).toMatch(/objects_classifier_output\.md$/)
-    expect(manifest.requests[0].openclaw.args.task).toMatch(/objects_to_create\.json/)
-    // objects_to_create.json itself is written by the dispatched agent, not yet.
+    expect(manifest.requests[0].openclaw.args.output_file).toMatch(/\.staging\/objects-to-create\/classifier-output\.json$/)
+    expect(manifest.requests[0].openclaw.args.task).toMatch(/\.staging\/objects-to-create\/classifier-output\.json/)
+    // The dispatched agent writes staging only; the emitter promotes it on resume.
     expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('promotes staged-only classifier output into the root manifest and emitter response log on resume', async () => {
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    const stagedPath = join(tmp, '.staging', 'objects-to-create', 'classifier-output.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    mkdirSync(join(tmp, '.staging', 'objects-to-create'), { recursive: true })
+    writeFileSync(stagedPath, JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [{ name: 'RPT_X', kind: 'strategy_object', created: false }],
+    }))
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
+
+    expect(result).toEqual({ written: true })
+    expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
+    expect(readFileSync(join(tmp, 'objects_classifier_output.md'), 'utf8')).toContain('RPT_X')
+    expect(existsSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
   })
 
   it('is idempotent on resume — returns written:true and dispatches nothing when objects_to_create.json already exists', async () => {
@@ -126,7 +146,7 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
 
-    const manifestPath = join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json')
+    const manifestPath = join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json')
     expect(existsSync(manifestPath)).toBe(true)
     expect(JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.agentName).toBe('qa-dep-classifier')
     // The stale manifest is cleared before dispatch — the agent (not this call) produces
@@ -147,7 +167,7 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
 
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
     expect(result.written).toBe(true)
-    expect(existsSync(join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
+    expect(existsSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
   })
 
   it('persists the deliverable from agent text output under a non-orchestrator bridge', async () => {
@@ -167,6 +187,22 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     expect(result.written).toBe(true)
     expect(existsSync(outputPath)).toBe(true)
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
+  })
+
+  it('rejects an invalid inline JSON object instead of atomically promoting it to the root manifest', async () => {
+    const bridgePath = join(tmp, 'invalid-classifier.sh')
+    writeFileSync(bridgePath, '#!/bin/sh\nprintf \'{"unexpected":true}\'\n')
+    chmodSync(bridgePath, 0o755)
+    process.env.SPAWN_BRIDGE = bridgePath
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
+
+    expect(result.written).toBe(false)
+    expect(result.reason).toMatch(/valid objects manifest/i)
+    expect(existsSync(outputPath)).toBe(false)
   })
 })
 
@@ -285,6 +321,23 @@ describe('buildDepClassifierPrompt — typed kinds, physical_base, and knowledge
   it('omits the knowledge line when no context path is given', () => {
     expect(buildDepClassifierPrompt(promptArgs)).not.toMatch(/strategy-knowledge context/i)
   })
+
+  it('keeps the prompt and both role docs on the staged-only classifier handoff', () => {
+    const stagedPath = '/run/.staging/objects-to-create/classifier-output.json'
+    const prompt = buildDepClassifierPrompt({ ...promptArgs, outputPath: stagedPath })
+    const repoRoot = resolve(import.meta.dirname, '../../../..')
+    const roleDocs = [
+      readFileSync(join(repoRoot, '.claude', 'agents', 'qa-dep-classifier.agent.md'), 'utf8'),
+      readFileSync(join(repoRoot, '.github', 'agents', 'qa-dep-classifier.agent.md'), 'utf8'),
+    ]
+
+    expect(prompt).toContain(stagedPath)
+    expect(prompt).not.toContain('/p/objects_to_create.json')
+    for (const roleDoc of roleDocs) {
+      expect(roleDoc).toContain('<runDir>/.staging/objects-to-create/classifier-output.json')
+      expect(roleDoc).toMatch(/emitter[\s\S]*atomically[\s\S]*run-root[\s\S]*objects_to_create\.json/i)
+    }
+  })
 })
 
 describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context (Task 5)', () => {
@@ -305,7 +358,7 @@ describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context
 
     await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
-    const manifest = JSON.parse(readFileSync(join(tmp, '.orch-phase7-qa-dep-classifier-manifest.json'), 'utf8'))
+    const manifest = JSON.parse(readFileSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'), 'utf8'))
     expect(manifest.requests[0].openclaw.args.task).toContain('wiki_knowledge_X-1.md')
   })
 })

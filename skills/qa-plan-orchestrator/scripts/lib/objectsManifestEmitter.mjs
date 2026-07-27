@@ -1,13 +1,15 @@
 import { execSync } from 'node:child_process'
-import { readFile, writeFile, unlink } from 'node:fs/promises'
+import { readFile, unlink } from 'node:fs/promises'
 import { existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { OrchestratorSpawnSignal, runSingleAgent } from './spawnAgents.mjs'
+import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
 import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
 import { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
+import { normalizeManifestFile, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
 export { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
 
 // Cap on reuse candidates fed to the classifier — bounds the seed block / prompt size.
@@ -64,30 +66,11 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, cla
 // class of problem (I/O error, programming bug) and must not vanish without a trace:
 // they are logged via console.warn and remain non-fatal (the classifier's own
 // deliverable already landed; only this best-effort normalization step failed).
-async function normalizeManifestFile(outputPath) {
-  let raw
-  try {
-    raw = await readFile(outputPath, 'utf8')
-  } catch (err) {
-    console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to read ${outputPath}: ${err.message}`)
-    return
-  }
-
-  let manifest
-  try {
-    manifest = JSON.parse(raw)
-  } catch {
-    return /* not JSON — downstream validators own that failure */
-  }
-
-  try {
-    const normalized = normalizeObjectsManifest(manifest)
-    if (normalized !== manifest) {
-      await writeFile(outputPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
-    }
-  } catch (err) {
-    console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to normalize/write ${outputPath}: ${err.message}`)
-  }
+function validateClassifierManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object'
+    || !Array.isArray(manifest.standalone_files)
+    || !Array.isArray(manifest.strategy_objects)) return null
+  return normalizeObjectsManifest(manifest)
 }
 
 // Resolve the env-id whose inventory Phase 7 searches. An explicit QA_ENV_ID wins; otherwise the
@@ -148,6 +131,10 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
     await unlink(outputPath)
   }
 
+  const runDir = dirname(outputPath)
+  const stagedPath = join(runDir, '.staging', 'objects-to-create', 'classifier-output.json')
+  if (existsSync(stagedPath) && isManifestStale(stagedPath, planPath)) await unlink(stagedPath)
+
   // Pass the plan text so the inventory search can rank reuse candidates by the declared fixtures.
   const planText = existsSync(planPath) ? await readFile(planPath, 'utf8') : ''
   const inventoryMatches = await resolveInventoryMatches({ featureId, planText })
@@ -155,35 +142,26 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   // time when present; its absence is non-fatal (and the prompt says so).
   const wikiKnowledgePath = join(dirname(outputPath), 'context', `wiki_knowledge_${featureId}.md`)
   const knowledgeContextPath = existsSync(wikiKnowledgePath) ? wikiKnowledgePath : null
-  const prompt = buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches, knowledgeContextPath })
-  const responseLog = join(dirname(outputPath), 'objects_classifier_output.md')
+  const prompt = buildDepClassifierPrompt({ planPath, outputPath: stagedPath, featureId, inventoryMatches, knowledgeContextPath })
+  const responseLog = join(runDir, 'objects_classifier_output.md')
 
   // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal on the first pass
   // (writing a manifest the outer loop dispatches) and returns a completed result on the
   // resume pass. Under other bridges it runs the agent inline and returns its text output.
-  const result = await runSingleAgent('qa-dep-classifier', prompt, responseLog, {
+  const result = await runSingleAgent('qa-dep-classifier', prompt, stagedPath, {
     agentName: 'qa-dep-classifier',
     phaseId: 'phase7',
   })
 
-  // Orchestrator resume path: the dispatched agent wrote objects_to_create.json directly.
-  if (existsSync(outputPath)) return { written: true }
+  const promoted = await promoteStagedClassifierOutput({ stagedPath, outputPath, responseLog })
+  if (promoted.written) return promoted
 
   // Non-orchestrator inline path: the bridge returns the JSON as text — persist it.
-  const json = extractJsonObject(typeof result?.output === 'string' ? result.output : '')
-  if (json) {
-    await writeFile(outputPath, `${JSON.stringify(json, null, 2)}\n`, 'utf8')
+  const manifest = parseInlineClassifierManifest(typeof result?.output === 'string' ? result.output : '')
+  if (manifest) {
+    await writeJsonAtomic(outputPath, manifest)
+    await writeFileAtomic(responseLog, result.output)
     return { written: true }
   }
-  return { written: false, error: 'qa-dep-classifier produced no objects_to_create.json' }
-}
-
-function extractJsonObject(text) {
-  if (!text) return null
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
-  const candidate = fenced ? fenced[1] : text
-  const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
-  if (start === -1 || end === -1 || end <= start) return null
-  try { return JSON.parse(candidate.slice(start, end + 1)) } catch { return null }
+  return { written: false, error: promoted.error ?? 'qa-dep-classifier produced no valid staging output' }
 }

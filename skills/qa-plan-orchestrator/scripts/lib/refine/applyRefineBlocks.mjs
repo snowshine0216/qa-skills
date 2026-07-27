@@ -12,7 +12,8 @@
 // scenarioBlockBounds, findScenarioBlock, removeScenarioBlock, computeBaseIndent were
 // MOVED (pure move, no behaviour change) to ../scenarioOps/scenarioBlockEngine.mjs,
 // shared with phase 4c's applyCompressGroups.
-import { BULLET_RE, scenarioBlockBounds, removeScenarioBlock, computeBaseIndent } from '../scenarioOps/scenarioBlockEngine.mjs'
+import { removeScenarioBlock, computeBaseIndent } from '../scenarioOps/scenarioBlockEngine.mjs'
+import { parseSectionTree, locateSection, detectMarkerByDepth } from '../scenarioOps/sectionLocator.mjs'
 
 function indentStr(n) {
   return ' '.repeat(n)
@@ -25,47 +26,48 @@ function indentStr(n) {
 // 5.4b) whenever the caller (the qa-refine-diff agent) supplies a leading-tag title — this
 // module never synthesizes or repositions the tag itself. isScenarioLine/stripPriorityTag
 // being position-agnostic is what lets a later disposition find the block this renders.
-function buildScenarioLines(d, baseIndent) {
-  const scenIndent = indentStr(baseIndent + 8)
-  const stepIndent = indentStr(baseIndent + 12)
+function buildScenarioLines(d, childIndent, childMarker) {
+  const scenIndent = indentStr(childIndent)
+  const stepIndent = indentStr(childIndent + 4)
+  const expectedIndent = indentStr(childIndent + 8)
   const matrixLine = Array.isArray(d.new_matrix) && d.new_matrix.length
     ? [`${stepIndent}- Applies to: ${d.new_matrix.join('; ')}`]
     : []
-  return [`${scenIndent}- ${d.scenario_title}`, ...matrixLine]
+  const steps = (d.steps || []).flatMap(({ action, expected }) => [
+    `${stepIndent}- ${action}`,
+    `${expectedIndent}- ${expected}`,
+  ])
+  return [`${scenIndent}${childMarker} ${d.scenario_title}`, ...steps, ...matrixLine]
 }
 
 // Pure: renders one `add` disposition as a brand-new category/subcategory/scenario/
 // Applies-to block, relative to `baseIndent` (item 1). Falls back to a synthetic
 // category when the disposition carries none — the qa-refine-diff schema mandates
 // category/subcategory today (item 5), but this stays defensive for older callers.
-function buildAddBlock(d, baseIndent) {
-  const category = d.category || 'Refine Additions'
-  const subcategory = d.subcategory || category
-  return [`${indentStr(baseIndent)}- ${category}`, `${indentStr(baseIndent + 4)}- ${subcategory}`, ...buildScenarioLines(d, baseIndent)]
+function markerAt(markers, indent) {
+  return markers[indent / 4] || '-'
 }
 
-// Pure (item 5 / reviewer Minor 1): the insertion point (line index) just past the last
-// line of an existing category+subcategory section, or null when no baseline section
-// matches both names exactly. Reusing an existing section avoids appending a duplicate
-// header every time an `add` targets a category/subcategory that already exists.
-function findSectionInsertionPoint(lines, category, subcategory, baseIndent) {
-  const catIndent = baseIndent
-  const subIndent = baseIndent + 4
-  let inCategory = false
-  for (let i = 0; i < lines.length; i += 1) {
-    const m = lines[i].match(BULLET_RE)
-    if (!m) continue
-    const indent = m[1].length
-    const text = lines[i].slice(m[0].length).trim()
-    if (indent === catIndent) {
-      inCategory = text === category
-      continue
-    }
-    if (indent === subIndent && inCategory && text === subcategory) {
-      return scenarioBlockBounds(lines, i).end
-    }
-  }
-  return null
+function buildAddBlock(d, baseIndent, markers) {
+  const category = d.category || 'Refine Additions'
+  const subcategory = d.subcategory || category
+  return [
+    `${indentStr(baseIndent)}${markerAt(markers, baseIndent)} ${category}`,
+    `${indentStr(baseIndent + 4)}${markerAt(markers, baseIndent + 4)} ${subcategory}`,
+    ...buildScenarioLines(d, baseIndent + 8, markerAt(markers, baseIndent + 8)),
+  ]
+}
+
+function atxCategoryBlock(lines, tree, category, subcategory, d) {
+  const categoryNode = tree.find((node) => node.title === category)
+  const level = lines[categoryNode.start].match(/^(#+)\s/)[1].length + 1
+  const markers = detectMarkerByDepth(lines)
+  const scenarioIndent = Math.min(...lines.slice(categoryNode.start + 1, categoryNode.end)
+    .map((line) => line.match(/^( *)[-*+]\s+/))
+    .filter(Boolean)
+    .map((match) => match[1].length))
+  const resolvedScenarioIndent = Number.isFinite(scenarioIndent) ? scenarioIndent : 0
+  return [`${'#'.repeat(level)} ${subcategory}`, ...buildScenarioLines(d, resolvedScenarioIndent, markerAt(markers, resolvedScenarioIndent))]
 }
 
 // Pure: places one `add` disposition — under its existing category+subcategory section
@@ -74,9 +76,27 @@ function findSectionInsertionPoint(lines, category, subcategory, baseIndent) {
 function insertAddBlock(lines, d, baseIndent) {
   const category = d.category || 'Refine Additions'
   const subcategory = d.subcategory || category
-  const insertAt = findSectionInsertionPoint(lines, category, subcategory, baseIndent)
-  if (insertAt === null) return [...lines, ...buildAddBlock(d, baseIndent)]
-  return [...lines.slice(0, insertAt), ...buildScenarioLines(d, baseIndent), ...lines.slice(insertAt)]
+  const tree = parseSectionTree(lines)
+  const categoryNode = tree.find((node) => node.title === category)
+  const section = locateSection(tree, { category, subcategory })
+  if (section.tier === 'exact') {
+    return [...lines.slice(0, section.insertAt), ...buildScenarioLines(d, section.childIndent, section.childMarker), ...lines.slice(section.insertAt)]
+  }
+  if (section.tier === 'category') {
+    if (categoryNode.kind === 'heading') {
+      const block = atxCategoryBlock(lines, tree, category, subcategory, d)
+      return [...lines.slice(0, section.insertAt), ...block, ...lines.slice(section.insertAt)]
+    }
+    const markers = detectMarkerByDepth(lines)
+    const scenarioIndent = section.childIndent + 4
+    const scenarioMarker = markers[scenarioIndent / 4] || section.childMarker
+    const block = [
+      `${indentStr(section.childIndent)}${section.childMarker} ${subcategory}`,
+      ...buildScenarioLines(d, scenarioIndent, scenarioMarker),
+    ]
+    return [...lines.slice(0, section.insertAt), ...block, ...lines.slice(section.insertAt)]
+  }
+  return [...lines, ...buildAddBlock(d, baseIndent, detectMarkerByDepth(lines))]
 }
 
 // Pure: applies `rows` to the baseline markdown lines — removes merge-into/supersede

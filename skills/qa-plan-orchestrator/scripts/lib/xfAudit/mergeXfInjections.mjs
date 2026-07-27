@@ -1,70 +1,74 @@
-// Extracted from xfAuditTransformer.mjs when it exceeded 200 LOC.
 // Pure: merges XF scenarios into canonical plan sections. No fs, no LLM.
-
 import { CANONICAL_TOP_LAYERS } from '../layeringContracts/canonicalLayeringConstants.mjs'
 import { escapeRegex } from '../qaPlanGrammar/regexEscape.mjs'
+import { detectMarkerByDepth, locateSection, parseSectionTree } from '../scenarioOps/sectionLocator.mjs'
 
-// Re-exported for backward compatibility — this used to be escapeRegex's
-// physical home. New code should import it from regexEscape.mjs directly.
 export { escapeRegex }
 
-function renderScenarioBlock(s) {
+function renderScenarioBlock(s, indent = 8, marker = '*') {
   const priority = s.priority || 'P2'
-  return `        * ${priority} ${s.title}\n          ${(s.body || '').replace(/\n/g, '\n          ')}\n`
+  const pad = ' '.repeat(indent)
+  return `${pad}${marker} ${priority} ${s.title}\n${' '.repeat(indent + 2)}${(s.body || '').replace(/\n/g, `\n${' '.repeat(indent + 2)}`)}`
+}
+
+function categoryNode(tree, category) {
+  return tree.find((node) => node.title === category)
+}
+
+function blockForSection(lines, tree, category, scenarios) {
+  const node = categoryNode(tree, category)
+  const section = locateSection(tree, { category })
+  const markers = detectMarkerByDepth(lines)
+  const indent = node.kind === 'heading' ? 8 : section.childIndent + 4
+  const marker = node.kind === 'heading' ? '*' : (markers[indent / 4] || section.childMarker)
+  return scenarios.map((scenario) => renderScenarioBlock(scenario, indent, marker)).join('\n')
+}
+
+function insertAtLine(lines, line, block) {
+  const blockLines = Array.isArray(block) ? block : block.split('\n')
+  return [...lines.slice(0, line), ...blockLines, ...lines.slice(line)].join('\n')
+}
+
+function findCanonicalAnchor(tree, category, direction) {
+  const index = CANONICAL_TOP_LAYERS.indexOf(category)
+  const candidates = direction === 'previous'
+    ? CANONICAL_TOP_LAYERS.slice(0, index).reverse()
+    : CANONICAL_TOP_LAYERS.slice(index + 1)
+  return candidates.map((name) => categoryNode(tree, name)).find(Boolean)
+}
+
+function renderNewSection(category, anchor, lines, block) {
+  if (!anchor || anchor.kind === 'heading') return `## ${category}\n\n${block}`
+  const markerByDepth = detectMarkerByDepth(lines)
+  const categoryIndent = anchor.childIndent - 4
+  const categoryMarker = markerByDepth[categoryIndent / 4] || '-'
+  return `${' '.repeat(categoryIndent)}${categoryMarker} ${category}\n${block}`
 }
 
 /**
  * AC-TRANSFORM-7: Merge scenarios into the matching canonical layer.
  * Skips entries with target_category === 'cross-cut AC' (handled elsewhere).
- *
- * @param {string} draftMarkdown
- * @param {Object<string, Array<{priority:string,title:string,body:string}>>} scenariosByCategory
- * @returns {string} new draft markdown
  */
 export function mergeInjections(draftMarkdown, scenariosByCategory) {
-  let result = draftMarkdown
-  for (const [category, scenarios] of Object.entries(scenariosByCategory)) {
-    if (category === 'cross-cut AC' || !scenarios || scenarios.length === 0) continue
-    const block = scenarios.map(renderScenarioBlock).join('')
-    const re = new RegExp(`(^##\\s+${escapeRegex(category)}\\s*$)`, 'm')
-    const match = re.exec(result)
-    if (match) {
-      // Insert before next ## heading or at EOF.
-      const after = result.slice(match.index + match[0].length)
-      const next = after.search(/\n##\s/)
-      const insertAt = next === -1 ? result.length : match.index + match[0].length + next
-      result = `${result.slice(0, insertAt)}\n${block}${result.slice(insertAt)}`
-    } else {
-      result = insertCanonicalSection(result, category, block)
-    }
-  }
-  return result
+  return Object.entries(scenariosByCategory).reduce((result, [category, scenarios]) => {
+    if (category === 'cross-cut AC' || !scenarios || scenarios.length === 0) return result
+    const lines = result.split('\n')
+    const tree = parseSectionTree(lines)
+    const section = locateSection(tree, { category })
+    if (section.tier !== 'none') return insertAtLine(lines, section.insertAt, blockForSection(lines, tree, category, scenarios))
+    return insertCanonicalSection(result, category, scenarios.map((scenario) => renderScenarioBlock(scenario)).join('\n'))
+  }, draftMarkdown)
 }
 
 export function insertCanonicalSection(draft, category, block) {
-  const idx = CANONICAL_TOP_LAYERS.indexOf(category)
-  if (idx === -1) return `${draft}\n## ${category}\n\n${block}`
-  // Walk backwards to find the nearest preceding canonical layer that exists in the draft.
-  for (let i = idx - 1; i >= 0; i--) {
-    const prev = CANONICAL_TOP_LAYERS[i]
-    const re = new RegExp(`(^##\\s+${escapeRegex(prev)}\\s*$)`, 'm')
-    const m = re.exec(draft)
-    if (m) {
-      const after = draft.slice(m.index + m[0].length)
-      const next = after.search(/\n##\s/)
-      const insertAt = next === -1 ? draft.length : m.index + m[0].length + next
-      return `${draft.slice(0, insertAt)}\n\n## ${category}\n\n${block}${draft.slice(insertAt)}`
-    }
+  const lines = draft.split('\n')
+  const tree = parseSectionTree(lines)
+  const previous = findCanonicalAnchor(tree, category, 'previous')
+  if (previous) {
+    const section = locateSection(tree, { category: previous.title })
+    return insertAtLine(lines, section.insertAt, ['', renderNewSection(category, previous, lines, block), ''])
   }
-  // No preceding anchor — try forward.
-  for (let i = idx + 1; i < CANONICAL_TOP_LAYERS.length; i++) {
-    const next = CANONICAL_TOP_LAYERS[i]
-    const re = new RegExp(`(^##\\s+${escapeRegex(next)}\\s*$)`, 'm')
-    const m = re.exec(draft)
-    if (m) {
-      return `${draft.slice(0, m.index)}## ${category}\n\n${block}\n${draft.slice(m.index)}`
-    }
-  }
-  // No anchors at all — append at EOF.
+  const next = findCanonicalAnchor(tree, category, 'next')
+  if (next) return insertAtLine(lines, next.start, `${renderNewSection(category, next, lines, block)}\n`)
   return `${draft}\n## ${category}\n\n${block}`
 }

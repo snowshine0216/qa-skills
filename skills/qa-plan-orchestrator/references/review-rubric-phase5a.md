@@ -518,7 +518,14 @@ One row per role-carrying value; `disposition` ∈ `pass` / `fail`. The three ch
   resolve against the frozen inventory (a `change_id`, `design_contract_id`, or
   reviewed-knowledge id; free-text citations cannot prove collapse). For a P0/P1
   dimension, the reviewer's `pass` on the row IS the required reviewer confirmation —
-  record the re-derived evidence in the `evidence` cell, never "per resolver".
+  record the re-derived evidence in the `evidence` cell as a **verbatim quoted
+  span from the cited artifact**, never merely a citation id or "per resolver".
+  Fail the row when that span concerns a different mechanism than the collapse
+  claim. For example, in BCIN-8194 a Document-only citation does not support a
+  Dashboard collapse: quote the cited text and fail the Dashboard row unless it
+  actually establishes the Dashboard mechanism. Review
+  `context/collapse_evidence_advisories.md` as a non-blocking topicality signal,
+  then make the row's own pass/fail judgment from the quoted evidence.
   An unresolved P0/P1 collapse blocks `accept` until evidence lands, the value is
   promoted, or the priority is explicitly re-approved. Unresolved P2/P3 requires the
   sampled form: one representative plus one applicable boundary canary and

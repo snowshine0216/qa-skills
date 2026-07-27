@@ -4,13 +4,17 @@
 // row + declared interaction maps to a scenario or a justified disposition.
 import { isSpineValueEntry, malformedSpineValueMessage, spineValueString } from './spineValueNormalizers.mjs'
 
+function spineValues(dimension) {
+  return (Array.isArray(dimension.values) ? dimension.values : []).map(spineValueString)
+}
+
 export function validateVocabulary(scenarios, platformMatrix, dimensions) {
   const byToken = new Map((platformMatrix || []).map((e) => [e.token, new Set(e.modes || [])]))
   // dimensions[].values[] entries are bare strings (legacy) OR value-metadata
   // objects (coverageSpine.mjs) — unwrap via spineValueString so a plain-string
   // Iterates value matches a rich-object menu (else Set.has(string) against a
   // Set of objects can never hit).
-  const byDimension = new Map((dimensions || []).map((d) => [d.id, new Set((Array.isArray(d.values) ? d.values : []).map(spineValueString))]))
+  const byDimension = new Map((dimensions || []).map((d) => [d.id, new Set(spineValues(d))]))
   const failures = []
   for (const scen of scenarios || []) {
     for (const { surface, mode } of scen.matrix || []) {
@@ -91,8 +95,7 @@ export function augmentSpineMappingFromDraft(spine, scenarios, ledgerMappingTabl
   const liveTitles = new Set(scens.map((s) => s.title))
   const derived = {}
   for (const d of (spine || {}).dimensions || []) {
-    for (const raw of d.values || []) {
-      const v = spineValueString(raw)
+    for (const v of spineValues(d)) {
       const id = `${d.id}:${v}`
       const existing = mapping[id]
       if (existing !== undefined && liveTitles.has(existing)) continue   // live ledger entry wins
@@ -128,7 +131,8 @@ const PLATFORM_DIMENSION_ID = 'platform-leg'
 function dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }) {
   const failures = []
   for (const d of spineObj.dimensions || []) {
-    for (const [index, raw] of (d.values || []).entries()) {
+    const rawValues = Array.isArray(d.values) ? d.values : []
+    for (const [index, raw] of rawValues.entries()) {
       if (!isSpineValueEntry(raw)) {
         failures.push(`malformed spine value: ${malformedSpineValueMessage(d.id, index)}`)
         continue

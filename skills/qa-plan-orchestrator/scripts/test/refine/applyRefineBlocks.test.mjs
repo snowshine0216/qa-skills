@@ -7,6 +7,7 @@
 // validation wrapper, isolating the pure markdown-editing mechanics.
 import { describe, it, expect } from 'vitest'
 import { editScenarioBlocks } from '../../lib/refine/applyRefineBlocks.mjs'
+import { lintRefinedPlan } from '../../lib/refine/lintRefinedPlan.mjs'
 
 const BASELINE = ['Plan', '    - Cat', '        - Sub', '            - A <P1>', '                - s', '            - B <P1>', '                - s'].join('\n')
 
@@ -26,5 +27,73 @@ describe('editScenarioBlocks', () => {
 
   it('an empty rows array leaves the baseline untouched', () => {
     expect(editScenarioBlocks(BASELINE, [])).toBe(BASELINE)
+  })
+
+  it('places BCIN-8194 additions inside the existing category without duplicating its top-level section', () => {
+    const baseline = [
+      '# Plan',
+      '- Core Functional Flows',
+      '    - Edit-Mode Delivery Constraints',
+      '        * <P1> Existing delivery constraint',
+      '            - Configure the constraint',
+    ].join('\n')
+
+    const result = editScenarioBlocks(baseline, [
+      {
+        scenario_title: '<P1> Add a delivery constraint', disposition: 'add',
+        category: 'Core Functional Flows', subcategory: 'Edit-Mode Delivery Constraints',
+        steps: [{ action: 'Open delivery settings', expected: 'The constraint editor is available' }],
+      },
+      {
+        scenario_title: '<P1> Create an edit-mode schedule', disposition: 'add',
+        category: 'Core Functional Flows', subcategory: 'Edit-Mode Scheduling',
+        steps: [{ action: 'Create a schedule', expected: 'The schedule is saved' }],
+      },
+    ])
+
+    expect(result.match(/^- Core Functional Flows$/gm)).toHaveLength(1)
+    expect(result).toContain('    - Edit-Mode Scheduling')
+    expect(result).toContain('        * <P1> Add a delivery constraint')
+    expect(result).toContain('        * <P1> Create an edit-mode schedule')
+    expect(result).toContain('            - Open delivery settings\n                - The constraint editor is available')
+  })
+
+  it('adds a missing ATX subsection inside its matched heading category', () => {
+    const baseline = [
+      '# Plan',
+      '## Pre-Requisites',
+      '### Test Users',
+      '        * <P1> Existing user setup',
+      '            - Create the user',
+    ].join('\n')
+
+    const result = editScenarioBlocks(baseline, [{
+      scenario_title: '<P1> Create a new user', disposition: 'add',
+      category: 'Pre-Requisites', subcategory: 'New User',
+      steps: [{ action: 'Create the user', expected: 'The user is available' }],
+    }])
+
+    expect(result).toContain('### New User')
+    expect(result).toContain('        * <P1> Create a new user')
+    expect(result).not.toContain('null New User')
+  })
+
+  it('uses the document marker grammar for an unmatched add and produces lintable output', () => {
+    const baseline = [
+      '# Plan',
+      '* Existing top category',
+      '    * Existing child',
+      '        * <P1> Existing scenario',
+      '            - Existing step',
+    ].join('\n')
+
+    const result = editScenarioBlocks(baseline, [{
+      scenario_title: '<P1> New scenario', disposition: 'add',
+      category: 'New category', subcategory: 'New subcategory',
+      steps: [{ action: 'Create it', expected: 'It exists' }],
+    }])
+
+    expect(result).toContain('* New category\n    * New subcategory\n        * <P1> New scenario')
+    expect(lintRefinedPlan(result)).toEqual({ ok: true, failures: [] })
   })
 })

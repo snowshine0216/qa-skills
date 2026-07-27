@@ -23,6 +23,7 @@ import { resolveRefineSpine } from './resolveRefineSpine.mjs'
 import { buildRefineSpineStaleMessage } from './buildRefineSpineStaleMessage.mjs'
 import { validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refineDispositions.mjs'
 import { applyRefine } from './applyRefine.mjs'
+import { lintRefinedPlan } from './lintRefinedPlan.mjs'
 
 // I/O (no try/catch around runSingleAgent — see SIGNAL PROTOCOL above): load
 // this round's cached dispositions, or dispatch qa-refine-diff and re-read
@@ -60,6 +61,11 @@ export async function assembleRefinedPlan({ featureId, runDir, finalPath, baseli
   // applyRefine throws REFINE_APPLY_{NO_MATCH,AMBIGUOUS_TITLE,UNKNOWN_DISPOSITION}
   // (binding handoff item 2) — propagates unchanged, baseline untouched.
   const { plan, auditSidecar } = applyRefine({ baseline, dispositions })
+
+  const outputLint = lintRefinedPlan(plan)
+  if (!outputLint.ok) {
+    throw new Error(`REFINE_VALIDATION_FAILED: ${outputLint.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
+  }
 
   const preservation = validateDraftCoveragePreservation(baseline, plan, { auditSidecar })
   if (!preservation.ok) {
