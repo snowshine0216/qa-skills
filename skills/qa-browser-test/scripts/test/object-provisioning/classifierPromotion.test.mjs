@@ -7,7 +7,7 @@
 // Global Constraints: "warn at 128 KiB aggregate classifier output and fail
 // at 256 KiB."
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -256,6 +256,51 @@ describe('promoteClassifierOutput — plan provenance stamp (BCIN-8194 Phase 3a 
 
     expect(result.aggregate.source_plan_sha256).toBe(expectedHash)
     expect(result.aggregate).toEqual({ ...FIXTURE, source_plan_sha256: expectedHash })
+  })
+
+  it('never mutates the INTERNAL aggregate object parsed from the staging bytes — the stamp must land via spread onto a new object, not an in-place write', async () => {
+    // The previous test's "never mutating aggregate" proof only observed the
+    // external FIXTURE constant, which promoteClassifierOutput never gets a
+    // reference to — it re-parses the staging file's own bytes into its own
+    // `aggregate` object via JSON.parse, so mutating THAT internal object in
+    // place (e.g. `aggregate.source_plan_sha256 = hash; return aggregate`
+    // instead of `{ ...aggregate, source_plan_sha256: hash }`) could never
+    // touch the external FIXTURE and would slip past that assertion. Spy on
+    // the global JSON.parse to capture the actual return value of the parse
+    // call that reads the staging bytes, then assert THAT object was left
+    // untouched.
+    const runDir = makeRunDir('classifier-promo-stamp-nomutate-internal-')
+    writePlanContext(runDir, '# QA Plan\n\nScenario: does a thing.\n')
+    const stagingPath = classifierStagingOutputPath(runDir)
+    const stagingSourceJson = JSON.stringify(FIXTURE)
+    writeStagingRaw(stagingPath, stagingSourceJson)
+
+    const originalParse = JSON.parse.bind(JSON)
+    const parsedFromStagingBytes = []
+    const parseSpy = vi.spyOn(JSON, 'parse').mockImplementation((text, reviver) => {
+      const value = originalParse(text, reviver)
+      // Only capture the specific call parsing the exact staging bytes this
+      // test wrote — every other JSON.parse call in the promotion path
+      // (e.g. re-reading the installed canonical store) parses different,
+      // already-stamped text and must not be confused with it.
+      if (text === stagingSourceJson) parsedFromStagingBytes.push(value)
+      return value
+    })
+
+    let result
+    try {
+      result = await promoteClassifierOutput(runDir, stagingPath)
+    } finally {
+      parseSpy.mockRestore()
+    }
+
+    expect(parsedFromStagingBytes).toHaveLength(1)
+    const internalAggregate = parsedFromStagingBytes[0]
+    // This is the object a mutate-in-place implementation would have
+    // written the stamp onto directly — proving it is untouched is the
+    // actual "never mutating aggregate" guarantee.
+    expect(internalAggregate.source_plan_sha256).toBeUndefined()
+    expect(result.aggregate.source_plan_sha256).toBeTruthy()
   })
 
   it('the post-install verification comparison still passes — installed store and returned aggregate agree, stamp included', async () => {
