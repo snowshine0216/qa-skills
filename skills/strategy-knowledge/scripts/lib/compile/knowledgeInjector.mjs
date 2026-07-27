@@ -11,7 +11,7 @@
 //   - Otherwise → legacy in-process compile via callBridge (CLI sessions with
 //       SPAWN_BRIDGE=claude/codex/etc.).
 
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
@@ -52,7 +52,15 @@ function _readGaps(runDir) {
 }
 
 function defaultPaths() {
-  const knowledgeDir = join(DEFAULT_REPO_ROOT, 'knowledge')
+  // KNOWLEDGE_DIR is the documented knob for pointing the skill at a different
+  // knowledge base, and lib/wiki-retrieval.mjs (the READ path) already honours
+  // it. This path ignoring it meant a redirected operator retrieved from one
+  // base and wrote compiled articles back into the repo's — two bases in one
+  // run, silently. outputDir stays repo-rooted: it names where SOURCE SKILLS
+  // wrote their run output, which is not what KNOWLEDGE_DIR is about.
+  const knowledgeDir = process.env.KNOWLEDGE_DIR
+    ? resolve(process.env.KNOWLEDGE_DIR)
+    : join(DEFAULT_REPO_ROOT, 'knowledge')
   return {
     outputDir: join(DEFAULT_REPO_ROOT, 'output'),
     knowledgeDir,
@@ -91,7 +99,11 @@ export async function injectKnowledge(source, runKey, runDir, opts = {}) {
 
   try {
     const collectFn = opts.collectFn ?? (await loadDefaultCollect())
-    const collectResult = await collectFn(outputDir, source, runKey, rawDir)
+    // opts.sourceRunDir lets a run-scoped caller name the directory its
+    // artifacts actually live in. Since S0, qa-plan-orchestrator writes to
+    // output/<source>/<key>/runs/<run-id>/, so the derived path collects
+    // nothing. Omitted by flat-layout callers, whose behaviour is unchanged.
+    const collectResult = await collectFn(outputDir, source, runKey, rawDir, { sourceRunDir: opts.sourceRunDir })
     if (collectResult.collected.length === 0) {
       return { compiled: false, reason: 'no-files-collected', warnings: collectResult.warnings ?? [] }
     }
