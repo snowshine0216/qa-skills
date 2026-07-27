@@ -309,6 +309,38 @@ it('extends Per-Object Outcomes to instruct a component table + advisory labelin
   expect(section).toContain('advisory — no live evidence')
 })
 
+// Task 4, Part D (BCIN-8194 Phase 3a) — the Per-Object Outcomes prompt section must teach
+// the report-writing agent about out_of_scope objects: never list them under partial/failed,
+// state affirmatively that they are descoped-as-stale (not a defect / not a test failure),
+// and the "all objects created cleanly" all-clear must also fire when every non-created
+// object is out_of_scope (never deny the all-clear to a run where the only non-created
+// objects are correctly-descoped stale bindings).
+describe('buildFinalReportPrompt — Per-Object Outcomes: out_of_scope objects (Task 4, Part D)', () => {
+  it('instructs the agent that out_of_scope objects are never listed under partial/failed and are descoped-as-stale, not a defect', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    })
+    const section = prompt.slice(prompt.indexOf('## Per-Object Outcomes'), prompt.indexOf('## Cost Summary'))
+    expect(section).toMatch(/out_of_scope/)
+    expect(section).toMatch(/never (?:be )?list(?:ed)?/i)
+    expect(section).toMatch(/descoped.as.stale/i)
+    expect(section).not.toMatch(/out_of_scope objects? (?:are|is) a (?:defect|test failure)/i)
+  })
+
+  it('updates the all-clear condition to also fire when every non-created object is out_of_scope', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    })
+    const section = prompt.slice(prompt.indexOf('## Per-Object Outcomes'), prompt.indexOf('## Cost Summary'))
+    expect(section).toMatch(/All Stage 5 objects[\s\S]*?created cleanly\./)
+    // The all-clear condition wording itself must reference out_of_scope, so a run where
+    // everything is created-or-out_of_scope is not reported as if something is outstanding.
+    expect(section).toMatch(/created.{0,40}out_of_scope|out_of_scope.{0,40}created/is)
+  })
+})
+
 it('references the immutable objects-manifest snapshot path when materialized', () => {
   const prompt = buildFinalReportPrompt({
     runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },

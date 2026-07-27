@@ -315,8 +315,15 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
 
   const task = await readJson(join(runDir, 'task.json'), null)
   if (task) {
-    const summary = manifest ? summarizeStatus(manifest) : { total: 0, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0 }
-    const completedCount = summary.created + summary.partial + summary.failed
+    const summary = manifest ? summarizeStatus(manifest) : { total: 0, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, out_of_scope: 0 }
+    // BCIN-8194 Phase 3a / Task 4, Part C: an out_of_scope object (Task 3's v3 reconcile
+    // demotion for a stale fixture binding) is real, terminal, resolved work — same
+    // "real work happened" treatment Task 3's anyCreated fix already gives it — so it
+    // must count toward items_completed alongside created/partial/failed, or a v3 run
+    // with descoped objects under-reports progress. `?? 0` guards a summary object that
+    // predates this task's summarizeStatus fix (defense in depth; summarizeStatus itself
+    // always returns a number here after Part B).
+    const completedCount = summary.created + summary.partial + summary.failed + (summary.out_of_scope ?? 0)
     const pendingNames = manifest && isSubObjectV1(manifest)
       ? manifest.objects.filter(o => o.created !== true).map(o => o.id)
       : manifest
