@@ -94,6 +94,14 @@ function run(runDir, featureId = FEATURE_ID, envOverrides = {}) {
   })
 }
 
+// S10 finding #3 gave --refine phase7's post-finalization wiki hook, so a round
+// reaching REFINE_APPLIED now really does collect this run's output into
+// <knowledge>/raw/. Tests that get that far opt into a throwaway knowledge base.
+// Deliberately NOT a default in run() above: the capability-evidence tests in
+// this file read REAL articles out of the repo's knowledge base, and an empty
+// KNOWLEDGE_DIR makes their spine legitimately go stale.
+const throwawayKnowledgeDir = () => ({ KNOWLEDGE_DIR: mkdtempSync(join(tmpdir(), 'refine-spine-kb-')) })
+
 describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)', () => {
   let runDir
 
@@ -300,10 +308,18 @@ describe('runRefine — evidence manifest reflects the post-refresh spine across
       ],
     }, null, 2))
 
-    const round1 = run(runDir)
+    const kb = throwawayKnowledgeDir()
+    const round1 = run(runDir, FEATURE_ID, kb)
     expect(round1.status, `round1 stdout:\n${round1.stdout}\nstderr:\n${round1.stderr}`).toBe(0)
     expect(round1.stdout).toMatch(/REFINE_APPLIED/)
-    expect(round1.stdout).not.toMatch(/SPAWN_MANIFEST/)
+    // Neither refine leg dispatched: both the resolver output and the
+    // dispositions were pre-seeded, so round 1 resolves synchronously. Scoped
+    // to the refine manifests (`.orch-refine-*`) rather than banning
+    // SPAWN_MANIFEST outright — since S10 finding #3 a successful round also
+    // runs phase7's wiki hook, whose compile manifest is a DIFFERENT and
+    // expected dispatch. The blanket assertion predates that hook existing on
+    // this path at all.
+    expect(round1.stdout).not.toMatch(/\.orch-refine/)
 
     // Sanity: the spine on disk is now the MERGED (refreshed) content, not the stale one.
     const spineAfterRound1 = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
@@ -311,10 +327,10 @@ describe('runRefine — evidence manifest reflects the post-refresh spine across
     expect(spineAfterRound1).not.toEqual(STALE_SPINE)
 
     // Round 2: same runDir, no files touched since round 1's commit.
-    const round2 = run(runDir)
+    const round2 = run(runDir, FEATURE_ID, kb)
     expect(round2.status, `round2 stdout:\n${round2.stdout}\nstderr:\n${round2.stderr}`).toBe(0)
     expect(round2.stdout).toMatch(/REFINE_NOOP/)
-    expect(round2.stdout).not.toMatch(/SPAWN_MANIFEST/)
+    expect(round2.stdout).not.toMatch(/\.orch-refine/)
     expect(round2.stdout).not.toMatch(/REFINE_SPINE_STALE/)
   })
 })

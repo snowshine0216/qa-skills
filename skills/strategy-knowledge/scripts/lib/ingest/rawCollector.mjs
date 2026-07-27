@@ -29,9 +29,16 @@ const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
  * @param {string} source - Source skill name (allowlisted)
  * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681')
  * @param {string} rawDir - Path to knowledge/raw/ staging directory
+ * @param {{ sourceRunDir?: string }} [opts] - sourceRunDir overrides the derived
+ *   output/<source>/<runKey> path. Needed since S0 made qa-plan-orchestrator
+ *   run-scoped: its artifacts live at output/<source>/<key>/runs/<run-id>/, so
+ *   the derived path now resolves to a directory holding only `latest` and
+ *   `runs` and collects nothing. Opt-in on purpose — callers that still use the
+ *   flat layout (cmd-collect.mjs, qa-browser-test) pass nothing and are
+ *   unaffected.
  * @returns {Promise<{ collected: string[], warnings: string[] }>}
  */
-export async function collect(outputDir, source, runKey, rawDir) {
+export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
   // Validate source
   if (!ALLOWED_SOURCES.has(source)) {
     throw new Error(
@@ -46,7 +53,7 @@ export async function collect(outputDir, source, runKey, rawDir) {
     )
   }
 
-  const sourceRunDir = join(outputDir, source, runKey)
+  const sourceRunDir = opts.sourceRunDir || join(outputDir, source, runKey)
 
   // Non-fatal: source run dir doesn't exist
   if (!existsSync(sourceRunDir)) {

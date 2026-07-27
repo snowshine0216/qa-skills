@@ -672,24 +672,40 @@ Both populate fields on `task` (`feature_summary`, `confluence_page_title`) whic
 
 Enriched query texts are recorded in `run.json` as `wiki_query_texts` for debugging.
 
-### Write path (advisory, post-run)
+### Write path (automatic, after every finalization)
 
-After `qa_plan_final.md` is promoted in Phase 7, the orchestrator prints a wiki ingest
-advisory naming the commands to feed lessons learned back into the wiki:
+Collect + compile are **automatic**, not operator-driven. Once `qa_plan_final.md` is
+promoted, the run calls `injectKnowledge` through the shared post-finalization hook in
+`scripts/lib/final/wikiInjectionHook.mjs`, which collects this run's own `output/` files
+into `knowledge/raw/qa-plan-orchestrator/<ISSUE_KEY>/` and compiles them into a new article.
+
+**Both finalization paths run that same hook** — Phase 7 and `--refine`. (`--refine` is a
+second, complete finalization path: it promotes the plan, archives the baseline, re-exports
+the xmind and rewrites the evidence manifest. Until this was fixed it ran none of the
+follow-up, so a refined run's lessons silently never reached the wiki.)
+
+When the orchestrator-bridge returns `{ pending: true, manifestPath }` (a qa-wiki-compiler
+subagent is needed to compile the article), the hook emits `SPAWN_MANIFEST: <path>` and exits
+cleanly so the outer loop can dispatch qa-wiki-compiler. On `--resume` the compile result is
+passed back via `opts.llmOutputFile` to complete ingestion — including on a `--refine` resume,
+where the evidence hashes are by then unchanged and the round is otherwise a no-op.
+
+Compiled articles land as `status: draft` and are **immediately retrieval-eligible** — only
+`deprecated` is excluded (`wikiRetrieval.mjs`). Curation into the reviewed base is a separate
+step: Phase 0's auto-promote, or a manual `status: reviewed` edit. See
+`skills/strategy-knowledge/SKILL.md`, which owns this lifecycle.
+
+The hook is non-fatal: a finalized plan is never undone by it. On failure it logs the reason,
+records a `wiki_knowledge_injection` step in `trace.jsonl`, and falls back to naming the
+manual commands:
 
 ```
-[wiki] Ingest advisory: run
-  bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run <ISSUE_KEY>
-  bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run <ISSUE_KEY>
+bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run <ISSUE_KEY>
+bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestrator --run <ISSUE_KEY>
 ```
 
-Collect + compile stay operator-driven (not automatic) so humans review what lands in the
-wiki. Compiled articles start as `status: draft` and must be reviewed before retrieval
-surfaces them by default.
-
-### Write path (automatic, Phase 7)
-
-After finalizing `qa_plan_final.md`, Phase 7 calls `injectKnowledge`. When the orchestrator-bridge returns `{ pending: true, manifestPath }` (meaning a qa-wiki-compiler subagent is needed to compile the article), Phase 7 emits `SPAWN_MANIFEST: <path>` and exits cleanly so the outer loop can dispatch qa-wiki-compiler. On `--resume`, the compile result is passed back via `opts.llmOutputFile` to complete ingestion.
+That advisory appears **only** on those failure branches — it is the fallback, not the normal
+end of a run. Injection is skipped entirely in eval mode (`EVAL_FIXTURES_DIR`).
 
 ### Disabling retrieval
 

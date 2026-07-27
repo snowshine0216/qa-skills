@@ -62,6 +62,19 @@ async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledg
   run.wiki_knowledge_loaded_at = new Date().toISOString()
   run.wiki_knowledge_article_count = wikiKnowledge.articles.length
   run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
+  // S10 finding #6: the slug list alone makes a bad retrieval unfalsifiable
+  // later — it cannot distinguish an article that dominated the ranking from
+  // one that scraped in on a single incidental token, and phase 3 is gated on
+  // dispositioning exactly these slugs. wikiRetrieval already computes both
+  // numbers; this stops discarding them. `score: null` where the retriever
+  // supplied none — never a guessed 0, which would read as "scored, badly".
+  run.wiki_knowledge_matches = wikiKnowledge.articles
+    .filter((a) => a.slug)
+    .map((a) => ({
+      slug: a.slug,
+      score: Number.isFinite(a.score) ? a.score : null,
+      matchedTerms: Array.isArray(a.matchedTerms) ? [...a.matchedTerms] : [],
+    }))
   console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
   await step(runDir, WIKI_RETRIEVAL_STEP, 'ok', `${wikiKnowledge.articles.length} articles applied for ${featureId}`)
 }
