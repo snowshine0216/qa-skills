@@ -55,7 +55,7 @@ import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
@@ -1984,7 +1984,7 @@ async function buildFindingsSectionForReport(runDir, entries) {
   const { readdir } = await import('node:fs/promises')
   const rows = []
   // Per-unit rework: prefer scenarios/<id>/meta.json + objects/<name>/meta.json.
-  const scenarioDirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  const scenarioDirs = await listUnitDirNames(runDir)
   for (const id of scenarioDirs.sort()) {
     const m = await readJson(unitMetaPath(scenarioContainerDir(runDir, id)), null)
     if (m && typeof m.findings_captured === 'number') {
@@ -2046,7 +2046,7 @@ async function collectZeroFindingObjectEntries(runDir, allItems) {
 async function hasAnyScenarioResult(runDir) {
   // Per-unit rework: results live at scenarios/<id>/result.json (not at run-dir root).
   const { readdir } = await import('node:fs/promises')
-  const dirs = await readdir(join(runDir, 'scenarios')).catch(() => [])
+  const dirs = await listUnitDirNames(runDir)
   for (const id of dirs) {
     if (await fileExists(join(runDir, 'scenarios', id, 'result.json'))) return true
   }
@@ -3172,7 +3172,7 @@ async function runFinalReport(state, opts) {
   const { readdir } = await import('node:fs/promises')
   const entries = await readdir(opts.runDir).catch(() => [])
   // Per-unit rework: results live under scenarios/<id>/result.json.
-  const scenarioDirs = await readdir(join(opts.runDir, 'scenarios')).catch(() => [])
+  const scenarioDirs = await listUnitDirNames(opts.runDir)
   for (const id of scenarioDirs.sort()) {
     const r = await readJson(unitResultPath(scenarioContainerDir(opts.runDir, id)), null)
     if (r) scenarioResults.push(r)
