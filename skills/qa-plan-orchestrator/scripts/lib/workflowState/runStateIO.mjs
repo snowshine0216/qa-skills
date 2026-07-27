@@ -10,6 +10,7 @@ import { mkdir } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
+import { resolveRunDir } from '../../../../../lib/run-trace/resolveRunDir.mjs'
 import { defaultTask, defaultRun } from './workflowStateDefaults.mjs'
 import { applyRequestModel } from './requestModel.mjs'
 import { syncTaskDraftState } from './draftDiscovery.mjs'
@@ -17,7 +18,7 @@ import { buildEvalFixtureProvenance } from './runtimeInputNormalization.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(MODULE_DIR, '..', '..', '..')
-const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')
+export const SKILL_NAME = 'qa-plan-orchestrator'
 
 function resolveCanonicalSkillRoot() {
   const overridden = String(process.env.FQPO_CANONICAL_SKILL_ROOT || '').trim()
@@ -137,11 +138,28 @@ export function resolveRunPaths(runDir, featureId) {
   }
 }
 
+// Run-scoped since S0: `<main-root>/output/qa-plan-orchestrator/<feature>/runs/<run-id>/`.
+//
+// Two changes, both load-bearing:
+//
+//  1. The root is the MAIN worktree root, resolved via git — not
+//     `resolve(SKILL_ROOT, '..', '..')`. Module-relative resolution meant every
+//     linked worktree wrote its own output tree; three worktrees hold stranded
+//     runs that die with the worktree (plan gap 0b).
+//  2. The leaf is a run directory, not the feature directory. One directory per
+//     feature meant every re-run overwrote its predecessor in place.
+//
+// Policy is `attach`, NOT `strict`: this path is only reached when a phase was
+// invoked with no explicit run dir, where the operator plainly means "the run in
+// flight". run.sh goes through lib/run-trace/cli/resolveRunDir.mjs with the
+// strict policy, which is where a fresh start over an unfinalized run is
+// refused. Both refuse ambiguity; neither guesses which run to write into.
 export function resolveDefaultRunDir(featureId, cwd = process.cwd()) {
   void cwd
-  const override = String(process.env.FQPO_RUN_DIR || '').trim()
-  if (override) {
-    return resolve(override)
-  }
-  return resolve(REPO_ROOT, 'output', 'qa-plan-orchestrator', featureId)
+  return resolveRunDir({
+    skill: SKILL_NAME,
+    feature: featureId,
+    policy: 'attach',
+    overrideEnvVar: 'FQPO_RUN_DIR',
+  }).runDir
 }

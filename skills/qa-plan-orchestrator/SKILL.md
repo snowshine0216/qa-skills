@@ -59,7 +59,7 @@ The table below is listed in **execution order**, which is the order
 
 ```bash
 # Phase pipeline
-bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] \
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] \
     [--confluence-url <url>] [--figma-url <url>] [--feature-type <decl>] [--allow-provisional-ux]
 
 # Refine verb (mutually exclusive with the phase pipeline)
@@ -73,7 +73,8 @@ Every option `run.sh --help` prints is documented here;
 
 - `ISSUE_KEY` — Jira issue key (e.g. `BCIN-1234`) — **required**
 - `--dry-run` — Run phases but skip the Phase 7 notification (both Feishu and Teams)
-- `--resume` — Resume from last completed phase (skips phases already in `task.json`)
+- `--resume` — Continue the unique **unfinalized** run of this feature, from its last completed phase (phases already recorded in `task.json` are skipped). Without it, a fresh run identity is minted: a new directory at `output/qa-plan-orchestrator/<KEY>/runs/<run-id>/`, a new `run_key` and a new `started_at`, so re-running a feature never overwrites the previous plan. If an unfinalized run already exists, a fresh start is **refused** (exit 3) and the exact resume command is printed to stderr — a half-finished run is never silently forked. If *two* runs are unfinalized, `--resume` is ambiguous and also refuses, listing both; disambiguate with `--run-id`.
+- `--run-id <id>` — Resume a **named** run, e.g. `--resume --run-id 20260724T084616Z-bd9fc994`. Needed only to disambiguate when two runs of the same feature are unfinalized at once. Run ids are the directory names under `output/qa-plan-orchestrator/<KEY>/runs/`.
 - `--no-xf-audit` — One-shot opt-out of Phase 4.5 for this run (sets `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`, overriding `FQPO_XF_AUDIT_ENABLED`)
 - `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.

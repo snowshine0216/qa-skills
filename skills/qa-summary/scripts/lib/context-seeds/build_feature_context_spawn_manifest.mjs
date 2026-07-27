@@ -14,12 +14,27 @@ import { isMainModule } from '../../../../../lib/isMainModule.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
+// Where the planner's cached Confluence design copy lives. Planner runs are
+// run-scoped since S0 (<feature>/runs/<run-id>/), so the old
+// `${runDir}/../../../output/qa-plan-orchestrator/${featureKey}/context/...`
+// climb now points at a directory that holds runs/, not artifacts. Resolved by
+// the caller (it reads the `latest` pointer) and passed in, so this builder
+// stays pure.
+function cachedDesignInstruction(featureKey, plannerCachedDesignPath) {
+  if (plannerCachedDesignPath) {
+    return `Check \`${plannerCachedDesignPath}\` if it exists (re-use cached copy).`;
+  }
+  const layout = `output/qa-plan-orchestrator/${featureKey}/runs/<run-id>/context/confluence_design_${featureKey}.md`;
+  return `Check the planner's latest run for this feature — \`${layout}\`, where <run-id> is named by the sibling \`latest\` pointer file — and re-use it if present.`;
+}
+
 export function buildFeatureContextPrompt({
   featureKey,
   runDir,
   subTaskKeys,
   seDesignUrl,
   featureContextRef,
+  plannerCachedDesignPath = '',
 }) {
   const subTaskList =
     subTaskKeys.length > 0
@@ -49,7 +64,7 @@ Resolution order:
 1. Use SE_DESIGN_URL override if provided above.
 2. Read the \`SE Design\` custom field from \`jira issue view ${featureKey} --output json\`.
 3. Scan the Jira description/ADF body for Confluence page URLs.
-4. Check \`${runDir}/../../../output/qa-plan-orchestrator/${featureKey}/context/confluence_design_${featureKey}.md\` if it exists (re-use cached copy).
+4. ${cachedDesignInstruction(featureKey, plannerCachedDesignPath)}
 
 If a page is found, extract:
 - backgroundText: the Background or Introduction section

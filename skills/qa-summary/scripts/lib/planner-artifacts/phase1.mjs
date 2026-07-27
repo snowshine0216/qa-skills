@@ -410,6 +410,11 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     subTaskKeys,
     seDesignUrl,
     featureContextRef,
+    // Planner runs are run-scoped since S0, so the cached design copy lives
+    // under the resolved RUN, not under the feature directory.
+    plannerCachedDesignPath: resolved.plannerRunDir
+      ? join(resolved.plannerRunDir, 'context', `confluence_design_${featureKey}.md`)
+      : '',
   });
   const manifest = buildFeatureContextManifest(prompt);
   const manifestPath = join(runDir, 'phase1_feature_context_manifest.json');
