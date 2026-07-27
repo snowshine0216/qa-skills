@@ -3,14 +3,17 @@
 ## Goal
 
 Implement `plans/2026-07-26-bcin-8194-improvement-fixes.md` — the v3 pipeline gaps and improvement
-items mined from the BCIN-8194 run. Session scope was Phases 1–3; Phases 1 and 2 shipped, Phase 3 is
-blocked on a missing join key (see Deviations). Phases 4–7 are untouched.
+items mined from the BCIN-8194 run. Phases 1, 2, and 4 (4a/4b/4c) are shipped. Phase 3a remains
+blocked on a missing join key (see Deviations) — **this is the next actionable item**. Phases 5, 6,
+7 are untouched, each gated on its own open question or explicitly ordered last.
 
 ## Branch + PR
 
-- Branch: `claude/qa-browser-test-fix-plan-8335d3` (worktree `.claude/worktrees/qa-browser-test-fix-plan-8335d3`)
-- PRs: #411 (Phases 1–2) · #412 (SKILL.md line-count off-by-one + verb docs) · #414 (stray-file scan crash) — all merged to main
-- Commits: `90564d3` plan · `534a7d7` Phases 1a/1b/2a/2b · `8f76359` Phase 1c · `8e5d975` findings
+- Phases 1–2: branch `claude/qa-browser-test-fix-plan-8335d3` — PRs #411 (Phases 1–2) · #412
+  (SKILL.md line-count off-by-one + verb docs) · #414 (stray-file scan crash) — all merged.
+  Commits: `90564d3` plan · `534a7d7` Phases 1a/1b/2a/2b · `8f76359` Phase 1c · `8e5d975` findings.
+- Task A + Phase 4 (this refresh): branch `worktree-bcin8194-phase4-fixes` — [PR #420](https://github.com/xuyin_mstr/qa-skills/pull/420),
+  merged. Commits: `cab60d91` frozen-fixture drift guards (Task A) · `7c9746d8` Phase 4a/4b/4c.
 
 ## Environment
 
@@ -47,18 +50,9 @@ npx vitest run skills/qa-browser-test lib
 - [x] **2b — Stage 8.6 v3 awareness.** `runReproReport` branches on `coverage_contract_version === 3`;
       v1/v2 byte-identical including the `PROGRESS_MISSING` throw. Evidence:
       `reproReportBuilder.test.mjs` 53 passed.
-- [x] **No regressions.** Branch-point baseline **3 failed / 5224 passed** → now **3 failed / 5313
-      passed** (+89). Same 3 pre-existing failures. `skills/qa-plan-orchestrator` 465 files / 4593
-      passed.
-
-## Remaining (ordered)
-
-- [ ] **Phase 4a/4b/4c — cost & duration fidelity.** Not started. Not blocked; independent of Phase 3.
-- [ ] **Phase 3a — needs a real join key first.** See Deviations. Do NOT implement as specified.
-- [ ] **Phase 5** — gated on plan open question **Q3** (canonical per-fixture privilege source).
-      Lockout safety is non-negotiable: privilege *query* on an existing session, never a login probe.
-- [ ] **Phase 6** — Stage 5 parallel dispatch, opt-in, explicitly last and largest.
-- [ ] **Phase 7** — gated on **Q4** (`mail_sink` / `QA_MAILSINK_URL` env role).
+- [x] **No regressions (Phases 1–2).** Branch-point baseline **3 failed / 5224 passed** → **3
+      failed / 5313 passed** (+89). Same 3 pre-existing failures. `skills/qa-plan-orchestrator` 465
+      files / 4593 passed.
 - [x] ~~Document the 3 new operator verbs in SKILL.md~~ — done in **PR #412**. The budget test was
       counting a trailing newline as a line (`split('\n').length` = real+1), so a check named
       "200 to 600" enforced 599 and SKILL.md was never actually over. Counting fixed, ceiling
@@ -67,13 +61,65 @@ npx vitest run skills/qa-browser-test lib
       `readdir(scenarios/)` over NAMES then opened `<name>/result.json`; `readJson` only swallows
       ENOENT so a stray file raised ENOTDIR. Now `listUnitDirNames()` enumerates DIRECTORIES.
       `.DS_Store` was already gitignored — irrelevant, these scans read the filesystem, not git.
-- [ ] **`bcin8194Compat.e2e.test.mjs` — 2 failing tests, fixture drift on UNTRACKED state.**
-      The test hardcodes `DEFAULT_FROZEN_RUN_DIR = /Users/xuyin/.../output/qa-browser-test/BCIN-8194`
-      and `output/*` is gitignored, so its "frozen" fixture is machine-local and uncommitted. The
-      BCIN-8194 run then mutated it: `execution`/`final_report` are hand-set to `completed`, so
-      `runStage execution` short-circuits with `Run BCIN-8194 is already completed.` instead of
-      reaching the missing-env gate the test asserts. No code change fixes this — the fixture must
-      become a real committed one (or the skip guard must detect drift and skip).
+- [x] **`bcin8194Compat.e2e.test.mjs` made honest (PR #420).** 2 reported failures plus a 3rd,
+      previously-unflagged `beforeAll` hook throw (vitest's `Tests` tally doesn't count hook errors,
+      so it hid in plain sight) all traced to verifiable, on-disk drift facts about the real,
+      permanently-aged BCIN-8194 fixture — never a code bug. New
+      `skills/qa-browser-test/scripts/test/helpers/frozenFixtureDrift.mjs` computes 3 checkable
+      predicates from the actual run directory; `it.skipIf`/`describe.skipIf` gate only the
+      specific assertions each predicate falsifies. 8 of the affected describe block's 10
+      assertions, and the entire other describe block, still run unconditionally against real
+      production bytes. Rejected a committed synthetic fixture — faithfully reproducing the ~10
+      mutually-consistent artifacts `runStage.mjs execution`/`reconcileCli.mjs` read risks a
+      fixture that passes because it was tuned to, not because it's honest. Reasoning + which
+      failure modes each option does/doesn't catch are in the file header. Evidence: 3x isolated
+      re-run, stable.
+- [x] **Phase 4a — per-stage token attribution (PR #420).** `collectRunUsage`'s `stageFiles`
+      extended beyond `RUN_LEVEL_STAGE_KEY` with `dependency_classification`
+      (`dep-classifier.usage.json`) and `final_report` (`final_report.md`); wired into
+      `aggregateEvents`'s previously-unused `usageReports` param. `reportBuilder.mjs`'s "per-stage
+      attribution not recorded" line is now conditional on `tokens_covered_stages`. Deliberately
+      NOT covered: `object_creation`/`execution` (need summing across many per-unit files, not
+      first-match) and `test_plan` (shard count varies per run) — noted in code as future work, not
+      silently dropped.
+- [x] **Phase 4b — two usage-capture holes, two fixes (PR #420).** `qa-test-planner`'s shard prompt
+      (`shardContext.mjs`) never appended `## Usage` because its own rule 2 ("never add a new
+      heading") forbade it — an unresolved contradiction, not an oversight. Now appends
+      `USAGE_REPORTING_INSTRUCTION` with an explicit exception carved into rule 2. `dep-classifier`'s
+      output_file is JSON and its contract forbids markdown outright; `readMarkdownUsage`
+      (`runUsageAggregator.mjs`) now routes any JSON `output_file` to a sibling
+      `<label>.usage.json` sidecar instead of ever risking a spurious `parseAgentUsageBlock` match
+      (pinned with a trap test — a `<usage>` tag embedded inside JSON content). The sidecar is
+      backfilled by the orchestrator via estimation (`backfillDepClassifierUsageSidecar`), mirroring
+      the existing "orchestrator does it now" pattern for `qa-object-creator`/`qa-scenario-executor`
+      — not agent self-reporting. Removed the now-provably-false "Always include the `## Usage`
+      section" line from `qa-dep-classifier.agent.md` (both `.claude/` and `.github/` copies).
+- [x] **Phase 4c — generalized span-vs-active duration (PR #420).** New `sumActiveSpawnMs`
+      (`lib/cost-tracker/index.mjs`) pairs the existing `spawn` marker with a new `agent_complete`
+      marker (`appendAgentCompleteEvent`) by `(stage, attempt)` — the single-spawn-stage
+      counterpart to `sumActiveObjectMs`'s per-object pairing. `aggregateEvents`/`reportBuilder.mjs`
+      generalized to any stage with such a pair, without touching `object_creation`'s existing
+      path. Wired `dependency_classification`'s real completion point in `runStage.mjs`; verified
+      via a real subprocess resume in `runStageDependencyClassification.test.mjs`. **Does not**
+      retroactively determine whether BCIN-8194's own 13h47m span hid a real stall — that run
+      predates `agent_complete` instrumentation, so the question stays open, per the plan ("do not
+      assume it did").
+- [x] **No regressions (Task A + Phase 4).** `npx vitest run skills/qa-browser-test lib`: this
+      session's TRUE baseline (fresh worktree, not the prior session's stale count) was **4 failed
+      / 5318 passed** — 2 in `bcin8194Compat.e2e.test.mjs` (the ones named above) + 2 pre-existing,
+      unrelated failures in `lib/tests/qaSkillDocumentationDiagrams.test.mjs` (root-caused to
+      commit `9a2e1b2b`, a separate `qa-skill-enhancements-docs` workstream — out of scope, see
+      Gotchas). After: **2 failed / 5349 passed / 4 skipped** — only the 2 pre-existing unrelated
+      ones remain.
+
+## Remaining (ordered)
+
+- [ ] **Phase 3a — needs a real join key first. THIS IS NEXT.** See Deviations. Do NOT implement
+      as originally specified in the plan.
+- [ ] **Phase 5** — gated on plan open question **Q3** (canonical per-fixture privilege source).
+      Lockout safety is non-negotiable: privilege *query* on an existing session, never a login probe.
+- [ ] **Phase 6** — Stage 5 parallel dispatch, opt-in, explicitly last and largest.
+- [ ] **Phase 7** — gated on **Q4** (`mail_sink` / `QA_MAILSINK_URL` env role).
 
 ## Deviations
 
@@ -123,13 +169,22 @@ survive independently of this file.
 - **Never re-create BCIN-8194's Stage 5 objects.** All 17 are live MSTR objects on
   `tec-l-1183620.labs.microstrategy.com`. `SUB_SnapshotByFormat` was deliberately mutated
   Snapshot→Email; that is permanent and intentional — do not "restore" it.
-- **3 pre-existing test failures are NOT regressions** and were failing at the branch point:
-  `bcin8194Compat.e2e.test.mjs` (2 — environment noise; one is a stray `.DS_Store` under
-  `output/qa-browser-test/BCIN-8194/scenarios/` causing ENOTDIR) and `skillMdLineCount.test.mjs`
-  (1 — `SKILL.md` is **601** lines against a 600-line budget).
-- **SKILL.md is already 1 line over budget**, which is why the 3 new operator verbs were not
-  documented there. Adding docs requires trimming the file back under 600 in the same change, or that
-  test goes redder.
+- **`bcin8194Compat.e2e.test.mjs` and `skillMdLineCount.test.mjs`'s original failures are fixed**
+  (PRs #412, #420) — do not expect them anymore. **Current pre-existing failures are 2, in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`**, unrelated to qa-browser-test/BCIN-8194:
+  root-caused to commit `9a2e1b2b` ("docs: rewrite the QA-skill enhancement report as a traced PR
+  causality record"), a separate `qa-skill-enhancements-docs` workstream that landed directly on
+  main and never updated this test's expectations for `docs/recent-qa-skill-enhancements.html`. Do
+  not fix here without confirming ownership of that doc and whether another session is already
+  mid-edit on it.
+- **This machine runs many concurrent worktree sessions.** A test can time out under load from a
+  *different* session's vitest process with zero relation to your own changes — confirmed live via
+  `ps aux | grep vitest` during Phase 4 verification (a `qa-plan-orchestrator` digest-gate test
+  timed out because another session's process was running the exact same test files
+  concurrently). Check `ps aux` before concluding a timeout is a real regression.
+- **`collectRunUsage`'s return shape changed** (Phase 4a) from `{source, tokens} | null` to
+  `{runLevel: {source, tokens} | null, perStage: [...]}`. Module-private to `costRecordingCli.mjs`
+  (not exported) — safe today, but check for this if it's ever exported.
 - **Adding a stage-boundary binding assertion breaks any fixture using a fake `strategy_test_run_dir`.**
   ~90 such fixtures existed. Use `skills/qa-browser-test/scripts/test/helpers/strategyTestRun.mjs`
   (`seedStrategyTestRun(dir)`) to seed a real active run rather than weakening the assertion.
