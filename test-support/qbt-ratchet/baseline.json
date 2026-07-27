@@ -78,7 +78,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "lines": 2339
+      "lines": 1969
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
@@ -290,7 +290,7 @@
       "lines": 77
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/dependencyClassificationStage.mjs",
       "name": "runDependencyClassification",
       "lines": 125
     },
@@ -305,7 +305,7 @@
       "lines": 154
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
       "name": "runInit",
       "lines": 169
     },

@@ -10,10 +10,10 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join, dirname, resolve, basename } from 'node:path'
+import { join, dirname, basename } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
@@ -28,10 +28,6 @@ import { partitionExecutableScenarios } from '../scenario-execution/executableSc
 import { buildTestPlanPrompt, buildTestPlanManifest, buildRewritePrompt } from '../test-plan/testPlanBuilder.mjs'
 import { runProgressPlanningStage } from './progressPlanningStage.mjs'
 import { runProgressApprovalStage } from './progressApprovalStage.mjs'
-import { buildDepClassifierPrompt, buildDepClassifierManifest } from '../object-provisioning/depClassifierBuilder.mjs'
-// NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
-// top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
-// top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
@@ -40,21 +36,17 @@ import { resolveLaneCount } from '../environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
 import { readProgressTextOrNull, resolveProgressPath } from '../progress-tracking/progressRead.mjs'
 import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
-import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
+import { isDebugMode, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { loadRegistry, deleteProfile, saveRegistry } from '../environment/profileRegistry.mjs'
 import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
-import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAgentCompleteEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
-import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
-import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
-import { promoteClassifierOutput, classifierStagingOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { validateFixtureCoverage } from '../coverage-contract/fixtureCoverage.mjs'
@@ -72,7 +64,7 @@ import {
   appliedGateWaivers,
 } from '../coverage-contract/v3ExecutionRuntime.mjs'
 import { readGateWaiver } from '../coverage-contract/gateWaiver.mjs'
-import { bindStrategyTestRun, assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
+import { assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
 import { buildManifest, buildManifestLegacy } from '../coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../coverage-contract/manifestSchemaVersion.mjs'
@@ -89,6 +81,8 @@ import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/show
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 import { MAX_SPAWN_ATTEMPTS } from './stageLimits.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
+import { runInit } from './initStage.mjs'
+import { runDependencyClassification } from '../object-provisioning/dependencyClassificationStage.mjs'
 import { runObjectCreation } from '../object-provisioning/objectCreationStage.mjs'
 import { buildFindingsSectionForReport, hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
 import { runReview } from '../review/reviewStage.mjs'
@@ -205,370 +199,6 @@ function liftSkippedToPending(task) {
 }
 
 // --- Stage implementations ---
-
-// Async: build the Stage 2 prompt, switching to audit-and-enrich mode when a normalized seed exists.
-// Returns the prompt string. Exported for testing.
-export async function buildStage2SeedAwarePrompt({ qaPlanText, issueKey, runDir, strategyTestRunDir, envInfo, repoRoot }) {
-  const seedPath = join(runDir, 'objects_to_create.seed.normalized.json')
-  let seed = null
-  if (existsSync(seedPath)) {
-    seed = await readJson(seedPath, null)
-  }
-  // Best-effort: seed reusable existing objects from strategy-object-inventory so the
-  // classifier marks them created:true instead of re-creating them. Degrades to [] on any failure.
-  // repoRoot is injectable for tests; production callers omit it -> resolved from git.
-  // Lazy import: only the Stage-2 path needs the strategy-object-inventory + lib/ deps.
-  const { resolveInventoryMatches } = await import('../object-provisioning/inventoryQuery.mjs')
-  const inventoryMatches = await resolveInventoryMatches({ issueKey, planText: qaPlanText, envInfo, repoRoot: repoRoot ?? resolveRepoRoot() })
-  return buildDepClassifierPrompt(qaPlanText, issueKey, runDir, { strategyTestRunDir, inventoryMatches }, envInfo, seed)
-}
-
-// Pure: throw when any seed entry is missing from the final output or was reclassified.
-// Checks: (1) name still present, (2) source is still 'seed', (3) object_type unchanged,
-// (4) entry remains in the same array (strategy_objects vs standalone_files).
-// Caller handles retry.
-export function assertSeedEntriesPreserved(seed, output) {
-  const errors = []
-
-  // Build lookup maps for output entries
-  const outStrategyByName = new Map((output?.strategy_objects || []).map(e => [e.name, e]))
-  const outStandaloneByName = new Map((output?.standalone_files || []).map(e => [e.name, e]))
-
-  for (const e of (seed?.strategy_objects || [])) {
-    if (!e.name) continue
-    const out = outStrategyByName.get(e.name)
-    if (!out) {
-      if (outStandaloneByName.has(e.name)) {
-        errors.push(`'${e.name}' was reclassified from strategy_objects to standalone_files`)
-      } else {
-        errors.push(`'${e.name}' dropped from strategy_objects`)
-      }
-      continue
-    }
-    if (out.source !== 'seed') {
-      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
-    }
-    if (e.object_type && out.object_type !== e.object_type) {
-      errors.push(`'${e.name}' object_type changed from '${e.object_type}' to '${out.object_type}'`)
-    }
-  }
-
-  for (const e of (seed?.standalone_files || [])) {
-    if (!e.name) continue
-    const out = outStandaloneByName.get(e.name)
-    if (!out) {
-      if (outStrategyByName.has(e.name)) {
-        errors.push(`'${e.name}' was reclassified from standalone_files to strategy_objects`)
-      } else {
-        errors.push(`'${e.name}' dropped from standalone_files`)
-      }
-      continue
-    }
-    if (out.source !== 'seed') {
-      errors.push(`'${e.name}' source changed from 'seed' to '${out.source}'`)
-    }
-  }
-
-  if (errors.length > 0) {
-    throw new Error(`seed_entry_dropped: ${errors.join('; ')}`)
-  }
-}
-
-async function runInit(state, opts) {
-  const { task, run } = state
-
-  // Seed lock guard: must run even when init is already completed (resume scenario).
-  // If --objects-to-create is supplied and the seed was locked on a previous run with
-  // different content, reject immediately — before any other work.
-  if (opts.objectsToCreate) {
-    const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
-    const seedNormalizedPathGuard = join(opts.runDir, 'objects_to_create.seed.normalized.json')
-    if (existsSync(seedTargetPath)) {
-      const incoming = await readFile(opts.objectsToCreate, 'utf8')
-      const existing = await readFile(seedTargetPath, 'utf8')
-      if (incoming !== existing) {
-        throw new Error(
-          `Stage 1: seed already locked for this run (${seedTargetPath}). ` +
-          `Re-passing --objects-to-create with a different file is not supported. Start a fresh run instead.`
-        )
-      }
-      // Re-normalize if the deterministic sidecar is missing or corrupt (Stage 2 reads it;
-      // a lost sidecar would strand the run even on resume after init is completed).
-      let sidecarOk = false
-      if (existsSync(seedNormalizedPathGuard)) {
-        try { JSON.parse(await readFile(seedNormalizedPathGuard, 'utf8')); sidecarOk = true } catch { sidecarOk = false }
-      }
-      if (!sidecarOk) {
-        const lockedRaw = JSON.parse(existing)
-        const runIdForNorm = task.run_id || 'UNKNOWN'
-        await writeJson(seedNormalizedPathGuard, normalizeSeed(lockedRaw, runIdForNorm))
-      }
-    }
-  }
-
-  if (task.stages.init.status === 'completed') return state
-
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
-
-  await debugInit(opts.runDir, task.run_id || 'unknown')
-
-  const contextDir = join(opts.runDir, 'context')
-  await mkdir(contextDir, { recursive: true })
-  if (opts.qaPlan) {
-    await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
-    // Task 7 (coverage-contract v3): the planner writes qa_execution_contract.json
-    // ATOMICALLY next to qa_plan_final.md — when it exists beside the supplied
-    // plan, carry it into the run's context so the rollout gate
-    // (resolveExecutionContractForRun) can consume it. Absence is the normal
-    // old-plan case: legacy v1/v2 executes untouched.
-    const sidecarSource = join(dirname(opts.qaPlan), 'qa_execution_contract.json')
-    if (existsSync(sidecarSource)) {
-      await cp(sidecarSource, join(contextDir, 'qa_execution_contract.json'))
-    }
-  }
-
-  // --- Seed ingestion (Stage 1) ---
-  // When --objects-to-create is supplied, validate + copy + normalize the seed file.
-  // The normalized result is written as a deterministic sidecar for Stage 2 to read.
-  const seedTargetPath = join(opts.runDir, 'objects_to_create.seed.json')
-  const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
-
-  let taskWithSeedInputs = updatedTask
-  if (opts.objectsToCreate) {
-    if (existsSync(seedTargetPath)) {
-      // Same seed on resume — sidecar recovery already handled in the lock guard above.
-    } else {
-      let raw
-      try {
-        raw = JSON.parse(await readFile(opts.objectsToCreate, 'utf8'))
-      } catch (err) {
-        throw new Error(`Stage 1: seed file failed to parse as JSON (${opts.objectsToCreate}): ${err.message}`)
-      }
-      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-        throw new Error(
-          `Stage 1: --objects-to-create must be a JSON object, got: ${
-            raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw
-          }`
-        )
-      }
-      const RECOGNIZED = ['dashboards', 'personal_views', 'documents', 'users', 'standalone_files', 'strategy_objects', 'objects']
-      const isMatrix = raw.schema_version === 'sub-object-v1' && Array.isArray(raw.objects)
-      const hasAny = isMatrix || RECOGNIZED.some(k => Array.isArray(raw[k]) && raw[k].length > 0)
-      if (!hasAny) {
-        throw new Error(
-          `Stage 1: --objects-to-create has no recognized top-level array (expected one of: ${RECOGNIZED.join(', ')}, ` +
-          `or schema_version "sub-object-v1" with an objects[] array). ` +
-          `Found keys: ${Object.keys(raw).join(', ') || '(none)'}`
-        )
-      }
-      // F9: for sub-object-v1 manifests, validate structure early in Stage 1 so the error is
-      // surfaced with a clear "Stage 1 validation" message rather than a raw internal throw
-      // from parseMatrix deep inside runObjectCreation.
-      if (isMatrix) {
-        const { parseMatrix: validateMatrixSeed } = await import('../test-plan/subObjectV1.mjs')
-        try {
-          validateMatrixSeed(raw)
-        } catch (err) {
-          throw new Error(`Stage 1: sub-object-v1 seed validation failed: ${err.message}`)
-        }
-      }
-      // Normalize first — if normalization throws, we haven't written the lock
-      // file yet, so a retry will re-validate and re-normalize cleanly.
-      const normalized = normalizeSeed(raw, updatedTask.run_id || 'UNKNOWN')
-      await cp(opts.objectsToCreate, seedTargetPath)
-      await writeJson(seedNormalizedPath, normalized)
-      await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:seed', {
-        seed_source: opts.objectsToCreate,
-        schema: normalized.schema_version || 'legacy',
-        strategy_objects_count: (normalized.strategy_objects || []).length,
-        standalone_files_count: (normalized.standalone_files || []).length,
-        objects_count: (normalized.objects || []).length,
-        chapters_count: (normalized.chapters || []).length,
-        typed_index: normalized.typed_index,
-        warnings: normalized.warnings || [],
-      }))
-      taskWithSeedInputs = {
-        ...updatedTask,
-        inputs: { ...(updatedTask.inputs || {}), objects_to_create_seed: 'objects_to_create.seed.json' },
-      }
-    }
-  }
-  // --- end seed ingestion ---
-
-  const envData = {
-    envs: taskWithSeedInputs.envs || {},
-    project: taskWithSeedInputs.run_id,
-    headless: taskWithSeedInputs.flags?.headless ?? true,
-  }
-  await writeJson(join(contextDir, 'environment.json'), envData)
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
-
-  await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
-  await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
-  await seedRunUsageFile(opts.runDir)
-
-  // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
-  // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
-  const repoRoot = resolveRepoRoot()
-  const stCli = join(repoRoot, 'bin', 'strategy-test-run')
-  const args = ['begin', task.run_id, '--repo-root', repoRoot, '--json']
-  if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
-    args.push('--runs-root', resolve(process.env.QA_STRATEGY_TEST_RUNS_ROOT))
-  }
-  const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
-  if (result.signal === 'SIGTERM') {
-    throw new Error(
-      `strategy-test-run begin timed out after 30 minutes. The strategy-test-run process is still running.\n` +
-      `  Check status manually: ${stCli} ${args.join(' ')}`
-    )
-  }
-  if (result.status !== 0) {
-    const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
-    throw new Error(`strategy-test-run begin failed: ${errOut}\n  retry: ${stCli} ${args.join(' ')}`)
-  }
-  let payload
-  try { payload = JSON.parse(result.stdout) } catch {
-    throw new Error(`strategy-test-run begin returned non-JSON output: ${result.stdout}`)
-  }
-  if (!payload?.ok || typeof payload.run_dir !== 'string') {
-    throw new Error(`strategy-test-run begin payload missing ok/run_dir: ${result.stdout}`)
-  }
-
-  // Phase 1c: store the ABSOLUTE run dir plus the checkout it was created in. Storing it
-  // repo-root-relative is what stranded BCIN-8194 — resolveRepoRoot() returns the WORKTREE
-  // root inside a worktree, so when that worktree was deleted every later stage resolved
-  // the same relative path against the main repo, where it had never existed.
-  const runWithPath = bindStrategyTestRun(updatedRun, { runDir: payload.run_dir, repoRoot })
-
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
-  return { ...state, task: completedTask, run: completedRun }
-}
-
-async function runDependencyClassification(state, opts) {
-  const { task, run } = state
-  if (task.stages.dependency_classification?.status === 'completed') return state
-
-  // Read spawn events once — used for retry guard and attempt numbering below.
-  const dcSpawnCount = (await readEvents(opts.runDir))
-    .filter(e => e.kind === 'spawn' && e.stage === 'dependency_classification').length
-
-  // Resume check: if stage is in_progress and the objects manifest exists, mark completed
-  if (task.stages.dependency_classification?.status === 'in_progress') {
-    // Task 8 (run-dir-sharding, Increment 2 activation): the qa-dep-classifier subagent
-    // now writes its raw output to a staging file, never to objects_to_create/ directly
-    // (see depClassifierBuilder.mjs). Promote it into the canonical store BEFORE reading —
-    // installObjectsManifest is idempotent for an identical re-promotion (e.g. a crash
-    // between a prior promotion succeeding and its staging cleanup), so a legitimate
-    // resume never needs updateObjectsManifest here; a genuinely conflicting staged
-    // aggregate throws and leaves the staging file for diagnosis, same as any other
-    // hard failure in this stage.
-    const stagingPath = classifierStagingOutputPath(opts.runDir)
-    if (existsSync(stagingPath)) {
-      await promoteClassifierOutput(opts.runDir, stagingPath)
-    }
-    const output = await readObjectsManifest(opts.runDir)
-    if (output) {
-      // Phase 4c (B2 / item 3): pairs with the `spawn` event recorded at dispatch to
-      // bracket qa-dep-classifier's real working window — this stage's own start/end
-      // span resume-to-resume wall clock and include operator idle by construction
-      // (finishStageWithEvent's `end` fires below only once seed preservation is also
-      // confirmed). `dcSpawnCount` is this attempt's number: it was computed above from
-      // events already on disk, before this invocation appended anything new.
-      await appendAgentCompleteEvent(opts.runDir, {
-        stage: 'dependency_classification', attempt: dcSpawnCount, timestamp: nowIso(),
-      })
-      // When a seed was used, verify the subagent kept every seed entry.
-      const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
-      let seedPreserved = true
-      if (existsSync(seedNormalizedPath)) {
-        const seed = await readJson(seedNormalizedPath, null)
-        try {
-          assertSeedEntriesPreserved(seed, output)
-        } catch (err) {
-          seedPreserved = false
-          if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
-            const msg = `dependency_classification: ${err.message} after ${dcSpawnCount} spawn attempts`
-            await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg, 'Subagent dropped seed entries.'))
-            throw new Error(msg)
-          }
-          await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-            `dependency_classification: ${err.message} on attempt ${dcSpawnCount}`,
-            `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
-          ))
-        }
-      }
-      if (seedPreserved) {
-        // Write deterministic audit report sidecar when a seed was used
-        if (existsSync(seedNormalizedPath)) {
-          const seedForReport = await readJson(seedNormalizedPath, null)
-          const report = buildAuditReport(seedForReport, output, task.run_id || 'UNKNOWN')
-          if (report) {
-            await writeFile(join(opts.runDir, 'objects_audit_report.md'), report, 'utf8')
-          }
-        }
-        const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-        return { ...state, task: completedTask, run: completedRun }
-      }
-      // Seed entries were dropped — fall through to re-emit a fresh spawn manifest.
-      // The re-dispatched classifier overwrites the manifest on completion; the resume
-      // check above re-validates from scratch on every entry, so leaving the
-      // known-bad manifest in place until then is safe (the stage never completes
-      // with it — every path through `seedPreserved === false` re-emits below).
-    }
-
-    // Output missing after prior spawn — check retry limit
-    if (dcSpawnCount >= MAX_SPAWN_ATTEMPTS) {
-      const msg = `dependency_classification stage failed after ${dcSpawnCount} spawn attempts. Missing: objects_to_create.json`
-      await debugAppend(opts.runDir, formatProblemEntry(nowIso(), msg,
-        'Subagent failed to write output file — check absolute path and directory permissions.'))
-      throw new Error(msg)
-    }
-    await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
-      `dependency_classification output missing after spawn attempt ${dcSpawnCount}. Missing: objects_to_create.json`,
-      `Re-emitting spawn manifest (attempt ${dcSpawnCount + 1}/${MAX_SPAWN_ATTEMPTS}).`,
-    ))
-  }
-
-  // Read QA plan
-  const qaPlanPath = join(opts.runDir, 'context', 'qa_plan_input.md')
-  const qaPlanText = await readFile(qaPlanPath, 'utf8')
-  const parsedPlan = parseQaPlan(qaPlanText)
-
-  // Read the envs structure written in Stage 1 so the classifier knows which roles are configured
-  const envInfoForDep = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
-
-  const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'dependency_classification' })
-
-  // Task 8: create the staging directory ahead of dispatch so the prompt's "the directory
-  // already exists; do not create it" instruction (depClassifierBuilder.mjs) holds true —
-  // the classifier only ever writes its output file, never a directory.
-  await mkdir(dirname(classifierStagingOutputPath(opts.runDir)), { recursive: true })
-
-  // Build and write spawn manifest
-  const prompt = await buildStage2SeedAwarePrompt({
-    qaPlanText, issueKey: task.run_id, runDir: opts.runDir,
-    strategyTestRunDir, envInfo: envInfoForDep,
-  })
-  const manifest = buildDepClassifierManifest(opts.runDir, prompt)
-
-  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'dependency_classification:build', {
-    scenarioCount: parsedPlan.scenarios?.length || 0,
-    promptLength: prompt.length,
-  }))
-
-  const manifestPath = join(opts.runDir, 'spawn_manifest_dep_classifier.json')
-  await writeJson(manifestPath, manifest)
-
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'dependency_classification', { runDir: opts.runDir })
-  await appendSpawnEvent(opts.runDir, {
-    stage: 'dependency_classification', subagent: 'qa-dep-classifier',
-    attempt: dcSpawnCount + 1,
-    manifest_path: manifestPath, timestamp: nowIso(),
-  })
-
-  await saveState({ ...state, task: updatedTask, run: updatedRun })
-  throw spawnSignal(manifestPath)
-}
 
 export async function runProfileCollection(state, opts) {
   const { task, run } = state
