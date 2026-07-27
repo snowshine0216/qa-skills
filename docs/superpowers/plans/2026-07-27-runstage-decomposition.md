@@ -80,6 +80,8 @@ These emerged from a contradiction in this plan's own constraints and were ruled
 
 Such modules go in the **`relocated`** batch — not `slice-8` (which is reserved for `runStage.mjs` alone, so the terminal gate stays passable) and not `deferred` (which means the 45 pre-existing oversized modules this project never touches).
 
+**What `relocated` actually holds** (widened in Slice 4, and worth stating precisely because `computeViolationPaths` unions module-level and function-level violations into one path list): **any path whose only ratchet violation is a byte-identically relocated function — whether or not the containing module is itself oversized.** Slice 4 put `initStage.mjs` (185 lines) and `dependencyClassificationStage.mjs` (148) in the batch even though both modules are comfortably compliant, because each still houses a relocated function over 50 lines, and `validateAssignments` fails on any unassigned violation path. Do not assign a path that is not a violation at all. The definition above is the reason — **not** the machinery, which will not catch you: `validateAssignments` computes `assignedButNotAViolation` but deliberately excludes it from `ok` (`ratchet.mjs:196-198`) and `formatComparison` never prints it, so a spurious assignment passes silently. Slice 4 correctly left the compliant `seedAwarePrompt.mjs` unassigned.
+
 **Lower `runStage.mjs`'s recorded `lines` at every slice close.** `pruneBaseline` never lowers a still-present entry, so without this the file's shrink is invisible to its own gate and leaves regrowth headroom unprotected. This hand-edit tightens the gate and is the mirror image of the contested one that loosens it.
 
 ---
@@ -761,7 +763,7 @@ Expected output: `{"modules":46,"functions":49,"cycles":3,"reverseDeps":2,"facad
 
 - [ ] **Step 3: Write `assignments.json`**
 
-Every violation path must be assigned to a known batch or the gate fails. `runStage.mjs` belongs to `slice-8`, where it must finally reach the absolute limits; the other 45 oversized modules are explicitly deferred and out of scope for this project. (A third batch, `relocated`, was added during execution for modules born oversized by a byte-identically relocated function — see The Extraction Procedure.)
+Every violation path must be assigned to a known batch or the gate fails. `runStage.mjs` belongs to `slice-8`, where it must finally reach the absolute limits; the other 45 oversized modules are explicitly deferred and out of scope for this project. (A third batch, `relocated`, was added during execution — see The Extraction Procedure.)
 
 ```bash
 node --input-type=module -e "
