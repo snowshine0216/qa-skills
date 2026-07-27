@@ -320,6 +320,15 @@ than silent.
   code joins it. Whatever module houses it will be the next instance of
   this rule; expect it, do not re-litigate it when it lands.
 
+**Widened in Slice 4 — see "## Slice 4" below.** Everything above frames the
+`relocated` batch purely around the module-level birth-size conflict (a
+module born over 200 lines solely because the relocated function already
+is). Slice 4 added the batch's first members that never trip that
+module-level threshold at all — a function-level-only shape this section
+did not anticipate. The definition below is the current, superseding one;
+this section's framing is kept as the historical record of why the
+mechanism exists, not as the last word on what the batch holds.
+
 ## Slice 2 — extract the object-creation stage
 
 Pure structural movement: `runObjectCreation` and its three private helpers
@@ -455,6 +464,9 @@ which touch executable code:
    for whoever eventually picks those up. `runStage.mjs` itself stays in
    `slice-8`, so the terminal gate now measures only what it should — the
    entrypoint's own remaining violations — and can eventually pass.
+   (Slice 4 widened this batch's definition beyond the module-level case
+   narrated here — see "## Slice 4" below and the amended standing rule
+   above.)
 2. **`runStage.mjs`'s baseline `lines` was still `3744`, four slices' worth
    of shrinkage behind the actual file.** `pruneBaseline` never lowers a
    still-present entry — it only removes entries that dropped out of
@@ -701,3 +713,158 @@ of which touch behavior:
   twelve moved fragments (extracted from the pre-edit file before any
   edit) against their new homes, function by function — all twelve
   returned empty diffs, including after the `reviewArtifacts.mjs` split.
+
+## Slice 4 — extract init and dependency classification
+
+Pure structural movement, with one seam correction over the brief: the
+brief grouped `buildStage2SeedAwarePrompt` and `assertSeedEntriesPreserved`
+into the same module as `runInit`, on declaration proximity. Neither is
+reachable from `runInit` — both are called only from
+`runDependencyClassification` (`assertSeedEntriesPreserved` at its old line
+486, `buildStage2SeedAwarePrompt` at its old line 548). This is the third
+slice in a row where the plan's grouping came from proximity rather than a
+call graph and was wrong (see Slice 3's own note on the same pattern). Four
+symbols moved to three new modules, not two:
+
+| module | contents |
+| --- | --- |
+| `pipeline/initStage.mjs` | `runInit` |
+| `object-provisioning/dependencyClassificationStage.mjs` | `runDependencyClassification` |
+| `object-provisioning/seedAwarePrompt.mjs` | `buildStage2SeedAwarePrompt`, `assertSeedEntriesPreserved` |
+
+The `NOTE:` comment at the old `runStage.mjs:32-34` (explaining why
+`inventoryQuery.mjs` is imported lazily inside `buildStage2SeedAwarePrompt`,
+so partial test fixtures like `knowledge_save` don't need to ship the
+strategy-object-inventory skill) sat above an unrelated import line in the
+original file, not above the function it documents. It moved verbatim to
+`seedAwarePrompt.mjs`, placed directly above `buildStage2SeedAwarePrompt`'s
+own leading comment — outside the function body, so the move added no line
+to a body the byte-identity rule protects. The lazy import's specifier
+changed from `'../object-provisioning/inventoryQuery.mjs'` to
+`'./inventoryQuery.mjs'` (now a sibling); the import itself stayed lazy.
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 2339 |
+| after | 1969 |
+
+### Three new modules
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `pipeline/initStage.mjs` | 185 | `runInit=169` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+| `object-provisioning/dependencyClassificationStage.mjs` | 148 | `runDependencyClassification=125` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+| `object-provisioning/seedAwarePrompt.mjs` | 83 | none |
+
+**All three land under the 200-line module cap — the first slice where this
+holds for every new module.** No `oversizedModules` baseline addition was
+needed for any of the three.
+
+### The `relocated` batch definition widens
+
+Every prior instance of the `relocated` batch (Slice 2's
+`objectCreationStage.mjs`, Slice 3's `reviewStage.mjs`) was a **module-level**
+relocation-born entry: the module itself crossed 200 lines solely because
+the byte-identity-protected function it was built to house already had.
+This slice's two `relocated` members are a different shape neither earlier
+section anticipated: `initStage.mjs` (185) and
+`dependencyClassificationStage.mjs` (148) are both **module-level
+compliant**. They're in the batch purely because the *function* they house
+(`runInit`=169, `runDependencyClassification=125`) was already an
+`oversizedFunctions` baseline violation before this slice touched it, and
+per the Slice 1 standing rule that violation travels with the function —
+renamed to its new path, not dropped — regardless of whether the new home
+is itself oversized. `computeViolationPaths` counts a function-level
+violation toward its containing path exactly the same as a module-level
+one, so both new paths still needed a batch assignment even though neither
+tripped `oversizedModules`.
+
+`relocated`, not `deferred` or a `slice-N`, is still the only fit: `deferred`
+is reserved for the 45 pre-existing violations this project never touches
+(these two are both touched, by this slice, moving code that used to be
+`runStage.mjs`'s own violation), and no `slice-N` batch names anything but
+`runStage.mjs` itself. By elimination, `relocated` is correct — but its
+definition needed to widen to admit it.
+
+**Current definition, superseding the module-level framing in the standing
+rule above:** the `relocated` batch holds every path whose only ratchet
+violation is a byte-identically relocated function — whether or not that
+function is large enough to also make its containing module oversized on
+its own. A module-level relocation-born entry (Slices 2-3) and a
+function-level-only one (Slice 4) are the same thing at the ratchet's level
+of description: a violation that predates this project, carried forward
+by a structural move, neither introduced nor absolved by the move itself.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: lowered `pipeline/runStage.mjs`'s
+  `oversizedModules` entry from `2339` to `1969` (measured, not computed),
+  per the standing practice from Slice 2 onward.
+- Renamed the `oversizedFunctions` entry for `runInit` — `path` changed from
+  `.../pipeline/runStage.mjs` to `.../pipeline/initStage.mjs`, `lines: 169`
+  unchanged (sanctioned rename, per the Slice 1 standing rule).
+- Renamed the `oversizedFunctions` entry for `runDependencyClassification` —
+  `path` changed from `.../pipeline/runStage.mjs` to
+  `.../object-provisioning/dependencyClassificationStage.mjs`, `lines: 125`
+  unchanged (same rule).
+- `test-support/qbt-ratchet/assignments.json`: added
+  `pipeline/initStage.mjs: "relocated"` and
+  `object-provisioning/dependencyClassificationStage.mjs: "relocated"` — see
+  "The `relocated` batch definition widens" above for why. Did **not** add
+  an entry for `seedAwarePrompt.mjs` — it is fully compliant (83 lines, zero
+  oversized functions), and assigning a non-violating path would trip
+  `assignedButNotAViolation`.
+
+### Repointed importers
+
+One test file imported the two seed-aware helpers directly from
+`runStage.mjs`: `skills/qa-browser-test/scripts/test/stage2SeedBranch.test.mjs:5`,
+repointed to `../lib/object-provisioning/seedAwarePrompt.mjs` in the same
+commit, import-line only, no assertion or fixture touched. A repo-wide grep
+(including dynamic `import()` of `runStage.mjs`, per the precedent Slice 3
+established) confirmed no other file imports any of the four moved symbols
+— `runInit` and `runDependencyClassification` are consumed only through
+`STAGE_HANDLERS` inside `runStage.mjs` itself and are not re-exported (no
+dynamic importer destructures either name, unlike Slice 3's `runReview`).
+
+### Two Minors recorded for the post-decomposition pass (not fixed here)
+
+1. **`seedAwarePrompt.mjs`'s name covers only one of its two exports.**
+   `buildStage2SeedAwarePrompt` builds a prompt; `assertSeedEntriesPreserved`
+   builds nothing — it's a pure seed-vs-output validator. Not split into a
+   fourth module: the call-graph seam only calls for the two functions to
+   move together (both are `runDependencyClassification`'s dependencies),
+   and the pairing already matches
+   `stage2SeedBranch.test.mjs`'s own `describe('Stage 2 seed-aware helpers')`
+   grouping.
+2. **The traveled `NOTE:` at `seedAwarePrompt.mjs`'s top still reads "so
+   runStage's other stages don't eagerly pull in…"** — stale now that the
+   module is not `runStage.mjs`. Left verbatim, correctly, under the
+   no-comment-improvement rule; the wording did not change even though the
+   module did. Needs the post-decomposition comment pass; nothing else will
+   record it if not noted here.
+
+### Verification
+
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0).
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and out of
+  scope, matching the known-good tally exactly.
+- Byte-identity: reconstruction diff (base file minus the four moved spans,
+  compared against the post-move file) plus four per-function diffs
+  (extracted from the pre-edit file before any edit, diffed against each
+  new home) — see the task-9 report for the full diff output. Every
+  difference is an import-line change, a sanctioned `export` keyword
+  addition, the one sanctioned lazy-import specifier rewrite, or the
+  collapse of four now-adjacent separator blank lines into the single
+  blank line the surrounding code already had (reviewed and confirmed:
+  the one rule governs moved function *bodies*, all four of which are
+  byte-identical; the collapsed lines are top-level separators belonging
+  to no body, and the base file has never contained a run of 2+ consecutive
+  blank lines anywhere, including after three prior slices of the same
+  kind of removal).
