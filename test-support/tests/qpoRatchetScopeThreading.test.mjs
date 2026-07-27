@@ -10,6 +10,7 @@ import { QPO_SCOPE, QBT_SCOPE } from '../qpo-ratchet/scopes.mjs'
 import { isProductionModule, listProductionModules } from '../qpo-ratchet/scope.mjs'
 import { resolveSpecifier, buildImportGraph } from '../qpo-ratchet/importGraph.mjs'
 import { buildInventory } from '../qpo-ratchet/inventory.mjs'
+import { deriveFacadeFindings } from '../qpo-ratchet/facadeImportAnalysis.mjs'
 
 const REPO_ROOT = repoRoot()
 const QBT_RUNSTAGE = 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'
@@ -63,5 +64,39 @@ describe('the graph and inventory reach qa-browser-test under the qbt scope', ()
     const runStage = inventory.modules.find((m) => m.path === QBT_RUNSTAGE)
     expect(runStage).toBeDefined()
     expect(runStage.lines).toBeGreaterThan(1000)
+  })
+})
+
+describe('deriveFacadeFindings honours the scope', () => {
+  it('sees an in-scope qbt facade route the qpo default cannot, because resolveSpecifier refuses a qbt-rooted specifier under the qpo scope', async () => {
+    const inventory = await buildInventory(REPO_ROOT, QBT_SCOPE)
+
+    // classifyAdvisoryClaims is imported into legacyObjectAdapter.mjs from
+    // componentReadiness.mjs, which only re-exports it — its physical home
+    // is advisoryClaims.mjs. This is a real, in-scope facade route under the
+    // qbt scope: a "scope accepted but ignored" implementation could not
+    // produce it, because resolveSpecifier would then check every specifier
+    // against QPO_SCOPE's productionRoot and refuse it as out-of-scope.
+    const qbtFindings = deriveFacadeFindings(inventory.modules, QBT_SCOPE)
+    expect(qbtFindings.facadeRoutedImports).toContainEqual({
+      file: 'skills/qa-browser-test/scripts/lib/object-provisioning/legacyObjectAdapter.mjs',
+      line: 13,
+      name: 'classifyAdvisoryClaims',
+      importedFrom: 'skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs',
+      physicalHome: 'skills/qa-browser-test/scripts/lib/object-provisioning/advisoryClaims.mjs',
+    })
+
+    // The qpo default over the SAME modules sees none of this: every
+    // binding.source in these qa-browser-test-rooted modules fails
+    // isProductionModule under QPO_SCOPE's productionRoot, so
+    // resolveSpecifier(fromPath, binding.source) returns null and
+    // analyzeBinding treats every import as external/out-of-scope.
+    const qpoDefaultFindings = deriveFacadeFindings(inventory.modules)
+    expect(qpoDefaultFindings.facadeRoutedImports).toEqual([])
+
+    // Pinned current counts under the qbt scope — update if the
+    // qa-browser-test tree's facade routing legitimately changes.
+    expect(qbtFindings.facadeRoutedImports.length).toBe(8)
+    expect(qbtFindings.unresolvableChains.length).toBe(0)
   })
 })
