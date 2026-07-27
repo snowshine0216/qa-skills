@@ -285,3 +285,108 @@ baseline rename (path changes, line count preserved) — never a quiet
 baseline drop, and never an in-flight split of the function to satisfy the
 birth rule — is the correct and only sanctioned mechanism for carrying its
 violation forward. Do not re-litigate this in a later slice.
+
+## Slice 2 — extract the object-creation stage
+
+Pure structural movement: `runObjectCreation` and its three private helpers
+(`warnIncompleteObjectsAtHandoff`, `mergeProfilesTransform`,
+`collectZeroFindingObjectEntries`) moved to a new
+`object-provisioning/objectCreationStage.mjs`. Three findings/zero-finding
+helpers that used to sit physically nearby but are actually consumed by
+`runExecution` and `runFinalReport` (which stay in `runStage.mjs`) moved to
+a new `unit-commit/findingsSummary.mjs` instead, beside the existing
+`findingsTracker.mjs`.
+
+### An eighth symbol: `spawnSignal`
+
+`runObjectCreation` throws `spawnSignal(...)` three times. `spawnSignal` is
+a small, unexported, module-private helper in `runStage.mjs`, used at 8
+other call sites that stay behind — so it could not simply move with
+`runObjectCreation`, and could not be imported back either:
+`runStage.mjs` is the QBT ratchet's sole registered entrypoint
+(`test-support/qpo-ratchet/scopes.mjs` `QBT_SCOPE`), so a domain module
+importing `spawnSignal` back from it would be simultaneously a new
+domain->entrypoint reverse dependency and a new two-file import cycle —
+exactly the violation class Slice 1 eliminated. Flagged this before
+cutting any code (per the brief's "ask rather than improvise" instruction)
+rather than guessing between duplicating the helper or hoisting it.
+Resolution: hoist `spawnSignal` into a new `pipeline/spawnSignal.mjs`,
+mirroring the exact precedent `pipeline/stageLimits.mjs` set in Slice 1 for
+the identical problem shape (`MAX_SPAWN_ATTEMPTS`). Call sites did not
+change — `throw spawnSignal(manifestPath)` reads identically whether the
+name is module-local or imported. Treated as the eighth authorized symbol
+for this slice, moved under the same byte-identity rule as the other
+seven: comment + function cut unchanged, `export` added.
+
+**Note for the post-Slice-8 sweep:** `pipeline/spawnSignal.mjs` is now the
+*second* module establishing a domain-to-`pipeline/` import direction;
+`coverage-contract/eligibilityInputs.mjs` importing `MAX_SPAWN_ATTEMPTS`
+from `pipeline/stageLimits.mjs` (Slice 1) was the first, already logged in
+Slice 1's review as a deferred Minor noting that a neutral home would make
+that direction unavailable rather than merely unused. Both instances
+should be revisited together, not separately, once Slice 8 closes
+`runStage.mjs`'s own violations. Not acted on in this slice.
+
+### `runStage.mjs` line count
+
+| | lines | oversized fns |
+|---|---|---|
+| before | 3325 | 13 |
+| after | 2900 | 12 |
+
+### Two new modules (plus `spawnSignal.mjs`)
+
+| module | lines | oversized fns |
+|---|---|---|
+| `object-provisioning/objectCreationStage.mjs` | 371 | `runObjectCreation=268` (expected — baseline rename, assigned `slice-8`) |
+| `unit-commit/findingsSummary.mjs` | 89 | none |
+| `pipeline/spawnSignal.mjs` | 13 | none |
+
+`objectCreationStage.mjs` is over the 200-line module cap — expected and
+pre-authorized by the brief ("`runObjectCreation` itself stays over 200 in
+its own file until Slice 8 work reduces it"). Not split further; no third
+module invented.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: hand-edited the
+  `oversizedFunctions` entry for `runObjectCreation` — `path` changed from
+  `.../pipeline/runStage.mjs` to
+  `.../object-provisioning/objectCreationStage.mjs`, `lines: 268`
+  unchanged (sanctioned rename, per the Slice 1 standing rule).
+- Also added a brand-new `oversizedModules` entry —
+  `object-provisioning/objectCreationStage.mjs`, `lines: 371` — since the
+  whole-file violation for a freshly created module has no prior baseline
+  entry to rename from (unlike the function-level one).
+- `test-support/qbt-ratchet/assignments.json`: added
+  `object-provisioning/objectCreationStage.mjs: "slice-8"` — it is
+  `runStage.mjs` code merely relocated, and Slice 8 is where the
+  entrypoint's own violations are meant to close, per the brief.
+- `findingsSummary.mjs` and `spawnSignal.mjs` needed no baseline or
+  assignments edits — both are fully compliant (no oversized module, no
+  oversized function).
+
+### Repointed importers
+
+Three test files imported `runObjectCreation` from `runStage.mjs`;
+repointed to `../lib/object-provisioning/objectCreationStage.mjs` in the
+same commit, import-line only, no assertion or fixture touched:
+`runStageFindingsPromptManifest.test.mjs`,
+`runStageProfilesSnapshot.test.mjs`, `runStageObjectCreationManifest.test.mjs`.
+A repo-wide grep confirmed no other file imports any of the eight moved
+symbols from `runStage.mjs`.
+
+### Verification
+
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and
+  out of scope, matching the known-good tally exactly.
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0).
+- Byte-identity: `git diff -M HEAD -- skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs`
+  reviewed line by line — every removed block is one of the eight moved
+  symbols (or the dead imports they left behind), every added line is
+  either a new import statement or a pruned/narrowed existing import line.
+  No surviving statement changed.

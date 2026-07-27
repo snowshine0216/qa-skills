@@ -41,6 +41,10 @@
       "lines": 229
     },
     {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
+      "lines": 371
+    },
+    {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
       "lines": 362
     },
@@ -307,7 +311,7 @@
       "lines": 52
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
       "name": "runObjectCreation",
       "lines": 268
     },
