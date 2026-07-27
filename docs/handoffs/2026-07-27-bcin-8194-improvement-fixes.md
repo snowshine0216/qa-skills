@@ -3,17 +3,23 @@
 ## Goal
 
 Implement `plans/2026-07-26-bcin-8194-improvement-fixes.md` — the v3 pipeline gaps and improvement
-items mined from the BCIN-8194 run. Phases 1, 2, and 4 (4a/4b/4c) are shipped. Phase 3a remains
-blocked on a missing join key (see Deviations) — **this is the next actionable item**. Phases 5, 6,
-7 are untouched, each gated on its own open question or explicitly ordered last.
+items mined from the BCIN-8194 run. Phases 1, 2, and 4 (4a/4b/4c) are shipped. **Phase 3a is now
+unblocked**: its "no join key" premise was investigated and disproved — the real cause is staleness,
+and an approved plan exists (`plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md`).
+**Implementing that plan is the next actionable item.** Phases 5, 6, 7 are untouched, each gated on
+its own open question or explicitly ordered last.
 
 ## Branch + PR
 
 - Phases 1–2: branch `claude/qa-browser-test-fix-plan-8335d3` — PRs #411 (Phases 1–2) · #412
   (SKILL.md line-count off-by-one + verb docs) · #414 (stray-file scan crash) — all merged.
   Commits: `90564d3` plan · `534a7d7` Phases 1a/1b/2a/2b · `8f76359` Phase 1c · `8e5d975` findings.
-- Task A + Phase 4 (this refresh): branch `worktree-bcin8194-phase4-fixes` — [PR #420](https://github.com/xuyin_mstr/qa-skills/pull/420),
+- Task A + Phase 4: branch `worktree-bcin8194-phase4-fixes` — [PR #420](https://github.com/xuyin_mstr/qa-skills/pull/420),
   merged. Commits: `cab60d91` frozen-fixture drift guards (Task A) · `7c9746d8` Phase 4a/4b/4c.
+- Phase 3a investigation + plan (this refresh): worktree
+  `.claude/worktrees/qa-bcin8194-stage5-reconcile`, branch
+  `worktree-qa-bcin8194-stage5-reconcile` off `main` at `e1ffecaa`. **Nothing committed yet** — the
+  only new file is the plan doc (untracked). No PR yet.
 
 ## Environment
 
@@ -114,21 +120,78 @@ npx vitest run skills/qa-browser-test lib
 
 ## Remaining (ordered)
 
-- [ ] **Phase 3a — needs a real join key first. THIS IS NEXT.** See Deviations. Do NOT implement
-      as originally specified in the plan.
+- [ ] **Phase 3a — plan approved, implementation not started. THIS IS NEXT.** Follow
+      `plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md`, NOT the original plan's step
+      3a (whose premise was wrong — see Deviation 1). Five steps: stamp `source_plan_sha256` at
+      classifier-promotion time → new pure `v3ObjectReconcile.mjs` (fail-closed
+      `OBJECTS_TO_CREATE_STALE` + title-crosswalk reconcile) → wire into Stage 5 before the pending
+      filter → teach `out_of_scope` to the status enum + final report → add
+      `reset-dependency-classification` operator verb. Contained entirely in `skills/qa-browser-test`:
+      **no qa-plan-orchestrator change and no manifest schema bump needed.**
+      Two open questions answered by the user in-session: (Q1) the recovery verb resets stage status
+      only, does NOT delete the stale store — `installObjectsManifest`'s existing
+      `OBJECTS_ALREADY_EXISTS` guard surfaces the conflict; (Q2) a v3 manifest with an absent
+      `plan_sha256` fails closed too, never treated as vacuously fresh.
+- [ ] **runStage.mjs decomposition — separate workstream, plan not yet written.** Raised in-session.
+      The file is **3,693 lines, 5x the next-largest module** (730); `runExecution` alone is ~566 and
+      `runObjectCreation` ~350. The repo's real 200-line ratchet (`test-support/qpo-ratchet`,
+      `OVERSIZED_MODULE_LINES = 200`) covers **qa-plan-orchestrator only**, which is why this drifted —
+      any decomposition plan should extend the ratchet to qa-browser-test or it will drift again.
+      Constraints: **94 files** reference runStage.mjs and `run.sh` spawns it **by path** in 8 places,
+      so that path must stay stable. Agreed sequencing: do Phase 3a FIRST (it adds only ~15 lines
+      there, and its new tests become the refactor's safety net); never mix the refactor with a
+      behavior change or bisection is lost. Optional middle path: extract `runObjectCreation` as a
+      pure no-behavior-change commit 1, then Phase 3a as commit 2 in the same PR.
 - [ ] **Phase 5** — gated on plan open question **Q3** (canonical per-fixture privilege source).
       Lockout safety is non-negotiable: privilege *query* on an existing session, never a login probe.
 - [ ] **Phase 6** — Stage 5 parallel dispatch, opt-in, explicitly last and largest.
 - [ ] **Phase 7** — gated on **Q4** (`mail_sink` / `QA_MAILSINK_URL` env role).
+
+## Phase 3a re-investigation (2026-07-27) — the join key exists; the data was stale
+
+Supersedes Deviation 1's conclusion. Full write-up + the plan it produced:
+`plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md`.
+
+**The problem is a missing freshness invariant, not a missing join key.** Nothing stamps
+`objects_to_create` with the plan revision it was derived from, and nothing checks that stamp against
+the frozen manifest's `plan_sha256` before Stage 5 dispatches.
+
+Evidence (all re-verifiable; the probe used a synthetic fixture, never BCIN-8194's data):
+
+1. **Legacy v1/v2 already joins on exactly the key we need.** `manifestBuilder.mjs:20-42`
+   (`buildBindingLookup`/`resolveFixture`) resolves each check's `fixture_name` from
+   `objects_to_create.iteration_fixture_bindings` keyed on `(source_scenario_id, dimension, value,
+   surface)`. It works because both artifacts derive from the SAME `qa_plan_input.md` `Iterates:`
+   lines — one via `parseQaPlan`, one via the qa-dep-classifier agent, which `BINDING_RULE`
+   (`depClassifierBuilder.mjs:20`) instructs to copy them verbatim.
+2. **v3 never reads objects_to_create, and its staleness check never re-derives from it.**
+   `runStage.mjs:813-827` builds the v3 manifest solely from `consumption.contract`. Contrast v2 at
+   `runStage.mjs:871-876`, which re-derives from CURRENT `objectsToCreate` every resume — v2 is
+   structurally immune to this failure; v3 has no equivalent guard.
+3. **BCIN-8194's frozen manifest is provably CURRENT, and its objects store is provably OLD.**
+   The manifest's `plan_sha256` byte-matches today's `context/qa_plan_input.md`; all 40 campaign
+   `scenario_titles` match 1:1 and uniquely against a fresh `parseQaPlan`; the manifest's 12-dimension
+   vocabulary is an EXACT set match with the plan's 12 `Iterates:` dimensions. The stale bindings
+   reference an older revision entirely — e.g. today's `scenario-02` is `subscribe-to-email-privilege`,
+   while the stale binding for `scenario-02` names `email-delivery-on-trigger`/`MBX_TwoRecipients`.
+   **Stage 2 was never re-run after the plan's last refine.**
+4. **Synthetic fresh-run probe confirmed the mechanism end-to-end**: fresh bindings resolve
+   `in_scope: true`; a deliberately-injected stale binding resolves `in_scope: false`.
+
+Consequence for the fix: the original plan's two candidate options (manifest schema change carrying
+object references / reconcile at manifest-regen time) are **both unnecessary**. The join is
+recoverable inside `skills/qa-browser-test` alone via a `parseQaPlan` title→id crosswalk, once
+freshness is enforced.
 
 ## Deviations
 
 Both recorded in the plan doc itself (commit `8e5d975`, "Implementation findings" section) so they
 survive independently of this file.
 
-1. **Phase 3a NOT implemented — the plan's premise has no join key.** Step 3a assumes the Stage-5
-   object queue can be reconciled against the frozen `coverage_execution_manifest.json`. Verified
-   three ways against the real BCIN-8194 artifacts:
+1. **Phase 3a NOT implemented — ~~the plan's premise has no join key~~ SUPERSEDED 2026-07-27.**
+   The observations below are all still true of BCIN-8194's on-disk artifacts, but the *conclusion*
+   drawn from them ("there is no join key") was **wrong**. See "Phase 3a re-investigation" below for
+   what is actually happening and what to implement instead. Original observations, unchanged:
    - The manifest's only object vocabulary is the **logical** `fixture`/`fixture_name` — 5 capability
      classes (`DOC_Subscribable`, `DSH_SnapshotCapable`, `RPT_Subscribable`, `SUB_EmailBursting`,
      `SUB_MigratedSnapshot`).
@@ -140,11 +203,8 @@ survive independently of this file.
      values in a different 2-digit numbering scheme.
 
    A name-keyed reconcile would mark **all 21** objects `out_of_scope` and Stage 5 would dispatch
-   nothing — the exact opposite of the intent. `CLI_BIWeb` really is stale (A6 is a true
-   observation), but its staleness is only legible in the pre-v3 `scenario-NNN` vocabulary, because
-   this run's objects store predates its v3 manifest regeneration. **Correct fix: either a manifest
-   schema change carrying object references (the plan lists that as out of scope), or a reconcile at
-   manifest-REGEN time rather than Stage-5 dispatch time.** Re-derive the join before attempting this.
+   nothing — the exact opposite of the intent. (Still true: a *name*-keyed reconcile is wrong. The
+   error was concluding no join key exists at all.)
 
 2. **Verification row 1a's arithmetic contradicts the plan's own predicate.** Row 1a asserts "the 5
    Android/iOS units block". Under same-fixture-AND-same-unit-surface, an `Android-Subscription`
@@ -199,6 +259,12 @@ survive independently of this file.
 
 ## Next command to run
 
+Establish the baseline BEFORE touching anything (expected: **2 failed**, both pre-existing in
+`lib/tests/qaSkillDocumentationDiagrams.test.mjs` — see Gotchas):
+
 ```
 npx vitest run skills/qa-browser-test lib
 ```
+
+Then implement `plans/2026-07-27-bcin-8194-phase3a-stale-fixture-reconcile.md` step 1, TDD —
+failing test first in `skills/qa-browser-test/scripts/test/object-provisioning/classifierPromotion.test.mjs`.
