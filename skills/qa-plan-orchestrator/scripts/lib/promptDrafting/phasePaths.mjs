@@ -95,8 +95,16 @@ async function readRequiredJson(path, label) {
   return parsed
 }
 
-export async function assertPhasePrerequisites(phaseId, featureId, runDir) {
-  const task = await readRequiredJson(join(runDir, 'task.json'), 'task.json')
+/**
+ * Pure: the files `phaseId` requires on disk before it may run — the phase's
+ * own input contract, in the order the prerequisite check enforces it.
+ *
+ * Extracted from assertPhasePrerequisites (S3) so the trace can DECLARE a
+ * phase's inputs from the same source that enforces them. A hand-written second
+ * list would drift, and a declared path nothing ever reads is worse than no
+ * declaration at all: it manufactures a permanent completeness violation.
+ */
+export function resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task = {}) {
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const requiredFiles = {
     phase3: [join(runDir, 'context', `artifact_lookup_${featureId}.md`)],
@@ -122,8 +130,12 @@ export async function assertPhasePrerequisites(phaseId, featureId, runDir) {
     ],
   }
 
-  const files = requiredFiles[phaseId] || []
-  for (const filePath of files) {
+  return requiredFiles[phaseId] || []
+}
+
+export async function assertPhasePrerequisites(phaseId, featureId, runDir) {
+  const task = await readRequiredJson(join(runDir, 'task.json'), 'task.json')
+  for (const filePath of resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)) {
     if (!(await fileExists(filePath))) {
       throw new Error(`Missing required prerequisite for ${phaseId}: ${filePath}`)
     }

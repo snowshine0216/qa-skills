@@ -1,0 +1,151 @@
+// The stage half of the run trace, emitted NODE-SIDE.
+//
+// run.sh already drives a stage lifecycle in bash (node costTrackerHook
+// open|fail|close, writing cost_events.jsonl) with the round in hand, so the
+// obvious question is why this lives in node at all. Two reasons, and the second
+// only became true with resolveTraceAttempt: the io declaration needs
+// per-branch knowledge bash does not have, and node can now derive the SAME
+// attempt bash used instead of inventing one.
+//
+// That makes one asymmetry mandatory. On SPAWN_MANIFEST, run.sh exits 0 WITHOUT
+// calling the close hook, so a spawning stage legitimately carries an `open`
+// with no `close` in cost_events until the resumed process closes it. The trace
+// reproduces that shape exactly — otherwise the S6 completeness gate, whose
+// expectations come from PHASE_ORDER x cost_events.jsonl and NEVER from the
+// trace, reads every normal spawn as a missing close.
+//
+// A spawn is therefore a stage PAUSE: `open`, a `step` record naming the
+// manifest, and no terminal stage row. The step is what lets a reader tell
+// "paused for a subagent" apart from "crashed leaving the stage open" without
+// widening the closed four-verb stage lifecycle or touching cost_events, which
+// must stay byte-stable as the gate's independent oracle.
+//
+// Every record is built through lib/run-trace/events.mjs. A hand-rolled object
+// literal that failed validateRecord would be REFUSED by the writer, and the
+// refusal itself counts as a trace loss.
+import { createHash } from 'node:crypto'
+import { readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { nowIso } from '../../../../../lib/json-io.mjs'
+import { appendTrace, appendTraceSync } from '../../../../../lib/run-trace/writer.mjs'
+import { buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
+import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
+import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
+import { declaredPhaseIo } from './phaseDeclaredIo.mjs'
+
+export const SPAWN_PAUSE_STEP = 'spawn_pause'
+
+const PAUSE_REASON = 'stage paused for a subagent; the resumed process closes it. SPAWN_MANIFEST:'
+
+function describeError(error) {
+  if (error instanceof Error) return `${error.name}: ${error.message}`
+  return `non-Error thrown: ${String(error)}`
+}
+
+function readTask(runDir) {
+  try {
+    return JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+// bytes/sha are only meaningful for a file that is actually there. `present:
+// false` with null bytes is a declared artifact that did not land; `bytes: 0`
+// would claim a real empty file (see buildIoRecord).
+function inspect(path) {
+  try {
+    return {
+      present: true,
+      bytes: statSync(path).size,
+      sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+    }
+  } catch {
+    return { present: false, bytes: null, sha256: null }
+  }
+}
+
+function stageRecord(ctx, lifecycle, error) {
+  return buildStageRecord({
+    stage: ctx.stage,
+    attempt: ctx.attempt,
+    timestamp: nowIso(),
+    lifecycle,
+    error: error ? describeError(error) : null,
+  })
+}
+
+function pauseRecord(ctx, manifestPath) {
+  return buildStepRecord({
+    stage: ctx.stage,
+    attempt: ctx.attempt,
+    timestamp: nowIso(),
+    name: SPAWN_PAUSE_STEP,
+    status: 'ok',
+    reason: `${PAUSE_REASON} ${manifestPath}`,
+  })
+}
+
+async function appendDeclaredIo(ctx, direction) {
+  const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, ctx.task)
+  for (const entry of declared) {
+    if (entry.direction !== direction) continue
+    const { present, bytes, sha256 } = inspect(entry.path)
+    await appendTrace(ctx.runDir, buildIoRecord({
+      stage: ctx.stage,
+      attempt: ctx.attempt,
+      timestamp: nowIso(),
+      direction,
+      path: entry.path,
+      declared: true,
+      present,
+      bytes,
+      sha256,
+    }))
+  }
+}
+
+/** Open a stage and declare its inputs. Never throws. */
+export async function beginPhaseTrace(phaseId, featureId, runDir) {
+  const ctx = {
+    runDir,
+    stage: phaseId,
+    featureId,
+    attempt: await resolveTraceAttempt(runDir, phaseId),
+    task: readTask(runDir),
+  }
+  await appendTrace(runDir, stageRecord(ctx, 'open'))
+  await appendDeclaredIo(ctx, 'in')
+  return ctx
+}
+
+/**
+ * Close the stage, fail it, or leave it paused. Never throws, and never
+ * inspects or alters what the phase computed.
+ *
+ * Outputs are declared on close AND on fail — on a failure, that a declared
+ * artifact is absent is precisely the signal. They are NOT declared on a pause:
+ * the stage has not ended, so "the output is missing" is not yet a fact about
+ * the run, it is just where the pipeline stopped.
+ */
+export async function endPhaseTrace(ctx, error) {
+  if (!ctx) return
+  if (error instanceof OrchestratorSpawnSignal) {
+    // Synchronous: runPhase.mjs exits immediately after catching this, and
+    // process.exit does not flush a pending async fs write.
+    appendTraceSync(ctx.runDir, pauseRecord(ctx, error.manifestPath))
+    return
+  }
+  await appendTrace(ctx.runDir, error ? stageRecord(ctx, 'fail', error) : stageRecord(ctx, 'close'))
+  await appendDeclaredIo(ctx, 'out')
+}
+
+/**
+ * The second exit site. handleWikiInjectionResult writes SPAWN_MANIFEST and
+ * calls process.exit(0) ITSELF, from inside the dispatch, so the wrapper's catch
+ * never sees it — and again, the write has to land before the exit.
+ */
+export async function tracePhaseSpawnPause(runDir, phaseId, manifestPath) {
+  const ctx = { runDir, stage: phaseId, attempt: await resolveTraceAttempt(runDir, phaseId) }
+  appendTraceSync(runDir, pauseRecord(ctx, manifestPath))
+}

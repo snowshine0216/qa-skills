@@ -239,6 +239,26 @@ run_phase() {
 
   printf '%s\n' "${out}"
 
+  # S3: persist the captured phase output to logs/<phase>-r<round>.log. Without
+  # this the WARN line the trace writer emits when a trace write is lost, and a
+  # halt block from a phase that already exited, are printed once and dropped.
+  #
+  # Deliberately NOT `node ... | tee`, and the reason is measured, not assumed.
+  # `set -Eeuo pipefail` is on and this capture is a command SUBSTITUTION, so the
+  # pipeline runs in a SUBSHELL and the assignment itself is a simple command.
+  # PIPESTATUS therefore ends up a ONE-element array equal to $?, i.e. the
+  # pipefail-selected rightmost non-zero — ${PIPESTATUS[0]} buys nothing over $?.
+  # Measured on bash 3.2.57 with `out="$(cmd | tee f)"`:
+  #     node=7, tee ok  -> PIPESTATUS=(7)   correct only by luck
+  #     node=0, tee err -> PIPESTATUS=(1)   a PASSING phase reported as failed
+  #     node=7, tee err -> PIPESTATUS=(1)   tee's code, not the phase's
+  # Appending afterwards cannot touch phase_status at all, which is the
+  # requirement: trace must never change how a run fails. Append, not truncate,
+  # so both halves of a phase split across a spawn land in one round's log.
+  if mkdir -p "${RUN_DIR}/logs" 2>/dev/null; then
+    printf '%s\n' "${out}" >> "${RUN_DIR}/logs/${phase_name}-r${round}.log" 2>/dev/null || true
+  fi
+
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then
     exit 0
   fi

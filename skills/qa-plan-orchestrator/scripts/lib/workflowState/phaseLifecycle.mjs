@@ -68,6 +68,26 @@ export async function decidePhaseLifecycleFromRunDir({ runDir, phaseId }) {
   })
 }
 
+/**
+ * The attempt a trace record must carry, and never throws.
+ *
+ * dispatchPhase is handed no round. run.sh resolves one through this module and
+ * writes the cost-tracker OPEN hook BEFORE invoking node, so by the time a phase
+ * runs, findOpenAttempt above sees exactly the round bash used — the derivation
+ * is shared, not duplicated. Inventing a counter here instead would let a trace
+ * stage key and a cost_events.jsonl stage key disagree, and the S6 completeness
+ * gate cross-checks one against the other.
+ */
+export async function resolveTraceAttempt(runDir, phaseId) {
+  try {
+    const { attempt } = await decidePhaseLifecycleFromRunDir({ runDir, phaseId })
+    const value = Number(attempt)
+    return Number.isFinite(value) && value > 0 ? value : 1
+  } catch {
+    return 1
+  }
+}
+
 async function main(argv = process.argv.slice(2)) {
   const [runDir, phaseId] = argv
   if (!runDir || !phaseId) {

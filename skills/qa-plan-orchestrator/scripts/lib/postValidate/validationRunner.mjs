@@ -9,6 +9,7 @@ import { appendAdvisory, nowCompactTimestamp } from '../workflowState/workflowSt
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { toSnakeCase } from '../reviewContracts/validatorLabels.mjs'
 import { writeValidatorFeedbackArtifact, writeHaltArtifact, writePostValidationRecord } from './validationArtifacts.mjs'
+import { recordValidationOutcome } from './validationTrace.mjs'
 
 /**
  * Pure: build a standardized halt block (QPO-14). The block format is
@@ -158,6 +159,9 @@ export async function runValidations(phaseId, runDir, checks, options = {}) {
   }))
   surfaceCheckWarnings(checks)
   await writePostValidationRecord(runDir, phaseId, validators)
+  // Before the halt, not after: haltOnValidationFailure throws, so a rejected
+  // round would otherwise be the one round that never gets recorded.
+  await recordValidationOutcome(runDir, phaseId, validators)
   const failedChecks = checks.filter(({ result }) => !result.ok)
   if (failedChecks.length === 0) return
   await haltOnValidationFailure(phaseId, runDir, failedChecks, options)

@@ -1,0 +1,268 @@
+// S3: the stage half of the trace, and the one decision the plan left open —
+// how a SPAWN looks.
+//
+// run.sh already drives a full stage lifecycle in bash (node HOOK open | fail |
+// close, writing cost_events.jsonl) and on SPAWN_MANIFEST it exits 0 WITHOUT
+// calling the close hook. So a spawning stage legitimately has an `open` with no
+// `close` in cost_events until the resumed process closes it. The trace is
+// emitted node-side (it needs per-branch io knowledge bash does not have) and
+// MUST reproduce that same shape, or the S6 completeness gate — whose
+// expectations come from PHASE_ORDER x cost_events.jsonl and never from the
+// trace — reads a perfectly normal spawn as a missing close.
+//
+// A spawn is therefore a stage PAUSE: `open`, then a `step` record naming the
+// manifest, and no terminal stage row. The step is what lets S6 tell "paused for
+// a subagent" apart from "crashed leaving the stage open" without either
+// widening the closed 4-verb stage lifecycle or touching cost_events.
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
+import { beginPhaseTrace, endPhaseTrace, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
+import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
+
+const FEATURE = 'BCIN-TRACE-1'
+
+function makeRunDir(files = {}) {
+  const runDir = mkdtempSync(join(tmpdir(), 'fqpo-phase-trace-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  for (const [name, body] of Object.entries(files)) {
+    writeFileSync(join(runDir, name), body, 'utf8')
+  }
+  return runDir
+}
+
+function readTrace(runDir) {
+  const path = join(runDir, 'trace.jsonl')
+  if (!existsSync(path)) return []
+  return readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+}
+
+const stages = (records) => records.filter((r) => r.kind === 'stage')
+const steps = (records) => records.filter((r) => r.kind === 'step')
+const ios = (records) => records.filter((r) => r.kind === 'io')
+
+async function withRunDir(files, fn) {
+  const runDir = makeRunDir(files)
+  try { return await fn(runDir) } finally { rmSync(runDir, { recursive: true, force: true }) }
+}
+
+describe('beginPhaseTrace / endPhaseTrace — the three terminal shapes', () => {
+  it('a phase that completes writes open then close', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      expect(stages(readTrace(runDir)).map((r) => r.lifecycle)).toEqual(['open', 'close'])
+    })
+  })
+
+  it('a phase that throws writes open then fail, carrying the error text', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, new Error('PHASE_0_BLOCKED: jira unreachable'))
+      const rows = stages(readTrace(runDir))
+      expect(rows.map((r) => r.lifecycle)).toEqual(['open', 'fail'])
+      expect(rows[1].error).toMatch(/PHASE_0_BLOCKED: jira unreachable/)
+    })
+  })
+
+  // The decision, pinned. A spawn is NOT a failure: runPhase.mjs catches
+  // OrchestratorSpawnSignal, prints SPAWN_MANIFEST and exits 0.
+  it('OrchestratorSpawnSignal leaves the stage OPEN — no fail row, no close row', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, new OrchestratorSpawnSignal('/tmp/m.json'))
+      expect(stages(readTrace(runDir)).map((r) => r.lifecycle)).toEqual(['open'])
+    })
+  })
+
+  it('a spawn is recorded as a PAUSE step naming the manifest, not as a stage verdict', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, new OrchestratorSpawnSignal('/tmp/manifest-4a.json'))
+      const [pause] = steps(readTrace(runDir))
+      expect(pause).toMatchObject({ name: 'spawn_pause', status: 'ok', stage: 'phase4a' })
+      expect(pause.reason).toContain('/tmp/manifest-4a.json')
+    })
+  })
+
+  // cost_events.jsonl is the S6 gate's INDEPENDENT ORACLE. If the trace ever
+  // disagrees with it on the open/close shape of a spawn, the gate is measuring
+  // its own instrumentation instead of the run.
+  it('the spawn shape matches cost_events: one open, zero terminal rows, on BOTH sides', async () => {
+    await withRunDir({}, async (runDir) => {
+      writeFileSync(join(runDir, 'cost_events.jsonl'),
+        '{"kind":"start","stage":"phase4a","attempt":1,"timestamp":"2026-07-27T00:00:00.000Z","lifecycle":"open"}\n', 'utf8')
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, new OrchestratorSpawnSignal('/tmp/m.json'))
+      const traceStages = stages(readTrace(runDir))
+      expect(traceStages.filter((r) => r.lifecycle === 'open')).toHaveLength(1)
+      expect(traceStages.filter((r) => r.lifecycle === 'close' || r.lifecycle === 'fail')).toHaveLength(0)
+    })
+  })
+})
+
+describe('attempt derivation — it MUST equal the cost_events attempt', () => {
+  // dispatchPhase(phaseId, featureId, runDir, dryRun) is handed no round. run.sh
+  // resolves one via phaseLifecycle.mjs and writes the open hook BEFORE invoking
+  // node, so by the time node reaches this code findOpenAttempt sees exactly the
+  // round bash used. Deriving it any other way (a fresh counter, a guess) makes
+  // the S6 gate's stage-key cross-check meaningless.
+  it('adopts the OPEN attempt run.sh already wrote to cost_events', async () => {
+    await withRunDir({}, async (runDir) => {
+      writeFileSync(join(runDir, 'cost_events.jsonl'),
+        '{"kind":"start","stage":"phase4a","attempt":3,"timestamp":"2026-07-27T00:00:00.000Z","lifecycle":"open"}\n', 'utf8')
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      expect(readTrace(runDir).every((r) => r.attempt === 3)).toBe(true)
+    })
+  })
+
+  it('falls back to the phase round on task.json when no attempt is open yet', async () => {
+    await withRunDir({ 'task.json': JSON.stringify({ feature_id: FEATURE, phase4a_round: 2 }) }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      expect(readTrace(runDir).every((r) => r.attempt === 3)).toBe(true)
+    })
+  })
+
+  it('a non-round-tracked phase is attempt 1', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      expect(readTrace(runDir).every((r) => r.attempt === 1)).toBe(true)
+    })
+  })
+})
+
+describe('declared io', () => {
+  it('inputs are declared at open, with present reflecting what is actually on disk', async () => {
+    const task = { feature_id: FEATURE, latest_draft_path: 'drafts/qa_plan_phase4b_r1.md' }
+    await withRunDir({ 'task.json': JSON.stringify(task) }, async (runDir) => {
+      writeFileSync(join(runDir, 'context', `artifact_lookup_${FEATURE}.md`), '# lookup\n', 'utf8')
+      const ctx = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      const inputs = ios(readTrace(runDir)).filter((r) => r.direction === 'in')
+      const lookup = inputs.find((r) => r.path.endsWith(`artifact_lookup_${FEATURE}.md`))
+      const draft = inputs.find((r) => r.path.endsWith('qa_plan_phase4b_r1.md'))
+      expect(lookup).toMatchObject({ declared: true, present: true })
+      expect(draft).toMatchObject({ declared: true, present: false })
+      await endPhaseTrace(ctx, null)
+    })
+  })
+
+  it('outputs are declared at close, and a declared-but-missing artifact says so', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      const [output] = ios(readTrace(runDir)).filter((r) => r.direction === 'out')
+      expect(output).toMatchObject({ declared: true, present: false })
+      expect(output.path).toContain(`artifact_lookup_${FEATURE}.md`)
+    })
+  })
+
+  it('records bytes and a sha for an output that landed', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      writeFileSync(join(runDir, 'context', `artifact_lookup_${FEATURE}.md`), 'hello', 'utf8')
+      await endPhaseTrace(ctx, null)
+      const [output] = ios(readTrace(runDir)).filter((r) => r.direction === 'out')
+      expect(output).toMatchObject({ present: true, bytes: 5 })
+      expect(output.sha256).toMatch(/^[0-9a-f]{64}$/)
+    })
+  })
+
+  // The stage has not ended, so "the declared output is missing" is not yet a
+  // fact about the run — it is just where the pipeline paused.
+  it('declares no output on a spawn pause', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      await endPhaseTrace(ctx, new OrchestratorSpawnSignal('/tmp/m.json'))
+      expect(ios(readTrace(runDir)).filter((r) => r.direction === 'out')).toEqual([])
+    })
+  })
+
+  it('DOES declare outputs on a failure — that a declared artifact is absent is the signal', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, new Error('boom'))
+      expect(ios(readTrace(runDir)).filter((r) => r.direction === 'out')).toHaveLength(1)
+    })
+  })
+})
+
+describe('every record is built through events.mjs and survives validateRecord', () => {
+  it('refuses nothing: no record written by phaseTrace fails validation', async () => {
+    await withRunDir({ 'task.json': JSON.stringify({ feature_id: FEATURE }) }, async (runDir) => {
+      for (const phaseId of ['phase0', 'phase2', 'phase2_5', 'phase4a', 'phase5b', 'phase7']) {
+        const ctx = await beginPhaseTrace(phaseId, FEATURE, runDir)
+        await endPhaseTrace(ctx, null)
+      }
+      const records = readTrace(runDir)
+      expect(records.length).toBeGreaterThan(0)
+      for (const record of records) expect(validateRecord(record)).toEqual([])
+    })
+  })
+
+  it('stamps run_id from the run directory name', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+      expect(readTrace(runDir).every((r) => typeof r.run_id === 'string' && r.run_id.length > 0)).toBe(true)
+    })
+  })
+})
+
+describe('the negative contract — trace never becomes the thing that breaks a run', () => {
+  it('beginPhaseTrace never throws on a run directory that does not exist', async () => {
+    const missing = join(tmpdir(), 'fqpo-phase-trace-absent-7c21')
+    await expect(beginPhaseTrace('phase2', FEATURE, missing)).resolves.toBeDefined()
+  })
+
+  it('endPhaseTrace never throws when the trace file cannot be written', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
+      chmodSync(join(runDir, 'trace.jsonl'), 0o444)
+      try {
+        await expect(endPhaseTrace(ctx, null)).resolves.toBeUndefined()
+      } finally {
+        chmodSync(join(runDir, 'trace.jsonl'), 0o644)
+      }
+    })
+  })
+
+  it('endPhaseTrace never throws on an unknown phase id', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase-does-not-exist', FEATURE, runDir)
+      await expect(endPhaseTrace(ctx, new Error('Unsupported phase'))).resolves.toBeUndefined()
+    })
+  })
+})
+
+describe('tracePhaseSpawnPause — the second exit site', () => {
+  // handleWikiInjectionResult writes SPAWN_MANIFEST and calls process.exit(0)
+  // ITSELF, inside the dispatch, so the wrapper's catch never sees it. And
+  // process.exit does not flush a pending async fs write, so this path has to
+  // land synchronously before the exit.
+  it('writes the pause step synchronously — it is readable the instant the call returns', async () => {
+    await withRunDir({}, async (runDir) => {
+      await tracePhaseSpawnPause(runDir, 'phase7', '/tmp/wiki-manifest.json')
+      const [pause] = steps(readTrace(runDir))
+      expect(pause).toMatchObject({ name: 'spawn_pause', status: 'ok', stage: 'phase7' })
+      expect(pause.reason).toContain('/tmp/wiki-manifest.json')
+    })
+  })
+
+  it('writes no stage row, so the phase7 stage stays open exactly as cost_events has it', async () => {
+    await withRunDir({}, async (runDir) => {
+      await tracePhaseSpawnPause(runDir, 'phase7', '/tmp/wiki-manifest.json')
+      expect(stages(readTrace(runDir))).toEqual([])
+    })
+  })
+
+  it('never throws', async () => {
+    const missing = join(tmpdir(), 'fqpo-phase-trace-absent-5b90')
+    await expect(tracePhaseSpawnPause(missing, 'phase7', '/tmp/m.json')).resolves.toBeUndefined()
+  })
+})
