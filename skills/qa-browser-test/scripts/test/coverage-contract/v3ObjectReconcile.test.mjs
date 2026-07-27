@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   OBJECTS_TO_CREATE_STALE, assertObjectsFreshForV3, buildScenarioTitleIndex,
-  reconcileObjectsToCreate,
+  reconcileObjectsToCreate, everyReferencedObjectDemoted,
 } from '../../lib/coverage-contract/v3ObjectReconcile.mjs'
 
 const PLAN_SHA = 'a'.repeat(64)
@@ -156,7 +156,7 @@ describe('reconcileObjectsToCreate', () => {
     expect(result.strategy_objects[0].status).toBeUndefined()
   })
 
-  it('7. an ambiguous/duplicate scenario title contributes nothing and never throws', () => {
+  it('7. an ambiguous/duplicate scenario title leaves the referencing object IN SCOPE — "cannot resolve" is not confirmed staleness (Assumption 2)', () => {
     const manifest = v3Manifest({
       campaigns: [{ id: 'campaign_00000001', scenario_titles: ['Duplicate Title'] }],
     })
@@ -169,9 +169,50 @@ describe('reconcileObjectsToCreate', () => {
     })
     let result
     expect(() => { result = reconcileObjectsToCreate({ objectsToCreate: oc, manifest, parsedPlan: plan }) }).not.toThrow()
-    // The ambiguous title resolves nothing -> reachable set is empty -> the sole
-    // referencing binding is unreachable -> marked out_of_scope, not left in limbo.
+    // The ambiguous title resolves nothing in the reachable set, BUT the binding's own
+    // scenario (looked up by id: scenario-01) still exists in the CURRENT fresh parse — its
+    // title just collides with another scenario's title. That classifies as 'unresolved'
+    // (cannot disambiguate), never 'unreachable' (confirmed stale). Per the plan's
+    // Assumption 2, an unresolved binding must leave the object untouched, not demote it.
+    expect(result.strategy_objects[0].status).toBeUndefined()
+  })
+
+  it('7b. a binding whose scenario id no longer exists AT ALL in the current parse still demotes — Assumption 2 does not cover a deleted scenario', () => {
+    const manifest = v3Manifest() // campaigns reference 'Filter by category' / 'Sort by date'
+    const plan = parsedPlan([scenario()]) // current parse only has scenario-08 ('Filter by category')
+    const oc = objectsToCreate({
+      iteration_fixture_bindings: [
+        binding({ source_scenario_id: 'scenario-deleted', dimension: 'metric-data-type', value: 'Date' }),
+      ],
+    })
+    const result = reconcileObjectsToCreate({ objectsToCreate: oc, manifest, parsedPlan: plan })
+    // Not reachable, and the scenario id doesn't exist in the current parse at all (not an
+    // ambiguous-title case) — this is a genuine, confirmed staleness signal (a deleted
+    // scenario), so the object IS demoted, distinctly from test 7's ambiguous-title case.
     expect(result.strategy_objects[0].status).toBe('out_of_scope')
+  })
+
+  it('10. an object referenced by a live acceptance binding is never demoted, even when its only iteration binding is unreachable (Fix B)', () => {
+    const manifest = v3Manifest()
+    // Fresh plan no longer iterates 'Date' for this scenario -> the iteration binding is unreachable.
+    const plan = parsedPlan([scenario({ iterates: [{ dimension: 'metric-data-type', values: ['Integer'] }] })])
+    const oc = objectsToCreate({
+      acceptance_fixture_bindings: [{ source_scenario_id: 'scenario-zero-iterates', fixture_name: 'QA-Fixture-A' }],
+    })
+    const result = reconcileObjectsToCreate({ objectsToCreate: oc, manifest, parsedPlan: plan })
+    expect(result.strategy_objects[0].status).toBeUndefined()
+  })
+
+  it('11. an object whose status is already terminal (created/partial/failed) is never overwritten by reconcile (Fix C)', () => {
+    const manifest = v3Manifest()
+    const plan = parsedPlan([scenario({ iterates: [{ dimension: 'metric-data-type', values: ['Integer'] }] })])
+    const oc = objectsToCreate({
+      strategy_objects: [
+        { name: 'QA-Fixture-A', object_type: 'report', source: 'Category Report', scenarios: ['scenario-08'], status: 'created' },
+      ],
+    })
+    const result = reconcileObjectsToCreate({ objectsToCreate: oc, manifest, parsedPlan: plan })
+    expect(result.strategy_objects[0].status).toBe('created')
   })
 
   it('8b. is a no-op for a v1/v2 manifest — same reference returned, nothing thrown', () => {
@@ -193,6 +234,42 @@ describe('reconcileObjectsToCreate', () => {
     const once = reconcileObjectsToCreate({ objectsToCreate: oc, manifest, parsedPlan: plan })
     const twice = reconcileObjectsToCreate({ objectsToCreate: once, manifest, parsedPlan: plan })
     expect(twice).toStrictEqual(once)
+  })
+})
+
+describe('everyReferencedObjectDemoted (Fix E — mass-descope safety net helper)', () => {
+  it('(a) returns false when at least one referenced object is NOT out_of_scope', () => {
+    const oc = objectsToCreate({
+      strategy_objects: [
+        { name: 'QA-Fixture-A', status: 'out_of_scope' },
+        { name: 'QA-Fixture-B', status: 'pending' },
+      ],
+      iteration_fixture_bindings: [
+        binding({ fixture_name: 'QA-Fixture-A' }),
+        binding({ fixture_name: 'QA-Fixture-B' }),
+      ],
+    })
+    expect(everyReferencedObjectDemoted(oc)).toBe(false)
+  })
+
+  it('(b) returns true when every referenced object is out_of_scope', () => {
+    const oc = objectsToCreate({
+      strategy_objects: [{ name: 'QA-Fixture-A', status: 'out_of_scope' }],
+      standalone_files: [{ name: 'QA-File-B', status: 'out_of_scope' }],
+      iteration_fixture_bindings: [
+        binding({ fixture_name: 'QA-Fixture-A' }),
+        binding({ fixture_name: 'QA-File-B' }),
+      ],
+    })
+    expect(everyReferencedObjectDemoted(oc)).toBe(true)
+  })
+
+  it('(c) returns false (vacuous case) when zero objects have any referencing binding at all', () => {
+    const oc = objectsToCreate({
+      strategy_objects: [{ name: 'QA-Fixture-A', status: 'pending' }],
+      iteration_fixture_bindings: [],
+    })
+    expect(everyReferencedObjectDemoted(oc)).toBe(false)
   })
 })
 

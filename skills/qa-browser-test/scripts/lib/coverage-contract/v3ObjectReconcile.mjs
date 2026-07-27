@@ -19,11 +19,22 @@
 // from a freshly parsed plan (never from the stale bindings themselves) via a title
 // crosswalk: `campaign.scenario_titles[]` (exact title strings frozen into the manifest) ->
 // scenario (via `buildScenarioTitleIndex`) -> that scenario's CURRENT `iterates[]`,
-// flattened into `(scenario.id, dimension, value)` triples. An object is only ever demoted
-// to `out_of_scope` when it has at least one referencing binding and EVERY one of them
-// misses that reachable set — zero referencing bindings, or an ambiguous/unmatched title,
-// both resolve to "leave it alone" (the safe default; see assumption 3 and Q2's sibling,
-// assumption 2, in the plan).
+// flattened into `(scenario.id, dimension, value)` triples. Each referencing iteration
+// binding is classified `'reachable'` / `'unresolved'` / `'unreachable'` (see
+// `classifyBinding`): `'unresolved'` covers a binding whose own scenario id still exists in
+// the CURRENT parse but whose title now collides with another scenario's title (the
+// crosswalk "cannot resolve" it — assumption 2, and this is NOT the same as the scenario id
+// being absent entirely, which is confirmed staleness); `'unreachable'` covers a binding
+// whose scenario id is genuinely gone from the current parse, or whose current `iterates[]`
+// no longer declares the bound `(dimension, value)` pair. An object is demoted to
+// `out_of_scope` only when ALL of: it has at least one referencing iteration binding; it has
+// ZERO referencing `acceptance_fixture_bindings` entries (a live acceptance-bound scenario
+// may still need it — assumption 3); its current status is not already terminal
+// (`created`/`partial`/`failed` are authoritative and are never overwritten); and EVERY
+// referencing iteration binding classifies as `'unreachable'` (never `'reachable'` or
+// `'unresolved'`). Zero referencing iteration bindings, any `'reachable'` or `'unresolved'`
+// binding, a live acceptance binding, or an already-terminal status all resolve to "leave it
+// alone" (the safe default; see assumption 3 and assumption 2 in the plan).
 //
 // No I/O, no imports of fs/path — the caller (Task 3, Stage 5 wiring in runStage.mjs) owns
 // reading the frozen manifest and `context/qa_plan_input.md`, calling `parseQaPlan`, and
@@ -131,15 +142,51 @@ function referencingBindings(bindings, objectName) {
   return (bindings || []).filter((b) => b.fixture_name === objectName)
 }
 
-// An object is demoted only when it HAS referencing bindings and every one of them misses
-// the reachable set. Zero referencing bindings is left alone (assumption 3), and the object
-// is returned as a NEW spread only when its status actually changes — never mutate the
+// Every acceptance_fixture_bindings[] entry whose fixture_name references this object.
+// Reconciling acceptance bindings themselves is explicitly out of scope for this plan (see
+// this module's header) — this only checks whether one still NAMES the object, to avoid
+// wrongly dropping something a live zero-Iterates scenario needs (Fix B, assumption 3).
+function hasReferencingAcceptanceBinding(acceptanceBindings, objectName) {
+  return (acceptanceBindings || []).some((b) => b.fixture_name === objectName)
+}
+
+// A status that is already authoritative/terminal — reconcile only ever operates on
+// not-yet-resolved objects and must never silently overwrite one of these (Fix C).
+const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed'])
+
+/**
+ * Pure: classify a SINGLE binding against the current fresh parse (Fix A / assumption 2).
+ * - `'reachable'` — the binding's (scenario, dimension, value) tuple is in the reachable set.
+ * - `'unresolved'` — not reachable, but the binding's OWN scenario (looked up by id, not by
+ *   title) still exists in the CURRENT parse, and that scenario's title collides with
+ *   another scenario's title in the current parse (the `buildScenarioTitleIndex` ambiguity
+ *   sentinel, `null`). The crosswalk cannot disambiguate it, so this can NOT be concluded
+ *   stale — "cannot resolve" is not "confirmed stale".
+ * - `'unreachable'` — everything else: either the scenario id is genuinely absent from the
+ *   current parse (a deleted scenario — confirmed staleness, NOT an ambiguity case), or it
+ *   exists unambiguously but its current `iterates[]` no longer declares this pair.
+ */
+function classifyBinding(binding, reachable, scenarioById, titleIndex) {
+  const key = tupleKey(binding.source_scenario_id, binding.dimension, binding.value)
+  if (reachable.has(key)) return 'reachable'
+  const scenario = scenarioById.get(binding.source_scenario_id)
+  if (scenario && titleIndex.get(scenario.title) === null) return 'unresolved'
+  return 'unreachable'
+}
+
+// An object is demoted only when: it is not already terminal (Fix C), it has zero live
+// acceptance bindings still naming it (Fix B), it HAS referencing iteration bindings, and
+// EVERY one of them classifies as confirmed-`'unreachable'` (Fix A — a `'reachable'` or
+// `'unresolved'` classification anywhere in the list blocks demotion). The object is
+// returned as a NEW spread only when its status actually changes — never mutate the
 // original entry, and never introduce a spurious diff when nothing changed.
-function reconcileObject(object, bindings, reachable) {
+function reconcileObject(object, { bindings, acceptanceBindings, reachable, scenarioById, titleIndex }) {
+  if (TERMINAL_STATUSES.has(object.status)) return object
+  if (hasReferencingAcceptanceBinding(acceptanceBindings, object.name)) return object
   const refs = referencingBindings(bindings, object.name)
   if (refs.length === 0) return object
   const allUnreachable = refs.every((b) =>
-    !reachable.has(tupleKey(b.source_scenario_id, b.dimension, b.value)))
+    classifyBinding(b, reachable, scenarioById, titleIndex) === 'unreachable')
   if (!allUnreachable) return object
   return { ...object, status: 'out_of_scope' }
 }
@@ -158,12 +205,37 @@ export function reconcileObjectsToCreate({ objectsToCreate, manifest, parsedPlan
   if (!isV3Manifest(manifest)) return objectsToCreate
   const titleIndex = buildScenarioTitleIndex(parsedPlan)
   const reachable = buildReachableTupleKeys(manifest, titleIndex)
+  const scenarioById = new Map((parsedPlan?.scenarios || []).map((s) => [s.id, s]))
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
+  const acceptanceBindings = objectsToCreate?.acceptance_fixture_bindings || []
+  const reconcileCtx = { bindings, acceptanceBindings, reachable, scenarioById, titleIndex }
   return {
     ...objectsToCreate,
     strategy_objects: (objectsToCreate?.strategy_objects || [])
-      .map((object) => reconcileObject(object, bindings, reachable)),
+      .map((object) => reconcileObject(object, reconcileCtx)),
     standalone_files: (objectsToCreate?.standalone_files || [])
-      .map((object) => reconcileObject(object, bindings, reachable)),
+      .map((object) => reconcileObject(object, reconcileCtx)),
   }
+}
+
+/**
+ * Pure: mass-descope safety net (Fix E). Given a post-reconcile `objectsToCreate`-shaped
+ * aggregate, returns `true` only when there is at least one object referenced by an
+ * iteration_fixture_bindings[] entry AND every such referenced object's status is
+ * `out_of_scope`. Returns `false` when zero objects have any referencing binding at all
+ * (the vacuous case — "nothing referenced" is never "everything descoped"), or when at
+ * least one referenced object is NOT `out_of_scope`.
+ *
+ * Not wired into `runStage.mjs` by this module — provided for a separate, already-planned
+ * follow-up task (Fix 2) to consume.
+ */
+export function everyReferencedObjectDemoted(objectsToCreate) {
+  const bindings = objectsToCreate?.iteration_fixture_bindings || []
+  const all = [
+    ...(objectsToCreate?.strategy_objects || []),
+    ...(objectsToCreate?.standalone_files || []),
+  ]
+  const referenced = all.filter((o) => referencingBindings(bindings, o.name).length > 0)
+  if (referenced.length === 0) return false
+  return referenced.every((o) => o.status === 'out_of_scope')
 }
