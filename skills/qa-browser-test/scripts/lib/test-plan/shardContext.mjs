@@ -20,6 +20,7 @@
 import { renderUnitScaffold } from './progressScaffold.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
+import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 
 export const SHARD_PROMPT_TOO_LARGE = 'SHARD_PROMPT_TOO_LARGE'
 // Global constraint: "hard planner-prompt ... ceilings 64 KiB UTF-8 each".
@@ -199,10 +200,12 @@ ${renderEnvironment(envInfo)}
 ## MANDATORY RULES
 
 1. Edit ONLY the \`**Setup:**\` and \`**Notes:**\` fields of the units above, in place.
-2. Never add, remove, or rename a \`<!-- unit: ... -->\` anchor, a \`###\` heading, or any \`## \` section heading. Never add a new heading of your own.
+2. Never add, remove, or rename a \`<!-- unit: ... -->\` anchor, a \`###\` heading, or any \`## \` section heading. Never add a new heading of your own — **the one exception is the \`## Usage\` section below, which is required, not optional.**
 3. Never change \`**Status:**\`, \`**Coverage depth:**\`, \`**Fixture:**\`, \`**Depends on:**\`, or any \`**Checks:**\` line — those are manifest-owned and immutable here; only their checkbox glyph changes later, during execution.
 4. Write Setup as natural-language browser instructions, replacing the placeholder step — never CLI syntax.
 5. Write to the exact file path you were given in the task — it already exists (pre-seeded); never create a new file and never write to the canonical test_progress/ directory directly.
+
+${USAGE_REPORTING_INSTRUCTION}
 `
   const bytes = byteLength(prompt)
   if (bytes > HARD_SHARD_PROMPT_CEILING_BYTES) {

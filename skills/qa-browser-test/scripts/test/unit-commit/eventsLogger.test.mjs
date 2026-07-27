@@ -204,6 +204,44 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
   })
 })
 
+// Phase 4c (B2 / item 3): agent_complete pairs with the existing `spawn` marker to
+// bracket a single-spawn stage's real agent working window (sumActiveSpawnMs,
+// lib/cost-tracker/index.mjs) — distinct from the stage's own start/end, which
+// spans resume-to-resume wall clock and includes operator idle by construction.
+import { appendAgentCompleteEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendAgentCompleteEvent', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-ac-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('writes kind:agent_complete keyed on stage + attempt', async () => {
+    await appendAgentCompleteEvent(runDir, {
+      stage: 'dependency_classification', attempt: 1, timestamp: '2026-07-21T08:35:17.430Z',
+    })
+    const events = await readEvents(runDir)
+    expect(events).toEqual([{
+      kind: 'agent_complete', stage: 'dependency_classification', attempt: 1,
+      timestamp: '2026-07-21T08:35:17.430Z',
+    }])
+  })
+
+  it('dedupes per (stage, attempt) — a repeated resume-time check is a no-op', async () => {
+    await appendAgentCompleteEvent(runDir, { stage: 'dependency_classification', attempt: 1, timestamp: 't1' })
+    await appendAgentCompleteEvent(runDir, { stage: 'dependency_classification', attempt: 1, timestamp: 't2' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].timestamp).toBe('t1')
+  })
+
+  it('different attempts both append', async () => {
+    await appendAgentCompleteEvent(runDir, { stage: 'dependency_classification', attempt: 1, timestamp: 't1' })
+    await appendAgentCompleteEvent(runDir, { stage: 'dependency_classification', attempt: 2, timestamp: 't2' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+  })
+})
+
 // ── Task 7 — artifact_ready / checks_activated (coverage-contract v2 scheduler) ─────
 import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 

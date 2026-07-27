@@ -53,7 +53,7 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAgentCompleteEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -572,6 +572,15 @@ async function runDependencyClassification(state, opts) {
     }
     const output = await readObjectsManifest(opts.runDir)
     if (output) {
+      // Phase 4c (B2 / item 3): pairs with the `spawn` event recorded at dispatch to
+      // bracket qa-dep-classifier's real working window — this stage's own start/end
+      // span resume-to-resume wall clock and include operator idle by construction
+      // (finishStageWithEvent's `end` fires below only once seed preservation is also
+      // confirmed). `dcSpawnCount` is this attempt's number: it was computed above from
+      // events already on disk, before this invocation appended anything new.
+      await appendAgentCompleteEvent(opts.runDir, {
+        stage: 'dependency_classification', attempt: dcSpawnCount, timestamp: nowIso(),
+      })
       // When a seed was used, verify the subagent kept every seed entry.
       const seedNormalizedPath = join(opts.runDir, 'objects_to_create.seed.normalized.json')
       let seedPreserved = true

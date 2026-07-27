@@ -109,8 +109,7 @@ arrays:
 - `creation_profile` is the registry profile name used to fill `env_info`
   during Stage 2.5 (Profile Collection). Default is `default`.
 - Empty arrays are valid when there are no dependencies of that type
-- Write ONLY valid JSON to the output file — no markdown wrapping, no explanations
-- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+- Write ONLY valid JSON to the output file — no markdown wrapping, no explanations, and no `## Usage` section: the orchestrator records your token usage separately.
 - Typed prerequisite kinds are `strategy_object`, `account`, `environment`, `build`,
   `locale`, `manual_tool`. Accounts/users, environments, builds, locales, and manual
   tools go in `environment_prerequisites` — NEVER in `strategy_objects`.

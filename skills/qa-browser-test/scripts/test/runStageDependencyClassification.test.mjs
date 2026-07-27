@@ -164,6 +164,14 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       // No new SPAWN_MANIFEST emitted
       const stdout = result.stdout?.toString() || ''
       expect(stdout).not.toMatch(/SPAWN_MANIFEST:/)
+
+      // Phase 4c (B2 / item 3): agent_complete pairs with the spawn event recorded at
+      // dispatch (attempt 1) so cost-tracker can report qa-dep-classifier's real active
+      // window separately from this stage's resume-to-resume wall clock.
+      const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      const completeEvt = events.find(e => e.kind === 'agent_complete' && e.stage === 'dependency_classification')
+      expect(completeEvt).toBeTruthy()
+      expect(completeEvt.attempt).toBe(1)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

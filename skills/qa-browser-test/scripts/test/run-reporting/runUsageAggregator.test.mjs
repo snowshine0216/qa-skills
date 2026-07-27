@@ -121,6 +121,42 @@ describe('runUsageAggregator — JSON sidecar source (per-unit rework)', () => {
   })
 })
 
+describe('runUsageAggregator — non-markdown output_file usage sidecar (Phase 4b / B3)', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-jsonout-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('a JSON output_file NEVER routes to parseAgentUsageBlock, even if its content happens to contain a <usage> tag', async () => {
+    // dep-classifier's real contract requires "Write ONLY valid JSON to the output
+    // file. No markdown wrapping, no commentary" — a <usage> tag embedded in a JSON
+    // string value must never be mistaken for a genuine markdown usage block.
+    writeFileSync(join(runDir, 'objects_to_create.json'),
+      JSON.stringify({ note: '<usage>\ntotal_tokens: 999999\n</usage>' }))
+    writeManifest(runDir, 'dep_classifier', [
+      { openclaw: { args: { output_file: join(runDir, 'objects_to_create.json'), label: 'dep-classifier' } } },
+    ])
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.totals.total_tokens).not.toBe(999999)
+    expect(result.canonical.missing_keys).toEqual(['dep-classifier'])
+    expect(result.canonical.captured_keys).toEqual([])
+  })
+
+  it('reads a sibling <label>.usage.json sidecar for a JSON output_file instead', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ strategy_objects: [] }))
+    writeFileSync(join(runDir, 'dep-classifier.usage.json'), JSON.stringify({
+      input_tokens: 1000, output_tokens: 500, tool_uses: 2, duration_ms: 3000,
+    }))
+    writeManifest(runDir, 'dep_classifier', [
+      { openclaw: { args: { output_file: join(runDir, 'objects_to_create.json'), label: 'dep-classifier' } } },
+    ])
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.captured_keys).toEqual(['dep-classifier'])
+    expect(result.canonical.missing_keys).toEqual([])
+    expect(result.canonical.totals.total_tokens).toBe(1500)
+    expect(result.canonical.totals.tool_uses).toBe(2)
+  })
+})
+
 describe('runUsageAggregator — estimator-aware totals', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rua-est-')) })
@@ -312,6 +348,44 @@ describe('aggregateRunUsage — backfill integration', () => {
 
     const result = await aggregateRunUsage({ runDir })
     expect(result.canonical.totals.tokens_source).toBe('mixed')
+  })
+
+  // Phase 4b (B3 / item 9): dep-classifier's output_file (objects_to_create.json)
+  // is JSON, and its own agent contract forbids "markdown wrapping, no commentary" —
+  // it can never emit a ## Usage block itself. Rather than depend on the subagent
+  // reliably writing a second, separate sidecar file, the orchestrator backfills
+  // dep-classifier.usage.json the same way it already backfills per-unit sidecars —
+  // by estimating tokens from the artifact the agent DID write.
+  it('backfills dep-classifier.usage.json by estimating from its own JSON output_file', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'RPT_X' }], standalone_files: [],
+    }))
+    writeManifest(runDir, 'dep_classifier', [
+      { openclaw: { agentName: 'qa-dep-classifier', args: { output_file: join(runDir, 'objects_to_create.json'), label: 'dep-classifier' } } },
+    ])
+
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.captured_keys).toContain('dep-classifier')
+    expect(result.canonical.missing_keys).not.toContain('dep-classifier')
+    const sidecarPath = join(runDir, 'dep-classifier.usage.json')
+    expect(existsSync(sidecarPath)).toBe(true)
+    const sidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'))
+    expect(sidecar.tokens_source).toBe('estimated_backfill')
+    expect(typeof sidecar.input_tokens).toBe('number')
+  })
+
+  it('does not overwrite an existing dep-classifier.usage.json (idempotent)', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ strategy_objects: [] }))
+    writeFileSync(join(runDir, 'dep-classifier.usage.json'), JSON.stringify({
+      input_tokens: 5, output_tokens: 2, tool_uses: 0, duration_ms: 0, tokens_source: 'real',
+    }))
+    writeManifest(runDir, 'dep_classifier', [
+      { openclaw: { agentName: 'qa-dep-classifier', args: { output_file: join(runDir, 'objects_to_create.json'), label: 'dep-classifier' } } },
+    ])
+
+    await aggregateRunUsage({ runDir })
+    const sidecar = JSON.parse(readFileSync(join(runDir, 'dep-classifier.usage.json'), 'utf8'))
+    expect(sidecar.tokens_source).toBe('real')
   })
 })
 
