@@ -86,6 +86,15 @@ export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_
   }, opts)
 }
 
+// Phase 4c (B2 / item 3): pairs with the existing `spawn` marker (appendSpawnEvent)
+// to bracket a single-spawn stage's real agent working window — appended once the
+// stage handler observes the subagent's output on a later resume, never at spawn
+// time itself. No `id` needed: one agent per (stage, attempt) is the pairing key
+// sumActiveSpawnMs (lib/cost-tracker/index.mjs) uses.
+export async function appendAgentCompleteEvent(runDir, { stage, attempt = 1, timestamp }) {
+  await appendEvent(runDir, { kind: 'agent_complete', stage, attempt, timestamp })
+}
+
 export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }) {
   const id = unit_id ? `${stage}::${subagent}::${unit_id}::${attempt}` : `${stage}::${subagent}::${attempt}`
   await appendEvent(runDir, {

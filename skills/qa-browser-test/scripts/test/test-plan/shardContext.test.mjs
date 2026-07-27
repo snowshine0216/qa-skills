@@ -144,6 +144,18 @@ describe('buildShardContext — inclusion', () => {
     expect(prompt).toContain('library')
     expect(prompt).toContain('default')
   })
+
+  // Phase 4b (B3 / item 9): the shard prompt's own rule 2 ("never add a new
+  // heading of your own") is why qa-test-planner never emitted a ## Usage
+  // block — the required instruction must show up here as an explicit
+  // exception, not be left implicit, or the agent has no basis to distinguish
+  // "don't invent shard content headings" from "do append this one".
+  it('requires the ## Usage reporting block, carved out as the one exception to "never add a new heading"', () => {
+    const prompt = context()
+    expect(prompt).toMatch(/## Usage reporting \(REQUIRED\)/)
+    expect(prompt).toMatch(/exception/i)
+    expect(prompt).toContain('- input_tokens:')
+  })
 })
 
 describe('buildShardContext — exclusion', () => {

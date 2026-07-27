@@ -1,5 +1,5 @@
 import { readFile, readdir, writeFile, mkdir, access } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, dirname, extname } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
@@ -53,8 +53,24 @@ async function collectMarkdownRequests(runDir) {
   return requests
 }
 
+// A JSON output_file can never carry a markdown `## Usage`/`<usage>` block — some
+// agent contracts (dep-classifier: "Write ONLY valid JSON to the output file. No
+// markdown wrapping, no commentary") forbid it outright, and even where they
+// don't, parseAgentUsageBlock would spuriously match if the JSON payload's own
+// content happened to contain that literal text. Read the sibling
+// `<label>.usage.json` sidecar instead — the JSON-output equivalent of the
+// markdown block, written next to the same output file.
+async function readJsonSidecarUsage(req) {
+  const sidecarPath = join(dirname(req.outputFile), `${req.label}.usage.json`)
+  const json = await readJsonFile(sidecarPath, null)
+  if (!json) return null
+  const totals = totalsFromUsageJson(json)
+  return { total_tokens: totals.total_tokens, tool_uses: totals.tool_uses, duration_ms: totals.duration_ms }
+}
+
 async function readMarkdownUsage(req) {
   if (PER_UNIT_AGENTS.has(req.agentName)) return null
+  if (extname(req.outputFile) === '.json') return readJsonSidecarUsage(req)
   let raw
   try { raw = await readFile(req.outputFile, 'utf8') } catch { return null }
   return parseAgentUsageBlock(raw)
@@ -211,10 +227,43 @@ async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
   await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
 }
 
+// Phase 4b (B3 / item 9): dep-classifier's output_file is JSON — structurally unable
+// to carry a markdown ## Usage block, and its own contract forbids "markdown
+// wrapping, no commentary" outright. Mirrors backfillMissingUsageSidecars' estimation
+// approach (never a genuine agent-reported count) rather than depending on the
+// subagent reliably writing a second sidecar file as a separate tool-call side effect.
+// Idempotent — never overwrites an existing sidecar. Best-effort on write failure,
+// same as the per-unit backfill: leave the sidecar missing (a coverage gap) rather
+// than throw and abort aggregation.
+async function backfillDepClassifierUsageSidecar({ runDir, writeSidecar = defaultWriteSidecar }) {
+  const requests = await collectMarkdownRequests(runDir)
+  const req = requests.find((r) => r.agentName === 'qa-dep-classifier')
+  if (!req) return
+
+  const sidecarPath = join(dirname(req.outputFile), `${req.label}.usage.json`)
+  if (await fileExists(sidecarPath)) return
+
+  let resultText
+  try { resultText = await readFile(req.outputFile, 'utf8') } catch { return }
+
+  const inputTokens = estimateTokensFromText(resultText)
+  const { usd } = estimateUsdCost({ inputTokens, outputTokens: 0, model: 'claude-opus-4' })
+  const sidecar = {
+    input_tokens: inputTokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0,
+    tool_uses: 0, duration_ms: 0, usd_estimate: usd, tokens_source: 'estimated_backfill', rate_source: 'fallback_opus',
+  }
+  try {
+    await writeSidecar({ dir: dirname(sidecarPath), usagePath: sidecarPath, sidecar })
+  } catch {
+    // Best-effort — see doc comment above.
+  }
+}
+
 export async function aggregateRunUsage({ runDir }) {
   // Backfill missing per-unit sidecars before aggregating (idempotent — never overwrites existing).
   // Reuse the expected keys it computed so we don't re-read task.json/objects_to_create.json.
   const expectedKeys = await backfillMissingUsageSidecars({ runDir })
+  await backfillDepClassifierUsageSidecar({ runDir })
 
   const totals = emptyTotals()
   const capturedKeys = []
