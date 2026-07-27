@@ -228,8 +228,9 @@ export function reconcileObjectsToCreate({ objectsToCreate, manifest, parsedPlan
  * (the vacuous case — "nothing referenced" is never "everything descoped"), or when at
  * least one referenced object is NOT `out_of_scope`.
  *
- * Not wired into `runStage.mjs` by this module — provided for a separate, already-planned
- * follow-up task (Fix 2) to consume.
+ * Consumed by `runStage.mjs`'s Stage 5 reconcile block (Fix 2), which logs a debug-log
+ * diagnostic via `debugAppend`/`formatProblemEntry` when this returns `true` — advisory
+ * only, never changes dispatch/completion behavior.
  */
 export function everyReferencedObjectDemoted(objectsToCreate) {
   const bindings = objectsToCreate?.iteration_fixture_bindings || []
