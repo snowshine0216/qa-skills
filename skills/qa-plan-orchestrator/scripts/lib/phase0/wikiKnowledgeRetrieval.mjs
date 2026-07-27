@@ -3,17 +3,31 @@
 // confluence page title) + wiki knowledge retrieval/write. Moved, then
 // split, purely to keep phase0/runPhase0.mjs under the 200-line module
 // limit — no behavior change, no reordering.
+//
+// S4: the swallowing sites here are converted, not removed. Every path still
+// degrades exactly as it did — nothing throws that did not throw before,
+// nothing is set that was not set before — but each one now leaves a `step`
+// record saying which path it took. The confluence-title path moved to
+// confluenceTitleEnrichment.mjs, where it needs six outcomes rather than one
+// early return.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../knowledge/wikiHelpers.mjs'
+import { recordStep, recordFailedStep } from '../trace/stepTrace.mjs'
+import { enrichConfluencePageTitle } from './confluenceTitleEnrichment.mjs'
+
+export const WIKI_RETRIEVAL_STEP = 'wiki_knowledge_retrieval'
+export const JIRA_SUMMARY_STEP = 'jira_feature_summary'
+
+const step = (runDir, name, status, reason) => recordStep(runDir, { phaseId: 'phase0', name, status, reason })
 
 // Non-fatal query-text enrichment (jira summary, confluence page title) +
 // wiki knowledge retrieval/write. Split out of runPhase0 (batch-8) purely to
 // bring it under the 50-line function limit.
 export async function retrieveWikiKnowledge({ featureId, runDir, task, run }) {
   try {
-    await enrichFeatureSummaryFromJira(task, featureId)
-    await enrichConfluencePageTitle(task)
+    await enrichFeatureSummaryFromJira(task, featureId, runDir)
+    await enrichConfluencePageTitle(task, runDir)
     const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
     const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
     run.wiki_query_texts = wikiQueryTexts
@@ -23,30 +37,47 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run }) {
       excludeType: 'cross_functional',
     })
     if (wikiKnowledge.articles.length > 0) {
-      const contextDir = join(runDir, 'context')
-      await mkdir(contextDir, { recursive: true })
-      await writeFile(
-        join(contextDir, `wiki_knowledge_${featureId}.md`),
-        formatWikiKnowledgeArtifact(featureId, wikiKnowledge),
-        'utf8',
-      )
-      run.wiki_knowledge_loaded_at = new Date().toISOString()
-      run.wiki_knowledge_article_count = wikiKnowledge.articles.length
-      run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
-      console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
+      await writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledge })
     } else {
       console.log(`[wiki] No relevant knowledge found for ${featureId}`)
+      // skipped, not failed: an empty catalog hit is a fact about the corpus,
+      // and a `failed` row here would libel every net-new feature.
+      await step(runDir, WIKI_RETRIEVAL_STEP, 'skipped', `no relevant wiki knowledge found for ${featureId}`)
     }
   } catch (err) {
     console.log(`[wiki] Retrieval skipped: ${err.message}`)
+    await recordFailedStep(runDir, { phaseId: 'phase0', name: WIKI_RETRIEVAL_STEP, error: err })
   }
+}
+
+// Split out purely to keep retrieveWikiKnowledge under the 50-line limit.
+async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledge }) {
+  const contextDir = join(runDir, 'context')
+  await mkdir(contextDir, { recursive: true })
+  await writeFile(
+    join(contextDir, `wiki_knowledge_${featureId}.md`),
+    formatWikiKnowledgeArtifact(featureId, wikiKnowledge),
+    'utf8',
+  )
+  run.wiki_knowledge_loaded_at = new Date().toISOString()
+  run.wiki_knowledge_article_count = wikiKnowledge.articles.length
+  run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
+  console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
+  await step(runDir, WIKI_RETRIEVAL_STEP, 'ok', `${wikiKnowledge.articles.length} articles applied for ${featureId}`)
 }
 
 // Enrich query texts with a human-readable jira summary (non-fatal). Split
 // out of runPhase0's wiki-retrieval block (batch-8) purely to bring the
 // caller under the 50-line function limit.
-async function enrichFeatureSummaryFromJira(task, featureId) {
-  if (task.feature_summary) return
+//
+// S4: the empty catch erased a jira outage entirely, and the summary feeds
+// buildWikiQueryTexts — so losing it silently degrades every downstream
+// retrieval score with no way to tell that from a feature nobody described.
+async function enrichFeatureSummaryFromJira(task, featureId, runDir) {
+  if (task.feature_summary) {
+    await step(runDir, JIRA_SUMMARY_STEP, 'skipped', 'task.feature_summary was already set; jira was not called')
+    return
+  }
   try {
     const { fetchIssueSummary } = await import('../../../../../lib/jira/issueSummaryFetcher.mjs')
     const jiraEnv = {
@@ -58,26 +89,11 @@ async function enrichFeatureSummaryFromJira(task, featureId) {
     if (summary) {
       task.feature_summary = summary
       console.log(`[wiki] Enriched query: jira summary loaded (${summary.length} chars)`)
+      await step(runDir, JIRA_SUMMARY_STEP, 'ok', `jira summary loaded (${summary.length} chars)`)
+    } else {
+      await step(runDir, JIRA_SUMMARY_STEP, 'skipped', `jira returned no summary for ${featureId}`)
     }
-  } catch { /* non-fatal */ }
-}
-
-// Enrich query texts with the seeded confluence page's title (non-fatal).
-// Split out of runPhase0's wiki-retrieval block (batch-8) purely to bring
-// the caller under the 50-line function limit.
-async function enrichConfluencePageTitle(task) {
-  if (task.confluence_page_title || !task.seed_confluence_url) return
-  try {
-    const { fetchConfluencePageTitle } = await import('../artifact/confluenceTitleFetcher.mjs')
-    const confEnv = {
-      baseUrl: process.env.CONFLUENCE_BASE_URL,
-      email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
-      apiToken: process.env.CONFLUENCE_API_TOKEN,
-    }
-    const title = await fetchConfluencePageTitle(task.seed_confluence_url, confEnv)
-    if (title) {
-      task.confluence_page_title = title
-      console.log(`[wiki] Enriched query: confluence title loaded ("${title}")`)
-    }
-  } catch { /* non-fatal */ }
+  } catch (error) {
+    await recordFailedStep(runDir, { phaseId: 'phase0', name: JIRA_SUMMARY_STEP, error })
+  }
 }

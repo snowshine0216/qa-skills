@@ -10,6 +10,7 @@ import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { toSnakeCase } from '../reviewContracts/validatorLabels.mjs'
 import { writeValidatorFeedbackArtifact, writeHaltArtifact, writePostValidationRecord } from './validationArtifacts.mjs'
 import { recordValidationOutcome } from './validationTrace.mjs'
+import { recordFailedStep } from '../trace/stepTrace.mjs'
 
 /**
  * Pure: build a standardized halt block (QPO-14). The block format is
@@ -53,11 +54,18 @@ export async function safeReadFeatureId(runDir) {
   return String(task?.feature_id || '').trim()
 }
 
+export const ARCHIVE_STEP = 'archive_rejected_round'
+
 // I/O: archive each failed round output file to a `.rejected-<timestamp>` sibling.
 // Removing the round-numbered agent output is what forces the next --resume to
 // re-spawn (readExistingOutputIfReady no longer finds cached content) instead of
 // re-validating the identical rejected content (Defect B). Best-effort per file.
-export async function archiveFailedRoundOutputs(outputFiles, timestamp) {
+//
+// S4: still best-effort and still never masks the halt — but a failure here
+// loses the round's evidence AND leaves the cached output for the resume to
+// re-validate, and nothing said so. `context` is optional so the pre-S4
+// two-argument call sites are unchanged.
+export async function archiveFailedRoundOutputs(outputFiles, timestamp, context = {}) {
   const archived = []
   for (const outputFile of outputFiles) {
     if (!outputFile || !(await fileExists(outputFile))) continue
@@ -65,7 +73,16 @@ export async function archiveFailedRoundOutputs(outputFiles, timestamp) {
     try {
       await rename(outputFile, target)
       archived.push(target)
-    } catch { /* archiving is best-effort — never mask the underlying halt */ }
+    } catch (error) {
+      if (context.runDir) {
+        await recordFailedStep(context.runDir, {
+          phaseId: context.phaseId,
+          name: ARCHIVE_STEP,
+          error,
+          context: `rejected-round output NOT archived, so --resume will re-validate it: ${outputFile}`,
+        })
+      }
+    }
   }
   return archived
 }
@@ -130,7 +147,7 @@ async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
   const outputFiles = explicitOutputs.length > 0
     ? explicitOutputs
     : (featureId ? resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task || {}) : [])
-  const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
+  const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp(), { runDir, phaseId })
   const roundFeedbackPath = await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
 
   const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
