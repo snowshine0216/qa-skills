@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runObjectCreation } from '../lib/pipeline/runStage.mjs'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
+import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 function buildState(runDir, overrides = {}) {
   const task = defaultTask('R1', '/p.md', null, {})
@@ -477,5 +478,164 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Fresh')
     expect(entry.generation).toBe(1)
+  })
+})
+
+// BCIN-8194 Phase 3a Step 3: v3 freshness gate + reconcile, wired into runObjectCreation
+// ahead of the isPending filter (v3ObjectReconcile.mjs, Task 2). Covers the plan's
+// Verification table row 3: a stale v3 fixture fails closed before any dispatch; a fresh v3
+// fixture with one manifest-unreachable binding excludes that object from dispatch and
+// persists it out_of_scope (not counted as a failure); a v1/v2 run is byte-identical to
+// pre-change behavior even when it carries a mismatched source_plan_sha256 (regression pin —
+// proves the gate is genuinely v3-scoped); a fresh v3 run where every binding is reachable
+// dispatches exactly as before (proves the gate is not over-aggressive).
+const V3_PLAN_SHA = 'a'.repeat(64)
+
+// Category=0 spaces, Subcategory=4, Scenario=8, leaf=12 (repo convention — see
+// parseQaPlan.iterates.test.mjs). Two scenarios: 'Filter by category' (scenario-01,
+// Iterates metric-data-type = Date; Integer) and 'Sort by date' (scenario-02, Iterates
+// metric-data-type = Date only).
+const V3_PLAN_TEXT = [
+  'Reconcile Plan',
+  '- Category A',
+  '    - Subcategory A',
+  '        - Filter by category',
+  '            - Iterates: metric-data-type = Date; Integer',
+  '            - Filter the grid',
+  '                - Rows narrow',
+  '        - Sort by date',
+  '            - Iterates: metric-data-type = Date',
+  '            - Sort the grid',
+  '                - Rows reorder',
+].join('\n')
+
+function v3Manifest(overrides = {}) {
+  return {
+    coverage_contract_version: 3,
+    plan_sha256: V3_PLAN_SHA,
+    campaigns: [
+      { id: 'campaign_00000001', scenario_titles: ['Filter by category'] },
+      { id: 'campaign_00000002', scenario_titles: ['Sort by date'] },
+    ],
+    checks: [],
+    ...overrides,
+  }
+}
+
+// QA-Fixture-A binds to scenario-01/Date (reachable — 'Filter by category' iterates Date;
+// Integer). QA-Fixture-B binds to scenario-02/Integer by default, which 'Sort by date' does
+// NOT iterate (only Date) — unreachable, unless the binding is overridden.
+function v3ObjectsToCreate(overrides = {}) {
+  return {
+    standalone_files: [],
+    strategy_objects: [
+      { name: 'QA-Fixture-A', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: { role: 'library' } },
+      { name: 'QA-Fixture-B', object_type: 'dashboard', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: { role: 'library' } },
+    ],
+    iteration_fixture_bindings: [
+      { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture-A' },
+      { source_scenario_id: 'scenario-02', dimension: 'metric-data-type', value: 'Integer', fixture_name: 'QA-Fixture-B' },
+    ],
+    source_plan_sha256: V3_PLAN_SHA,
+    ...overrides,
+  }
+}
+
+describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194 Phase 3a)', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-v3-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
+    writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V3_PLAN_TEXT)
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+  })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('1. stale objects_to_create (mismatched source_plan_sha256) throws OBJECTS_TO_CREATE_STALE before any dispatch', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(
+      v3ObjectsToCreate({ source_plan_sha256: 'b'.repeat(64) }),
+    ))
+    const beforeBytes = readFileSync(join(runDir, 'objects_to_create.json'), 'utf8')
+
+    let thrown = null
+    try {
+      await runObjectCreation(buildState(runDir), { runDir })
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).not.toBeNull()
+    expect(thrown.code).toBe('OBJECTS_TO_CREATE_STALE')
+
+    expect(existsSync(join(runDir, 'spawn_manifest_objects.json'))).toBe(false)
+    expect(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8')).toBe(beforeBytes) // no state change committed
+  })
+
+  it('2. a fresh v3 run with one manifest-unreachable binding excludes that object from dispatch and persists it out_of_scope, without failing the run', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+    // Canonical store (not the legacy monolith) — the persist path goes through
+    // updateObjectStatus, which fails closed with OBJECTS_MIGRATION_REQUIRED on a legacy
+    // monolith by design (plan-shared-context.md Global Constraints); this test exercises a
+    // genuine persisted change, so it must seed through the canonical directory the same way
+    // a real Task-8-activated run does (see runStageProfilesSnapshot.test.mjs's CANONICAL case).
+    await installObjectsManifest(runDir, v3ObjectsToCreate(), { expectedFormat: 'missing' })
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    expect(manifestPath).toContain('spawn_manifest_objects.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+
+    // QA-Fixture-B (unreachable binding) excluded from dispatch; QA-Fixture-A (reachable)
+    // still dispatches normally.
+    const labels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    expect(labels).toContain('QA-Fixture-A')
+    expect(labels).not.toContain('QA-Fixture-B')
+    expect(manifest.pending_strategy_objects.map(o => o.name)).toEqual(['QA-Fixture-A'])
+
+    const persisted = await repoReadObjectsManifest(runDir)
+    const fixtureB = persisted.strategy_objects.find(o => o.name === 'QA-Fixture-B')
+    expect(fixtureB.status).toBe('out_of_scope')
+    const fixtureA = persisted.strategy_objects.find(o => o.name === 'QA-Fixture-A')
+    expect(fixtureA.status).toBe('pending') // untouched — not counted as a dispatch failure
+  })
+
+  it('3. v1 regression pin: no coverage_execution_manifest.json at all never gates dispatch — byte-identical to pre-change behavior even with an absent source_plan_sha256', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(
+      v3ObjectsToCreate({ source_plan_sha256: undefined }),
+    ))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    expect(manifestPath).toContain('spawn_manifest_objects.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    // Both objects dispatch — the gate never ran (no manifest), so nothing was reconciled.
+    expect(manifest.pending_strategy_objects.map(o => o.name).sort()).toEqual(['QA-Fixture-A', 'QA-Fixture-B'])
+  })
+
+  it('3b. v2 regression pin: a v2-tagged manifest with a deliberately mismatched source_plan_sha256 still dispatches normally (proves the gate is v3-scoped, not merely absent-manifest-scoped)', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest({ coverage_contract_version: 2 })))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify(
+      v3ObjectsToCreate({ source_plan_sha256: 'totally-mismatched' }),
+    ))
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    expect(manifestPath).toContain('spawn_manifest_objects.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.pending_strategy_objects.map(o => o.name).sort()).toEqual(['QA-Fixture-A', 'QA-Fixture-B'])
+  })
+
+  it('4. a fresh v3 run where every binding is reachable dispatches exactly as before — nothing marked out_of_scope', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+    await installObjectsManifest(runDir, v3ObjectsToCreate({
+      iteration_fixture_bindings: [
+        { source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture-A' },
+        { source_scenario_id: 'scenario-02', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Fixture-B' },
+      ],
+    }), { expectedFormat: 'missing' })
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(manifest.pending_strategy_objects.map(o => o.name).sort()).toEqual(['QA-Fixture-A', 'QA-Fixture-B'])
+
+    const persisted = await repoReadObjectsManifest(runDir)
+    expect(persisted.strategy_objects.every(o => o.status === 'pending')).toBe(true)
   })
 })
