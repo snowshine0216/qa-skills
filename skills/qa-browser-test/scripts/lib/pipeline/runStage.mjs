@@ -3486,6 +3486,15 @@ async function main() {
     await (opts.stage === 'waive-gate' ? runWaiveGateCli(opts) : runReingestUnitCli(opts))
     return
   }
+  if (opts.stage === 'reset-dependency-classification') {
+    // Operator verb for BCIN-8194 Phase 5 (stale fixture reconcile recovery) — unlike waive-gate
+    // and reingest-unit above, this verb DOES touch task.json/run.json: it resets the
+    // dependency_classification stage to pending via the standard state helpers. This allows
+    // a fresh Stage 2 run when objects_to_create has gone stale relative to the current plan.
+    const { runResetDependencyClassificationCli } = await import('../coverage-contract/v3AdminCli.mjs')
+    await runResetDependencyClassificationCli(opts)
+    return
+  }
 
   const handler = STAGE_HANDLERS[opts.stage]
   if (!handler) {
