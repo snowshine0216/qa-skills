@@ -126,8 +126,13 @@ describe('scope registry', () => {
     expect(resolveScope('qbt')).toBe(QBT_SCOPE)
   })
 
-  it('resolveScope throws on an unknown id, naming the valid ids', () => {
-    expect(() => resolveScope('nope')).toThrow(/nope.*qpo.*qbt/s)
+  // Two assertions rather than one loose /nope.*qpo.*qbt/s: the first pins
+  // that the rejected id is echoed back, the second pins the exact SORTED
+  // listing. resolveScope sorts, like every other output in this ratchet, so
+  // an ordering-coupled regex would be asserting the wrong thing.
+  it('resolveScope throws on an unknown id, naming the bad id and the valid ids', () => {
+    expect(() => resolveScope('nope')).toThrow(/Unknown ratchet scope "nope"/)
+    expect(() => resolveScope('nope')).toThrow(/Valid scopes: qbt, qpo/)
   })
 
   it('SCOPES is keyed by id', () => {
