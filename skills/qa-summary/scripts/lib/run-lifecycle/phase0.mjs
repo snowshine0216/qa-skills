@@ -133,10 +133,15 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     const { existsSync } = await import('node:fs');
     const repoRoot = resolveQaSummaryRepoRoot(runDir);
 
-    // 1a. QA plan check
+    // 1a. QA plan check — run-scoped since S0, so the plan sits under the run
+    // the `latest` pointer names, not under the feature directory itself.
+    const { resolveLatestRunDirIn } = await import('../../../../../lib/run-trace/resolveRunDir.mjs');
+    const plannerFeatureRunDir =
+      resolveLatestRunDirIn({ outputRoot: join(repoRoot, plannerRunRoot), feature: featureKey })
+      || join(repoRoot, plannerRunRoot, featureKey);
     const planPath = input.planner_plan_path
       ? resolve(input.planner_plan_path)
-      : join(repoRoot, plannerRunRoot, featureKey, 'qa_plan_final.md');
+      : join(plannerFeatureRunDir, 'qa_plan_final.md');
     const planFound = existsSync(planPath);
 
     // 1b. Confluence info check

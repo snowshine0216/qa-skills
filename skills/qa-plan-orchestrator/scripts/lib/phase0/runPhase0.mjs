@@ -7,6 +7,8 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
+import { stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
 import { classifyReportState } from '../workflowState/draftDiscovery.mjs'
 import { isActiveStatus } from '../workflowState/phaseOrder.mjs'
 import { applyRequestModel } from '../workflowState/requestModel.mjs'
@@ -34,6 +36,7 @@ export async function runPhase0(featureId, runDir) {
 
   const state = await loadState(featureId, runDir)
   const { task, run } = state
+  applyRunProvenance(run)
   prepareTaskForPhase0(task, featureId)
 
   // Task 2 (GitHub default-on): resolveRequestedSources guarantees 'github' is present
@@ -70,6 +73,21 @@ async function runPhase0EvalFixtureBypass(featureId, runDir, fixtureDir) {
   await saveState(state)
   await recordNonLlmUsage('phase0', 1, runDir)
   console.log('PHASE_0_COMPLETE')
+}
+
+// Stamps version_at_start / git_sha / flags. Phase7 stamps version_at_finalize
+// and the version_drifted tag; both ends are needed because VERSION bumps
+// several times a day and NON-MONOTONICALLY (2026-07-24 alone went
+// 0.15.49 -> 0.15.51 -> 0.15.49 -> 0.15.52.0), so a single stamp names a
+// version the run only partly ran under.
+//
+// Stamped once, at the run's real start: a --resume re-entry must not restamp
+// the version the resume happens to see. Provenance never fails a run — the
+// readers under it degrade to null rather than throwing.
+export function applyRunProvenance(run) {
+  if (run.version_at_start !== undefined) return run
+  const flags = String(process.env.FQPO_RUN_FLAGS || '').trim().split(/\s+/).filter(Boolean)
+  return stampStartProvenance(run, { mainRoot: resolveMainRepoRoot(), argv: flags })
 }
 
 // Seed-value application + guard checks. Split out of runPhase0 (batch-8)

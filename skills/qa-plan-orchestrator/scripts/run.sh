@@ -9,11 +9,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
-  --resume               Continue from last completed phase (phases handle their own idempotency)
+  --resume               Continue the unique UNFINALIZED run of this feature. Without it a fresh
+                         run is minted at output/qa-plan-orchestrator/<KEY>/runs/<run-id>/, so a
+                         re-run never overwrites a previous plan. If an unfinalized run already
+                         exists, a fresh start is REFUSED and the exact resume command is printed.
+  --run-id <id>          Resume a NAMED run. Required only when two runs are unfinalized at once,
+                         which makes a bare --resume ambiguous.
   --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
   --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
                          task.json, which triggers the confluence source-family agent in Phase 1.
@@ -81,7 +86,20 @@ if [[ "${1:-}" == "--refine" ]]; then
     shift
   done
   if [[ -z "${REFINE_KEY}" ]]; then printf 'Error: --refine requires an ISSUE_KEY\n\n' >&2; usage >&2; exit 1; fi
-  REFINE_DIR="${FQPO_RUN_DIR:-$(run_dir "${REFINE_KEY}")}"
+  # --refine operates on a plan that already finalized, so it takes the READ
+  # path: the `latest` pointer, never a freshly minted run.
+  if [[ -n "${FQPO_RUN_DIR:-}" ]]; then
+    REFINE_DIR="${FQPO_RUN_DIR}"
+  else
+    set +e
+    REFINE_DIR="$(latest_run_dir "${REFINE_KEY}")"
+    refine_rc=$?
+    set -e
+    if [[ ${refine_rc} -ne 0 || -z "${REFINE_DIR}" ]]; then
+      printf 'Error: no run found for %s to refine.\n' "${REFINE_KEY}" >&2
+      exit 1
+    fi
+  fi
   # Bracket the capture with set +e/-e (mirrors run_phase()'s own convention below):
   # under `set -Eeuo pipefail`, `out=$(cmd); rc=$?` trips errexit on the ASSIGNMENT
   # itself when cmd exits non-zero, so bash never reaches `rc=$?` or the `printf` —
@@ -102,11 +120,23 @@ DRY_RUN=""
 NO_XF_AUDIT=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
+RESUME=""
+RUN_ID=""
+ORIGINAL_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
     --dry-run) DRY_RUN="true" ;;
-    --resume) ;;  # phases handle their own idempotency
+    # --resume is LOAD-BEARING since S0. It used to be `--resume) ;;` — parsed
+    # and discarded — which is why a re-run was byte-indistinguishable from a
+    # resume and silently continued the previous run's record. It now selects
+    # the unique unfinalized run; a fresh start over one is refused outright.
+    --resume) RESUME="--resume" ;;
+    --run-id)
+      shift
+      RUN_ID="${1:-}"
+      if [[ -z "${RUN_ID}" ]]; then printf 'Error: --run-id requires a value\n\n' >&2; usage >&2; exit 1; fi
+      ;;
     --no-xf-audit) NO_XF_AUDIT="true" ;;
     --confluence-url)
       shift
@@ -162,8 +192,24 @@ if [[ -n "${NO_XF_AUDIT:-}" ]]; then
   export FQPO_XF_AUDIT_DISABLED_BY_CLI=true
 fi
 
-RUN_DIR="${FQPO_RUN_DIR:-$(run_dir "${ISSUE_KEY}")}"
+# Resolve the run directory ONCE, here, and hand the same path to every phase.
+#
+# This is the run boundary. Without --resume a fresh run identity is minted
+# (new directory, new run_key, new started_at); with --resume the unique
+# unfinalized run is reused. Exit 3 from the resolver is a REFUSAL — an
+# ambiguous resume, or a fresh start that would fork a half-finished run — and
+# its stderr already carries the exact command to use instead, so it is
+# propagated verbatim rather than re-worded here.
+set +e
+RUN_DIR="$(resolve_run_dir "${ISSUE_KEY}" ${RESUME:+--resume} ${RUN_ID:+--run-id "${RUN_ID}"})"
+resolve_rc=$?
+set -e
+if [[ ${resolve_rc} -ne 0 ]]; then
+  exit ${resolve_rc}
+fi
 mkdir -p "${RUN_DIR}"
+export FQPO_RUN_DIR="${RUN_DIR}"
+export FQPO_RUN_FLAGS="${ORIGINAL_ARGS[*]}"
 
 HOOK="${SCRIPT_DIR}/lib/cost/costTrackerHook.mjs"
 LIFECYCLE="${SCRIPT_DIR}/lib/workflowState/phaseLifecycle.mjs"
