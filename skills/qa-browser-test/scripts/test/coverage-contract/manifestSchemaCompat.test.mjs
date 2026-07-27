@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { buildManifest, buildManifestLegacy } from '../../lib/coverage-contract/manifestBuilder.mjs'
 import { resolveManifestSchemaVersion } from '../../lib/coverage-contract/manifestSchemaVersion.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
-import { generateCoverageExecutionManifest } from '../../lib/pipeline/runStage.mjs'
+import { generateCoverageExecutionManifest } from '../../lib/coverage-contract/manifestGeneration.mjs'
 import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))

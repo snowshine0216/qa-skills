@@ -868,3 +868,194 @@ dynamic importer destructures either name, unlike Slice 3's `runReview`).
   to no body, and the base file has never contained a run of 2+ consecutive
   blank lines anywhere, including after three prior slices of the same
   kind of removal).
+
+## Slice 5 — test plan stage and coverage-contract manifest generation
+
+Pure structural movement. Six symbols moved to two new modules — the first
+slice where the mover set is **not contiguous** in the source file: three
+Slice-7 functions (`isUnitEligibleInRun`, `emitExpansionForTerminalFailures`,
+`applyV2SchedulerSideEffects`, old lines 471-529) sit physically between
+`assertManifestNotStale` and `loadPendingRewriteRequests`. All three were
+left untouched, in place, in `runStage.mjs`; the cut was made around them.
+
+| module | contents |
+| --- | --- |
+| `coverage-contract/manifestGeneration.mjs` | `isCoverageContractV2`, `resolveExecutionContractForRun`, `generateCoverageExecutionManifest`, `assertManifestNotStale` |
+| `test-plan/testPlanStage.mjs` | `loadPendingRewriteRequests`, `runTestPlan` |
+
+One additional nuance beyond the six function bodies: a section-level
+overview comment ("--- Coverage-contract v2: immutable manifest generation
+(Task 3, ADR 0024) ---", old lines 276-295) sits directly above
+`isCoverageContractV2` but introduces the *whole section* (it explicitly
+says "see assertManifestNotStale below", four functions ahead) rather than
+being any single function's own contiguous leading comment block. It was
+**not** moved — it stays behind in `runStage.mjs`, immediately above the
+three Slice-7 functions it no longer directly precedes-with-content. This
+mirrors Slice 4's `seedAwarePrompt.mjs` NOTE: comment precedent (a
+section/context comment that documents something now physically distant
+is left exactly where it was, under the no-comment-improvement rule).
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 1969 |
+| after | 1638 |
+
+### Two new modules
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `coverage-contract/manifestGeneration.mjs` | 198 | `generateCoverageExecutionManifest=119` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+| `test-plan/testPlanStage.mjs` | 170 | `runTestPlan=119` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+
+**Both new modules land under the 200-line module cap.** No
+`oversizedModules` baseline addition was needed for either — both are the
+same function-level-only shape Slice 4 established (see "The `relocated`
+batch definition widens" above): the module itself is compliant, but the
+byte-identity-protected function it houses (119 lines each) was already an
+`oversizedFunctions` baseline violation before this slice touched it, so
+both new paths still needed a batch assignment even though neither tripped
+`oversizedModules`.
+
+`isCoverageContractV2` and `resolveExecutionContractForRun` were already
+declared `export` at their original locations — no `export` keyword needed
+adding for either. `generateCoverageExecutionManifest` was likewise already
+exported. `assertManifestNotStale` and `loadPendingRewriteRequests` were
+plain (non-exported) at their original locations and stayed that way — both
+are used only internally within their new module, by
+`generateCoverageExecutionManifest` and `runTestPlan` respectively.
+`runTestPlan` was the one bare (non-exported) declaration among the six —
+it gained the sanctioned `export` keyword, the only one added this slice,
+because `runStage.mjs`'s `STAGE_HANDLERS` dispatch table (`test_plan:
+runTestPlan`) still calls it directly and must import it back.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: lowered `pipeline/runStage.mjs`'s
+  `oversizedModules` entry from `1969` to `1638` (measured via
+  `ratchet:qbt -- --report`, not computed).
+- Renamed the `oversizedFunctions` entry for `generateCoverageExecutionManifest`
+  — `path` changed from `.../pipeline/runStage.mjs` to
+  `.../coverage-contract/manifestGeneration.mjs`, `lines: 119` unchanged
+  (sanctioned rename, per the Slice 1 standing rule).
+- Renamed the `oversizedFunctions` entry for `runTestPlan` — `path` changed
+  from `.../pipeline/runStage.mjs` to `.../test-plan/testPlanStage.mjs`,
+  `lines: 119` unchanged (same rule).
+- `test-support/qbt-ratchet/assignments.json`: added
+  `coverage-contract/manifestGeneration.mjs: "relocated"` and
+  `test-plan/testPlanStage.mjs: "relocated"` (alphabetical insertion,
+  matching the file's existing ordering) — both are function-level-only
+  relocated entries, the same shape as Slice 4's two, not the
+  module-level-oversized shape of Slices 2-3.
+
+### Dead imports pruned
+
+Ten import lines in `runStage.mjs` became fully dead once the six functions
+left (every usage of the imported name was inside a moved span, confirmed
+by a whole-file grep before removal): `parseQaPlan`, `buildTestPlanPrompt`
++ `buildTestPlanManifest` + `buildRewritePrompt` (one line),
+`runProgressPlanningStage`, `validateFixtureCoverage`, `resolveRolloutMode`
++ `consumeExecutionContract` + `buildV3Manifest` (one line),
+`assertV3ManifestIntegrity`, `projectV3Scenarios`, `buildManifest` +
+`buildManifestLegacy` (one line), `resolveManifestSchemaVersion`,
+`freezeManifest` + `carryForwardResults` (one line) — ten names across
+seven import statements, all removed.
+
+One import hid on a multi-name line shared with still-live symbols, exactly
+the shape flagged as the main risk for this slice: `formatProblemEntry`
+(used only inside the moved `runTestPlan`) shared
+`import { isDebugMode, debugAppend, formatDebugEntry, formatProblemEntry }
+from '../run-context/debugLog.mjs'` with `debugAppend` and
+`formatDebugEntry`, both still heavily used elsewhere in `runStage.mjs`.
+Removed only `formatProblemEntry` from that line. `isDebugMode` on the same
+line is one of the 8 pre-existing dead imports tracked on a separate
+branch — left untouched, per the standing instruction.
+
+`readObjectsManifest`, `parseQaPlan`'s sibling-in-spirit imports
+(`assertStrategyTestRunUsable`, `resolveRepoRoot`, `readProgressTextOrNull`,
+`readEvents`, `materializeAndQuarantine`) all have surviving call sites
+elsewhere in `runStage.mjs` (`runProfileCollection`, `runExecution`,
+`runFinalReport`, etc.) — none were touched; each was additionally imported
+fresh into whichever of the two new modules needed it.
+
+New import added: `import { runTestPlan } from '../test-plan/testPlanStage.mjs'`,
+placed alongside the other stage-driver imports (`runInit`,
+`runDependencyClassification`, `runObjectCreation`).
+
+### Repointed importers
+
+Five test files imported one or more of the four `manifestGeneration.mjs`
+symbols directly from `runStage.mjs`; all five repointed to
+`coverage-contract/manifestGeneration.mjs` in the same commit, import-line
+only, no assertion or fixture touched:
+
+- `test/bcin8194Compat.e2e.test.mjs` — `generateCoverageExecutionManifest`
+- `test/coverage-contract/manifestWiring.test.mjs` — `isCoverageContractV2`, `generateCoverageExecutionManifest`
+- `test/coverage-contract/manifestSchemaCompat.test.mjs` — `generateCoverageExecutionManifest`
+- `test/coverage-contract/executionContractV3.test.mjs` — `resolveExecutionContractForRun`, `generateCoverageExecutionManifest`
+- `test/coverageContractE2E.test.mjs` — `generateCoverageExecutionManifest`, `isCoverageContractV2`
+
+`bcin8194Compat.e2e.test.mjs` runs against a real, permanently-aged
+production fixture with a documented history of confusing fixture drift
+with code bugs — its import line was the only line touched, and it passed
+unmodified (10 tests, see Verification below).
+
+A repo-wide grep for import statements (not just name mentions) pulling
+any of the six moved symbols from `runStage.mjs` — including dynamic
+`import()`, per the precedent Slice 3 established for `runReview` —
+confirmed no sixth importer exists. Several other files (`manifestBuilder.mjs`,
+`manifestSchemaVersion.mjs`, `v2ManifestGuard.mjs`, `progressPlanningStage.mjs`,
+`progressApprovalStage.mjs`, `reviewDispatch.mjs`, `coverageGate.mjs`,
+`shardedGateRouting.mjs`, `runStageRetry.test.mjs`,
+`runStageReviewLoop.test.mjs`, `runStageTestPlanV2Dispatch.test.mjs`,
+`reviewExhaustion.test.mjs`, `frozenFixtureDrift.mjs`) *mention* one or more
+of the six symbol names in comments or drive `runStage.mjs` as a subprocess
+via `spawnSync` — none of them `import` any of the six names from
+`runStage.mjs`'s ES module namespace. No re-export like Slice 3's
+`export { runReview }` was needed for `runTestPlan`: nothing dynamically
+resolves it off `runStage.mjs`'s own namespace, unlike `runReview`.
+
+### Verification
+
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0).
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and out of
+  scope, matching the known-good tally exactly.
+- The five repointed test files plus the two subprocess `runTestPlan`
+  drivers run green in isolation:
+  `npx vitest run test/bcin8194Compat.e2e.test.mjs
+  test/coverage-contract/manifestWiring.test.mjs
+  test/coverage-contract/manifestSchemaCompat.test.mjs
+  test/coverage-contract/executionContractV3.test.mjs
+  test/coverageContractE2E.test.mjs test/runStageTestPlanV2Dispatch.test.mjs
+  test/runStageRetry.test.mjs` → `Test Files 7 passed (7)`, `Tests 149
+  passed | 4 skipped (153)`.
+- `node --input-type=module -e "import('.../runStage.mjs')"` resolves with
+  no import errors (STAGE_HANDLERS' `test_plan: runTestPlan` still wires
+  correctly to the newly-imported symbol).
+- Byte-identity: reconstruction diff (the base `HEAD` file minus the six
+  moved spans, collapsing consecutive blank-line separators, compared
+  against the post-move file) shows **only** import-line differences — the
+  ten dead-import removals, the one `formatProblemEntry` partial-line
+  removal, and the one new `runTestPlan` import line. Nothing else differs
+  anywhere in the file. Confirmed by script (not by eye): a scan of the
+  final `runStage.mjs` for two-or-more consecutive blank lines returns zero
+  matches. Two collapse points occurred, both predicted before editing from
+  the gap structure: the removal of `isCoverageContractV2` through
+  `assertManifestNotStale` (four adjacent spans separated only by
+  single-blank-line separators) left five blank lines in a row where the
+  section-overview comment (kept) meets the three kept Slice-7 functions —
+  collapsed to one; the removal of `loadPendingRewriteRequests` and
+  `runTestPlan` left three blank lines in a row where the kept
+  `applyV2SchedulerSideEffects` meets the kept `user_plan_approval` comment
+  — collapsed to one. Both collapses are top-level separators belonging to
+  no function body, the same sanctioned shape Slice 4 established. Each new
+  module's own body was separately diffed against its original span(s) in
+  the base file: both differ by exactly the intentional single blank-line
+  separator inserted between their two housed functions (absent from the
+  raw concatenation used for the diff) plus, for `testPlanStage.mjs` only,
+  the one sanctioned `export` keyword on `runTestPlan` — nothing else.

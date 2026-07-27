@@ -126,7 +126,7 @@ import { join, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
-import { generateCoverageExecutionManifest } from '../lib/pipeline/runStage.mjs'
+import { generateCoverageExecutionManifest } from '../lib/coverage-contract/manifestGeneration.mjs'
 import { resolveManifestSchemaVersion } from '../lib/coverage-contract/manifestSchemaVersion.mjs'
 import { isRunCompleted } from '../lib/run-context/workflowState.mjs'
 import { hasReconcilableProgressArtifact, manifestCarriesEnvBuildIdentity } from './helpers/frozenFixtureDrift.mjs'

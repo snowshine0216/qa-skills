@@ -37,7 +37,7 @@ import { latestEventForCheck } from '../lib/coverage-contract/checkJournal.mjs'
 import { planCheckResume, firstIncompleteCheck } from '../lib/scenario-execution/scenarioRunner.mjs'
 import { commitCheck } from '../lib/unit-commit/atomicUnitCommit.mjs'
 import { scenarioContainerDir, unitCheckJournalPath } from '../lib/unit-commit/unitContainer.mjs'
-import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/pipeline/runStage.mjs'
+import { generateCoverageExecutionManifest, isCoverageContractV2 } from '../lib/coverage-contract/manifestGeneration.mjs'
 import { defaultTask, defaultRun, loadState } from '../lib/run-context/workflowState.mjs'
 import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
 import {

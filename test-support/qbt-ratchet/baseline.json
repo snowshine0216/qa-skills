@@ -78,7 +78,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "lines": 1969
+      "lines": 1638
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
@@ -275,7 +275,7 @@
       "lines": 78
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestGeneration.mjs",
       "name": "generateCoverageExecutionManifest",
       "lines": 119
     },
@@ -330,7 +330,7 @@
       "lines": 176
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanStage.mjs",
       "name": "runTestPlan",
       "lines": 119
     },
