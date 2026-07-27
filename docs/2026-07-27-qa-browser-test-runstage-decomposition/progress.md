@@ -312,6 +312,9 @@ than silent.
 - **Slice 2:** `object-provisioning/objectCreationStage.mjs`, 371 lines,
   born oversized by `runObjectCreation` (268 AST lines) relocated from
   `runStage.mjs`.
+- **Slice 3:** `review/reviewStage.mjs`, 216 lines, born oversized by
+  `runReview` (176 lines) relocated from `runStage.mjs`. See "## Slice 3"
+  below for the full record.
 - **Slice 7 (Task 12), expected:** `runExecution` is 565 AST lines on its
   own — already larger than the 200-line module cap before any surrounding
   code joins it. Whatever module houses it will be the next instance of
@@ -502,3 +505,199 @@ which touch executable code:
   symbols (or the dead imports they left behind), every added line is
   either a new import statement or a pruned/narrowed existing import line.
   No surviving statement changed.
+
+## Slice 3 — extract the review stage and gate-violation routing
+
+Pure structural movement: `runReview` and its ten helpers
+(`runCoverageGate`, `handleGateViolation`, `routeShardedGateViolation`,
+`stopOnUnroutableGateViolation`, `promptReviewExhaustion`,
+`grantReviewExhaustionBatch`, `grantReviewExhaustionWaiver`,
+`handleReviewExhausted`, `dispatchShardedReview`,
+`materializeReviewResultSnapshot`) moved out of `runStage.mjs` into five new
+`review/` modules: `reviewStage.mjs` (the driver), `coverageGate.mjs` (the
+deterministic v2 structural gate), `shardedGateRouting.mjs`
+(ownership-routed gate-violation handling), `reviewExhaustionHandlers.mjs`
+(the `review_exhausted` operator-choice flow), and `reviewArtifacts.mjs`
+(the knowledge-save snapshot helper — see "A seam correction" below for why
+it is not paired with `dispatchShardedReview`).
+
+**Controller note: no task-8-brief.md existed at dispatch.** Owned error —
+briefs were generated for Tasks 1-7 and Task 8's generation step was
+skipped. The dispatch message carried the Slice 3 reconnaissance directly
+(line ranges, call-site counts, the five-module seam correction to the
+plan's stale two-module proposal) and told the implementer explicitly that
+the message, not the plan document, governed. It worked only because that
+dispatch was unusually detailed; a thinner one would have left the
+implementer with an unusable brief path and nothing else. The implementer
+independently re-verified every recon claim against the live file before
+cutting anything (all 12 span boundaries, all call-site counts) rather than
+trusting it, and flagged the missing file rather than silently proceeding
+as if nothing were unusual. Brief generated retroactively after the fact
+for the record.
+
+### A twelfth symbol: `assertV3RolloutMode`
+
+`runReview` calls `assertV3RolloutMode`, an unexported, module-private
+9-line guard in `runStage.mjs` with two further call sites (`runV3Execution`
+and one more inside the execution stage) that stay behind — Slice 7
+territory. Same shape as Slice 2's `spawnSignal`: it could not simply move
+with `runReview` (it has live callers outside the moved code), and could
+not be imported back either — `runStage.mjs` is the QBT ratchet's sole
+registered entrypoint, so a domain module importing it back would be
+simultaneously a new domain->entrypoint reverse dependency and a new
+two-file import cycle. Pre-authorized in the dispatch message rather than
+re-litigated: hoisted into a new `coverage-contract/v3RolloutGuard.mjs`,
+mirroring the `pipeline/spawnSignal.mjs` / `pipeline/stageLimits.mjs`
+precedent, explicitly placed in `coverage-contract/` rather than
+`executionContractV3.mjs` itself (already oversized and in the baseline —
+growing it would be the contested `lines`-raising edit D2 exists to flag).
+Treated as the twelfth authorized symbol for this slice, moved under the
+same byte-identity rule as the other eleven.
+
+### `export { runReview }`: load-bearing, not scope creep
+
+`runReview` was already exported directly inside `runStage.mjs` before this
+slice. Two tests resolve it off `runStage.mjs`'s own module surface rather
+than importing the function directly: `review/reviewExhaustion.test.mjs`
+(a static import, repointed to the new `review/reviewStage.mjs` home in the
+same commit — the only test-file edit in this slice, import line only, no
+assertion or fixture touched) and `test/reviewExhaustionCleanup.test.mjs`
+(a *dynamic* `await import('../lib/pipeline/runStage.mjs')` at lines 180
+and 204, destructuring `runReview` off the returned module namespace — not
+repointed, and not itself editable under a structural-movement-only slice
+since it makes no import-line change, only relies on one). A plain
+`import { runReview } from '../review/reviewStage.mjs'` creates a local
+binding inside `runStage.mjs` but does not re-export it, so the dynamic
+import would see `runReview: undefined` without an explicit re-export.
+Verified directly: `node -e "import(...).then(m => console.log(typeof
+m.runReview))"` prints `function` only with the `export { runReview }`
+statement present. This is standing precedent for the remaining slices —
+before deleting a plain `import` of a symbol that used to be an `export` at
+its original declaration site, grep for a dynamic `import()` of
+`runStage.mjs` itself, not just static imports of the symbol.
+
+### `runStage.mjs` line count
+
+| | lines | oversized fns |
+|---|---|---|
+| before | 2900 | 12 |
+| after | 2339 | 11 |
+
+### Six new/touched modules
+
+| module | lines | oversized fns |
+|---|---|---|
+| `review/reviewStage.mjs` | 216 | `runReview=176` (relocation-born, see standing rule above; assigned batch `relocated`) |
+| `review/reviewDispatch.mjs` | 63 | none |
+| `review/reviewArtifacts.mjs` | 36 | none |
+| `review/coverageGate.mjs` | 90 | none |
+| `review/shardedGateRouting.mjs` | 158 | none |
+| `review/reviewExhaustionHandlers.mjs` | 114 | none |
+| `coverage-contract/v3RolloutGuard.mjs` | 21 | none |
+
+`reviewStage.mjs` is over the 200-line module cap — a relocation-born entry
+per the standing rule above, sanctioned because `runReview` (176 lines) is
+byte-identity-protected and cannot be split to fit. Not split further; no
+sixth module invented — the other five all landed comfortably under 200
+without help.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: the `oversizedFunctions` entry
+  for `runReview` — `path` changed from `.../pipeline/runStage.mjs` to
+  `.../review/reviewStage.mjs`, `lines: 176` unchanged (sanctioned rename,
+  per the Slice 1 standing rule).
+- Added a brand-new `oversizedModules` entry — `review/reviewStage.mjs`,
+  `lines: 216` — a relocation-born addition per the standing rule above.
+- Lowered `pipeline/runStage.mjs`'s own `oversizedModules` entry from
+  `2900` to `2339`, per the standing practice recorded at the end of
+  Slice 2: each slice's shrink becomes a ratchet-protected floor in the
+  same commit, not slack left for the next regression to spend.
+- `test-support/qbt-ratchet/assignments.json`: added
+  `review/reviewStage.mjs: "relocated"` (assignments are path-keyed, so
+  this one entry covers both the module- and function-level violations at
+  that path).
+- The other five new/touched modules needed no baseline or assignments
+  edits — all fully compliant.
+
+### Repointed importers
+
+One test file imported `runReview` from `runStage.mjs` as a static import:
+`review/reviewExhaustion.test.mjs`, repointed to
+`../../lib/review/reviewStage.mjs` in the same commit, import-line only, no
+assertion or fixture touched. `test/reviewExhaustionCleanup.test.mjs`'s
+dynamic import of `runStage.mjs` itself was deliberately left unedited —
+see "`export { runReview }`" above for why it needed a re-export instead of
+a repoint. A repo-wide grep confirmed no other file imports any of the
+twelve moved symbols from `runStage.mjs` directly.
+
+### Post-review corrections (one seam split, two more dead imports, one placement fix, one recorded defect — no behavior changed)
+
+The repository owner reviewed Slice 3 and directed four corrections, none
+of which touch behavior:
+
+1. **Controller seam error, owned.** The original five-module split paired
+   `materializeReviewResultSnapshot` (consumed only by `runStage.mjs`'s
+   knowledge-save stage) with `dispatchShardedReview` (called only from
+   `reviewStage.mjs`'s `runReview`) inside one `reviewDispatch.mjs`. They
+   share no caller and no purpose, and the file's name describes only the
+   second — the one file a *non-review* stage imports from was named
+   `reviewDispatch`. The implementer's reviewer judged this not worth a
+   further byte-identity-risking move; the repository owner disagreed and
+   directed the split, on the reasoning that a 20-line function is cheap to
+   move, the movement process is by now well-proven across three slices,
+   and a wrong module boundary shipped for convenience is exactly the kind
+   of thing that survives forever. `materializeReviewResultSnapshot` moved
+   to a new `review/reviewArtifacts.mjs` (36 lines, byte-identical,
+   verified by diff against the pre-move extraction); `reviewDispatch.mjs`
+   now holds `dispatchShardedReview` alone (63 lines) and its name is
+   accurate. `runStage.mjs`'s import repointed in the same commit. Both
+   modules landed comfortably compliant — no baseline change beyond what
+   item 2 below already recorded.
+2. **Two more dead imports, both created by this slice, both missed on the
+   first sweep.** `unlink` (`node:fs/promises`) had exactly one live use in
+   the base file, inside `handleReviewExhausted` — moved out with it.
+   `resetStage` (`../run-context/workflowState.mjs`) had ten live
+   use-lines, every one of them inside a moved span. Both sat on
+   multi-name import lines shared with symbols that stayed live
+   (`readFile`/`writeFile`/`cp`/`mkdir` alongside `unlink`;
+   `beginStageWithEvent`/`finishStageWithEvent` alongside `resetStage`),
+   which is exactly why the first dead-import sweep missed them — it is
+   the wholly-review-domain import lines that are easy to spot dead,
+   not the shared ones. Re-derived independently rather than trusted:
+   grepped both names against the post-move file and confirmed each had
+   exactly one remaining occurrence (its own import) before removing it.
+   `resetStage` going dead is itself a meaningful signal, not just
+   bookkeeping: `runStage.mjs` no longer resets any stage anywhere in the
+   file — every reset path left with the review code that used it.
+3. **Cosmetic: `export { runReview }` moved below the import block.**
+   It previously sat between two `import` statements. ESM hoists both
+   imports and exports regardless of source order, so this was never a
+   correctness issue — moved purely so the import block reads as one
+   contiguous unit.
+4. **D3 filed, not fixed in place.** `test/reviewExhaustionCleanup.test.mjs`'s
+   docblock (lines 21-22) cites "the unlink at runStage.mjs:1088" and a
+   "guard at ... line 1102" — both already stale before this slice, and
+   after this slice neither construct exists in `runStage.mjs` at all (the
+   `unlink` is now in `reviewExhaustionHandlers.mjs`, the guard is now in
+   `reviewStage.mjs`). Correctly left unedited — Slice 3 is
+   structural-movement-only and this is prose inside a test file, not an
+   import line. Recorded as D3 in `discovered-defects.md`.
+
+### Verification
+
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and
+  out of scope, matching the known-good tally exactly. Re-run after the
+  post-review fixes with the identical result.
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0), both before and after the post-review fixes.
+- Byte-identity: `git diff -M HEAD` on `runStage.mjs` reviewed line by
+  line — every removed block is one of the twelve moved symbols, every
+  added line is a new/narrowed import statement, the `export { runReview }`
+  block, or its relocation. Independently strengthened by diffing all
+  twelve moved fragments (extracted from the pre-edit file before any
+  edit) against their new homes, function by function — all twelve
+  returned empty diffs, including after the `reviewArtifacts.mjs` split.

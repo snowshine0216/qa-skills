@@ -10,7 +10,7 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve, basename } from 'node:path'
@@ -20,7 +20,7 @@ import {
   loadState, saveState, defaultTask, defaultRun,
   updateStageStatus, updateScenarioStatus, isRunCompleted,
   beginStage, finishStage,
-  beginStageWithEvent, finishStageWithEvent, resetStage,
+  beginStageWithEvent, finishStageWithEvent,
 } from '../run-context/workflowState.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from '../progress-tracking/parseTestProgress.mjs'
@@ -92,14 +92,14 @@ import { spawnSignal } from './spawnSignal.mjs'
 import { runObjectCreation } from '../object-provisioning/objectCreationStage.mjs'
 import { buildFindingsSectionForReport, hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
 import { runReview } from '../review/reviewStage.mjs'
+import { materializeReviewResultSnapshot } from '../review/reviewArtifacts.mjs'
+import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 // Re-exported (not just imported) because runReview used to be declared directly in
 // this file with its own `export` keyword — reviewExhaustionCleanup.test.mjs and
 // review/reviewExhaustion.test.mjs both resolve it off runStage.mjs's own module
 // namespace, and Slice 3 (see docs/2026-07-27-qa-browser-test-runstage-decomposition/)
 // relocated the declaration without changing either call site.
 export { runReview }
-import { materializeReviewResultSnapshot } from '../review/reviewDispatch.mjs'
-import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 

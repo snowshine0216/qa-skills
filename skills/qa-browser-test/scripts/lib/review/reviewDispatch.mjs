@@ -1,43 +1,20 @@
 // skills/qa-browser-test/scripts/lib/review/reviewDispatch.mjs
 // Slice 3 of the runStage.mjs decomposition (see
 // docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
-// from runStage.mjs: materializeReviewResultSnapshot (the best-effort I/O
-// helper that snapshots the current review_result.md, v1 or v2/sharded, as an
-// immutable content-addressed artifact — runStage.mjs's own knowledge-save
-// stage calls this back) and dispatchShardedReview (Task 14's coverage-contract
-// v2 review dispatch, translating shardedReviewStage.mjs's decision into the
+// from runStage.mjs: dispatchShardedReview (Task 14's coverage-contract v2
+// review dispatch, translating shardedReviewStage.mjs's decision into the
 // same task/run bookkeeping every other stage handler owns — called only from
 // review/reviewStage.mjs's runReview once a v2 manifest AND a genuinely
-// canonical/sharded progress store are both present).
+// canonical/sharded progress store are both present). Originally paired with
+// materializeReviewResultSnapshot in this file; that helper moved out to its
+// own reviewArtifacts.mjs (post-review fix) because it shares no caller or
+// purpose with dispatchShardedReview — its only caller is runStage.mjs's
+// knowledge-save stage, not the review stage.
 import { join } from 'node:path'
-import { readFile } from 'node:fs/promises'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { resetStage, saveState, finishStageWithEvent } from '../run-context/workflowState.mjs'
-import { readProgress } from '../progress-tracking/progressRepository.mjs'
-import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs'
-import { runShardedReviewStage, legacyReviewResultFile, reviewResultSummaryFile } from './shardedReviewStage.mjs'
-
-// I/O: materialize the current review_result.md — v1's root legacy artifact, or
-// (Task 14) v2's derived reviews/test-plan/review_result.md — as an immutable
-// content-addressed snapshot. Neither literal filename is embedded here anymore:
-// both paths are resolved through shardedReviewStage.mjs (legacyReviewResultFile /
-// reviewResultSummaryFile), the module that now owns both review-result artifact
-// names (repositoryBoundary.test.mjs's ALLOWLIST). Mirrors runReview's own
-// format check — a v2 manifest with a still-legacy-monolith progress store (the
-// transitional shape) uses the ROOT artifact, exactly like runReview's v1 branch
-// does for it. Throws when no review_result.md exists yet for the run's format (a
-// run that has never completed the review stage) — the call site is best-effort
-// (`.catch(() => null)`).
-export async function materializeReviewResultSnapshot(runDir) {
-  const progress = await readProgress(runDir).catch((err) => {
-    if (err.code === 'PROGRESS_MISSING') return null
-    throw err
-  })
-  const path = progress?.format === 'sharded' ? reviewResultSummaryFile(runDir) : legacyReviewResultFile(runDir)
-  const bytes = await readFile(path, 'utf8')
-  return materializeDerivedSnapshot({ runDir, stem: 'review_result', extension: 'md', bytes })
-}
+import { runShardedReviewStage } from './shardedReviewStage.mjs'
 
 // Coverage-contract v2 review dispatch (Task 14, Increment 3 — "Add structured
 // per-shard qualitative review"): translates runShardedReviewStage's decision
