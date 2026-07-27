@@ -31,6 +31,7 @@ import { appendTrace, appendTraceSync } from '../../../../../lib/run-trace/write
 import { buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
 import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
+import { closeOpenLlmCalls } from '../trace/llmSweep.mjs'
 import { declaredPhaseIo } from './phaseDeclaredIo.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
@@ -127,6 +128,10 @@ export async function beginPhaseTrace(phaseId, featureId, runDir) {
  * artifact is absent is precisely the signal. They are NOT declared on a pause:
  * the stage has not ended, so "the output is missing" is not yet a fact about
  * the run, it is just where the pipeline stopped.
+ *
+ * S5's llm sweep runs on the same two terminal branches, and for the same
+ * reason: an LLM call this stage dispatched is only knowably finished once the
+ * stage is. Not on a pause — the subagent has not run yet.
  */
 export async function endPhaseTrace(ctx, error) {
   if (!ctx) return
@@ -138,6 +143,7 @@ export async function endPhaseTrace(ctx, error) {
   }
   await appendTrace(ctx.runDir, error ? stageRecord(ctx, 'fail', error) : stageRecord(ctx, 'close'))
   await appendDeclaredIo(ctx, 'out')
+  await closeOpenLlmCalls(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt, stageFailed: Boolean(error) })
 }
 
 /**

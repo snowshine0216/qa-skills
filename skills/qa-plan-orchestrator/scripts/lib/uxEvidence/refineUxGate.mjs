@@ -51,7 +51,7 @@ async function defaultDispatchRecapture({ featureId, runDir, task, run }) {
     await rename(figmaOutputPath, join(runDir, `figma_metadata_pre-recapture_${nowCompactTimestamp()}.md`))
   }
   const prompt = buildFigmaRecapturePrompt(featureId, runDir, task, run)
-  await runSingleAgent(`refine-figma-${featureId}`, prompt, figmaOutputPath, { phaseId: 'refine' })
+  await runSingleAgent(`refine-figma-${featureId}`, prompt, figmaOutputPath, { phaseId: 'refine', runDir })
 }
 
 // I/O (batch-7 step 3: UX gate orchestration, extracted to shrink runRefineUxGate

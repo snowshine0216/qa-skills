@@ -151,6 +151,7 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   const result = await runSingleAgent('qa-dep-classifier', prompt, stagedPath, {
     agentName: 'qa-dep-classifier',
     phaseId: 'phase7',
+    runDir,
   })
 
   const promoted = await promoteStagedClassifierOutput({ stagedPath, outputPath, responseLog })

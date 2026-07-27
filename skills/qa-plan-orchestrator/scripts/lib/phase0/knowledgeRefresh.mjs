@@ -63,7 +63,7 @@ export async function refreshAndPromoteKnowledge(featureId, runDir) {
     // Throws OrchestratorSpawnSignal under the orchestrator bridge when the merge
     // output is not yet present; returns the completed output once --resume re-enters.
     await runSingleAgent(`promote-${draft.slug}`, prompt, outputFile, {
-      phaseId: 'phase0', agentName: 'qa-wiki-compiler', timeout: 90_000,
+      phaseId: 'phase0', runDir, agentName: 'qa-wiki-compiler', timeout: 90_000,
     })
     const llmOutput = await readFile(outputFile, 'utf8')
     const applied = await applyPromotion({ knowledgeDir, target, draft, llmOutput })

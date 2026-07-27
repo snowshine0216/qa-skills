@@ -81,7 +81,7 @@ async function finalizePhase1State(featureId, runDir, freshState, requestedSourc
 
 export async function spawnPhase1Agents(featureId, runDir, state) {
   const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
-  const results = await runSourceFamilyAgents(agents)
+  const results = await runSourceFamilyAgents(agents, { runDir, phaseId: 'phase1' })
 
   const { requestedSources, spawnHistory } = await buildPhase1SpawnHistory(featureId, state, results)
 

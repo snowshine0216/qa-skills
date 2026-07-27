@@ -112,8 +112,8 @@ async function consumeProbeArtifact(runDir, featureId) {
 // — so dropping the result would surface a bridge timeout / missing CLI / spawn ENOENT as the
 // generic "agent returned without writing <path>", exactly the wrong-cause class ADR 0026
 // forbids.
-async function defaultDispatch({ featureId, prompt, outputPath, phaseId }) {
-  const result = await runSingleAgent(`ux-access-probe-${featureId}`, prompt, outputPath, { phaseId })
+async function defaultDispatch({ featureId, prompt, outputPath, phaseId, runDir }) {
+  const result = await runSingleAgent(`ux-access-probe-${featureId}`, prompt, outputPath, { phaseId, runDir })
   if (result && result.status === 'failed') {
     return `probe agent failed: ${result.error?.message || result.error || 'unknown error'}`
   }

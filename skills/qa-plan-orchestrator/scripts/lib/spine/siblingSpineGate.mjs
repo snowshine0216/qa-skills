@@ -141,7 +141,7 @@ async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPa
   // OrchestratorSpawnSignal (relayed by runPhaseCli as SPAWN_MANIFEST);
   // control reaches the code below only once the attempt file already exists
   // (a cache hit) or a non-orchestrator bridge ran synchronously.
-  await runSingleAgent(`spine-resolve-${featureId}`, prompt, paths.path, { phaseId: 'phase2_5', agentName: 'qa-spine-resolver' })
+  await runSingleAgent(`spine-resolve-${featureId}`, prompt, paths.path, { phaseId: 'phase2_5', runDir, agentName: 'qa-spine-resolver' })
 
   const read = await readAttemptSpine(paths.path)
   if (!read.ok) {
