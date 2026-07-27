@@ -1135,3 +1135,268 @@ three record-only items:
   separator inserted between their two housed functions (absent from the
   raw concatenation used for the diff) plus, for `testPlanStage.mjs` only,
   the one sanctioned `export` keyword on `runTestPlan` — nothing else.
+
+## Slice 6 — knowledge-save, final-report, and post-completion stages
+
+Pure structural movement. Eight symbols moved to four new modules. Unlike
+Slice 5, the mover set is **contiguous** in the source file — all eight sat
+back-to-back, old lines 1028-1298, separated only by single blank lines.
+
+| module | contents |
+| --- | --- |
+| `pipeline/knowledgeSaveStage.mjs` | `runKnowledgeSave` |
+| `run-reporting/finalReportStage.mjs` | `runFinalReport`, `maybeWriteDerivedRunUsage` |
+| `run-reporting/postCompletionStages.mjs` | `runSuggestionGeneration`, `runReproReport`, `runGithubIssues` |
+| `browser-session/sharedSession.mjs` | `closeSharedSession`, `closeOnceIfNeeded` |
+
+### The two session-closer functions, pulled forward from Slice 8
+
+`closeSharedSession` and `closeOnceIfNeeded` were not in this slice's
+original mover list — the plan schedules them for Slice 8. They move now
+instead, for one reason: `runFinalReport` calls `closeOnceIfNeeded` three
+times (the early-return-on-already-completed path and both post-write
+completion paths). Leaving the two closers in `runStage.mjs` while
+`runFinalReport` moves out would force `finalReportStage.mjs` to import
+`closeOnceIfNeeded` back from `runStage.mjs` — a domain module reaching
+back into the CLI entrypoint it is supposed to be extracted out of, exactly
+the reverse-dependency shape every other slice in this decomposition has
+been structured to avoid. Both closers have zero surviving callers outside
+this slice's own mover set (confirmed by symbol-name grep across
+`skills/`, `lib/`, `test-support/` before moving), so pulling them forward
+closes the set cleanly rather than creating a new cycle for Slice 8 to
+re-open. `runStageKnowledgeSave.test.mjs`'s ordering-hazard proof and the
+`closeOnceIfNeeded` unit tests (`runStage.session.test.mjs`) are unaffected
+by which slice does the move — both test the function's behavior, not its
+file location.
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 1637 |
+| after | 1362 |
+
+### Four new modules
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `pipeline/knowledgeSaveStage.mjs` | 64 | `runKnowledgeSave=52` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+| `run-reporting/finalReportStage.mjs` | 186 | `runFinalReport=154` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+| `run-reporting/postCompletionStages.mjs` | 31 | none |
+| `browser-session/sharedSession.mjs` | 42 | none |
+
+**All four land under the 200-line module cap.** `finalReportStage.mjs` is
+the tight one: **186/200, 14 lines of margin.** 154 of those 186 lines are
+byte-frozen relocated content (`runFinalReport` itself); the remaining 32
+break down as a 5-line header comment, 19 import lines the function's
+dependency set genuinely needs (it reaches into nine different sibling
+domains — `unit-commit`, `progress-tracking`, `run-context`,
+`scenario-execution`, `coverage-contract`, `object-provisioning`, `review`,
+`browser-session`, and `pipeline` (twice, for `stageLimits` and
+`spawnSignal`) — plus `node:fs`, `node:path`, top-level `lib/json-io.mjs`,
+and one same-directory import), the 5-line `maybeWriteDerivedRunUsage`
+helper, and 3 blank-line separators. Not split further now, for the same reason
+Slice 5 gave for `manifestGeneration.mjs`: every available split separates
+`maybeWriteDerivedRunUsage` from its sole caller, without touching the
+actual size driver (the already-tracked 154-line
+`oversizedFunctions` entry). The next edit that adds a line here trips the
+ratchet at 201 and is forced to shrink `runFinalReport` itself — the same
+self-correcting margin Slice 5 recorded.
+
+`postCompletionStages.mjs` and `sharedSession.mjs` contain no oversized
+function (`runSuggestionGeneration`, `runReproReport`, and `runGithubIssues`
+are 8, 6, and 8 lines respectively; `closeSharedSession` and
+`closeOnceIfNeeded` are 10 and 21 lines including their own comments) — no
+`assignments.json` entry was added for either path, per the rule that a
+path which is not a ratchet violation must not appear in `assignments.json`.
+
+Five of the eight moved symbols gained the sanctioned `export` keyword —
+`runKnowledgeSave`, `runFinalReport`, `runReproReport`,
+`runSuggestionGeneration`, `runGithubIssues` — all purely so
+`runStage.mjs`'s `STAGE_HANDLERS` dispatch table can import them back.
+`maybeWriteDerivedRunUsage` stayed plain (non-exported): it is used only
+internally by `runFinalReport`, in the same module, and needs no
+import-back. `closeSharedSession` and `closeOnceIfNeeded` were **already**
+declared `export` at their original location in `runStage.mjs` — carried
+over unchanged, no new `export` keyword needed for either, and neither is
+imported back into `runStage.mjs` (nothing in the remaining file calls
+either of them).
+
+No dynamic `import()` call inside any moved function needed rewriting.
+Every relative dynamic-import string that survived the move already
+resolves to the same physical file from its new location — a consequence
+of the specific paths involved: `runFinalReport`'s
+`await import('../run-reporting/finalReportBuilder.mjs')` and
+`postCompletionStages.mjs`'s two run-reporting imports go "up out of, then
+back into, the same named directory" now that the function lives inside
+that directory (`../run-reporting/X.mjs` from within `run-reporting/`
+still means `run-reporting/X.mjs`) — the identical coincidence Slice 2
+already relied on for `objectCreationStage.mjs`'s
+`await import('../object-provisioning/objectCreatorBuilder.mjs')`.
+`runGithubIssues`'s `await import('../defect-detection/githubIssuesStage.mjs')`
+needed no adjustment for an unrelated reason: `defect-detection/` and
+`run-reporting/` are both direct children of `lib/`, so the path is valid
+from either location. All three dynamic-import strings are therefore
+byte-identical to their original text, left untouched rather than
+"corrected" into a no-op change.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: lowered `pipeline/runStage.mjs`'s
+  `oversizedModules` entry from `1637` to `1362` (measured via
+  `ratchet:qbt -- --report`, not computed).
+- Renamed the `oversizedFunctions` entry for `runKnowledgeSave` — `path`
+  changed from `.../pipeline/runStage.mjs` to
+  `.../pipeline/knowledgeSaveStage.mjs`, `lines: 52` unchanged (sanctioned
+  rename, per the Slice 1 standing rule; position in the array left
+  as-is, matching Slice 5's precedent of renaming in place rather than
+  re-sorting).
+- Renamed the `oversizedFunctions` entry for `runFinalReport` — `path`
+  changed from `.../pipeline/runStage.mjs` to
+  `.../run-reporting/finalReportStage.mjs`, `lines: 154` unchanged (same
+  rule).
+- `test-support/qbt-ratchet/assignments.json`: added
+  `pipeline/knowledgeSaveStage.mjs: "relocated"` and
+  `run-reporting/finalReportStage.mjs: "relocated"` (alphabetical
+  insertion, matching the file's existing ordering) — both are
+  function-level-only relocated entries, the same shape as Slices 4-5's
+  four. `run-reporting/postCompletionStages.mjs` and
+  `browser-session/sharedSession.mjs` were **not** added — neither trips
+  any ratchet check (module size or function size), and an unassigned,
+  non-violating path has no reason to appear in `assignments.json`.
+
+### Dead imports pruned
+
+Twelve import names in `runStage.mjs` became fully dead once the eight
+functions left. Found by an automated whole-file audit over **all** 114
+imported bindings (not just names on touched lines — the Slice 5 lesson
+this slice's brief called out by name): every multi-line `import {...}`
+statement parsed as one span, then every bound name checked for at least
+one non-import occurrence anywhere else in the file.
+
+Six whole import lines removed outright, covering seven names (no other
+name shared any of them, except one line with two): `existsSync`
+(`node:fs`), `spawnSync` (`node:child_process`), `aggregateRunUsage`
+(`../run-reporting/runUsageAggregator.mjs`), `materializeObjectsSnapshot`
+(`../object-provisioning/objectsRepository.mjs`), `materializeReviewResultSnapshot`
+(`../review/reviewArtifacts.mjs`), and `buildCoverageSummary` +
+`buildSetupStepsCounts` together (`../run-context/showStatus.mjs`, both
+names dead on the same line).
+
+The remaining five names were peeled off multi-name lines shared with
+still-live symbols — each shapes exactly the risk this slice's brief
+flagged as the main hazard:
+
+- `deriveSessionName` removed from
+  `import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'`
+  — `laneSessionNames` is still called twice, once in `emitV3ExecutionManifest`
+  and once in `runExecution`.
+- `listUnitDirNames` removed from the seven-name
+  `unit-commit/unitContainer.mjs` import — `scenarioContainerDir`,
+  `unitResultPath`, and `unitMetaPath` on the same line are all still live
+  in `runExecution`; `unitCheckJournalPath` is live in
+  `applyV2SchedulerSideEffects` and `assertSafeUnitName` in
+  `writeObjectMeta`, both untouched by this slice; `objectContainerDir` on
+  the same line is one of the 8 pre-existing dead imports tracked on the
+  separate branch and was left untouched.
+- `materializeProgressSnapshot` removed from
+  `import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'`
+  — `readProgress` and `writeLegacyProgress` are both still live in
+  `runExecution`.
+- `resolveStrategyTestRunDir` removed from
+  `import { assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'`
+  — `assertStrategyTestRunUsable` is still called directly in
+  `runV3Execution`, alongside `resolveRepoRoot()`.
+- `buildFindingsSectionForReport` removed from
+  `import { buildFindingsSectionForReport, hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'`
+  — `hasAnyScenarioResult` and `findJustCompletedZeroFindingsScenario` are
+  both still live in `runExecution`.
+
+The post-removal audit re-ran clean: exactly the 8 pre-existing
+cross-branch dead imports remain (`basename`, `beginStage`, `defaultRun`,
+`defaultTask`, `finishStage`, `isDebugMode`, `objectContainerDir`,
+`updateStageStatus`) — no ninth, no Slice-6-caused dead import survives.
+
+New imports added, placed alongside the other stage-driver imports
+(`runInit`, `runDependencyClassification`, `runObjectCreation`,
+`runTestPlan`):
+
+```
+import { runKnowledgeSave } from './knowledgeSaveStage.mjs'
+import { runFinalReport } from '../run-reporting/finalReportStage.mjs'
+import { runReproReport, runSuggestionGeneration, runGithubIssues } from '../run-reporting/postCompletionStages.mjs'
+```
+
+### Repointed importers
+
+One test file imported two of the eight moved symbols directly from
+`runStage.mjs`'s ES module namespace:
+`test/runStage.session.test.mjs` — `closeSharedSession`, `closeOnceIfNeeded`
+— repointed to `../lib/browser-session/sharedSession.mjs` in the same
+commit, import-line only, no assertion or fixture touched.
+
+A repo-wide grep for import statements (not just name mentions) pulling
+any of the eight moved symbols from `runStage.mjs` — including dynamic
+`import()` — confirmed no second importer exists. Every other test file
+that mentions `runFinalReport`, `runKnowledgeSave`, `runReproReport`,
+`runSuggestionGeneration`, or `runGithubIssues`
+(`runStageFinalReport.test.mjs`, `runStageKnowledgeSave.test.mjs`,
+`suggestionAgent.test.mjs`, `reproReportBuilder.test.mjs`, and others)
+drives `runStage.mjs` as a subprocess via `spawnSync` against the CLI, or
+imports the symbol from its already-correct home
+(`run-reporting/suggestionAgent.mjs`, `run-reporting/reproReportBuilder.mjs`)
+— none resolve any of the eight off `runStage.mjs`'s own namespace.
+
+### Discovered defect (D5)
+
+The same symbol-name grep that drove the import audit surfaced two stale
+Slice-2 module-header comments claiming `runFinalReport` "stays in
+`runStage.mjs`" — `unit-commit/findingsSummary.mjs:4-5` and
+`object-provisioning/objectCreationStage.mjs:8`. Both were true when Slice 2
+wrote them and are false now. Not fixed here (comment-only edit outside
+this slice's permitted class); recorded as **D5** in
+`discovered-defects.md`, the same class D4 already established for Slice 5's
+equivalent finding, with a note that it should be fixed in the same
+follow-up pass as D4.
+
+### Verification
+
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0).
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and out of
+  scope, matching the known-good tally exactly.
+- Targeted run of the five most relevant files —
+  `runStageKnowledgeSave.test.mjs`, `runStageFinalReport.test.mjs`,
+  `runStage.session.test.mjs`, `run-reporting/suggestionAgent.test.mjs`,
+  `run-reporting/reproReportBuilder.test.mjs` — `Test Files 5 passed (5)`,
+  `Tests 82 passed (82)`. **`runStageKnowledgeSave.test.mjs` passing is the
+  specific proof that the idempotent-resume-before-usability-check ordering
+  survived the move** — the test that would fail first if the two checks
+  were ever swapped.
+- `node --input-type=module -e "import('.../runStage.mjs')"` resolves with
+  no import errors (`STAGE_HANDLERS`' five newly-imported symbols all wire
+  correctly).
+- Byte-identity: reconstruction diff (the base `HEAD` file minus the eight
+  moved spans, collapsing the one resulting blank-line-separator run, compared
+  against the post-move file) shows **only** import-line differences — the
+  twelve dead-import removals (six whole lines, covering seven names, plus
+  five single-name peels off still-live multi-name lines) and the three
+  new stage-driver import lines. Nothing else differs anywhere in the
+  file. Confirmed by script (not by eye): a scan of the final
+  `runStage.mjs` for two-or-more consecutive blank lines returns zero
+  matches. Exactly one collapse point, predicted before editing from the
+  gap structure: removing the single contiguous block of eight functions
+  (old lines 1028-1298) left the blank line after
+  `runUserPlanApprovalStage`'s closing brace adjacent to the blank line
+  before the `--- Main dispatch ---` comment — two blank lines in a row,
+  collapsed to one by removing both original spans' shared boundary blank
+  in the same edit that removed the functions, rather than as a separate
+  pass. Each new module's own body was separately diffed against its
+  original span in the base file: all four differ from their source span
+  by nothing but the sanctioned `export` additions (five functions
+  gained it; `closeSharedSession`/`closeOnceIfNeeded` already had it;
+  `maybeWriteDerivedRunUsage` never needed it) — no reordering, no comment
+  edits, no logic changes.

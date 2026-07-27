@@ -78,7 +78,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "lines": 1637
+      "lines": 1362
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
@@ -300,7 +300,7 @@
       "lines": 565
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
       "name": "runFinalReport",
       "lines": 154
     },
@@ -310,7 +310,7 @@
       "lines": 169
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs",
       "name": "runKnowledgeSave",
       "lines": 52
     },

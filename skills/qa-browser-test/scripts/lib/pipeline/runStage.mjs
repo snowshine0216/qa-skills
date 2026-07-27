@@ -10,8 +10,6 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { existsSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
 import { join, dirname, basename } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -27,7 +25,7 @@ import { runProgressApprovalStage } from './progressApprovalStage.mjs'
 import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
-import { deriveSessionName, laneSessionNames } from '../browser-session/sessionName.mjs'
+import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
 import { readProgressTextOrNull, resolveProgressPath } from '../progress-tracking/progressRead.mjs'
@@ -38,12 +36,10 @@ import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
-import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
-import { materializeObjectsSnapshot } from '../object-provisioning/objectsRepository.mjs'
-import { readProgress, writeLegacyProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { readProgress, writeLegacyProgress } from '../progress-tracking/progressRepository.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import {
   loadV3Runtime,
@@ -56,7 +52,7 @@ import {
   appliedGateWaivers,
 } from '../coverage-contract/v3ExecutionRuntime.mjs'
 import { readGateWaiver } from '../coverage-contract/gateWaiver.mjs'
-import { assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
+import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
 import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
@@ -66,7 +62,6 @@ import { buildEligibilityInputs, hasReopenableBlockedUnit } from '../coverage-co
 import { persistBlockedReasons } from '../coverage-contract/blockedReasons.mjs'
 import { buildExecutionRequests } from '../scenario-execution/executionRequests.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
-import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 import { MAX_SPAWN_ATTEMPTS } from './stageLimits.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
@@ -74,9 +69,11 @@ import { runInit } from './initStage.mjs'
 import { runDependencyClassification } from '../object-provisioning/dependencyClassificationStage.mjs'
 import { runObjectCreation } from '../object-provisioning/objectCreationStage.mjs'
 import { runTestPlan } from '../test-plan/testPlanStage.mjs'
-import { buildFindingsSectionForReport, hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
+import { runKnowledgeSave } from './knowledgeSaveStage.mjs'
+import { runFinalReport } from '../run-reporting/finalReportStage.mjs'
+import { runReproReport, runSuggestionGeneration, runGithubIssues } from '../run-reporting/postCompletionStages.mjs'
+import { hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
 import { runReview } from '../review/reviewStage.mjs'
-import { materializeReviewResultSnapshot } from '../review/reviewArtifacts.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 // Re-exported (not just imported) because runReview used to be declared directly in
 // this file with its own `export` keyword — reviewExhaustionCleanup.test.mjs and
@@ -1023,278 +1020,6 @@ async function runUserPlanApprovalStage(state, opts) {
     return runV3ApprovalStage(state, opts)
   }
   return runProgressApprovalStage(state, opts)
-}
-
-async function runKnowledgeSave(state, opts) {
-  const { task, run } = state
-  const stage = task.stages.knowledge_save
-  if (stage?.status === 'completed' || stage?.status === 'skipped') return state
-
-  const repoRoot = resolveRepoRoot()
-  const stCli = join(repoRoot, 'bin', 'strategy-test-run')
-
-  // Idempotent: if finalize already ran, mark completed without re-running. This MUST come
-  // before the Phase 1c usability check below: a finalized run is deliberately no longer
-  // `active`, so asserting usability first would turn every legitimate resume into a skip.
-  // resolveStrategyTestRunDir is the non-throwing read (absolute wins; legacy relative
-  // resolves against this checkout).
-  const boundRunDir = resolveStrategyTestRunDir(run, repoRoot)
-  if (boundRunDir !== null && existsSync(join(boundRunDir, 'cost_report.json'))) {
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
-    return { ...state, task: completedTask, run: completedRun }
-  }
-
-  // Phase 1c (BCIN-8194): this skip is how the run silently lost every finding. A binding
-  // that is missing, stranded in a deleted worktree, or no longer active must be LOUD —
-  // recorded in task.json with its real reason AND printed — never a 40ms no-op nobody sees.
-  let strategyTestRunDir
-  try {
-    strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot, stage: 'knowledge_save' })
-  } catch (err) {
-    console.error(`[knowledge_save] SKIPPED — this run captured no durable knowledge:\n${err.message}`)
-    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(task, run, 'knowledge_save', {
-      runDir: opts.runDir, status: 'skipped', skipped_reason: err.message.split('\n')[0].slice(0, 300),
-    })
-    return { ...state, task: skippedTask, run: skippedRun }
-  }
-
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
-
-  const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
-  if (result.signal === 'SIGTERM') {
-    console.log(`[knowledge_save] finalize timed out after 30 minutes — check status: ${stCli} finalize ${strategyTestRunDir}`)
-    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: 'finalize timed out after 30 minutes' })
-    return { ...state, task: skippedTask, run: skippedRun }
-  }
-  if (result.status !== 0) {
-    const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
-    console.log(`[knowledge_save] finalize failed: ${errOut.split('\n')[0]}`)
-    console.log(`[knowledge_save] retry: ${stCli} finalize ${strategyTestRunDir} --repo-root ${repoRoot} --json`)
-    const { task: skippedTask, run: skippedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir, status: 'skipped', skipped_reason: errOut.split('\n')[0].slice(0, 200) })
-    return { ...state, task: skippedTask, run: skippedRun }
-  }
-
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(updatedTask, updatedRun, 'knowledge_save', { runDir: opts.runDir })
-  return { ...state, task: completedTask, run: completedRun }
-}
-
-async function maybeWriteDerivedRunUsage(runDir) {
-  if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
-  const { canonical } = await aggregateRunUsage({ runDir })
-  await writeJson(join(runDir, 'run_usage.json'), canonical)
-}
-
-async function runFinalReport(state, opts) {
-  const { task, run } = state
-  const stage = task.stages.final_report
-  if (stage?.status === 'completed') {
-    return await closeOnceIfNeeded(state, opts)
-  }
-
-  await maybeWriteDerivedRunUsage(opts.runDir)
-
-  const reportPath = join(opts.runDir, 'final_report.md')
-
-  // Resume: subagent already wrote final_report.md
-  if (stage?.status === 'in_progress' && existsSync(reportPath)) {
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-    return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
-  }
-
-  // Read spawn events once — used for retry guard and attempt numbering below.
-  const frSpawnCount = (await readEvents(opts.runDir))
-    .filter(e => e.kind === 'spawn' && e.stage === 'final_report').length
-
-  // Retry guard
-  if (stage?.status === 'in_progress' && frSpawnCount >= MAX_SPAWN_ATTEMPTS) {
-    throw new Error(`final_report stage failed after ${frSpawnCount} spawn attempts. Missing: final_report.md`)
-  }
-
-  // Build prompt + manifest
-  const { buildFinalReportPrompt, buildFinalReportManifest, resolvePlannedScenarios } = await import('../run-reporting/finalReportBuilder.mjs')
-  const scenarioResults = []
-  const { readdir } = await import('node:fs/promises')
-  const entries = await readdir(opts.runDir).catch(() => [])
-  // Per-unit rework: results live under scenarios/<id>/result.json.
-  const scenarioDirs = await listUnitDirNames(opts.runDir)
-  for (const id of scenarioDirs.sort()) {
-    const r = await readJson(unitResultPath(scenarioContainerDir(opts.runDir, id)), null)
-    if (r) scenarioResults.push(r)
-  }
-  // D3: the Total must reflect ALL planned scenarios — not just those with a result.json.
-  // A scenario that never completed (executor crash, MAX_SPAWN_ATTEMPTS exhausted, or a
-  // dependent stranded by a failed dependency) would otherwise vanish from Total entirely,
-  // making a partially-broken run look clean. Synthesize a blocked entry for each planned
-  // scenario that produced no result, with an explicit reason surfaced in the report.
-  //
-  // Fix A1 (Task 2): for a v2 run, `plannedScenarios` is resolved against the frozen
-  // manifest (resolvePlannedScenarios) rather than read verbatim off task.scenarios — a
-  // truncated/stale task.json projection must never undercount the report's denominator.
-  // v1 (no manifest on disk) is byte-identical: resolvePlannedScenarios(null, ...) returns
-  // task.scenarios unchanged. Read once, up-front, so both this and the coverage-status
-  // wiring below (Task 10, Gap B) share the same value.
-  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
-  const resultIds = new Set(scenarioResults.map(r => r.scenario_id))
-  const plannedScenarios = resolvePlannedScenarios({ manifest: coverageManifest, taskScenarios: task.scenarios || [] })
-  // Fix A2 (Task 5): a unit the execution stage itself already persisted 'blocked' for,
-  // with a structured (machine-readable) status_reason, renders that reason verbatim
-  // instead of the generic synthesis below — units with a genuinely absent result and no
-  // persisted reason keep today's "no result.json produced" synthesis unchanged.
-  const missingResultScenarios = plannedScenarios
-    .filter(s => !resultIds.has(s.id))
-    .map(s => (isSchedulingBlocked(s)
-      ? {
-          scenario_id: s.id,
-          status: 'blocked',
-          status_reason: s.status_reason,
-          steps_pass: 0,
-          steps_total: s.steps_total ?? 0,
-          observations: [`Scenario blocked before dispatch: ${JSON.stringify(s.status_reason)}`],
-        }
-      : {
-          scenario_id: s.id,
-          status: 'blocked',
-          status_reason: 'no result.json produced',
-          steps_pass: 0,
-          steps_total: s.steps_total ?? 0,
-          observations: ['Scenario produced no result.json (executor crash, retry-cap exhausted, or stranded dependency) — counted as blocked.'],
-        }))
-  const allScenarioResults = [...scenarioResults, ...missingResultScenarios]
-  // D3: coerce a missing / off-enum status to 'blocked' (never silently 'pass').
-  const counts = allScenarioResults.reduce((acc, r) => {
-    const { status } = resolveScenarioStatus(r.status)
-    acc[status] = (acc[status] || 0) + 1
-    return acc
-  }, { pass: 0, fail: 0, blocked: 0 })
-
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const findingsSection = await buildFindingsSectionForReport(opts.runDir, entries)
-
-  // Task 10 (Gap B): wire the run's three-level coverage summary (Task 8) + flattened
-  // check_results (Task 6) into the final report prompt. Mirrors showStatus.mjs's
-  // loadCoverageSummary composition of the SAME exported pure helpers, reusing
-  // scenarioResults already read above (each v2 result.json already carries its own
-  // check_results[] — atomicUnitCommit.mjs's extendResultWithChecks) instead of
-  // re-reading every result.json a second time. Stays null/[] for a v1 run (no
-  // coverage_execution_manifest.json) so buildFinalReportPrompt's v1 rendering is
-  // byte-identical to before this wiring.
-  let coverageStatus = null
-  let checkResults = []
-  if (coverageManifest) {
-    checkResults = scenarioResults.flatMap((r) => r.check_results || [])
-    const reviewWaiver = await readJson(join(opts.runDir, 'review_waiver.json'), null)
-    const progressForCoverageText = await readProgressTextOrNull(opts.runDir)
-    const setupSteps = progressForCoverageText !== null
-      ? buildSetupStepsCounts(parseTestProgress(progressForCoverageText).scenarios)
-      : null
-    coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
-  }
-
-  // Immutable content-addressed snapshots for the summarizer prompt (Task 5) — never
-  // the mutable root artifact names. Best-effort: any of the three may legitimately be
-  // absent (e.g. a v1 run with no objects to create) and buildFinalReportPrompt
-  // degrades to an explicit unavailability note rather than crashing final_report.
-  const [progressSnapshot, objectsSnapshot, reviewSnapshot] = await Promise.all([
-    materializeProgressSnapshot(opts.runDir).catch(() => null),
-    materializeObjectsSnapshot(opts.runDir).catch(() => null),
-    materializeReviewResultSnapshot(opts.runDir).catch(() => null),
-  ])
-
-  const prompt = buildFinalReportPrompt({
-    runId: task.run_id,
-    runDir: opts.runDir,
-    // D3: total counts every planned scenario, including those with no result.json.
-    summary: { total: allScenarioResults.length, ...counts },
-    progressSnapshotPath: progressSnapshot?.path ?? null,
-    objectsSnapshotPath: objectsSnapshot?.path ?? null,
-    reviewSnapshotPath: reviewSnapshot?.path ?? null,
-    scenarioResults: allScenarioResults,
-    outputFile: reportPath,
-    strategyTestRunDir,
-    costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
-    findingsSection,
-    coverageStatus,
-    checkResults,
-    // Phase 2a: gates the execution stage recorded as waived. Read back from the metrics
-    // artifact (the authoritative record of what was ACTUALLY waived) rather than the raw
-    // waiver file, so a waiver for a gate that never violated is not reported as one.
-    gateWaivers: (await readJson(join(opts.runDir, 'coverage_v3_metrics.json'), null))?.gate_waivers ?? [],
-    // Phase 1c: a skipped knowledge_save means nothing durable was captured. Surface it.
-    knowledgeSaveSkipped: task.stages.knowledge_save?.status === 'skipped'
-      ? (task.stages.knowledge_save.skipped_reason ?? 'knowledge_save was skipped')
-      : null,
-  })
-  const manifest = buildFinalReportManifest(opts.runDir, prompt)
-  const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
-  await writeJson(manifestPath, manifest)
-
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-  await appendSpawnEvent(opts.runDir, {
-    stage: 'final_report', subagent: 'qa-run-summarizer',
-    attempt: frSpawnCount + 1,
-    manifest_path: manifestPath, timestamp: nowIso(),
-  })
-  await saveState({ ...state, task: updatedTask, run: updatedRun })
-  throw spawnSignal(manifestPath)
-}
-
-async function runSuggestionGeneration(state, opts) {
-  const runId = state.run.run_id
-  const strategyTestRunDir = state.run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const { manifestPath } = await (await import('../run-reporting/suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
-  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
-  return state
-}
-
-async function runReproReport(state, opts) {
-  const runId = state.run.run_id
-  const { manifestPath } = await (await import('../run-reporting/reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
-  if (manifestPath) console.log(`SPAWN_MANIFEST: ${manifestPath}`)
-  return state
-}
-
-async function runGithubIssues(state, opts) {
-  const runId = state.run.run_id
-  await (await import('../defect-detection/githubIssuesStage.mjs')).runGithubIssuesStage({
-    runId,
-    runDir: opts.runDir,
-  })
-  return state
-}
-
-// Close the shared playwright-cli session. Best-effort; never throws.
-// `spawn` is injected to make this testable without spying on node:child_process.
-export function closeSharedSession(runDir, spawn = spawnSync) {
-  try {
-    const sessionName = deriveSessionName(runDir)
-    spawn('playwright-cli', [`-s=${sessionName}`, 'close'], { stdio: 'ignore' })
-  } catch {
-    // Cleanup is best-effort; never block run completion on it.
-  }
-}
-
-// Close the shared session exactly once per run. Subsequent calls are no-ops
-// (avoids spawning `playwright-cli close` on every later-stage CLI invocation
-// after final_report has already completed). Returns the (possibly updated) state.
-// `deps` is dependency-injected for testability.
-export async function closeOnceIfNeeded(
-  state,
-  opts,
-  deps = { close: closeSharedSession, save: saveState }
-) {
-  if (state.run?.pw_session_closed_at) return state
-  deps.close(opts.runDir)
-  const updatedRun = { ...state.run, pw_session_closed_at: nowIso() }
-  const updatedState = { ...state, run: updatedRun }
-  try {
-    await deps.save(updatedState)
-  } catch {
-    // Persistence is best-effort; the marker is on the returned state so the
-    // current process won't double-close even if disk write failed.
-  }
-  return updatedState
 }
 
 // --- Main dispatch ---
