@@ -664,4 +664,101 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
     const fixture = persisted.strategy_objects.find(o => o.name === 'QA-Fixture-Solo')
     expect(fixture.status).toBe('out_of_scope')
   })
+
+  it('6. when every referenced object is demoted to out_of_scope in THIS invocation, a diagnostic is written to debug.md', async () => {
+    // Enable debug mode so debugAppend writes to debug.md
+    const oldDebugMode = process.env.DEBUG_MODE
+    process.env.DEBUG_MODE = 'true'
+    try {
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+      // Single strategy_object with one referencing binding to scenario-02/Integer, which
+      // 'Sort by date' does NOT iterate — binding is unreachable and object gets demoted
+      await installObjectsManifest(runDir, v3ObjectsToCreate({
+        strategy_objects: [
+          { name: 'QA-Solo-Obj', object_type: 'dashboard', creation_steps: 'A', scenarios: ['s2'], status: 'pending', env_info: { role: 'library' } },
+        ],
+        iteration_fixture_bindings: [
+          { source_scenario_id: 'scenario-02', dimension: 'metric-data-type', value: 'Integer', fixture_name: 'QA-Solo-Obj' },
+        ],
+      }), { expectedFormat: 'missing' })
+
+      const result = await runObjectCreation(buildState(runDir), { runDir })
+      expect(result.task.stages.object_creation.status).toBe('completed')
+
+      // Check that debug.md contains the mass-descope diagnostic
+      const debugPath = join(runDir, 'debug.md')
+      expect(existsSync(debugPath)).toBe(true)
+      const debugContent = readFileSync(debugPath, 'utf8')
+      expect(debugContent).toContain('out_of_scope')
+      expect(debugContent).toContain('every fixture-bound object')
+    } finally {
+      process.env.DEBUG_MODE = oldDebugMode
+    }
+  })
+
+  it('7. when some referenced objects are demoted and some are kept, no mass-descope diagnostic is written', async () => {
+    const oldDebugMode = process.env.DEBUG_MODE
+    process.env.DEBUG_MODE = 'true'
+    try {
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+      // Two objects: one reachable (QA-Fixture-A/Date) and one unreachable (QA-Fixture-B/Integer)
+      // The unreachable one gets demoted but the reachable one stays pending
+      await installObjectsManifest(runDir, v3ObjectsToCreate(), { expectedFormat: 'missing' })
+
+      let threwSpawn = false
+      try {
+        await runObjectCreation(buildState(runDir), { runDir })
+      } catch (e) {
+        if (e?.message === 'spawn' && e.manifestPath) {
+          threwSpawn = true
+        } else {
+          throw e
+        }
+      }
+      expect(threwSpawn).toBe(true) // One object still pending, so spawn happens
+
+      // Check that debug.md does NOT contain the mass-descope diagnostic
+      const debugPath = join(runDir, 'debug.md')
+      if (existsSync(debugPath)) {
+        const debugContent = readFileSync(debugPath, 'utf8')
+        expect(debugContent).not.toContain('every fixture-bound object')
+      }
+    } finally {
+      process.env.DEBUG_MODE = oldDebugMode
+    }
+  })
+
+  it('8. when there are zero referencing iteration bindings, no mass-descope diagnostic is written (vacuous case)', async () => {
+    const oldDebugMode = process.env.DEBUG_MODE
+    process.env.DEBUG_MODE = 'true'
+    try {
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(v3Manifest()))
+      // Two strategy_objects with ZERO iteration_fixture_bindings — nothing can be demoted,
+      // and both still need creation since they're not bound to anything
+      await installObjectsManifest(runDir, v3ObjectsToCreate({
+        iteration_fixture_bindings: [],
+      }), { expectedFormat: 'missing' })
+
+      let threwSpawn = false
+      try {
+        await runObjectCreation(buildState(runDir), { runDir })
+      } catch (e) {
+        if (e?.message === 'spawn' && e.manifestPath) {
+          threwSpawn = true
+        } else {
+          throw e
+        }
+      }
+      expect(threwSpawn).toBe(true) // Objects still pending, so spawn happens
+
+      // Check that debug.md does NOT contain the mass-descope diagnostic
+      const debugPath = join(runDir, 'debug.md')
+      if (existsSync(debugPath)) {
+        const debugContent = readFileSync(debugPath, 'utf8')
+        expect(debugContent).not.toContain('every fixture-bound object')
+      }
+    } finally {
+      process.env.DEBUG_MODE = oldDebugMode
+    }
+  })
 })

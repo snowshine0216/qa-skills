@@ -94,7 +94,7 @@ import { resolveRequirements, buildObjectEntryLookup } from '../coverage-contrac
 import { deriveStatusFromComponents, hasFailedComponent } from '../object-provisioning/componentReadiness.mjs'
 import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
-import { assertObjectsFreshForV3, reconcileObjectsToCreate } from '../coverage-contract/v3ObjectReconcile.mjs'
+import { assertObjectsFreshForV3, reconcileObjectsToCreate, everyReferencedObjectDemoted } from '../coverage-contract/v3ObjectReconcile.mjs'
 import { buildCoverageSummary, buildSetupStepsCounts } from '../run-context/showStatus.mjs'
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
 
@@ -1885,6 +1885,18 @@ export async function runObjectCreation(state, opts) {
       const transform = (current) => reconcileObjectsToCreate({ objectsToCreate: current, manifest: frozenManifest, parsedPlan })
       const updated = await updateObjectStatus(opts.runDir, transform)
       objectsToCreate = updated ?? reconciled
+      // Safety net: if every referencing iteration binding's object got marked out_of_scope in
+      // this reconcile call, log a diagnostic. This is the "mass-descope" case where the entire
+      // iteration_fixture_bindings set becomes unreachable against the plan/manifest crosswalk —
+      // worth a human look before trusting the run's Stage 5 outcome as clean (Fix E).
+      if (everyReferencedObjectDemoted(objectsToCreate)) {
+        await debugAppend(opts.runDir, formatProblemEntry(nowIso(),
+          'v3 reconcile marked every fixture-bound object out_of_scope in this run — the entire ' +
+          'iteration_fixture_bindings set is unreachable against the current plan/manifest crosswalk.',
+          'This is unusual and worth a human look before trusting this run\'s Stage 5 outcome as ' +
+          'genuinely clean — verify the plan/manifest are actually in sync (not a reconcile defect) ' +
+          'before proceeding.'))
+      }
     }
   }
 
