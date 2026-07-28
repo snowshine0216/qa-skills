@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -20,8 +20,16 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
   --run-id <id>          Resume a NAMED run. Required only when two runs are unfinalized at once,
                          which makes a bare --resume ambiguous.
   --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
-  --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
-                         task.json, which triggers the confluence source-family agent in Phase 1.
+  --confluence-url <url> The design page for this feature. Sets seed_confluence_url in task.json,
+                         which triggers the confluence source-family agent in Phase 1.
+                         Phase 0 HALTS (exit 7) when a feature has neither this nor --no-design:
+                         without a design doc the plan loses every testable contract it would
+                         have cited, and the wiki retrieval degrades to the Jira key alone.
+                         The answer is persisted to references/design-map/<KEY>.json and asked
+                         ONCE EVER; supplying this later overwrites an earlier --no-design.
+  --no-design            Proceed WITHOUT design ingestion. Recorded against your name and date
+                         (FQPO_DESIGN_DECIDED_BY, else JIRA_EMAIL/USER). Use it when you know
+                         there is no design doc — not merely when you lack the link.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --feature-type <decl>  The feature DECISION for Phase 2.5 (ADR 0025). Sets FQPO_FEATURE_TYPE.
@@ -117,6 +125,7 @@ fi
 ISSUE_KEY=""
 DRY_RUN=""
 NO_XF_AUDIT=""
+NO_DESIGN=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
 RESUME=""
@@ -137,6 +146,7 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${RUN_ID}" ]]; then printf 'Error: --run-id requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
     --no-xf-audit) NO_XF_AUDIT="true" ;;
+    --no-design) NO_DESIGN="true" ;;
     --confluence-url)
       shift
       CONFLUENCE_URL="${1:-}"
@@ -185,6 +195,9 @@ export RUN_MODE="${DRY_RUN:+dry_run}"
 export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
 export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
+# Only ever "skipped" or empty — the phase-0 design gate reads it as a declaration,
+# never as a dispatch switch.
+export FQPO_DESIGN_INGESTION="${NO_DESIGN:+skipped}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
 
 if [[ -n "${NO_XF_AUDIT:-}" ]]; then

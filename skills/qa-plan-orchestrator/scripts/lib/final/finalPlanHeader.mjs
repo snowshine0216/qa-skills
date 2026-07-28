@@ -34,6 +34,11 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
   if (task?.seed_confluence_url) {
     const linkText = task.confluence_page_title || task.seed_confluence_url
     rows.push(['Design Document', `[${escapePipes(linkText)}](${task.seed_confluence_url})`])
+  } else if (task?.design_ingestion_skipped) {
+    // DISCLOSED, not omitted. A plan with no Design Document row reads as "the
+    // header just does not list one"; a reader cannot tell that from "nobody
+    // gave this plan a design doc to work from". The row says which.
+    rows.push(['Design Document', '— design ingestion skipped by operator decision'])
   }
 
   const figmaPending = hasFigmaPendingMarker(task)
