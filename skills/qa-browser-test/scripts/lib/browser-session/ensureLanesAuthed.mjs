@@ -17,7 +17,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { classifyLaneOrigin, buildAuthPlan } from './ensureLanesAuthedPlan.mjs'
+import { classifyLaneOrigin, buildAuthPlan, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
 import { resolveLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
@@ -28,9 +28,18 @@ import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 // lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
 const LOGIN_DETECT_EXPR = '() => !!document.querySelector("input[type=password], input[name=password], #loginPage, [id*=loginPage]")'
 const HREF_EXPR = '() => location.href'
-const USERNAME_SELECTOR = 'input[name=username], input[name=login]'
-const USERNAME_FALLBACK_SELECTOR = 'input[type=text]'
-const PASSWORD_SELECTOR = 'input[type=password]'
+// EVERY fill selector is scoped to the VISIBLE #loginForm. The Library login page serves
+// three forms at once — #loginForm plus the hidden #miscLoginForm and #changePwdForm — so
+// a bare `input[name=username]` matches 3 nodes and `input[type=password]` matches 5.
+// Unscoped, the fill lands on a HIDDEN form and the submit does nothing: every lane comes
+// back "still on a login page after the auth attempt", indistinguishable from a bad
+// password, which then burns the ~5-attempt MSTR lockout budget chasing a selector bug.
+// Observed on tec-l-1183620 during the BCIN-8194 pilot, where even a known-good `mstr1`
+// failed here while authenticating normally through the documented flow.
+// Prior art: skills/strategy-test/interaction-skills/login.md.
+const USERNAME_SELECTOR = '#loginForm input[name=username], #loginForm input[name=login]'
+const USERNAME_FALLBACK_SELECTOR = '#loginForm input[type=text]'
+const PASSWORD_SELECTOR = '#loginForm input[type=password]'
 
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
@@ -105,7 +114,7 @@ async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
   }
 
   const hrefResult = await runCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
-  const finalHref = String(hrefResult.stdout || '').trim()
+  const finalHref = unwrapEvalString(hrefResult.stdout)
   return { lane, session, user, ...classifyLaneOrigin(finalHref, appUrl) }
 }
 

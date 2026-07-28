@@ -1,5 +1,41 @@
 # TODOS
 
+## BCIN-8194 traced pilot — open items (v0.15.58.0)
+
+Surfaced by the 2026-07-29 pilot. Full detail in `docs/handoffs/2026-07-29-bcin-8194-traced-pilot.md`.
+
+- [ ] **Finish Stage 6 for run `20260728T100433Z-e4466533`** — 13 of 14 browser-executable units
+      remain, so the run is not `finalized` and the PILOT's third goal is unmet.
+      `campaign_303cec68:master` passed (`check_d129c715`).
+- [ ] **Reconcile lane accounts with Stage-5 fixture ownership.** Stage 5 creates objects as
+      `QA_LIBRARY_DEFAULT_USER`; Stage 6 lanes authenticate as `QA_LANE_<k>_USER`. Per-user objects
+      (subscriptions) are then invisible from every lane — a lane sees an empty list, not an error.
+      Either create fixtures per-lane, or let lanes share the fixture owner. Documented as a
+      landmine in SKILL.md; not fixed.
+- [ ] **`TMPDIR` clobbers the playwright socket path.** Each Stage-6 unit's manifest env re-points
+      `TMPDIR` at a ~155-char scratch dir, which blows the 104-byte `sun_path` cap regardless of
+      session name. Units must currently save and restore the real `TMPDIR` by hand. Fix at the
+      manifest/bootstrap layer so a unit cannot get this wrong.
+- [ ] **`grep -qw "$QA_BROWSER_PW_SESSION"` false-positives against lane names** — `-` is not a word
+      character, so `-w` matches inside `qa-BCIN-8194-w1` and a unit concludes the base session is
+      open when only lanes exist. Fix the documented bootstrap guard to match the whole line.
+- [ ] **Subagents cannot run the strategy-test preflight.** `qa-dep-classifier` and
+      `qa-object-creator` lack the `Skill` tool, so the `Skill({skill:"strategy-test"})` step in
+      every spawn manifest errors; they compensate by reading the files directly. They also do not
+      inherit orchestrator credentials, so a lapsed session cannot re-authenticate mid-unit.
+- [ ] **A subagent may return `result.json` as chat text instead of writing `output_file`.** That
+      scenario then counts as **blocked, never pass**, silently losing a real verdict. Observed once
+      this pilot. Verify the file exists after each dispatch, or make the contract enforce it.
+- [ ] **Mobile units are mis-routed upstream.** qa-plan-orchestrator's execution contract routed all
+      23 BCIN-8194 units `route: browser`, including 6 Android and 3 iOS units (20 of 68 checks).
+      Five are P1, making the frozen `p0p1FixtureBlockMax` (0%) unsatisfiable without `waive-gate`.
+      Fix belongs in the planner, not qa-browser-test.
+- [ ] **Consolidate the strategy-test inbox.** `skills/strategy-test/drafts/inbox.md` was archived
+      intact to `drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md` (1655 lines, gitignored) to
+      clear Stage 1's `LEFTOVER_INBOX` guard, and was never consolidated. It holds prior BCIN-8194
+      Mailpit knowledge (the Webmail device id routing to Mailpit; "Run Now" has no toast, so the
+      only reliable oracle is a Mailpit message delta).
+
 ## BCIN-8194 backtest — four upstream fixes (v0.15.57.0)
 
 Surfaced by the 2026-07-28 gating backtest. Land all four before the stratified-5, or each is paid

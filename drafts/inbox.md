@@ -906,3 +906,27 @@ on the module *and* its test file. Both were extracting the `strategy-test-run b
 #450 because the whole function was over. Check `origin/main` immediately before opening a PR on a
 long-running decomposition, not only at branch time; a rebase-time check would not have predicted
 the name collision.
+
+---
+captured_at: 2026-07-28T10:20:00Z
+type: environment
+surface: library
+proposed_destination: domain-skills/library/subscriptions/email-delivery.md
+evidence: operator-supplied during BCIN-8194 traced pilot run 20260728T100433Z-e4466533, tec-l-1183620
+---
+
+**Finding:** The mail sink for `tec-l-1183620` subscription email-delivery checks (the QA plans'
+`ENV_MailSink` fixture) is Mailpit at `http://10.23.33.67:8025/`. Verified reachable during the
+BCIN-8194 pilot: both the web UI (`/`) and the REST API (`/api/v1/messages`) answer HTTP 200.
+Operator-supplied fact, hand-fed at the Stage 4.5 approval gate.
+
+Pairs with the previously-captured (but never consolidated) BCIN-8194 knowledge that the MicroStrategy
+Webmail device `8D6C107EBD0F46EDB4365991E812C055` is what routes a subscription's mail into this
+Mailpit instance, and that a subscription "Run Now" has NO in-app success toast — the only reliable
+oracle that a run actually fired is a Mailpit message-count delta before/after.
+
+**Snippet:**
+```bash
+# message count before/after a subscription Run Now — the delivery oracle
+curl -s "http://10.23.33.67:8025/api/v1/messages?limit=1" | python3 -c "import json,sys;print(json.load(sys.stdin).get('messages_count'))"
+```
