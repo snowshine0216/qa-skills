@@ -54,7 +54,7 @@ describe('runWikiInjectionHook', () => {
     try {
       injectKnowledge.mockResolvedValue({ compiled: false, reason: 'no-files-collected' })
       await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state: buildState(), phaseId: 'phase7' })
-      expect(injectKnowledge).toHaveBeenCalledWith('qa-plan-orchestrator', 'BCIN-1', runDir, { sourceRunDir: runDir })
+      expect(injectKnowledge).toHaveBeenCalledWith('qa-plan-orchestrator', 'BCIN-1', runDir, { sourceRunDir: runDir, force: false })
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -74,6 +74,21 @@ describe('runWikiInjectionHook', () => {
     }
   })
 
+  it('passes the force flag through, so --force-wiki-compile reaches the skip gate', async () => {
+    const runDir = newRunDir()
+    const prev = process.env.FQPO_FORCE_WIKI_COMPILE
+    process.env.FQPO_FORCE_WIKI_COMPILE = 'true'
+    try {
+      injectKnowledge.mockResolvedValue({ compiled: false, reason: 'no-files-collected' })
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state: buildState(), phaseId: 'phase7' })
+      expect(injectKnowledge.mock.calls[0][3].force).toBe(true)
+    } finally {
+      if (prev === undefined) delete process.env.FQPO_FORCE_WIKI_COMPILE
+      else process.env.FQPO_FORCE_WIKI_COMPILE = prev
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('threads a pending llm output file back in on resume', async () => {
     const runDir = newRunDir()
     try {
@@ -83,7 +98,7 @@ describe('runWikiInjectionHook', () => {
       await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
       expect(injectKnowledge).toHaveBeenCalledWith(
         'qa-plan-orchestrator', 'BCIN-1', runDir,
-        { sourceRunDir: runDir, llmOutputFile: '/raw/llm_compile_output.md' },
+        { sourceRunDir: runDir, force: false, llmOutputFile: '/raw/llm_compile_output.md' },
       )
     } finally {
       rmSync(runDir, { recursive: true, force: true })
