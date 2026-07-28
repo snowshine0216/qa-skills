@@ -1,0 +1,150 @@
+// B3's backlog gate — the swallowing catches that are STILL there, named.
+//
+// The plan counted seven sites and B3 converted seven. This file exists because
+// a count in a commit message rots and a comment claiming "the rest are fine"
+// cannot be checked. It scans for the three shapes the plan named — an
+// empty/comment-only catch, `catch { return null }`, and a catch whose whole body
+// is a console call — and fails when the set changes.
+//
+// So a new swallow cannot be added quietly: the author must either convert it or
+// record it here WITH A REASON. That is the same idea as schema.mjs's
+// `unmeasurable` one level up — the tool says what it cannot yet see, so gaps
+// get closed deliberately instead of being mistaken for an absence of them.
+import { describe, it, expect } from 'vitest'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const LIB = join(HERE, '..', '..', 'lib')
+
+// Every entry is a deliberate decision, not a to-do. `site` is `<path>:<shape>`;
+// the count is per file+shape so a second identical swallow in the same file is
+// a change this gate reports.
+const ACCEPTED = Object.freeze({
+  // Pure, and NOT actually silent: classifyLaneOrigin — the only caller — turns
+  // the null into an explicit `{ status: 'failed', error: … }` verdict of its
+  // own. It also has no runDir, so a trace record here would have nowhere to go.
+  'browser-session/ensureLanesAuthedPlan.mjs:RETURN_NULL': 1,
+
+  // showStatus is a READ-ONLY viewer invoked outside the pipeline
+  // (`run.sh --status`). It has no stage and no attempt, and appending records
+  // from it would put rows in the trace of a run that is not running — inflating
+  // a run's own record every time somebody looks at it.
+  'run-context/showStatus.mjs:RETURN_NULL': 1,
+  'run-context/showStatus.mjs:EMPTY_OR_COMMENT_ONLY': 1,
+
+  // Inside withCommitLock's `finally`. Reaching the trace from here would import
+  // stageAttempt -> eventsLogger -> commitLock, a real import cycle the ratchet
+  // rejects. Both already console.warn with the errno, which is why these were
+  // the two the conversion could most afford to leave.
+  'unit-commit/commitLock.mjs:CONSOLE_ONLY': 2,
+  'unit-commit/commitLock.mjs:RETURN_NULL': 1,
+
+  // The trace's own never-throw boundary. Instrumentation that failed the run it
+  // observes is the one outcome this whole layer is not allowed to produce, so
+  // these catches ARE the contract rather than a lapse in it.
+  'trace/stageAttempt.mjs:RETURN_NULL': 1,
+
+  // usageEstimator's readTextOrNull feeds parseJsonOrSymbol, which converts the
+  // null into an explicit `{ ok: false, reason: 'missing' }` its caller reports.
+  'run-reporting/usageEstimator.mjs:RETURN_NULL': 1,
+
+  // runUsageAggregator's readMarkdownUsage: an agent output with no usage block
+  // is the NORMAL case for most agents, and the run-level `tokens_source` label
+  // already reports the resulting coverage as `not_reported`/`mixed`.
+  'run-reporting/runUsageAggregator.mjs:RETURN_NULL': 1,
+})
+
+function walk(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) walk(path, out)
+    else if (entry.name.endsWith('.mjs')) out.push(path)
+  }
+  return out
+}
+
+// Reads one catch block's body by brace balance, starting at the `catch (…) {`.
+function catchBody(lines, index, afterBrace) {
+  let body = afterBrace
+  let depth = 1 + (afterBrace.match(/\{/g) || []).length - (afterBrace.match(/\}/g) || []).length
+  let cursor = index
+  while (depth > 0 && cursor < lines.length - 1) {
+    cursor += 1
+    body += `\n${lines[cursor]}`
+    depth += (lines[cursor].match(/\{/g) || []).length - (lines[cursor].match(/\}/g) || []).length
+  }
+  return body.replace(/\}[^}]*$/, '')
+}
+
+function shapeOf(body) {
+  // Split on `;` as well as newlines: a one-line
+  // `catch (e) { console.error(e.message); process.exit(2) }` is TWO statements
+  // and the second one is what makes it a loud failure rather than a swallow.
+  const statements = body
+    .split('\n')
+    .flatMap((line) => line.replace(/\/\/.*$/, '').split(';'))
+    .map((statement) => statement.trim())
+    .filter(Boolean)
+  if (statements.length === 0) return 'EMPTY_OR_COMMENT_ONLY'
+  if (statements.length === 1 && /^return null;?$/.test(statements[0])) return 'RETURN_NULL'
+  // Console AND NOTHING ELSE, checked statement by statement. A regex over the
+  // joined body reads `console.error(err) process.exit(2)` as one console call —
+  // and that site is a LOUD failure, not a swallowed one.
+  if (statements.every((statement) => statement.startsWith('console.'))) return 'CONSOLE_ONLY'
+  return null
+}
+
+function scanSwallows() {
+  const found = {}
+  for (const file of walk(LIB)) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    for (let index = 0; index < lines.length; index += 1) {
+      const match = /catch\s*(\([^)]*\))?\s*\{(.*)$/.exec(lines[index])
+      if (!match) continue
+      // A `catch {}` QUOTED IN A COMMENT is not a catch. Several of these
+      // modules document the shapes they converted, and counting the prose
+      // would make this gate fail on its own explanation.
+      if (/\/\/|^\s*\*/.test(lines[index].slice(0, match.index))) continue
+      const shape = shapeOf(catchBody(lines, index, match[2]))
+      if (!shape) continue
+      const key = `${relative(LIB, file)}:${shape}`
+      found[key] = (found[key] ?? 0) + 1
+    }
+  }
+  return found
+}
+
+describe('silent-failure inventory', () => {
+  const found = scanSwallows()
+
+  it('the scanner finds something (a scanner that matches nothing proves nothing)', () => {
+    expect(Object.keys(found).length).toBeGreaterThan(0)
+  })
+
+  it('every remaining swallowing catch is one that was accepted on purpose', () => {
+    const unaccepted = Object.keys(found).filter((key) => !Object.hasOwn(ACCEPTED, key)).sort()
+    expect(unaccepted, 'new swallowed failure(s) — convert them or record them in ACCEPTED with a reason').toEqual([])
+  })
+
+  it('no accepted entry has quietly multiplied', () => {
+    for (const [key, count] of Object.entries(ACCEPTED)) {
+      expect(found[key] ?? 0, `${key} changed count`).toBe(count)
+    }
+  })
+
+  // The converted seven, named. If one of them regresses to a swallow, the
+  // previous test catches it; this one catches the opposite mistake — an entry
+  // added to ACCEPTED for a site the conversion was supposed to cover.
+  it('none of the seven converted sites is back in the accepted list', () => {
+    for (const path of [
+      'browser-session/sharedSession.mjs',
+      'unit-commit/unitContainer.mjs',
+      'unit-commit/commitUnitEvents.mjs',
+      'run-reporting/depClassifierUsageBackfill.mjs',
+    ]) {
+      expect(Object.keys(ACCEPTED).filter((key) => key.startsWith(`${path}:`))).toEqual([])
+    }
+  })
+})

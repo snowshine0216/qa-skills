@@ -15,6 +15,7 @@ import { mirrorObjectStatus, mirrorFindingsSyncedFiles } from './commitObjectMan
 import { commitFindings } from './commitFindingsPhase.mjs'
 import { appendUnitEndEvent } from './commitUnitEvents.mjs'
 import { buildUnitMeta } from './unitMetaBuilder.mjs'
+import { traceUnitCommit } from '../trace/unitTrace.mjs'
 
 const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
   ? objectContainerDir(runDir, unitId)
@@ -117,6 +118,11 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   })
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
   await writeUsageSidecars({ runDir, kind, unitId, usagePath: meta.usage_path })
+
+  // B2's per-unit trace record, LAST — it derives every field from meta.json and
+  // the usage sidecar, both of which the two lines above have only just written.
+  // Anywhere earlier it would source nothing and record a container-shaped hole.
+  await traceUnitCommit(runDir, { kind, unitId })
 
   return { meta, findingsSynced: findings.findingsSynced }
 }

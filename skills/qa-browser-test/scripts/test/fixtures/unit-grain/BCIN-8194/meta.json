@@ -1,0 +1,19 @@
+{
+  "scenario_id": "campaign_0203fa5f:master",
+  "agent_name": "qa-scenario-executor",
+  "agent_runtime": "claude",
+  "fallback_used": false,
+  "attempt": 2,
+  "started_at": null,
+  "completed_at": null,
+  "timing_anomaly": false,
+  "findings_before": 0,
+  "findings_after": 0,
+  "findings_captured": 0,
+  "findings_synced_files": [],
+  "nothing_durable": false,
+  "screenshots_count": 0,
+  "result_path": "scenarios/campaign_0203fa5f:master/result.json",
+  "usage_path": "scenarios/campaign_0203fa5f:master/usage.json",
+  "written_at": "2026-07-25T11:14:07.897Z"
+}

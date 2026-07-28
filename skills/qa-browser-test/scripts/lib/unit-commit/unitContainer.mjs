@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { readdir, stat } from 'node:fs/promises'
+import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
 
 // The names under a run's scenarios/ that are really unit containers.
 //
@@ -17,7 +18,20 @@ export async function listUnitDirNames(runDir) {
   let entries
   try {
     entries = await readdir(join(runDir, 'scenarios'), { withFileTypes: true })
-  } catch {
+  } catch (error) {
+    // B3: ENOENT stays SILENT and must. A run with no scenarios/ has simply not
+    // executed anything yet, and reporting that would put a failed step in every
+    // run's trace before its first unit is dispatched — which is how a real
+    // signal gets trained out of a reader. Everything else (EACCES on a shared
+    // FS, EIO) is a genuine loss: the caller sees an empty list and cannot tell
+    // it apart from a run with no units.
+    if (error.code !== 'ENOENT') {
+      await traceSilentFailure(runDir, {
+        step: 'list_unit_dirs',
+        code: 'unit_dir_listing_failed',
+        detail: describeCause(error),
+      })
+    }
     return []
   }
   const checked = await Promise.all(entries.map(async (entry) => {
@@ -25,7 +39,15 @@ export async function listUnitDirNames(runDir) {
     if (!entry.isSymbolicLink()) return null
     try {
       return (await stat(join(runDir, 'scenarios', entry.name))).isDirectory() ? entry.name : null
-    } catch {
+    } catch (error) {
+      // A unit symlink that no longer resolves. Omitting it is right — it is not
+      // a unit directory — but a unit that VANISHED and a link that was never a
+      // directory are the same `null` here, and only one of them is normal.
+      await traceSilentFailure(runDir, {
+        step: 'stat_unit_symlink',
+        code: 'unit_symlink_stat_failed',
+        detail: `${entry.name}: ${describeCause(error)}`,
+      })
       return null
     }
   }))

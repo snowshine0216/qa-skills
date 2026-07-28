@@ -1,0 +1,63 @@
+// The dep-classifier's usage sidecar, estimated after the fact.
+//
+// Phase 4b (B3 / item 9): dep-classifier's output_file is JSON — structurally
+// unable to carry a markdown `## Usage` block, and its own contract forbids
+// "markdown wrapping, no commentary" outright. So its cost is estimated from the
+// output it produced, mirroring backfillMissingUsageSidecars' approach (never a
+// genuine agent-reported count) rather than depending on the subagent reliably
+// writing a second sidecar as a separate tool-call side effect.
+//
+// Extracted from runUsageAggregator.mjs by B3: converting its two swallowed
+// failures grew that module past its ratchet baseline, and the ratchet has no
+// accept-growth verb by design. The split is along a real seam — the aggregator
+// DISCOVERS requests, this module ensures ONE request's sidecar exists — and the
+// dependency runs one way only, so nothing here imports the aggregator back.
+//
+// Both failure paths stay NON-FATAL and are now RECORDED. Each one silently
+// produced a run whose reported cost omitted a call that really happened, and
+// the aggregate looked identical either way: "the agent's output could not be
+// read" and "the sidecar could not be written" were both just a missing number.
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
+import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
+
+/** Pure: the estimated sidecar body for one agent output. */
+export function estimatedSidecarFor(resultText) {
+  const inputTokens = estimateTokensFromText(resultText)
+  const { usd } = estimateUsdCost({ inputTokens, outputTokens: 0, model: 'claude-opus-4' })
+  return {
+    input_tokens: inputTokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0,
+    tool_uses: 0, duration_ms: 0, usd_estimate: usd, tokens_source: 'estimated_backfill', rate_source: 'fallback_opus',
+  }
+}
+
+/** Pure: where the sidecar for `req` belongs. */
+export const sidecarPathFor = (req) => join(dirname(req.outputFile), `${req.label}.usage.json`)
+
+/** I/O: write the estimated sidecar for one request. Never throws. */
+export async function writeEstimatedSidecar({ runDir, req, writeSidecar }) {
+  const sidecarPath = sidecarPathFor(req)
+
+  let resultText
+  try {
+    resultText = await readFile(req.outputFile, 'utf8')
+  } catch (error) {
+    await traceSilentFailure(runDir, {
+      step: 'read_agent_output_for_usage',
+      code: 'usage_backfill_read_failed',
+      detail: `${req.label}: ${describeCause(error)}`,
+    })
+    return
+  }
+
+  try {
+    await writeSidecar({ dir: dirname(sidecarPath), usagePath: sidecarPath, sidecar: estimatedSidecarFor(resultText) })
+  } catch (error) {
+    await traceSilentFailure(runDir, {
+      step: 'write_usage_sidecar',
+      code: 'usage_backfill_write_failed',
+      detail: `${sidecarPath}: ${describeCause(error)}`,
+    })
+  }
+}

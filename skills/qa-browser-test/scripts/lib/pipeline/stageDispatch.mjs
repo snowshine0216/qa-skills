@@ -28,7 +28,7 @@ import { parseEnvsJson, initialRunFlags, loadStateSeed } from './stageStateSeed.
 import { reconcileBeforeStage } from './stageEntryReconcile.mjs'
 import { isUnresumableRun, isCompletedShortCircuit, UNRESUMABLE_RUN_MESSAGE } from './stageResumeGuards.mjs'
 import { buildStageOpts } from './stageOptsBuilder.mjs'
-import { runStageHandler } from './stageHandlerRun.mjs'
+import { runStageTraced } from '../trace/stageTrace.mjs'
 
 export const STAGE_HANDLERS = {
   init: runInit,
@@ -105,5 +105,9 @@ export async function main() {
     return
   }
 
-  await runStageHandler(handler, state, buildStageOpts(opts), opts)
+  // The single choke point (B1): every stage the pipeline dispatches is
+  // dispatched HERE, so instrumenting this one call instruments all of them —
+  // and no stage can acquire a second, untraced entry path without also
+  // acquiring a second dispatcher.
+  await runStageTraced({ handler, state, stageOpts: buildStageOpts(opts), opts })
 }
