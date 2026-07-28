@@ -1,5 +1,6 @@
 /**
- * Unit tests for writeScenarioMeta and verifyScenarioMeta helpers in runStage.mjs.
+ * Unit tests for the writeScenarioMeta and verifyScenarioMeta helpers, now in
+ * unit-commit/legacyMeta.mjs.
  *
  * These helpers implement post-dispatch verification (Block 1) and
  * the scenario telemetry write contract (Block 3).

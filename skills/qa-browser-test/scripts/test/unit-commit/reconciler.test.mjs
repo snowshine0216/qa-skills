@@ -851,7 +851,7 @@ describe('reconcileFromDisk — fix A2 (part 2): fails closed on v2 identity wit
   // fresh v2 run before Stage 6 dispatch, same fixture shape as the test just
   // above). Before this fix, a corrupt manifest reached THAT unguarded read
   // and raw-crashed with an uncaught JSON.parse SyntaxError — surfacing to
-  // runStage.mjs's ambient pre-stage reconcile call as an opaque crash instead
+  // pipeline/stageDispatch.mjs's ambient pre-stage reconcile call as an opaque crash instead
   // of ever reaching runExecution's own typed V2_MANIFEST_REQUIRED guard
   // (which DOES see test_progress.md's marker; this module never does). This
   // module has no v2 identity to protect here (task.scenarios is empty), so a

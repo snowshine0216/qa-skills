@@ -79,7 +79,7 @@ describe('runStage mark-object-dispatched', () => {
   })
 
   // Important review finding (checklist-2 Task 6 follow-up): a strategy-object retry books
-  // its attempt from objectGenerationFor (runStage.mjs) = prior object_start count + 1 — a
+  // its attempt from objectGenerationFor (object-provisioning/objectCreationStage.mjs) = prior object_start count + 1 — a
   // REAL, strictly-increasing generation exactly like a scenario dispatch's. Before this fix,
   // --attempt was optional-default-1 for every mark-object-dispatched call, so a retry's
   // object_start silently defaulted to attempt 1 and got deduped against the FIRST attempt

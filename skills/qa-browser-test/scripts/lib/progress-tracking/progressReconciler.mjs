@@ -191,7 +191,7 @@ export async function reconcileProgress(runDir) {
 //
 // Reconciles a v2 test_progress.md's `**Checks:**` checkboxes from a journal
 // of check results, by content (check_id) — NEVER by position (first-N). The
-// actual check-result journal file/schema is Task 6's concern (see runStage.mjs
+// actual check-result journal file/schema is Task 6's concern (see manifestGeneration.mjs's
 // "No check journal exists yet at the Stage-3 boundary (Task 6 owns it)"); this
 // function only owns the reconcile-by-id operation itself, so Task 6 can drive
 // it from whatever journal shape it produces, as long as each entry carries

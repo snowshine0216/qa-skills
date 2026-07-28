@@ -1,6 +1,6 @@
 // Task 7 — scratch clone fingerprinting, master-check serialization vs value
 // parallelism, and cleanup-after-terminal decisions (ADR 0024 decision 3/7, plan D6).
-// Pure decisions only — the actual clone/save/delete I/O stays at the runStage.mjs edge.
+// Pure decisions only — the actual clone/save/delete I/O stays at the pipeline/executionStage.mjs edge.
 import { describe, it, expect } from 'vitest'
 import {
   computeScratchFingerprint,

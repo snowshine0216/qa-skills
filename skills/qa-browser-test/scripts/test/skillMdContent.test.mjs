@@ -107,7 +107,7 @@ describe('SKILL.md manifest schema versioning & fail-closed v2 contract (Task 9)
 // I2: the parallel lane must mark dispatch BEFORE/AT spawn, matching the serial contract.
 //
 // Why this is a correctness bug, not a style nit: `mark-scenario-dispatched` is what
-// writes the `scenario_start` retry event. `generationFor` (runStage.mjs) computes the
+// writes the `scenario_start` retry event. `generationFor` (coverage-contract/eligibilityInputs.mjs) computes the
 // next generation as `attemptCount(id) + 1` from those events. A unit that HANGS never
 // returns, so a mark placed on the return path never runs — attemptCount stays 0 and the
 // "fresh generation" the timeout path redispatches into is the SAME generation. That

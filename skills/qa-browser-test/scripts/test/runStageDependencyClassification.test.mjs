@@ -1,5 +1,7 @@
 /**
- * Integration tests for the dependency_classification stage in runStage.mjs.
+ * Integration tests for the dependency_classification stage, driven through runStage.mjs
+ * (still the CLI entrypoint) and implemented in
+ * object-provisioning/dependencyClassificationStage.mjs.
  *
  * Stage 3 is now an LLM subagent spawn (qa-dep-classifier). It emits a
  * SPAWN_MANIFEST and saves state. On resume, if objects_to_create.json exists,

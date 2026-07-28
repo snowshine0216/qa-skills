@@ -82,7 +82,7 @@ function spawnSignal(manifestPath) {
  * snapshot logic should target — `join(runDir, 'review_result.md')`. Centralizes
  * the legacy literal here (this module owns BOTH the legacy and the v2 review-
  * result artifact names — repositoryBoundary.test.mjs's ALLOWLIST accordingly),
- * mirroring progressRepository.mjs's `legacyPlannerOutputFile` — runStage.mjs's
+ * mirroring progressRepository.mjs's `legacyPlannerOutputFile` — reviewStage.mjs's
  * v1 review branch calls this instead of embedding the literal filename itself.
  */
 export function legacyReviewResultFile(runDir) {

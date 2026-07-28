@@ -75,7 +75,7 @@
 // manifest — but `env_build_identity` is only ever written by the LEGACY
 // (v1/v2) `buildManifestLegacy`/`buildManifest` path (manifestBuilder.mjs).
 // BCIN-8194's real manifest is campaign-shaped (`coverage_contract_version: 3`)
-// — `generateCoverageExecutionManifest` (runStage.mjs) takes the v3 branch for
+// — `generateCoverageExecutionManifest` (coverage-contract/manifestGeneration.mjs) takes the v3 branch for
 // it entirely (`buildV3Manifest` / `assertManifestNotStale`), which never sets
 // or reads that field. `manifest_schema_version` (Task 9's axis, resolved by
 // `resolveManifestSchemaVersion`) and `coverage_contract_version` (v1/v2/v3,

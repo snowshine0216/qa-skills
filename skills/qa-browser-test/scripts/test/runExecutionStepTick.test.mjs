@@ -63,7 +63,7 @@ describe('runExecution — step tick + status summary', () => {
 // progress store instead of a legacy monolith: the result must land through
 // mutateProgressUnit into the unit's OWN shard, never a whole-file write, and
 // the unit's **Status:** line (runtime-owned) must reflect the result too —
-// unlike v1's live path, which only ever ticks step boxes (see runStage.mjs).
+// unlike v1's live path, which only ever ticks step boxes (see pipeline/executionStage.mjs).
 
 const V2_UNIT_ID = 'scenario-01--Library-Dashboard--view'
 

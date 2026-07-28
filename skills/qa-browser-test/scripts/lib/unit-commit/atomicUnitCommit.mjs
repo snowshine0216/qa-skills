@@ -313,7 +313,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     // Diagnostic ONLY (P1 #374): committing with required checks still `pending` is a
     // coverage hole the operator has to act on, and until now nothing said WHICH checks
     // were missing. Deliberately does not change result.status or the commit outcome —
-    // the coverage gate (runStage.mjs) remains the sole enforcement point.
+    // the coverage gate (review/coverageGate.mjs) remains the sole enforcement point.
     const pendingIds = pendingRequiredCheckIds(resultWithChecks.check_results)
     if (pendingIds.length > 0) {
       console.warn(`[atomicUnitCommit] required checks still pending for ${unitId}: ${pendingIds.join(', ')}`)

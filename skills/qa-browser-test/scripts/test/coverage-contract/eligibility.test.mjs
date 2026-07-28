@@ -9,7 +9,7 @@ import { computeScratchFingerprint } from '../../lib/coverage-contract/scratchLi
 import { buildObjectEntryLookup } from '../../lib/coverage-contract/objectRequirements.mjs'
 import { adaptLegacyEntry } from '../../lib/object-provisioning/legacyObjectAdapter.mjs'
 
-// A realistic `setupBlocked` value as computeSetupBlockedUnits (runStage.mjs) now derives
+// A realistic `setupBlocked` value as computeSetupBlockedUnits (coverage-contract/eligibilityInputs.mjs) now derives
 // it from a unit's check journal — the failing/blocked setup entry itself, not just a
 // boolean (review finding #1 on Task 4: SETUP_BLOCKED must name the failing check).
 const SETUP_BLOCKED_STUB = { check_id: 'unit-a::setup', status: 'fail' }
@@ -407,10 +407,10 @@ describe('evaluateUnitEligibility — precedence: TERMINAL_STATE > FILTERED_OUT 
   })
 })
 
-// Review finding #1 on Task 4: computeSetupBlockedUnits (runStage.mjs) used to reduce a
+// Review finding #1 on Task 4: computeSetupBlockedUnits (coverage-contract/eligibilityInputs.mjs) used to reduce a
 // unit's check journal to a bare boolean via checkJournal.mjs's isUnitBlockedBySetup,
 // discarding WHICH check failed. findBlockingSetupCheck is the pure derivation that lets
-// the runStage.mjs boundary report the actual failing/blocked 'setup'-kind entry instead —
+// the eligibilityInputs.mjs boundary report the actual failing/blocked 'setup'-kind entry instead —
 // same truthiness as isUnitBlockedBySetup (a journal is "blocked" iff this returns non-null),
 // but never throws away the check id/status.
 describe('findBlockingSetupCheck — names the setup entry isUnitBlockedBySetup only booleanized', () => {

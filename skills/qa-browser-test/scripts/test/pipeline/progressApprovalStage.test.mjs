@@ -186,8 +186,9 @@ async function stageAllPassing(wave) {
   stageResult(wave, 'header', buildPassingHeaderResult(headerReq.openclaw.args.task))
 }
 
-// Persist test_plan/review as 'completed' on disk — mirrors what runStage.mjs's
-// dispatchShardedReview/runProgressPlanningStage CALLERS do in production
+// Persist test_plan/review as 'completed' on disk — mirrors what review/reviewStage.mjs's
+// and test-plan/testPlanStage.mjs's dispatchShardedReview/runProgressPlanningStage
+// CALLERS do in production
 // (runProgressPlanningStage/runShardedReviewStage themselves never call saveState
 // on their own completion path — only the caller commits it).
 async function persistStagesCompleted(runDir, stageKeys) {
@@ -823,7 +824,7 @@ describe('runProgressApprovalStage — header_source block resumability (Importa
 //
 // Six sites in this module (`unlink(...).catch(() => {})`) used to swallow
 // EVERY unlink failure, not just the benign "already gone" (ENOENT) case —
-// mirrors the exact bug runStage.mjs's handleReviewExhausted was already
+// mirrors the exact bug review/reviewExhaustionHandlers.mjs's handleReviewExhausted was already
 // fixed for (search "P1 #374"). A silently-swallowed EACCES/EBUSY would let
 // the stage sail on to `completeApproval` (or routeUserFeedbackToShards /
 // dispatchFeedbackScopeManifest) with the stale control file still sitting

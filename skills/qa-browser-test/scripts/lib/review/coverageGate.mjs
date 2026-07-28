@@ -65,7 +65,7 @@ export async function runCoverageGate(runDir) {
 // per-shard layout to route against for either shape — a legacy monolith has no
 // `progress.shards` at all. Only a genuinely canonical/sharded run (progress.format
 // === 'sharded', checked by this function's caller, runReview) takes the newer
-// routeShardedGateViolation path below.
+// routeShardedGateViolation path, in review/shardedGateRouting.mjs.
 export async function handleGateViolation(state, opts, gate) {
   const { task, run } = state
   const detail = gate.violations.map((v) => `- **${v.kind}**: ${JSON.stringify(v.detail)}`).join('\n')

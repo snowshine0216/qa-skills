@@ -1,6 +1,7 @@
 // Pure: scratch clone fingerprinting, master-check serialization vs value parallelism,
 // and cleanup-after-terminal decisions (ADR 0024 decision 3/7, plan D6). I/O — actually
-// cloning/saving/deleting the scratch object — stays at the runStage.mjs edge; this
+// cloning/saving/deleting the scratch object — stays at the execution-stage edge
+// (pipeline/executionStage.mjs and the scenario subagent it dispatches); this
 // module only decides WHAT should happen, never performs the browser/file action itself.
 import { createHash } from 'node:crypto'
 

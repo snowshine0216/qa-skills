@@ -1,7 +1,8 @@
 // Pure: typed-dependency eligibility, secondary-canary parity batching, and
 // failure-triggered expansion (ADR 0024 decisions 6-7 / plan D6). I/O — reading the
-// manifest/journal/events off disk, writing spawn manifests — stays at the runStage.mjs /
-// scenarioRunner.mjs edge; every export here is a pure function of its arguments.
+// manifest/journal/events off disk, writing spawn manifests — stays at the
+// pipeline/executionStage.mjs / scenarioRunner.mjs edge; every export here is a pure
+// function of its arguments.
 import { computeScratchFingerprint } from './scratchLifecycle.mjs'
 import { classifyRetry, shouldRetryCheck } from './retryClassifier.mjs'
 
@@ -79,7 +80,7 @@ export function batchSecondaryCanaries(groups, laneCount) {
 }
 
 // Pure: has this check exhausted its dispatch budget right now? `maxSpawnAttempts` MUST
-// be passed explicitly by the caller (runStage.mjs's MAX_SPAWN_ATTEMPTS) —
+// be passed explicitly by the caller (pipeline/stageLimits.mjs's MAX_SPAWN_ATTEMPTS) —
 // retryClassifier.shouldRetryCheck defaults an omitted cap to Infinity, which would
 // silently grant unlimited check-level retries before expansion ever triggers (this is
 // the Task 6 reviewer-flagged latent risk Task 7 closes). Only a fail/flaky LATEST event

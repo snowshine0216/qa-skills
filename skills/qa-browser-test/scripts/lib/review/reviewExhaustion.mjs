@@ -1,5 +1,5 @@
 // Pure: decision logic for the `review_exhausted` operator-choice flow (ADR 0024
-// decision 10 / plan D9). runStage.mjs's runReview is the I/O wiring (spawn manifest,
+// decision 10 / plan D9). reviewStage.mjs's runReview is the I/O wiring (spawn manifest,
 // result-file polling, waiver persistence) — everything decidable without I/O lives
 // here so it is directly unit-testable, in particular the non-waivability invariant:
 // no operator choice can ever waive a deterministic coverage-gate violation.

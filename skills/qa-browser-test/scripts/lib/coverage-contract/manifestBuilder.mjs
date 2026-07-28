@@ -204,8 +204,8 @@ function buildSchema2ExpectedCounts(baseCounts, checks, acceptanceChecks) {
 // as v1 (every manifest ever frozen before this task). Adding this field changes the
 // canonical hash of manifests built from here on — that is fine, and intentional, for
 // NEW manifests; it must never be used to re-hash a manifest already frozen on disk
-// (see runStage.mjs's generateCoverageExecutionManifest / assertManifestNotStale, which
-// picks buildManifestLegacy for exactly that case).
+// (see manifestGeneration.mjs's generateCoverageExecutionManifest /
+// assertManifestNotStale, which picks buildManifestLegacy for exactly that case).
 //
 // Fix A3 part 2 (Task 7): schema-2's tagged check union + acceptance-check generation
 // are layered ON TOP of buildManifestBody's shared scaffolding here, never inside it —

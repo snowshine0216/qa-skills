@@ -6,8 +6,9 @@
 // and runStage.mjs is the QBT ratchet's sole registered entrypoint — nothing
 // under lib/ may import it back without creating a domain->entrypoint reverse
 // dependency (and, here, a two-file import cycle with reviewStage.mjs).
-// runStage.mjs itself still calls this directly at its own two remaining
-// v3-execution call sites (Slice 7 territory) and imports it back from here.
+// Nothing imports it back: after Slice 8 the three call sites are
+// pipeline/userPlanApprovalStage.mjs, pipeline/executionStage.mjs, and
+// review/reviewStage.mjs — runStage.mjs neither calls nor imports this guard.
 import { resolveRolloutMode } from './executionContractV3.mjs'
 
 export function assertV3RolloutMode(env = process.env) {

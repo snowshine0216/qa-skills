@@ -13,7 +13,7 @@
 //
 // Idempotent + generation-stable: reconcileFromDisk (unit-commit/reconciler.mjs) runs
 // first — the SAME disk-is-source-of-truth reconciliation every other stage already runs
-// before it reads task.json (runStage.mjs's main()) — so a unit committed since the last
+// before it reads task.json (stageDispatch.mjs's main()) — so a unit committed since the last
 // prep-batch call is already reflected in task.scenarios' status by the time selection
 // runs here. On an already-reconciled run this is a true no-op (no event append, no
 // task.json content change beyond its own `updated_at` stamp) — the reason two back-to-back
@@ -22,7 +22,7 @@
 // ever written by this path.
 //
 // Finding 2 (reconcile parity): reconcileProgress (progress-tracking/progressReconciler.mjs)
-// runs SECOND — the SAME second reconcile runExecution itself performs (~runStage.mjs:2337,
+// runs SECOND — the SAME second reconcile runExecution itself performs (executionStage.mjs,
 // unconditionally whenever progress exists) before it ever derives scenarios/builds prompts.
 // Skipping it left a v2 checks-model unit's per-check projected-status glyph (only ever
 // written by updateCheckBoxById, inside reconcileProgress) possibly stale in prep's stored
@@ -52,7 +52,7 @@ import { buildPreparedBatch, validatePreparedBatch } from './preparedBatch.mjs'
 
 // Pure-ish object shaping (no I/O of its own — `testProgressText` is already read): the
 // full-bodied scenario list buildExecutionPlan/buildScenarioPrompt need (steps/checks/
-// depends_on). Mirrors runExecution's own hasProgress/no-progress split (runStage.mjs)
+// depends_on). Mirrors runExecution's own hasProgress/no-progress split (executionStage.mjs)
 // MINUS the task.json-repair half (reconcileScenariosWithTask / materializeAndQuarantine):
 // prepBatch never persists task.json, so it never needs to REPAIR it — only to read the
 // bodies test_progress.md (or, absent that, task.scenarios itself) already carries.

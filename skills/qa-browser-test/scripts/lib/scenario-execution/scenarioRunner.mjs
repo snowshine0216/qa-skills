@@ -1,7 +1,7 @@
 // Orchestration: per-scenario execution with lesson propagation.
 //
 // Pure functions handle sorting, filtering, and prompt building.
-// I/O handled by the caller (runStage.mjs) — with one sanctioned exception:
+// I/O handled by the callers (executionStage.mjs, v3ExecutionDispatch.mjs) — one exception:
 // `loadExecBriefing()` (Task 2, checklist 3, A8) reads the exec_briefing.md template so the
 // caller can thread its text through `buildScenarioPrompt`'s `opts.briefingText`, which
 // itself stays pure and does no file I/O.
@@ -268,7 +268,7 @@ function renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, bou
 
 // Pure: the scenario heading plus its body. Task 10 (Gap A): a v2 scenario
 // (parseTestProgress's v2 branch) never sets `.steps` — only `.setup_steps`/`.checks`
-// (the v1 branch never sets `.checks`) — the same discriminator runStage.mjs's
+// (the v1 branch never sets `.checks`) — the same discriminator executionStage.mjs's
 // runExecution uses for the executable filter.
 function renderScenarioSection(scenario, envInfo, outputDir, generation) {
   const isV2 = Array.isArray(scenario.checks)

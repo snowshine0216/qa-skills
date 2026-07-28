@@ -1,5 +1,6 @@
 /**
- * Integration tests for the user_plan_approval stage in runStage.mjs.
+ * Integration tests for the user_plan_approval stage, driven through runStage.mjs (still
+ * the CLI entrypoint) and implemented in pipeline/userPlanApprovalStage.mjs.
  *
  * Tests cover:
  *   1. skip_confirm = true → stage auto-completes, no SPAWN_MANIFEST emitted

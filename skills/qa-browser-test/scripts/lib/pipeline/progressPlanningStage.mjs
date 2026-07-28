@@ -6,7 +6,7 @@
 // 13 REPLACES that branch with a narrow call to your new
 // runProgressPlanningStage; do NOT add the state machine to runStage.mjs
 // itself." V1 (no coverage manifest) is untouched — it stays on the existing
-// monolithic builder path in runStage.mjs.
+// monolithic builder path, now in test-plan/testPlanStage.mjs.
 //
 // Design (see plan-shared-context.md Global Constraints — "Progress
 // descriptors deliberately do not store live content digests" and "No
@@ -21,8 +21,8 @@
 // keyed by id=requestId for a rewrite wave. Every wave writes ONE combined
 // spawn manifest (one independent openclaw request per pending shard, each
 // targeting its own preseeded staging checkout path) and throws the same
-// `{ type: 'SpawnSignal', manifestPath }` shape runStage.mjs's other stages
-// throw, so main()'s existing catch handles it unchanged.
+// `{ type: 'SpawnSignal', manifestPath }` shape every other stage throws, so
+// pipeline/stageDispatch.mjs's main() catch handles it unchanged.
 
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -43,9 +43,9 @@ import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
 
 // Global constraint: "three planner attempts" (rewrite requests) / mirrors
-// runStage.mjs's own MAX_SPAWN_ATTEMPTS for the base wave — kept as a local
-// constant rather than importing runStage.mjs (which imports this module;
-// cross-importing back would be circular).
+// stageLimits.mjs's MAX_SPAWN_ATTEMPTS for the base wave — kept a local
+// constant because it is a planner-attempt budget that merely shares a value
+// with the spawn cap, not the same limit.
 const MAX_PLANNER_ATTEMPTS = 3
 
 function spawnSignal(manifestPath) {

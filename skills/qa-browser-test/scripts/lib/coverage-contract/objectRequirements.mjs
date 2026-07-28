@@ -14,7 +14,8 @@
 // Extracted out of eligibility.mjs (rather than inlined) to keep that module's per-reason-code
 // gate list short and under its own size budget — this is the one place object-requirement
 // sourcing/lookup/satisfaction logic lives. Every export is a pure function of its arguments —
-// no I/O; callers (runStage.mjs's buildEligibilityInputs) do the manifest/scenario reads.
+// no I/O; callers (eligibilityInputs.mjs's buildEligibilityInputs) do the
+// manifest/scenario reads.
 import { isSubObjectV1 } from '../test-plan/subObjectV1.mjs'
 import { componentReady, deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
 

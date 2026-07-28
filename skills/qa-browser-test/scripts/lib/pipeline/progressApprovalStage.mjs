@@ -111,7 +111,7 @@ const USER_FEEDBACK_ORIGIN = 'user'
 // trip artifacts), tolerating only the benign case — the file is already
 // gone (ENOENT), e.g. a re-entry that already consumed it. Any other failure
 // (EACCES, EBUSY, EPERM, EISDIR, ...) propagates instead of being swallowed —
-// mirrors runStage.mjs's handleReviewExhausted cleanup (search "P1 #374"),
+// mirrors reviewExhaustionHandlers.mjs's handleReviewExhausted cleanup (search "P1 #374"),
 // this module's own established fix for the identical blanket-catch bug.
 // A silently-swallowed non-ENOENT failure here would leave the control file
 // on disk to be re-consumed on the next resume with nothing reported
@@ -459,7 +459,7 @@ function headerSourceBlockPath(runDir) {
 
 // I/O: a non-waivable STOP — the feedback concerns header/source content, not
 // a specific unit, so no shard rewrite can ever fix it. Mirrors
-// runStage.mjs's stopOnUnroutableGateViolation / dispatchShardedReview's
+// shardedGateRouting.mjs's stopOnUnroutableGateViolation / dispatchShardedReview's
 // review_block.json shape: write an audit record (Important 2 fix: now
 // carrying `snapshot_sha256` — the digest this block applies to), then throw
 // a typed, non-retried error. Resume only after the operator edits

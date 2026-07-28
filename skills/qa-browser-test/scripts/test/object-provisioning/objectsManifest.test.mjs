@@ -139,7 +139,7 @@ describe('objectsManifest — sub-object-v1 (matrix) mode', () => {
   })
 
   // Task 4, Part B: sub-object-v1 objects can never carry iteration_fixture_bindings or be
-  // routed through reconcileObjectsToCreate (verified: the matrix path in runStage.mjs's
+  // routed through reconcileObjectsToCreate (verified: the matrix path in object-provisioning/objectCreationStage.mjs's
   // runObjectCreation returns/throws-spawn-signal before the v3 reconcile block ever runs,
   // and reconcileObjectsToCreate only ever maps strategy_objects[]/standalone_files[]), so
   // 'out_of_scope' can never appear in RUNTIME_TERMINAL's input here in practice. The

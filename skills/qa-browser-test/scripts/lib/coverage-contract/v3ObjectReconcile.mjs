@@ -36,7 +36,7 @@
 // binding, a live acceptance binding, or an already-terminal status all resolve to "leave it
 // alone" (the safe default; see assumption 3 and assumption 2 in the plan).
 //
-// No I/O, no imports of fs/path — the caller (Task 3, Stage 5 wiring in runStage.mjs) owns
+// No I/O, no imports of fs/path — the caller (Task 3, Stage 5 wiring in objectCreationStage.mjs) owns
 // reading the frozen manifest and `context/qa_plan_input.md`, calling `parseQaPlan`, and
 // persisting any newly `out_of_scope` entries via the existing `updateObjectStatus`
 // repository call. This module only computes.
@@ -228,7 +228,7 @@ export function reconcileObjectsToCreate({ objectsToCreate, manifest, parsedPlan
  * (the vacuous case — "nothing referenced" is never "everything descoped"), or when at
  * least one referenced object is NOT `out_of_scope`.
  *
- * Consumed by `runStage.mjs`'s Stage 5 reconcile block (Fix 2), which logs a debug-log
+ * Consumed by `objectCreationStage.mjs`'s Stage 5 reconcile block (Fix 2), which logs a debug-log
  * diagnostic via `debugAppend`/`formatProblemEntry` when this returns `true` — advisory
  * only, never changes dispatch/completion behavior.
  */
