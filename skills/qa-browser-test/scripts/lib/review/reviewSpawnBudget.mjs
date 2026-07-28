@@ -14,7 +14,7 @@ import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 
 // Pure: how many spawn attempts this run has already charged to the review stage.
 // Matches the per-stage counting every other stage does (testPlanStage.mjs,
-// finalReportStage.mjs, dependencyClassificationStage.mjs, finalReportStage.mjs):
+// dependencyClassificationStage.mjs, run-reporting/finalReportDispatch.mjs):
 // `kind === 'spawn'` scoped to the stage name.
 //
 // The review stage is the only one with TWO emitters under that stage name — the

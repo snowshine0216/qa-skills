@@ -56,7 +56,6 @@
     "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs": "deferred",
-    "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs": "deferred",

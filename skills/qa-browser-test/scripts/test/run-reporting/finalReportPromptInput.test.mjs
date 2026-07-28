@@ -1,0 +1,127 @@
+import { describe, it, expect } from 'vitest'
+import {
+  deriveKnowledgeSaveSkipped,
+  buildFinalReportPromptInput,
+} from '../../lib/run-reporting/finalReportPromptInput.mjs'
+
+const TALLY = {
+  scenarioResults: [{ scenario_id: 'scenario-01', status: 'pass' }],
+  allScenarioResults: [
+    { scenario_id: 'scenario-01', status: 'pass' },
+    { scenario_id: 'scenario-02', status: 'blocked' },
+  ],
+  counts: { pass: 1, fail: 0, blocked: 1 },
+}
+
+const SNAPSHOTS = {
+  progressSnapshotPath: '/run/derived/test_progress.aaa.md',
+  objectsSnapshotPath: null,
+  reviewSnapshotPath: '/run/derived/review_result.bbb.md',
+}
+
+const COVERAGE = { coverageStatus: { status: 'pass' }, checkResults: [{ check_id: 'c1' }], gateWaivers: [{ gate: 'g1' }] }
+
+function makeTask(overrides = {}) {
+  return {
+    run_id: 'FR-1',
+    scenarios: [{ id: 'scenario-01' }, { id: 'scenario-02' }],
+    stages: { knowledge_save: { status: 'completed' }, final_report: { status: 'pending' } },
+    ...overrides,
+  }
+}
+
+function build(overrides = {}) {
+  return buildFinalReportPromptInput({
+    task: makeTask(),
+    runDir: '/run',
+    reportPath: '/run/final_report.md',
+    tally: TALLY,
+    snapshots: SNAPSHOTS,
+    coverage: COVERAGE,
+    findingsSection: '## Findings\n',
+    strategyTestRunDir: '/runs/strategy/test-1',
+    costReportAvailable: true,
+    ...overrides,
+  })
+}
+
+describe('deriveKnowledgeSaveSkipped (pure)', () => {
+  it('is null when knowledge_save completed', () => {
+    expect(deriveKnowledgeSaveSkipped(makeTask())).toBeNull()
+  })
+
+  it('is null when knowledge_save is still pending', () => {
+    expect(deriveKnowledgeSaveSkipped(makeTask({ stages: { knowledge_save: { status: 'pending' } } }))).toBeNull()
+  })
+
+  it('is null when the run has no knowledge_save stage at all', () => {
+    expect(deriveKnowledgeSaveSkipped(makeTask({ stages: {} }))).toBeNull()
+  })
+
+  it('surfaces the recorded skip reason when knowledge_save was skipped', () => {
+    const task = makeTask({ stages: { knowledge_save: { status: 'skipped', skipped_reason: 'no findings captured' } } })
+    expect(deriveKnowledgeSaveSkipped(task)).toBe('no findings captured')
+  })
+
+  it('falls back to a generic reason when the skip recorded none', () => {
+    const task = makeTask({ stages: { knowledge_save: { status: 'skipped' } } })
+    expect(deriveKnowledgeSaveSkipped(task)).toBe('knowledge_save was skipped')
+  })
+})
+
+describe('buildFinalReportPromptInput (pure)', () => {
+  it('totals every PLANNED scenario, not just those with a result (D3)', () => {
+    expect(build().summary).toEqual({ total: 2, pass: 1, fail: 0, blocked: 1 })
+  })
+
+  it('passes the full result set — synthesized blocked entries included — to the prompt', () => {
+    expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
+  })
+
+  it('carries the run id, run dir and output file through', () => {
+    const input = build()
+    expect(input.runId).toBe('FR-1')
+    expect(input.runDir).toBe('/run')
+    expect(input.outputFile).toBe('/run/final_report.md')
+  })
+
+  it('spreads the three snapshot paths, preserving a null for an unavailable one', () => {
+    const input = build()
+    expect(input.progressSnapshotPath).toBe('/run/derived/test_progress.aaa.md')
+    expect(input.objectsSnapshotPath).toBeNull()
+    expect(input.reviewSnapshotPath).toBe('/run/derived/review_result.bbb.md')
+  })
+
+  it('carries the coverage status, check results and gate waivers through', () => {
+    const input = build()
+    expect(input.coverageStatus).toEqual({ status: 'pass' })
+    expect(input.checkResults).toEqual([{ check_id: 'c1' }])
+    expect(input.gateWaivers).toEqual([{ gate: 'g1' }])
+  })
+
+  it('leaves coverage fields at their v1 values for a run with no manifest', () => {
+    const input = build({ coverage: { coverageStatus: null, checkResults: [], gateWaivers: [] } })
+    expect(input.coverageStatus).toBeNull()
+    expect(input.checkResults).toEqual([])
+    expect(input.gateWaivers).toEqual([])
+  })
+
+  it('carries strategyTestRunDir, costReportAvailable and findingsSection through', () => {
+    const input = build({ costReportAvailable: false })
+    expect(input.strategyTestRunDir).toBe('/runs/strategy/test-1')
+    expect(input.costReportAvailable).toBe(false)
+    expect(input.findingsSection).toBe('## Findings\n')
+  })
+
+  it('surfaces a skipped knowledge_save on the prompt input', () => {
+    const task = makeTask({ stages: { knowledge_save: { status: 'skipped', skipped_reason: 'nothing durable' } } })
+    expect(build({ task }).knowledgeSaveSkipped).toBe('nothing durable')
+  })
+
+  it('is pure — it does not mutate the tally it was handed', () => {
+    const tally = JSON.parse(JSON.stringify(TALLY))
+    const snapshot = JSON.parse(JSON.stringify(tally))
+    build({ tally })
+    expect(tally).toEqual(snapshot)
+  })
+})

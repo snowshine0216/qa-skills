@@ -5,8 +5,8 @@
 // helper that snapshots the current review_result.md (v1's root legacy
 // artifact, or v2/sharded's derived reviews/test-plan/review_result.md) as an
 // immutable content-addressed artifact. Split out of reviewDispatch.mjs (own
-// module review-follow-up): this helper's only caller is finalReportStage.mjs's
-// runFinalReport, not the review stage itself — reviewDispatch.mjs's
+// module review-follow-up): this helper's only caller is the final_report stage's
+// finalReportSnapshots.mjs, not the review stage itself — reviewDispatch.mjs's
 // dispatchShardedReview is called exclusively from reviewStage.mjs's runReview
 // and shares no caller or purpose with this one. (Slice 3 said "the
 // knowledge-save stage"; wrong when written — runKnowledgeSave never called it.)
