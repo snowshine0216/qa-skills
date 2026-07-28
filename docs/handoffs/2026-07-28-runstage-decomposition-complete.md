@@ -82,18 +82,32 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
 
 ## Remaining (ordered)
 
-- [ ] **The rest of the `relocated` batch — now 12 paths, down from 13.** These are violations a
-      structural move carried forward rather than introduced or absolved. With `runExecution` gone,
-      the two largest functions in the skill are now:
-      - `unit-commit/atomicUnitCommit.mjs :: commitUnitLocked` — **274** lines (now the largest)
-      - `object-provisioning/objectCreationStage.mjs :: runObjectCreation` — **268**
+- [x] **`commitUnitLocked` decomposed** (#444). **274 → 33** AST lines; `atomicUnitCommit.mjs`
+      **481 → 122**. Eight collaborators: `commitResultValidation`, `commitCanonicalResult`,
+      `commitResultProjection`, `commitObjectManifestSync`, `findingsRecords`,
+      `commitFindingsPhase`, `commitUnitEvents`, `unitMetaBuilder`, plus an additive
+      `unitRelativePaths` on `unitContainer.mjs`. Both baseline entries pruned (9 pure deletions)
+      and the orphaned `assignments.json` entry hand-deleted. **56 new tests**, all proven to bite
+      by mutate-observe-revert.
 
-      Then `pipeline/stageDispatch.mjs :: main` (195), `unit-commit/reconciler.mjs ::
-      reconcileFromDisk` (195), `review/reviewStage.mjs :: runReview` (176), `pipeline/initStage.mjs
-      :: runInit` (169). **`runExecution` (#442) is the worked example** — read that PR before
-      starting one of these; the shape (leaf modules first, thin driver last, pure seams pinned by
-      new tests) transfers directly.
-- [ ] **The other 45 oversized modules**, in the `deferred` batch (52 paths). Untouched and out of
+      **Correction to the batch labels below:** `atomicUnitCommit.mjs` was in the **`deferred`**
+      batch, not `relocated` — this bullet previously conflated "largest functions in the skill"
+      with "the relocated batch". The two are different sets. Of the large functions listed here,
+      only `runObjectCreation`, `main`, `runReview` and `runInit` are actually `relocated`;
+      `commitUnitLocked` and `reconcileFromDisk` are `deferred`.
+- [ ] **The rest of the `relocated` batch — still 12 paths.** These are violations a structural
+      move carried forward rather than introduced or absolved. The largest functions left in the
+      skill are now:
+      - `object-provisioning/objectCreationStage.mjs :: runObjectCreation` — **268** (now the
+        largest; `relocated`)
+      - `pipeline/stageDispatch.mjs :: main` (195, `relocated`), `unit-commit/reconciler.mjs ::
+        reconcileFromDisk` (195, `deferred`), `review/reviewStage.mjs :: runReview` (176,
+        `relocated`), `pipeline/initStage.mjs :: runInit` (169, `relocated`)
+
+      **`runExecution` (#442) and `commitUnitLocked` (#444) are the worked examples** — read one
+      before starting another; the shape (call-graph recon first, leaf modules first, thin driver
+      last, pure seams pinned by new tests) transfers directly.
+- [ ] **The other oversized modules** in the `deferred` batch (now 51 paths). Untouched and out of
       this project's scope — frozen so they cannot grow. Largest: `progressApprovalStage.mjs` 730,
       `progressStore.mjs` 629, `dispatchBatch.mjs` 603, `scenarioRunner.mjs` 592,
       `testPlanBuilder.mjs` 546.

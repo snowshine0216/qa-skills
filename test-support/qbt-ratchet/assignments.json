@@ -71,7 +71,6 @@
     "skills/qa-browser-test/scripts/lib/test-plan/subObjectV1.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/test-plan/testPlanBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/test-plan/testPlanStage.mjs": "relocated",
-    "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs": "deferred",

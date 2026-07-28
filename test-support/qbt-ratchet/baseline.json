@@ -177,10 +177,6 @@
       "lines": 546
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
-      "lines": 481
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
       "lines": 406
     },
@@ -413,11 +409,6 @@
       "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanStage.mjs",
       "name": "runTestPlan",
       "lines": 119
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
-      "name": "commitUnitLocked",
-      "lines": 274
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",

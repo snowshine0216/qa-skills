@@ -5,8 +5,38 @@ import {
   unitResultPath, unitMetaPath, unitUsagePath, unitScreenshotsDir,
   assertSafeUnitName,
   attemptDir, attemptResultPath, attemptScreenshotsDir, attemptScratchDir, assertGeneration,
-  selectPromotableAttempt,
+  selectPromotableAttempt, unitRelativePaths,
 } from '../../lib/unit-commit/unitContainer.mjs'
+
+// The RUN-relative artifact locations recorded inside meta.json and on an objects-manifest
+// entry. atomicUnitCommit.mjs spelled these strings out by hand at three call sites before
+// they had one derivation; the point of the helper is that meta.result_path and the manifest
+// entry's result_path cannot drift apart.
+describe('unitRelativePaths', () => {
+  it('builds objects/<id>/ paths for an object', () => {
+    expect(unitRelativePaths('object', 'QA-Report')).toEqual({
+      resultPath: 'objects/QA-Report/result.json',
+      usagePath: 'objects/QA-Report/usage.json',
+    })
+  })
+
+  it('builds scenarios/<id>/ paths for a scenario', () => {
+    expect(unitRelativePaths('scenario', 'scenario-01')).toEqual({
+      resultPath: 'scenarios/scenario-01/result.json',
+      usagePath: 'scenarios/scenario-01/usage.json',
+    })
+  })
+
+  it('treats any non-object kind as a scenario, matching the commit boundary', () => {
+    expect(unitRelativePaths(undefined, 'x').resultPath).toBe('scenarios/x/result.json')
+  })
+
+  it('emits forward slashes — these are JSON document values, not host paths', () => {
+    const { resultPath, usagePath } = unitRelativePaths('object', '1.2')
+    expect(resultPath).toBe('objects/1.2/result.json')
+    expect(usagePath).toBe('objects/1.2/usage.json')
+  })
+})
 
 describe('attempts/<gen>/ helpers', () => {
   it('builds the scenario attempt staging dir', () => {

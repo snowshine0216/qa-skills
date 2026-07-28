@@ -20,7 +20,7 @@
 //
 // Task 8b adds `updateObjectsManifestLocked` — the SAME detect+branch body,
 // factored out so a caller that already holds withCommitLock (e.g.
-// atomicUnitCommit.mjs's commitUnitLocked) can mutate the objects artifact
+// commitObjectManifestSync.mjs, inside commitUnitLocked) can mutate the artifact
 // without re-acquiring the (non-reentrant) lock. `updateObjectsManifest`
 // itself is now a thin `withCommitLock` wrapper around it.
 
