@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeScenarioMeta, verifyScenarioMeta } from '../lib/pipeline/runStage.mjs'
+import { writeScenarioMeta, verifyScenarioMeta } from '../lib/unit-commit/legacyMeta.mjs'
 
 // ---------------------------------------------------------------------------
 // writeScenarioMeta

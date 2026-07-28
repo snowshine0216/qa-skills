@@ -2057,3 +2057,385 @@ established, out of scope for a structural-movement slice:
   no `export` changes needed on either side of that split, since
   `isUnitEligibleInRun` and `applyV2SchedulerSideEffects` were already
   exported and the v3 trio's exports were untouched.
+
+## Slice 8 (Task 13) — the entrypoint itself
+
+The final slice. Empties `runStage.mjs` down to its header comment, its
+imports, and the main guard — the file's whole remaining identity — by
+moving out the last ten symbols: the CLI-argument parser, the
+resume/retry-skipped policy pair, the `profile_collection` stage driver,
+the `user_plan_approval` stage driver, the stage-handler table, `main`
+itself, and the three deprecated legacy metadata helpers.
+
+### The moves
+
+| span (old lines) | symbol | → module |
+| --- | --- | --- |
+| 53-129 | `parseArgs` | `pipeline/cliArgs.mjs` *(new)* |
+| 134-136 | `shouldRetrySkipped` | `pipeline/resumePolicy.mjs` *(new)* |
+| 141-151 | `liftSkippedToPending` | `pipeline/resumePolicy.mjs` *(new)* |
+| 155-226 | `runProfileCollection` | `environment/profileCollectionStage.mjs` *(new)* |
+| 256-264 | `runUserPlanApprovalStage` | `pipeline/userPlanApprovalStage.mjs` *(new)* |
+| 268-282 | `STAGE_HANDLERS` | `pipeline/stageDispatch.mjs` *(new)* |
+| 284-478 | `main` | `pipeline/stageDispatch.mjs` *(new)* |
+| 538-553 | `writeScenarioMeta` | `unit-commit/legacyMeta.mjs` *(new)* |
+| 560-574 | `writeObjectMeta` | `unit-commit/legacyMeta.mjs` *(new)* |
+| 588-603 | `verifyScenarioMeta` | `unit-commit/legacyMeta.mjs` *(new)* |
+
+`main` moved **wholesale**, not split. The plan's original Task 13 proposed
+extracting the verb-dispatch chain out of `main`'s body and leaving a thin
+`main` behind; the dispatch that actually governed this slice overrode
+that explicitly — splitting a function body is a refactor, not
+byte-identical movement, and this project held that line for seven prior
+slices. `main` and `STAGE_HANDLERS` moved together into one new module,
+`pipeline/stageDispatch.mjs`, adjacent in their original relative order
+with the same single blank line between them.
+
+`runUserPlanApprovalStage`, `main`, `parseArgs`, `shouldRetrySkipped`, and
+`liftSkippedToPending` were not previously `export`ed (they were private
+to `runStage.mjs`); each gained the sanctioned `export` keyword at its new
+home because something outside its own file now calls it. `STAGE_HANDLERS`
+needed no `export` — its only consumer, `main`, now lives in the same
+module. The three legacy-meta functions were already exported and needed
+no change.
+
+### The project's contiguous-comment rule, applied to a file with no room left to leave anything behind
+
+Every prior slice's leading-comment moves followed the rule Slice 7b
+stated explicitly: a comment travels with its function only if no blank
+line separates them; otherwise it stays exactly where it was. Six
+comments in this slice's spans were contiguous and moved: `// Parse CLI
+args` (→ `cliArgs.mjs`), the two comments above `shouldRetrySkipped` and
+`liftSkippedToPending` (→ `resumePolicy.mjs`), and the three JSDoc blocks
+above `writeScenarioMeta`/`writeObjectMeta`/`verifyScenarioMeta` (→
+`legacyMeta.mjs`, moved as a contiguous trio in their original order).
+
+Five more were **not** contiguous with any of the ten movers — separated
+by a blank line on at least one side, the same shape Slice 7b found for
+the two comment blocks it left behind. Every prior slice could leave a
+non-contiguous loser exactly where it was, because `runStage.mjs` still
+had a body for it to sit in. This slice cannot: the mandated end state is
+header + imports + guard, nothing else, so a comment with nothing left to
+attach to in this file has no "stay" option. All five were deleted rather
+than relocated, applying the existing rule literally instead of carving
+out an exception on the project's last slice. Recorded as **D8** in
+`discovered-defects.md`, since one of the five (the `user_plan_approval`
+design-rationale comment, describing why `runUserPlanApprovalStage`
+delegates instead of reimplementing) was still fully accurate and its
+loss is real, not merely cosmetic. The other four were bare section
+banners or, in one case, already-stale text D4 had previously flagged as
+orphaned.
+
+### One dead declaration removed
+
+`MODULE_DIR` (old line 50, `const MODULE_DIR =
+dirname(fileURLToPath(import.meta.url))`) had zero references anywhere in
+the file — its only remaining occurrence was its own declaration,
+confirmed by grep before removal. It went dead when an earlier slice
+relocated its last consumer. Removed outright, the same class of edit as
+the dead-import pruning every prior slice performed; `dirname` and
+`fileURLToPath` (node:path / node:url) consequently became dead too and
+were dropped from the import block along with it.
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 603 |
+| after | **71** |
+
+71 is under the 200-line absolute limit this project's success criterion
+names. `runStage.mjs` now contains exactly three things: the header
+comment (lines 1-11), the import block (13-29, ending with
+`export { runReview }`), and the main guard including its late
+`import { realpathSync } from 'node:fs'` (31-71) — nothing else.
+
+### New modules
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `pipeline/cliArgs.mjs` | 83 | `parseArgs=77` (relocation-born; assigned batch `relocated`) |
+| `pipeline/resumePolicy.mjs` | 27 | none |
+| `environment/profileCollectionStage.mjs` | 87 | `runProfileCollection=72` (relocation-born; assigned batch `relocated`) |
+| `pipeline/userPlanApprovalStage.mjs` | 20 | none |
+| `pipeline/stageDispatch.mjs` | 239 | `main=195` (relocation-born; assigned batch `relocated`) |
+| `unit-commit/legacyMeta.mjs` | 88 | none |
+
+`stageDispatch.mjs` is both a module-level violation (239 > 200) and a
+function-level one (`main` at 195 > 50) — the sanctioned, anticipated
+outcome of moving a 195-AST-line function wholesale into a fresh file that
+also needs 19 import lines and a header. `resumePolicy.mjs`,
+`userPlanApprovalStage.mjs`, and `legacyMeta.mjs` are all comfortably
+compliant and carry no baseline entry or assignment, per
+`validateAssignments`'s own rule that an assigned-but-not-a-violation path
+must not appear in `assignments.json`.
+
+### Baseline and assignments changes
+
+`baseline.json`:
+
+- Renamed the three `oversizedFunctions` entries `runStage.mjs`'s
+  `main`/`parseArgs`/`runProfileCollection` used to occupy, `lines`
+  preserved exactly (195/77/72), to their new paths:
+  `pipeline/stageDispatch.mjs::main`,
+  `pipeline/cliArgs.mjs::parseArgs`,
+  `environment/profileCollectionStage.mjs::runProfileCollection`.
+- Added one new `oversizedModules` entry:
+  `pipeline/stageDispatch.mjs` at 239 lines (relocation-born).
+- Left the stale `oversizedModules` entry for `pipeline/runStage.mjs`
+  (603 lines) untouched at first — it was genuinely resolved (the file is
+  71 lines now) but pruning stale entries is `--update`'s job, not a hand
+  edit — then ran `npm run ratchet:qbt -- --update`, which pruned exactly
+  that one entry (`Pruned 1 stale baseline entry.`) and nothing else.
+
+`assignments.json`:
+
+- Removed `pipeline/runStage.mjs: "slice-8"` — a path that is no longer a
+  violation must not be assigned, per the plan's own
+  `assignedButNotAViolation` rule.
+- Assigned all three new violation paths to `relocated` (alphabetical
+  insertion): `pipeline/cliArgs.mjs`, `environment/profileCollectionStage.mjs`,
+  `pipeline/stageDispatch.mjs`.
+
+`skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs` now appears
+**nowhere** in either file — not in `oversizedModules`, not in
+`oversizedFunctions`, not in `assignments.json`. That is this project's
+actual, machine-checkable success condition (see "The terminal gate"
+below for why `--close-batch slice-8` alone cannot prove it).
+
+### Repointed importers
+
+Two test files imported symbols directly off `runStage.mjs` by name
+(found via `grep -rn "from '.*runStage\.mjs'"` across `skills/`, `lib/`,
+and `test-support/` — the same audit standard every prior slice used):
+
+- `skills/qa-browser-test/scripts/test/runStageProfiles.test.mjs:6` —
+  `import { runProfileCollection } from '../lib/pipeline/runStage.mjs'`
+  repointed to `'../lib/environment/profileCollectionStage.mjs'`.
+- `skills/qa-browser-test/scripts/test/runStageScenarioMeta.test.mjs:18` —
+  `import { writeScenarioMeta, verifyScenarioMeta } from
+  '../lib/pipeline/runStage.mjs'` repointed to
+  `'../lib/unit-commit/legacyMeta.mjs'`.
+
+Both files' `spawnSync(...)`-driven subprocess paths that reference
+`.../lib/pipeline/runStage.mjs` literally (as a path string, to launch the
+real CLI) were left untouched — `runStage.mjs` itself never moves, so
+those are still correct. `runStageScenarioMeta.test.mjs:2`'s docblock
+("Unit tests for writeScenarioMeta and verifyScenarioMeta helpers in
+`runStage.mjs`") is now stale, the same D3-class issue as
+`reviewExhaustionCleanup.test.mjs` — not fixed, for the same reason: a
+comment-only correction in a test file is outside this slice's one
+permitted edit class. Not added as a new discovered-defects entry because
+it is the exact same shape D3 already names, not a new instance of
+anything.
+
+No other importer exists anywhere in the repo for any of the ten moved
+symbols — confirmed by grepping every `.mjs` file under `skills/`, `lib/`,
+and `test-support/` for `from '.*runStage\.mjs'` and `import(.*runStage\.mjs`
+(the dynamic-import form), which also turned up the two subprocess-path
+citations above and the two `reviewExhaustionCleanup.test.mjs` dynamic
+imports of `runReview` that the file's own top-of-file comment already
+documents and this slice does not touch.
+
+### The import audit — both directions, both statements
+
+`runStage.mjs` carried exactly **45** bound import names at this slice's
+start, across its two import statements (the top block, lines 13-42, and
+the late `import { realpathSync } from 'node:fs'` at old line 480, sitting
+below every function body — the same statement Slice 7b's audit flagged
+as easy to miss). Every name was checked against the guard block (the
+only code remaining once the ten movers leave) for a surviving non-import
+reference:
+
+- **8 names are the pre-existing dead carve-outs** named in this task's
+  dispatch — `basename`, `beginStage`, `defaultRun`, `defaultTask`,
+  `finishStage`, `isDebugMode`, `objectContainerDir`,
+  `updateStageStatus` — left exactly as instructed, still dead, still
+  present.
+- **3 names were already live in the guard and needed no change** —
+  `loadState` (calls `loadState(runDir, ...)` in the `run-stage
+  profile_collection` subprocess branch), `runReview` (kept solely for
+  `export { runReview }`, itself a non-import reference satisfying the
+  audit), and `realpathSync` (builds `_realArgv1`).
+- **The remaining 34 names had real-code use only inside one of the ten
+  moved spans, or inside the now-removed `MODULE_DIR` declaration** —
+  `join`, `dirname`, `homedir`, `fileURLToPath`, `saveState`,
+  `isRunCompleted`, `beginStageWithEvent`, `finishStageWithEvent`,
+  `runProgressApprovalStage`, `readJson`, `writeJson`, `fileExists`,
+  `nowIso`, `debugAppend`, `formatDebugEntry`, `loadRegistry`,
+  `deleteProfile`, `saveRegistry`, `buildProfilesManifest`,
+  `appendSpawnEvent`, `assertSafeUnitName`, `readObjectsManifest`,
+  `spawnSignal`, `runInit`, `runDependencyClassification`,
+  `runObjectCreation`, `runTestPlan`, `runExecution`, `runKnowledgeSave`,
+  `runFinalReport`, `runReproReport`, `runSuggestionGeneration`,
+  `runGithubIssues`, `assertV3RolloutMode` — none needed by the guard, so
+  all 34 left `runStage.mjs`'s import block entirely. Two of the 34 —
+  `dirname` and `fileURLToPath` — had no real-code use anywhere in the
+  file *except* `MODULE_DIR`; with that declaration gone, both are simply
+  gone from the codebase, not relocated. The other 32 each reappear in at
+  least one of the six new modules' own import blocks (several —
+  `nowIso`, `join`, `saveState`, `loadRegistry` — appear in more than
+  one, since more than one moved function needed them): every real
+  dependency travelled with the code that uses it.
+
+8 (carve-outs) + 3 (still live) + 34 (left entirely, 2 of which are gone
+outright and 32 of which relocated) = 45, matching the starting count
+exactly.
+
+Separately, and not part of the 45 above, the final file's import
+statements gain **2 genuinely new entries** that were never imports
+before this slice — `runProfileCollection` and `main` were local
+declarations in the original file, not imported names. The guard calls
+both, so both are now imported back from their new homes
+(`../environment/profileCollectionStage.mjs` and `./stageDispatch.mjs`
+respectively) — the two symbols the dispatch flagged as needing to be
+"imported back."
+
+The final `runStage.mjs` carries exactly **13** bound names across its two
+import statements: the 8 carve-outs, the 3 already-live names
+(`loadState`, `runReview`, `realpathSync`), and the 2 newly-added ones
+(`runProfileCollection`, `main`) — confirmed by direct inspection of the
+finished file: no ninth non-carve-out dead name exists, matching the
+standing practice every slice since Slice 5 has maintained.
+
+### The terminal gate — read honestly
+
+`npm run ratchet:qbt -- --update` was run after the baseline rename edits
+above and pruned exactly one stale entry (`pipeline/runStage.mjs`'s
+603-line `oversizedModules` record) — nothing else, confirming the file
+is genuinely, not just nominally, compliant. `runStage.mjs` is now absent
+from `baseline.json` in every section and absent from `assignments.json`
+entirely. That is the project's real, machine-checkable success
+condition.
+
+`npm run ratchet:qbt:close slice-8` was then run anyway, as the plan's own
+terminal-gate instruction requires, and reports:
+
+```
+OK — batch slice-8 is fully compliant (absolute limits) and no ratchet regressions elsewhere.
+```
+
+Exit 0. But this is the outcome the dispatch predicted would happen
+**because** the slice succeeded, and warned against reporting as proof:
+`--close-batch` enforces the absolute limits over every path currently
+assigned to the named batch, `slice-8`'s only ever member was
+`runStage.mjs`, and this slice's own baseline/assignments edits removed
+that assignment in the same breath that made it stop being a violation.
+`assignments.json` now has **zero** paths assigned to `slice-8` — checked
+directly (`[k for k,v in assignments.items() if v=='slice-8']` → `[]`) —
+so `checkBatchClosure` iterated an empty set and trivially reported
+success having measured nothing. The exit-0 above is real and expected,
+but it is not evidence of anything; the plain `npm run ratchet:qbt`
+result and the direct baseline/assignments absence checks in the section
+above are what actually prove the file is compliant.
+
+### Verification
+
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  **2 failed | 6185 passed | 4 skipped** — exact match to the known-good
+  tally, both failures in `lib/tests/qaSkillDocumentationDiagrams.test.mjs`
+  (pre-existing, unrelated to this slice).
+- `npm run ratchet:qbt` (before the baseline/assignments edits): failed
+  with exactly the anticipated regressions — a new oversized module
+  (`stageDispatch.mjs`, 239 lines) and two new oversized functions
+  (`cliArgs.mjs::parseArgs`, `profileCollectionStage.mjs::runProfileCollection`)
+  plus three unassigned-violation errors — and nothing else. After the
+  edits: `OK — no ratchet regressions, all violations assigned.` (exit 0).
+- `npm run ratchet:qbt -- --update`: `Pruned 1 stale baseline entry.`
+  (exit 0) — the resolved `runStage.mjs` module entry, and only that one.
+- `npm run ratchet:qbt:close slice-8`: exit 0, vacuous batch (see above).
+- Subprocess proof: `node
+  skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs` with no
+  arguments prints `Usage: runStage.mjs <stage|write-meta|write-object-meta|update-meta>
+  <runDir> [options]` to stderr and exits 1 — the entrypoint still works
+  as a subprocess, which is what all 8 `run.sh` call sites and every
+  subprocess test in the skill depend on.
+- `node --input-type=module` dynamic `import()` against all seven touched
+  modules resolves with no errors and exactly the expected export sets:
+  `runStage.mjs` → `runReview`; `cliArgs.mjs` → `parseArgs`;
+  `resumePolicy.mjs` → `shouldRetrySkipped`, `liftSkippedToPending`;
+  `profileCollectionStage.mjs` → `runProfileCollection`;
+  `userPlanApprovalStage.mjs` → `runUserPlanApprovalStage`;
+  `stageDispatch.mjs` → `main`; `legacyMeta.mjs` → `writeScenarioMeta`,
+  `writeObjectMeta`, `verifyScenarioMeta`.
+- Byte-identity by reconstruction: deleting the ten mover spans from the
+  base file and diffing the remainder against the final file shows import
+  lines plus five now-orphaned comment blocks and the removed `MODULE_DIR`
+  line as the only residual — extending the deleted span to also cover
+  `MODULE_DIR` and those five comment blocks (all of them either already
+  known-stale or organizational banners with nothing left to introduce;
+  see D8) reduces the diff to **exactly** import-line changes and
+  blank-line-separator collapse, the same shape every prior slice's
+  reconstruction check found. Each of the ten moved spans was additionally
+  diffed individually against its new home and matches byte-for-byte
+  apart from the sanctioned `export` additions (5 of the 10 symbols
+  needed one; the other 5 — `runProfileCollection` and the three legacy
+  meta functions were already exported, `STAGE_HANDLERS` needs none). A
+  scan of all seven touched files for two-or-more consecutive blank lines
+  returns zero matches.
+
+### Defects discovered, not fixed
+
+Two new entries in `discovered-defects.md`:
+
+- **D8** — five comment blocks this slice deletes outright rather than
+  leaving stranded, because `runStage.mjs`'s terminal state has no "stay
+  in place" option left for a non-contiguous comment. Four are
+  organizational banners or already-stale text; one (the
+  `user_plan_approval` design-rationale comment) was still accurate and
+  its content is not preserved anywhere in the new
+  `userPlanApprovalStage.mjs`. See D8's full text for the rationale on
+  why it was not rescued as a special case.
+- **D9** — the same D4/D5/D6/D7-class staleness, four more sites: two
+  production comments (`pipeline/executionStage.mjs:7`'s "`runStage.mjs`'s
+  `STAGE_HANDLERS`", `batch/prepBatch.mjs:16`'s "`runStage.mjs`'s
+  `main()`") and two test-file citations
+  (`runStageInitStrategyTest.test.mjs:79`, `runStageUserPlanApproval.test.mjs:2`)
+  all naming `runStage.mjs` for symbols that just left it. Found via the
+  same grep audit method D4-D7 established, widened to the symbol names
+  this slice moved.
+
+### Project-completion summary
+
+`runStage.mjs`'s line count across all nine tasks (Slice 0 was
+infrastructure — the ratchet itself — and did not touch the file):
+
+| slice | before → after |
+| --- | ---: |
+| 1 | 3744 → 3325 |
+| 2 | 3325 → 2900 |
+| 3 | 2900 → 2339 |
+| 4 | 2339 → 1969 |
+| 5 | 1969 → 1638 |
+| 6 | 1638 → 1362 |
+| 7a | 1362 → 1188 |
+| 7b | 1188 → 603 |
+| 8 | 603 → **71** |
+
+3,744 → 71 lines, a 98.1% reduction, landing comfortably under the
+200-line absolute limit this project's success criterion names.
+
+**Modules created:** 28 new modules across Slices 1-7b (counted via `git
+diff --diff-filter=A` between the pre-project base commit and Slice 7b's
+end state, over `skills/qa-browser-test/scripts/lib/**/*.mjs`), plus 6 new
+in this slice (`pipeline/cliArgs.mjs`, `pipeline/resumePolicy.mjs`,
+`environment/profileCollectionStage.mjs`,
+`pipeline/userPlanApprovalStage.mjs`, `pipeline/stageDispatch.mjs`,
+`unit-commit/legacyMeta.mjs`) — **34 new modules total** extracted from
+one 3,744-line file over the whole project.
+
+**Terminal gate, stated honestly:** the plan's designated terminal proof,
+`npm run ratchet:qbt:close slice-8`, exits 0 but is vacuous — it measures
+a batch with zero assigned paths, because succeeding at this slice is
+exactly what empties that batch. The actual, machine-checkable success
+condition — `runStage.mjs` absent from `baseline.json` in both
+`oversizedModules` and `oversizedFunctions`, absent from
+`assignments.json`, and the plain `npm run ratchet:qbt` (no flags)
+reporting `OK — no ratchet regressions, all violations assigned.` — is
+met. `runStage.mjs` measures 71 lines, under the 200-line absolute limit,
+with its only remaining function (the main guard's IIFE) far under the
+50-line function limit. Nine tasks, eight slices, thirty-four new
+modules, and one file that went from the largest production module in
+this skill (3,744 lines) to a small, ordinary one — not the smallest in
+the skill (`pipeline/stageLimits.mjs` is 8 lines), but no longer
+distinguished from any other compliant module by size at all.
