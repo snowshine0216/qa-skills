@@ -16,40 +16,14 @@ CODE_ROOT="$(cd "${SKILL_ROOT}/../.." && pwd)"
 #
 # Deriving REPO_ROOT from module location (the previous `cd "${SKILL_ROOT}/../.."`)
 # meant every linked worktree wrote its own output/ tree, and deleting the
-# worktree destroyed those runs with no trace anywhere. Three worktrees hold
-# stranded runs right now.
+# worktree destroyed those runs with no trace anywhere.
 #
-# `--path-format=absolute` is REQUIRED: plain `--git-common-dir` answers the
-# relative string '.git' from the main checkout, whose dirname is '.', which
-# resolves against cwd — right by accident in the main checkout and wrong
-# everywhere else. Mirrors lib/run-trace/paths.mjs; `pwd -P` matches its
-# realpath canonicalization so bash and node never disagree on the root.
-main_repo_root() {
-  local common_dir dir gitdir
-  common_dir="$(git -C "${COMMON_DIR}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  if [[ -n "${common_dir}" && "${common_dir}" == /* ]]; then
-    (cd "$(dirname "${common_dir}")" && pwd -P)
-    return 0
-  fi
-
-  # Filesystem fallback: walk up to the nearest .git — a DIRECTORY in the main
-  # worktree, a FILE (containing `gitdir: <main>/.git/worktrees/<name>`) in a
-  # linked one.
-  dir="${COMMON_DIR}"
-  while [[ "${dir}" != "/" ]]; do
-    if [[ -d "${dir}/.git" ]]; then (cd "${dir}" && pwd -P); return 0; fi
-    if [[ -f "${dir}/.git" ]]; then
-      gitdir="$(sed -n 's/^gitdir: *//p' "${dir}/.git")"
-      [[ "${gitdir}" == /* ]] || gitdir="${dir}/${gitdir}"
-      if [[ -d "${gitdir}" ]]; then (cd "${gitdir}/../../.." && pwd -P); return 0; fi
-    fi
-    dir="$(dirname "${dir}")"
-  done
-
-  (cd "${SKILL_ROOT}/../.." && pwd -P)
-}
-
-REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(main_repo_root)}"
+# The resolver itself now lives in lib/run-trace/mainRoot.sh, shared with
+# qa-browser-test, which had the identical bug. One rule, one bash
+# implementation, matching lib/run-trace/paths.mjs on the node side.
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${COMMON_DIR}" "${SKILL_ROOT}/../..")}"
 
 # Feature root: all runs of one feature under output/qa-plan-orchestrator/<issue-key>/runs/
 RUNS_ROOT="${REPO_ROOT}/output/qa-plan-orchestrator"

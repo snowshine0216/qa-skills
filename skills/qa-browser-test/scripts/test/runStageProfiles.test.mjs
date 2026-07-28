@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { runProfileCollection } from '../lib/environment/profileCollectionStage.mjs'
-import { defaultTask, defaultRun, saveState } from '../lib/run-context/workflowState.mjs'
+import { defaultTask, saveState } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
 let tmpDir
 beforeEach(() => {

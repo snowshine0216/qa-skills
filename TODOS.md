@@ -1,5 +1,25 @@
 # TODOS
 
+## run-trace B0 for qa-browser-test — deferred residuals (v0.15.54.0)
+
+Full sequencing lives in `plans/2026-07-28-run-trace-qa-browser-test.md`; the next session's
+starting point is `docs/handoffs/2026-07-28-run-trace-qa-browser-test-b0.md`. These two are
+*shipping known-open*, not merely unstarted:
+
+- [ ] **strategy-test is still worktree-stranded on the node side.** `common.sh` now resolves the
+      MAIN worktree root, but `skills/qa-browser-test/scripts/lib/run-context/repoRoot.mjs:9` is a
+      **third** module-location resolver (`resolve(MODULE_DIR, '../../../../..')`) and
+      `initStage.mjs:152` feeds its result to both `join(repoRoot, 'bin', 'strategy-test-run')` —
+      which must stay worktree-local, or a worktree runs the main checkout's older CLI — and
+      `--repo-root` for data. Split CODE from DATA root there *before* repointing the resolver, or
+      fixing the resolver silently repoints the CLI path. Plan decision 5.
+- [ ] **The 20 existing qa-browser-test output directories are not migrated.** New runs land in
+      `<feature>/runs/<run-id>/`; the existing flat directories are still flat and are reached
+      through `resolveLatestRunDirIn`'s pre-migration fallback. `migrateRuns.mjs --skill
+      qa-browser-test --apply` moves real operator data, so it needs an explicit go-ahead — the dry
+      run is safe and already produces the correct mapping with all six variants grouped under
+      their base feature.
+
 ## qa-plan-orchestrator defect-recall program — approval-gated follow-ups (v0.15.48.0)
 
 The canonical register is `skills/qa-plan-orchestrator/benchmarks/defect-recall/MILESTONES.md`

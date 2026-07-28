@@ -42,6 +42,8 @@ Optional:
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
   --batch-size <n>                 Scenarios per execution batch (default: 8)
   --resume <ISSUE_KEY>             Resume an interrupted run
+  --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
+                                   (--run-id above names the FEATURE, not the run)
   --scenario <ids>                 Run only specified scenario IDs (comma-separated)
   --status <RUN_ID>                Print run status and exit
   --repro-report <ISSUE_KEY>       Rebuild reverification_report.md for a completed run (backfill, no tests re-run)
@@ -130,7 +132,11 @@ if [[ "${1:-}" == "--status" ]]; then
     usage >&2
     exit 1
   fi
-  STATUS_DIR="$(run_dir "${STATUS_RUN_ID}")"
+  # READ path: never mints. Resolves the feature's latest run.
+  STATUS_DIR="$(latest_run_dir "${STATUS_RUN_ID}")" || {
+    log_error "No run found for ${STATUS_RUN_ID}"
+    exit 1
+  }
   if [[ ! -d "${STATUS_DIR}" ]]; then
     log_error "No run found at ${STATUS_DIR}"
     exit 1
@@ -149,7 +155,11 @@ if [[ "${1:-}" == "--repro-report" ]]; then
     usage >&2
     exit 1
   fi
-  REPRO_DIR="$(run_dir "${REPRO_RUN_ID}")"
+  # READ path: backfills a report for an existing run, never starts one.
+  REPRO_DIR="$(latest_run_dir "${REPRO_RUN_ID}")" || {
+    log_error "No run found for ${REPRO_RUN_ID}"
+    exit 1
+  }
   if [[ ! -d "${REPRO_DIR}" ]]; then
     log_error "No run found at ${REPRO_DIR}"
     exit 1
@@ -304,6 +314,9 @@ NO_HEADLESS=""
 SCENARIO_TIMEOUT="10"
 BATCH_SIZE="8"
 RESUME_KEY=""
+# Names one specific run directory. Only needed when a feature has TWO
+# unfinalized runs, where --resume alone cannot say which and refuses.
+RUN_ID_OVERRIDE=""
 DEBUG_FLAG=""
 DRY_RUN=""
 SKIP_CONFIRM=""
@@ -387,6 +400,15 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    --resume-run-id)
+      shift
+      RUN_ID_OVERRIDE="${1:-}"
+      if [[ -z "${RUN_ID_OVERRIDE}" ]]; then
+        printf 'Error: --resume-run-id requires a run directory name\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --debug) DEBUG_FLAG="true" ;;
     --dry-run) DRY_RUN="true" ;;
     --skip-confirm) SKIP_CONFIRM="true" ;;
@@ -439,12 +461,11 @@ done
 # Handle resume mode — env args are still required so we can re-export passwords for subagents.
 if [[ -n "${RESUME_KEY}" ]]; then
   RUN_ID="${RESUME_KEY}"
-  RUN_DIR="$(run_dir "${RUN_ID}")"
-  if [[ ! -d "${RUN_DIR}" ]]; then
-    log_error "No existing run found at ${RUN_DIR}"
-    exit 1
-  fi
-  log_info "=== Resuming qa-browser-test: ${RUN_ID} ==="
+  # Resolves the unique UNFINALIZED run by state, not by directory name. Refuses
+  # (exit 3) when there is none, or when two are open and only --resume-run-id
+  # can say which — its stderr carries the exact command.
+  RUN_DIR="$(resolve_run_dir "${RUN_ID}" --resume ${RUN_ID_OVERRIDE:+--run-id "${RUN_ID_OVERRIDE}"})" || exit $?
+  log_info "=== Resuming qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
 else
   # Validate required args
   if [[ -z "${QA_PLAN}" ]]; then
@@ -462,9 +483,11 @@ else
     _filename_key="$(basename "${QA_PLAN}" | grep -oE '[A-Z]+-[0-9]+' | head -1)" || _filename_key=""
     RUN_ID="${_filename_key:-$(basename "$(dirname "${QA_PLAN}")")}"
   fi
-  RUN_DIR="$(run_dir "${RUN_ID}")"
-  mkdir -p "${RUN_DIR}"
-  log_info "=== qa-browser-test: ${RUN_ID} ==="
+  # WRITE path: mints a NEW run directory. Refuses (exit 3) rather than starting
+  # a second run on top of a half-finished one — that silent overwrite is what
+  # left six hand-made backup directories on disk.
+  RUN_DIR="$(resolve_run_dir "${RUN_ID}")" || exit $?
+  log_info "=== qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
 fi
 
 # Reconcile progress: replay step-tick + status-summary writes against existing

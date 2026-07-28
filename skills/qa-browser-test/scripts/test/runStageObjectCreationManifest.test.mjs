@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runObjectCreation } from '../lib/object-provisioning/objectCreationStage.mjs'
-import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { defaultTask } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 

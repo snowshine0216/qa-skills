@@ -24,6 +24,7 @@
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { defaultRun, stampFinalization } from './runIdentity.mjs'
 import { appendStartEvent, appendEndEvent } from '../unit-commit/eventsLogger.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { assertUnitInManifest } from '../coverage-contract/manifestReconcile.mjs'
@@ -118,15 +119,6 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
   }
 }
 
-// Pure: create a default run
-export function defaultRun(runId) {
-  return {
-    run_id: runId,
-    strategy_test_run_dir: null,
-    started_at: nowIso(),
-  }
-}
-
 // Pure: return new task with stage status updated (immutable)
 export function updateStageStatus(task, stage, status) {
   const timestamp = nowIso()
@@ -216,7 +208,7 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     stages: { ...task.stages, [stageKey]: updatedStage },
     updated_at: timestamp,
   }
-  return { task: updatedTask, run }
+  return { task: updatedTask, run: stampFinalization(run, taskStatus, timestamp) }
 }
 
 // Pure: reset a stage to fresh pending state, clearing any stale timestamps.

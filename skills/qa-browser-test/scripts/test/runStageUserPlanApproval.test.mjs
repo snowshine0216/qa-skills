@@ -25,7 +25,8 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { defaultTask } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
