@@ -22,48 +22,31 @@ import {
 import { parseTestProgress, reconcileScenariosWithTask } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { runProgressApprovalStage } from './progressApprovalStage.mjs'
-import { buildExecutionPlan, buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest, filterByIds, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
+import { buildExecutionPlan, buildScenarioManifest, buildScenarioBatchManifest, filterByIds, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
 import { readProgressTextOrNull, resolveProgressPath } from '../progress-tracking/progressRead.mjs'
-import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
+import { readJson, writeJson, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
 import { isDebugMode, debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
 import { loadRegistry, deleteProfile, saveRegistry } from '../environment/profileRegistry.mjs'
 import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
 // NOTE: appendScenarioStartEvent is deliberately NOT imported here (#374) — Stage 6 manifest
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
-import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath } from '../unit-commit/unitContainer.mjs'
-import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
+import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath } from '../unit-commit/unitContainer.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { readProgress, writeLegacyProgress } from '../progress-tracking/progressRepository.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
-import {
-  loadV3Runtime,
-  ingestV3Results,
-  collectV3FeedbackAttempts,
-  syncV3TaskScenarios,
-  runnableV3Scenarios,
-  stateCompatibleV3Scenarios,
-  v3Completion,
-  appliedGateWaivers,
-} from '../coverage-contract/v3ExecutionRuntime.mjs'
-import { readGateWaiver } from '../coverage-contract/gateWaiver.mjs'
-import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
-import { buildFeedbackResults, writeFeedbackResults } from '../coverage-contract/feedbackRecorder.mjs'
-import { isUnitEligible, activateAfterFailure, isCheckTerminal } from '../coverage-contract/scheduler.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
-import { computeScratchFingerprint, producedArtifact } from '../coverage-contract/scratchLifecycle.mjs'
-import { isSchedulingBlocked, isObjectEntryReady, buildDependencyView } from '../coverage-contract/unitScheduling.mjs'
+import { isSchedulingBlocked, isObjectEntryReady } from '../coverage-contract/unitScheduling.mjs'
 import { buildEligibilityInputs, hasReopenableBlockedUnit } from '../coverage-contract/eligibilityInputs.mjs'
 import { persistBlockedReasons } from '../coverage-contract/blockedReasons.mjs'
 import { buildExecutionRequests } from '../scenario-execution/executionRequests.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { materializeAndQuarantine } from '../unit-commit/quarantineStore.mjs'
-import { MAX_SPAWN_ATTEMPTS } from './stageLimits.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
 import { runInit } from './initStage.mjs'
 import { runDependencyClassification } from '../object-provisioning/dependencyClassificationStage.mjs'
@@ -75,6 +58,7 @@ import { runReproReport, runSuggestionGeneration, runGithubIssues } from '../run
 import { hasAnyScenarioResult, findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
 import { runReview } from '../review/reviewStage.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
+import { applyV2SchedulerSideEffects, runV3Execution } from '../coverage-contract/v3ExecutionDispatch.mjs'
 // Re-exported (not just imported) because runReview used to be declared directly in
 // this file with its own `export` keyword — reviewExhaustionCleanup.test.mjs and
 // review/reviewExhaustion.test.mjs both resolve it off runStage.mjs's own module
@@ -280,66 +264,6 @@ export async function runProfileCollection(state, opts) {
 // Regenerating an existing manifest revision on purpose (e.g. `--refine`-style
 // re-planning) is still a future task's explicit action, not this function's job.
 
-// I/O: typed-dependency eligibility for one unit, reading the frozen manifest + events
-// log straight off disk. This is the SAME composition runExecution's live `isUnblocked`
-// gate below uses — exposed as its own export so it is independently testable against a
-// temp run dir (see runStageArtifactReady.test.mjs) without driving the whole execution
-// stage. A missing manifest (v1 run) or a unit with no typed dependencies is always
-// eligible — isUnitEligible already returns true for an empty dependency list.
-export async function isUnitEligibleInRun(runDir, unitId, statusById) {
-  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  if (!manifest) return true
-  const events = await readEvents(runDir)
-  return isUnitEligible(buildDependencyView(manifest, unitId), statusById, events)
-}
-
-// I/O: for each of `unitId`'s manifest checks whose journal history has run out of retry
-// budget (isCheckTerminal, with the EXPLICIT MAX_SPAWN_ATTEMPTS cap — never the
-// retryClassifier default of Infinity), compute the failure-triggered activation set
-// (scheduler.activateAfterFailure) and persist it as a `checks_activated` event. Never
-// throws on a missing/empty journal — a v2 unit whose executor has not yet journaled any
-// checks simply activates nothing this pass.
-async function emitExpansionForTerminalFailures(runDir, manifest, unitId, journal) {
-  const unitChecks = (manifest.checks || []).filter((c) => c.unit_id === unitId)
-  for (const check of unitChecks) {
-    const checkEvents = journal.filter((e) => e.check_id === check.check_id)
-    if (!isCheckTerminal({ checkEvents, maxSpawnAttempts: MAX_SPAWN_ATTEMPTS })) continue
-    const latestStatus = checkEvents[checkEvents.length - 1].status
-    const activated = activateAfterFailure(manifest, { check_id: check.check_id, status: latestStatus })
-    if (activated.length === 0) continue
-    await appendChecksActivatedEvent(runDir, {
-      stage: 'execution', attempt: 1, trigger_check_id: check.check_id,
-      activated_check_ids: activated, timestamp: nowIso(),
-    })
-  }
-}
-
-// I/O: the coverage-contract v2 per-unit edge of runExecution's result-processing loop
-// (Task 7). Reads this unit's check journal (absent for a v1 unit or a v2 unit the
-// executor has not journaled into yet — both default to `[]`, a no-op pass) and:
-//   1. emits `artifact_ready` once a PRODUCER unit's save completed (scratchLifecycle.
-//      producedArtifact), even when a later value check failed (ADR 0024 decision 7);
-//   2. emits `checks_activated` for any check whose retries are exhausted (ADR decision 6).
-// Setup-blocking is a SEPARATE, broader pass (computeSetupBlockedUnits) — see there for why.
-async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, unitId, resolvedStatus }) {
-  const journal = await readJson(unitCheckJournalPath(containerDir), [])
-
-  const isProducer = (manifest.dependencies || []).some((d) => d.from === unitId)
-  if (isProducer && producedArtifact(resolvedStatus)) {
-    const fixtureName = (manifest.checks || []).find((c) => c.unit_id === unitId)?.fixture_name ?? null
-    const scratchFingerprint = computeScratchFingerprint({
-      unitId, fixtureName,
-      envBuildIdentity: manifest.env_build_identity ?? null,
-      contractVersion: manifest.coverage_contract_version ?? null,
-    })
-    await appendArtifactReadyEvent(runDir, {
-      stage: 'execution', attempt: 1, unit_id: unitId, scratch_fingerprint: scratchFingerprint, timestamp: nowIso(),
-    })
-  }
-
-  await emitExpansionForTerminalFailures(runDir, manifest, unitId, journal)
-}
-
 // user_plan_approval (Task 16, Increment 3 — "Bind whole-plan user approval to
 // an immutable snapshot"): the ENTIRE dispatch/resume/digest-binding/feedback-
 // routing state machine lives in pipeline/progressApprovalStage.mjs — a narrow
@@ -347,104 +271,6 @@ async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, uni
 // runProgressPlanningStage and runReview's delegation to
 // runShardedReviewStage). Wired directly into STAGE_HANDLERS below as
 // `user_plan_approval: runProgressApprovalStage`.
-
-function v3DispatchEntries(selected, envInfo, run, opts, events) {
-  const attemptCount = (id) => events.filter(
-    (event) => event.kind === 'scenario_start' && event.stage === 'execution' && event.scenario_id === id,
-  ).length
-  return selected.map((scenario) => {
-    const generation = attemptCount(scenario.id) + 1
-    const prompt = buildScenarioPrompt(
-      scenario,
-      envInfo,
-      '',
-      envInfo.headless,
-      opts.runDir,
-      { strategyTestRunDir: run.strategy_test_run_dir, generation },
-    )
-    return { scenario, prompt, generation }
-  })
-}
-
-async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
-  const laneCount = resolveLaneCount(process.env)
-  const entries = v3DispatchEntries(selected.slice(0, laneCount), envInfo, run, opts, events)
-  const parallel = entries.length > 1
-  const laneSessions = parallel ? laneSessionNames(opts.runDir, entries.length) : null
-  const manifest = parallel
-    ? buildScenarioBatchManifest(opts.runDir, entries.map((entry, index) => ({
-      ...entry,
-      laneSession: laneSessions[index],
-    })), { laneCount: entries.length, laneSessions })
-    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
-  const manifestPath = parallel
-    ? join(opts.runDir, 'spawn_manifest_exec_batch.json')
-    : join(opts.runDir, `spawn_manifest_exec_${entries[0].scenario.id}.json`)
-  assertRequiredEnv(manifest, process.env)
-  await writeJson(manifestPath, manifest)
-  await saveState({ ...state, task, run })
-  throw spawnSignal(manifestPath)
-}
-
-async function runV3Execution(state, opts, frozenManifest) {
-  const { run } = state
-  let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
-  runtime = await ingestV3Results(opts.runDir, runtime)
-  const scenarios = syncV3TaskScenarios(state.task.scenarios, runtime)
-  const updatedTask = { ...state.task, scenarios }
-  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
-  if (runtime.document.paused) throw new Error('coverage-contract v3 execution is paused by an auth/environment/build-health failure')
-
-  const events = await readEvents(opts.runDir)
-  const attemptCount = (id) => events.filter(
-    (event) => event.kind === 'scenario_start' && event.stage === 'execution' && event.scenario_id === id,
-  ).length
-  const filteredRunnable = runnableV3Scenarios(scenarios, runtime)
-    .filter((scenario) => !opts.scenarioFilter || opts.scenarioFilter.includes(scenario.id))
-  const exhausted = filteredRunnable.filter((scenario) => attemptCount(scenario.id) >= MAX_SPAWN_ATTEMPTS)
-  const runnable = stateCompatibleV3Scenarios(
-    filteredRunnable.filter((scenario) => attemptCount(scenario.id) < MAX_SPAWN_ATTEMPTS),
-    runtime,
-  )
-  if (runnable.length > 0) {
-    await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
-    const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
-    return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
-  }
-  if (exhausted.length > 0) {
-    throw new Error(
-      `coverage-contract v3 unit "${exhausted[0].id}" produced no terminal result after ` +
-      `${MAX_SPAWN_ATTEMPTS} spawn attempts; retry cap reached`
-    )
-  }
-
-  // Phase 2a: an explicitly recorded, attributed waiver (coverage_v3_gate_waiver.json,
-  // written only by the `waive-gate` verb) may excuse a gate the run cannot satisfy —
-  // BCIN-8194's 4 P1 fixture blocks were irreducible because no Android client exists on
-  // the host. Absent file => no waiver => byte-identical to the pre-waiver behavior.
-  const gateWaiver = await readGateWaiver(opts.runDir)
-  const completion = v3Completion(runtime, gateWaiver)
-  if (completion.aggregate.counts.manual_required > 0) {
-    throw new Error('coverage-contract v3 has unresolved manual_required units; record the manual gate result before completion')
-  }
-  if (!completion.aggregate.complete) {
-    throw new Error('coverage-contract v3 has non-terminal units but none are runnable; inspect dependency and journal state')
-  }
-  if (!completion.gates.ok) {
-    throw new Error(`coverage-contract v3 run-accounting gates failed: ${completion.gates.failures.join('; ')}`)
-  }
-  const appliedWaivers = appliedGateWaivers(gateWaiver, completion.gates)
-  for (const waiver of appliedWaivers) {
-    console.log(`[execution] GATE WAIVED: ${waiver.gate} — ${waiver.reason} (approved by ${waiver.approved_by})`)
-  }
-  const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
-  await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
-  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), {
-    ...completion.metrics, gate_waivers: appliedWaivers,
-  })
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
-  return { ...state, task: completedTask, run: completedRun }
-}
 
 async function runExecution(state, opts) {
   const { task, run } = state

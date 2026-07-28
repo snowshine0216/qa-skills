@@ -1400,3 +1400,283 @@ follow-up pass as D4.
   gained it; `closeSharedSession`/`closeOnceIfNeeded` already had it;
   `maybeWriteDerivedRunUsage` never needed it) — no reordering, no comment
   edits, no logic changes.
+
+## Slice 7a (Task 12a) — the v3 execution-dispatch cluster, part A of two
+
+`runExecution` is 565 AST lines — the largest single function in this
+project, and the most entangled (13 test files drive it through a real
+subprocess). The plan anticipated it needing two steps; this slice is part
+A: move the six-symbol v3 cluster `runExecution` depends on, without moving
+`runExecution` itself. Part B (Task 12b), dispatched separately after this
+is reviewed, moves `runExecution` into whatever module ends up housing it.
+
+Pure structural movement. Six symbols moved to one new module:
+
+| module | contents |
+| --- | --- |
+| `coverage-contract/v3ExecutionDispatch.mjs` | `isUnitEligibleInRun`, `emitExpansionForTerminalFailures`, `applyV2SchedulerSideEffects`, `v3DispatchEntries`, `emitV3ExecutionManifest`, `runV3Execution` |
+
+### The 341-351 gap: a comment, not a declaration — confirmed, left in place
+
+The mover set is **not contiguous**: `isUnitEligibleInRun`,
+`emitExpansionForTerminalFailures`, and `applyV2SchedulerSideEffects` (old
+lines 283-341) sit immediately above a 7-line "user_plan_approval" comment
+(old lines 343-349, surrounded by blank lines at 342 and 350) that
+documents `runProgressApprovalStage`'s `STAGE_HANDLERS` wiring — unrelated
+to any of the six movers. `v3DispatchEntries`, `emitV3ExecutionManifest`,
+and `runV3Execution` (old lines 351-447) resume immediately after it.
+Verified directly (no declaration hides in the gap, matching the dispatch
+message's own scan) and left exactly where it was, per the
+no-comment-improvement rule and the same shape Slice 4's `seedAwarePrompt.mjs`
+NOTE: comment and Slice 5's section-overview comment already established
+for a comment that documents something not physically adjacent to it
+anymore. This is now the *second* stale-adjacency case in the file: the
+"Coverage-contract v2" section-overview comment (old lines 263-281,
+already the subject of D4 item 1) sits directly above the removed
+`isUnitEligibleInRun`, so after this slice it introduces the
+"user_plan_approval" comment instead — even further from the section it
+actually describes. Not a new defect: D4 item 1 already covers this
+comment's staleness; this slice just moves what happens to sit below it.
+No new D-numbered entry filed.
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 1362 |
+| after | 1188 |
+
+### One new module
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `coverage-contract/v3ExecutionDispatch.mjs` | 198 | `runV3Execution=59` (relocation-born function-level violation; baseline renamed, not new; assigned batch `relocated`) |
+
+**198/200 — 2 lines of margin, the tightest of any module in this
+decomposition so far** (matching `manifestGeneration.mjs`'s Slice-5 margin
+exactly). 152 of the 198 lines are byte-frozen relocated content (the six
+moved functions plus their comments); the remaining 46 break down as an
+11-line header comment, 27 import lines (this cluster's dependency set is
+wide — `node:path`; `lib/json-io.mjs`; `unit-commit/eventsLogger.mjs` and
+`unitContainer.mjs`; `run-context/repoRoot.mjs` and `workflowState.mjs`;
+`coverage-contract/v3ExecutionRuntime.mjs`, `gateWaiver.mjs`,
+`feedbackRecorder.mjs`, `scheduler.mjs`, `scratchLifecycle.mjs`, and
+`unitScheduling.mjs`; `pipeline/stageLimits.mjs` and `spawnSignal.mjs`;
+`scenario-execution/scenarioRunner.mjs`; `environment/envParser.mjs`;
+`browser-session/sessionName.mjs` and `manifestPreflight.mjs`; and
+`lib/strategy-test/runBinding.mjs`), and 5 blank-line separators (one after
+the header, four between the six functions — no separator was needed at
+the old 341/351 boundary beyond the one already budgeted, since the
+excluded gap comment left no residue inside this module). Not split
+further: every available split separates one of the six functions from a
+sibling it calls internally (`emitExpansionForTerminalFailures` from
+`applyV2SchedulerSideEffects`, `v3DispatchEntries` from
+`emitV3ExecutionManifest`, `emitV3ExecutionManifest` from
+`runV3Execution`) without touching the actual size driver, the
+already-tracked 59-line `oversizedFunctions` entry for `runV3Execution`.
+The next edit that adds a line here trips the ratchet at 199, one line
+short of the cap — the same self-correcting-margin shape Slices 5-6
+recorded, just tighter.
+
+Two of the six symbols gained the sanctioned `export` keyword —
+`applyV2SchedulerSideEffects` and `runV3Execution` — because `runExecution`
+(staying in `runStage.mjs` for this slice) calls both directly and must
+import them back. `isUnitEligibleInRun` was **already** declared `export`
+at its original location in `runStage.mjs` (needed for
+`runStageArtifactReady.test.mjs`'s direct-function proof) — carried over
+unchanged, no new `export` keyword needed. `emitExpansionForTerminalFailures`,
+`v3DispatchEntries`, and `emitV3ExecutionManifest` stayed plain
+(non-exported): each is called only internally, by another function in
+this same module, and none has an external caller.
+
+### Baseline/assignments edits
+
+- `test-support/qbt-ratchet/baseline.json`: lowered `pipeline/runStage.mjs`'s
+  `oversizedModules` entry from `1362` to `1188` (measured via
+  `ratchet:qbt -- --report`, cross-checked against `wc -l`), per the
+  standing practice from Slice 2 onward.
+- Renamed the `oversizedFunctions` entry for `runV3Execution` — `path`
+  changed from `.../pipeline/runStage.mjs` to
+  `.../coverage-contract/v3ExecutionDispatch.mjs`, `lines: 59` unchanged
+  (sanctioned rename, per the Slice 1 standing rule). Checked whether any
+  of the other five movers also exceeded 50 lines before renaming anything
+  — none did (none appeared in the pre-move baseline's
+  `oversizedFunctions` list, and the pre-fix `ratchet:qbt` run flagged
+  exactly one new violation, `runV3Execution`) — so this is the only
+  function-level baseline entry this slice touches.
+- `test-support/qbt-ratchet/assignments.json`: added
+  `coverage-contract/v3ExecutionDispatch.mjs: "relocated"` (alphabetical
+  insertion between `manifestGeneration.mjs` and `v3ExecutionRuntime.mjs`,
+  matching the file's existing ordering) — a function-level-only relocated
+  entry, the same shape as Slices 4-6's members (the module itself is
+  compliant at 198/200; only the byte-identity-protected `runV3Execution`
+  trips the ratchet).
+
+### Dead imports pruned
+
+Twenty-five import names in `runStage.mjs` became fully dead once the six
+functions left — the largest single-slice removal so far, because this
+cluster's imports (the entire v2/v3 coverage-contract execution machinery)
+had almost no use outside it. Found by the same automated whole-file audit
+Slice 6 established: every remaining imported binding (84 after this
+slice, down from 107 before it) checked for at least one non-import
+occurrence anywhere else in the file; the post-removal audit returned
+exactly the 8 pre-existing cross-branch dead imports
+(`basename`, `beginStage`, `defaultRun`, `defaultTask`, `finishStage`,
+`isDebugMode`, `objectContainerDir`, `updateStageStatus`) and no ninth.
+
+Eight whole import statements removed outright, covering nineteen names:
+`resolveRepoRoot` (`../run-context/repoRoot.mjs`); the eight-name
+`../coverage-contract/v3ExecutionRuntime.mjs` block (`loadV3Runtime`,
+`ingestV3Results`, `collectV3FeedbackAttempts`, `syncV3TaskScenarios`,
+`runnableV3Scenarios`, `stateCompatibleV3Scenarios`, `v3Completion`,
+`appliedGateWaivers`); `readGateWaiver`
+(`../coverage-contract/gateWaiver.mjs`); `assertStrategyTestRunUsable`
+(`../../../../../lib/strategy-test/runBinding.mjs`); `buildFeedbackResults`
++ `writeFeedbackResults` together
+(`../coverage-contract/feedbackRecorder.mjs`); `isUnitEligible` +
+`activateAfterFailure` + `isCheckTerminal` together
+(`../coverage-contract/scheduler.mjs`); `computeScratchFingerprint` +
+`producedArtifact` together (`../coverage-contract/scratchLifecycle.mjs`);
+and `MAX_SPAWN_ATTEMPTS` (`./stageLimits.mjs`).
+
+Six more names were peeled off multi-name lines shared with still-live
+symbols — the shape both this slice's brief and Slice 6's flagged as the
+main hazard:
+
+- `buildScenarioPrompt` removed from the `scenario-execution/scenarioRunner.mjs`
+  import — `buildExecutionPlan` and `filterByIds` are still live in
+  `runExecution`; `buildScenarioManifest` and `buildScenarioBatchManifest`
+  are each live in **both** the moved cluster (old lines 379, 375) and
+  `runExecution` (old lines 989, 972), so both stayed on the shared import
+  line. Only `buildScenarioPrompt` had zero surviving occurrences outside
+  the moved `v3DispatchEntries`.
+- `writeJsonAtomic` removed from the `lib/json-io.mjs` import —
+  `readJson`, `writeJson`, `fileExists`, `nowIso` on the same line are all
+  still heavily used elsewhere in `runStage.mjs`.
+- `appendArtifactReadyEvent` and `appendChecksActivatedEvent` removed
+  together from the `unit-commit/eventsLogger.mjs` import —
+  `appendScenarioEndEvent`, `appendProgressEvent`, `appendSpawnEvent`, and
+  `readEvents` on the same line are all still live in `runExecution`.
+- `unitCheckJournalPath` removed from the `unit-commit/unitContainer.mjs`
+  import — `assertSafeUnitName`, `scenarioContainerDir`, `unitResultPath`,
+  and `unitMetaPath` on the same line are all still live elsewhere;
+  `objectContainerDir` on the same line is one of the 8 pre-existing dead
+  imports tracked on the separate branch and was left untouched.
+- `buildDependencyView` removed from the
+  `coverage-contract/unitScheduling.mjs` import — `isSchedulingBlocked`
+  and `isObjectEntryReady` on the same line are both still live in
+  `runExecution`.
+
+New import added, placed alongside the other stage-driver/moved-symbol
+re-imports (`runInit` through `assertV3RolloutMode`):
+
+```
+import { applyV2SchedulerSideEffects, runV3Execution } from '../coverage-contract/v3ExecutionDispatch.mjs'
+```
+
+### Repointed importers
+
+One test file imported one of the six moved symbols directly from
+`runStage.mjs`: `skills/qa-browser-test/scripts/test/runStageArtifactReady.test.mjs:16`
+— `isUnitEligibleInRun` — repointed to
+`../lib/coverage-contract/v3ExecutionDispatch.mjs` in the same commit,
+import-line only, no assertion or fixture touched. A repo-wide grep for
+import statements (not just name mentions) pulling any of the six moved
+symbols from `runStage.mjs` — including dynamic `import()` — confirmed no
+second importer exists; the only dynamic `import()` of `runStage.mjs`
+anywhere in the tree (`test/reviewExhaustionCleanup.test.mjs`, twice)
+destructures `runReview`, not any of these six.
+
+### Observation, recorded, not acted on
+
+`docs/superpowers/plans/2026-07-27-runstage-decomposition.md`'s own Slice-7
+"Move" list (line 1213) still names `assertV3RolloutMode` as a mover for
+this slice. It already moved — in Slice 3, into
+`coverage-contract/v3RolloutGuard.mjs` — and is not one of the six symbols
+this dispatch message named. Same class as Slice 2's post-review item 3
+(a stale plan-document reference, corrected by the repository owner
+directly, not by this project's own edits): confirmed `assertV3RolloutMode`
+is not part of this slice's mover set and both its call sites (inside
+`runExecution`, which stays) resolve correctly through the existing
+Slice-3 import. No action taken here.
+
+### Verification
+
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0). Pre-fix (before the baseline/assignments edits
+  above), the same command failed with exactly one regression: `NEW
+  oversized function: .../v3ExecutionDispatch.mjs :: runV3Execution (59
+  lines, limit 50)` plus the cascading `UNASSIGNED violation` — confirming
+  the ratchet caught precisely the one expected relocation-born violation
+  and nothing else.
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  `Test Files 1 failed | 400 passed (401)`, `Tests 2 failed | 6185 passed |
+  4 skipped (6191)` — the 2 failures are both in
+  `lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing and out
+  of scope, matching the known-good tally exactly.
+- Targeted run of the most relevant files —
+  `runStageArtifactReady.test.mjs`, `runStageExecutionInterimEnd.test.mjs`,
+  `runStageExecutionLegacyResume.test.mjs`,
+  `runStageExecutionParallel.test.mjs`,
+  `runStageExecutionUsesTestProgress.test.mjs`,
+  `runExecutionStepTick.test.mjs`, `runStageBlockedPersistence.test.mjs`,
+  `runStageRetry.test.mjs`, `runStageRetrySkipped.test.mjs`,
+  `runStageDispatchPreflight.test.mjs`, `runStageEndToEnd.test.mjs`,
+  `coverage-contract/v3ExecutionRuntime.test.mjs`,
+  `coverage-contract/gateWaiver.test.mjs`,
+  `pipeline/enforceDispatchGate.test.mjs`, `pipeline/gateWaiverStage.test.mjs`,
+  `pipeline/reingestUnitCli.test.mjs` — `Test Files 16 passed (16)`,
+  `Tests 142 passed (142)`.
+- `node --input-type=module -e "import('.../runStage.mjs')"` and the same
+  for `.../v3ExecutionDispatch.mjs` both resolve with no import errors;
+  the latter reports exactly the three expected exports
+  (`applyV2SchedulerSideEffects`, `isUnitEligibleInRun`, `runV3Execution`).
+- Byte-identity: reconstruction diff (the base `HEAD` file minus the six
+  moved spans — old lines 283-342 and 351-448, each collapsed-blank range
+  computed from the gap structure before editing — compared against the
+  post-move file) shows **only** import-line differences: the eight
+  whole-line removals, the six single/double-name peels off still-live
+  lines, and the one new `v3ExecutionDispatch.mjs` import line. Nothing
+  else differs anywhere in the file — independently confirmed by
+  diffing `runStage.mjs` from `runExecution`'s first line (old 449, new
+  275) through end-of-file against the pre-move file's identical range:
+  the two are **byte-for-byte identical**, proving `runExecution` itself
+  was not touched. Confirmed by script (not by eye): a scan of the final
+  `runStage.mjs` for two-or-more consecutive blank lines returns zero
+  matches. Exactly two collapse points, both predicted before editing from
+  the gap structure: removing `isUnitEligibleInRun` through
+  `applyV2SchedulerSideEffects` (old lines 283-341, three spans separated
+  only by single-blank-line separators) left the pre-existing blank line
+  before them (282) adjacent to the pre-existing blank line before the
+  kept "user_plan_approval" comment (342) — two originally-unrelated
+  single blanks now touching, collapsed to the one blank line the file's
+  own single-blank convention already used everywhere else, by deleting
+  old lines 283-342 as one range rather than 283-341 plus a separate
+  342-deletion pass; removing `v3DispatchEntries` through `runV3Execution`
+  (old lines 351-447) similarly left the blank line after the comment
+  (350) adjacent to the blank line before `runExecution` (448), collapsed
+  the same way by deleting old lines 351-448 as one range. Each new
+  module's own body was separately diffed against its original span(s) in
+  the base file: differs from the raw concatenation by nothing but the two
+  sanctioned `export` additions (`applyV2SchedulerSideEffects`,
+  `runV3Execution`) and the five intentional single-blank-line separators
+  between the six housed functions — no reordering, no comment edits, no
+  logic changes.
+
+### What Slice 7b (Task 12b) moves next
+
+`runExecution` itself (565 AST lines) stays in `runStage.mjs`, importing
+`applyV2SchedulerSideEffects` and `runV3Execution` from
+`coverage-contract/v3ExecutionDispatch.mjs` exactly as it already imports
+every other moved stage driver. Task 12b's job is to move `runExecution`
+into its own module (or split it further, if a call-graph seam supports
+that — none of the prior slices' "plan groups by proximity, not call
+graph" surprises are known to apply here, but Task 12b should verify
+rather than assume). Whatever module receives it will be another instance
+of the relocation-born `oversizedModules` standing rule from Slice 1
+("Slice 7 (Task 12), expected" above) — `runExecution` alone is already
+larger than the 200-line module cap, so its new home is born oversized
+regardless of what else joins it. That slice will also be the point where
+`runStage.mjs`'s own remaining size and function-count violations are
+re-measured against the `slice-8` assignment.
