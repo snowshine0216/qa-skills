@@ -5,34 +5,56 @@
 Surfaced by the 2026-07-28 gating backtest. Land all four before the stratified-5, or each is paid
 five more times. Full detail in `docs/handoffs/2026-07-28-bcin-8194-backtest.md`.
 
-- [ ] **Traceability rows must carry exactly one `change_id`.** A cell holding `PR-16224 + PR-16279`
+**All four landed 2026-07-29** on `claude/bcin-8194-upstream-fixes`. The stratified-5
+(`BCIN-8171`, `BCIN-8038`, `BCVE-8234`, `BCED-4819`, `BCIN-8337`) is no longer blocked on them;
+S7 (cross-run index + eligibility floor) still comes first per
+`plans/2026-07-26-run-trace-observability.md` revision 3.
+
+- [x] **Traceability rows must carry exactly one `change_id`.** A cell holding `PR-16224 + PR-16279`
       made BOTH ids unresolvable against the frozen evidence inventory, and the spine's citation then
       failed the phase-5a fixture-feasibility gate three phases downstream, naming the spine value
       rather than the traceability row. Teach the phase-1 GitHub prompt one id per row, and reject a
       multi-id cell at phase-1 post-validation where the cause is still visible.
-- [ ] **Phase 5a's no-diff baseline is the wrong file.** `draftPathResolver.mjs:63` maps
+      *Landed:* `lib/context/traceabilityRowContract.mjs` (new, pure — also now the single home of
+      the change_id column parser `phase3RiskGate.mjs` used to own), wired into
+      `postValidatePhase1` as a code-2 halt, plus the one-row-per-change rule in
+      `phase1ArtifactRequirements.mjs`.
+- [x] **Phase 5a's no-diff baseline is the wrong file.** `draftPathResolver.mjs:63` maps
       `phase5a: 'phase4b'`, so once phase 4.5 injects a scenario the draft already differs and the
       gate passes vacuously — phase 5a closed `PHASE_5A_COMPLETE` on a byte-identical draft with a
       `return phase5a` disposition standing, carrying five blocking findings (including a P0 value
       misbinding) past. Resolve the baseline to the phase's own input: `phase4_5` when the XF audit
       ran, `phase4b` when it did not.
-- [ ] **Phase-7 objects-manifest livelock.** `emitObjectsManifest` deletes `objects_to_create.json`
+      *Landed:* `resolvePreviousDraftPath` now resolves an optional interposed phase from the ACTUAL
+      artifact on disk for phase5a (`phase4_5`) exactly as it already did for phase4b (`phase4c`).
+- [x] **Phase-7 objects-manifest livelock.** `emitObjectsManifest` deletes `objects_to_create.json`
       whenever it is older than the plan, and at the finalization-companion step that plan is
       `qa_plan_final.md` (`phase7PlanPromotion.mjs:137`), rewritten on every pass — so the manifest is
       stale by construction and the classifier re-dispatches forever. Compare against the phase's own
       input draft instead.
-- [ ] **The dep-classifier must key `scenarios[]` by scenario title.**
+      *Landed:* `emitObjectsManifest` takes a `baselinePath` (default `planPath`, so every other
+      caller is unchanged); `writeFinalizationCompanions` passes the phase's input draft. Both the
+      root manifest and the staged classifier output are judged against it.
+- [x] **The dep-classifier must key `scenarios[]` by scenario title.**
       `executionCampaignGrouping.mjs:52` joins on title first, then id; the classifier invented
       `scenario-NN` ids, so nothing resolved and 9 P0/P1 campaigns came back `fixture_binding:
       "unbound"`. State the join key in `buildDepClassifierPrompt`, note that most scenarios inherit
       their fixture via `From Common Setup CS-N` (of 29 unbound scenarios, zero named one directly),
       and that `executionContractEmission.mjs:161` passes `strategy_objects` alone — so a P0/P1
       scenario listed only under `environment_prerequisites` stays unbound.
+      *Landed:* all three facts in `buildDepClassifierPrompt` AND in
+      `.github|.claude/agents/qa-dep-classifier.agent.md` — the agent definition said "by ID" and its
+      schema examples literally showed `["scenario-08", "scenario-10"]`, which is where the invented
+      ids came from. `source_scenario_id` on the two `*_fixture_bindings[]` arrays was left alone:
+      it is consumed by qa-browser-test, not by this join, and changing it would be a guess.
 
 ## Tests
 
-- [ ] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
+- [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
       The predicate and the prompt block are covered; this call site is exercised only end to end.
+      *Landed:* four cases in `test/spine/finalizeSpineContract.test.mjs` covering flag-on, flag-off,
+      falsy-value, and the invariant that nulling affects only the consumption check's view and never
+      `source_accounting`. Mutation-checked (dropping the predicate turns the flag-on case red).
 
 ## run-trace B0 for qa-browser-test — deferred residuals (v0.15.54.0)
 
