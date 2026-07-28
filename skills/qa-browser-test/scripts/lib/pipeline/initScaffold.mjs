@@ -1,0 +1,56 @@
+// skills/qa-browser-test/scripts/lib/pipeline/initScaffold.mjs
+// The run-dir scaffolding half of initStage.mjs's runInit: the context directory the
+// QA plan and its contract sidecar land in, and the directories and files every later
+// stage assumes already exist. Everything here is create-if-absent, so a resume that
+// re-enters init re-runs it harmlessly.
+import { cp, mkdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
+import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
+
+// Create <runDir>/context and copy the supplied QA plan into it. Returns the context
+// dir so the caller does not re-derive the path. With no plan there is nothing to copy
+// and nothing to look beside — the sidecar lookup below is relative to the PLAN.
+export async function prepareContextDir(opts) {
+  const contextDir = join(opts.runDir, 'context')
+  await mkdir(contextDir, { recursive: true })
+  if (opts.qaPlan) {
+    await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
+    // Task 7 (coverage-contract v3): the planner writes qa_execution_contract.json
+    // ATOMICALLY next to qa_plan_final.md — when it exists beside the supplied
+    // plan, carry it into the run's context so the rollout gate
+    // (resolveExecutionContractForRun) can consume it. Absence is the normal
+    // old-plan case: legacy v1/v2 executes untouched.
+    const sidecarSource = join(dirname(opts.qaPlan), 'qa_execution_contract.json')
+    if (existsSync(sidecarSource)) {
+      await cp(sidecarSource, join(contextDir, 'qa_execution_contract.json'))
+    }
+  }
+  return contextDir
+}
+
+// Pure: the environment.json every subagent reads to learn which environments, project
+// and headless setting the run uses. `??` not `||` on headless, so an explicit false is
+// a setting rather than an absent one.
+export function buildEnvironmentData(task) {
+  return {
+    envs: task.envs || {},
+    project: task.run_id,
+    headless: task.flags?.headless ?? true,
+  }
+}
+
+// Write environment.json and create the run-dir subtrees and usage file later stages
+// write into. Takes the task AFTER seed ingestion, so a seed-derived input is what
+// lands on disk.
+export async function writeRunScaffold(opts, contextDir, task) {
+  const envData = buildEnvironmentData(task)
+  await writeJson(join(contextDir, 'environment.json'), envData)
+  await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
+
+  await mkdir(join(opts.runDir, 'screenshots'), { recursive: true })
+  await mkdir(join(opts.runDir, 'test-data'), { recursive: true })
+  await seedRunUsageFile(opts.runDir)
+}

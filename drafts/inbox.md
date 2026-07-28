@@ -859,3 +859,50 @@ by even one line — put the new code in a new module and have the baselined one
 also forces the dependency to run one way, which removes a cycle risk for free: make the new helper
 take its collaborators as **arguments** rather than defaulting to a function from the module that
 imports it, or the default parameter becomes the back edge.
+
+---
+
+## 2026-07-28 — four more qa-browser-test / ratchet invariants, from the `runInit` decomposition
+
+All four verified by executed commands this session, not inferred.
+
+**The clean-worktree suite baseline is TWO failing files, not one.** Alongside the known
+`lib/tests/qaSkillDocumentationDiagrams.test.mjs` pair,
+`skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs` fails at the SUITE level (zero
+assertion results) with `ENOENT ... /qa-skills/output/qa-browser-test/BCIN-8194/task.json` — an
+absolute path into the MAIN checkout's `output/`, which a worktree does not have. It is
+environment-dependent, pre-existing, and unrelated to any ratchet work. Because it contributes zero
+failed *tests*, the `Tests` summary line still reads `2 failed`, which is why handoffs kept
+describing it as "2 failures in a single file". Read `numFailedTestSuites`, not just the Tests line.
+
+**`repositoryBoundary.test.mjs` deliberately does not flag legacy artifact names inside comments.**
+`isPathDirective` returns `false` for anything inside a line comment, and otherwise requires the
+literal to be quote-delimited or preceded by `/`. So production prose *may* name
+`objects_to_create.json` to explain why a module uses `objects_to_create.seed.json` instead — the
+guard is aimed at path directives, not at mentions. (This is the opposite of the spawn-bridge rule in
+CLAUDE.md, where a comment naming the removed machinery IS a violation. Do not generalize either
+rule to the other.)
+
+**`--report` on the ratchet CLI carries no per-function data.** `node
+test-support/qpo-ratchet/cli.mjs --scope qbt --report` emits `{generatedFrom, modules, totals}`,
+where each module record has `path/lines/sideEffects/exports/internalImports/importedBindings` — and
+no `functions`. Function-level sizes, `reverseDeps`, `cycles`, `unresolvableDynamic` and
+`assignedButNotAViolation` must come from `deriveFindings(...)` + `validateAssignments(...)` in
+`ratchet.mjs`. Composing that by hand: `buildInventory` is in `inventory.mjs` but
+`listProductionModules` is in **`scope.mjs`**, not `inventory.mjs`. Also note the report is large
+enough to exceed a 64 KiB pipe buffer — redirect it to a file rather than piping to a parser.
+
+**Stage 1 accepts an EMPTY-STRING `run_dir` from `strategy-test-run begin`.** The payload guard is
+`!payload?.ok || typeof payload.run_dir !== 'string'` — a TYPE check, so `""` passes. It is then
+`resolve()`d against `repoRoot` by `bindStrategyTestRun`, and the failure only surfaces later at
+`assertStrategyTestRunUsable`. Documented and pinned as-is in
+`test/pipeline/strategyTestBegin.test.mjs`; tightening it is a behavior change, not a cleanup.
+
+**A sibling PR can create the same new module name for the same extraction.** #450 (`runInit`) and
+#449 (the strategy-test fold-in) both independently created
+`skills/qa-browser-test/scripts/lib/pipeline/strategyTestBegin.mjs`, producing an add/add conflict
+on the module *and* its test file. Both were extracting the `strategy-test-run begin` block out of
+`runInit`, for different reasons — #449 because the fold-in pushed `runInit` over its baseline,
+#450 because the whole function was over. Check `origin/main` immediately before opening a PR on a
+long-running decomposition, not only at branch time; a rebase-time check would not have predicted
+the name collision.
