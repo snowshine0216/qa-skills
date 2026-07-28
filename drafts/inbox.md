@@ -897,3 +897,12 @@ enough to exceed a 64 KiB pipe buffer — redirect it to a file rather than pipi
 `resolve()`d against `repoRoot` by `bindStrategyTestRun`, and the failure only surfaces later at
 `assertStrategyTestRunUsable`. Documented and pinned as-is in
 `test/pipeline/strategyTestBegin.test.mjs`; tightening it is a behavior change, not a cleanup.
+
+**A sibling PR can create the same new module name for the same extraction.** #450 (`runInit`) and
+#449 (the strategy-test fold-in) both independently created
+`skills/qa-browser-test/scripts/lib/pipeline/strategyTestBegin.mjs`, producing an add/add conflict
+on the module *and* its test file. Both were extracting the `strategy-test-run begin` block out of
+`runInit`, for different reasons — #449 because the fold-in pushed `runInit` over its baseline,
+#450 because the whole function was over. Check `origin/main` immediately before opening a PR on a
+long-running decomposition, not only at branch time; a rebase-time check would not have predicted
+the name collision.

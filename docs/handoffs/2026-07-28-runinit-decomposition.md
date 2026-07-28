@@ -18,7 +18,42 @@ Branch `claude/qbt-ratchet-runinit-a71c33`, off merged `main` at `9f1b523a` (#44
 
 | PR | What | State |
 | --- | --- | --- |
-| [#450](https://github.com/xuyin_mstr/qa-skills/pull/450) | **`runInit`** — 169 → 22 lines across 5 collaborators | open |
+| [#450](https://github.com/xuyin_mstr/qa-skills/pull/450) | **`runInit`** — 169 → ~31 lines across 5 collaborators | merged |
+
+**#450 collided with [#449](https://github.com/xuyin_mstr/qa-skills/pull/449) and had to be
+reconciled, not fast-forwarded.** #449 landed while this was open and *also* created
+`pipeline/strategyTestBegin.mjs` — an add/add conflict on two files plus a content conflict on
+`initStage.mjs`. It carried a real behavior change (Decision 5 of
+`plans/2026-07-28-run-trace-qa-browser-test.md`): the strategy-test tree now folds **under** the
+qa-browser-test run dir via `resolveStrategyTestRunsRoot`, and `--runs-root` is **always** passed
+rather than only when `QA_STRATEGY_TEST_RUNS_ROOT` is set.
+
+The resolution kept **both sides' substance**:
+
+- **#449's behavior wins unchanged.** This branch's conditional `--runs-root` was dropped outright,
+  not merged — letting the child fall back to its own default is exactly the shared-flat-tree bug
+  the fold-in exists to kill.
+- **This branch's decomposition and pure seams are kept.** `buildBeginArgs` and
+  `interpretBeginResult` are exported and pure, and `interpretBeginResult` covers all four failure
+  branches that #449's inline version could not test.
+- **`beginStrategyTestRun` keeps #449's signature** (`{runDir, featureKey, env}` →
+  `{runDir, repoRoot}`), so `bindStrategyTestRun` stays at the driver's call site and #449's
+  Phase-1c comment — which now also explains why the fold-in makes that `resolve()` a no-op for new
+  runs — stays with the code it explains.
+- **Test files unioned**: #449's four `resolveStrategyTestRunsRoot` cases verbatim; this branch's
+  `buildBeginArgs` block rewritten for the new signature, plus a case asserting `--runs-root` is
+  present on *every* path.
+
+The reconciled code was **re-probed from scratch** — the pre-merge 22/22 no longer described the
+shipped tree. **13/13** behaved as expected (12 BIT + CONTROL `NO_BITE`, 13/13 byte-identical after
+revert), and five of those probes exist specifically to pin #449's fold-in: reverting the runs root
+to the flat tree, treating an empty override as set, dropping `--runs-root`, un-keying the run from
+the feature key, and beginning the run outside the run dir all bite.
+
+**Lesson for the next pass: check `origin/main` immediately before opening the PR, not only at
+branch time.** This project's decompositions are slow enough that a sibling PR can land on the same
+file — and #449 picked the same module name for the same extraction, which no rebase-time check
+would have predicted.
 
 ## Environment
 
@@ -46,8 +81,9 @@ npm run ratchet:qbt
 - [x] **No comment edits were needed anywhere else.** The `+N -N` line-neutrality proof is therefore
       vacuous this time and was **not** performed — there was nothing to prove it on. See
       "Comments and citations" below for why the surface was genuinely empty.
-- [x] **Suite**: 6488 → **6575** total, 6486 → **6573** passed, exactly the 87 new cases; the same
-      2 pre-existing failures across the same 2 files. `ratchet:qbt` and `ratchet:qpo` both exit 0.
+- [x] **Suite**: 6488 → **6575** total pre-merge (exactly the 87 new cases), and **6581 total /
+      6579 passed** after merging `main`; the same 2 pre-existing failures across the same 2 files
+      throughout. `ratchet:qbt` and `ratchet:qpo` both exit 0.
 
 ## The four hazards, and how each was cleared
 
@@ -193,10 +229,10 @@ without the commit the revert step silently leaves every new module deleted.
 npx vitest run skills/qa-browser-test lib test-support
 ```
 
-Expect **2 failed / 6,573 passed** across **2** failing files (see the baseline gotcha above).
+Expect **2 failed / 6,579 passed** across **2** failing files (see the baseline gotcha above).
 **Five** failing files means you are in the main checkout hitting `LEFTOVER_INBOX`
 (`skills/strategy-test/drafts/inbox.md`, the user's untracked drafts). Use a worktree; do not delete
 that file.
 
 Re-measure rather than trusting the number: it was 6,409 three handoffs ago, 6,433 two ago, 6,486 at
-the start of this session, because unrelated PRs land between decompositions.
+the start of this session and 6,579 at its end, because unrelated PRs land between decompositions.
