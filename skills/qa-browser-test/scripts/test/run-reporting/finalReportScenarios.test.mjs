@@ -142,3 +142,59 @@ describe('collectScenarioTally (I/O composition)', () => {
     expect(tally.counts).toEqual({ pass: 0, fail: 0, blocked: 0 })
   }))
 })
+
+// Fix A1 (Task 2) is defence in depth, and until this block it was not pinned anywhere.
+// The one test that claimed to — runStageFinalReport.test.mjs's "totals derive from the
+// manifest browser-unit count" — drives the whole stage as a subprocess, and every stage
+// except init/reconcile runs reconcileFromDisk on entry (pipeline/stageEntryReconcile.mjs),
+// which ALREADY materializes task.scenarios against the frozen manifest. So on that path
+// resolvePlannedScenarios is a no-op, and deleting it leaves that test green. Here there is
+// no reconcile in the way, so the resolution is exercised for real.
+describe('collectScenarioTally — manifest-driven denominators (fix A1, Task 2)', () => {
+  const V2_MANIFEST = {
+    coverage_contract_version: 2,
+    source_scenarios: [{ id: 'scenario-01', title: 'Metric formatting', priority: 'P1' }],
+    execution_units: [
+      { id: 'unit-A', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
+      { id: 'unit-B', source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'consumption', kind: 'browser', coverage_depth: 'secondary' },
+      { id: 'unit-C', source_scenario_id: 'scenario-01', surface: 'BIWeb-Dashboard', mode: 'authoring', kind: 'browser', coverage_depth: 'secondary' },
+    ],
+    checks: [],
+    dependencies: [],
+  }
+
+  // task.scenarios is truncated to 2 of the manifest's 3 browser units, as if unit-C
+  // silently dropped out of the projection before final_report ran.
+  const TRUNCATED = [
+    { id: 'unit-A', title: 'M', priority: 'P1', status: 'pass', steps_total: 2, steps_pass: 2 },
+    { id: 'unit-B', title: 'M', priority: 'P1', status: 'fail', steps_total: 3, steps_pass: 1 },
+  ]
+
+  function writeTwoUnitResults(runDir) {
+    writeUnitResult(runDir, 'unit-A', { scenario_id: 'unit-A', status: 'pass', steps_total: 2, steps_pass: 2 })
+    writeUnitResult(runDir, 'unit-B', { scenario_id: 'unit-B', status: 'fail', steps_total: 3, steps_pass: 1 })
+  }
+
+  it('totals the manifest browser-unit count, not the truncated task.scenarios length', () => withRunDir(async (runDir) => {
+    writeTwoUnitResults(runDir)
+    const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: V2_MANIFEST })
+    expect(tally.allScenarioResults).toHaveLength(3)
+    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 1 })
+  }))
+
+  it('synthesizes the dropped unit rather than letting it vanish from the report', () => withRunDir(async (runDir) => {
+    writeTwoUnitResults(runDir)
+    const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: V2_MANIFEST })
+    const unitC = tally.allScenarioResults.find(r => r.scenario_id === 'unit-C')
+    expect(unitC).toBeDefined()
+    expect(unitC.status).toBe('blocked')
+    expect(unitC.status_reason).toBe('no result.json produced')
+  }))
+
+  it('counts only the truncated set when the manifest is absent (v1 is unchanged)', () => withRunDir(async (runDir) => {
+    writeTwoUnitResults(runDir)
+    const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: null })
+    expect(tally.allScenarioResults).toHaveLength(2)
+    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 0 })
+  }))
+})
