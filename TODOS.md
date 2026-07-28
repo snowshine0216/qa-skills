@@ -6,19 +6,31 @@ Full sequencing lives in `plans/2026-07-28-run-trace-qa-browser-test.md`; the ne
 starting point is `docs/handoffs/2026-07-28-run-trace-qa-browser-test-b0.md`. These two are
 *shipping known-open*, not merely unstarted:
 
-- [ ] **strategy-test is still worktree-stranded on the node side.** `common.sh` now resolves the
-      MAIN worktree root, but `skills/qa-browser-test/scripts/lib/run-context/repoRoot.mjs:9` is a
-      **third** module-location resolver (`resolve(MODULE_DIR, '../../../../..')`) and
-      `initStage.mjs:152` feeds its result to both `join(repoRoot, 'bin', 'strategy-test-run')` —
-      which must stay worktree-local, or a worktree runs the main checkout's older CLI — and
-      `--repo-root` for data. Split CODE from DATA root there *before* repointing the resolver, or
-      fixing the resolver silently repoints the CLI path. Plan decision 5.
+- [x] **strategy-test data stranding is closed — by the fold-in, not by a resolver change**
+      (v0.15.55.0, plan decision 5). `run.json.strategy_test_run_dir` is now absolute under
+      `<run-dir>/strategy-test/<FEATURE_KEY>/`, so it inherits the already-main-root-resolved run
+      dir instead of needing a second resolver.
+      **`repoRoot.mjs` was deliberately left module-location-derived**, correcting the prior
+      entry here: its result is *not* a data root. It is passed as `--repo-root`, which
+      `lib/strategy-test/sessionRunner.mjs:225` hands to `stageFile({ cwd: repoRoot })` →
+      `git add`. Repointing it at the main worktree would make a worktree's `knowledge_save`
+      stage stage git-tracked knowledge articles into the MAIN checkout's working tree, onto
+      whatever branch it has out. It is correctly worktree-local at 11 of its 13 call sites, and
+      the approved plan's B0 file list never included it.
 - [ ] **The 20 existing qa-browser-test output directories are not migrated.** New runs land in
       `<feature>/runs/<run-id>/`; the existing flat directories are still flat and are reached
       through `resolveLatestRunDirIn`'s pre-migration fallback. `migrateRuns.mjs --skill
       qa-browser-test --apply` moves real operator data, so it needs an explicit go-ahead — the dry
       run is safe and already produces the correct mapping with all six variants grouped under
       their base feature.
+- [ ] **6 pre-sandboxing test-debris directories sit in the operator's real output tree** —
+      `BCFR-1785220663727`, `BCFR-1785220709933`, `qabt-GF2lnv`, `qabt-a7fwDd`,
+      `test-dry-run-1785220659960`, `test-dry-run-1785220699967` under
+      `output/qa-browser-test/` in the MAIN checkout. **Not an ongoing leak**: all six are
+      stamped 14:37–14:38 on 2026-07-28, ~18 minutes before `8f27ff06` added the
+      `QA_SKILLS_MAIN_ROOT` sandboxing, and a full `npm test` afterwards added none. The
+      migration correctly skips them as `already_migrated`. Deleting them is the operator's
+      call — they are junk, but they are in the operator's data tree.
 
 ## qa-plan-orchestrator defect-recall program — approval-gated follow-ups (v0.15.48.0)
 

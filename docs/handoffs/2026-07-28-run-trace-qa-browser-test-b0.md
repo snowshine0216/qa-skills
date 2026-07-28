@@ -9,8 +9,9 @@
 
 Bring qa-browser-test onto the shared `lib/run-trace/` layer the parent plan built for
 qa-plan-orchestrator, add a cross-run per-phase workbook, and consolidate both skills into one
-dashboard. **B0 — run identity, run-scoped directories, main-root resolution — is the committed
-scope of this session.** B1–B4, X1 and S7–S9 remain.
+dashboard. **B0 — run identity, run-scoped directories, main-root resolution, and the
+strategy-test fold-in — is COMPLETE** as of session 2, except the migration `--apply`, which is
+operator-gated. B1–B4, X1 and S7–S9 remain.
 
 ## Branch + PR
 
@@ -61,36 +62,46 @@ No new env vars. `QA_SKILLS_MAIN_ROOT` already existed and is now honoured by qa
       recorded ratchet baseline of 301.
 - [x] **Both ratchets green** — `npm run ratchet:qbt` and `npm run ratchet:qpo`:
       "OK — no ratchet regressions".
-- [x] **Full suite: 13,520 passing.** The 4 remaining failures were **proven** pre-existing, not
+- [x] **strategy-test folded under the run dir (plan decision 5)** — session 2. Evidence: the red
+      run printed the old shared path `<repoRoot>/output/strategy-test/runs/TEST-INIT-1`; after the
+      change, `run.json.strategy_test_run_dir` is `<runDir>/strategy-test/TEST-INIT-1` and two runs
+      of ONE feature get two live dirs. `npx vitest run lib/strategy-test skills/qa-browser-test`
+      → **259 files, 4,324 passing, 0 failing**. Both ratchets green. Both bash tests green
+      (`qa_browser_run_boundary` 12 assertions; `run_trace_main_root` 7, mode `LINKED WORKTREE`).
+- [x] **Full suite: 13,656 passing, 4 failing** — session 2, and the 4 are the same pre-existing
+      files named below (`vitestConfigParity` now passes after `npm install`). The 2
+      `qaSkillDocumentationDiagrams` failures read `docs/recent-qa-skill-enhancements.html`; the
+      other 2 are qa-plan-orchestrator. This session's diff touches only `skills/qa-browser-test/`.
+- [x] **Full suite at session 1: 13,520 passing.** The 4 remaining failures were **proven** pre-existing, not
       assumed: a detached worktree at the merge-base (`77c9afd4`) was created, `node_modules` linked
       in, the same four files run, and the failing test **names** diffed — byte-identical.
 
 ## Remaining (ordered)
 
-### 1. Finish B0 — the strategy-test fold-in (start here)
+### 1. ~~Finish B0 — the strategy-test fold-in~~ — DONE (session 2 of B0)
 
-Plan decision 5. `run.json.strategy_test_run_dir` folds under the qa-browser-test run dir, so a run
-is one directory and "persist a backtest" means copying one path.
+Plan decision 5 is implemented. `run.json.strategy_test_run_dir` is now absolute at
+`<run-dir>/strategy-test/<FEATURE_KEY>/`, so a run is one directory and "persist a backtest" means
+copying one path. See "Session 2 — what changed and what the last handoff got wrong" below.
 
-Three findings from this session that scope it:
+**Two of the three findings the previous handoff left here were wrong, and acting on them would
+have caused a regression.** Do not resurrect them:
 
-1. **`skills/qa-browser-test/scripts/lib/run-context/repoRoot.mjs:9` is a THIRD
-   module-location resolver** (`resolve(MODULE_DIR, '../../../../..')`). `common.sh` is fixed;
-   this one is not, so strategy-test is still worktree-stranded on the **node** side. Point it at
-   `resolveMainRepoRoot()` from `lib/run-trace/paths.mjs`.
-2. **`initStage.mjs:152` conflates CODE root and DATA root in one variable.** The same `repoRoot`
-   builds `join(repoRoot, 'bin', 'strategy-test-run')` — which must stay **worktree-local**, or a
-   worktree executes the main checkout's older CLI — and is passed as `--repo-root` for data.
-   Split them the way `common.sh` splits `CODE_ROOT` from `REPO_ROOT`. **Do this before the
-   resolver change**, or fixing the resolver silently repoints the CLI path.
-3. **The fold-in itself is small.** `initStage.mjs:153-157` already supports a `--runs-root`
-   override (and `QA_STRATEGY_TEST_RUNS_ROOT`). Pass `<qbtRunDir>/strategy-test` unless the env var
-   is set. `bin/strategy-test-run begin` is keyed on `task.run_id` — the **feature** key — which is
-   why two runs of one feature share a strategy-test run today.
-
-`lib/strategy-test/runBinding.mjs` already stores an **absolute** path plus the checkout root
-(BCIN-8194 Phase 1c), with legacy-relative back-compat. Gap 5 in the plan overstates the relative-path
-risk for *new* runs; the live risk is the flat `runs/<KEY>` layout and `repoRoot.mjs`.
+1. ~~Point `repoRoot.mjs` at `resolveMainRepoRoot()`~~ — **NO.** Its result is not a data root. It
+   is passed as `--repo-root`, and `lib/strategy-test/sessionRunner.mjs:225` hands that to
+   `stageFile({ cwd: repoRoot })`, which runs `git add`. Knowledge articles under
+   `skills/strategy-test/` are git-tracked, and `finalizeRun` also calls
+   `preexistingModifiedFiles({ cwd: repoRoot })` (`git status`). Repointing it at the main
+   worktree makes a worktree's `knowledge_save` stage stage files into the MAIN checkout's
+   working tree, onto whatever branch it has out. It is correctly worktree-local at 11 of its 13
+   call sites, and the approved plan's B0 file list never included the file.
+2. ~~Split CODE root from DATA root in `initStage.mjs`~~ — **nothing to split.** Both uses there
+   (the CLI path and `--repo-root`) are CODE/checkout roots, per finding 1. `QA_STRATEGY_TEST_REPO_ROOT`
+   confirms it from the test side: ~20 test files set it, and `createStrategyTestRepoFixture`
+   builds it as a `git init`'d directory with `bin/` and `lib/` copied in.
+3. **The fold-in was the real item** — and it closes the data stranding *by construction*: the
+   qa-browser-test run dir is already main-root-resolved as of `8f27ff06`, so folding the
+   strategy-test tree under it inherits that with no second resolver.
 
 ### 2. Stop at the migration — do not run `--apply` without the operator
 
@@ -106,6 +117,37 @@ which is the "variants become runs of the base feature" disposition the operator
 
 Per the plan's Steps section. B1's first move is `readCostEvents` / `generateRunReport` gaining a
 `costEventsFilename` parameter — qa-browser-test writes `events.jsonl`, not `cost_events.jsonl`.
+
+## Session 2 — what changed and what the last handoff got wrong
+
+**B0 is now complete.** The strategy-test fold-in landed; the migration `--apply` still awaits the
+operator (item 2 above).
+
+Changed:
+
+- **`scripts/lib/pipeline/strategyTestBegin.mjs` (new)** — `resolveStrategyTestRunsRoot(runDir, env)`
+  (pure) + `beginStrategyTestRun({runDir, featureKey})` (I/O), extracted from `runInit` because the
+  qbt ratchet caught `runInit` 169 → 188 and the module 204 > 200. Both green after the extraction.
+- **`initStage.mjs`** — the 30-line spawn block collapsed to one call; `spawnSync`,
+  `resolveRepoRoot` and `resolve` imports dropped.
+- **`SKILL.md`** — the Output tree still documented the pre-`8f27ff06` flat
+  `output/qa-browser-test/<RUN_ID>/`. Now `<FEATURE_KEY>/runs/<RUN_ID>/`, with `strategy-test/`
+  in the tree and the legacy location recorded.
+- **Tests** — 2 fold-in integration tests (default location; two runs of ONE feature get two
+  distinct dirs) + 4 unit tests on the pure runs-root choice, including the `''`-override case,
+  since `resolve('')` answers cwd.
+
+Three things worth knowing that were not in the last handoff:
+
+1. **The old default was worse than "flat".** `resolveRunDir` returned a *relative* string, so
+   `mkdir` created the tree at the process **cwd** while `bindStrategyTestRun` recorded it against
+   `repoRoot`. The two silently disagreed whenever cwd ≠ repoRoot — the stored path pointed at a
+   directory that was never created. The red test run showed exactly this. It only "worked" because
+   cwd and the worktree root normally coincide.
+2. **`QA_STRATEGY_TEST_RUNS_ROOT` is preserved as the escape hatch** and takes precedence, which is
+   why ~20 sandboxed test files needed no changes.
+3. **Nothing enumerates `output/strategy-test/runs/*`** — verified by grep before folding in, so no
+   globber lost sight of runs. `runnerPaths.mjs:38` was its only producer.
 
 ## Deviations
 
@@ -150,19 +192,33 @@ Four, all of them corrections made mid-session rather than departures from the a
 - **macOS `/private/var` vs `/var` is a live trap.** `mktemp -d` answers `/var/...` while the
   resolver canonicalizes to `/private/var/...`, and two spellings of one directory are two output
   trees. `tests/qa_browser_run_boundary.sh` tripped on exactly this; use `cd "$(mktemp -d)" && pwd -P`.
+- **`--repo-root` on `bin/strategy-test-run` is a GIT CHECKOUT root, not a data root.** It reaches
+  `stageFile({ cwd: repoRoot })` → `git add` and `preexistingModifiedFiles({ cwd: repoRoot })` →
+  `git status`. Treat any proposal to main-root it as a regression, and read
+  `sessionRunner.mjs:214-282` before believing otherwise.
+- **Test debris exists in BOTH output trees and is pre-existing, not live.** 6 dirs in the MAIN
+  checkout's `output/qa-browser-test/` (stamped 14:37, before `8f27ff06`'s sandboxing at 14:55) and
+  29 in this worktree's `output/strategy-test/runs/` (from the cwd-relative default the fold-in
+  removed). A full `npm test` after the fold-in added to neither — verified with
+  `find ... -newermt`. Left in place: they are in the operator's data tree.
 - **`tests/run_trace_main_root.sh` prints which mode it ran in.** From the main checkout its
   assertions still pass but prove much less — the worktree case is only exercised when main root and
   current root differ. Trust the `LINKED WORKTREE` line.
 
 ## Next command to run
 
+`npm install` is done in this worktree, and `vitestConfigParity` passes as a result — it is the
+fifth apparent failure noted below and was purely environmental.
+
+B0 is complete. The next decision is **item 2 above and it needs the operator**, so start by
+showing them the mapping (read-only, safe to repeat):
+
 ```bash
-cd /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/qa-browser-test-trace-analysis-ffc35b && npm install
+node lib/run-trace/cli/migrateRuns.mjs --skill qa-browser-test
 ```
 
-Then start item 1 — split CODE root from DATA root in `initStage.mjs`, before touching
-`repoRoot.mjs`:
+Then begin B1. Its first move, per the plan:
 
 ```bash
-sed -n '145,175p' skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs
+grep -n "COST_EVENTS_FILENAME" lib/run-trace/reportIo.mjs
 ```
