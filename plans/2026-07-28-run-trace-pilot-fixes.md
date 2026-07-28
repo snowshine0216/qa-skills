@@ -439,3 +439,61 @@ reported record yields `"mixed"`.
 - **Same-shard write concurrency** for the new design-map store, matching `parityMapStore`'s
   documented deferral. A parallel batch runner writing one feature's shard concurrently is the
   trigger to add a lock, in that store.
+
+---
+
+## Implementation record (2026-07-28)
+
+All of Part A and Part B landed on `claude/run-trace-pilot-fixes-3b97cf` across five
+commits. Part C's gating backtest is the remaining work and is **not** done — see
+below.
+
+| Item | Commit | Note |
+|---|---|---|
+| A1 bridge selector deleted | `632ec547` | Repo-wide, as decided. `lib/spawn-bridge.mjs` removed outright — nothing survived once every dispatch site became unconditional |
+| A2 design-link halt | `c7f8761a` | Exit 7, `references/design-map/<KEY>.json`, verified end to end through `runPhase.mjs` |
+| A3 evidence carry-forward + B5/B7/B8 | `32247b09` | jira/confluence/figma only; github and both retrieval lanes stay live |
+| A4 conditional wiki compile + B1 | `cbe2e971` | Phase-3 detection, `--defer-risk`, `HALT_VALIDATION_UNSATISFIABLE` |
+| B2/B3/B4 + B6 | `84fe649e` | Resolver schema contract, sibling-citation repair, relocation records |
+
+**Full suite:** 13,450 passing, 4 failing — the same 4 tests in the same 3 files
+that were red at `HEAD` before this work, confirmed by running `HEAD` in a detached
+worktree and diffing the failing test names. The isolation, bats and cleanup gates
+are green.
+
+### Three things the plan did not anticipate
+
+1. **`lib/spawn-bridge.mjs` had nothing left to keep.** The plan assumed
+   `parseVerdictResponse` would survive; it had no production consumer, so the
+   module was deleted rather than hollowed out.
+2. **`rca-orchestrator` gained more than an emitter.** Replacing the shell's inline
+   `jq` manifest with `generate-rcas.mjs` also fixed `--reuse` being silently
+   ignored on the orchestrator path — an operator asking to reuse yesterday's RCAs
+   regenerated all of them.
+3. **The eval CLI's standalone-invocation guard had to be retired, not ported.** It
+   existed to prevent serial execution through the inline fallback. With no
+   fallback there is nothing to prevent, and keeping the guard would have meant
+   keeping the selector alive purely to be checked. Its removal also un-broke
+   `--help`, which the guard swallowed (a divergence its own test documented).
+
+### Two bugs the verification caught that the tests as first written did not
+
+Both were found by replaying real pilot data rather than by a unit test, and both
+would have shipped:
+
+1. **The wiki-compile digest included the pipeline's own scratch files.** The emit
+   path writes `spawn_manifest_compile.json` into the very directory it just
+   digested, so the next pass's digest always differed and the skip gate would
+   never have fired once. Fixed in `compileSkipContract.mjs`; the exclusion list
+   lives beside the digest because that is where the reason lives.
+2. **Risk deferrals did not resolve through `id_migrations`.** `reconcileRiskVectorIds`
+   recomputes semantic ids every phase-3 round, so a signed approval was silently
+   ignored the moment a risk was renamed — re-halting the run the operator had just
+   unblocked. Every other consumer of `deferred_coverage` already migrated; this
+   one did not.
+
+### Still open — Part C
+
+The gating BCIN-8194 re-run has NOT been executed. It needs a supervised session
+against merged `main` and roughly 4–5 h of pipeline time, and its pass criteria are
+listed under Part C above. S7 remains staged behind it.
