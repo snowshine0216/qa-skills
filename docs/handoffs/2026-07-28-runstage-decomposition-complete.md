@@ -10,10 +10,9 @@ the work that is still genuinely open, and for the gotchas a later session will 
 
 ## Branch + PR
 
-#432–#442 landed at `c552fff9`; #444 (`commitUnitLocked`) landed on top of `77c9afd4`.
-**#445 (`runObjectCreation`) is OPEN** on `claude/run-object-creation-ratchet-9805cd`, worktree at
-`.claude/worktrees/run-object-creation-ratchet-9805cd` — remove both after it merges. Everything
-else is merged with its worktree removed.
+All merged into `main`. No open branches; all worktrees removed. #432–#442 landed at `c552fff9`;
+#444 (`commitUnitLocked`) landed on top of `77c9afd4`; #445 (`runObjectCreation`) on top of
+`b6a85c47`.
 
 | PR | What | Merged |
 | --- | --- | --- |
@@ -25,7 +24,7 @@ else is merged with its worktree removed.
 | [#441](https://github.com/xuyin_mstr/qa-skills/pull/441) | **The vacuous boundary test** — repointed at `review/`, made allowlist-independent | 2026-07-28 |
 | [#442](https://github.com/xuyin_mstr/qa-skills/pull/442) | **`runExecution`** — 565 → 46 lines across 8 collaborators | 2026-07-28 |
 | [#444](https://github.com/xuyin_mstr/qa-skills/pull/444) | **`commitUnitLocked`** — 274 → 33 lines across 8 collaborators | 2026-07-28 |
-| [#445](https://github.com/xuyin_mstr/qa-skills/pull/445) | **`runObjectCreation`** — 268 → 44 lines across 7 collaborators | open |
+| [#445](https://github.com/xuyin_mstr/qa-skills/pull/445) | **`runObjectCreation`** — 268 → 44 lines across 7 collaborators | 2026-07-28 |
 
 Design: `docs/superpowers/specs/2026-07-27-runstage-decomposition-design.md`
 Plan: `docs/superpowers/plans/2026-07-27-runstage-decomposition.md` (corrected mid-execution)
@@ -94,8 +93,8 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
 - [x] **Suite on merged `main`**: 2 failed / **6,265** passed / 4 skipped. Both failures are
       pre-existing and unrelated (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, the
       `qa-skill-enhancements-docs` workstream). Passing count 6,187 → 6,188 (#438's `ENTRY_POINTS`
-      case) → 6,209 (#442's 21 cases) → 6,265 (#444's 56 cases) → **6,339** (#445's 74 cases, on
-      that branch — `main` stays at 6,265 until it merges). `npm run ratchet:qbt` and
+      case) → 6,209 (#442's 21 cases) → 6,265 (#444's 56 cases) → **6,339** (#445's 74 cases).
+      `npm run ratchet:qbt` and
       `ratchet:qpo` both exit 0.
 
 ## Remaining (ordered)
@@ -113,7 +112,7 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
       with "the relocated batch". The two are different sets. Of the large functions listed here,
       only `runObjectCreation`, `main`, `runReview` and `runInit` are actually `relocated`;
       `commitUnitLocked` and `reconcileFromDisk` are `deferred`.
-- [x] **`runObjectCreation` decomposed** ([#445](https://github.com/xuyin_mstr/qa-skills/pull/445), open).
+- [x] **`runObjectCreation` decomposed** (#445).
       **268 → 44** AST lines; `objectCreationStage.mjs` **371 → 67**. Seven collaborators:
       `objectStageCompletion` (the handoff warnings + the non-dispatching exit — **three** call
       sites re-spelled it verbatim), `objectMatrixDispatch`, `objectProfileMerge`,
@@ -133,6 +132,18 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
       - `review/reviewStage.mjs :: runReview` (176, `relocated`), `pipeline/initStage.mjs ::
         runInit` (169, `relocated`), `run-reporting/finalReportStage.mjs :: runFinalReport`
         (154, `relocated`)
+
+      **Next target: `pipeline/stageDispatch.mjs :: main`.** Facts verified at #445, from
+      `assignments.json` itself rather than inferred: the module is **239** lines, `main` is
+      **195** (lines 45–239) and is its ONLY function over 50, and the path is assigned to
+      **`relocated`**. 239 − 195 = 44, so the module clears 200 too — expect to prune BOTH
+      baseline entries and hand-delete the `assignments.json` entry, exactly as #444 and #445 did.
+      Two things specific to this one: `main` is imported by `pipeline/runStage.mjs:15`, the
+      ratchet's SOLE registered entrypoint, so watch `reverseDeps` (new leaf modules under `lib/`
+      are fine; `runStage.mjs` importing them back is not); and at least six comments in other
+      files name `stageDispatch.mjs`'s `main` or its `STAGE_HANDLERS` table
+      (`executionStage.mjs`, `reviewStage.mjs`, `reconciler.mjs`, `prepBatch.mjs`,
+      `progressPlanningStage.mjs`, `userPlanApprovalStage.mjs`) — reconcile them line-neutrally.
 
       **`runExecution` (#442), `commitUnitLocked` (#444) and `runObjectCreation` (#445) are the
       worked examples** — read one before starting another; the shape (call-graph recon first, leaf
@@ -287,7 +298,6 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
 npx vitest run skills/qa-browser-test lib test-support
 ```
 
-Expect 2 failed / **6,265** passed on `main`, or **6,339** once #445 merges — the two failures are
-the pre-existing `qaSkillDocumentationDiagrams` ones either way, in a single file. If you see five
-failing files instead, you are in the main checkout and hitting `LEFTOVER_INBOX`; use a fresh
-worktree.
+Expect 2 failed / **6,339** passed — the two pre-existing `qaSkillDocumentationDiagrams` ones, in a
+single file. If you see five failing files instead, you are in the main checkout and hitting
+`LEFTOVER_INBOX`; use a fresh worktree.
