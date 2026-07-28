@@ -6,13 +6,14 @@
 // every violation it reports is a hard fail (decision 10: "no waiver can override
 // structural failure, a missing fixture, invalid dependency, or unresolved oracle").
 //
-// Rendering parity: `formatFixtureLine`/`formatDependsOnLine` below intentionally mirror
-// testPlanBuilder.mjs's private renderers of the same name — the validator recomputes
+// Rendering parity: `expectedFixtureLine`/`expectedDependsOnLine` below intentionally
+// mirror test-plan/progressScaffold.mjs's private `formatFixtureLine`/
+// `formatDependsOnLine` — the validator recomputes
 // the expected projection independently rather than importing the renderer, so a bug in
 // the renderer and a bug in the validator can never silently cancel out.
 
 // Pure: the distinct fixture name(s) bound to a unit's checks, comma-joined in
-// first-bound order, or '(none)' — same algorithm as testPlanBuilder.mjs's
+// first-bound order, or '(none)' — same algorithm as progressScaffold.mjs's
 // formatFixtureLine.
 function expectedFixtureLine(checks) {
   const names = [...new Set(checks.map((c) => c.fixture_name).filter(Boolean))]
@@ -20,7 +21,7 @@ function expectedFixtureLine(checks) {
 }
 
 // Pure: every dependency edge whose `to` is this unit, rendered `<from> (<type>)` and
-// comma-joined, or '(none)' — same algorithm as testPlanBuilder.mjs's formatDependsOnLine.
+// comma-joined, or '(none)' — same algorithm as progressScaffold.mjs's formatDependsOnLine.
 function expectedDependsOnLine(unitId, dependencies) {
   const deps = dependencies.filter((d) => d.to === unitId)
   return deps.length > 0 ? deps.map((d) => `${d.from} (${d.type})`).join(', ') : '(none)'

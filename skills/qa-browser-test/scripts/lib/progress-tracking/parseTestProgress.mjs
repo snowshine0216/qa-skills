@@ -183,7 +183,7 @@ function parseStepsBlock(body) {
 // code path from the v1 branch above — SECTION_KEYS and the v1 loop in
 // parseTestProgress are never touched by it.
 
-// Exported (fix A2, Task 3) so the fail-closed v2-manifest guard (runStage.mjs's
+// Exported (fix A2, Task 3) so the fail-closed v2-manifest guard (executionStage.mjs's
 // runExecution entry, progressReconciler.mjs's reconcile entry) can detect the same
 // v2 signal this parser detects, without duplicating the marker pattern.
 export const V2_MARKER_RE = /coverage_contract_version:\s*2\b/

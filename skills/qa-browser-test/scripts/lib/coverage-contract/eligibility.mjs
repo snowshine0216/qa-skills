@@ -1,5 +1,6 @@
 // Task 4 (fix A2, part 2) — ONE shared eligibility predicate for serial AND parallel
-// scenario selection (runStage.mjs's runExecution). Before this module existed, parallel
+// scenario selection (pipeline/executionStage.mjs's runExecution). Before this module
+// existed, parallel
 // selection ran every candidate through `isUnblocked` (typed dependencies / setup-block /
 // matrix chapter-gate) while serial's selection was a bare `candidates.find(...)` that
 // never consulted any of that — a serial v2 run could dispatch a unit whose
@@ -54,7 +55,7 @@ function objectComponentNotReadyReason(detail) {
 }
 
 // Review finding #1 on Task 4: SETUP_BLOCKED used to name only the unit id, discarding
-// WHICH check journaled the setup fail/blocked — the caller (runStage.mjs's
+// WHICH check journaled the setup fail/blocked — the caller (eligibilityInputs.mjs's
 // computeSetupBlockedUnits, via findBlockingSetupCheck below) now resolves the actual
 // journal entry and passes it through as `setupBlocked`; `?.` tolerates a bare truthy
 // value (e.g. legacy `true`) by reporting null/null rather than throwing.
@@ -72,7 +73,7 @@ function setupBlockedReason(unitId, setupBlocked) {
 // isUnitBlockedBySetup's own "once blocked, always blocked" semantics: a later PASS for
 // the same check_id does not erase an earlier blocking entry). When several entries would
 // trip the boolean, the MOST RECENT one (last in journal order) is reported — the latest
-// evidence of why dispatch is still refused. Callers (runStage.mjs's
+// evidence of why dispatch is still refused. Callers (eligibilityInputs.mjs's
 // computeSetupBlockedUnits) do the journal I/O; this function is a pure derivation over
 // already-read entries.
 export function findBlockingSetupCheck(journal) {

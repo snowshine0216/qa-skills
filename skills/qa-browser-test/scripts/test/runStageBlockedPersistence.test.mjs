@@ -655,7 +655,7 @@ describe('runExecution — v2 LEGACY monolith progress store (review finding #2)
   // the v2-sharded resume test above, but through the monolith `hasProgress` route —
   // a materially different code path (no `materializeAndQuarantine`/shard I/O; the
   // monolith's own reconcile + `progressMdWriter` patch). Both routes go through the SAME
-  // `rebuiltScenarios` literal in `runStage.mjs`, so both were broken by the same line.
+  // `rebuiltScenarios` literal in `pipeline/executionStage.mjs`, so both were broken by the same line.
   it('resume: once the producer passes, the previously-blocked consumer dispatches, its status_reason clears, and test_progress.md\'s unit line updates (no stale Blocked divergence)', () => {
     setupV2Monolith(runDir, 'V2MONO-DEP-UNMET-RESUME')
     const first = runExecutionStage(runDir)
@@ -705,7 +705,7 @@ describe('runExecution — v2 LEGACY monolith progress store (review finding #2)
 // through this function, however it ends up in a `blocked` map — documenting the
 // exclusion by name rather than relying on today's happenstance that runExecution's own
 // `evaluate` never passes `filters` to evaluateUnitEligibility (scenarioFilter narrows
-// the candidate array upstream of selection instead, see runStage.mjs).
+// the candidate array upstream of selection instead, see pipeline/executionStage.mjs).
 describe('persistBlockedReasons — allowlist (controller resolution #1)', () => {
   // Task 5 (checklist 2, fix A4) added OBJECT_COMPONENT_NOT_READY as a fourth re-entrant,
   // persistable code — same rationale as the other three: its blocking condition lives in

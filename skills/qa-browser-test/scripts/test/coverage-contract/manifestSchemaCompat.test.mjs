@@ -1,7 +1,7 @@
 // Task 6 (fix A3, part 1) — manifest schema versioning + genuine legacy freeze path.
 //
 // The NEXT task changes v2 check generation (tagged union + acceptance checks).
-// `assertManifestNotStale` (runStage.mjs) re-derives the manifest with whatever
+// `assertManifestNotStale` (coverage-contract/manifestGeneration.mjs) re-derives the manifest with whatever
 // builder is CURRENT and compares content_hash — so any schema change would
 // hard-fail resume of every existing frozen manifest (e.g. a real run dir frozen
 // under today's shape) unless resume picks the builder that matches what is

@@ -10,7 +10,7 @@ import { hasFailedComponent } from './componentReadiness.mjs'
 // (fix A4). `obj.components` is only ever populated once a prior commit has run
 // (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
 // least one 'failed' entry, IS "this object is a retry candidate" — the same signal
-// runStage.mjs's legacy pending filter uses. Returns `null` for a fresh (non-retry) object;
+// objectCreationStage.mjs's legacy pending filter uses. Returns `null` for a fresh (non-retry) object;
 // otherwise `{ readyList, failedList }` — comma/semicolon-joined human-readable strings, never
 // used for control flow, only for prompt text. Shared by the single-object prompt
 // (buildObjectCreatorPrompt) and the matrix per-page prompt (buildPageBuilderPrompt) so "what a
@@ -206,7 +206,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
   // previously had no per-unit generation fan-out and always booked `object_start` attempt 1
   // (eventsLogger.mjs's idempotency key then silently deduped every later dispatch onto that
   // same attempt) — a component-scoped retry needs a REAL, strictly-increasing attempt number
-  // or the 3-attempt exhaustion budget (runStage.mjs's isRetryableComponentFailure) can never
+  // or the 3-attempt exhaustion budget (objectCreationStage.mjs's isRetryableComponentFailure) can never
   // actually exhaust. Defaults to 1 (unchanged for a first/only dispatch).
   const generation = opts.generation ?? 1
   return {

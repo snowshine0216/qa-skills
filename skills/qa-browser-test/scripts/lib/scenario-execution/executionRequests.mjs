@@ -9,7 +9,7 @@ import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 // prep-batch (prepBatch.mjs) build requests for already-`selected` (selectEligibleUnits)
 // units identically. Everything upstream of `selected` (progress reconciliation, task/
 // manifest materialization, the eligibility gate itself) stays each caller's own concern —
-// buildEligibilityInputs (above) is the shared piece for THAT half; this is the shared piece
+// buildEligibilityInputs (eligibilityInputs.mjs) is the shared piece for THAT half; this is the shared piece
 // for prompt/scratch/lane.
 //
 // Generation-defaulting rule (unifies the C3.3 review finding): buildScenarioManifest

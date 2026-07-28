@@ -114,7 +114,7 @@ function matrixStatusTransform(objectResults) {
 // Pure: whether the legacy-shaped reconcile transform would touch anything
 // at all — no new object results, no new standalone results, and no
 // in-flight object_start event lacking a completion. Ties into Task 8b:
-// reconcile-on-entry (runStage.mjs) calls reconcileFromDisk unconditionally
+// reconcile-on-entry (stageDispatch.mjs's main) calls reconcileFromDisk unconditionally
 // on EVERY CLI invocation, for every stage, whether or not anything about
 // objects changed. Without this guard a run whose only objects artifact is
 // a legacy monolith would hit updateObjectStatus's OBJECTS_MIGRATION_REQUIRED
@@ -246,7 +246,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   // eventsLogger.mjs's appendEvent convention just above). The sole
   // production caller inside the lock is atomicUnitCommit.mjs's
   // commitUnitLocked (reconcileFromDisk(runDir, { locked: true })); every
-  // other caller (runStage.mjs, runStageSubCommands.mjs, showStatus.mjs)
+  // other caller (pipeline/stageDispatch.mjs, runStageSubCommands.mjs, showStatus.mjs)
   // calls with the default locked:false and now correctly acquires the lock
   // itself — fixing this module's pre-existing unlocked manifest write.
   const updateStatus = locked ? updateObjectStatusLocked : updateObjectStatus
@@ -359,7 +359,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // i.e. there is no v2 identity here for THIS module to protect (that check
     // already ran and would have thrown above if it applied). A corrupt file must
     // degrade gracefully here exactly like a missing one, not raw-crash with an
-    // uncaught JSON.parse SyntaxError — the caller (runStage.mjs's runExecution),
+    // uncaught JSON.parse SyntaxError — the caller (executionStage.mjs's runExecution),
     // which DOES see test_progress.md's marker, owns the typed V2_MANIFEST_REQUIRED
     // decision for that case.
     const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)

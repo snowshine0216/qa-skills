@@ -20,7 +20,7 @@ export function hasReconcilableProgressArtifact(runDir) {
   }
 }
 
-// Pure/read-only: `generateCoverageExecutionManifest` (runStage.mjs) takes a
+// Pure/read-only: `generateCoverageExecutionManifest` (coverage-contract/manifestGeneration.mjs) takes a
 // completely different branch for a v3-execution-contract run — it reads/writes
 // a campaign-shaped manifest via `buildV3Manifest`/`assertManifestNotStale` and
 // never touches `env_build_identity`, which only ever gets set by the legacy

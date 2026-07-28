@@ -283,9 +283,9 @@ export async function runReproReport({ runId, runDir }) {
   // Coverage-contract v3 "enforce" runs never create test_progress.md by design
   // (execution is journaled per-unit, not tracked in a markdown checklist) — a v3
   // run must never fall into the test_progress.md-required branch below. Detection
-  // mirrors the existing idiom throughout runStage.mjs / manifestReconcile.mjs:
+  // mirrors the existing idiom throughout the pipeline stage modules / manifestReconcile.mjs:
   // `coverage_contract_version === 3` on the frozen coverage_execution_manifest.json,
-  // read the same soft-optional way runStage.mjs always reads it (missing/corrupt ->
+  // read the same soft-optional way they all read it (missing/corrupt ->
   // null -> not v3 -> unchanged v1/v2 path below).
   const coverageManifest = await readJsonSafe(join(runDir, 'coverage_execution_manifest.json'), null)
   const isV3Run = coverageManifest?.coverage_contract_version === 3

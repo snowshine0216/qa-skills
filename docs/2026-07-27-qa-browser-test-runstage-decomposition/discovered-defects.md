@@ -5,6 +5,58 @@ qa-browser-test, but deliberately not fixed in this slice — each deserves
 its own PR and its own reviewer, and fixing them here would blur a
 structural-movement-only slice with behavior changes.
 
+## STATUS (2026-07-28) — D1 and D3–D10 are CLOSED
+
+- **D1** — fixed in its own PR: `runStage.mjs` now uses `lib/isMainModule.mjs` and is
+  listed in `test-support/tests/mainGuardSymlink.test.mjs`'s `ENTRY_POINTS`.
+- **D3–D10** — closed by the single mechanical comment-reconciliation pass those entries
+  repeatedly asked for. **63 files, comments only** (mechanically verified: zero
+  non-comment lines in the diff).
+- **D2** stands as recorded — a ruled-on deviation, not a defect to fix.
+- **D5 item 2 / D6 item 2 remain retracted.** Re-read at HEAD during the pass; the
+  `objectCreationStage.mjs` sentence parses exactly as the retraction says and was left
+  untouched. The register was right to retract, and right to warn the pass not to
+  "correct" it.
+
+**D10's methodological warning was correct, and understated.** The identifier-and-filename
+greps the D3–D9 audits used found 17 files. Re-running them alongside a prose sweep — a
+mechanical check of every `above`/`below` positional claim against whether its referent is
+actually declared *or* imported in that same file, plus every "only caller is" phrasing —
+found the true scope to be **63 files**. The register named roughly a quarter of it.
+
+Three classes the register never reached, all found by the prose sweep:
+
+1. **Positional claims whose referent moved to a sibling module** — `reviewStage.mjs`'s
+   "runObjectCreation stage handlers above", `reviewDispatch.mjs`'s
+   "loadPendingRewriteRequests, above", `executionRequests.mjs`'s "buildEligibilityInputs
+   (above)", `coverageGate.mjs`'s "routeShardedGateViolation path below",
+   `unitScheduling.mjs`'s "hasReopenableBlockedUnit below".
+2. **Whole `runStage.mjs`-attribution clusters in files no D entry listed** —
+   `gateRouter.mjs` (5 sites), `scheduler.mjs`, `retryClassifier.mjs`,
+   `objectRequirements.mjs`, `scratchLifecycle.mjs`, `v3ObjectReconcile.mjs`,
+   `laneScheduler.mjs`, `atomicUnitCommit.mjs`, and ~20 test files.
+3. **One out-of-family find** — `coverageValidator.mjs:9` named
+   `formatFixtureLine`/`formatDependsOnLine` as living "below" in that file and attributed
+   them to `testPlanBuilder.mjs`. Both wrong, and unrelated to this decomposition (the
+   renderers live in `test-plan/progressScaffold.mjs`; the local functions are named
+   `expectedFixtureLine`/`expectedDependsOnLine`). Predates the project by months.
+
+**Where line numbers appeared in a citation, the pass removed them rather than updating
+them.** Every stale line-number citation the register recorded (D3's `:1088`/`:1102`,
+D5's `(2860)`/`(2200, 2479)`, D7's `~runStage.mjs:2337`) was stale *before* the slice that
+noticed it. A file-plus-symbol reference survives a move; a line number does not.
+
+### One thing this pass deliberately did NOT fix
+
+`test/run-artifacts/repositoryBoundary.test.mjs`'s "runStage.mjs no longer contains any
+quoted legacy-artifact path directive of its own" case is now **vacuous**: it scans
+`pipeline/runStage.mjs`, which the decomposition reduced to header + imports + main guard,
+so it passes because there is no code left to scan, not because the Task 14 relocation
+held. The v1 review branch it was written to guard lives in `review/reviewStage.mjs`.
+Repointing it is a *test* change, and folding that into a comments-only pass would break
+the same never-mix rule this register exists to enforce. The comment now states the
+vacuity in place; the fix needs its own PR.
+
 ## D1
 
 **D1 — `runStage.mjs` hand-rolls its main guard and is unguarded against the symlink failure mode.**

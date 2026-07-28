@@ -348,7 +348,7 @@ describe('review loop — proceed-at-risk records an audited waiver', () => {
 // unlink — it was split out of this file (rather than sharing this file's subprocess-only
 // tests) so the mock only exists where it is actually exercised. A prior subprocess-based
 // "still tolerates ENOENT" test used to live here, but it never reached the unlink at all:
-// a second runReviewStage() call short-circuits at runStage.mjs's
+// a second runReviewStage() call short-circuits at review/reviewStage.mjs's
 // `if (task.stages.review.status === 'completed') return state` guard before the cleanup
 // code runs, so it passed regardless of whether ENOENT was actually tolerated.
 
@@ -380,7 +380,7 @@ describe('review loop — v1 runs are unaffected (no manifest -> gate is a no-op
 //
 // In-process (not subprocess): runReview is exported specifically "for in-process
 // regression coverage of the review loop's failure paths (reviewExhaustion.test.mjs)"
-// (its own doc comment in runStage.mjs). Building a genuinely CANONICAL/SHARDED
+// (its own doc comment in review/reviewStage.mjs). Building a genuinely CANONICAL/SHARDED
 // test_progress/ tree that also trips coverageValidator.validateProjection requires
 // driving the REAL wave machine (progressPlanningStage.runProgressPlanningStage) —
 // a hand-written test_progress.md monolith (the style the rest of this file uses)

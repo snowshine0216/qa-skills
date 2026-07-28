@@ -4,9 +4,9 @@
 // from runStage.mjs: isCoverageContractV2, resolveExecutionContractForRun,
 // generateCoverageExecutionManifest, and assertManifestNotStale. The
 // "Coverage-contract v2: immutable manifest generation" section-overview
-// comment that used to sit above these four in runStage.mjs stayed behind at
-// its original location — it introduces the whole section, not any one
-// function's own contiguous leading comment block.
+// comment that used to sit above these four in runStage.mjs stayed behind in
+// Slice 5, then Slice 8 DELETED it once runStage.mjs was reduced to header +
+// imports + main guard. Its substance survives here and in the four functions' own comments.
 
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'

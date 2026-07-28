@@ -106,7 +106,7 @@ export async function handleReconcile(opts) {
 export async function handleMarkDispatched(opts) {
   const isObject = opts.stage === 'mark-object-dispatched'
   // Checklist 2 Task 6 follow-up (mirrors #374): a strategy-object retry now books a REAL,
-  // strictly-increasing generation via runStage.mjs's objectGenerationFor (= prior object_start
+  // strictly-increasing generation via objectCreationStage.mjs's objectGenerationFor (= prior object_start
   // count + 1) exactly like a scenario dispatch's attemptCount-derived generation — so it must
   // state --attempt explicitly too. Before this, --attempt was optional-default-1 for every
   // mark-object-dispatched call, so a retry's object_start silently defaulted to attempt 1 and

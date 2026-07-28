@@ -1,7 +1,8 @@
 // skills/qa-browser-test/scripts/lib/browser-session/laneScheduler.mjs
 // Pure round-robin lane assignment + dispatch-task builder. The actual fan-out cap is
 // applied by skills/ci-batch-report/scripts/sliding-semaphore.mjs (runWithSlidingWindow)
-// at the I/O edge (runStage.mjs) — this module only builds the thunks. No I/O here.
+// at the I/O edge (pipeline/executionStage.mjs) — this module only builds the thunks.
+// No I/O here.
 import { MAX_LANES } from './sessionName.mjs'
 
 // Pure: assign each scenario id to a lane (1-based) round-robin across N lanes.

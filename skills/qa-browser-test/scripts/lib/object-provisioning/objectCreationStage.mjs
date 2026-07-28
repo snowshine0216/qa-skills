@@ -223,7 +223,7 @@ export async function runObjectCreation(state, opts) {
 
   // Per-object attempt count, from events.jsonl `object_start` events (one per real
   // dispatch — markUnitDispatched/runStageMarkDispatched.mjs) — mirrors the execution
-  // stage's scenario-side attemptCount (buildEligibilityInputs, above). Checklist 2 / Task 6
+  // stage's scenario-side attemptCount (eligibilityInputs.mjs's buildEligibilityInputs). Checklist 2 / Task 6
   // (fix A4): a component-scoped retry needs this to gate its own 3-attempt budget, and
   // objectGenerationFor threads a REAL, strictly-increasing generation into each dispatch so
   // the retry's own object_start never collides with a prior attempt's idempotency key

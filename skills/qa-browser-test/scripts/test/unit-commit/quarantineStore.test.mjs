@@ -71,7 +71,8 @@ describe('persistQuarantinedScenarios', () => {
 
 // Duplication fix (review follow-up, Task 2): the materializeProjection →
 // `quarantined.length > 0` → persistQuarantinedScenarios pattern repeated at three call
-// sites (runStage.mjs's freeze + execution seams, reconciler.mjs). materializeAndQuarantine
+// sites (coverage-contract/manifestGeneration.mjs's freeze seam, pipeline/executionStage.mjs's
+// execution seam, reconciler.mjs). materializeAndQuarantine
 // is the single shared I/O helper for all three. It also normalizes quarantine-entry shape
 // (paired minor fix): every entry it persists carries a `reason` key so the file's shape
 // is never ambiguous — 'not_in_manifest' by default, overridable per-call.

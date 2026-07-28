@@ -15,10 +15,13 @@ import { runProfileCollection } from '../environment/profileCollectionStage.mjs'
 import { main } from './stageDispatch.mjs'
 import { runReview } from '../review/reviewStage.mjs'
 // Re-exported (not just imported) because runReview used to be declared directly in
-// this file with its own `export` keyword — reviewExhaustionCleanup.test.mjs and
-// review/reviewExhaustion.test.mjs both resolve it off runStage.mjs's own module
-// namespace, and Slice 3 (see docs/2026-07-27-qa-browser-test-runstage-decomposition/)
-// relocated the declaration without changing either call site.
+// this file with its own `export` keyword — test/reviewExhaustionCleanup.test.mjs
+// resolves it off runStage.mjs's own module namespace (dynamic
+// `import('../lib/pipeline/runStage.mjs')` at its two dispatch sites), and Slice 3
+// (see docs/2026-07-27-qa-browser-test-runstage-decomposition/) relocated the
+// declaration without changing that call site. test/review/reviewExhaustion.test.mjs
+// imports runReview straight from review/reviewStage.mjs and does NOT depend on this
+// re-export; Slice 3's comment named both, which was wrong.
 export { runReview }
 
 import { realpathSync } from 'node:fs'

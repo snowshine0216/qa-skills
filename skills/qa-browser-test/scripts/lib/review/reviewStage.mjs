@@ -37,7 +37,7 @@ import { handleReviewExhausted } from './reviewExhaustionHandlers.mjs'
 
 // Exported for in-process regression coverage of the review loop's failure paths
 // (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
-// runObjectCreation stage handlers above. STAGE_HANDLERS remains the production caller.
+// runObjectCreation stage handlers. STAGE_HANDLERS (stageDispatch.mjs) is the production caller.
 export async function runReview(state, opts) {
   const { task, run } = state
   if (task.stages.review.status === 'completed') return state

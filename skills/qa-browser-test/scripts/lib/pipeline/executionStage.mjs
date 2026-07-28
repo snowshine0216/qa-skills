@@ -4,8 +4,8 @@
 // from runStage.mjs: the execution stage driver, runExecution — at 565 AST
 // lines, the largest single function in this project and the most entangled
 // (13 test files drive it through a real subprocess). Its only surviving
-// caller is runStage.mjs's STAGE_HANDLERS dispatch table, which imports it
-// back. Slice 7a already moved the six-symbol v3 execution-dispatch cluster
+// caller is the STAGE_HANDLERS dispatch table, which Slice 8 moved on into
+// pipeline/stageDispatch.mjs. Slice 7a already moved the six-symbol v3 execution-dispatch cluster
 // this function depends on into coverage-contract/v3ExecutionDispatch.mjs
 // (later split by this same slice into v2SchedulerSideEffects.mjs's v2 half and
 // v3ExecutionDispatch.mjs's v3 half — see that module for detail); this
@@ -147,7 +147,7 @@ export async function runExecution(state, opts) {
     const taskById = new Map((task.scenarios || []).map(s => [s.id, s]))
     // Regression fix (executed re-review of 941dd735+b5c9cff5): this literal used to omit
     // `status_reason` entirely, so a scheduling-blocked unit (DEPENDENCY_UNMET/SETUP_BLOCKED
-    // — see isSchedulingBlocked/SCHEDULING_BLOCK_CODES above) with no result.json silently
+    // — see unitScheduling.mjs's isSchedulingBlocked/SCHEDULING_BLOCK_CODES) with no result.json silently
     // lost its structured reason on every resume that reaches this branch (any v2 run,
     // sharded or monolith). Once dropped, isSchedulingBlocked no longer recognized the
     // unit, statusForScheduling reported the literal terminal 'blocked', and a later resume
@@ -188,7 +188,7 @@ export async function runExecution(state, opts) {
     // unit the just-parsed markdown dropped (truncated/corrupted test_progress.md, or a
     // stale resume — the BCIN-8337 244-vs-190 shape) is restored instead of silently
     // vanishing from task.scenarios, matching the freeze-time identity contract
-    // (generateCoverageExecutionManifest, above). Extras (an id the manifest does not
+    // (manifestGeneration.mjs's generateCoverageExecutionManifest). Extras (an id the manifest does not
     // own) are quarantined rather than dropped in place.
     //
     // Skipped-unit seeding fidelity (review follow-up, Task 2): `knownStatuses` carries

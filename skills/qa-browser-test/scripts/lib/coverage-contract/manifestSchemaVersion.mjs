@@ -5,7 +5,8 @@
 // current default — a manifest cannot retroactively be re-labeled current just because a
 // reader was upgraded after it was written.
 //
-// Callers (runStage.mjs's generateCoverageExecutionManifest) use this to pick which
+// Callers (manifestGeneration.mjs's generateCoverageExecutionManifest) use this to pick
+// which
 // builder can safely re-derive an on-disk manifest for a resume hash comparison:
 // v1 -> manifestBuilder.buildManifestLegacy (frozen-in-time), v2 -> buildManifest
 // (the current builder). Kept as its own tiny module so manifestBuilder.mjs stays

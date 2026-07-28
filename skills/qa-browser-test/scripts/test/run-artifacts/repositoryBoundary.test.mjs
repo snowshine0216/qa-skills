@@ -42,8 +42,8 @@ const LEGACY_NAMES = ['test_progress.md', 'objects_to_create.json', 'review_resu
 // review-result artifacts — it exports `legacyReviewResultFile(runDir)` (the v1
 // root review_result.md path) AND `reviewResultSummaryFile(runDir)` (v2's derived
 // reviews/test-plan/review_result.md), and is the ONLY place either literal is
-// constructed; runStage.mjs calls both instead of embedding either filename
-// itself, which is what let TRANSITIONAL_REVIEW_ALLOWLIST be removed entirely
+// constructed; review/reviewStage.mjs calls both instead of embedding either
+// filename itself, which is what let TRANSITIONAL_REVIEW_ALLOWLIST be removed entirely
 // (see the removal note below) rather than merely narrowed.
 const ALLOWLIST = new Set([
   'progress-tracking/progressRepository.mjs',
@@ -59,13 +59,14 @@ const ALLOWLIST = new Set([
 // entry (test-plan/testPlanBuilder.mjs — Task 8 already removed depClassifierBuilder.mjs's
 // the same way, staging to classifier-output.json instead). testPlanBuilder.mjs's v1
 // functions (buildTestPlanPrompt/buildRewritePrompt/buildTestPlanManifest — unchanged,
-// still exactly what runStage.mjs's v1 branch dispatches, per plan-shared-context.md's "V1
+// still exactly what test-plan/testPlanStage.mjs's v1 branch dispatches, per
+// plan-shared-context.md's "V1
 // progress remains monolithic") no longer embed the literal `test_progress.md` themselves;
 // they call progressRepository.mjs's exported `legacyPlannerOutputFile(outputDir)`, so the
 // literal now lives ONLY inside the ALLOWLIST-ed repository module below (byte-identical
 // output — see testPlanBuilder.test.mjs / coverageContractE2E.test.mjs, unchanged and
 // still green). The coverage-contract v2 dispatch separately never needed an entry at all
-// — runStage.mjs's v2 branch is a narrow call to runProgressPlanningStage
+// — test-plan/testPlanStage.mjs's v2 branch is a narrow call to runProgressPlanningStage
 // (pipeline/progressPlanningStage.mjs), which builds its wave manifest entirely from
 // shardContext.mjs's pure prompt renderer and progressStore.mjs's staging checkout paths
 // (`.staging/test_progress/<shardId>.md`, never the legacy root literal) — proven directly
@@ -81,10 +82,13 @@ const ALLOWLIST = new Set([
 // intended to be permanent — see that increment's own comment, since removed).
 // Task 14 relocated every root review_result.md read/write in runStage.mjs behind
 // review/shardedReviewStage.mjs's exported `legacyReviewResultFile(runDir)`
-// (mirroring legacyPlannerOutputFile above), so runStage.mjs no longer embeds the
-// literal itself at all — proven directly below (independent of ALLOWLIST, which
-// runStage.mjs was never added to) by scanning it for zero occurrences of any
-// legacy name. The TRANSITIONAL_REVIEW_ALLOWLIST mechanism is therefore removed
+// (mirroring legacyPlannerOutputFile above), so that code no longer embeds the
+// literal itself at all — originally proven below (independent of ALLOWLIST, which
+// runStage.mjs was never added to) by scanning runStage.mjs for zero occurrences of
+// any legacy name. The 2026-07-27 decomposition since moved that code out to
+// review/reviewStage.mjs, leaving runStage.mjs as header + imports + main guard, so
+// the scan below no longer covers the relocation it was written to prove — see its
+// own note. The TRANSITIONAL_REVIEW_ALLOWLIST mechanism is therefore removed
 // entirely now that it is empty, rather than left as dead scaffolding — re-add it
 // (mirroring this same shape) if a future transitional review path needs it.
 
@@ -208,13 +212,20 @@ describe('repository boundary — legacy artifact paths', () => {
     expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
   })
 
-  // Task 14: the whole point of relocating runStage.mjs's root review_result.md
-  // read/write behind shardedReviewStage.mjs's legacyReviewResultFile /
-  // reviewResultSummaryFile was to remove TRANSITIONAL_REVIEW_ALLOWLIST entirely
-  // rather than merely narrow it — proven directly here (independent of ALLOWLIST,
-  // which runStage.mjs is deliberately never added to): zero path-directive
-  // occurrences of ANY legacy name (not just review_result.md) in runStage.mjs's
-  // own source.
+  // Task 14: the whole point of relocating the root review_result.md read/write
+  // behind shardedReviewStage.mjs's legacyReviewResultFile / reviewResultSummaryFile
+  // was to remove TRANSITIONAL_REVIEW_ALLOWLIST entirely rather than merely narrow
+  // it — originally proven here (independent of ALLOWLIST, which runStage.mjs is
+  // deliberately never added to): zero path-directive occurrences of ANY legacy name
+  // (not just review_result.md) in runStage.mjs's own source.
+  //
+  // HONEST STATUS: this case is now VACUOUS and is kept only as a boundary pin.
+  // The 2026-07-27 decomposition reduced runStage.mjs to header + imports + main
+  // guard; the v1 review branch it used to scan lives in review/reviewStage.mjs.
+  // The assertion passes because there is no longer any code in the scanned file,
+  // not because a relocation held. Pointing it at the real successor is a test
+  // change, deliberately not folded into the comment-reconciliation pass that
+  // found it — see the follow-up noted in that PR.
   it('runStage.mjs no longer contains any quoted legacy-artifact path directive of its own (TRANSITIONAL_REVIEW_ALLOWLIST needed no successor)', () => {
     const findings = scanFileText('pipeline/runStage.mjs', readFileSync(join(LIB_ROOT, 'pipeline/runStage.mjs'), 'utf8'))
     expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])

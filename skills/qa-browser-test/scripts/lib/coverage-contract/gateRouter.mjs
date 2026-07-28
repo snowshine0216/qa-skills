@@ -15,7 +15,7 @@
 //                       mjs), never a whole-stage reset — UNLESS the shard has
 //                       already exhausted its own GATE-round budget (see
 //                       buildShardRewriteRequests below), in which case it
-//                       escalates into runStage.mjs's STOP path instead.
+//                       escalates into shardedGateRouting.mjs's STOP path.
 //   - sourceBlockers  — `unresolved_oracle`: the defect lives in the
 //                       ORIGINAL QA plan text (an empty oracle), not in the
 //                       projection at all. No shard rewrite can ever fix
@@ -25,7 +25,7 @@
 //                       unit-scoped violation naming a unit this
 //                       progressLayout does not recognize. For a progress
 //                       store that already passed validateCanonicalProgress
-//                       (see runStage.mjs's layered gate — that repository
+//                       (see reviewStage.mjs's layered gate — that repository
 //                       validation runs BEFORE this classification ever
 //                       sees a violation) this should not normally happen,
 //                       but it is never silently misrouted if it somehow
@@ -37,8 +37,8 @@
 // this module only decides ownership/retriability, never whether a
 // violation may be skipped. Only sourceBlockers, internalDefects, and a
 // shard that has exhausted its GATE-round budget ever STOP the run;
-// runStage.mjs's caller is what enforces that — see
-// routeShardedGateViolation there.
+// review/shardedGateRouting.mjs's routeShardedGateViolation is what enforces
+// that.
 
 import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from '../pipeline/progressPlanningStage.mjs'
@@ -141,7 +141,7 @@ function findShard(progressLayout, shardId) {
 }
 
 // Pure: human-readable, non-waivable feedback for one shard's grouped gate
-// defects — the shard-scoped analog of runStage.mjs's v1/legacy
+// defects — the shard-scoped analog of review/coverageGate.mjs's v1/legacy
 // handleGateViolation feedback text.
 function buildGateFeedback(defects) {
   const lines = [
@@ -186,7 +186,7 @@ function buildFreshRequest(shardId, defects, shard, priorGateRounds) {
  * A shard whose GATE-origin round count is already at
  * MAX_GATE_ROUNDS_PER_SHARD when a FRESH round would otherwise be needed
  * (no active request for the current digest) is routed into `exhausted`
- * instead of `requests` — the caller (runStage.mjs's
+ * instead of `requests` — the caller (review/shardedGateRouting.mjs's
  * routeShardedGateViolation) escalates this to the same non-waivable STOP
  * path `sourceBlockers`/`internalDefects` use, never a 4th dispatch.
  *

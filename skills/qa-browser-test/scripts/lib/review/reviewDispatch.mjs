@@ -8,8 +8,9 @@
 // canonical/sharded progress store are both present). Originally paired with
 // materializeReviewResultSnapshot in this file; that helper moved out to its
 // own reviewArtifacts.mjs (post-review fix) because it shares no caller or
-// purpose with dispatchShardedReview — its only caller is runStage.mjs's
-// knowledge-save stage, not the review stage.
+// purpose with dispatchShardedReview — its only caller is finalReportStage.mjs's
+// runFinalReport, not the review stage. (Slice 3 said "the knowledge-save
+// stage"; wrong when written — see reviewArtifacts.mjs's own header.)
 import { join } from 'node:path'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
@@ -29,7 +30,7 @@ import { runShardedReviewStage } from './shardedReviewStage.mjs'
 //                           `review_rewrite_requested` event for every entry in
 //                           result.rewriteRequests before returning; the NEXT
 //                           test_plan wave reconstructs them straight from that
-//                           event log (loadPendingRewriteRequests, above).
+//                           event log (testPlanStage.mjs's loadPendingRewriteRequests).
 //   - 'blocked'         -> a non-waivable stop. Never resets planner shards, never
 //                           retried with identical header content. Task 15 owns any
 //                           richer gate-routing/operator-choice flow for this

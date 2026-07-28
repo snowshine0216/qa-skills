@@ -1,6 +1,6 @@
 /**
  * In-process coverage for the review_exhaustion_result.json cleanup fix (P1 #374 4.3,
- * runStage.mjs handleReviewExhausted, ~line 1088):
+ * review/reviewExhaustionHandlers.mjs's handleReviewExhausted):
  *
  *   await unlink(resultPath).catch((error) => {
  *     if (error.code !== 'ENOENT') throw error
@@ -18,8 +18,12 @@
  *
  * Both cases call the exported runReview directly (not through the CLI main guard) with
  * task.stages.review.status = 'in_progress' (never 'completed') so execution actually
- * reaches the unlink at runStage.mjs:1088 instead of short-circuiting at the
- * `if (task.stages.review.status === 'completed') return state` guard at line 1102.
+ * reaches the unlink in review/reviewExhaustionHandlers.mjs's handleReviewExhausted
+ * instead of short-circuiting at the
+ * `if (task.stages.review.status === 'completed') return state` guard at the top of
+ * review/reviewStage.mjs's runReview. (Line numbers deliberately omitted — the
+ * citations they replaced were stale twice over before either construct left
+ * runStage.mjs at all.)
  *
  * The mock is parameterized via a single vi.hoisted state object that each test sets
  * before invoking runReview and resets in its `finally` — the mock factory reads it at
@@ -214,7 +218,7 @@ describe('review result cleanup — unlink catch branch coverage (P1 #374 4.3)',
 
       // This proves the resolve path AND that we actually reached the unlink under test:
       // task.stages.review.status was 'in_progress' going in (never 'completed'), so the
-      // short-circuit at runStage.mjs:1102 did not fire.
+      // short-circuit at the top of review/reviewStage.mjs's runReview did not fire.
       const result = await runReview(state, { runDir })
       expect(result.task.stages.review.status).toBe('completed')
 

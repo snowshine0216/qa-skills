@@ -1,8 +1,9 @@
 // skills/qa-browser-test/scripts/lib/unit-commit/findingsSummary.mjs
 // Slice 2 of the runStage.mjs decomposition (see
 // docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
-// from runStage.mjs. These three helpers serve runFinalReport (2860) and
-// runExecution (2200, 2479), which both stay in runStage.mjs — they are NOT
+// from runStage.mjs. These three helpers serve runFinalReport (Slice 6 moved
+// it to run-reporting/finalReportStage.mjs) and runExecution (Slice 7b moved
+// it to pipeline/executionStage.mjs) — they are NOT
 // object-creation-stage helpers despite having sat physically near
 // runObjectCreation in the monolith (see object-provisioning/objectCreationStage.mjs
 // for the four that genuinely are). Sits beside findingsTracker.mjs, which

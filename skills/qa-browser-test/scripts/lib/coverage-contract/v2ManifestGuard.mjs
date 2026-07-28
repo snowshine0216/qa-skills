@@ -7,14 +7,15 @@
 // standalone progress reconcile, the reconcile-from-disk repair path)
 // without a readable frozen coverage_execution_manifest.json to back it.
 //
-// Before this guard, that combination fell through to runStage.mjs's legacy
+// Before this guard, that combination fell through to the legacy
 // `depends_on`-array eligibility arm, which crashes with
 // `TypeError: .every is not a function` on a v2 unit's string `depends_on`
 // (parsed from test_progress.md's `**Depends on:**` line) — a hard crash,
 // not just a silent under-gate. This module owns the one shared check every
-// call site (runStage.mjs's runExecution, progressReconciler.mjs's
-// reconcileProgress, unit-commit/reconciler.mjs's reconcileFromDisk) uses so
-// none of them reimplements signal detection or the validity contract.
+// call site (pipeline/executionStage.mjs's runExecution,
+// progressReconciler.mjs's reconcileProgress, unit-commit/reconciler.mjs's
+// reconcileFromDisk) uses so none of them reimplements signal detection or
+// the validity contract.
 //
 // No I/O here: callers read the manifest/text themselves and pass the
 // already-resolved values in.
@@ -66,7 +67,8 @@ export function hasDeclaredV2Signal({ progressText = null, scenarioIds = [] } = 
 /**
  * Pure: the full v2 identity signal — hasDeclaredV2Signal OR a raw v2-shaped
  * header token even without the marker. Used where a single call site owns
- * the entire "any v2 signal at all" check (runStage.mjs's runExecution).
+ * the entire "any v2 signal at all" check (pipeline/executionStage.mjs's
+ * runExecution).
  */
 export function hasV2Signal({ progressText = null, scenarioIds = [] } = {}) {
   return hasDeclaredV2Signal({ progressText, scenarioIds }) || hasV2ShapedHeaders(progressText)
@@ -79,8 +81,8 @@ export function hasV2Signal({ progressText = null, scenarioIds = [] } = {}) {
  * structural only — parses as an object, declares
  * `coverage_contract_version: 2`, and carries a non-empty `execution_units`
  * array. Full staleness/content-hash freshness checking is NOT this
- * function's job — that stays runStage.mjs's (generateCoverageExecutionManifest
- * / the stale-manifest guard around it).
+ * function's job — that belongs to manifestGeneration.mjs
+ * (generateCoverageExecutionManifest / assertManifestNotStale).
  */
 export function isReadableManifest(manifest) {
   return manifest !== null
@@ -118,8 +120,8 @@ export function assertManifestReadable({ signal, manifest, hint = '' } = {}) {
 /**
  * Pure: convenience wrapper over assertManifestReadable for the common case
  * where a caller wants the FULL combined signal (hasV2Signal) computed from
- * progressText + scenarioIds in one call — this is what runStage.mjs's
- * runExecution guard uses.
+ * progressText + scenarioIds in one call — this is what
+ * pipeline/executionStage.mjs's runExecution guard uses.
  */
 export function assertV2ManifestPresence({ progressText = null, scenarioIds = [], manifest, hint = '' } = {}) {
   assertManifestReadable({ signal: hasV2Signal({ progressText, scenarioIds }), manifest, hint })

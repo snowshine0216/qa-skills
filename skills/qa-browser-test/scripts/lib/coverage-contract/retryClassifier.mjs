@@ -40,9 +40,12 @@ function classificationCap(classification) {
 }
 
 // Pure: how many MORE attempts are allowed right now. `maxSpawnAttempts` is the caller's
-// global dispatch ceiling (runStage.mjs's MAX_SPAWN_ATTEMPTS — passed explicitly rather
-// than imported here, since runStage.mjs already imports scenarioRunner.mjs and an
-// import back from this module would cycle). The tighter of the two caps always wins, so
+// global dispatch ceiling (pipeline/stageLimits.mjs's MAX_SPAWN_ATTEMPTS — still passed
+// explicitly rather than imported here, so the cap a caller actually enforced stays
+// visible in this function's own signature; the cycle that originally forced the
+// parameter is gone, since stageLimits.mjs is a leaf constants module and importing it
+// would no longer reach back into the CLI entrypoint). The tighter of the two caps
+// always wins, so
 // a transient classification can never out-retry the global ceiling.
 export function retriesRemaining(classification, attemptsSoFar, maxSpawnAttempts) {
   const cap = Math.min(classificationCap(classification), maxSpawnAttempts ?? Infinity)

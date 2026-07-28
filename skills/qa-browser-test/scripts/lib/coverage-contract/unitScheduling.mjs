@@ -16,7 +16,8 @@ import { deriveStatusFromComponents } from '../object-provisioning/componentRead
 // to this unit (another unit's/object's component verification, same as a producer's pass
 // status or a shared setup check) and can change between resumes — a component-scoped
 // retry (C2.6) can flip the named component to 'ready' out of band, so this reason must
-// re-open (isSchedulingBlocked/hasReopenableBlockedUnit below) rather than stay permanently
+// re-open (isSchedulingBlocked below, and eligibilityInputs.mjs's
+// hasReopenableBlockedUnit, which reads this same set) rather than stay permanently
 // terminal, exactly like the other two.
 export const SCHEDULING_BLOCK_CODES = new Set([
   'DEPENDENCY_UNMET', 'SETUP_BLOCKED', 'RETRY_EXHAUSTED', 'OBJECT_COMPONENT_NOT_READY',
