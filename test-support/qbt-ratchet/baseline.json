@@ -69,10 +69,6 @@
       "lines": 240
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
-      "lines": 612
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
       "lines": 730
     },
@@ -292,11 +288,6 @@
       "path": "skills/qa-browser-test/scripts/lib/pipeline/cliArgs.mjs",
       "name": "parseArgs",
       "lines": 77
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
-      "name": "runExecution",
-      "lines": 565
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
