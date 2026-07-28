@@ -17,6 +17,7 @@ import { readFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import { parseModuleSource } from './parse.mjs'
 import { isProductionModule } from './scope.mjs'
+import { QPO_SCOPE } from './scopes.mjs'
 
 const STATIC_TYPE = 'ImportDeclaration'
 const REEXPORT_TYPES = new Set(['ExportNamedDeclaration', 'ExportAllDeclaration'])
@@ -70,9 +71,9 @@ export function resolveRelativeSpecifierPath(fromRelPath, specifier) {
  * POSIX path, or null if it is external (bare package, node: builtin) or
  * resolves outside production scope.
  */
-export function resolveSpecifier(fromRelPath, specifier) {
+export function resolveSpecifier(fromRelPath, specifier, scope = QPO_SCOPE) {
   const resolved = resolveRelativeSpecifierPath(fromRelPath, specifier)
-  return resolved !== null && isProductionModule(resolved) ? resolved : null
+  return resolved !== null && isProductionModule(resolved, scope) ? resolved : null
 }
 
 /**
@@ -81,11 +82,11 @@ export function resolveSpecifier(fromRelPath, specifier) {
  * Propagates ModuleParseError — a file that will not parse fails the whole
  * run; never a partial graph.
  */
-export async function buildImportGraph(repoRoot, files) {
+export async function buildImportGraph(repoRoot, files, scope = QPO_SCOPE) {
   const sortedFiles = [...files].sort()
   const perFile = await Promise.all(sortedFiles.map((relPath) => readAndExtract(repoRoot, relPath)))
 
-  const edges = dedupeEdges(perFile.flatMap(({ relPath, specifiers }) => edgesForFile(relPath, specifiers)))
+  const edges = dedupeEdges(perFile.flatMap(({ relPath, specifiers }) => edgesForFile(relPath, specifiers, scope)))
   const unresolvableDynamic = perFile
     .flatMap(({ relPath, specifiers }) => specifiers.unresolvableDynamic.map((u) => ({ file: relPath, line: u.line })))
     .sort(compareUnresolvable)
@@ -98,17 +99,17 @@ async function readAndExtract(repoRoot, relPath) {
   return { relPath, specifiers: extractSpecifiers(source, relPath) }
 }
 
-function edgesForFile(fromRelPath, specifiers) {
+function edgesForFile(fromRelPath, specifiers, scope) {
   return [
-    ...edgesForKind(fromRelPath, specifiers.static, 'static'),
-    ...edgesForKind(fromRelPath, specifiers.reexport, 'reexport'),
-    ...edgesForKind(fromRelPath, specifiers.dynamic, 'dynamic'),
+    ...edgesForKind(fromRelPath, specifiers.static, 'static', scope),
+    ...edgesForKind(fromRelPath, specifiers.reexport, 'reexport', scope),
+    ...edgesForKind(fromRelPath, specifiers.dynamic, 'dynamic', scope),
   ]
 }
 
-function edgesForKind(fromRelPath, specifierList, kind) {
+function edgesForKind(fromRelPath, specifierList, kind, scope) {
   return specifierList
-    .map((specifier) => resolveSpecifier(fromRelPath, specifier))
+    .map((specifier) => resolveSpecifier(fromRelPath, specifier, scope))
     .filter((resolved) => resolved !== null)
     .map((to) => ({ from: fromRelPath, to, kind }))
 }

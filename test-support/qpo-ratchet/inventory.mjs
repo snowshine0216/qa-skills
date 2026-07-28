@@ -17,6 +17,7 @@ import { listProductionModules } from './scope.mjs'
 import { buildImportGraph } from './importGraph.mjs'
 import { namesForDeclaration, identifierName } from './astDeclarationNames.mjs'
 import { extractModuleFacts } from './facadeImportExtraction.mjs'
+import { QPO_SCOPE } from './scopes.mjs'
 
 const OVERSIZED_FUNCTION_LINES = 50
 
@@ -54,9 +55,9 @@ export function buildModuleRecord(source, filePath, graph) {
  * `repoRoot`, builds the whole-repo import graph once, reads each file, and
  * returns the complete inventory sorted by path. Propagates ModuleParseError.
  */
-export async function buildInventory(repoRoot) {
-  const files = await listProductionModules(repoRoot)
-  const graph = await buildImportGraph(repoRoot, files)
+export async function buildInventory(repoRoot, scope = QPO_SCOPE) {
+  const files = await listProductionModules(repoRoot, scope)
+  const graph = await buildImportGraph(repoRoot, files, scope)
   const sources = await Promise.all(files.map((relPath) => readFile(join(repoRoot, relPath), 'utf8')))
   const modules = files
     .map((relPath, i) => buildModuleRecord(sources[i], relPath, graph))

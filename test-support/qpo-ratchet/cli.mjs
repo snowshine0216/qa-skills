@@ -24,9 +24,11 @@ import { pruneBaseline } from './baselinePruning.mjs'
 import { formatComparison, formatAssignmentIssues, formatClosureViolations } from './reportFormat.mjs'
 import { formatFacadeFindings, formatUnresolvableChains } from './reportFormat.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
+import { resolveScope, QPO_SCOPE } from './scopes.mjs'
 
 const USAGE = `Usage: node test-support/qpo-ratchet/cli.mjs [--update | --report | --help | --close-batch <batch-id>]
 
+  --scope <id>  Which tree to measure: qpo (default) or qbt.
   (no flag)   Check the current tree against the committed baseline + assignments.
               Exits 0 if compliant, 1 if regressed.
   --update    Prune resolved (now-compliant) entries from baseline.json.
@@ -53,16 +55,32 @@ instead of waiting for --update to clear it.
 `
 
 const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const BASELINE_RELATIVE_PATH = 'test-support/qpo-ratchet/baseline.json'
-const ASSIGNMENTS_RELATIVE_PATH = 'test-support/qpo-ratchet/assignments.json'
+
+// A leading `--scope <id>` is consumed here and the REMAINING argv is parsed
+// exactly as before, so every pre-existing invocation and every pinned
+// parseFlag behavior (unknown flag -> exit 2, bare --update, --close-batch
+// <id>) is byte-identical when the flag is absent.
+function splitScope(argv) {
+  if (argv[0] !== '--scope') return { scopeId: QPO_SCOPE.id, rest: argv }
+  return { scopeId: argv[1], rest: argv.slice(2) }
+}
 
 /** Real work, no process.exit. Returns the exit code. */
 export async function runCli(argv, options = {}) {
   const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT
   const log = options.log ?? console.log
   const logError = options.logError ?? console.error
-  const flag = parseFlag(argv)
 
+  const { scopeId, rest } = splitScope(argv)
+  let scope
+  try {
+    scope = resolveScope(scopeId)
+  } catch (err) {
+    logError(`${err.message}\n\n${USAGE}`)
+    return 2
+  }
+
+  const flag = parseFlag(rest)
   if (flag.kind === 'unknown') {
     logError(`Unknown flag: ${flag.name}\n\n${USAGE}`)
     return 2
@@ -72,12 +90,12 @@ export async function runCli(argv, options = {}) {
     return 0
   }
   if (flag.kind === 'report') {
-    log(JSON.stringify(await buildInventory(repoRoot), null, 2))
+    log(JSON.stringify(await buildInventory(repoRoot, scope), null, 2))
     return 0
   }
-  if (flag.kind === 'update') return runUpdate(repoRoot, log, logError)
-  if (flag.kind === 'close-batch') return runCloseBatch(repoRoot, flag.batchId, log, logError)
-  return runCheck(repoRoot, log, logError)
+  if (flag.kind === 'update') return runUpdate(repoRoot, scope, log, logError)
+  if (flag.kind === 'close-batch') return runCloseBatch(repoRoot, scope, flag.batchId, log, logError)
+  return runCheck(repoRoot, scope, log, logError)
 }
 
 function parseFlag(argv) {
@@ -93,11 +111,15 @@ function parseFlag(argv) {
   return { kind: 'unknown', name: argv.join(' ') }
 }
 
-async function loadCurrentFindings(repoRoot) {
-  const inventory = await buildInventory(repoRoot)
-  const files = await listProductionModules(repoRoot)
-  const graph = await buildImportGraph(repoRoot, files)
-  return { inventory, findings: deriveFindings(inventory.modules, graph), facade: deriveFacadeFindings(inventory.modules) }
+async function loadCurrentFindings(repoRoot, scope) {
+  const inventory = await buildInventory(repoRoot, scope)
+  const files = await listProductionModules(repoRoot, scope)
+  const graph = await buildImportGraph(repoRoot, files, scope)
+  return {
+    inventory,
+    findings: deriveFindings(inventory.modules, graph, scope.entrypoints),
+    facade: deriveFacadeFindings(inventory.modules, scope),
+  }
 }
 
 // Facade-routed imports are gated exactly like the other findings (own
@@ -111,10 +133,10 @@ function facadeProblems(baseline, facade) {
   return { ok, lines, facadeComparison }
 }
 
-async function runCheck(repoRoot, log, logError) {
-  const baseline = JSON.parse(await readFile(join(repoRoot, BASELINE_RELATIVE_PATH), 'utf8'))
-  const assignments = JSON.parse(await readFile(join(repoRoot, ASSIGNMENTS_RELATIVE_PATH), 'utf8'))
-  const { findings, facade } = await loadCurrentFindings(repoRoot)
+async function runCheck(repoRoot, scope, log, logError) {
+  const baseline = JSON.parse(await readFile(join(repoRoot, scope.baselinePath), 'utf8'))
+  const assignments = JSON.parse(await readFile(join(repoRoot, scope.assignmentsPath), 'utf8'))
+  const { findings, facade } = await loadCurrentFindings(repoRoot, scope)
 
   const comparison = compareToBaseline(baseline, findings)
   const assignmentCheck = validateAssignments(assignments, computeViolationPaths(findings))
@@ -129,10 +151,10 @@ async function runCheck(repoRoot, log, logError) {
   return 1
 }
 
-async function runUpdate(repoRoot, log, logError) {
-  const baselinePath = join(repoRoot, BASELINE_RELATIVE_PATH)
+async function runUpdate(repoRoot, scope, log, logError) {
+  const baselinePath = join(repoRoot, scope.baselinePath)
   const baseline = JSON.parse(await readFile(baselinePath, 'utf8'))
-  const { findings, facade } = await loadCurrentFindings(repoRoot)
+  const { findings, facade } = await loadCurrentFindings(repoRoot, scope)
   const comparison = compareToBaseline(baseline, findings)
   const facadeCheck = facadeProblems(baseline, facade)
 
@@ -159,10 +181,10 @@ async function runUpdate(repoRoot, log, logError) {
 // Otherwise runs the SAME regression check as the no-flag path, plus the
 // absolute-limits closure check, and fails (exit 1) if either is unhappy —
 // so closing a batch can never pass while some other file has regressed.
-async function runCloseBatch(repoRoot, batchId, log, logError) {
-  const assignments = JSON.parse(await readFile(join(repoRoot, ASSIGNMENTS_RELATIVE_PATH), 'utf8'))
-  const baseline = JSON.parse(await readFile(join(repoRoot, BASELINE_RELATIVE_PATH), 'utf8'))
-  const { inventory, findings, facade } = await loadCurrentFindings(repoRoot)
+async function runCloseBatch(repoRoot, scope, batchId, log, logError) {
+  const assignments = JSON.parse(await readFile(join(repoRoot, scope.assignmentsPath), 'utf8'))
+  const baseline = JSON.parse(await readFile(join(repoRoot, scope.baselinePath), 'utf8'))
+  const { inventory, findings, facade } = await loadCurrentFindings(repoRoot, scope)
 
   const closure = checkBatchClosure(assignments, inventory.modules, batchId)
   if (closure.unknownBatch) {

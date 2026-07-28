@@ -1,0 +1,160 @@
+# qa-browser-test runStage.mjs decomposition — progress
+
+## Slice 0 — put qa-browser-test under the ratchet, and prove the gate bites
+
+Slice 0 is structural-movement-only: no production code under
+`skills/qa-browser-test/` changes. It extends the existing
+`test-support/qpo-ratchet/` measurement core (already generalized across
+Tasks 1–4 with a scope descriptor) to cover qa-browser-test, seeds its
+baseline from the real tree, and makes the measurement enforcing via a
+vitest gate — then proves, by deliberately breaking it and watching it
+break, that the gate actually catches a regression.
+
+### Seeded baseline counts (`test-support/qbt-ratchet/baseline.json`)
+
+Measured across 153 production files under
+`skills/qa-browser-test/scripts` (scope `QBT_SCOPE`, entrypoint
+`skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs`):
+
+| metric | count |
+|---|---|
+| oversized modules | 46 |
+| oversized functions | 49 |
+| cycles | 3 |
+| reverse dependencies | 2 |
+| unresolvable dynamic imports | 0 |
+| facade-routed imports | 8 |
+
+52 total violation paths are recorded in
+`test-support/qbt-ratchet/assignments.json`: `runStage.mjs` is assigned to
+`slice-8`; the remaining 51 are assigned to `deferred`. With this baseline
+and this assignment set, `npm run ratchet:qbt` exits 0:
+`OK — no ratchet regressions, all violations assigned.`
+
+### The bite proof
+
+**Step 3 — mutate.** Grew a currently-compliant qa-browser-test module
+(191 lines, absent from both `baseline.json` and `assignments.json`) past
+the 200-line threshold with the exact command from the task brief:
+
+```bash
+node -e "
+const fs=require('fs');
+const p='skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs';
+fs.appendFileSync(p, '\n'+Array.from({length:400},(_,i)=>'// ratchet bite probe '+i).join('\n')+'\n');
+console.log('grew', p, 'to', fs.readFileSync(p,'utf8').split('\n').length, 'lines');
+"
+```
+
+Output: `grew skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs to 593 lines`.
+
+**Step 4 — observe red.**
+
+`npx vitest run test-support/tests/qbtRatchetGate.test.mjs` — 3 of 4 tests
+failed (the fourth, `validateAssignments`'s companion `staleBaselineEntries`
+check, is not shown here; the three below are). Verbatim failure output:
+
+```
+ FAIL  test-support/tests/qbtRatchetGate.test.mjs > the committed qa-browser-test baseline is enforcing against the real tree > compareToBaseline reports ok:true, naming any regression concretely on failure
+AssertionError: Ratchet regressions found:
+{
+  "newOversizedModules": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs",
+      "lines": 592
+    }
+  ],
+  "grownModules": [],
+  "newOversizedFunctions": [],
+  "grownFunctions": [],
+  "newCycles": [],
+  "newReverseDeps": []
+}: expected false to be true // Object.is equality
+
+ FAIL  test-support/tests/qbtRatchetGate.test.mjs > the committed qa-browser-test baseline is enforcing against the real tree > validateAssignments passes against the committed assignments.json
+AssertionError: assignments.json is out of sync:
+{
+  "ok": false,
+  "unassigned": [
+    "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs"
+  ],
+  "unknownBatch": [],
+  "assignedButNotAViolation": []
+}: expected { ok: false, …(3) } to deeply equal ObjectContaining{…}
+
+ FAIL  test-support/tests/qbtRatchetGate.test.mjs > the committed qa-browser-test baseline is enforcing against the real tree > exits 0 as a real subprocess against the committed tree
+AssertionError: stdout:
+
+stderr:
+RATCHET REGRESSIONS:
+NEW oversized module: skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs (592 lines, limit 200)
+UNASSIGNED violation (edit assignments.json): skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs
+: expected 1 to be +0 // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+```
+
+`npm run ratchet:qbt` — exit 1, verbatim output:
+
+```
+> qa-skills@0.15.7.0 ratchet:qbt
+> node test-support/qpo-ratchet/cli.mjs --scope qbt
+
+RATCHET REGRESSIONS:
+NEW oversized module: skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs (592 lines, limit 200)
+UNASSIGNED violation (edit assignments.json): skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs
+```
+
+Both the vitest gate and the CLI named the correct file and the correct
+violation kind (`NEW oversized module` / `newOversizedModules`, plus the
+cascading `UNASSIGNED violation` because a brand-new violation path has no
+entry in `assignments.json`). The line count the ratchet measured (592) is
+one less than the mutation script's own `split('\n').length` count (593)
+because the appended block ends with a trailing newline, which
+`split('\n')` counts as one extra empty element; the ratchet's own line
+counter does not. Either way the file crossed the 200-line threshold by a
+wide margin, and both tools agreed on which file did it. The gate bites.
+
+**Step 5 — revert and re-confirm green.**
+
+```bash
+git checkout -- skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs
+```
+
+`wc -l` on the reverted file: 191 lines (back to the pre-mutation state).
+
+`npx vitest run test-support/tests/qbtRatchetGate.test.mjs`:
+
+```
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+```
+
+`npm run ratchet:qbt`:
+
+```
+> qa-skills@0.15.7.0 ratchet:qbt
+> node test-support/qpo-ratchet/cli.mjs --scope qbt
+
+OK — no ratchet regressions, all violations assigned.
+```
+
+Exit code confirmed 0. `git status --porcelain` after the revert showed
+only the new, intentionally-added `test-support/tests/qbtRatchetGate.test.mjs`
+— no residue from the probe.
+
+### Full-suite result (Step 7)
+
+`npx vitest run skills/qa-browser-test lib test-support` — passed with
+only the two known, pre-existing, out-of-scope failures in
+`lib/tests/qaSkillDocumentationDiagrams.test.mjs` (root-caused to a
+separate workstream). No other failures. See the task-5 report for the
+exact tallies observed on this run.
+
+### What's next
+
+Slices 1–8 do the actual `runStage.mjs` decomposition, closing batches
+`slice-1` through `slice-8` in `assignments.json` one at a time against
+this now-enforcing gate. `deferred` remains the resting place for
+violations not yet in scope of any planned slice.
