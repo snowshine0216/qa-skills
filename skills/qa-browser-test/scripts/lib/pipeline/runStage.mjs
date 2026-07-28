@@ -13,13 +13,12 @@
 import { readFile, writeFile, unlink, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join, dirname, resolve, basename } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
-  loadState, saveState, defaultTask, defaultRun,
-  updateStageStatus, updateScenarioStatus, isRunCompleted,
-  beginStage, finishStage,
+  loadState, saveState,
+  updateScenarioStatus, isRunCompleted,
   beginStageWithEvent, finishStageWithEvent, resetStage,
 } from '../run-context/workflowState.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
@@ -46,7 +45,7 @@ import { assignLanes } from '../browser-session/laneScheduler.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { initProgressFile, updateProgressFile } from '../progress-tracking/progressTracker.mjs'
 import { readJson, writeJson, writeJsonAtomic, fileExists, nowIso } from '../../../../../lib/json-io.mjs'
-import { isDebugMode, debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
+import { debugInit, debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { loadRegistry, mergeProfileWithOverrides, deleteProfile, saveRegistry } from '../environment/profileRegistry.mjs'
 import { buildProfilesManifest } from '../environment/profilesStageBuilder.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
@@ -55,7 +54,7 @@ import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.
 // emission must not charge a retry attempt. runStageMarkDispatched.mjs owns that transition.
 import { appendScenarioEndEvent, appendProgressEvent, appendSpawnEvent, appendAgentCompleteEvent, appendArtifactReadyEvent, appendChecksActivatedEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
-import { assertSafeUnitName, objectContainerDir, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
+import { assertSafeUnitName, scenarioContainerDir, unitResultPath, unitMetaPath, unitCheckJournalPath, attemptScratchDir, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { buildAuditReport } from '../object-provisioning/auditReportBuilder.mjs'
