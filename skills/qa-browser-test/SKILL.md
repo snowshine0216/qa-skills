@@ -199,8 +199,9 @@ See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and
 ## Output
 
 ```
-output/qa-browser-test/<RUN_ID>/
+output/qa-browser-test/<FEATURE_KEY>/runs/<RUN_ID>/
 ├── task.json / run.json         ← workflow + run state
+├── strategy-test/<FEATURE_KEY>/ ← Stage 1: the strategy-test run owning knowledge capture
 ├── objects_to_create/           ← Stage 2/5 canonical object store (manifest.json,
 │                                   metadata.json, shards/*.json) — every NEW run
 ├── test_progress/               ← Stage 3+ canonical progress store (manifest.json,
@@ -224,7 +225,16 @@ Canonical and legacy forms of the same artifact never legitimately coexist — o
 fail closed on that ambiguity; only `migrate-run-artifacts` resolves it (see **Canonical Run
 Artifacts & Migration**).
 
-Strategy-test run dir: `output/strategy-test/runs/<run-id>/` — referenced via `run.json.strategy_test_run_dir`.
+The run root is **run-scoped and resolved against the MAIN worktree**, so a re-run never
+clobbers its predecessor and a linked worktree does not write runs that die with it. Feature
+key is `--run-id`; the run id under `runs/` is minted at Stage 1 and named by `--resume-run-id`.
+
+Strategy-test run dir: `<run-dir>/strategy-test/<FEATURE_KEY>/`, stored ABSOLUTE in
+`run.json.strategy_test_run_dir`. It folds under the run so a run is ONE directory and
+persisting a backtest means copying one path. `QA_STRATEGY_TEST_RUNS_ROOT` overrides the
+parent for tests. Runs created before this layout kept their tree at
+`output/strategy-test/runs/<FEATURE_KEY>/`; their stored path still resolves, and the
+qa-browser-test run migration does not move it.
 
 ## Orchestrator Loop
 

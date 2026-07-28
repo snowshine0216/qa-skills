@@ -4,13 +4,12 @@
 // from runStage.mjs: the init stage driver, runInit.
 import { readFile, cp, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { join, dirname, resolve } from 'node:path'
+import { join, dirname } from 'node:path'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugInit, debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
-import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
+import { beginStrategyTestRun } from './strategyTestBegin.mjs'
 import { normalizeSeed } from '../object-provisioning/seedNormalizer.mjs'
 import { bindStrategyTestRun } from '../../../../../lib/strategy-test/runBinding.mjs'
 
@@ -149,36 +148,15 @@ export async function runInit(state, opts) {
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
-  const repoRoot = resolveRepoRoot()
-  const stCli = join(repoRoot, 'bin', 'strategy-test-run')
-  const args = ['begin', task.run_id, '--repo-root', repoRoot, '--json']
-  if (process.env.QA_STRATEGY_TEST_RUNS_ROOT) {
-    args.push('--runs-root', resolve(process.env.QA_STRATEGY_TEST_RUNS_ROOT))
-  }
-  const result = spawnSync(process.execPath, [stCli, ...args], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
-  if (result.signal === 'SIGTERM') {
-    throw new Error(
-      `strategy-test-run begin timed out after 30 minutes. The strategy-test-run process is still running.\n` +
-      `  Check status manually: ${stCli} ${args.join(' ')}`
-    )
-  }
-  if (result.status !== 0) {
-    const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
-    throw new Error(`strategy-test-run begin failed: ${errOut}\n  retry: ${stCli} ${args.join(' ')}`)
-  }
-  let payload
-  try { payload = JSON.parse(result.stdout) } catch {
-    throw new Error(`strategy-test-run begin returned non-JSON output: ${result.stdout}`)
-  }
-  if (!payload?.ok || typeof payload.run_dir !== 'string') {
-    throw new Error(`strategy-test-run begin payload missing ok/run_dir: ${result.stdout}`)
-  }
+  const stRun = beginStrategyTestRun({ runDir: opts.runDir, featureKey: task.run_id })
 
   // Phase 1c: store the ABSOLUTE run dir plus the checkout it was created in. Storing it
   // repo-root-relative is what stranded BCIN-8194 — resolveRepoRoot() returns the WORKTREE
   // root inside a worktree, so when that worktree was deleted every later stage resolved
-  // the same relative path against the main repo, where it had never existed.
-  const runWithPath = bindStrategyTestRun(updatedRun, { runDir: payload.run_dir, repoRoot })
+  // the same relative path against the main repo, where it had never existed. The fold-in
+  // (see strategyTestBegin.mjs) makes stRun.runDir absolute under opts.runDir already, so
+  // bindStrategyTestRun's resolve() is a no-op for new runs — it still carries legacy ones.
+  const runWithPath = bindStrategyTestRun(updatedRun, { runDir: stRun.runDir, repoRoot: stRun.repoRoot })
 
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
