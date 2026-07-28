@@ -83,14 +83,10 @@ const ALLOWLIST = new Set([
 // Task 14 relocated every root review_result.md read/write in runStage.mjs behind
 // review/shardedReviewStage.mjs's exported `legacyReviewResultFile(runDir)`
 // (mirroring legacyPlannerOutputFile above), so that code no longer embeds the
-// literal itself at all — originally proven below (independent of ALLOWLIST, which
-// runStage.mjs was never added to) by scanning runStage.mjs for zero occurrences of
-// any legacy name. The 2026-07-27 decomposition since moved that code out to
-// review/reviewStage.mjs, leaving runStage.mjs as header + imports + main guard, so
-// the scan below no longer covers the relocation it was written to prove — see its
-// own note. The TRANSITIONAL_REVIEW_ALLOWLIST mechanism is therefore removed
-// entirely now that it is empty, rather than left as dead scaffolding — re-add it
-// (mirroring this same shape) if a future transitional review path needs it.
+// literal itself at all. The TRANSITIONAL_REVIEW_ALLOWLIST mechanism is therefore
+// removed entirely now that it is empty, rather than left as dead scaffolding —
+// re-add it (mirroring this same shape) if a future transitional review path needs
+// it. The property that replaced it is pinned by the review/-tree case below.
 
 // Pure: recursively list every .mjs file under `dir`, path-relative to `dir` with '/'
 // separators (stable across platforms — this repo's dev machines are POSIX, but the
@@ -214,20 +210,33 @@ describe('repository boundary — legacy artifact paths', () => {
 
   // Task 14: the whole point of relocating the root review_result.md read/write
   // behind shardedReviewStage.mjs's legacyReviewResultFile / reviewResultSummaryFile
-  // was to remove TRANSITIONAL_REVIEW_ALLOWLIST entirely rather than merely narrow
-  // it — originally proven here (independent of ALLOWLIST, which runStage.mjs is
-  // deliberately never added to): zero path-directive occurrences of ANY legacy name
-  // (not just review_result.md) in runStage.mjs's own source.
+  // was to remove TRANSITIONAL_REVIEW_ALLOWLIST entirely rather than merely narrow it.
+  // Increment 1 scanned runStage.mjs, which then held the v1 review branch. The
+  // 2026-07-27 decomposition moved that branch into review/reviewStage.mjs and left
+  // runStage.mjs as header + imports + main guard, which made the old single-file
+  // scan VACUOUS — it passed because nothing remained to scan, not because the
+  // relocation held. It is repointed here at the whole review/ tree minus
+  // shardedReviewStage.mjs, the module that legitimately owns both literals, so that
+  // a review module cannot reintroduce a legacy path directive merely by being new.
   //
-  // HONEST STATUS: this case is now VACUOUS and is kept only as a boundary pin.
-  // The 2026-07-27 decomposition reduced runStage.mjs to header + imports + main
-  // guard; the v1 review branch it used to scan lives in review/reviewStage.mjs.
-  // The assertion passes because there is no longer any code in the scanned file,
-  // not because a relocation held. Pointing it at the real successor is a test
-  // change, deliberately not folded into the comment-reconciliation pass that
-  // found it — see the follow-up noted in that PR.
-  it('runStage.mjs no longer contains any quoted legacy-artifact path directive of its own (TRANSITIONAL_REVIEW_ALLOWLIST needed no successor)', () => {
-    const findings = scanFileText('pipeline/runStage.mjs', readFileSync(join(LIB_ROOT, 'pipeline/runStage.mjs'), 'utf8'))
+  // Deliberately NOT routed through scanFileText: that consults ALLOWLIST, so
+  // allowlisting a scanned file would silence this pin along with the main scan,
+  // leaving the boundary with no independent guard. findMatches is used directly (as
+  // the shardedReviewStage.mjs case below already does), which makes "independent of
+  // ALLOWLIST" a property of the code rather than a claim in a comment. The explicit
+  // reviewStage.mjs membership assertion is the anti-vacuity guard: if the successor
+  // is renamed or moved out of review/, this case fails loudly instead of quietly
+  // measuring an empty set the way its predecessor did.
+  it('no review/ module except the allowlist-owning shardedReviewStage.mjs contains a quoted legacy-artifact path directive of its own', () => {
+    const REVIEW_DIR = join(LIB_ROOT, 'review')
+    const files = listMjsFilesRelative(REVIEW_DIR).filter((rel) => rel !== 'shardedReviewStage.mjs')
+    expect(files, 'review/reviewStage.mjs is the relocated v1 review branch this case exists to pin').toContain('reviewStage.mjs')
+    const findings = files.flatMap((rel) => {
+      const text = readFileSync(join(REVIEW_DIR, rel), 'utf8')
+      return LEGACY_NAMES.flatMap((name) => findMatches(text, name)
+        .filter((m) => m.pathDirective)
+        .map((m) => ({ file: `review/${rel}`, line: m.line, name })))
+    })
     expect(findings, `${findings.length} unexpected legacy-path reference(s):\n${formatReport(findings)}`).toEqual([])
   })
 
