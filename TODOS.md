@@ -17,12 +17,18 @@ starting point is `docs/handoffs/2026-07-28-run-trace-qa-browser-test-b0.md`. Th
       stage stage git-tracked knowledge articles into the MAIN checkout's working tree, onto
       whatever branch it has out. It is correctly worktree-local at 11 of its 13 call sites, and
       the approved plan's B0 file list never included it.
-- [ ] **The 20 existing qa-browser-test output directories are not migrated.** New runs land in
-      `<feature>/runs/<run-id>/`; the existing flat directories are still flat and are reached
-      through `resolveLatestRunDirIn`'s pre-migration fallback. `migrateRuns.mjs --skill
-      qa-browser-test --apply` moves real operator data, so it needs an explicit go-ahead — the dry
-      run is safe and already produces the correct mapping with all six variants grouped under
-      their base feature.
+- [x] **The 20 qa-browser-test output directories are migrated** (v0.15.55.0, operator-approved).
+      20 moved, 6 skipped as `already_migrated`, all six variants grouped under their base feature.
+      **All 13,251 files byte-identical** — a sha1 manifest of the whole tree was diffed before and
+      after — and the staging directory cleaned up.
+      **`latest` pointers had to be written by hand for four features.** No legacy run carries
+      `finalized_at`, so the migration wrote zero pointers, and `resolveLatestRunDirIn` falls back
+      to the *lexicographically last* run — which is not recency. `BCIN-8194` resolved to a 37-file
+      backup instead of the 444-file run, `BCIN-8211` to a 20-file "descoped-discarded" variant
+      instead of 981 files, and `BCDA-9359` to an **empty** directory. Pointers were written via
+      `writeLatestPointer` for `BCIN-8194`, `BCIN-8211`, `BCDA-9359` and `BCED-4819`, and all 20
+      features verified to resolve to a non-empty run. **Migrating any other skill will hit this**
+      whenever its runs predate `finalized_at`.
 - [ ] **6 pre-sandboxing test-debris directories sit in the operator's real output tree** —
       `BCFR-1785220663727`, `BCFR-1785220709933`, `qabt-GF2lnv`, `qabt-a7fwDd`,
       `test-dry-run-1785220659960`, `test-dry-run-1785220699967` under

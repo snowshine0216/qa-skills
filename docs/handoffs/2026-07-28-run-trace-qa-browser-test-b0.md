@@ -103,20 +103,48 @@ have caused a regression.** Do not resurrect them:
    qa-browser-test run dir is already main-root-resolved as of `8f27ff06`, so folding the
    strategy-test tree under it inherits that with no second resolver.
 
-### 2. Stop at the migration — do not run `--apply` without the operator
+### 2. ~~Stop at the migration~~ — APPLIED (session 2), with a caveat that needed operator input
 
-`node lib/run-trace/cli/migrateRuns.mjs --skill qa-browser-test --apply` physically moves **20 real
-directories** in the main checkout's `output/qa-browser-test/`. Dry-run it, show the operator the
-mapping, and get an explicit go-ahead. The dry run is safe and free — run it as often as you like.
+`--apply` ran with the operator's explicit go-ahead. Evidence:
 
-The mapping is already correct with zero code change: `FEATURE_KEY_RE` groups all six variants under
-their base feature (`BCED-4819-defect-driven` → `BCED-4819/runs/legacy-BCED-4819-defect-driven`),
-which is the "variants become runs of the base feature" disposition the operator chose.
+- **20 directories moved, 6 skipped (`already_migrated`).** All six variants grouped under their
+  base feature exactly as the dry run predicted, with zero code change.
+- **All 13,251 files byte-identical.** A sha1 manifest of every file under
+  `output/qa-browser-test/` was taken before and after and diffed: the content multiset is
+  unchanged, so nothing was lost or altered. The `.run-trace-migration` staging directory was
+  cleaned up.
+- Top level went 26 → 20 directories.
+
+**The caveat — `LATEST POINTERS (0)`, and why that mattered.** No legacy run carries `finalized_at`
+(it is only stamped going forward), so the migration wrote no pointers, and
+[`resolveLatestRunDirIn`](../../lib/run-trace/resolveRunDir.mjs) line 97 falls back to
+`runs[runs.length - 1]` — the **lexicographically last** run. For the **four** features that have
+variants, that silently picked the wrong directory, where before migration the flat fallback had
+picked the real run:
+
+| Feature | Lexicographic pick | Pointer now names |
+|---|---|---|
+| `BCIN-8194` | `legacy-BCIN-8194.bak-20260724-preregen` (37 files) | `legacy-BCIN-8194` (444) |
+| `BCIN-8211` | `legacy-BCIN-8211.descoped-discarded-20260626` (20) | `legacy-BCIN-8211` (981) |
+| `BCDA-9359` | `legacy-BCDA-9359-new-env` (**0 files**) | `legacy-BCDA-9359-demo` (18) |
+| `BCED-4819` | `legacy-BCED-4819-xverify-0613b` (1519) | unchanged — newest by mtime and a real run |
+
+`latest` pointers were written for all four via `writeLatestPointer` (the same function the
+migration uses, so the format is identical), and every one of the 20 features was then verified to
+resolve to a non-empty run. **Watch for this if you migrate another skill**: a tree whose runs all
+predate `finalized_at` gets zero pointers, and lexicographic order is not recency.
 
 ### 3. Then B1 → B2 → B3 → B4 → X1 → PILOT → S7 → S8 → S9
 
 Per the plan's Steps section. B1's first move is `readCostEvents` / `generateRunReport` gaining a
 `costEventsFilename` parameter — qa-browser-test writes `events.jsonl`, not `cost_events.jsonl`.
+
+**X1 feasibility, checked this session:** `exceljs@4.4.0` resolves from the registry, so decision 8
+is actionable. It would be the **5th** runtime dependency (`@larksuiteoapi/node-sdk`,
+`@markxmind/markxmind-core`, `dotenv`, `jszip`). Worth knowing before you commit: **`jszip` is
+already a runtime dep**, which is the substrate decision 8's rejected alternative would have
+hand-rolled on — so the "one more dep" cost is real but the alternative is not as expensive as the
+decision implies. Decision 8 stands; this is context, not a reversal.
 
 ## Session 2 — what changed and what the last handoff got wrong
 
@@ -207,18 +235,20 @@ Four, all of them corrections made mid-session rather than departures from the a
 
 ## Next command to run
 
-`npm install` is done in this worktree, and `vitestConfigParity` passes as a result — it is the
-fifth apparent failure noted below and was purely environmental.
-
-B0 is complete. The next decision is **item 2 above and it needs the operator**, so start by
-showing them the mapping (read-only, safe to repeat):
+**B0 is fully closed** — code shipped (PR #449, merged), migration applied, `latest` pointers
+written. The next session starts B1. **Reuse this worktree**; it already has `npm install` done and
+`main` merged in.
 
 ```bash
-node lib/run-trace/cli/migrateRuns.mjs --skill qa-browser-test
+cd /Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/qa-browser-test-trace-analysis-ffc35b && git pull origin main
 ```
 
-Then begin B1. Its first move, per the plan:
+Then B1's first move, per the plan — the filename parameter:
 
 ```bash
 grep -n "COST_EVENTS_FILENAME" lib/run-trace/reportIo.mjs
 ```
+
+The pilot feature is **BCIN-8194**; its run now resolves correctly to the 444-file
+`legacy-BCIN-8194` (see item 2), and its `scenarios/campaign_0203fa5f:master/` is the fixture B2's
+unit-grain test is specced against.

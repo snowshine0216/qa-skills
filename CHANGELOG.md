@@ -11,6 +11,11 @@
   - **`scripts/lib/pipeline/strategyTestBegin.mjs`** extracted from `runInit` — a pure `resolveStrategyTestRunsRoot(runDir, env)` plus the `beginStrategyTestRun` I/O. Forced by the qbt ratchet catching `runInit` at 169 → 188 lines and the module at 204 > 200; the ratchet has no accept-growth verb by design.
   - **`SKILL.md`'s Output tree had never been updated for 0.15.54.0's run-scoped directories** and still documented the flat `output/qa-browser-test/<RUN_ID>/`. It now shows `<FEATURE_KEY>/runs/<RUN_ID>/` with `strategy-test/` in the tree, and records the pre-fold-in location for runs that predate it — the qa-browser-test run migration does not move those.
 
+### Changed
+
+- **The qa-browser-test run migration was applied** (operator-approved): 20 directories moved into `<feature>/runs/<run-id>/`, 6 skipped as `already_migrated`, all six variants grouped under their base feature exactly as the dry run predicted with zero code change. **All 13,251 files byte-identical**, verified by diffing a sha1 manifest of the whole output tree before and after; the `.run-trace-migration` staging directory was cleaned up.
+  - **`latest` pointers had to be written by hand for four features, and the reason generalizes.** The migration reported `LATEST POINTERS (0)`: `finalized_at` is only stamped going forward, so no legacy run carries it, and `resolveLatestRunDirIn` therefore falls through to `runs[runs.length - 1]` — the **lexicographically last** run, which is not recency. Before migration the flat fallback happened to name the real run; after it, the four variant-bearing features each named the wrong directory. `BCIN-8194` resolved to a 37-file `.bak-20260724-preregen` instead of the 444-file run, `BCIN-8211` to a 20-file `.descoped-discarded-20260626` instead of 981 files, and `BCDA-9359` to an **empty** directory. Pointers were written through `writeLatestPointer` — the same function the migration uses — for `BCIN-8194`, `BCIN-8211`, `BCDA-9359` and `BCED-4819` (the last already correct, being both newest by mtime and a real run), and all 20 features were then verified to resolve to a non-empty run. **Any future skill migration whose runs predate `finalized_at` will hit this same silent mis-selection.**
+
 ## [0.15.54.0] - 2026-07-28
 
 ### Added
