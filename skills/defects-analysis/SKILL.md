@@ -57,10 +57,10 @@ output/defects-analysis/<run-key>/
 
 ## Orchestrator Loop
 
-Always invoke `orchestrate.sh` with `SPAWN_BRIDGE=orchestrator` so the shell script knows the agent is handling subagent spawning natively:
+Invoke `orchestrate.sh` normally — it emits a spawn manifest and stops; the agent dispatches it and re-enters:
 
 ```
-SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input>
+scripts/orchestrate.sh <input>
 ```
 
 For each phase `0..5`:
@@ -112,8 +112,6 @@ Optional inputs:
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |
 | `TEAMS_WEBHOOK_URL` | Yes | Teams webhook for completion notification |
-| `SPAWN_BRIDGE` | No | LLM bridge: `orchestrator` (recommended for agent sessions), `claude`, `codex`, `stub`; if unset, auto-detected from available CLIs |
-
 ## Output Contract
 
 Always:

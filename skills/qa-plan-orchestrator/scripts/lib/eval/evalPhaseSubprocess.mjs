@@ -42,7 +42,7 @@ function spawnPhaseOnce({ phaseId, featureId, runDir, env = {}, skillRoot = SKIL
     {
       cwd: skillRoot,
       timeout: PHASE_TIMEOUT_MS,
-      env: { ...process.env, ...env, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, ...env },
       encoding: 'utf8',
     },
   )

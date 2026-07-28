@@ -2,15 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  formatStructuredHalt,
-  runValidations,
-  assertValidation,
-  safeReadTask,
-  safeReadFeatureId,
-  archiveFailedRoundOutputs,
-  writeRoundFeedbackArtifact,
-} from '../../lib/postValidate/validationRunner.mjs'
+import { formatStructuredHalt, runValidations, assertValidation, safeReadTask, safeReadFeatureId, writeRoundFeedbackArtifact } from '../../lib/postValidate/validationRunner.mjs'
+import { archiveFailedRoundOutputs } from '../../lib/postValidate/roundArchival.mjs'
 import {
   writeValidatorFeedbackArtifact,
   writeHaltArtifact,

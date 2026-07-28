@@ -26,7 +26,7 @@ import { countLedgerRows, loadCoverageSpineOrThrow, toLedgerCandidate } from '..
 import { assertPhase3RiskVectors } from './phase3RiskGate.mjs'
 
 // preparePhase3Artifacts seeds the ledger with analog-gate candidates as a
-// starting scaffold. In orchestrator mode (SPAWN_BRIDGE=orchestrator) runPhase
+// starting scaffold. Under orchestrator dispatch runPhase
 // is invoked twice per phase: once before agent dispatch (throws SPAWN_MANIFEST
 // and exits) and once after the subagent wrote its output (to trigger
 // post-validation). On the second invocation the subagent has already

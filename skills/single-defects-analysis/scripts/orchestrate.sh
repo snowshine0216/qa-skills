@@ -40,7 +40,7 @@ for PHASE in 0 1 2 3 4 5; do
   if [[ "$PHASE" == "2" ]] && echo "$OUTPUT" | grep -q "SPAWN_MANIFEST:"; then
     MANIFEST_PATH="$(echo "$OUTPUT" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
     if [[ -n "$MANIFEST_PATH" ]]; then
-      if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+      if [[ "${TEST_SPAWN_OUTPUT_MODE:-}" != "materialize" ]]; then
         echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
         # Phase 4 and 5 are handled by the orchestrating agent per SKILL.md — excluded from SPAWN_RESUME_CMD
         echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase2.sh $ISSUE_KEY $RUN_DIR --post && bash $SCRIPT_DIR/phase3.sh $ISSUE_KEY $RUN_DIR"
@@ -54,7 +54,7 @@ for PHASE in 0 1 2 3 4 5; do
   if echo "$OUTPUT" | grep -q "SPAWN_MANIFEST:" && [[ "$PHASE" == "4" || "$PHASE" == "5" ]]; then
     MANIFEST_PATH="$(echo "$OUTPUT" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
     if [[ -n "$MANIFEST_PATH" ]]; then
-      if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+      if [[ "${TEST_SPAWN_OUTPUT_MODE:-}" != "materialize" ]]; then
         echo "SPAWN_ORCHESTRATOR: $MANIFEST_PATH"
         echo "SPAWN_RESUME_CMD: bash $SCRIPT_DIR/phase${PHASE}.sh $ISSUE_KEY $RUN_DIR --post"
         exit 0

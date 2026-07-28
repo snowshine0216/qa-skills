@@ -28,7 +28,7 @@ The normal direction is **evidence → source plan → frozen execution identity
 | Continue an interrupted browser run with unchanged identity | `qa-browser-test --resume` | It resumes the run’s documented manifest loop and mutable execution state. | `bash skills/qa-browser-test/scripts/run.sh --resume <RUN_ID>` |
 | Replace the source scope or frozen execution identity | Stop the current browser run, then create a new run | Regeneration is a new identity, never an in-place repair. | Run the appropriate planner command, then start `qa-browser-test` with the new plan. |
 
-Use `SPAWN_BRIDGE=orchestrator` for production manifest loops. At each `SPAWN_MANIFEST:` signal, forward each manifest entry’s task unchanged, verify its declared output exists, and resume the same owning skill until it emits no further manifest.
+Every production run is a manifest loop. At each `SPAWN_MANIFEST:` signal, forward each manifest entry’s task unchanged, verify its declared output exists, and resume the same owning skill until it emits no further manifest.
 
 ## Happy Path
 

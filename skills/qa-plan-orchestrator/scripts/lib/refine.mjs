@@ -87,7 +87,7 @@ export async function runRefine(featureId, runDir) {
   // states"): re-dispatch any jira/github evidence source recorded as unavailable or
   // pre_implementation, strictly BEFORE the no-op gate below so a refreshed artifact's
   // new hash is what resolveRefineRoundDecision's manifest compares. No try/catch — under
-  // SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed as
+  // orchestrator dispatch this throws OrchestratorSpawnSignal (relayed as
   // SPAWN_MANIFEST), propagating unchanged exactly like every other dispatch in this leg.
   await redispatchStaleSourceEvidence({ featureId, runDir, task: state.task, run: state.run })
 

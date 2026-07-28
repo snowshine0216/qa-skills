@@ -62,15 +62,7 @@ describe('emitObjectsManifest', () => {
 // the default classifier shelled out to a missing skills/qa-dep-classifier/scripts/run.sh
 // and returned { written: false } so objects_to_create.json was never produced).
 describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
-  let prevBridge
-  beforeEach(() => { prevBridge = process.env.SPAWN_BRIDGE })
-  afterEach(() => {
-    if (prevBridge === undefined) delete process.env.SPAWN_BRIDGE
-    else process.env.SPAWN_BRIDGE = prevBridge
-  })
-
-  it('Form A plan emits a qa-dep-classifier spawn manifest and throws (no silent skip) under the orchestrator bridge', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
+  it('Form A plan emits a qa-dep-classifier spawn manifest and throws (no silent skip)', async () => {
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     writeFileSync(planPath, FORM_A_PLAN)
@@ -92,7 +84,6 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
   })
 
   it('promotes staged-only classifier output into the root manifest and emitter response log on resume', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     const stagedPath = join(tmp, '.staging', 'objects-to-create', 'classifier-output.json')
@@ -112,7 +103,6 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
   })
 
   it('is idempotent on resume — returns written:true and dispatches nothing when objects_to_create.json already exists', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     writeFileSync(planPath, FORM_A_PLAN)
@@ -129,7 +119,6 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
   // than the (touched/rewritten) plan's mtime, so the guard must fall through to a
   // fresh classification dispatch rather than short-circuiting on existsSync alone.
   it('regenerates (does not reuse) a stale manifest older than a revised plan', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
 
@@ -155,7 +144,6 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
   })
 
   it('still reuses the manifest when it is newer than (or equal to) the plan (legitimate resume)', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
 
@@ -189,14 +177,18 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
   })
 
-  it('rejects an invalid inline JSON object instead of atomically promoting it to the root manifest', async () => {
-    const bridgePath = join(tmp, 'invalid-classifier.sh')
-    writeFileSync(bridgePath, '#!/bin/sh\nprintf \'{"unexpected":true}\'\n')
-    chmodSync(bridgePath, 0o755)
-    process.env.SPAWN_BRIDGE = bridgePath
+  it('rejects invalid staged classifier output instead of atomically promoting it to the root manifest', async () => {
+    // The subagent ran and wrote garbage. Resume must refuse to promote it —
+    // objects_to_create.json is what phase 7 hands downstream, so a malformed
+    // manifest there is worse than none. (This case used to inject the bad
+    // output by pointing a dispatch-mode selector at a stub binary; the
+    // selector is gone, so the bad output is staged directly.)
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
+    const stagedPath = join(tmp, '.staging', 'objects-to-create', 'classifier-output.json')
     writeFileSync(planPath, FORM_A_PLAN)
+    mkdirSync(join(tmp, '.staging', 'objects-to-create'), { recursive: true })
+    writeFileSync(stagedPath, JSON.stringify({ unexpected: true }))
 
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
 
@@ -213,13 +205,6 @@ import { buildDepClassifierPrompt } from '../lib/objectsManifestEmitter.mjs'
 import { mkdirSync } from 'node:fs'
 
 describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
-  let prevBridge
-  beforeEach(() => { prevBridge = process.env.SPAWN_BRIDGE })
-  afterEach(() => {
-    if (prevBridge === undefined) delete process.env.SPAWN_BRIDGE
-    else process.env.SPAWN_BRIDGE = prevBridge
-  })
-
   const ALIASED_MANIFEST = {
     standalone_files: [],
     strategy_objects: [
@@ -230,7 +215,6 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
   }
 
   it('normalizes an agent-written manifest on the orchestrator resume path', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     writeFileSync(planPath, FORM_A_PLAN)
@@ -262,7 +246,6 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
   })
 
   it('leaves a malformed manifest untouched for downstream validators', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     writeFileSync(planPath, FORM_A_PLAN)
@@ -341,15 +324,7 @@ describe('buildDepClassifierPrompt — typed kinds, physical_base, and knowledge
 })
 
 describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context (Task 5)', () => {
-  let prevBridge
-  beforeEach(() => { prevBridge = process.env.SPAWN_BRIDGE })
-  afterEach(() => {
-    if (prevBridge === undefined) delete process.env.SPAWN_BRIDGE
-    else process.env.SPAWN_BRIDGE = prevBridge
-  })
-
   it('includes the wiki_knowledge context path in the dispatched task when present', async () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
     writeFileSync(planPath, FORM_A_PLAN)

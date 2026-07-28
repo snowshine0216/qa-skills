@@ -50,7 +50,7 @@ Jenkins auth is resolved by matching the job URL's origin against known `JENKINS
 
 ## Vision Analysis
 
-Set `SPAWN_BRIDGE=orchestrator` (agent session) to enable vision analysis via the orchestrator's native image capabilities.
+Vision analysis runs through the agent's native image capabilities: the skill emits a spawn manifest and the calling agent dispatches it.
 
 ## Telemetry (run last)
 

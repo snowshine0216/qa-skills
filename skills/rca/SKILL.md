@@ -79,17 +79,12 @@ The skill finds PRs via three sources, deduplicating across all:
 | `JIRA_BASE_URL` | Yes | e.g. `https://company.atlassian.net` |
 | `JIRA_EMAIL` | Yes | Atlassian account email (used with API token for Basic auth) |
 | `JIRA_API_TOKEN` | Yes | Jira API token (user settings → security) |
-| `SPAWN_BRIDGE` | No | `orchestrator` (recommended for agent sessions) / `claude` / `codex` / `stub`; if unset, auto-detected from available CLIs |
-| `LLM_MODEL` | No | Model name; defaults to `claude-sonnet-4-6` |
 
-## Bridge Auto-Detection
+## Dispatch
 
-When `SPAWN_BRIDGE` is unset, the skill tries:
-1. `claude` CLI (if installed)
-2. `codex` CLI (if installed)
-3. Anthropic/OpenAI API (if `LLM_API_KEY` or `ANTHROPIC_API_KEY` is set)
-4. GitHub Copilot via `GITHUB_TOKEN`
-5. `stub` mode (writes placeholder output — useful for testing)
+The skill writes a spawn manifest and prints `SPAWN_MANIFEST: <path>`. The calling
+agent dispatches the named subagent, which writes the output file. There is no
+in-process LLM call and no bridge to select (see CLAUDE.md "Spawn Bridge").
 
 ## Telemetry (run last)
 

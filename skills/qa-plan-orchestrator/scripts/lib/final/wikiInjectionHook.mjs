@@ -13,10 +13,18 @@
 // Extracting it here is what makes "both paths run the same hook" a fact
 // rather than two implementations that agree today.
 import { saveState } from '../workflowState/runStateIO.mjs'
-import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { recordFailedStep, recordStep } from '../trace/stepTrace.mjs'
 import { tracePhaseSpawnPause } from '../cli/phaseTrace.mjs'
 
 export const WIKI_INJECTION_STEP = 'wiki_knowledge_injection'
+
+// Pure: the escape hatch for the skip gate. An operator who believes the existing
+// article is wrong (rather than merely unchanged) forces a recompile with
+// --force-wiki-compile; the gate's failure direction is otherwise toward
+// compiling, so this is rarely needed and deliberately explicit.
+export function isForcedCompile(env = process.env) {
+  return String(env.FQPO_FORCE_WIKI_COMPILE || '').trim().toLowerCase() === 'true'
+}
 
 // Specifiers stay INLINE LITERALS. Hoisting them to consts reads tidier and
 // makes the ratchet's import graph unresolvable — it cannot follow a
@@ -32,22 +40,47 @@ async function printIngestAdvisory(featureId) {
   } catch { /* advisory module unavailable — skip silently */ }
 }
 
+// A skip is a TERMINAL state, like compiled — not a pause. It clears any pending
+// compile marker (so a stale one cannot resurrect a dispatch the gate declined)
+// and records which article stands.
+async function handleCompileSkipped(result, { state, runDir, phaseId }) {
+  console.log(`[wiki][compile] Compile skipped: ${result.reason}`)
+  await recordStep(runDir, { phaseId, name: WIKI_INJECTION_STEP, status: 'skipped', reason: result.reason })
+  await clearPendingCompile(state, result.articlePath)
+}
+
+// Shared by the two terminal branches: clear the pending marker so a stale one
+// cannot resurrect a dispatch, and record which article now stands.
+async function clearPendingCompile(state, articlePath) {
+  if (!state) return
+  state.run.wiki_pending_llm_output_file = null
+  state.run.wiki_compiled_article_path = articlePath || null
+  await saveState(state)
+}
+
 /**
- * Handle the result of injectKnowledge. Four branches: compiled,
- * no-files-collected, pending (orchestrator-bridge), and error.
+ * Handle the result of injectKnowledge: skipped, compiled, pending,
+ * no-files-collected, or error.
  *
- * When result.pending is true: emits SPAWN_MANIFEST: <path> to stdout and exits 0.
- * The outer orchestrator loop detects SPAWN_MANIFEST, dispatches qa-wiki-compiler,
- * then re-runs with --resume so injectKnowledge is called again with opts.llmOutputFile.
+ * `pending` emits `SPAWN_MANIFEST: <path>` and exits 0; the orchestrating agent
+ * dispatches qa-wiki-compiler and re-runs with --resume so injectKnowledge is
+ * called again with opts.llmOutputFile.
  */
 export async function handleWikiInjectionResult(result, { state, featureId, runDir, phaseId = 'phase7' } = {}) {
+  // The SKIP branch. Phase 7 used to dispatch qa-wiki-compiler on every finalize,
+  // so a feature rewrote its own article each run and then retrieved that rewrite
+  // as prior knowledge on the next one — the 2026-07-27 pilot's finding #5, where
+  // the single article retrieved was BCIN-8194's own previous output. A skip must
+  // name WHICH article and WHY, in the log and in the trace, or it is just a
+  // quieter version of the silence this pipeline exists to remove.
+  if (result?.skipped) {
+    await handleCompileSkipped(result, { state, runDir, phaseId })
+    return
+  }
+
   if (result?.compiled) {
-    console.log(`[wiki] Knowledge compiled for ${featureId ?? ''}`)
-    if (state) {
-      state.run.wiki_pending_llm_output_file = null
-      state.run.wiki_compiled_article_path = result.articlePath || null
-      await saveState(state)
-    }
+    console.log(`[wiki][compile] Knowledge compiled for ${featureId ?? ''}`)
+    await clearPendingCompile(state, result.articlePath)
     return
   }
 
@@ -68,7 +101,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
   }
 
   if (result?.reason === 'no-files-collected') {
-    console.log(`[wiki] No output files to ingest for ${featureId ?? ''}`)
+    console.log(`[wiki][compile] No output files to ingest for ${featureId ?? ''}`)
     return
   }
 
@@ -99,7 +132,7 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
     // collector's derived output/<source>/<key>/ now holds only `latest` and
     // `runs`, so without this the hook collects zero files for every feature
     // and injection is silently inert on BOTH finalization paths.
-    const opts = { sourceRunDir: runDir }
+    const opts = { sourceRunDir: runDir, force: isForcedCompile(process.env) }
     if (state?.run?.wiki_pending_llm_output_file) {
       opts.llmOutputFile = state.run.wiki_pending_llm_output_file
     }

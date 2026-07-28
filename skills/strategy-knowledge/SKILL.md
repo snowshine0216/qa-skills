@@ -46,7 +46,7 @@ bash skills/strategy-knowledge/scripts/run.sh scan
 # Collect raw output from a source skill run
 bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test --run BCIN-1234
 
-# Compile raw output into a wiki article (requires SPAWN_BRIDGE)
+# Compile raw output into a wiki article (two passes — emit manifest, then --llm-output)
 bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
 ```
 
@@ -98,7 +98,7 @@ After a successful collect, prints an advisory with the next `compile` command.
 
 ### `compile --source <skill> --run <key>`
 
-Send raw collected files to the LLM (via `SPAWN_BRIDGE`) and synthesize a wiki article.
+Send raw collected files to the `qa-wiki-compiler` subagent and synthesize a wiki article.
 The output article is written to `knowledge/domain/` or `knowledge/operational/` with
 `status: draft`.
 
@@ -109,7 +109,6 @@ The output article is written to `knowledge/domain/` or `knowledge/operational/`
 
 - `--source`: source skill name
 - `--run`: Jira issue key
-- Requires `SPAWN_BRIDGE` env var to be set (e.g. `SPAWN_BRIDGE=orchestrator`)
 - On error, prints a copy-pasteable retry command
 
 After compile, run `reindex` to update `_catalog.json`.
@@ -131,7 +130,6 @@ LLM-merges the rest into it as duplicates. Emits `SPAWN_MANIFEST_FUSE`; re-run w
 `--fuse-output <file>` to apply.
 
 - `--source` / `--run`: identify the same-source group to consolidate
-- Requires `SPAWN_BRIDGE=orchestrator`
 - Fewer than 2 same-source, non-reviewed entries: no-op, exits 0
 
 > **Capability-matrix fusion guard (Item 3.6, ADR 0025):** a `capability-matrix`-tagged
@@ -157,7 +155,7 @@ Two outcomes per draft:
   archived. Emits `SPAWN_MANIFEST_PROMOTE`; re-run with `--promote-output <file>` to apply.
 
 `promote` is invoked **automatically in qa-plan-orchestrator Phase 0** (before wiki
-retrieval, under `SPAWN_BRIDGE=orchestrator`) so the current run reads a freshly curated
+retrieval) so the current run reads a freshly curated
 base; it is also available standalone here. Disable the Phase 0 trigger with
 `STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. The bare `reindex` command does NOT promote.
 
@@ -224,8 +222,6 @@ Consumer output includes `[wiki] Loaded N articles` or `[wiki] No knowledge load
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `KNOWLEDGE_DIR` | Override knowledge directory path | `${repoRoot}/knowledge` |
-| `SPAWN_BRIDGE` | LLM bridge for `compile` command | required for compile |
-
 ## Lifecycle
 
 ```bash
@@ -239,10 +235,10 @@ bash skills/strategy-knowledge/scripts/run.sh init
 bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test --run BCIN-1234
 ```
 
-> **Compile mode under `SPAWN_BRIDGE=orchestrator`:** the command emits `SPAWN_MANIFEST: <path>` and exits 0. The orchestrator dispatches the `qa-wiki-compiler` subagent (definition at `.claude/agents/qa-wiki-compiler.agent.md`), which writes the article body to `knowledge/raw/<source>/<run>/llm_compile_output.md`. Re-run the same command with `--llm-output knowledge/raw/<source>/<run>/llm_compile_output.md` and the script validates and writes the article to `knowledge/operational/`. CLI-only sessions can still pass `SPAWN_BRIDGE=claude` for inline LLM calls.
+> **Compile mode:** the command emits `SPAWN_MANIFEST: <path>` and exits 0. The calling agent dispatches the `qa-wiki-compiler` subagent (definition at `.claude/agents/qa-wiki-compiler.agent.md`), which writes the article body to `knowledge/raw/<source>/<run>/llm_compile_output.md`. Re-run the same command with `--llm-output knowledge/raw/<source>/<run>/llm_compile_output.md` and the script validates and writes the article to `knowledge/operational/`. There is no in-process alternative. Compile SKIPS entirely — logging which article and why — when an article already covers this source/run and no collected raw file has changed since it was written; pass `--force` to override.
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
+bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
 
 # 3. Rebuild index
 bash skills/strategy-knowledge/scripts/run.sh reindex

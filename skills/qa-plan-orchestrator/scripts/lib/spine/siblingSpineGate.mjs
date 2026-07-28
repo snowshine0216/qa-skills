@@ -137,7 +137,7 @@ async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPa
     outputPath: paths.path,
     roundFeedbackPath,
   })
-  // Under SPAWN_BRIDGE=orchestrator with no cached output yet, this throws
+  // Under orchestrator dispatch with no cached output yet, this throws
   // OrchestratorSpawnSignal (relayed by runPhaseCli as SPAWN_MANIFEST);
   // control reaches the code below only once the attempt file already exists
   // (a cache hit) or a non-orchestrator bridge ran synchronously.

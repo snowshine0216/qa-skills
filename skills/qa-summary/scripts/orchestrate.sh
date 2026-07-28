@@ -83,7 +83,10 @@ handle_phase_completion() {
     fi
 
     rm -f "$current_output_file"
-    if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+    # The test seam materializes stub outputs in-process and continues; every
+    # real run hands the manifest to the calling agent, which dispatches it and
+    # re-enters (CLAUDE.md "Spawn Bridge").
+    if [[ "${TEST_SPAWN_OUTPUT_MODE:-}" != "materialize" ]]; then
       echo "SPAWN_MANIFEST: $manifest_path"
       exit 0
     fi

@@ -57,12 +57,13 @@ describe('isCachedOutputResume', () => {
     if (dir) { rmSync(dir, { recursive: true, force: true }); dir = undefined }
   })
 
-  it('is always false under a non-orchestrator bridge, even with a fully-written output file', async () => {
+  // This used to also assert "always false under a non-orchestrator dispatch
+  // mode". There is only one dispatch mode now (CLAUDE.md "Spawn Bridge"), so a
+  // fully-written output file IS a cached resume regardless of environment.
+  it('is true when every expected output file is already fully written', async () => {
     dir = mkdtempSync(join(tmpdir(), 'cached-resume-'))
     writeFileSync(join(dir, 'phase1_jira_output.md'), 'real content')
-    await withEnvOverride({ SPAWN_BRIDGE: 'claude' }, async () => {
-      await expect(isCachedOutputResume('phase1', 'FEAT-1', dir, { requested_source_families: ['jira'] })).resolves.toBe(false)
-    })
+    await expect(isCachedOutputResume('phase1', 'FEAT-1', dir, { requested_source_families: ['jira'] })).resolves.toBe(true)
   })
 
   it('is false under the orchestrator bridge when the expected output file does not exist', async () => {

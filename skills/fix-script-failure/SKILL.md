@@ -54,7 +54,7 @@ and calls phase4.sh directly.
 ## Invoke
 
 ```bash
-SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh <input> [--batch <progress_json>]
+scripts/orchestrate.sh <input> [--batch <progress_json>]
 ```
 
 - `<input>`: path to `report.md` (single mode) OR empty string (batch mode — uses TC_ID/SPEC_FILE/ERROR_MSG/BASE_URL env vars)
@@ -300,7 +300,7 @@ Handle the output signal from `phase4.sh --post`:
 After user confirms `CONFIRM_REVERT:`:
 ```bash
 git -C "$SPEC_REPO" revert --no-edit "$COMMIT_SHA"
-SPAWN_BRIDGE=orchestrator scripts/orchestrate.sh "$INPUT" --iteration $NEXT_ITER [--batch "$PROGRESS_JSON"]
+scripts/orchestrate.sh "$INPUT" --iteration $NEXT_ITER [--batch "$PROGRESS_JSON"]
 ```
 
 The `--iteration N` flag causes orchestrate.sh to skip Phase 1 and jump to Phase 2 (re-plan with retry_error.json context).

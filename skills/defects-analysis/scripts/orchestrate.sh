@@ -147,7 +147,10 @@ for phase in 0 1 2 3 4 5; do
 
   if [[ "$output" == *"SPAWN_MANIFEST:"* ]]; then
     manifest_path="$(echo "$output" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1)"
-    if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
+    # The test seam materializes stub outputs in-process and continues; every
+    # real run hands the manifest to the calling agent, which dispatches it and
+    # re-enters via --post (CLAUDE.md "Spawn Bridge").
+    if [[ "${TEST_SPAWN_OUTPUT_MODE:-}" != "materialize" ]]; then
       exit 0
     fi
     node "$SCRIPT_DIR/spawn_from_manifest.mjs" "$manifest_path" --cwd "$RUN_DIR"

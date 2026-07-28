@@ -225,7 +225,9 @@ async function main() {
     const manifestPath = resolve(outputDir, 'image-analysis-manifest.json')
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
 
-    if (process.env.SPAWN_BRIDGE === 'orchestrator') {
+    // The test seam materializes stub verdicts in-process; every real run hands
+    // the manifest to the calling agent (CLAUDE.md "Spawn Bridge").
+    if (process.env.TEST_SPAWN_OUTPUT_MODE !== 'materialize') {
       console.log(`SPAWN_ORCHESTRATOR: ${manifestPath}`)
       process.exit(0)
     }
@@ -276,7 +278,6 @@ async function main() {
     ci: ciLabel,
     view: args.view,
     job: args.job,
-    bridge: process.env.SPAWN_BRIDGE ?? 'orchestrator',
     failingJobs: failingJobs.length,
     imagePairsAnalyzed: allImagePairs.length,
     resultsCount: allResults.length,

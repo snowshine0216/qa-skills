@@ -60,7 +60,8 @@ The table below is listed in **execution order**, which is the order
 ```bash
 # Phase pipeline
 bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] \
-    [--confluence-url <url>] [--figma-url <url>] [--feature-type <decl>] [--allow-provisional-ux]
+    [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <decl>] [--allow-provisional-ux] \\
+    [--reuse-evidence-from <run-id|latest>] [--force-wiki-compile]
 
 # Refine verb (mutually exclusive with the phase pipeline)
 bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux] [--feature-type <decl>]
@@ -76,7 +77,12 @@ Every option `run.sh --help` prints is documented here;
 - `--resume` — Continue the unique **unfinalized** run of this feature, from its last completed phase (phases already recorded in `task.json` are skipped). Without it, a fresh run identity is minted: a new directory at `output/qa-plan-orchestrator/<KEY>/runs/<run-id>/`, a new `run_key` and a new `started_at`, so re-running a feature never overwrites the previous plan. If an unfinalized run already exists, a fresh start is **refused** (exit 3) and the exact resume command is printed to stderr — a half-finished run is never silently forked. If *two* runs are unfinalized, `--resume` is ambiguous and also refuses, listing both; disambiguate with `--run-id`.
 - `--run-id <id>` — Resume a **named** run, e.g. `--resume --run-id 20260724T084616Z-bd9fc994`. Needed only to disambiguate when two runs of the same feature are unfinalized at once. Run ids are the directory names under `output/qa-plan-orchestrator/<KEY>/runs/`.
 - `--no-xf-audit` — One-shot opt-out of Phase 4.5 for this run (sets `FQPO_XF_AUDIT_DISABLED_BY_CLI=true`, overriding `FQPO_XF_AUDIT_ENABLED`)
-- `--confluence-url <url>` — Seed Confluence page URL for Phase 0. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run.
+- `--confluence-url <url>` — The design page for this feature. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run. **Phase 0 halts with `HALT_DESIGN_LINK_UNCONFIRMED` (exit 7) when a feature has neither this nor `--no-design`** — a plan built without a design doc silently loses every testable contract it would have cited, and its wiki retrieval degrades to the Jira key alone. The answer is persisted to `references/design-map/<KEY>.json` and asked ONCE EVER; supplying this later overwrites an earlier `--no-design`.
+- `--reuse-evidence-from <run-id|latest>` — Carry this feature's **jira, confluence and figma** evidence forward from a previous run instead of re-fetching it. Built for the stratified backtest, where re-fetching measures the fetchers rather than the pipeline being calibrated. **GitHub change impact, sibling-plan retrieval and wiki retrieval are always re-run**: the first moves between runs and feeds the phase-3 risk gate's change ids, and the other two are what the backtest measures. A family whose source artifacts are incomplete is re-fetched whole — a partial copy's gaps are indistinguishable from real absences. The reuse is stamped into `run.json` and `run_report.json` (`evidence_reused_from`, `evidence_reuse`) so a cohort can never mistake a carried-forward run for a full one.
+- `--defer-risk <RISK_ID>` (with `--reason <text>`, `--approved-by <name>`, `--approval-role <role>`, optional `--estimated-cost <text>`) — A VERB, like `--refine`: records an approved accepted-risk disposition for a **P2/P3** risk that no scenario can cover, writing a `deferred_coverage[]` entry into the run's coverage ledger, then exits. Runs no phase and consumes no attempt. **This is an operator signature and no agent may supply one** — `plan-constraints.md` allows an uncovered P2/P3 risk only with an approval, and a deferral without one is silent trimming. **P0/P1 are refused**: their direct coverage is mandatory, so the remedy there is to add the coordinate to the spine's `platform_matrix` or re-scope the risk. Phase 3 writes `context/unsatisfiable_risk_coordinates_<KEY>.json` naming the per-risk remedy whenever it detects a risk whose coordinates no scenario can declare.
+- `--reason <text>` / `--approved-by <name>` / `--approval-role <role>` / `--estimated-cost <text>` — Required (except `--estimated-cost`) companions of `--defer-risk`; meaningless on their own.
+- `--force-wiki-compile` — Recompile this feature's wiki article at phase 7 even when the existing one already covers the collected raw content unchanged. **Phase 7 skips that compile by default**, logging which article and why (`article_already_current:`): recompiling identical inputs costs a full subagent dispatch, churns the article, and feeds the next run's retrieval its own prior output — the self-citation the 2026-07-27 pilot reproduced live.
+- `--no-design` — Proceed WITHOUT design ingestion. Recorded against a name and date (`FQPO_DESIGN_DECIDED_BY`, else `JIRA_EMAIL`/`USER`) in the same shard, and disclosed in the final plan header as `Design Document | — design ingestion skipped by operator decision`. Use it when you know there is no design doc — not merely when you lack the link. **No agent may choose this on an operator's behalf.**
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
 - `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
 - `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
@@ -651,7 +657,7 @@ advisory supplementary input thereafter, and its influence flows forward into `q
 ### Catalog reindex + draft promotion (Phase 0, before retrieval)
 
 Before retrieving, Phase 0 reindexes the knowledge catalog in-process and — under
-`SPAWN_BRIDGE=orchestrator` — promotes pending `draft` domain/operational articles into the
+Promotes pending `draft` domain/operational articles into the
 reviewed base (novel drafts flipped in place; mergeable drafts fused into a related reviewed
 article via the `qa-wiki-compiler` subagent, then archived). This replaces the former Phase 4.5
 reindex preflight, so the whole run reads a freshly reindexed and curated base. Disable with
@@ -828,8 +834,6 @@ that fed the deterministic token-bag retrieval.
 | `FEISHU_APP_ID` | Feishu app ID — the Phase 7 notification goes to Feishu **by default** |
 | `FEISHU_APP_SECRET` | Feishu app secret |
 | `FEISHU_CHAT_ID` | Feishu chat ID the completed-plan card is posted to (Phase 7 fails the notification if unset) |
-| `SPAWN_BRIDGE` | Agent bridge: `orchestrator`, `claude`, `codex`, `stub`, or `auto` (default: `auto`). Auto-detect order: `claude` CLI → `codex` CLI → `stub`. **Use `orchestrator` for any real run** (see Orchestrator Loop) — it is mandatory for phases 5a/5b and required for true Phase 1 parallelism. The `copilot` and `api` bridges have been removed and throw an error. |
-
 ### Optional
 
 | Variable | Description |
@@ -846,10 +850,10 @@ that fed the deterministic token-bag retrieval.
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+Invoke normally — the agent dispatches every spawn manifest this skill emits:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>
 ```
 
 Each phase that spawns agents emits `SPAWN_MANIFEST: <path>` and exits 0.
@@ -956,8 +960,8 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
 ## Parallelism Note
 
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
-`SPAWN_BRIDGE=claude` or `SPAWN_BRIDGE=codex`, `callBridge()` uses `spawnSync` (blocking),
-so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=orchestrator`.
+Parallelism comes from ONE manifest naming every phase-1 agent: the calling agent
+dispatches them together. A per-agent manifest would serialize the fan-out.
 
 ## Telemetry (run last)
 

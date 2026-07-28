@@ -165,7 +165,7 @@ Classifications: `real_regression`, `environment_flake`, `false_alarm`, `needs_h
 
 Report structure: Overview (counts, root cause summary) → Needs Human Review → Real Regressions → Environment/False Alarm details. All sections include Jenkins URLs.
 
-Image analysis uses manifest-based spawn via `image-comparison-reviewer` agent. Set `SPAWN_BRIDGE=orchestrator` (agent session) for real analysis.
+Image analysis uses manifest-based spawn via the `image-comparison-reviewer` agent: the script emits a manifest and the calling agent dispatches it.
 
 ## Execution Rules (for Claude)
 
@@ -205,7 +205,7 @@ bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS \
   --rubrics '{"imageComparison":{"maxDiffPixels":50,"maxDriftPercent":1.0,"pixelCountPatterns":[]}}'
 
 # Use orchestrator bridge (agent session)
-SPAWN_BRIDGE=orchestrator bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
+bash skills/jenkins/scripts/analyze-view.sh --ci android_ci --view SNOW_JOBS
 
 ```
 
@@ -222,7 +222,7 @@ Results are written to `output/jenkins/<view>/<YYYY-MM-DD-HHMMSS>/`:
 
 ### SPAWN_ORCHESTRATOR Mode (parallel Agent sub-agents)
 
-When `SPAWN_BRIDGE=orchestrator`, the script emits two special lines and exits:
+The script emits two special lines and exits:
 
 ```
 SPAWN_ORCHESTRATOR: /path/to/spawn_manifest.json

@@ -1,16 +1,15 @@
-// Batch-8 extraction from runPhase.mjs (postValidate service, step 1 of N):
-// the accumulating validator runner + its halt/feedback-artifact machinery.
-// Moved verbatim, no behavior change. See scripts/test/postValidate/validationRunner.test.mjs
-// for the byte-compatibility pin (formerly scripts/test/runPhase.structuredHalt.test.mjs).
-import { readFile, rename, writeFile, mkdir } from 'node:fs/promises'
+// Batch-8 extraction from runPhase.mjs (postValidate service): the accumulating
+// validator runner plus its halt/feedback-artifact machinery. Byte-compatibility
+// pinned by scripts/test/postValidate/validationRunner.test.mjs.
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileExists } from '../../../../../lib/json-io.mjs'
 import { appendAdvisory, nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { toSnakeCase } from '../reviewContracts/validatorLabels.mjs'
 import { writeValidatorFeedbackArtifact, writeHaltArtifact, writePostValidationRecord } from './validationArtifacts.mjs'
 import { recordValidationOutcome } from './validationTrace.mjs'
-import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { archiveFailedRoundOutputs } from './roundArchival.mjs'
+import { assertValidationIsConverging } from './convergenceGuard.mjs'
 
 /**
  * Pure: build a standardized halt block (QPO-14). The block format is
@@ -54,44 +53,9 @@ export async function safeReadFeatureId(runDir) {
   return String(task?.feature_id || '').trim()
 }
 
-export const ARCHIVE_STEP = 'archive_rejected_round'
-
-// I/O: archive each failed round output file to a `.rejected-<timestamp>` sibling.
-// Removing the round-numbered agent output is what forces the next --resume to
-// re-spawn (readExistingOutputIfReady no longer finds cached content) instead of
-// re-validating the identical rejected content (Defect B). Best-effort per file.
-//
-// S4: still best-effort and still never masks the halt — but a failure here
-// loses the round's evidence AND leaves the cached output for the resume to
-// re-validate, and nothing said so. `context` is optional so the pre-S4
-// two-argument call sites are unchanged.
-export async function archiveFailedRoundOutputs(outputFiles, timestamp, context = {}) {
-  const archived = []
-  for (const outputFile of outputFiles) {
-    if (!outputFile || !(await fileExists(outputFile))) continue
-    const target = `${outputFile}.rejected-${timestamp}`
-    try {
-      await rename(outputFile, target)
-      archived.push(target)
-    } catch (error) {
-      if (context.runDir) {
-        await recordFailedStep(context.runDir, {
-          phaseId: context.phaseId,
-          name: ARCHIVE_STEP,
-          error,
-          context: `rejected-round output NOT archived, so --resume will re-validate it: ${outputFile}`,
-        })
-      }
-    }
-  }
-  return archived
-}
-
-// I/O: write the round-feedback artifact that prependRoundFeedback consumes on
-// the re-spawn (context/<phaseId>_round_feedback.md). Pairs with the output
-// archival above so the re-spawned agent sees the prior failures instead of
-// silently reproducing them (Defect B). This activates the previously-dead
-// in-prompt "read validator feedback on the next attempt" path.
+// I/O: write context/<phaseId>_round_feedback.md, which prependRoundFeedback
+// puts into the re-spawn prompt. Pairs with the archival above so the re-spawned
+// agent sees the prior failures instead of silently reproducing them (Defect B).
 export async function writeRoundFeedbackArtifact({ runDir, phaseId, failures }) {
   const contextDir = join(runDir, 'context')
   await mkdir(contextDir, { recursive: true })
@@ -111,8 +75,8 @@ export async function writeRoundFeedbackArtifact({ runDir, phaseId, failures }) 
 }
 
 // Surfaces every check's warnings identically to assertValidation (console.log +
-// optional advisory append). Split out of runValidations (batch-8) purely to
-// bring it under the 50-line function limit — no behavior change.
+// optional advisory append). Split out of runValidations (batch-8) for the
+// 50-line function limit — no behavior change.
 function surfaceCheckWarnings(checks) {
   for (const { label, result, advisoryContext } of checks) {
     for (const warning of result.warnings || []) {
@@ -126,22 +90,27 @@ function surfaceCheckWarnings(checks) {
 
 // QPO-13 / QPO-14: on a validation failure, write structured feedback artifacts
 // the agent can read on the next --resume attempt, and throw a halt error
-// formatted for operator readability (HALT_REASON / PHASE / NEXT_ACTION + the
-// full failure list). Split out of runValidations (batch-8) purely to bring it
-// under the 50-line function limit — no behavior change.
+// formatted for operator readability.
 //
-// Defect B — validation-failure repair protocol. The just-failed round's agent
-// output is cached and would short-circuit the next --resume, re-validating the
-// identical rejected content and burning attempts to the cap. Archive it (so the
-// resume re-spawns) and write <phaseId>_round_feedback.md (so the re-spawn prompt
-// carries the failures). Explicit failedOutputFile(s) override the resolved set
-// (used by tests / callers that already know the path).
+// Defect B — the repair protocol. The just-failed round's agent output is cached
+// and would short-circuit the next --resume, re-validating the identical rejected
+// content and burning attempts to the cap. Archive it (so the resume re-spawns)
+// and write <phaseId>_round_feedback.md (so the re-spawn prompt carries the
+// failures). Explicit failedOutputFile(s) override the resolved set.
 async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
   const labelledFailures = failedChecks.flatMap(({ label, result }) =>
     (result.failures || []).map((failure) => `${label}: ${failure}`),
   )
   const task = await safeReadTask(runDir)
   const featureId = String(task?.feature_id || '').trim()
+
+  // Convergence check BEFORE the repair protocol: archiving and re-spawning
+  // cannot help a round that reproduced its predecessor exactly.
+  const loopHalt = await assertValidationIsConverging({ phaseId, runDir, task, failures: labelledFailures })
+  if (loopHalt) {
+    await writeHaltArtifact({ runDir, phaseId, structuredHalt: loopHalt })
+    throw new Error(loopHalt)
+  }
 
   const explicitOutputs = [options.failedOutputFile, ...(options.failedOutputFiles || [])].filter(Boolean)
   const outputFiles = explicitOutputs.length > 0

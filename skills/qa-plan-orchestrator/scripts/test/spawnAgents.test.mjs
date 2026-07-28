@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
-// Unit-test the buildOrchManifest shape via the exported runSingleAgent in orchestrator mode.
-// We test the manifest JSON structure directly since buildOrchManifest is private.
-// We reach it by mocking the bridge to 'orchestrator' and catching OrchestratorSpawnSignal.
+// Unit-test the buildOrchManifest shape via the exported runSingleAgent. We test
+// the manifest JSON structure directly since buildOrchManifest is private, and
+// reach it by catching the OrchestratorSpawnSignal every dispatch throws.
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { runSingleAgent, runSourceFamilyAgents, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../lib/spawnAgents.mjs'
+import { runSingleAgent, runSourceFamilyAgents, OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 async function captureManifest(agentId, prompt, outputFile, opts = {}) {
   const prev = process.env.SPAWN_BRIDGE
@@ -82,26 +82,6 @@ describe('buildOrchManifest — agentName field', () => {
   })
 })
 
-describe('requireOrchestratorBridge', () => {
-  it('throws when bridge is not orchestrator', () => {
-    process.env.SPAWN_BRIDGE = 'claude'
-    try {
-      expect(() => requireOrchestratorBridge('phase5a')).toThrow('SPAWN_BRIDGE=orchestrator')
-      expect(() => requireOrchestratorBridge('phase5a')).toThrow('phase5a')
-    } finally {
-      delete process.env.SPAWN_BRIDGE
-    }
-  })
-
-  it('does not throw when bridge is orchestrator', () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
-    try {
-      expect(() => requireOrchestratorBridge('phase5a')).not.toThrow()
-    } finally {
-      delete process.env.SPAWN_BRIDGE
-    }
-  })
-})
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Merged from the colocated lib/spawnAgents.test.mjs (directory-restructure

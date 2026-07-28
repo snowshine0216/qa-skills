@@ -162,14 +162,9 @@ it('records completed result in TEST_SPAWN_OUTPUT_MODE=materialize', async () =>
   }
 })
 
-it('records failed entry when callBridge returns empty string', async () => {
-  const runDir = await mkdtemp(join(tmpdir(), 'defects-spawn-empty-response-'))
+it('refuses an undispatched manifest instead of recording silent failures', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'defects-spawn-undispatched-'))
   const manifestPath = join(runDir, 'manifest.json')
-  // Use a custom bridge that returns empty output
-  const bridgePath = join(runDir, 'empty-bridge.sh')
-  await writeFile(bridgePath, '#!/usr/bin/env bash\necho ""\n')
-  const { chmodSync } = await import('node:fs')
-  chmodSync(bridgePath, 0o755)
 
   await writeFile(manifestPath, JSON.stringify({
     requests: [
@@ -177,7 +172,7 @@ it('records failed entry when callBridge returns empty string', async () => {
         openclaw: {
           args: {
             task: 'Analyze something',
-            label: 'task-empty',
+            label: 'task-undispatched',
             output_file: 'out.md',
           },
         },
@@ -185,16 +180,12 @@ it('records failed entry when callBridge returns empty string', async () => {
     ],
   }))
 
-  const originalBridge = process.env.SPAWN_BRIDGE
-  process.env.SPAWN_BRIDGE = bridgePath
   try {
-    const result = await runFromManifest(manifestPath)
-    expect(result.failed).toBe(true)
-    const spawnResults = JSON.parse(await readFile(join(runDir, 'spawn_results.json'), 'utf8'))
-    expect(spawnResults.results[0].status).toBe('failed')
-    expect(spawnResults.results[0].error).toMatch(/empty response/)
+    // Dispatch belongs to the calling agent (CLAUDE.md "Spawn Bridge"); a
+    // manifest nobody ran must say so rather than produce a results file whose
+    // rows read like the analysis was attempted and failed on its merits.
+    await expect(runFromManifest(manifestPath)).rejects.toThrow(/SPAWN_MANIFEST_NOT_DISPATCHED/)
   } finally {
-    process.env.SPAWN_BRIDGE = originalBridge
     await rm(runDir, { recursive: true, force: true })
   }
 })

@@ -27,7 +27,7 @@ Options:
   --help, -h                Show this help message
 
 Environment (compile only):
-  SPAWN_BRIDGE              LLM bridge (e.g., SPAWN_BRIDGE=claude)
+  KNOWLEDGE_DIR             Point compile+retrieve at a different knowledge base
 
 Run 'run.sh <command> --help' for command-specific options.
 EOF

@@ -128,14 +128,16 @@ async function phase2(jobResults, runDir) {
   const spawnCount = manifest.requests.length
   console.log(`[ci-batch-report] Spawning ${spawnCount} subagents for failed/running jobs`)
 
-  if (process.env.SPAWN_BRIDGE === 'orchestrator') {
-    console.log(`SPAWN_MANIFEST: ${manifestPath}`)
-    console.log(`SPAWN_RESUME_CMD: bash skills/ci-batch-report/scripts/run.sh --resume ${runDir}`)
-    process.exit(0)
+  // The test seam materializes stub outputs in-process; every real run hands the
+  // manifest to the calling agent (CLAUDE.md "Spawn Bridge").
+  if (process.env.TEST_SPAWN_OUTPUT_MODE === 'materialize') {
+    await runFromManifest(manifestPath)
+    return
   }
 
-  // fallback for testing (TEST_SPAWN_OUTPUT_MODE=materialize or other)
-  await runFromManifest(manifestPath)
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
+  console.log(`SPAWN_RESUME_CMD: bash skills/ci-batch-report/scripts/run.sh --resume ${runDir}`)
+  process.exit(0)
 }
 
 // Effect: phases 3-4 — consolidate reports and write progress

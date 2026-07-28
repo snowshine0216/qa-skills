@@ -126,6 +126,9 @@ function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sib
     manifest: siblingManifest.manifest,
     accounting: sourceAccounting,
     attempted: siblingFeedbackAttempted,
+    // The citations the finalized spine actually resolved — see
+    // spineCompletenessContract for why the accounting row alone is not enough.
+    consumedArtifactIds: sibling.consumedArtifactIds,
   })
 
   const ok = validation.ok && capability.errors.length === 0 && !requiredConsumption
@@ -138,6 +141,9 @@ function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sib
       capabilityErrors: capability.errors,
       requiredConsumption,
       siblingConsumption,
+      // Surfaced so runPhase2_5 can repair a stale `empty` accounting row against
+      // the citations that actually resolved.
+      siblingConsumedArtifactIds: sibling.consumedArtifactIds,
       siblingErrors: sibling.errors,
       // Additive (beyond the plan's minimum diagnostics shape): callers that
       // need to replicate a v1-vs-v2-vs-sibling-hard-error degrade policy

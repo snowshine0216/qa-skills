@@ -9,14 +9,12 @@ import { buildDispatchPlan } from './evalCaseRunnerDispatch.mjs'
 import { buildStateSignature } from './evalOrchestratorState.mjs'
 import { DEFAULT_RESULTS_ROOT, REPO_ROOT, STATE_FILE, nowRunId } from './evalOrchestratorPaths.mjs'
 
-// True when neither SPAWN_BRIDGE=orchestrator nor SUBAGENT_RUNTIME=copilot is set — a direct
-// `node` invocation, which produces serial execution and must be rejected before any subagent
-// dispatch (spec §3.1).
-export function isMissingSpawnAuthority(env) {
-  const spawnBridge = String(env.SPAWN_BRIDGE || '').trim()
-  const subagentRuntime = String(env.SUBAGENT_RUNTIME || '').trim()
-  return spawnBridge !== 'orchestrator' && subagentRuntime !== 'copilot'
-}
+// Spec §3.1's standalone-invocation guard is RETIRED. It rejected a direct `node`
+// invocation because, back when dispatch could fall back to an inline LLM CLI,
+// such a run silently executed every case SERIALLY through that fallback. There
+// is no fallback any more: a run with nobody to dispatch its manifest emits
+// SPAWN_MANIFEST and stops, which announces itself. Guarding on the retired
+// selector would have meant keeping the selector alive purely to be checked.
 
 // Resolves the output-root/state-file paths for this invocation and loads any resumable
 // state (only adopted if its signature matches this exact case-filter/cases-path/results-root

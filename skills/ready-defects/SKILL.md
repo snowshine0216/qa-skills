@@ -38,10 +38,10 @@ bash skills/ready-defects/scripts/orchestrate.sh [refresh_mode] [--run-key <key>
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator` so the shell script knows the agent is handling subagent spawning natively:
+Invoke normally — each phase emits a spawn manifest and stops; the agent dispatches it and re-enters with `--post`:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/ready-defects/scripts/orchestrate.sh
+bash skills/ready-defects/scripts/orchestrate.sh
 ```
 
 For each phase `0..3`:
@@ -56,7 +56,7 @@ For each phase `0..3`:
    - Re-run `scripts/phaseN.sh <run_key> <run_dir> --post`.
 4. Stop on non-zero exit.
 
-**Important:** Each spawned subagent runs `single-defects-analysis` with `SPAWN_BRIDGE` set to a non-orchestrator value so the inner skill handles its own Phase 2 PR spawning. The manifest task string includes the bridge override.
+**Important:** Each spawned subagent runs `single-defects-analysis`, which emits its own Phase 2 spawn manifest for that subagent to dispatch in turn.
 
 ## Environment Variables
 
@@ -70,8 +70,6 @@ For each phase `0..3`:
 | `FEISHU_APP_ID` | No | Feishu app ID — if absent, interactive card skipped |
 | `FEISHU_APP_SECRET` | No | Feishu app secret |
 | `FEISHU_CHAT_ID` | No | Feishu chat ID — if absent, notification skipped |
-| `SPAWN_BRIDGE` | No | Outer bridge: `orchestrator` when agent handles spawning |
-| `INNER_SPAWN_BRIDGE` | No | Bridge for per-defect subagents (default: auto-detect, never `orchestrator`) |
 
 ## Output Contract
 

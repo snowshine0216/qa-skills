@@ -86,15 +86,9 @@ if [[ "$MANIFEST_LEN" -eq 0 ]]; then
   exit 0
 fi
 
-# 5. Handle SPAWN_BRIDGE=orchestrator → SKILL.md takes over parallel sub-agents
-if [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
-  echo "SPAWN_ORCHESTRATOR: $MANIFEST"
-  echo "SPAWN_RESUME_CMD: node $SCRIPT_DIR/generate-report.mjs $RUN_DIR${VIEW:+ --view $VIEW} --ci $CI_LABEL"
-  exit 0
-fi
-
-# 6. Run bridge (copilot → api → claude → codex → stub)
-node "$REPO_ROOT/lib/spawn-bridge.mjs" "$MANIFEST"
-
-# 7. Assemble report + send notifications
-node "$SCRIPT_DIR/generate-report.mjs" "$RUN_DIR" ${VIEW:+--view "$VIEW"} --ci "$CI_LABEL"
+# 5. Hand the manifest to the calling agent, which dispatches the sub-agents in
+#    parallel per SKILL.md and then runs the printed resume command. There is no
+#    in-process alternative (CLAUDE.md "Spawn Bridge").
+echo "SPAWN_ORCHESTRATOR: $MANIFEST"
+echo "SPAWN_RESUME_CMD: node $SCRIPT_DIR/generate-report.mjs $RUN_DIR${VIEW:+ --view $VIEW} --ci $CI_LABEL"
+exit 0

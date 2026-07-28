@@ -6,7 +6,7 @@
 //
 // SIGNAL PROTOCOL: dispatchCapabilityDraftResolver's runSingleAgent call has
 // NO try/catch around it — OrchestratorSpawnSignal (thrown under
-// SPAWN_BRIDGE=orchestrator) must propagate through it, through
+// orchestrator dispatch) must propagate through it, through
 // prepareCapabilityEvidence, and through runPhase2_5 unchanged, exactly like
 // the spine-resolver dispatch in resolveOrDispatchSpine.mjs.
 // ensureCapabilityEvidence itself never dispatches; this function owns that

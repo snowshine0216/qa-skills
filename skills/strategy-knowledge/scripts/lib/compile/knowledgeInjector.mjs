@@ -2,28 +2,33 @@
 // Mirrors the path resolution done by scripts/run.sh (cmd-collect.mjs, cmd-compile.mjs):
 //   knowledgeDir = <repo>/knowledge, rawDir = <knowledgeDir>/raw, outputDir = <repo>/output
 //
-// Modes:
-//   - opts.llmOutputFile present → resume mode. Read the file, call compileFromLlmOutput.
-//   - SPAWN_BRIDGE=orchestrator (or opts.bridge='orchestrator') and no llmOutputFile →
-//       emit a spawn manifest and return { pending: true, manifestPath, llmOutputFile }.
-//       Caller (runStage.mjs::runKnowledgeInjection) writes its own state and signals
-//       SPAWN_MANIFEST so the orchestrator can dispatch the qa-wiki-compiler subagent.
-//   - Otherwise → legacy in-process compile via callBridge (CLI sessions with
-//       SPAWN_BRIDGE=claude/codex/etc.).
+// Three terminal shapes:
+//   - opts.llmOutputFile present → resume. Read the file, compile, stamp what
+//       produced the article, return { compiled: true }.
+//   - the existing article already covers this raw content → { skipped: true,
+//       reason } and NO dispatch. See compileSkipContract.mjs for why.
+//   - otherwise → emit a spawn manifest, return { pending: true, manifestPath,
+//       llmOutputFile }. The caller signals SPAWN_MANIFEST so the orchestrating
+//       agent dispatches qa-wiki-compiler and re-enters with the output file.
+//
+// A fourth mode used to compile in-process by piping the prompt to a local LLM
+// CLI; it is gone (CLAUDE.md "Spawn Bridge").
 
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
+import {
+  COMPILE_STAMP_BASENAME,
+  decideCompile,
+  digestRawContent,
+  isCollectedEvidence,
+} from './compileSkipContract.mjs'
 
 async function loadDefaultCollect() {
   const mod = await import('../ingest/rawCollector.mjs')
   return mod.collect
-}
-async function loadDefaultCompile() {
-  const mod = await import('./articleCompiler.mjs')
-  return mod.compile
 }
 async function loadCompileFromLlmOutput() {
   const mod = await import('./articleCompiler.mjs')
@@ -34,7 +39,54 @@ async function loadRawHelpers() {
   return {
     readRawFiles: mod.readRawFiles,
     loadCatalogSlugs: mod.loadCatalogSlugs,
+    loadCatalogEntries: mod.loadCatalogEntries,
     truncateRawContent: mod.truncateRawContent,
+  }
+}
+
+// I/O: the sidecar recording which raw content produced the current article.
+// Unreadable or malformed reads as absent, which decideCompile turns into a
+// compile — the safe direction.
+function readCompileStamp(rawRunDir) {
+  try {
+    return JSON.parse(readFileSync(join(rawRunDir, COMPILE_STAMP_BASENAME), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+// I/O: best-effort. A stamp that fails to write costs one redundant compile next
+// run; a compile refused because the stamp write failed would cost the lessons.
+function writeCompileStamp(rawRunDir, stamp) {
+  try {
+    mkdirSync(rawRunDir, { recursive: true })
+    writeFileSync(join(rawRunDir, COMPILE_STAMP_BASENAME), `${JSON.stringify(stamp, null, 2)}\n`)
+  } catch { /* non-fatal by design */ }
+}
+
+// Pure: `…/operational/my-article-BCIN-1.md` -> `my-article-BCIN-1`. The compile
+// result reports a path; the catalog keys on the slug, and the stamp has to
+// speak the catalog's language for decideCompile to compare them.
+function slugOfArticlePath(articlePath) {
+  const base = String(articlePath ?? '').split('/').pop() ?? ''
+  return base.endsWith('.md') ? base.slice(0, -3) : base
+}
+
+// I/O: raw content as {name, content} rows, for the digest. `readRawFiles`
+// returns one concatenated blob, which cannot distinguish a rename from an edit.
+function readRawRows(rawRunDir) {
+  try {
+    return readdirSync(rawRunDir)
+      .filter(isCollectedEvidence)
+      .filter((name) => {
+        try { return statSync(join(rawRunDir, name)).isFile() } catch { return false }
+      })
+      .map((name) => {
+        try { return { name, content: readFileSync(join(rawRunDir, name), 'utf8') } }
+        catch { return { name, content: '' } }
+      })
+  } catch {
+    return []
   }
 }
 
@@ -76,15 +128,17 @@ function defaultPaths() {
  * @param {string} [runDir] - Run directory; used to read context/knowledge_gaps.json when present
  * @param {{
  *   outputDir?: string, knowledgeDir?: string, rawDir?: string,
- *   bridge?: string, llmOutputFile?: string,
- *   callBridge?: Function, collectFn?: Function, compileFn?: Function
- * }} [opts] - bridge: override SPAWN_BRIDGE for this call (e.g., 'orchestrator' forces manifest-emit mode without mutating the env var).
+ *   llmOutputFile?: string, force?: boolean,
+ *   collectFn?: Function, sourceRunDir?: string
+ * }} [opts] - force: compile even when the existing article still covers this raw content.
  * @returns {Promise<{
  *   compiled: boolean,
  *   pending?: boolean,
+ *   skipped?: boolean,
  *   manifestPath?: string,
  *   llmOutputFile?: string,
  *   articlePath?: string,
+ *   articleSlug?: string,
  *   reason?: string,
  *   error?: string,
  *   retryCommand?: string,
@@ -130,6 +184,16 @@ export async function injectKnowledge(source, runKey, runDir, opts = {}) {
           warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
         }
       }
+      // Stamp what produced this article, so the NEXT run can tell an unchanged
+      // feature from one with new lessons instead of recompiling either way.
+      const rawRunDir = join(rawDir, source, runKey)
+      writeCompileStamp(rawRunDir, {
+        source,
+        run_key: runKey,
+        article_slug: slugOfArticlePath(compileResult.articlePath),
+        raw_digest: digestRawContent(readRawRows(rawRunDir)),
+        compiled_at: new Date().toISOString(),
+      })
       return {
         compiled: true,
         articlePath: compileResult.articlePath,
@@ -137,40 +201,44 @@ export async function injectKnowledge(source, runKey, runDir, opts = {}) {
       }
     }
 
-    // Orchestrator emit path: produce a manifest and pause.
-    if ((opts.bridge ?? process.env.SPAWN_BRIDGE) === 'orchestrator') {
-      const { readRawFiles, loadCatalogSlugs, truncateRawContent } = await loadRawHelpers()
-      const rawRunDir = join(rawDir, source, runKey)
-      const rawContent = truncateRawContent(readRawFiles(rawRunDir))
-      const catalogSlugs = loadCatalogSlugs(knowledgeDir)
-      const nowIso = new Date().toISOString()
-      const knowledgeGaps = _readGaps(runDir)
-      const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso, knowledgeGaps)
-      const llmOutputFile = join(rawRunDir, 'llm_compile_output.md')
-      const manifestPath = join(rawRunDir, 'spawn_manifest_compile.json')
-      const manifest = buildCompileManifest({ source, runKey, prompt, outputFile: llmOutputFile })
-      mkdirSync(dirname(manifestPath), { recursive: true })
-      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
-      return { compiled: false, pending: true, manifestPath, llmOutputFile }
-    }
+    const { readRawFiles, loadCatalogSlugs, loadCatalogEntries, truncateRawContent } = await loadRawHelpers()
+    const rawRunDir = join(rawDir, source, runKey)
 
-    // Legacy in-process path (CLI sessions with SPAWN_BRIDGE=claude/codex/etc).
-    const compileOpts = opts.callBridge ? { callBridge: opts.callBridge } : {}
-    const compileFn = opts.compileFn ?? (await loadDefaultCompile())
-    const compileResult = await compileFn(source, runKey, rawDir, knowledgeDir, compileOpts)
-    if (compileResult.error) {
+    // The skip gate. An article that already covers this exact raw content is
+    // the article a recompile would produce, so dispatching one buys a churned
+    // diff and a self-citation on the next run's retrieval.
+    const decision = decideCompile({
+      catalogEntries: loadCatalogEntries(knowledgeDir),
+      source,
+      runKey,
+      rawDigest: digestRawContent(readRawRows(rawRunDir)),
+      stamp: readCompileStamp(rawRunDir),
+      force: Boolean(opts.force),
+    })
+    if (!decision.compile) {
       return {
         compiled: false,
-        error: compileResult.error,
-        retryCommand: compileResult.retryCommand,
-        warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
+        skipped: true,
+        reason: decision.reason,
+        articleSlug: decision.articleSlug,
+        articlePath: decision.articlePath,
+        warnings: collectResult.warnings ?? [],
       }
     }
-    return {
-      compiled: true,
-      articlePath: compileResult.articlePath,
-      warnings: [...(collectResult.warnings ?? []), ...(compileResult.warnings ?? [])],
-    }
+
+    // Emit a manifest and pause. The orchestrating agent dispatches
+    // qa-wiki-compiler and re-enters through the resume branch above.
+    const rawContent = truncateRawContent(readRawFiles(rawRunDir))
+    const catalogSlugs = loadCatalogSlugs(knowledgeDir)
+    const nowIso = new Date().toISOString()
+    const knowledgeGaps = _readGaps(runDir)
+    const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso, knowledgeGaps)
+    const llmOutputFile = join(rawRunDir, 'llm_compile_output.md')
+    const manifestPath = join(rawRunDir, 'spawn_manifest_compile.json')
+    const manifest = buildCompileManifest({ source, runKey, prompt, outputFile: llmOutputFile })
+    mkdirSync(dirname(manifestPath), { recursive: true })
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+    return { compiled: false, pending: true, manifestPath, llmOutputFile, reason: decision.reason }
   } catch (err) {
     return { compiled: false, error: String(err?.message ?? err) }
   }

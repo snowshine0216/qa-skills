@@ -2,7 +2,6 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
-import { callBridge, detectBridge } from '../../../lib/spawn-bridge.mjs'
 import { fetchDefectContext } from './lib/fetch-defect-context.mjs'
 import { buildExplanationPrompt } from './lib/build-explanation-prompt.mjs'
 
@@ -26,12 +25,10 @@ async function main() {
   await writeFile(resolve(outputDir, 'context.json'), JSON.stringify(context, null, 2))
 
   const prompt = buildExplanationPrompt(context)
-  const bridge = process.env.SPAWN_BRIDGE ?? detectBridge()
-  console.log(`[explain-defect] Calling bridge: ${bridge}`)
 
-  const outputFile = resolve(outputDir, 'explanation.md')
-
-  if (bridge === 'orchestrator') {
+  // The explain-defect-writer subagent writes explanation.md; the orchestrating
+  // agent dispatches it. No in-process alternative (CLAUDE.md "Spawn Bridge").
+  {
     const manifestPath = resolve(outputDir, 'spawn_manifest.json')
     const manifest = {
       requests: [{
@@ -49,15 +46,7 @@ async function main() {
     }
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
     console.log(`SPAWN_MANIFEST: ${manifestPath}`)
-    process.exit(0)
   }
-
-  const explanation = await callBridge(prompt, { bridge })
-
-  await writeFile(outputFile, explanation)
-
-  console.log(`\n[explain-defect] Done. Output: ${outputFile}\n`)
-  console.log(explanation)
 }
 
 main().catch(err => {

@@ -5,7 +5,6 @@
 // that module under the 200-line limit once the signal-catching
 // repairPoisonedCacheOnError landed there; no behavior change.
 import { readFile } from 'node:fs/promises'
-import { resolveBridge } from '../../../../../lib/spawn-bridge.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
@@ -36,10 +35,8 @@ export function resolveMaxAttemptsCeiling(env = process.env) {
 // I/O: true when this entry is a resume that will short-circuit on already-cached
 // agent output (runSingleAgent/runSourceFamilyAgents return the cached content
 // without re-spawning). Such entries re-run only for post-validation and must not
-// consume a guardrail attempt. Only meaningful under the orchestrator bridge —
-// other bridges run agents inline every time, so every entry is a fresh attempt.
+// consume a guardrail attempt.
 export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}) {
-  if (resolveBridge() !== 'orchestrator') return false
   const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
   if (outputFiles.length === 0) return false
   for (const outputFile of outputFiles) {

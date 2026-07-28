@@ -1,20 +1,20 @@
 // I/O module: article compiler for strategy-knowledge ingest pipeline.
-// Two entry points:
-//   compile(source, runKey, rawDir, knowledgeDir, opts) — read raw, build prompt, optionally
-//     call provided callBridge to obtain LLM output, then validate+write. The default
-//     callBridge throws under SPAWN_BRIDGE=orchestrator; the orchestrator-aware path lives
-//     in cmd-compile.mjs (which emits a spawn manifest instead of calling callBridge here).
-//   compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir }) — pure wrt the LLM:
-//     callers obtain the LLM output by any means (orchestrator subagent, CLI test, mock)
-//     and pass it in for validation + writing.
+//
+// One entry point: compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir })
+// — pure with respect to the LLM. Callers obtain the output by dispatching the
+// qa-wiki-compiler subagent (cmd-compile.mjs emits the manifest) and pass the
+// text in for validation + writing.
+//
+// A second entry point used to obtain the LLM output ITSELF by piping the prompt
+// to a local CLI. It is gone: per CLAUDE.md ("Spawn Bridge") a compile is a
+// subagent dispatch, and the inline path produced articles from a different
+// model with no cost record.
 
 import { mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { callBridge as defaultCallBridge } from '../../../../../lib/spawn-bridge.mjs'
 import { parse as parseFrontmatter, serialize } from '../article-schema/articleFrontmatter.mjs'
 import { isValidTag } from '../article-schema/tagRegistry.mjs'
 import {
-  buildCompilePrompt,
   validateAndPrepareArticle,
   whitelistFrontmatter,
   buildSlug,
@@ -25,34 +25,6 @@ import { findMergeTarget } from './mergeDetector.mjs'
 import { isCapabilityMatrixEntry } from '../capability-guard/capabilityMatrixGuard.mjs'
 
 export { truncateRawContent }
-
-export async function compile(source, runKey, rawDir, knowledgeDir, opts = {}) {
-  const callBridgeFn = opts.callBridge ?? defaultCallBridge
-  const rawRunDir = join(rawDir, source, runKey)
-  if (!existsSync(rawRunDir)) {
-    return {
-      error: `Raw directory not found for ${source}/${runKey}. Run collect first.`,
-      warnings: [],
-      retryCommand: buildRetryCommand(source, runKey),
-    }
-  }
-  const rawContent = readRawFiles(rawRunDir)
-  const truncatedContent = truncateRawContent(rawContent)
-  const catalogSlugs = loadCatalogSlugs(knowledgeDir)
-  const nowIso = new Date().toISOString()
-  const prompt = buildCompilePrompt(source, runKey, truncatedContent, catalogSlugs, nowIso)
-  let llmOutput
-  try {
-    llmOutput = await callBridgeFn(prompt)
-  } catch (err) {
-    return {
-      error: `LLM call failed: ${err.message}`,
-      warnings: [],
-      retryCommand: buildRetryCommand(source, runKey),
-    }
-  }
-  return compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir })
-}
 
 export async function compileFromLlmOutput({ source, runKey, llmOutput, knowledgeDir }) {
   const cleaned = stripCodeFences(llmOutput)

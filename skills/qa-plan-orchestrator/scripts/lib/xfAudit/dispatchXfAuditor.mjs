@@ -1,7 +1,7 @@
 // Auditor dispatch-or-resume (batch-6). Extracted out of runPhase4_5.mjs.
 //
 // SIGNAL PROTOCOL: runSingleAgent throws OrchestratorSpawnSignal under
-// SPAWN_BRIDGE=orchestrator (spawnAgents.mjs), which runPhaseCli relays as
+// orchestrator dispatch (spawnAgents.mjs), which runPhaseCli relays as
 // SPAWN_MANIFEST. There is deliberately NO try/catch around the runSingleAgent
 // call below — the throw must propagate through this function, through
 // runPhase4_5, and out to runPhaseCli unmodified. Control returns here only
@@ -40,7 +40,7 @@ export async function resolveAuditJson({ runDir, featureId, task, draftMarkdown,
     const round = getNextPhaseRound(task, 'phase4_5') || 1
     const agentId = `xf-audit-${featureId}-r${round}`
     await runSingleAgent(agentId, prompt, outputFile, { phaseId: 'phase4_5', runDir, agentName: 'qa-xf-auditor', timeout: 90_000 })
-    // Under SPAWN_BRIDGE=orchestrator the call throws OrchestratorSpawnSignal which
+    // Under orchestrator dispatch the call throws OrchestratorSpawnSignal which
     // runPhaseCli relays as SPAWN_MANIFEST. Control returns here only after --resume.
     auditJson = JSON.parse(await readFile(auditPath, 'utf8'))
   }

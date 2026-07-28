@@ -6,6 +6,7 @@
 // module's siblingPlansBlock and spineResolverInputs.mjs's own
 // readSpineContractInputs — for its existing consumers).
 import { join } from 'node:path'
+import { EXECUTION_ROUTES } from '../execution/fixtureFeasibilityContract.mjs'
 
 // Pure: repo-root-relative artifact paths -> absolute filesystem paths for
 // every USABLE Markdown artifact a manifest's selected[] rows actually name
@@ -92,5 +93,40 @@ export function capabilityBlock({ capabilityMatrixPaths, capabilitySlug }) {
   return [
     ...capabilityMatrixPaths.map((p) => `  - ${p} (Capability-matrix article — its "## Capability matrix" section is SOURCE #1 for dimension/value enumeration, scoped-trusted for enumeration ONLY)`),
     `  Citing the capability matrix: every dimension lifted from that article MUST carry the token \`capability:${capabilitySlug}#<stanza-id>\` in its \`source\` field (platform_matrix entries: \`provenance\`). The dimension's \`id\` must be exactly the stanza id or its per-axis expansion \`<stanza-id>-<axis>\`, and its \`values\` must be a non-empty SUBSET of that stanza's values. Free-form explanation may accompany the token but never replaces it. Inventing a value under a citation, or attaching a citation to an unrelated dimension, is rejected by orchestrator validation.`,
+  ]
+}
+
+// Pure: the three SCHEMA facts the resolver cannot infer and, when it guesses,
+// costs a full re-dispatch to learn.
+//
+// The 2026-07-27 BCIN-8194 pilot burned three resolver dispatches (~485K tokens)
+// on exactly these. Not one was a judgement call:
+//
+//   1. Evidence refs. buildFrozenEvidenceResolver accepts a change id present in
+//      github_traceability_<KEY>.md, a CT id from design_contracts_<KEY>.md, or an
+//      `artifact.md#fragment` whose fragment is a literal substring of a real
+//      context file. The resolver cited `BCIN-8194:AC2`, `BCDA-10608`, `BCIN-9138`
+//      — free text, which resolves to nothing. 18 gate failures.
+//   2. Execution routes. It invented `android_native` and `ios_native`.
+//   3. Taxonomy coverage. Its first spine was rejected for an axis it reasoned
+//      "already overlaps" its dimensions; the checker does exact string equality.
+//
+// EXECUTION_ROUTES is IMPORTED, never retyped: a prompt that drifts from the
+// validator it describes is worse than a prompt that says nothing.
+export function resolverSchemaContractBlock() {
+  return [
+    'Schema contracts the validators enforce mechanically (get these wrong and the spine is rejected):',
+    '  - Evidence references must RESOLVE against this run\'s frozen evidence inventory. Exactly three forms do:',
+    '      * a change id listed in `github_traceability_<KEY>.md` (e.g. `PR-23950`);',
+    '      * a contract id listed in `design_contracts_<KEY>.md` (e.g. `CT12`);',
+    '      * `<artifact>.md#fragment`, where `fragment` is a LITERAL substring of that context file.',
+    '    Free-text citations NEVER resolve — not a Jira key, not an acceptance-criterion label, not a',
+    '    defect number. `<KEY>:AC2`, `BCDA-10608` and a bare sibling key all fail. If a claim is grounded',
+    '    in a PR, cite the PR\'s change id; if in the design doc, cite its CT id.',
+    `  - execution_route must be one of: ${EXECUTION_ROUTES.join(' | ')}.`,
+    '    `android_native` and `ios_native` are NOT routes — mobile platforms use `mobile`.',
+    '  - Taxonomy coverage is EXACT, NORMALIZED STRING EQUALITY against the axis names in',
+    '    `references/interrogation-taxonomy.md`. Token overlap does not count, and neither does reasoning',
+    '    that your dimensions "already overlap" an axis: name the axis string, or dispose of it explicitly.',
   ]
 }

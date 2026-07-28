@@ -55,7 +55,7 @@ import { makeConfluenceSummarizer } from '../capability/capabilityConfluenceSumm
 // I/O edge (Item 5.3): bounded prompt + dispatch for the tool-less
 // capability-draft resolver on the refine leg — SAME propagation pattern as
 // every other refine dispatch (runSingleAgent throws OrchestratorSpawnSignal
-// under SPAWN_BRIDGE=orchestrator, caught by refine.mjs's own CLI main guard;
+// under orchestrator dispatch, caught by refine.mjs's own CLI main guard;
 // it is NOT caught here). Mirrors capability/prepareCapabilityEvidence.mjs's
 // dispatchCapabilityDraftResolver exactly.
 async function dispatchRefineCapabilityDraftResolver({ decisionContext, runDir, featureId, env, fetchManifestPath }) {
