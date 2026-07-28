@@ -1470,15 +1470,15 @@ six functions — no separator was needed at the old 341/351 boundary beyond
 the one already budgeted, since the excluded gap comment left no residue
 inside this module).
 
-**Correction (Task 12b post-review; the original text below was wrong and
-is struck through in spirit, not in place, so the error stays visible):**
-11 + 27 + 5 = 43, not 46 — the paragraph above originally undercounted the
-import lines by one (27 instead of 28) and the blank-line separators by two
-(5 instead of 7: the "one after the header" term was correct, but "four
-between the six functions" should have been five, and the separator
-between the import block and the first function's comment was omitted
-entirely). 152 + 11 + 28 + 7 = 198, matching the module's actual measured
-size; the arithmetic above is now internally consistent with it.
+**Correction (Task 12b post-review):** 11 + 27 + 5 = 43, not 46 — the
+paragraph above originally undercounted the import lines by one (27
+instead of 28) and the blank-line separators by two (5 instead of 7: the
+"one after the header" term was correct, but "four between the six
+functions" should have been five, and the separator between the import
+block and the first function's comment was omitted entirely). 152 + 11 +
+28 + 7 = 198, matching the module's actual measured size; the paragraph
+above has been corrected in place (the bolded `28` and `7` figures) to
+match, rather than left wrong with the fix recorded only here.
 
 The more consequential error was the claim that used to justify accepting
 this margin instead of splitting further: "every available split separates
@@ -1807,6 +1807,22 @@ entry unchanged: it still holds the 59-line `runV3Execution`
 function-level violation Slice 7a already recorded there, at the same
 path, same line count — nothing about that entry needed touching.
 
+**`isUnitEligibleInRun`'s home in `v2SchedulerSideEffects.mjs` is
+provisional, recorded here rather than acted on.** It performs no side
+effect — it is a pure-ish read returning a boolean — has no in-module
+caller at all (unlike the other two v2 functions, which call each other),
+and its only consumer anywhere is `runStageArtifactReady.test.mjs`'s
+direct-function proof. It rides along in this module only because it was
+part of the six-symbol cluster Slice 7a moved wholesale; grouped here by
+"what Slice 7a moved together," not by call graph, it is the same
+"grouped by something other than the call graph" shape this very slice
+existed to correct one level up. `coverage-contract/eligibility.mjs` —
+which already documents itself as the "ONE shared eligibility predicate"
+module and is `isUnitEligibleInRun`'s natural sibling by function, not
+by history — is the better home for a future slice. Not worth another
+byte-identity round-trip for a 6-line function (12 with its leading
+comment) in this slice; recorded as provisional, not fixed.
+
 ### Repointed importers
 
 Two symbols crossed modules and needed their importers repointed; one
@@ -1831,13 +1847,21 @@ importer exists for any of the three:
 
 ### The import audit — both directions
 
-`runStage.mjs` carried 83 bound import names at this slice's start (the
-Slice 7a end state, confirmed by parsing the import block rather than
-counting by hand). Every one of the 83 was checked against every line of
-the file outside the import block itself, split into "inside
-`runExecution`'s span (old lines 275-839)" and "outside it," with each hit
-additionally checked for comment-vs-real-code before being counted (a
-name mentioned only in a comment does not, by itself, justify an import):
+`runStage.mjs` carried **84** bound import names at this slice's start
+(the Slice 7a end state). First measured at 83 by parsing only the top
+import block (lines 13 through `export { runReview }`) — reviewer-caught
+before this section's numbers were finalized: `runStage.mjs` has a
+*second*, late `import { realpathSync } from 'node:fs'` statement (old
+line 1065, current-file line 480), sitting immediately above the main
+guard's `_realArgv1` IIFE, well below every function body and outside the
+top import block entirely. Noted explicitly here so the next audit script
+over this file does not repeat the omission: **`runStage.mjs` has an
+import statement below the function bodies, not just the top block.**
+Every one of the corrected 84 names was checked against every line of the
+file outside both import sites, split into "inside `runExecution`'s span
+(old lines 275-839)" and "outside it," with each hit additionally checked
+for comment-vs-real-code before being counted (a name mentioned only in a
+comment does not, by itself, justify an import):
 
 - **40 names were exec-only** — real code usage inside `runExecution`,
   zero real-code usage anywhere else in `runStage.mjs`. All 40 moved to
@@ -1868,24 +1892,27 @@ name mentioned only in a comment does not, by itself, justify an import):
   `runTestPlan` just seeded") — no real-code call — so it was **not**
   added to `executionStage.mjs`; it stays in `runStage.mjs` for its one
   genuine caller, the `STAGE_HANDLERS` table.
-- **22 names were outside-only** (real usage elsewhere in `runStage.mjs`,
+- **23 names were outside-only** (real usage elsewhere in `runStage.mjs`,
   none inside `runExecution`'s real code) — untouched: `dirname`,
   `homedir`, `fileURLToPath`, `loadState`, `isRunCompleted`, `loadRegistry`,
   `deleteProfile`, `saveRegistry`, `buildProfilesManifest`,
   `appendSpawnEvent`, `assertSafeUnitName`, `runProgressApprovalStage`,
   `runInit`, `runDependencyClassification`, `runObjectCreation`,
   `runTestPlan`, `runKnowledgeSave`, `runFinalReport`, `runReproReport`,
-  `runSuggestionGeneration`, `runGithubIssues`, `runReview`.
+  `runSuggestionGeneration`, `runGithubIssues`, `runReview`, and
+  `realpathSync` (the late import — used only by the main guard's
+  `_realArgv1` line, nowhere near `runExecution`).
 - **8 names were the pre-existing dead carve-outs** named in this task's
   dispatch — `basename`, `beginStage`, `defaultRun`, `defaultTask`,
   `finishStage`, `isDebugMode`, `objectContainerDir`,
   `updateStageStatus` — left exactly as instructed.
 
-8 + 40 + 13 + 22 = 83, accounting for every name. A post-edit re-run of
-the same script against the final `runStage.mjs` (44 bound names: 8 dead +
-13 both + 22 outside-only + 1 new `runExecution` import) confirmed the
-dead set is *exactly* the 8 carve-outs — no ninth, matching the standing
-practice Slice 5 established and every slice since has repeated.
+8 + 40 + 13 + 23 = 84, accounting for every name including the late
+import. A post-edit re-run of the same script against the final
+`runStage.mjs` (45 bound names: 8 dead + 13 both + 23 outside-only + 1
+new `runExecution` import) confirmed the dead set is *exactly* the 8
+carve-outs — no ninth, matching the standing practice Slice 5 established
+and every slice since has repeated.
 `executionStage.mjs` itself carries 53 bound names (the 40 exec-only plus
 the 13 both), the largest single-module import count in the project,
 because `runExecution` is the largest single function in the project.
@@ -1973,10 +2000,23 @@ established, out of scope for a structural-movement slice:
   measured real content, not zero" check; that arbitrary four-digit floor
   was always going to break as this project shrinks `runStage.mjs` slice
   by slice, and this slice's 1188 → 603 move is what finally crossed it.
-  Retargeted to `> 200` — the ratchet's own `OVERSIZED_MODULE_LINES`
-  constant — which still proves the same thing (a real, substantial
-  module was measured) without being coupled to a number this project's
-  own stated goal keeps eroding.
+  First retargeted to `> 200` (the ratchet's own `OVERSIZED_MODULE_LINES`
+  constant) and rejected on review: this project's stated success
+  criterion is `runStage.mjs` finishing **under** 200 lines, proven by
+  `npm run ratchet:qbt:close slice-8` — the very next task — so a `> 200`
+  floor is a tripwire on that goal, not a guard against anything.
+  Retargeted a second time to a deliberately small `> 20`, with a comment
+  explaining why: the two sibling assertions in the same `it` block
+  already carry the real weight (`inventory.totals.files > 100` proves
+  the scope resolved a real tree; `runStage` being `.toBeDefined()`
+  proves this specific module was *found* in it, not that its `lines`
+  value was *computed*) — so the line-count floor's only remaining job is
+  catching `measureModule` silently returning `0` (or some other
+  near-zero non-value) for a file that plainly is not empty, which is
+  exactly what the `it` block's own name ("...rather than reporting zero
+  files") promises. 20 is comfortably below any plausible post-Slice-8
+  size for `runStage.mjs` while remaining unreachable by that class of
+  counting bug.
 - The execution stage is the heaviest-covered surface in this skill — a
   targeted run of the same 16 test files / 142 tests Slice 7a used as its
   most-relevant subset (`runStageArtifactReady.test.mjs`,
