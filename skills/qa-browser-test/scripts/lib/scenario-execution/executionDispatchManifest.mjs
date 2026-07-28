@@ -1,0 +1,137 @@
+// skills/qa-browser-test/scripts/lib/scenario-execution/executionDispatchManifest.mjs
+// Extracted from pipeline/executionStage.mjs's runExecution (the 2026-07-28
+// runExecution decomposition follow-up). Owns everything between "this round's
+// batch is chosen" and "the spawn manifest is on disk": the Phase-2 invariants
+// document, the serial/parallel lane decision, and the manifest artifact itself.
+//
+// Prompt/scratch/lane assembly proper lives in executionRequests.mjs (shared with
+// prep-batch, batch/prepBatch.mjs) — what is here is only what belongs to THIS
+// dispatch round: deciding effectiveLanes/laneSessions, building the
+// spawn_manifest_* artifact, and its debug log.
+import { join } from 'node:path'
+import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
+import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
+import { laneSessionNames } from '../browser-session/sessionName.mjs'
+import { buildScenarioManifest, buildScenarioBatchManifest, loadExecBriefing } from './scenarioRunner.mjs'
+import { buildExecutionRequests } from './executionRequests.mjs'
+
+/**
+ * Pure: Stage 1 must have bound a strategy-test run before any unit can dispatch —
+ * every dispatched prompt references it.
+ */
+export function assertStrategyTestRunDir(run) {
+  if (!run.strategy_test_run_dir) {
+    throw new Error('runExecution: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  }
+}
+
+/**
+ * I/O: load the run-dir invariants.json (the QPO contract) that drives the Phase-2
+ * prompt options. A MISSING file is the normal default-off case (→ null); a
+ * PRESENT-but-corrupt or present-but-malformed file must fail loudly WITH the path,
+ * not as a bare SyntaxError mid-stage or a silently disabled oracle downstream.
+ * The contract is an array or `{ invariants: [...] }`.
+ */
+export async function loadInvariantsDoc(runDir) {
+  const invariantsPath = join(runDir, 'invariants.json')
+  let invariantsDoc = null
+  try {
+    invariantsDoc = await readJson(invariantsPath, null)
+  } catch (err) {
+    throw new Error(`runExecution: invariants.json present but invalid JSON (${invariantsPath}): ${err.message}`)
+  }
+  if (invariantsDoc != null && !Array.isArray(invariantsDoc) && !Array.isArray(invariantsDoc.invariants)
+      && invariantsDoc.invariants != null) {
+    throw new Error(`runExecution: invariants.json has an invalid shape (${invariantsPath}): expected an array or { invariants: [...] }`)
+  }
+  return invariantsDoc
+}
+
+/**
+ * I/O: parallel round — round-robin the batch across per-lane sessions; each
+ * (re)dispatch is fenced into its own attempts/<gen>/ container (Plan-B). The
+ * orchestrator runs the Stage-5.5 lane preflight and commits each unit with
+ * --parallel true. Provision only as many lanes as there are scenarios in this
+ * batch — a partial final batch must not make the preflight open idle browsers.
+ */
+async function buildParallelDispatch(ctx) {
+  const { runDir, selected, laneCount } = ctx
+  const effectiveLanes = Math.min(laneCount, selected.length)
+  const laneSessions = laneSessionNames(runDir, effectiveLanes)
+  const { entries } = await buildExecutionRequests({ run: ctx.run }, {
+    runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
+    selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
+  })
+  const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: effectiveLanes, laneSessions })
+  await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
+    scenarioIds: selected.map((s) => s.id),
+    laneCount: effectiveLanes,
+    requestedLanes: laneCount,
+    laneSessions,
+  }))
+  return { manifest, manifestPath: join(runDir, 'spawn_manifest_exec_batch.json') }
+}
+
+/**
+ * I/O: serial round — single-request, canonical container + shared session
+ * (byte-identical legacy path).
+ */
+async function buildSerialDispatch(ctx) {
+  const { runDir, selected, testable } = ctx
+  const { entries } = await buildExecutionRequests({ run: ctx.run }, {
+    runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
+    selected, generationFor: ctx.generationFor, parallel: false,
+  })
+  const { scenario, prompt, promptOpts, generation } = entries[0]
+  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
+  await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select', {
+    scenarioId: scenario.id,
+    position: testable.indexOf(scenario) + 1,
+    c3Enabled: promptOpts.c3Enabled,
+    persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
+    boundInvariants: promptOpts.boundInvariants.length,
+  }))
+  return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
+}
+
+/**
+ * I/O: build and persist this round's spawn manifest; returns its path.
+ *
+ * NOTE: run.preflight / run.capture are populated by the LIVE preflight +
+ * capture-capability steps, deferred to a live-agent session (SKILL.md / SKIPPED.md).
+ * Until then they are absent → every Phase-2 feature is OFF.
+ *
+ * Task 3 (checklist 3, A8): the exec_briefing.md template is loaded ONCE per stage
+ * invocation (not per unit) — loadExecBriefing() is a real file read, and every
+ * dispatched unit this round splices in the same template text, only the substituted
+ * scratchDir differs. buildExecutionRequests creates every dispatched request's scratch
+ * dir BEFORE returning, so it already exists by the time the executor reads the
+ * briefing's "It already exists" claim.
+ *
+ * assertRequiredEnv runs BEFORE the write: every dispatched unit's prompt references
+ * those credentials, so a missing one costs a lane, a browser and a login attempt per
+ * unit to rediscover inside the subagent — and leaves lanes free to improvise instead.
+ *
+ * #374: writing this manifest emits NO scenario_start, because emitting a manifest is not
+ * a dispatch — the orchestrator may rebuild one (resume, reconcile, lane repack) without
+ * ever spawning a subagent, and charging the retry budget for that let a scenario exhaust
+ * its attempts having never run. The attempt is booked by `mark-scenario-dispatched
+ * --attempt <request.generation>` after the spawn actually happens;
+ * runStageMarkDispatched.mjs is the sole writer of scenario_start.
+ */
+export async function prepareDispatchManifest({
+  runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
+}) {
+  const ctx = {
+    runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
+    briefingText: loadExecBriefing(),
+  }
+  const { manifest, manifestPath } = laneCount > 1
+    ? await buildParallelDispatch(ctx)
+    : await buildSerialDispatch(ctx)
+
+  assertRequiredEnv(manifest, env)
+  await writeJson(manifestPath, manifest)
+  return manifestPath
+}
