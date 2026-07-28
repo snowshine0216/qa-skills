@@ -117,6 +117,59 @@ describe('run.sh --dry-run', () => {
     expect(soleRunDir(mainRoot, runId)).toBe(first)
   })
 
+  // B1's verification, run against the real pipeline rather than a fixture. A
+  // dry run gets exactly two stages in: init closes, then
+  // dependency_classification writes a spawn manifest and run.sh exits 0. So the
+  // trace must show one CLOSED stage, one PAUSED stage, and nothing at all for
+  // the stages that were never dispatched — which is what distinguishes
+  // instrumentation from a hard-coded list of stage names.
+  it('writes a stage record per dispatched stage and a per-stage log', { timeout: 120_000 }, () => {
+    const result = spawnSync('bash', [RUN_SH,
+      '--qa-plan', qaPlan, '--run-id', runId,
+      '--library-url', 'https://lib', '--library-user', 'u:p',
+      '--dry-run', '--skip-confirm',
+    ], { env: sandboxEnv(mainRoot), timeout: 90000, encoding: 'utf8' })
+
+    expect(result.status).toBe(0)
+    const runDir = soleRunDir(mainRoot, runId)
+
+    const records = readFileSync(join(runDir, 'trace.jsonl'), 'utf8')
+      .split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    const opened = records.filter((r) => r.kind === 'stage' && r.lifecycle === 'open').map((r) => r.stage)
+    const closed = records.filter((r) => r.kind === 'stage' && r.lifecycle === 'close').map((r) => r.stage)
+
+    expect(opened).toEqual(['init', 'dependency_classification'])
+    expect(closed).toEqual(['init'])
+
+    // The paused stage is open with no terminal row — the same shape
+    // events.jsonl has for it — and a step record names the manifest, so a
+    // reader can tell "waiting for a subagent" from "crashed leaving it open".
+    const pause = records.find((r) => r.kind === 'step' && r.name === 'spawn_pause')
+    expect(pause).toBeTruthy()
+    expect(pause.stage).toBe('dependency_classification')
+    expect(pause.reason).toContain('spawn_manifest_dep_classifier.json')
+
+    // init declared context/environment.json and really wrote it.
+    const declared = records.find((r) => r.kind === 'io' && r.direction === 'out' && r.path.endsWith('environment.json'))
+    expect(declared).toMatchObject({ stage: 'init', declared: true, present: true })
+
+    // Every stage record joins events.jsonl on <stage>::<attempt> — that join is
+    // what the completeness gate is built on, so a mismatch here is silent
+    // everywhere else.
+    const lifecycleKeys = new Set(readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .split('\n').filter(Boolean).map((line) => JSON.parse(line))
+      .filter((event) => event.kind === 'start')
+      .map((event) => `${event.stage}::${event.attempt}`))
+    for (const record of records.filter((r) => r.kind === 'stage')) {
+      expect(lifecycleKeys).toContain(`${record.stage}::${record.attempt}`)
+    }
+
+    const logs = readdirSync(join(runDir, 'logs'))
+    expect(logs.length).toBeGreaterThan(0)
+    expect(logs).toContain('init-r1.log')
+    expect(readFileSync(join(runDir, 'logs', 'init-r1.log'), 'utf8').length).toBeGreaterThan(0)
+  })
+
   it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 90_000 }, () => {
     runId = `BCFR-${Date.now()}`
     const planFile = join(tmpPlanDir, `${runId}-qa-plan.md`)

@@ -35,14 +35,20 @@ export function debugErrorFields(stage, err) {
  * the process exits 0 WITHOUT saving state — the handler has already persisted
  * whatever it needed before throwing. Anything else is a real fault: it is appended
  * to the run's debug log first, so the record survives, and then rethrown.
+ *
+ * The RETURN VALUE reports which of those two exits fired. B1's trace has to
+ * tell "paused for a subagent" apart from "ended", and the signal is caught and
+ * swallowed here — a caller outside this function cannot see it, so it would
+ * otherwise have to re-derive the distinction by re-reading stdout.
  */
 export async function runStageHandler(handler, state, stageOpts, opts) {
   try {
     await saveState(await handler(state, stageOpts))
+    return { outcome: 'closed', manifestPath: null }
   } catch (err) {
     if (isSpawnSignal(err)) {
       console.log(`SPAWN_MANIFEST: ${err.manifestPath}`)
-      return
+      return { outcome: 'paused', manifestPath: err.manifestPath }
     }
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'error', debugErrorFields(opts.stage, err)))
     throw err

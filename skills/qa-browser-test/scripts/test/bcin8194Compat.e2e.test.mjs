@@ -136,7 +136,13 @@ const RUNSTAGE = join(SCRIPT_DIR, '..', 'lib', 'pipeline', 'runStage.mjs')
 const RECONCILE_CLI = join(SCRIPT_DIR, '..', 'lib', 'progress-tracking', 'reconcileCli.mjs')
 const SHOW_STATUS = join(SCRIPT_DIR, '..', 'lib', 'run-context', 'showStatus.mjs')
 
-const DEFAULT_FROZEN_RUN_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-8194'
+// B0's run-scoped layout moved this run: `<feature>/` is now a CONTAINER holding
+// `runs/<run-id>/` plus a `latest` pointer, and the run itself lives one level
+// down. The old path still EXISTS as the container, so guarding on the directory
+// alone reported the fixture present and then threw ENOENT on its task.json —
+// which is why the guard below is on the task file, the one artifact every run
+// dir has and no container ever does.
+const DEFAULT_FROZEN_RUN_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-8194/runs/legacy-BCIN-8194'
 const FROZEN_RUN_DIR = process.env.QA_BCIN8194_RUN_DIR || DEFAULT_FROZEN_RUN_DIR
 
 const MANIFEST_NAME = 'coverage_execution_manifest.json'
@@ -204,11 +210,12 @@ function readEventLines(runDir) {
 // SPECIFIC directory FROZEN_RUN_DIR points at govern which `it`s/describes
 // below are `skipIf`-guarded. Guarded by existsSync so evaluating them is
 // always safe even when the whole suite below is about to skip for absence.
-const runAlreadyCompleted = existsSync(FROZEN_RUN_DIR) && isRunCompleted(readJsonFile(join(FROZEN_RUN_DIR, TASK_NAME)))
-const hasReconcilableProgress = existsSync(FROZEN_RUN_DIR) && hasReconcilableProgressArtifact(FROZEN_RUN_DIR)
-const manifestHasEnvBuildIdentity = existsSync(FROZEN_RUN_DIR) && manifestCarriesEnvBuildIdentity(FROZEN_RUN_DIR)
+const frozenRunPresent = existsSync(join(FROZEN_RUN_DIR, TASK_NAME))
+const runAlreadyCompleted = frozenRunPresent && isRunCompleted(readJsonFile(join(FROZEN_RUN_DIR, TASK_NAME)))
+const hasReconcilableProgress = frozenRunPresent && hasReconcilableProgressArtifact(FROZEN_RUN_DIR)
+const manifestHasEnvBuildIdentity = frozenRunPresent && manifestCarriesEnvBuildIdentity(FROZEN_RUN_DIR)
 
-describe.skipIf(!existsSync(FROZEN_RUN_DIR))('BCIN-8194 frozen-run compatibility (Task 9 release gate)', () => {
+describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 release gate)', () => {
   let sourceHashBeforeSuite
 
   beforeAll(() => {

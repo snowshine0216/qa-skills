@@ -1,0 +1,16 @@
+{
+  "scenario_id": "campaign_0203fa5f:master",
+  "status": "blocked",
+  "failure_kind": "fixture",
+  "steps_total": 2,
+  "steps_pass": 0,
+  "knowledge_required": "No iOS mobile client capability exists in this qa-browser-test environment.",
+  "observations": [
+    "Both checks require the native iOS Create Subscription screen -- unreachable via browser automation.",
+    "No ios role in context/environment.json; no ios/mobile domain-skills directory; no simulator/app reference anywhere in the codebase -- same category of gap as the confirmed Android absence."
+  ],
+  "errors": [
+    {"step": "1", "code": "DEPENDENCY_BLOCKED", "detail": "No iOS mobile client available.", "message": "iOS app not available in this environment", "captured_at": "2026-07-25T11:20:00Z"},
+    {"step": "2", "code": "DEPENDENCY_BLOCKED", "detail": "No iOS mobile client available.", "message": "iOS app not available in this environment", "captured_at": "2026-07-25T11:20:00Z"}
+  ]
+}

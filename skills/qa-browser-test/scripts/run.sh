@@ -554,12 +554,43 @@ if [[ -n "${SKIP_CONFIRM}" ]]; then
 fi
 
 # Stage runner
+#
+# B1: the captured stage output is persisted to logs/<stage>-r<round>.log.
+# Without it, the WARN line the trace writer emits when a trace write is lost —
+# and the failure text of a stage that already exited — are printed once and
+# dropped, which is precisely the run whose record matters most.
+#
+# `round` comes from the SAME derivation the trace record uses
+# (lib/trace/stageAttempt.mjs, reading events.jsonl), not from a bash counter: a
+# log filed under a different number than the attempt it belongs to cannot be
+# joined back to it.
+#
+# `set +e` around the capture is what makes the failing case loggable at all.
+# With `set -Eeuo pipefail` on, a non-zero node exit aborts the script AT the
+# assignment, so an append written afterwards would only ever run on success.
+# The explicit `exit ${rc}` below restores the same exit status the shell would
+# have produced. Deliberately NOT `node ... | tee`: this is a command
+# SUBSTITUTION, so the pipeline runs in a subshell and pipefail would hand back
+# tee's status — a passing stage reported as failed. See the same reasoning,
+# measured on bash 3.2.57, in qa-plan-orchestrator's run.sh.
 run_stage() {
   local stage_name="$1"; shift
-  local out
-  out=$(node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@")
-  local rc=$?
+  local out rc round
+  round="$(node "${SCRIPT_DIR}/lib/trace/stageAttempt.mjs" "${RUN_DIR}" "${stage_name}" 2>/dev/null || printf '1')"
+
+  set +e
+  out=$(node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "${stage_name}" "${RUN_DIR}" "$@" 2>&1)
+  rc=$?
+  set -e
+
   printf '%s\n' "${out}"
+
+  # Append, not truncate, so both halves of a stage split across a spawn land in
+  # one round's log. Never allowed to change how the run ends.
+  if mkdir -p "${RUN_DIR}/logs" 2>/dev/null; then
+    printf '%s\n' "${out}" >> "${RUN_DIR}/logs/${stage_name}-r${round}.log" 2>/dev/null || true
+  fi
+
   if [[ ${rc} -ne 0 ]]; then exit ${rc}; fi
   if printf '%s\n' "${out}" | grep -q '^SPAWN_MANIFEST:'; then exit 0; fi
 }
