@@ -833,3 +833,29 @@ Diagnostic that distinguishes "one env unlucky" from "operator broken": compare 
 vs `status.installedVersion` across all envs —
 `kubectl get mstrenvironment -A -o json | …`. If ~55 envs reached the target version and one did not,
 the operator is healthy and a restart is the wrong lever.
+
+---
+
+## 2026-07-28 — qa-browser-test invariants surfaced by the `runReview` ratchet decomposition (#448)
+
+Three codebase facts that cost time this session and are not written down anywhere a grep would
+find them. All verified by executed tests, not inspection.
+
+**`debugAppend` is a no-op unless `DEBUG_MODE === 'true'`, and it writes `<runDir>/debug.md`.**
+(`skills/qa-browser-test/scripts/lib/run-context/debugLog.mjs`.) Any test asserting what a function
+*records* must set the env var and read `debug.md` — not `debug_log.md`, which does not exist. A test
+that gets either wrong asserts against a file that was never written and passes for the wrong reason.
+
+**`readJson`'s fallback is ENOENT-only** (`lib/json-io.mjs`). A corrupt-but-present JSON file
+propagates a `SyntaxError`; it does **not** read as "file absent". This is deliberate and load-bearing
+for the coverage manifest — answering "no manifest" for a corrupt one would route a broken run into
+the v1 review loop with no coverage contract at all. Do not write `readJson(path, null)` expecting it
+to swallow parse errors.
+
+**Adding an export to an existing module can trip the size ratchet, and the conceptually-obvious home
+is often a baselined module.** Before adding anything to a file under a ratchet scope, check whether
+it is in `test-support/qbt-ratchet/baseline.json` (or the qpo one). If it is, the module may not grow
+by even one line — put the new code in a new module and have the baselined one import it. Doing that
+also forces the dependency to run one way, which removes a cycle risk for free: make the new helper
+take its collaborators as **arguments** rather than defaulting to a function from the module that
+imports it, or the default parameter becomes the back edge.
