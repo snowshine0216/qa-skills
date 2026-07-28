@@ -12,7 +12,7 @@ the work that is still genuinely open, and for the gotchas a later session will 
 
 All merged into `main`. No open branches; all worktrees removed. #432–#442 landed at `c552fff9`;
 #444 (`commitUnitLocked`) landed on top of `77c9afd4`; #445 (`runObjectCreation`) on top of
-`b6a85c47`.
+`b6a85c47`; #446 (`stageDispatch main`) on top of `e51f1288`.
 
 | PR | What | Merged |
 | --- | --- | --- |
