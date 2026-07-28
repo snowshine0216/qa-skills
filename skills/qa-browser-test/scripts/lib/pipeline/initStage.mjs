@@ -7,6 +7,7 @@
 // here is the wiring and the order.
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { debugInit } from '../run-context/debugLog.mjs'
+import { bindStrategyTestRun } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { enforceSeedLock } from './initSeedLock.mjs'
 import { ingestSeed } from './initSeedIngestion.mjs'
 import { prepareContextDir, writeRunScaffold } from './initScaffold.mjs'
@@ -36,7 +37,15 @@ export async function runInit(state, opts) {
 
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
-  const runWithPath = beginStrategyTestRun(updatedRun, { runId: task.run_id })
+  const stRun = beginStrategyTestRun({ runDir: opts.runDir, featureKey: task.run_id })
+
+  // Phase 1c: store the ABSOLUTE run dir plus the checkout it was created in. Storing it
+  // repo-root-relative is what stranded BCIN-8194 — resolveRepoRoot() returns the WORKTREE
+  // root inside a worktree, so when that worktree was deleted every later stage resolved
+  // the same relative path against the main repo, where it had never existed. The fold-in
+  // (see strategyTestBegin.mjs) makes stRun.runDir absolute under opts.runDir already, so
+  // bindStrategyTestRun's resolve() is a no-op for new runs — it still carries legacy ones.
+  const runWithPath = bindStrategyTestRun(updatedRun, { runDir: stRun.runDir, repoRoot: stRun.repoRoot })
 
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }

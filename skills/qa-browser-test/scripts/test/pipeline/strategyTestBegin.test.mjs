@@ -1,14 +1,47 @@
 // skills/qa-browser-test/scripts/test/pipeline/strategyTestBegin.test.mjs
-// The four ways `strategy-test-run begin` can fail Stage 1, pinned against the pure
-// classifier rather than against a spawned child — the classification is the part
-// that has to be right, and it is unreachable from a subprocess test that can only
-// arrange one failure mode (a non-zero exit).
+// Where the strategy-test tree lands, and the four ways `strategy-test-run begin` can fail
+// Stage 1 — both pinned against the pure functions rather than against a spawned child. The
+// classification in particular is unreachable from a subprocess test, which can only arrange
+// one of the four failure modes (a non-zero exit).
 import { describe, it, expect } from 'vitest'
 import { resolve } from 'node:path'
-import { BEGIN_TIMEOUT_MS, buildBeginArgs, interpretBeginResult } from '../../lib/pipeline/strategyTestBegin.mjs'
+import {
+  BEGIN_TIMEOUT_MS,
+  resolveStrategyTestRunsRoot,
+  buildBeginArgs,
+  interpretBeginResult,
+} from '../../lib/pipeline/strategyTestBegin.mjs'
 
-const CTX = { stCli: '/repo/bin/strategy-test-run', args: ['begin', 'RUN-1', '--json'] }
+const CTX = { cli: '/repo/bin/strategy-test-run', args: ['begin', 'RUN-1', '--json'] }
 const HINT = '/repo/bin/strategy-test-run begin RUN-1 --json'
+
+describe('resolveStrategyTestRunsRoot', () => {
+  it('folds under the qa-browser-test run dir by default', () => {
+    expect(resolveStrategyTestRunsRoot('/out/qa-browser-test/BCIN-8194/runs/r1', {}))
+      .toBe('/out/qa-browser-test/BCIN-8194/runs/r1/strategy-test')
+  })
+
+  it('honours QA_STRATEGY_TEST_RUNS_ROOT as the escape hatch', () => {
+    expect(resolveStrategyTestRunsRoot('/runs/r1', { QA_STRATEGY_TEST_RUNS_ROOT: '/elsewhere/runs' }))
+      .toBe('/elsewhere/runs')
+  })
+
+  // Absolute either way, or bindStrategyTestRun records a path against repoRoot that mkdir
+  // created against cwd — the BCIN-8194 stranding.
+  it('returns an absolute path for a relative run dir and for a relative override', () => {
+    const fromRunDir = resolveStrategyTestRunsRoot('rel/run', {})
+    expect(fromRunDir).toBe(resolve('rel/run', 'strategy-test'))
+    const fromOverride = resolveStrategyTestRunsRoot('/r', { QA_STRATEGY_TEST_RUNS_ROOT: 'rel/over' })
+    expect(fromOverride).toBe(resolve('rel/over'))
+  })
+
+  // resolve('') answers cwd, which would silently scatter strategy-test runs wherever the
+  // process happened to start. An empty override must read as "not set".
+  it('treats an empty override as unset rather than resolving it to cwd', () => {
+    expect(resolveStrategyTestRunsRoot('/runs/r1', { QA_STRATEGY_TEST_RUNS_ROOT: '' }))
+      .toBe('/runs/r1/strategy-test')
+  })
+})
 
 describe('BEGIN_TIMEOUT_MS', () => {
   it('is 30 minutes, matching the timeout the SIGTERM message quotes', () => {
@@ -17,27 +50,31 @@ describe('BEGIN_TIMEOUT_MS', () => {
 })
 
 describe('buildBeginArgs', () => {
-  it('always passes the run id, the repo root and --json', () => {
-    expect(buildBeginArgs({ runId: 'BCIN-1', repoRoot: '/repo' }))
-      .toEqual(['begin', 'BCIN-1', '--repo-root', '/repo', '--json'])
+  it('keys the run on the FEATURE key and passes the repo root and --json', () => {
+    expect(buildBeginArgs({ runDir: '/runs/r1', featureKey: 'BCIN-1', repoRoot: '/repo', env: {} }))
+      .toEqual(['begin', 'BCIN-1', '--repo-root', '/repo', '--runs-root', '/runs/r1/strategy-test', '--json'])
   })
 
-  it('omits --runs-root entirely when no runs root is supplied', () => {
-    for (const runsRoot of [undefined, null, '']) {
-      expect(buildBeginArgs({ runId: 'BCIN-1', repoRoot: '/repo', runsRoot })).not.toContain('--runs-root')
+  it('ALWAYS passes --runs-root, so the child never falls back to its own default', () => {
+    // The child's default is the shared flat output/strategy-test/runs tree the fold-in
+    // exists to kill. Omitting the flag on any path would reintroduce it.
+    for (const env of [{}, { QA_STRATEGY_TEST_RUNS_ROOT: '/elsewhere' }]) {
+      expect(buildBeginArgs({ runDir: '/runs/r1', featureKey: 'BCIN-1', repoRoot: '/repo', env }))
+        .toContain('--runs-root')
     }
   })
 
-  it('appends --runs-root RESOLVED to an absolute path', () => {
-    // The child runs with its own cwd, so a relative runs root would land somewhere
-    // else entirely.
-    const args = buildBeginArgs({ runId: 'BCIN-1', repoRoot: '/repo', runsRoot: 'relative/runs' })
-    expect(args.slice(-2)).toEqual(['--runs-root', resolve('relative/runs')])
-    expect(args.at(-1).startsWith('/')).toBe(true)
+  it('routes --runs-root through resolveStrategyTestRunsRoot, override included', () => {
+    const args = buildBeginArgs({ runDir: '/runs/r1', featureKey: 'BCIN-1', repoRoot: '/repo', env: { QA_STRATEGY_TEST_RUNS_ROOT: '/elsewhere/runs' } })
+    expect(args[args.indexOf('--runs-root') + 1]).toBe('/elsewhere/runs')
   })
 
-  it('leaves an already-absolute runs root untouched', () => {
-    expect(buildBeginArgs({ runId: 'BCIN-1', repoRoot: '/repo', runsRoot: '/abs/runs' }).at(-1)).toBe('/abs/runs')
+  it('emits an ABSOLUTE runs root even for a relative run dir', () => {
+    // The child runs with its own cwd, so a relative runs root would land somewhere else.
+    const args = buildBeginArgs({ runDir: 'rel/run', featureKey: 'BCIN-1', repoRoot: '/repo', env: {} })
+    const runsRoot = args[args.indexOf('--runs-root') + 1]
+    expect(runsRoot).toBe(resolve('rel/run', 'strategy-test'))
+    expect(runsRoot.startsWith('/')).toBe(true)
   })
 })
 
@@ -122,9 +159,9 @@ describe('interpretBeginResult — failure branch 4: payload missing ok/run_dir'
   })
 
   it('accepts an EMPTY-STRING run_dir, because the guard is a type check', () => {
-    // Documented, not endorsed: '' is a string, so it passes. bindStrategyTestRun
-    // resolves it against repoRoot, and assertStrategyTestRunUsable is the boundary
-    // that would then reject it. Changing this here is a behavior change, not a fix.
+    // Documented, not endorsed: '' is a string, so it passes. bindStrategyTestRun resolves
+    // it against repoRoot, and assertStrategyTestRunUsable is the boundary that would then
+    // reject it. Changing this here is a behavior change, not a fix.
     expect(interpretBeginResult({ status: 0, stdout: JSON.stringify({ ok: true, run_dir: '' }) }, CTX)).toBe('')
   })
 })
