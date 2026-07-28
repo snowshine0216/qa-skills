@@ -41,10 +41,6 @@
       "lines": 229
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
-      "lines": 371
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
       "lines": 362
     },
@@ -259,11 +255,6 @@
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/dependencyClassificationStage.mjs",
       "name": "runDependencyClassification",
       "lines": 125
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
-      "name": "runObjectCreation",
-      "lines": 268
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",

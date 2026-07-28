@@ -31,7 +31,6 @@
     "skills/qa-browser-test/scripts/lib/object-provisioning/auditReportBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/dependencyClassificationStage.mjs": "relocated",
-    "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs": "deferred",

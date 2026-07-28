@@ -388,7 +388,7 @@ describe('componentReady — commit-time WRAPPED shape ({component_id, status, v
 })
 
 // Checklist 2 / Task 6 (fix A4) — hasFailedComponent is the single "is this object a retry
-// candidate" predicate, shared by object-provisioning/objectCreationStage.mjs's legacy pending filter and
+// candidate" predicate, shared by object-provisioning/objectPendingSelection.mjs's pending filter and
 // objectCreatorBuilder.mjs's retry-scoped prompt builders.
 describe('hasFailedComponent — retry-candidate predicate (checklist 2, Task 6)', () => {
   it('true for a bare validated failed verification record', () => {
