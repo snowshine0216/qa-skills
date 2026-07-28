@@ -18,7 +18,7 @@ Branch `claude/qbt-ratchet-runinit-a71c33`, off merged `main` at `9f1b523a` (#44
 
 | PR | What | State |
 | --- | --- | --- |
-| [#449](https://github.com/xuyin_mstr/qa-skills/pull/449) | **`runInit`** — 169 → 22 lines across 5 collaborators | open |
+| [#450](https://github.com/xuyin_mstr/qa-skills/pull/450) | **`runInit`** — 169 → 22 lines across 5 collaborators | open |
 
 ## Environment
 
