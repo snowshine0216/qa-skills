@@ -79,6 +79,30 @@ playwright-cli --raw eval '() => { document.querySelector(".item.btn.save-button
 ```
 
 Evidence: Library 26.07 dashboard editor top-right Save control. A `button:has-text('Save')` selector matched ZERO elements; the actual node is a DIV.
+## Library 26.07 CONSUMPTION mode has a navbar button [data-feature-id=navbar-duplicate] (aria-label='Duplicate') that opens the SAME mstrmojo Save-As editor as the authoring editor's File > Save As - .mstrmojo-Editor-title = 'Save Dashboard', name input .mstrmojo-SaveAsEditor-nameInput pre-filled with the SOURCE name, and an .mstrmojo-OB-titleTable 'Save in' folder browser. So a whole clone-rename-refile is doable from view mode without ever entering the editor. Two traps carried over from the Save-As flow: (1) the folder LIST BODY lags the destination by several seconds - right after the double-click into the target folder the body still showed the PARENT's children while .mstrmojo-OB-titleTable already read the new folder; trust the titleTable, and re-poll the body only as a secondary confirmation. (2) The Save button is a div .mstrmojo-Button-text, not a <button>, so a `dlg.querySelectorAll('button')` sweep of the Save-As editor returns the paging controls plus 'Create Folder'/'Save'/'Cancel' text nodes rather than a clickable Save.
+
+```text
+# Clone a dashboard from CONSUMPTION mode (no editor entry)
+playwright-cli click '[data-feature-id="navbar-duplicate"]'   # -> 'Save Dashboard' (mstrmojo-SaveAsEditor)
+
+# Enter the destination folder: real-pointer double-click (see interaction-skills/waits.md)
+playwright-cli mousemove "$X" "$Y"; sleep 1
+playwright-cli mousedown; playwright-cli mouseup
+playwright-cli mousedown; playwright-cli mouseup      # no sleep between pairs
+
+# Destination is authoritative in the titleTable; the list body lags ~5-8s
+playwright-cli --raw eval '() => {
+  const t = document.querySelector(".mstrmojo-OB-titleTable");
+  return [...t.querySelectorAll("*")].filter(e=>e.children.length===0 && e.textContent.trim()).map(e=>e.textContent.trim());
+}'   # => ["Save in","an earlier run"]
+
+playwright-cli fill '.mstrmojo-SaveAsEditor-nameInput' 'DSH_SnapshotCapable'
+# Save is a DIV, not a <button>
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrmojo-SaveAsEditor .mstrmojo-Button-text")].filter(e=>e.offsetHeight>0).find(e=>e.textContent.trim()==="Save").click()'
+# -> navigates to the NEW object id; document.title becomes 'DSH_SnapshotCapable | Chapter 1 | Page 1'
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; cloned DSH_BasicGrid (F8D85E4B0D446C6C209089A8DA93A811) -> DSH_SnapshotCapable (8B00C5A16F49008BAFFC13B917D0E1AC) into Shared Reports/an earlier run; screenshots 003/004/005
 ## Create a dashboard
 
 Canonical path (Template picker → `Blank Dashboard`, then attach a dataset after the editor opens) is in [`./create-flow.md`](./create-flow.md). Standard with-dataset flow:

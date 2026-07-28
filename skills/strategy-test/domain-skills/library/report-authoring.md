@@ -68,6 +68,23 @@ const g=[...document.querySelectorAll('.ag-root')].find(r=>{let n=r;while(n){if(
 ```
 
 Evidence: On RPT_ColMetricsNoRowAttr the report editor exposes two structural oracles that need no grid parsing and no sort: the editor axis zones render their occupancy inline as '分页依据 (0)' / '行 (0)' / '列 (1)' / '度量 (5)', and the editor status bar bottom-left renders '1 行，5 列'. Both agreed exactly with the vizKey-scoped DOM read (0 row attributes, 1 .ag-row, 5 .ag-header-cell, 0 group rows, 0 spanned cells, 0 pinned rows). The 行 (0) zone is what proves 'no attributes on rows' is a genuine authored fixture property rather than a rendering artifact of the paused state.
+## report-authoring.md says the ALL OBJECTS right-click -> 'Add to Rows' path is the reliable one under playwright-cli (trusted input) and the React onDoubleClick prop is only a synthetic-CDP fallback. On Library 26.08 the opposite held: `playwright-cli click '.object-item-container[aria-label="Attribute, Category."]' right` opened NO context menu at all (.ant-dropdown and .mstrmojo-ui-Menu both 0 visible; only the report menubar File/Format/View/Help rows matched a generic [role=menuitem] probe, which reads like a menu opened with the wrong contents). The documented React onDoubleClick fallback worked FIRST TRY for both an attribute (-> Rows) and a metric (-> Metrics), so it should be the default path, not the fallback.
+
+```text
+# right-click yields NOTHING on 26.08 - assert before trusting it
+playwright-cli click '.object-item-container[aria-label="Attribute, Category."]' right; sleep 4
+playwright-cli --raw eval '() => ({dd:[...document.querySelectorAll(".ant-dropdown")].filter(e=>e.offsetHeight>0).length, mojo:[...document.querySelectorAll(".mstrmojo-ui-Menu")].filter(e=>e.getBoundingClientRect().height>10).length})'
+# => {dd:0, mojo:0}
+
+# WORKS first try (attribute -> Rows, metric -> Metrics):
+playwright-cli --raw eval '() => { const e=document.querySelector(".object-item-container[aria-label=\"Attribute, Category.\"]"); const pk=Object.keys(e).find(k=>k.startsWith("__reactProps$")); e[pk].onDoubleClick({preventDefault(){},stopPropagation(){},currentTarget:e,target:e,detail:2}); }'
+# verify: .object-card-item-unit chips -> ["Category"], then ["Category","Metric Names","Revenue"]
+
+# panel search placeholder is SCOPE-DEPENDENT: 'Search MicroStrategy Tutorial...' at project root,
+# 'Search Attributes...' / 'Search Metrics...' after entering a shortcut - re-read it, never hardcode.
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit RPT_Subscribable, Library 26.08 (tec-l-1183620) report editor at 1680x1050, playwright-cli v1.60 on Node v25.8.1
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

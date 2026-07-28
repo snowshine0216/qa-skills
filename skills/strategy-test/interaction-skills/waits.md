@@ -91,6 +91,60 @@ playwright-cli --raw eval '() => ({t:document.title, np:/no projects connected/i
 ```
 
 Evidence: an earlier run unit USR_NoMidLevelPerm, ~09:10Z. Sequence observed verbatim: Workstation 'Access Denied ...' while signed in as administrator -> hard reload -> 'no healthy upstream' -> 5 x 30s polls to gateway recovery -> BI Web 'There are no projects connected to this web server.' -> 2 x 45s polls -> projects listed. Session was logged out by the outage. Screenshot 002-access-denied-after-save-route.png.
+## Several strategy-test snippets capture a pixel pair into ONE shell variable and then splat it, e.g. `C=$(... return cx+" "+cy)` followed by `playwright-cli mousemove $C`. That recipe is bash-only. zsh (the Claude Code Bash tool's shell) does NOT word-split unquoted parameter expansions, so the whole 'X Y' string is passed as argv[0] and playwright-cli dies with an UNHANDLED Node stack trace ending 'Node.js v25.8.1' - not a clean CLI error - which is easy to misread as the CLI crash already documented for `dblclick`. Capture the two coordinates into two separate variables (portable), or use ${=C} in zsh.
+
+```text
+# BROKEN under zsh - no word splitting; observed verbatim:
+#   Error: error: 'x' argument: expected number, received '1530 168'
+#          error: 'y' argument: expected number, received 'undefined'
+#   ... unhandled at SocketConnectionClient._onMessage ... Node.js v25.8.1
+# C=$(playwright-cli --raw eval '() => {const r=e.getBoundingClientRect(); return Math.round(r.x)+" "+Math.round(r.y)}' | tail -1 | tr -d '"')
+# playwright-cli mousemove $C
+
+# PORTABLE (bash AND zsh) - one eval per coordinate, quote each arg:
+CX=$(playwright-cli --raw eval '() => {const e=document.querySelector(SEL); const r=e.getBoundingClientRect(); return Math.round(r.x+r.width/2);}' | tail -1 | tr -d '"')
+CY=$(playwright-cli --raw eval '() => {const e=document.querySelector(SEL); const r=e.getBoundingClientRect(); return Math.round(r.y+r.height/2);}' | tail -1 | tr -d '"')
+playwright-cli mousemove "$CX" "$CY"; sleep 1; playwright-cli mousedown; sleep 1; playwright-cli mouseup
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit RPT_Subscribable; Claude Code Bash tool runs zsh; playwright-cli v1.60 on Node v25.8.1
+## playwright-cli's documented `click <target> --modifiers <key>` option CRASHES the CLI with an unhandled Node.js error (stack ending 'Node.js v25.8.1') and never actuates the click - in BOTH the space form (--modifiers Control) and the equals form (--modifiers=Control). Masking it with `2>&1 | tail` makes it look like a normal no-op. A modifier-click must be composed from the separate keyboard verbs instead.
+
+```text
+# BROKEN - unhandled Node stack trace, no click:
+#   playwright-cli click f1e757 --modifiers Control
+#   playwright-cli click f1e757 --modifiers=Control
+
+# WORKING - compose it from keydown/keyup around a plain click
+playwright-cli keydown Control
+sleep 1
+playwright-cli click f1e757
+sleep 1
+playwright-cli keyup Control
+# verify the multi-select landed, e.g. two tree rows now carry class 'selected'
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit DOC_Subscribable; playwright-cli v1.60 on Node v25.8.1
+## An UNSCOPED leaf-text scan for a confirmation string on a Library page dumps the inline bootstrap <script> into your output. document.querySelectorAll('*') includes SCRIPT nodes, and a SCRIPT with no element children satisfies the usual children.length===0 leaf filter, so its entire body is returned as 'leaf text'. Probing for the post-Subscribe toast with /subscri/i returned the real toast plus a single SCRIPT leaf carrying the whole dossierConfig blob - 453.7KB, over the tool-output cap, spilled to a file and burning the step. Worse, that same script body begins iSession = "<session token>", so a broad textContent probe LEAKS a live session token into run logs and transcripts, which strategy-test forbids storing anywhere under skills/. This is the same family as the 'Loading Data...' matches-script-text trap already documented here, but the failure mode is budget + secret exposure rather than a wait that never resolves. Always scope the scan to a container and exclude SCRIPT/STYLE, and cap the returned string length.
+
+```text
+# WRONG - matches the inline bootstrap SCRIPT leaf (contains iSession token + dossierConfig; ~450KB)
+# playwright-cli --raw eval '() => [...document.querySelectorAll("*")].filter(e=>e.children.length===0 && /subscri/i.test(e.textContent||"")).map(e=>e.textContent.trim())'
+
+# RIGHT - exclude non-rendered tags, require the node to be visible, and cap the slice
+playwright-cli --raw eval '() => [...document.querySelectorAll("body *")]
+  .filter(e => e.children.length===0
+            && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(e.tagName)
+            && e.offsetParent
+            && /subscri/i.test(e.textContent||""))
+  .map(e => e.textContent.trim().slice(0,120))'
+# => ["Subscribe to Dashboard", "You've successfully subscribed to this dashboard."]
+
+# Rule of thumb: any `querySelectorAll("*")` + textContent regex needs BOTH a tag exclusion
+# and a .slice() cap, or one SCRIPT node silently becomes the whole answer.
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit SUB_SnapshotNotificationSuppressed, Library 26.08 tec-l-1183620; a post-Subscribe confirmation probe returned 453.7KB and had to be spilled to a tool-results file
 ## Session setup — viewport resize
 
 On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:

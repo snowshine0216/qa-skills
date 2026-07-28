@@ -8,6 +8,54 @@ playwright-cli --raw eval '() => { const o=mstrmojo.all["mstr-rwd-save-as-editor
 ```
 
 Evidence: an earlier run unit DOC_Editable; Library 26.07 RWD document editor
+## In the RWD (mstrWeb) document editor inside iframe[title=RWD-edit], the ribbon tab labels are UPPERCASED BY CSS text-transform. textContent is Title Case ('Insert'), innerText is 'INSERT'. A querySelectorAll('*') scan filtered on textContent==='INSERT' therefore returns ZERO matches even though document.body.innerText clearly shows 'INSERT' - which reads as 'the menu is not in this frame' and sends you hunting through nested iframes. Match on innerText, or match the Title Case string; playwright-cli snapshot accessible names are also Title Case ('Insert', 'Grid').
+
+```text
+# WRONG - 0 matches (textContent is 'Insert', not 'INSERT')
+# [...d.querySelectorAll('*')].filter(e => (e.textContent||'').trim()==='INSERT')
+
+# RIGHT - innerText reflects the CSS text-transform
+playwright-cli --raw eval '() => { const d=document.querySelector("iframe[title=RWD-edit]").contentDocument; const tb=d.getElementById("mstrWebT1"); return [...tb.querySelectorAll("*")].filter(e=>(e.innerText||"").trim()==="INSERT").length; }'
+# and the snapshot ref is under the Title Case name:
+playwright-cli snapshot | grep '"Insert"'
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit DOC_Subscribable, Library 26.08 RWD document editor on tec-l-1183620; iframe[title=RWD-edit]
+## Insert > Grid in the Library RWD document editor is a RUBBER-BAND tool, not a one-click insert. Selecting Category + Revenue in DATASET OBJECTS and clicking the Grid ribbon tool inserts NOTHING and raises no error (the panel still reads 'Add Content'); the tool arms the cursor and you must then drag a rectangle on the panel. The dataset selection is NOT carried into the new grid either - the grid lands empty with three drop zones ('Drop objects here to add rows/columns', 'Drop Metrics here to add data') that each need their own pixel drag from the DATASET OBJECTS tree. Gate on the panel innerText flipping from 'Add Content' to the drop-zone strings.
+
+```text
+# 1. arm the tool (snapshot ref of the Insert-ribbon 'Grid' generic), then RUBBER-BAND on the panel
+playwright-cli click <grid-tool-ref>
+playwright-cli mousemove 400 320; sleep 1; playwright-cli mousedown; sleep 1
+playwright-cli mousemove 600 420; sleep 1; playwright-cli mousemove 900 560; sleep 1
+playwright-cli mouseup
+# => panel innerText now contains 'Drop objects here to add rows'
+
+# 2. drag each object from the tree into its drop zone; compute the target from the iframe offset
+playwright-cli --raw eval '() => { const d=document.querySelector("iframe[title=RWD-edit]").contentDocument; const ns=[...d.querySelectorAll("*")].filter(e=>/Drop Metrics here to add data/.test(e.textContent||"")); const n=ns[ns.length-1]; const r=n.getBoundingClientRect(); const f=document.querySelector("iframe[title=RWD-edit]").getBoundingClientRect(); return {cx:Math.round(f.x+r.x+r.width/2), cy:Math.round(f.y+r.y+r.height/2)}; }'
+# => then mousemove/mousedown/(4-5 intermediate mousemoves)/mouseup onto cx,cy
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit DOC_Subscribable, document 3C5825571B40942EDF5E1CA344B12CBE; Library 26.08 RWD editor, template '01 Blank Interactive Document'
+## Targeting a deep folder in the RWD 'Save Document' dialog: the Save-in object browser paginates at 5 ITEMS PER PAGE (Shared Reports was '1 2 3 4 5 of 5 pages'), so the target folder is usually not on screen - and a coordinate computed for an off-page row lands outside the clipped list. The location dropdown is a mstrmojo-DropDownButton whose tree holds only the two roots (My Reports / Shared Reports); pick the root there, then narrow with the dialog's OWN .mstrmojo-SearchBox-input (Enter commits), then enter the folder with a synthesized double-click. `playwright-cli dblclick` still crashes, so use two back-to-back mousedown/mouseup pairs with no sleep between them. Success oracle: the Save-in button label itself changes to the folder name.
+
+```text
+playwright-cli click '#mstr70 .mstrmojo-DropDownButton-iconNode'      # open the Save-in tree (roots only)
+playwright-cli click '#mstr136 .mstrmojo-TreeNode-div'                # 'Shared Reports'
+playwright-cli fill '.mstrmojo-SaveAs-OB .mstrmojo-SearchBox-input' 'an earlier run'
+playwright-cli press Enter; sleep 6
+# two separate evals for the two coords (zsh does not word-split a single 'X Y' variable)
+CX=$(playwright-cli --raw eval '() => { const n=[...document.querySelector(".mstrmojo-SaveAs-OB").querySelectorAll("*")].filter(e=>e.children.length===0 && e.textContent.trim()==="an earlier run" && e.offsetHeight>0)[0]; const r=n.getBoundingClientRect(); return Math.round(r.x+r.width/2); }' | tail -1 | tr -d '"')
+CY=$(playwright-cli --raw eval '() => { const n=[...document.querySelector(".mstrmojo-SaveAs-OB").querySelectorAll("*")].filter(e=>e.children.length===0 && e.textContent.trim()==="an earlier run" && e.offsetHeight>0)[0]; const r=n.getBoundingClientRect(); return Math.round(r.y+r.height/2); }' | tail -1 | tr -d '"')
+playwright-cli mousemove "$CX" "$CY"; sleep 1
+playwright-cli mousedown; playwright-cli mouseup
+playwright-cli mousedown; playwright-cli mouseup      # no sleep between the pairs
+# oracle: #mstr70 .mstrmojo-DropDownButton-iconNode now reads 'an earlier run'
+playwright-cli --raw eval '() => { const o=mstrmojo.all["mstr-rwd-save-as-editor"]; o.name="DOC_Subscribable"; return o.name; }'
+playwright-cli click '.mstrmojo-SaveAsEditor .mstrmojo-Button.okButton'
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit DOC_Subscribable; mstrmojo SaveAsEditor widget key 'mstr-rwd-save-as-editor', Library 26.08 tec-l-1183620
 ## Create a new document
 
 From Library home: Create New → Document → Select Project dialog → template picker iframe.
