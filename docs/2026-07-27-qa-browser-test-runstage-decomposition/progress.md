@@ -493,15 +493,19 @@ which touch executable code:
 4. **No D3 discovered-defect entry for the 8 pre-Slice-1 dead imports**
    (`basename`, `beginStage`, `defaultRun`, `defaultTask`, `finishStage`,
    `isDebugMode`, `objectContainerDir`, `updateStageStatus` — see Slice 1's
-   fix-report addendum above). A reviewer suggested one, but they are
+   fix-report addendum above). A reviewer suggested one, but they were
    already being resolved independently and externally: **PR #433**,
-   "refactor(qa-browser-test): drop 8 dead imports from runStage.mjs" (open,
-   5 additions / 6 deletions, touching only `runStage.mjs`), fixes exactly
-   these on a separate branch off `main`. Whichever of that PR and this
-   decomposition project lands second will meet a small, expected merge
-   conflict confined to `runStage.mjs`'s import block — both branches edit
-   the same handful of lines for the same reason. Not a defect to record
-   here; a known, low-risk merge-order fact.
+   "refactor(qa-browser-test): drop 8 dead imports from runStage.mjs",
+   5 additions / 6 deletions, touching only `runStage.mjs`, fixed exactly
+   these on a separate branch off `main`. **Update, post-merge:** PR #433
+   landed first (merged into `main` as `46e934bb`, commit `1a86f2d1`,
+   before this decomposition project's final branch merge). This branch's
+   merge of `main` hit exactly the predicted conflict, confined to
+   `runStage.mjs`'s import block, and was resolved by keeping this
+   branch's decomposed 71-line-then-64-line entrypoint shape while
+   **adopting #433's eight deletions** rather than reverting them — the
+   merged file carries none of the eight names. Not a defect to record
+   here; a resolved, low-risk merge-order fact.
 
 ### Verification
 
@@ -814,8 +818,16 @@ by a structural move, neither introduced nor absolved by the move itself.
   `object-provisioning/dependencyClassificationStage.mjs: "relocated"` — see
   "The `relocated` batch definition widens" above for why. Did **not** add
   an entry for `seedAwarePrompt.mjs` — it is fully compliant (83 lines, zero
-  oversized functions), and assigning a non-violating path would trip
-  `assignedButNotAViolation`.
+  oversized functions). This is a **discipline**, not something the ratchet
+  machinery enforces: `validateAssignments` computes `assignedButNotAViolation`
+  (`ratchet.mjs:196-198`) but deliberately excludes it from `ok`,
+  `formatComparison`/`reportFormat.mjs:24-29` never prints it, and
+  `qpoRatchetRatchet.test.mjs:327-332` pins this exact behavior in a test
+  titled "reports (but does not fail on) an assignment for a path that is
+  not currently a violation" — the qbt gate opts out of that check entirely
+  at `qbtRatchetGate.test.mjs:54`. Assigning a non-violating path would
+  therefore pass silently, not fail; the reason to avoid it is craft, not
+  a gate that would catch it.
 
 ### Repointed importers
 
