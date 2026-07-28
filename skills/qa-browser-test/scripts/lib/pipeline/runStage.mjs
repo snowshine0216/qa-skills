@@ -21,12 +21,14 @@ import { runReview } from '../review/reviewStage.mjs'
 // relocated the declaration without changing either call site.
 export { runReview }
 
-import { realpathSync } from 'node:fs'
+import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 
-// Resolve symlinks so the main guard works when invoked via a symlinked path.
-const _realArgv1 = (() => { try { return realpathSync(process.argv[1]) } catch { return process.argv[1] } })()
-
-if (import.meta.url === `file://${_realArgv1}`) {
+// The shared helper, not a hand-rolled comparison: `run.sh` invokes this file by
+// literal path at 8 sites, and it is also reachable through this repo's
+// `.claude/skills/<name>` symlink. A guard that misses the symlinked spelling
+// exits 0 having done nothing, which is indistinguishable from success.
+// test-support/tests/mainGuardSymlink.test.mjs holds that line for this path.
+if (isMainModule(import.meta.url)) {
   // Handle 'run-stage profile_collection' subcommand for subprocess testing
   if (process.argv[2] === 'run-stage' && process.argv[3] === 'profile_collection') {
     const argv = process.argv.slice(4)

@@ -96,6 +96,15 @@ const ENTRY_POINTS = [
   },
   // Same hazard; this one has a real --help, which exits 0.
   { path: 'lib/eval-harness/run-eval.mjs', args: ['--help'], exitsZero: true },
+
+  // --- `file://${realpathSync(argv[1])}`, the hand-rolled symlink fix -------
+  // This one was already symlink-correct when found -- it realpath'd argv[1]
+  // itself rather than comparing the raw string. What it lacked was a test:
+  // the 2026-07-27 decomposition rewrote every other line of the file around a
+  // guard nothing exercised, and `run.sh` calls this path at 8 sites where a
+  // silent exit 0 would look like eight successful no-op stages. Now on
+  // lib/isMainModule.mjs like the rest, and listed here so it stays that way.
+  { path: 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs' },
 ];
 
 let linkRoot;
