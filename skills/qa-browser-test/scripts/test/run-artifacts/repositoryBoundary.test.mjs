@@ -42,8 +42,8 @@ const LEGACY_NAMES = ['test_progress.md', 'objects_to_create.json', 'review_resu
 // review-result artifacts — it exports `legacyReviewResultFile(runDir)` (the v1
 // root review_result.md path) AND `reviewResultSummaryFile(runDir)` (v2's derived
 // reviews/test-plan/review_result.md), and is the ONLY place either literal is
-// constructed; review/reviewStage.mjs calls both instead of embedding either
-// filename itself, which is what let TRANSITIONAL_REVIEW_ALLOWLIST be removed entirely
+// constructed; the other review/ modules call those helpers instead of embedding
+// either filename, which is what let TRANSITIONAL_REVIEW_ALLOWLIST be removed entirely
 // (see the removal note below) rather than merely narrowed.
 const ALLOWLIST = new Set([
   'progress-tracking/progressRepository.mjs',
@@ -224,13 +224,22 @@ describe('repository boundary — legacy artifact paths', () => {
   // leaving the boundary with no independent guard. findMatches is used directly (as
   // the shardedReviewStage.mjs case below already does), which makes "independent of
   // ALLOWLIST" a property of the code rather than a claim in a comment. The explicit
-  // reviewStage.mjs membership assertion is the anti-vacuity guard: if the successor
-  // is renamed or moved out of review/, this case fails loudly instead of quietly
-  // measuring an empty set the way its predecessor did.
+  // membership assertion is the anti-vacuity guard: if a successor is renamed or
+  // moved out of review/, this case fails loudly instead of quietly measuring an
+  // empty set the way its predecessor did.
+  //
+  // The successor list is plural because runReview was itself decomposed after #441
+  // wrote this case: reviewStage.mjs kept the ORDER, and the two modules that
+  // actually resolve a review-result path — reviewResume.mjs (reads the reviewer's
+  // output on re-entry) and reviewSpawnDispatch.mjs (targets it on dispatch) — are
+  // where the v1 branch's legacy-artifact exposure now lives. Naming only the
+  // original would let a later move of either one out of review/ pass unnoticed.
   it('no review/ module except the allowlist-owning shardedReviewStage.mjs contains a quoted legacy-artifact path directive of its own', () => {
     const REVIEW_DIR = join(LIB_ROOT, 'review')
     const files = listMjsFilesRelative(REVIEW_DIR).filter((rel) => rel !== 'shardedReviewStage.mjs')
-    expect(files, 'review/reviewStage.mjs is the relocated v1 review branch this case exists to pin').toContain('reviewStage.mjs')
+    for (const successor of ['reviewStage.mjs', 'reviewResume.mjs', 'reviewSpawnDispatch.mjs']) {
+      expect(files, `review/${successor} carries part of the relocated v1 review branch this case exists to pin`).toContain(successor)
+    }
     const findings = files.flatMap((rel) => {
       const text = readFileSync(join(REVIEW_DIR, rel), 'utf8')
       return LEGACY_NAMES.flatMap((name) => findMatches(text, name)

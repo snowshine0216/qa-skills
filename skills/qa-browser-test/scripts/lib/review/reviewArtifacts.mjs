@@ -22,7 +22,7 @@ import { legacyReviewResultFile, reviewResultSummaryFile } from './shardedReview
 // reviewResultSummaryFile), the module that now owns both review-result artifact
 // names (repositoryBoundary.test.mjs's ALLOWLIST). Mirrors runReview's own
 // format check — a v2 manifest with a still-legacy-monolith progress store (the
-// transitional shape) uses the ROOT artifact, exactly like runReview's v1 branch
+// transitional shape) uses the ROOT artifact, exactly like the v1 review loop
 // does for it. Throws when no review_result.md exists yet for the run's format (a
 // run that has never completed the review stage) — the call site is best-effort
 // (`.catch(() => null)`).

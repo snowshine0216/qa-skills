@@ -8,7 +8,7 @@ const CLAUDE_AGENT_PATH = resolve(__dirname, '..', '..', '..', '..', '.claude', 
 const GITHUB_AGENT_PATH = resolve(__dirname, '..', '..', '..', '..', '.github', 'agents', 'qa-test-reviewer.agent.md')
 
 // Task 5 (coverage-contract v2, ADR 0024 decision 10): `qa-test-reviewer` is the agent
-// review/reviewStage.mjs's runReview actually dispatches (agentName: 'qa-test-reviewer' —
+// review/reviewSpawnDispatch.mjs actually dispatches (agentName: 'qa-test-reviewer' —
 // distinct from the generic cross-skill `qa-reviewer` used by qa-plan-orchestrator /
 // defects-analysis, which this task does not touch). For a v2 run, structural
 // completeness is already proven by the deterministic coverageValidator gate before
