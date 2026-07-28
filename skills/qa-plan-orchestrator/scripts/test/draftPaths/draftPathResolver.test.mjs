@@ -76,11 +76,53 @@ describe('normalizeDraftPath', () => {
 })
 
 describe('resolvePreviousDraftPath', () => {
-  it('maps phase5a -> phase4b via the actual artifact on disk', async () => {
+  it('maps phase5a -> phase4b when the XF audit did NOT run (no phase4_5 draft on disk)', async () => {
     const runDir = makeRunDir()
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# phase4b')
     const before = await resolvePreviousDraftPath({}, runDir, 'phase5a')
     expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'))
+  })
+
+  // BCIN-8194 backtest fix 2. Phase 4.5 (the XF audit) sits between phase4b and
+  // phase5a and INJECTS scenarios, so a phase5a baseline of phase4b means the
+  // draft already differs before phase 5a has done anything — the no-diff gate
+  // passes vacuously. In the backtest, phase 5a closed PHASE_5A_COMPLETE on a
+  // draft byte-identical to its input with a `return phase5a` disposition
+  // standing, carrying five blocking findings (including a P0 value misbinding)
+  // into phase 5b. Same resolution rule phase4b already uses for phase4c: the
+  // ACTUAL artifact on disk decides, never a task field.
+  it('maps phase5a -> phase4_5 when the XF audit ran (its draft is on disk)', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# phase4b')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# phase4b + injected XF scenarios')
+    const before = await resolvePreviousDraftPath({}, runDir, 'phase5a')
+    expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'))
+  })
+
+  it('takes the highest phase4_5 round as the phase5a baseline', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# phase4b')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# r1')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r2.md'), '# r2')
+    const before = await resolvePreviousDraftPath({}, runDir, 'phase5a')
+    expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r2.md'))
+  })
+
+  it('ignores a stale latest_draft_phase=phase4_5 field when no phase4_5 draft is on disk', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# phase4b')
+    const task = { latest_draft_phase: 'phase4_5', latest_draft_path: 'drafts/qa_plan_phase4_5_r1.md' }
+    const before = await resolvePreviousDraftPath(task, runDir, 'phase5a')
+    expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'))
+  })
+
+  it('still honours the phase5a self-loop: return_to_phase wins over the phase4_5 baseline', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# xf')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), '# 5a round 1')
+    const task = { return_to_phase: 'phase5a', latest_draft_path: 'drafts/qa_plan_phase5a_r1.md' }
+    const before = await resolvePreviousDraftPath(task, runDir, 'phase5a')
+    expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'))
   })
 
   it('phase4b baseline resolves via the ACTUAL phase4c artifact on disk, never task.compress_groups field presence', async () => {

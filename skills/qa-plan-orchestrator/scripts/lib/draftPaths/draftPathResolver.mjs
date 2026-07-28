@@ -69,8 +69,20 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
   // never via task.compress_groups field presence. A sticky/stale field (e.g. left over from a
   // transient flag-ON round, or a corrupted resume) must never override reality.
-  const phase4cDraftOnDisk = phaseId === 'phase4b' ? await findLatestPhaseDraftPath(runDir, 'phase4c') : ''
-  const previousPhase = phase4cDraftOnDisk ? 'phase4c' : previousMap[phaseId]
+  //
+  // BCIN-8194 backtest fix 2: phase5a's baseline follows the SAME rule for the same
+  // reason. Phase 4.5 (the XF audit) sits between phase4b and phase5a and INJECTS
+  // scenarios, so a phase5a baseline of phase4b already differs before phase 5a has
+  // done anything — postValidatePhase5a's "the draft must differ from its input"
+  // no-diff gate then passes vacuously. In the backtest that let phase 5a close
+  // PHASE_5A_COMPLETE on a byte-identical draft with a `return phase5a` disposition
+  // standing, carrying five blocking findings (including a P0 value misbinding) into
+  // phase 5b — which caught it only because ITS baseline (phase5a) was the identical
+  // file. A disabled/skipped 4.5 writes no draft, so absence correctly means phase4b.
+  const OPTIONAL_INTERPOSED_PHASE = { phase4b: 'phase4c', phase5a: 'phase4_5' }
+  const interposedPhase = OPTIONAL_INTERPOSED_PHASE[phaseId]
+  const interposedDraftOnDisk = interposedPhase ? await findLatestPhaseDraftPath(runDir, interposedPhase) : ''
+  const previousPhase = interposedDraftOnDisk ? interposedPhase : previousMap[phaseId]
   if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
 
   const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)
