@@ -14,10 +14,10 @@
 // serial included — even though a serial commit's real result lands at the CANONICAL
 // path, not `attempts/<gen>/result.json`. That left a bare `attempts/<gen>/` directory
 // (scratch-only, no result.json) behind every serial dispatch, which made
-// atomicUnitCommit.mjs's own promote-decision treat the generation as "present" from
+// the commit boundary's own promote-decision treat the generation as "present" from
 // directory existence alone and try — and fail — to promote a `result.json` that was
 // never written there, throwing RESULT_INVALID for what should be a clean commit.
-// Fixed by filtering `presentGenerations` in atomicUnitCommit.mjs's `commitUnitLocked` to
+// Fixed by filtering `presentGenerations` in commitCanonicalResult.mjs's promotion gate to
 // only count a generation with an actual `attempts/<gen>/result.json` on disk — the exact
 // guard this file's own `classifyUnpromoted` (below) already applied.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'

@@ -19,9 +19,9 @@
 //      unit_id alone is sufficient.
 //   2. missing_result / stale_generation — checked BEFORE calling commitUnit, by first
 //      testing the recorded generation's own `output_path` (the exact file
-//      atomicUnitCommit.mjs's promote-or-fallback logic would read — requestOutputPath in
-//      prepBatch.mjs/dispatchBatch.mjs). If absent, the unit's `attempts/` dir is inspected
-//      via the SAME `selectPromotableAttempt` predicate atomicUnitCommit.mjs uses
+//      commitCanonicalResult.mjs's promote-or-fallback logic would read — requestOutputPath
+//      in prepBatch.mjs/dispatchBatch.mjs). If absent, the unit's `attempts/` dir is
+//      inspected via the SAME `selectPromotableAttempt` predicate the commit boundary uses
 //      internally — but ONLY generations with an actual `result.json` count as "present" (a
 //      bare `attempts/<gen>/` dir can hold nothing but a `scratch/` subfolder, created
 //      eagerly at dispatch by buildExecutionRequests/attemptScratchDir well before any
@@ -108,7 +108,7 @@ function isCommitted(events, unitId) {
 }
 
 // I/O (one readdir): stale vs missing, via the EXACT SAME selectPromotableAttempt
-// predicate atomicUnitCommit.mjs's promotion gate uses. Only dirs with an actual
+// predicate commitCanonicalResult.mjs's promotion gate uses. Only dirs with an actual
 // result.json count as "present" (module header — scratch-only is not a finished attempt).
 async function classifyUnpromoted(runDir, unitId, generation) {
   const attemptsRoot = join(scenarioContainerDir(runDir, unitId), 'attempts')

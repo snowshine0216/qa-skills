@@ -56,6 +56,17 @@ export function unitScreenshotsDir(unitDir) { return join(unitDir, 'screenshots'
 // v1 units never have this file — its absence is the v1/v2 discriminator elsewhere.
 export function unitCheckJournalPath(unitDir) { return join(unitDir, 'check_journal.json') }
 
+// The RUN-relative (POSIX) locations of a unit's committed artifacts, as recorded inside
+// meta.json and on an objects-manifest entry. These are portable strings stored in a JSON
+// document, not host filesystem paths, so they are built by template rather than join().
+// atomicUnitCommit.mjs spelled the same four strings out by hand at three separate call
+// sites; a single derivation keeps meta.result_path and the manifest entry's result_path
+// from drifting apart.
+export function unitRelativePaths(kind, unitId) {
+  const dir = kind === 'object' ? 'objects' : 'scenarios'
+  return { resultPath: `${dir}/${unitId}/result.json`, usagePath: `${dir}/${unitId}/usage.json` }
+}
+
 export function assertGeneration(gen) {
   if (!Number.isInteger(gen) || gen < 1) {
     throw new Error(`Invalid generation "${gen}": must be a positive integer`)

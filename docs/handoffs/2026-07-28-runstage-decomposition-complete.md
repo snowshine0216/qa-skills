@@ -10,7 +10,8 @@ the work that is still genuinely open, and for the gotchas a later session will 
 
 ## Branch + PR
 
-All merged into `main` (at `c552fff9`). No open branches; all worktrees removed.
+All merged into `main`. No open branches; all worktrees removed. #432–#442 landed at `c552fff9`;
+#444 (`commitUnitLocked`) landed on top of `77c9afd4`.
 
 | PR | What | Merged |
 | --- | --- | --- |
@@ -21,6 +22,7 @@ All merged into `main` (at `c552fff9`). No open branches; all worktrees removed.
 | [#439](https://github.com/xuyin_mstr/qa-skills/pull/439) | **D3–D10** — the comment-reconciliation pass, 63 files, comments only | 2026-07-28 |
 | [#441](https://github.com/xuyin_mstr/qa-skills/pull/441) | **The vacuous boundary test** — repointed at `review/`, made allowlist-independent | 2026-07-28 |
 | [#442](https://github.com/xuyin_mstr/qa-skills/pull/442) | **`runExecution`** — 565 → 46 lines across 8 collaborators | 2026-07-28 |
+| [#444](https://github.com/xuyin_mstr/qa-skills/pull/444) | **`commitUnitLocked`** — 274 → 33 lines across 8 collaborators | 2026-07-28 |
 
 Design: `docs/superpowers/specs/2026-07-27-runstage-decomposition-design.md`
 Plan: `docs/superpowers/plans/2026-07-27-runstage-decomposition.md` (corrected mid-execution)
@@ -75,25 +77,51 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
       violation. Both baseline entries pruned (**9 pure deletions**, nothing raised). Five
       simplifications, each pinned by one of **21 new tests**, all proven to bite by
       mutate-observe-revert (4 mutations → 5 failures across the 4 targeted describes).
-- [x] **Suite on merged `main`**: 2 failed / **6,209** passed / 4 skipped. Both failures are
+- [x] **`commitUnitLocked` decomposed** (#444). **274 → 33** AST lines; `atomicUnitCommit.mjs`
+      **481 → 122**. Eight collaborators: `commitResultValidation` (the pure validation block that
+      sat above the function — its four call sites are all inside `commitUnitLocked`, none in
+      `commitCheckLocked`, so it travelled with it), `commitCanonicalResult`,
+      `commitResultProjection`, `commitObjectManifestSync`, `findingsRecords`,
+      `commitFindingsPhase`, `commitUnitEvents`, `unitMetaBuilder`; plus an additive
+      `unitRelativePaths()` on `unitContainer.mjs`. All eight ≤152 lines with **no function over
+      37**, so the split absorbed no new violation. Both baseline entries pruned (**9 pure
+      deletions**), the orphaned `assignments.json` entry hand-deleted. Five simplifications, each
+      pinned by one of **56 new tests**, all proven to bite by mutate-observe-revert (9 probes → 15
+      failures). Nine comments in eight other files reconciled, every edit line-neutral.
+- [x] **Suite on merged `main`**: 2 failed / **6,265** passed / 4 skipped. Both failures are
       pre-existing and unrelated (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, the
       `qa-skill-enhancements-docs` workstream). Passing count 6,187 → 6,188 (#438's `ENTRY_POINTS`
-      case) → 6,209 (#442's 21 cases). `npm run ratchet:qbt` and `ratchet:qpo` both exit 0.
+      case) → 6,209 (#442's 21 cases) → 6,265 (#444's 56 cases). `npm run ratchet:qbt` and
+      `ratchet:qpo` both exit 0.
 
 ## Remaining (ordered)
 
-- [ ] **The rest of the `relocated` batch — now 12 paths, down from 13.** These are violations a
-      structural move carried forward rather than introduced or absolved. With `runExecution` gone,
-      the two largest functions in the skill are now:
-      - `unit-commit/atomicUnitCommit.mjs :: commitUnitLocked` — **274** lines (now the largest)
-      - `object-provisioning/objectCreationStage.mjs :: runObjectCreation` — **268**
+- [x] **`commitUnitLocked` decomposed** (#444). **274 → 33** AST lines; `atomicUnitCommit.mjs`
+      **481 → 122**. Eight collaborators: `commitResultValidation`, `commitCanonicalResult`,
+      `commitResultProjection`, `commitObjectManifestSync`, `findingsRecords`,
+      `commitFindingsPhase`, `commitUnitEvents`, `unitMetaBuilder`, plus an additive
+      `unitRelativePaths` on `unitContainer.mjs`. Both baseline entries pruned (9 pure deletions)
+      and the orphaned `assignments.json` entry hand-deleted. **56 new tests**, all proven to bite
+      by mutate-observe-revert.
 
-      Then `pipeline/stageDispatch.mjs :: main` (195), `unit-commit/reconciler.mjs ::
-      reconcileFromDisk` (195), `review/reviewStage.mjs :: runReview` (176), `pipeline/initStage.mjs
-      :: runInit` (169). **`runExecution` (#442) is the worked example** — read that PR before
-      starting one of these; the shape (leaf modules first, thin driver last, pure seams pinned by
-      new tests) transfers directly.
-- [ ] **The other 45 oversized modules**, in the `deferred` batch (52 paths). Untouched and out of
+      **Correction to the batch labels below:** `atomicUnitCommit.mjs` was in the **`deferred`**
+      batch, not `relocated` — this bullet previously conflated "largest functions in the skill"
+      with "the relocated batch". The two are different sets. Of the large functions listed here,
+      only `runObjectCreation`, `main`, `runReview` and `runInit` are actually `relocated`;
+      `commitUnitLocked` and `reconcileFromDisk` are `deferred`.
+- [ ] **The rest of the `relocated` batch — still 12 paths.** These are violations a structural
+      move carried forward rather than introduced or absolved. The largest functions left in the
+      skill are now:
+      - `object-provisioning/objectCreationStage.mjs :: runObjectCreation` — **268** (now the
+        largest; `relocated`)
+      - `pipeline/stageDispatch.mjs :: main` (195, `relocated`), `unit-commit/reconciler.mjs ::
+        reconcileFromDisk` (195, `deferred`), `review/reviewStage.mjs :: runReview` (176,
+        `relocated`), `pipeline/initStage.mjs :: runInit` (169, `relocated`)
+
+      **`runExecution` (#442) and `commitUnitLocked` (#444) are the worked examples** — read one
+      before starting another; the shape (call-graph recon first, leaf modules first, thin driver
+      last, pure seams pinned by new tests) transfers directly.
+- [ ] **The other oversized modules** in the `deferred` batch (now 51 paths). Untouched and out of
       this project's scope — frozen so they cannot grow. Largest: `progressApprovalStage.mjs` 730,
       `progressStore.mjs` 629, `dispatchBatch.mjs` 603, `scenarioRunner.mjs` 592,
       `testPlanBuilder.mjs` 546.
@@ -122,6 +150,20 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
 - **`--close-batch slice-N` is vacuous for an empty batch.** `slice-8` reports "fully compliant"
   because success removed `runStage.mjs` from the violation set, leaving zero paths to measure. The
   real proof is that the path **appears nowhere in `baseline.json`**.
+- **A module that shrinks but stays over threshold is NOT stale, and its baseline keeps the OLD
+  number.** `diffSized` pairs it and only flags `grown`. #444 took `atomicUnitCommit.mjs` from 481
+  to 122 — had it landed at 240 instead, nothing would have needed pruning and `baseline.json`
+  would still read `481`, i.e. 241 lines of unearned slack. Only crossing the threshold makes an
+  entry stale. Budget for the threshold, not for "smaller than before".
+- **Read the batch labels out of `assignments.json`; do not infer them from function size.**
+  `relocated` and `deferred` are assigned per PATH and have nothing to do with which functions are
+  biggest. This handoff itself got that wrong for `atomicUnitCommit.mjs` (called it `relocated`; it
+  was `deferred`), and the error survived into the next session's brief.
+- **Compute the orphan set, don't grep for it.** `validateAssignments(assignments,
+  computeViolationPaths(findings)).assignedButNotAViolation` is the authoritative answer. Building
+  `findings` outside the gate test needs its exact four-step harness — note `buildImportGraph`
+  takes the file list as its **second** argument (`buildImportGraph(root, files, scope)`); calling
+  it `(root, scope)` fails with a bare `files is not iterable`.
 
 ### Decomposing a function (the #442 shape)
 
@@ -148,6 +190,18 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
   each was proven to bite.
 - **Keep dynamic `import()` specifiers inline literals.** Hoisting one to a const drops the edge from
   the import graph and trips `unresolvableDynamic`.
+- **A comment ABOVE a function costs the module but not the function.** Function spans are AST
+  `endLine - startLine + 1`, so only comments *inside* the braces count against the 50. Lifting a
+  long rationale block from the first lines of a body to just above the declaration is a
+  content-preserving way to buy function budget — #444 moved `commitUnitLocked`'s 15-line v2-guard
+  rationale out that way. The module budget still pays, so only do it where the module has room.
+- **Grep for exported-but-never-called pure helpers before writing a new one.** `findingId.mjs` had
+  exported `needsBackfill` since it was written and **nothing ever called it** — `commitUnitLocked`
+  restated the predicate inline, and slightly wrong (it never back-filled an empty-string id). An
+  unreferenced export next to the code you are cutting is usually the seam somebody already found.
+- **Prove comment edits are line-neutral mechanically.** `git diff --numstat` per file: every
+  comment-only file must read `+N -N`. Eyeballing a rewrap is exactly how #439's first draft tripped
+  15 module and 4 function regressions.
 
 ### Tests that cannot fail
 
@@ -199,6 +253,6 @@ npm run ratchet:qpo          # qa-plan-orchestrator, unchanged by this work
 npx vitest run skills/qa-browser-test lib test-support
 ```
 
-Expect 2 failed / **6,209** passed — the two pre-existing `qaSkillDocumentationDiagrams` ones. If you
+Expect 2 failed / **6,265** passed — the two pre-existing `qaSkillDocumentationDiagrams` ones. If you
 see five failing files instead, you are in the main checkout and hitting `LEFTOVER_INBOX`; use a
 fresh worktree.
