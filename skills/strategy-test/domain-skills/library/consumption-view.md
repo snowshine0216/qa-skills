@@ -134,6 +134,31 @@ body.innerText after search 'DSH_FolderLinkText' -> 'Dashboards (7) ... DSH_Fold
 Evidence: Scenario steps 2-4 require 'a mobile device running ENV_MobileLibrary', tapping a folder link, and observing native-app symptoms (ANR dialog, crash-to-home-screen, app force-close). These are native Android/iOS MicroStrategy Library app behaviors. The qa-browser-test executor drives only a desktop playwright-cli Chrome session; a mobile-emulation viewport cannot reproduce ANR/force-close/home-screen-crash outcomes, so any 'pass' from viewport emulation would be false. Verified DSH_FolderLinkText prerequisite exists via Global Search (2 hits: aexpm 5min ago, Administrator 19hr ago).
 
 **Update (2026-07-25, product-owner):** the correct path is DEVICE testing, not a browser dead-end. The product owner ran these on the real Library Mobile app, found the issue, and logged it separately. So: mark such scenarios blocked in the browser executor AND route them to device/manual mobile QA (do NOT fake via viewport emulation, and do NOT treat the browser block as final coverage).
+## The Library navbar search type-ahead panel echoes whatever you typed back as a 'Related Suggestions' row, even when NO object of that name exists - the panel simultaneously read '1 Related Suggestions DSH_SnapshotCapable' and 'No related content found'. A [role=option]/suggestion scan therefore returns an exact-looking name match for a non-existent object. Only the committed search (press Enter -> Global Search page) distinguishes them: it exposes per-type counts 'All (n) My Library (n) Dashboards (n) Reports (n) ...' and result rows carrying 'By <owner> Modified <when>'. Before creation the committed search returned Dashboards (11) with NO DSH_SnapshotCapable row (it fuzzy-matched the other DSH_* dashboards); after creation the same search returned Dashboards (12) with 'DSH_SnapshotCapable By mstr1 Modified Just Now' as the top row.
+
+```text
+# WRONG - the type-ahead echoes the query as a 'suggestion'; proves nothing about existence
+# playwright-cli fill '[data-feature-id="navbar-search-input"]' 'DSH_SnapshotCapable'
+# => '1 Related Suggestions DSH_SnapshotCapable' AND 'No related content found'
+
+# RIGHT - commit the search, then assert on an owner/modified-bearing result row
+playwright-cli click '[data-feature-id="navbar-search-input"]'
+playwright-cli fill '[data-feature-id="navbar-search-input"]' 'DSH_SnapshotCapable'
+playwright-cli press Enter
+sleep 10
+playwright-cli --raw eval '() => {
+  const b=(document.body.innerText||"").replace(/\s+/g," ");
+  return { counts: (b.match(/All \(\d+\).*?Data \(\d+\)/)||[""])[0],
+           exists: /DSH_SnapshotCapable\s+By \S+/.test(b) };
+}'
+
+# The committed Global Search row also carries an info toggle whose panel is the cheapest
+# LIVE location oracle - object id + full path, no folder-tree drilling:
+#   [data-feature-id=library-item-info-toggle]
+#   => 'DSH_SnapshotCapable Dashboard mstr1 Modified 6min ago 8B00C5A1... MicroStrategy Tutorial > Shared Reports > an earlier run'
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; typed 'DSH_SnapshotCapable' into [data-feature-id=navbar-search-input] BEFORE the object existed
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

@@ -35,6 +35,25 @@ export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
 ```
 
 Evidence: an earlier run Stage-5 bootstrap on tec-l-1265449 (labs.microstrategy.com self-signed cert), playwright-cli v1.60.0-alpha
+## qa-browser-test can inject a QA_BROWSER_PW_SESSION built from the full run id ('qa-<ISO-compact>-<hash>', 28 chars), which blows the macOS sun_path cap and makes the documented bootstrap unrunnable: `playwright-cli -s="$QA_BROWSER_PW_SESSION" open` exits with an unhandled 'Error: listen EINVAL: invalid argument .../cli/<16hex>-<name>.sock' Node stack trace and registers nothing, so the follow-up probe reports 'The browser <name> is not open, please run open first'. In this run a SHORT-named session for the same feature ('qa-an earlier run', 12 chars) was already open and healthy against the same host, so the recovery was to bind to that instead of opening a second browser. Budget-check the name before opening and prefer the feature-key form over the run-id form.
+
+```text
+# Budget-check FIRST - the failure mode is a Node stack trace, not a session error.
+NAME="$QA_BROWSER_PW_SESSION"
+LEN=$(echo -n "${TMPDIR}pw-1036b886/cli/d6836f3cff367521-${NAME}.sock" | wc -c)
+if [ "$LEN" -gt 104 ]; then
+  echo "session name '$NAME' (${#NAME} chars) -> ${LEN}-char socket path, over the 104 cap"
+  # Look for a healthy short-named sibling session for the same feature before opening anything:
+  playwright-cli list | grep -E '^- qa-'
+  playwright-cli -s=qa-an earlier run --raw eval '() => location.href'   # prove the socket really bound
+fi
+
+# Observed verbatim on the over-cap name:
+#   Error: listen EINVAL: invalid argument /var/folders/.../cli/d6836f3cff367521-qa-20260728T100433Z-e4466533.sock
+#   ... then: The browser 'qa-20260728T100433Z-e4466533' is not open, please run open first
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; injected QA_BROWSER_PW_SESSION='qa-20260728T100433Z-e4466533' (28 chars) -> 115-char socket path
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:
