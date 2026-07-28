@@ -19,7 +19,7 @@ worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` was **reused
 
 | PR | What | State |
 | --- | --- | --- |
-| [#453](https://github.com/xuyin_mstr/qa-skills/pull/453) | **`runDependencyClassification`** — 125 → 16 lines across 4 collaborators | open |
+| [#453](https://github.com/xuyin_mstr/qa-skills/pull/453) | **`runDependencyClassification`** — 125 → 16 lines across 4 collaborators | **merged** into `main` |
 
 **`origin/main` did NOT move during this pass** — it was still `110e7a96` when the PR was opened,
 checked immediately beforehand rather than only at branch time. No merge was needed, so the probe
@@ -60,8 +60,9 @@ level with `Cannot find package 'exceljs'` — which looks exactly like a regres
 - [x] **Four comment edits, all line-neutral and comment-only** (`+3 -3`, `+1 -1`, `+1 -1`,
       `+2 -2`), proven with `git diff --numstat` plus a filter asserting every changed line begins
       with `//`.
-- [x] **Suite**: 6813 → **6847** (exactly the 34 new cases, same 2 failures in the same 1 file).
-      `ratchet:qbt` and `ratchet:qpo` both exit 0.
+- [x] **Suite**: **6813 → 6847 total** (exactly the 34 new cases), same 2 failures in the same 1
+      file, `numFailedTestSuites` 1 both before and after. `ratchet:qbt` and `ratchet:qpo` both
+      exit 0.
 
 ## The finding this pass produced: BOTH driver guards were unpinned
 
@@ -216,12 +217,21 @@ buffer.
 npx vitest run skills/qa-browser-test lib test-support
 ```
 
-Expect **2 failed / 6,845 passed** across **1** failing file
-(`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing — do not fix it). **Re-measure
-rather than trusting the number**: 6,409 → 6,433 → 6,486 → 6,579 → 6,807 → 6,847 across the last
-six passes, because unrelated PRs land between decompositions. Establish it with
-`--reporter=json --outputFile=<path>` and read **`numFailedTestSuites`**, not the summary line — a
-dependency-resolution failure contributes zero failed *tests* and is invisible in the summary.
+Expect **2 failed tests across 1 failing file**
+(`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing — do not fix it), out of
+**6,847 total**. Establish it with `--reporter=json --outputFile=<path>` and gate on
+**`numFailedTestSuites`**, not the summary line — a dependency-resolution failure contributes zero
+failed *tests* and is invisible in the summary.
+
+**Anchor on `numTotalTests` and `numFailedTestSuites`, NOT on `numPassedTests`.** New this pass:
+`numPassedTests` is not stable across runs of the *same tree*. This pass measured the
+pre-decomposition baseline at **6,813 total / 6,798 passed / 11 pending**, while the #452 handoff
+records **6,807 passed / 4 pending** for that identical commit. The totals agree exactly; the
+9-test difference is entirely pending-count drift, so a passed-count comparison invents a
+regression that is not there. Total-count progression across the last six passes, for scale only:
+6,409 → 6,433 → 6,486 → 6,579 → 6,813 → 6,847, rising because unrelated PRs land between
+decompositions — always re-measure rather than trusting any of these numbers.
+
 **Five** failing files means you are in the main checkout hitting `LEFTOVER_INBOX`
 (`skills/strategy-test/drafts/inbox.md`, the user's untracked drafts). Use a worktree; do not
 delete that file.
