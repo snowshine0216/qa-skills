@@ -199,11 +199,11 @@ describe('runReportCli — exit codes', () => {
   // "never mock the module under test" rule.
   it('runs as a subprocess and exits with the code it returned', () => {
     completeRun(runDir)
-    const ok = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 30000 })
+    const ok = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 10000 })
     expect(ok.status).toBe(0)
     expect(ok.stdout).toContain('finalized')
 
-    const usage = spawnSync(process.execPath, [CLI], { encoding: 'utf8', timeout: 30000 })
+    const usage = spawnSync(process.execPath, [CLI], { encoding: 'utf8', timeout: 10000 })
     expect(usage.status).toBe(2)
     expect(usage.stderr).toContain('Usage:')
   })
