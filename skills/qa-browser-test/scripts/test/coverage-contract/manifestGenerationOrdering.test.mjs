@@ -150,16 +150,29 @@ describe('generateCoverageExecutionManifest — guard order', () => {
   })
 
   // O4: fixture-coverage validation precedes both the env/policy reads and every
-  // write. An incomplete binding set throws with no environment.json present at
-  // all, and leaves the run dir with no manifest.
+  // write. Asserting environment.json is "absent" afterwards would prove nothing
+  // — nothing on this path writes it. The discriminator is readJson's ENOENT-only
+  // fallback: a corrupt-but-present environment.json propagates a SyntaxError, so
+  // surfacing the coverage error instead is only possible if the gate ran first.
   it('throws on incomplete fixture coverage before reading environment.json or writing anything', async () => {
     writePlan(V2_PLAN_MD)
     writeObjects({ standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] })
+    writeFileSync(join(runDir, 'context', 'environment.json'), '{ this is not json')
 
     await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
 
-    expect(existsSync(join(runDir, 'context', 'environment.json'))).toBe(false)
     expect(existsSync(join(runDir, MANIFEST))).toBe(false)
+  })
+
+  // O4b: the same discriminator for coverage_policy.json, which is read on the
+  // line after environment.json and would otherwise be untested for ordering.
+  it('throws on incomplete fixture coverage before reading coverage_policy.json', async () => {
+    writePlan(V2_PLAN_MD)
+    writeEnvironment()
+    writeObjects({ standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] })
+    writeFileSync(join(runDir, 'coverage_policy.json'), '{ this is not json')
+
+    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
   })
 
   // O5: the resume branch precedes the fresh-freeze branch, so a resume never
