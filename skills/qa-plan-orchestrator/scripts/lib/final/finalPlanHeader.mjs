@@ -1,5 +1,21 @@
 import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mjs'
 
+// Pure: the Design Document row, or the disclosure that there is none.
+//
+// DISCLOSED, not omitted. A plan with no Design Document row reads as "the header
+// just does not list one"; a reader cannot tell that from "nobody gave this plan
+// a design doc to work from". The row says which.
+function designDocumentRow(task) {
+  if (task?.seed_confluence_url) {
+    const linkText = task.confluence_page_title || task.seed_confluence_url
+    return [['Design Document', `[${escapePipes(linkText)}](${task.seed_confluence_url})`]]
+  }
+  if (task?.design_ingestion_skipped) {
+    return [['Design Document', '— design ingestion skipped by operator decision']]
+  }
+  return []
+}
+
 /**
  * Build the deterministic metadata header markdown that is prepended to qa_plan_final.md.
  *
@@ -31,15 +47,7 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
     rows.push(['Feature Summary', escapePipes(task.feature_summary)])
   }
 
-  if (task?.seed_confluence_url) {
-    const linkText = task.confluence_page_title || task.seed_confluence_url
-    rows.push(['Design Document', `[${escapePipes(linkText)}](${task.seed_confluence_url})`])
-  } else if (task?.design_ingestion_skipped) {
-    // DISCLOSED, not omitted. A plan with no Design Document row reads as "the
-    // header just does not list one"; a reader cannot tell that from "nobody
-    // gave this plan a design doc to work from". The row says which.
-    rows.push(['Design Document', '— design ingestion skipped by operator decision'])
-  }
+  rows.push(...designDocumentRow(task))
 
   const figmaPending = hasFigmaPendingMarker(task)
 

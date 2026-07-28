@@ -21,6 +21,7 @@ import { copyFixtures, loadManifest, validateManifest } from '../eval/evalFixtur
 import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { applyDesignSeedDecision } from './designSeedGate.mjs'
+import { applyEvidenceReuse } from '../evidence/applyEvidenceReuse.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
 import { retrieveWikiKnowledge } from './wikiKnowledgeRetrieval.mjs'
 import { refreshAndPromoteKnowledge } from './knowledgeRefresh.mjs'
@@ -45,6 +46,12 @@ export async function runPhase0(featureId, runDir) {
   // may exit(7); on any decision it records a traced step and, when the answer is
   // a URL, seeds task.seed_confluence_url so the confluence source family runs.
   await applyDesignSeedDecision({ featureId, runDir, task })
+
+  // Backtest carry-forward (--reuse-evidence-from). Runs before the source
+  // families are resolved, so a family whose artifacts arrive here is simply
+  // already satisfied when phase 1 builds its agent list.
+  const reuseFrom = String(process.env.FQPO_REUSE_EVIDENCE_FROM || '').trim()
+  if (reuseFrom) await applyEvidenceReuse({ featureId, runDir, sourceRef: reuseFrom, run })
 
   // Task 2 (GitHub default-on): resolveRequestedSources guarantees 'github' is present
   // alongside whatever else task.json names — GitHub change-impact evidence is now a

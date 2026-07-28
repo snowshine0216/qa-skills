@@ -29,11 +29,15 @@ describe('applyRunProvenance', () => {
     expect(run.provenance_schema_version).toBe(1)
   })
 
-  it('drops flag VALUES — a --confluence-url can carry a token', () => {
+  // The NAME is provenance; the VALUE is a leak risk. Dropping both — which is
+  // what this used to assert — is how the 2026-07-27 pilot recorded `flags: []`
+  // for a run invoked with --feature-type, erasing the one fact that most
+  // changes how the run should be read.
+  it('records a value-bearing flag by NAME while dropping the value that could carry a token', () => {
     process.env.FQPO_RUN_FLAGS = 'BCIN-8194 --confluence-url https://x/pages/1?token=secret --dry-run'
     const run = {}
     applyRunProvenance(run)
-    expect(run.flags).toEqual(['--dry-run'])
+    expect(run.flags).toEqual(['--confluence-url', '--dry-run'])
     expect(JSON.stringify(run)).not.toContain('secret')
   })
 

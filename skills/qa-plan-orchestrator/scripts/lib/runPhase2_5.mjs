@@ -23,6 +23,7 @@ import { readCapabilityArticleOrFail } from './capability/readCapabilityArticleO
 import { resolveOrDispatchSpine } from './spine/resolveOrDispatchSpine.mjs'
 import { finalizeAndValidateSpineResult } from './spine/finalizeAndValidateSpine.mjs'
 import { buildSiblingCitationFeedback } from './spine/siblingCitationFeedback.mjs'
+import { stampDecisionProvenance } from './trace/stampDecisionProvenance.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
@@ -60,6 +61,11 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   // The decision gate (ADR 0025): an undecided feature halts BEFORE dispatch
   // (exit 5, modifying nothing) and is asked ONCE EVER.
   const decisionContext = await resolveDecisionOrHalt({ featureId, task, env, wasFinalized, rerunRequested })
+
+  // Stamp the decision where run_report.json can see it. S7 compares reports,
+  // and the report's provenance block reads run.json alone.
+  stampDecisionProvenance(state.run, decisionContext.decision)
+  await saveState(state)
 
   // Item 5.3/5.4: prepares (and, on first entry, dispatches) remote
   // capability evidence BEFORE the spine resolver runs — the lane is
