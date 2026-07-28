@@ -13,7 +13,7 @@
 //
 // Idempotent + generation-stable: reconcileFromDisk (unit-commit/reconciler.mjs) runs
 // first — the SAME disk-is-source-of-truth reconciliation every other stage already runs
-// before it reads task.json (stageDispatch.mjs's main()) — so a unit committed since the last
+// before it reads task.json (pipeline/stageEntryReconcile.mjs) — so a unit committed since the last
 // prep-batch call is already reflected in task.scenarios' status by the time selection
 // runs here. On an already-reconciled run this is a true no-op (no event append, no
 // task.json content change beyond its own `updated_at` stamp) — the reason two back-to-back

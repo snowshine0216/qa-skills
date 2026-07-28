@@ -11,3 +11,12 @@
 export function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
+
+// Pure. True for the signal spawnSignal() builds. The predicate belongs beside the
+// constructor so the `{ type: 'SpawnSignal' }` shape has exactly one definition:
+// every reader re-spelled `err?.type === 'SpawnSignal'` by hand, and a reader that
+// gets that wrong does not fail loudly — it treats a routine spawn handoff as a
+// crash, or a crash as a routine handoff.
+export function isSpawnSignal(err) {
+  return err?.type === 'SpawnSignal'
+}

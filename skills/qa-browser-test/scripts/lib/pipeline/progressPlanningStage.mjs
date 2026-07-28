@@ -22,7 +22,7 @@
 // spawn manifest (one independent openclaw request per pending shard, each
 // targeting its own preseeded staging checkout path) and throws the same
 // `{ type: 'SpawnSignal', manifestPath }` shape every other stage throws, so
-// pipeline/stageDispatch.mjs's main() catch handles it unchanged.
+// pipeline/stageHandlerRun.mjs's runStageHandler catch handles it unchanged.
 
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'

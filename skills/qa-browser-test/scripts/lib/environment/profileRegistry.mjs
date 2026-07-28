@@ -1,7 +1,17 @@
 import { readFile, stat, writeFile, mkdir, chmod, rename } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
 
 export const REGISTRY_VERSION = 1
+
+// The registry's default on-disk home. One spelling for what was four: the
+// --profile-registry fallback in environment/envParserCli.mjs and three sites
+// inside pipeline/stageDispatch.mjs's main (the --profiles-list verb, the
+// --profiles-delete verb, and the stage-opts default) each rebuilt this same
+// three-segment join by hand, so relocating the registry meant finding all four.
+export function defaultProfileRegistryPath() {
+  return join(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+}
 
 export function emptyRegistry() {
   return { version: REGISTRY_VERSION, default_profile: null, profiles: {} }

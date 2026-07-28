@@ -12,7 +12,7 @@ import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { buildDepClassifierPrompt } from './depClassifierBuilder.mjs'
 
 // NOTE: inventoryQuery.mjs is imported lazily inside buildStage2SeedAwarePrompt (not at the
-// top level) so runStage's other stages don't eagerly pull in the strategy-object-inventory +
+// top level) so the pipeline's other stages don't eagerly pull in the strategy-object-inventory +
 // top-level lib/ deps — partial test fixtures (e.g. knowledge_save) don't ship those skills.
 // Async: build the Stage 2 prompt, switching to audit-and-enrich mode when a normalized seed exists.
 // Returns the prompt string. Exported for testing.
