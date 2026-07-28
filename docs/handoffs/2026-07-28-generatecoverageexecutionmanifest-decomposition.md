@@ -21,7 +21,14 @@ Branch `claude/qbt-ratchet-manifestgen-8c41d2`. The worktree at
 
 | PR | What | State |
 | --- | --- | --- |
-| [#455](https://github.com/xuyin_mstr/qa-skills/pull/455) | **`generateCoverageExecutionManifest`** — 119 → 27 lines across 4 collaborators | open |
+| [#455](https://github.com/xuyin_mstr/qa-skills/pull/455) | **`generateCoverageExecutionManifest`** — 119 → 27 lines across 4 collaborators | **merged** into `main` |
+
+`origin/main` was `6ba32ad4` when the PR was opened and still `6ba32ad4` when it was merged, so the
+probe results describe the shipped tree exactly.
+
+**The worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` is PRESERVED** — do not
+recreate it. After the merge it was left clean on a fresh branch cut from merged `main`, ready for
+the next target (see "Remaining" below).
 
 **`origin/main` MOVED MID-SESSION and the move was invisible at branch time.** The branch started
 off `b259bfb7` (#453). Partway through the first probe run, `git log origin/main` reported
