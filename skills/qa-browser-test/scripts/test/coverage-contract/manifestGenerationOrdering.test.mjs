@@ -17,7 +17,10 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { generateCoverageExecutionManifest } from '../../lib/coverage-contract/manifestGeneration.mjs'
+import {
+  generateCoverageExecutionManifest,
+  resolveExecutionContractForRun,
+} from '../../lib/coverage-contract/manifestGeneration.mjs'
 import { buildV3Manifest } from '../../lib/coverage-contract/executionContractV3.mjs'
 
 const V2_PLAN_MD = `Metric Data Type QA Plan
@@ -263,5 +266,58 @@ describe('generateCoverageExecutionManifest — v3 resume checks', () => {
 
     expect(second.content_hash).toBe(JSON.parse(onDiskBefore).content_hash)
     expect(readFileSync(join(runDir, MANIFEST), 'utf8')).toBe(onDiskBefore)
+  })
+})
+
+// The `off` rollback position. Found by probing: deleting the `mode === 'off'`
+// early return from resolveExecutionContractForRun changed nothing observable
+// across the whole qa-browser-test suite.
+//
+// There IS an existing case named "mode off never reads the sidecar"
+// (executionContractV3.test.mjs), but its fixture is `{ garbage: true }` — which
+// is perfectly valid JSON. readJson parses it happily, and consumeExecutionContract
+// under mode `off` answers `legacy` regardless, so the assertion holds whether or
+// not the file was ever opened. The test's name claims more than its fixture can
+// discriminate.
+//
+// An UNPARSEABLE sidecar is the discriminator: readJson's fallback is ENOENT-only,
+// so a corrupt-but-present file propagates a SyntaxError. Surviving it is only
+// possible if the read never happened.
+describe('resolveExecutionContractForRun — mode off is a true rollback position', () => {
+  let runDir
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'manifest-rollback-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V1_PLAN_MD)
+  })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  const writeCorruptSidecar = () =>
+    writeFileSync(join(runDir, 'context', 'qa_execution_contract.json'), '{ this is not json')
+
+  it('does not read the sidecar under mode off, even when reading it would throw', async () => {
+    writeCorruptSidecar()
+
+    const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'off' })
+
+    expect(decision).toEqual({ mode: 'off', execute: 'legacy', contract: null, reason: 'rollout-off' })
+  })
+
+  // The same corrupt sidecar under enforce DOES surface, which is what proves the
+  // test above is discriminating rather than vacuous: the file is genuinely
+  // unreadable, and only mode `off` is unaffected by that.
+  it('the same corrupt sidecar is fatal under enforce, proving the file really is unreadable', async () => {
+    writeCorruptSidecar()
+
+    await expect(resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'enforce' }))
+      .rejects.toThrow(SyntaxError)
+  })
+
+  // And the whole-stage entry point inherits it: mode off never opens the sidecar,
+  // so a corrupt one cannot break a run that has rolled back.
+  it('generateCoverageExecutionManifest under mode off ignores a corrupt sidecar entirely', async () => {
+    writeCorruptSidecar()
+
+    expect(await generateCoverageExecutionManifest(runDir, { QA_EXECUTION_CONTRACT_MODE: 'off' })).toBeNull()
   })
 })
