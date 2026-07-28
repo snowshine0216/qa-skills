@@ -104,14 +104,16 @@ npx vitest run skills/qa-browser-test lib
 
 ## Remaining (ordered)
 
-- [ ] **runStage.mjs decomposition — separate workstream, plan not yet written.** The file is now
-      **~3,745 lines** (Phase 3a added ~50 net). Still 5x the next-largest module. The repo's real
-      200-line ratchet (`test-support/qpo-ratchet`, `OVERSIZED_MODULE_LINES = 200`) covers
-      **qa-plan-orchestrator only** — any decomposition plan should extend the ratchet to
-      qa-browser-test or it will drift again. Constraints: many files reference `runStage.mjs` and
-      `run.sh` spawns it **by path** in several places, so that path must stay stable. Phase 3a is
-      now done and its new tests (Steps 1-5 + Fixes 1-3, ~15 test files touched) are the
-      decomposition's safety net — never mix a refactor with a behavior change.
+- [x] ~~**runStage.mjs decomposition — separate workstream, plan not yet written.**~~ **DONE and
+      merged 2026-07-28.** The file is now **64 lines**, down from 3,744, across 8 slices into 34 new
+      modules. The ratchet was extended to qa-browser-test as this entry anticipated
+      ([#432](https://github.com/xuyin_mstr/qa-skills/pull/432)), the decomposition landed as
+      [#436](https://github.com/xuyin_mstr/qa-skills/pull/436), and 8 dead imports found en route went
+      separately as [#433](https://github.com/xuyin_mstr/qa-skills/pull/433). Phase 3a's tests were
+      indeed the safety net and stayed green throughout; no refactor was mixed with a behavior change.
+      **Follow-ups (comment reconciliation across 17 files, the D1 main-guard gap, and the
+      function-level work the move did not do) are tracked in
+      `docs/handoffs/2026-07-28-runstage-decomposition-complete.md`.**
 - [ ] **Phase 5** — gated on plan open question **Q3** (canonical per-fixture privilege source).
       Lockout safety is non-negotiable: privilege *query* on an existing session, never a login probe.
 - [ ] **Phase 6** — Stage 5 parallel dispatch, opt-in, explicitly last and largest.
