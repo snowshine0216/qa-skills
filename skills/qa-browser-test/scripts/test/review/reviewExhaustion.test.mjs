@@ -470,8 +470,8 @@ function seedCanonicalRunDir(manifest, { qaPlanMd = NON_EMPTY_ORACLE_PLAN_MD } =
 // test_plan stage (proving validateCanonicalProgress accepts the resulting store).
 // Persists the completion to disk itself — runProgressPlanningStage's completion
 // branch (mirroring every other stage handler) returns the completed state without
-// saving it; only main()'s normal-return path (`state = await handler(...); await
-// saveState(state)`) does that in production, so a caller driving the stage
+// saving it; only stageHandlerRun.mjs's runStageHandler (`await saveState(await
+// handler(state, stageOpts))`) does that in production, so a caller driving the stage
 // in-process must do the same before relying on task.json reflecting completion.
 async function completeTestPlanWave(runDir) {
   for (let i = 0; i < 5; i += 1) {

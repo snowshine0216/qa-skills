@@ -113,7 +113,7 @@ function mergeComponents(priorComponents, incomingComponents) {
 // reconciler.mjs re-reading a component-less result.json off disk on every later CLI
 // invocation) overwrite a component-aware entry's derived status with whatever scalar
 // status it claimed, silently re-accepting an object whose components[] still records a
-// failed component: runStage's isPending went false so it was never retried, and
+// failed component: isPendingObject went false so it was never retried, and
 // partialObjectsComponentGaps stopped naming the failed component. `created` is derived
 // here for the same reason — a component-less update must not set it directly either,
 // or the entry reads terminal on the flag while its status says otherwise.
