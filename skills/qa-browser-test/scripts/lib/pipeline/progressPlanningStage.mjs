@@ -6,7 +6,7 @@
 // 13 REPLACES that branch with a narrow call to your new
 // runProgressPlanningStage; do NOT add the state machine to runStage.mjs
 // itself." V1 (no coverage manifest) is untouched — it stays on the existing
-// monolithic builder path, now in test-plan/testPlanStage.mjs.
+// monolithic builder path, now in test-plan/testPlanV1Dispatch.mjs.
 //
 // Design (see plan-shared-context.md Global Constraints — "Progress
 // descriptors deliberately do not store live content digests" and "No
@@ -75,8 +75,8 @@ async function loadObjectsOrNull(runDir) {
 }
 
 // I/O: the context every shard's prompt is built from. coverage_execution_manifest.json
-// is guaranteed present — runTestPlan only calls this stage once
-// generateCoverageExecutionManifest has already produced it.
+// is guaranteed present — testPlanV2Dispatch.mjs only calls this stage once
+// runTestPlan's generateCoverageExecutionManifest has already produced it.
 async function loadPlanningInputs(runDir) {
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   if (!coverageManifest) {

@@ -537,7 +537,7 @@ describe('review loop — v2 canonical/sharded gate violations route by ownershi
       // sees this event.
       expect(rewriteEvents[0].requested_by).toBe('gate')
 
-      // Reconstruct rewriteRequests exactly the way runTestPlan's own
+      // Reconstruct rewriteRequests exactly the way testPlanRewriteRequests.mjs's
       // loadPendingRewriteRequests does, and drive the wave machine with them —
       // proves the recorded request actually DISPATCHES a scoped fix (not a no-op)
       // and that the planner's own per-requestId attempt budget is engaged.

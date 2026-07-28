@@ -2,7 +2,7 @@
 // Split out of run-reporting/finalReportStage.mjs's runFinalReport: the final_report
 // stage's spawn accounting and its dispatch tail. Counting attempts as `kind === 'spawn'`
 // scoped to the stage name is the same per-stage bookkeeping every spawning stage does
-// (test-plan/testPlanStage.mjs, object-provisioning/depClassifierSpawnBudget.mjs,
+// (test-plan/testPlanSpawnBudget.mjs, object-provisioning/depClassifierSpawnBudget.mjs,
 // review/reviewSpawnBudget.mjs).
 import { join } from 'node:path'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'

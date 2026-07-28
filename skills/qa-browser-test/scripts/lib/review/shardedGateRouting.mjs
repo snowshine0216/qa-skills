@@ -32,9 +32,9 @@ import { classifyGateViolations, buildShardRewriteRequests, MAX_GATE_ROUNDS_PER_
 //                        shardedReviewStage.mjs's own review-FAIL rewrites are
 //                        (appendReviewRewriteRequestedEvent, tagged
 //                        `requestedBy: 'gate'`) and picked up by the SAME wave
-//                        machine (progressPlanningStage.runProgressPlanningStage,
-//                        via runTestPlan's loadPendingRewriteRequests) on the next
-//                        test_plan dispatch. The ONLY bucket that may ever consume
+//                        machine (progressPlanningStage.runProgressPlanningStage, via
+//                        testPlanRewriteRequests.mjs's loadPendingRewriteRequests) on the
+//                        next test_plan dispatch. The ONLY bucket that may ever consume
 //                        PLANNER retry budget.
 //
 //                        This is what closes the v2 reset<->no-op loop: the OLD

@@ -15,7 +15,7 @@ import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 
 // Pure: how many spawn attempts this run has already charged to the
 // dependency_classification stage. Matches the per-stage counting every other spawning
-// stage does (test-plan/testPlanStage.mjs, review/reviewSpawnBudget.mjs,
+// stage does (test-plan/testPlanSpawnBudget.mjs, review/reviewSpawnBudget.mjs,
 // run-reporting/finalReportDispatch.mjs): `kind === 'spawn'` scoped to the stage name.
 export function countDepClassifierSpawns(events) {
   return events.filter((e) => e.kind === 'spawn' && e.stage === 'dependency_classification').length

@@ -22,7 +22,7 @@ import { runShardedReviewStage } from './shardedReviewStage.mjs'
 // into the SAME task/run bookkeeping shape every other stage handler owns —
 // shardedReviewStage.mjs itself never touches task.stages or resetStage, mirroring
 // the split established between runProgressPlanningStage (the state machine) and
-// runTestPlan (the caller that owns stage completion).
+// the test_plan stage driver (the caller that owns stage completion).
 //   - 'passed'          -> finishStageWithEvent (review stage completes).
 //   - 'rewrite_required' -> reset test_plan + review to pending (mirrors the v1
 //                           FAIL branch below). No separate persistence needed —
@@ -30,7 +30,7 @@ import { runShardedReviewStage } from './shardedReviewStage.mjs'
 //                           `review_rewrite_requested` event for every entry in
 //                           result.rewriteRequests before returning; the NEXT
 //                           test_plan wave reconstructs them straight from that
-//                           event log (testPlanStage.mjs's loadPendingRewriteRequests).
+//                           event log (testPlanRewriteRequests.mjs's loadPendingRewriteRequests).
 //   - 'blocked'         -> a non-waivable stop. Never resets planner shards, never
 //                           retried with identical header content. Task 15 owns any
 //                           richer gate-routing/operator-choice flow for this

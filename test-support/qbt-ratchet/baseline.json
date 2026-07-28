@@ -359,11 +359,6 @@
       "lines": 57
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanStage.mjs",
-      "name": "runTestPlan",
-      "lines": 119
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",
       "name": "withCommitLock",
       "lines": 54

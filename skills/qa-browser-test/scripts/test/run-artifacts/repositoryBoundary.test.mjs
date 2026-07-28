@@ -59,14 +59,14 @@ const ALLOWLIST = new Set([
 // entry (test-plan/testPlanBuilder.mjs — Task 8 already removed depClassifierBuilder.mjs's
 // the same way, staging to classifier-output.json instead). testPlanBuilder.mjs's v1
 // functions (buildTestPlanPrompt/buildRewritePrompt/buildTestPlanManifest — unchanged,
-// still exactly what test-plan/testPlanStage.mjs's v1 branch dispatches, per
+// still exactly what test-plan/testPlanV1Dispatch.mjs dispatches, per
 // plan-shared-context.md's "V1
 // progress remains monolithic") no longer embed the literal `test_progress.md` themselves;
 // they call progressRepository.mjs's exported `legacyPlannerOutputFile(outputDir)`, so the
 // literal now lives ONLY inside the ALLOWLIST-ed repository module below (byte-identical
 // output — see testPlanBuilder.test.mjs / coverageContractE2E.test.mjs, unchanged and
 // still green). The coverage-contract v2 dispatch separately never needed an entry at all
-// — test-plan/testPlanStage.mjs's v2 branch is a narrow call to runProgressPlanningStage
+// — test-plan/testPlanV2Dispatch.mjs is a narrow call to runProgressPlanningStage
 // (pipeline/progressPlanningStage.mjs), which builds its wave manifest entirely from
 // shardContext.mjs's pure prompt renderer and progressStore.mjs's staging checkout paths
 // (`.staging/test_progress/<shardId>.md`, never the legacy root literal) — proven directly
