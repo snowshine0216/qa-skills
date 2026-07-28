@@ -2116,15 +2116,29 @@ the two comment blocks it left behind. Every prior slice could leave a
 non-contiguous loser exactly where it was, because `runStage.mjs` still
 had a body for it to sit in. This slice cannot: the mandated end state is
 header + imports + guard, nothing else, so a comment with nothing left to
-attach to in this file has no "stay" option. All five were deleted rather
-than relocated, applying the existing rule literally instead of carving
-out an exception on the project's last slice. Recorded as **D8** in
-`discovered-defects.md`, since one of the five (the `user_plan_approval`
-design-rationale comment, describing why `runUserPlanApprovalStage`
-delegates instead of reimplementing) was still fully accurate and its
-loss is real, not merely cosmetic. The other four were bare section
-banners or, in one case, already-stale text D4 had previously flagged as
-orphaned.
+attach to in this file has no "stay" option.
+
+The first pass through this slice treated "cannot stay" as meaning
+"therefore delete" for all five, and deleted the `user_plan_approval`
+design-rationale comment along with four content-free banners on a false
+consistency argument. Review caught this: when a rule's consequent
+(stay in place) becomes impossible, the rule falls silent rather than
+silently re-targeting to deletion, and deletion was exactly as much an
+invented disposition as relocation — it only looked like the null
+action because the other four genuinely lose nothing. Authoring a
+destination module's header is a different act from moving a function
+body and does not touch the one rule (every new module in this slice
+has one); the `user_plan_approval` comment was moved into
+`pipeline/userPlanApprovalStage.mjs`'s header instead, corrected in the
+process (its original wording contained two inaccuracies predating this
+slice — see D8's corrected text). `runUserPlanApprovalStage`'s function
+body remains byte-identical apart from the sanctioned `export`
+addition, confirmed by diff after the header edit. The other four
+comments — bare section banners, or in one case already-stale text D4
+had previously flagged as orphaned — remain deleted, correctly, since
+none had surviving content to relocate. Recorded as **D8** in
+`discovered-defects.md`, now a pointer to the relocated text rather than
+a tombstone.
 
 ### One dead declaration removed
 
@@ -2187,6 +2201,25 @@ must not appear in `assignments.json`.
   71 lines now) but pruning stale entries is `--update`'s job, not a hand
   edit — then ran `npm run ratchet:qbt -- --update`, which pruned exactly
   that one entry (`Pruned 1 stale baseline entry.`) and nothing else.
+
+**Why the committed `baseline.json` diff is ~120 lines for 4 semantic
+changes.** The hand edit above was done by a script that called
+`.sort()` on the full `oversizedModules` and `oversizedFunctions` arrays
+before writing the file, to keep them alphabetically ordered — a habit
+carried from earlier slices' manual edits, not a requirement of the
+ratchet tooling itself (`pruneBaseline` in `baselinePruning.mjs` filters
+in place and never reorders; the array's pre-existing order was not
+alphabetical to begin with). That full-array sort repositioned **39**
+`oversizedFunctions` entries whose content is byte-identical
+before/after — confirmed by comparing the two commits' arrays as sets:
+46 entries have identical content in both versions, and 39 of those 46
+sit at a different array index after the sort. `oversizedModules`
+happened to reposition zero entries (its pre-existing order was already
+close enough to alphabetical that the new/removed entries didn't
+displace anything). Set-comparison confirms the actual content change is
+exactly what the two bullets above describe: 1 module removed + 1 module
+added, 3 functions removed + 3 functions added (the renames) — nothing
+else changed value, only position.
 
 `assignments.json`:
 
@@ -2360,13 +2393,15 @@ above are what actually prove the file is compliant.
   `writeObjectMeta`, `verifyScenarioMeta`.
 - Byte-identity by reconstruction: deleting the ten mover spans from the
   base file and diffing the remainder against the final file shows import
-  lines plus five now-orphaned comment blocks and the removed `MODULE_DIR`
+  lines plus five now-absent comment blocks and the removed `MODULE_DIR`
   line as the only residual — extending the deleted span to also cover
-  `MODULE_DIR` and those five comment blocks (all of them either already
-  known-stale or organizational banners with nothing left to introduce;
-  see D8) reduces the diff to **exactly** import-line changes and
-  blank-line-separator collapse, the same shape every prior slice's
-  reconstruction check found. Each of the ten moved spans was additionally
+  `MODULE_DIR` and those five comment blocks (four organizational banners
+  or already-stale text with nothing left to introduce, plus one —
+  `user_plan_approval` — relocated into `userPlanApprovalStage.mjs`'s
+  header rather than deleted; see D8) reduces the diff to **exactly**
+  import-line changes and blank-line-separator collapse, the same shape
+  every prior slice's reconstruction check found. Each of the ten moved
+  spans was additionally
   diffed individually against its new home and matches byte-for-byte
   apart from the sanctioned `export` additions (5 of the 10 symbols
   needed one; the other 5 — `runProfileCollection` and the three legacy
@@ -2376,24 +2411,36 @@ above are what actually prove the file is compliant.
 
 ### Defects discovered, not fixed
 
-Two new entries in `discovered-defects.md`:
+Two new entries in `discovered-defects.md`, one of them corrected after
+review:
 
-- **D8** — five comment blocks this slice deletes outright rather than
-  leaving stranded, because `runStage.mjs`'s terminal state has no "stay
-  in place" option left for a non-contiguous comment. Four are
-  organizational banners or already-stale text; one (the
-  `user_plan_approval` design-rationale comment) was still accurate and
-  its content is not preserved anywhere in the new
-  `userPlanApprovalStage.mjs`. See D8's full text for the rationale on
-  why it was not rescued as a special case.
-- **D9** — the same D4/D5/D6/D7-class staleness, four more sites: two
-  production comments (`pipeline/executionStage.mjs:7`'s "`runStage.mjs`'s
-  `STAGE_HANDLERS`", `batch/prepBatch.mjs:16`'s "`runStage.mjs`'s
-  `main()`") and two test-file citations
-  (`runStageInitStrategyTest.test.mjs:79`, `runStageUserPlanApproval.test.mjs:2`)
-  all naming `runStage.mjs` for symbols that just left it. Found via the
-  same grep audit method D4-D7 established, widened to the symbol names
-  this slice moved.
+- **D8** — of the five non-contiguous comment blocks with no "stay in
+  place" option left in the gutted file, four are deleted (bare
+  organizational banners, or in one case already-stale text D4 had
+  flagged) and one — the `user_plan_approval` design-rationale comment —
+  is **relocated**, into `pipeline/userPlanApprovalStage.mjs`'s header,
+  not deleted. The relocated text was also corrected, not reproduced
+  verbatim: its original wording contained two inaccuracies that predate
+  this slice (a wrong `STAGE_HANDLERS` entry name, and an "ENTIRE state
+  machine" claim that ignores the v3 branch to `v3ApprovalStage.mjs`).
+  D8's first version deleted this comment too and called it "still fully
+  accurate" — both of those calls were wrong, and D8 now says why. See
+  D8's full text for the correction and the corrected rationale's exact
+  new location.
+- **D9** — the same D4/D5/D6/D7-class staleness, six sites now: two
+  production comments found by this slice's own audit
+  (`pipeline/executionStage.mjs:7`'s "`runStage.mjs`'s `STAGE_HANDLERS`",
+  `batch/prepBatch.mjs:16`'s "`runStage.mjs`'s `main()`"), two test-file
+  citations (`runStageInitStrategyTest.test.mjs:79`,
+  `runStageUserPlanApproval.test.mjs:2`), plus two more added on review:
+  `coverage-contract/manifestGeneration.mjs:5-9`, which now affirmatively
+  claims the deleted D8-item-2 comment "stayed behind" in `runStage.mjs`
+  (missed originally because the audit's own grep hit this file and the
+  first matching sentence read fine, so the second sentence in the same
+  block went unchecked — noted in D9 so the eventual reconciliation pass
+  does not repeat it), and `runStage.mjs:25-26`'s pre-existing (Slice 3)
+  re-export comment, which overclaims that **two** tests resolve
+  `runReview` off the entrypoint's namespace when only one does.
 
 ### Project-completion summary
 
