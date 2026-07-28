@@ -20,7 +20,6 @@
     "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/gateRouter.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs": "deferred",
-    "skills/qa-browser-test/scripts/lib/coverage-contract/manifestGeneration.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/coverage-contract/v3ObjectReconcile.mjs": "deferred",
