@@ -140,3 +140,68 @@ describe('postValidatePhase1 — reconciles evidence_state_<KEY>.json from the l
     expect(JSON.parse(readFileSync(evidenceStatePath, 'utf8'))).toEqual(before)
   })
 })
+
+// BCIN-8194 backtest fix 1. The combined `PR-16224 + PR-16279` cell made both
+// ids unresolvable against the frozen evidence inventory, and the run only
+// noticed three phases later at the phase-5a fixture-feasibility gate — which
+// named the SPINE value, not the traceability row that produced it. Phase 1 is
+// where the cause is still visible, so the rejection belongs here.
+describe('postValidatePhase1 — rejects a multi-id change_id cell in the github traceability table', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  const traceabilityTable = (changeIdCell) => [
+    '## GitHub Traceability',
+    '',
+    '| change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    `| ${changeIdCell} | pull_request | subscription editor | — | — | — | — | Library | Assert the editor reopens |`,
+    '',
+  ].join('\n')
+
+  async function runWithTraceability(featureId, changeIdCell) {
+    runDir = await buildFixture(
+      featureId,
+      { requested_source_families: ['github'], supporting_issue_keys: [] },
+      { spawn_history: [githubSpawnHistoryEntry(featureId)] },
+    )
+    writeFileSync(join(runDir, 'context', `github_diff_${featureId}.md`), 'Evidence-Status: available\n\nOne PR.')
+    writeFileSync(join(runDir, 'context', `github_traceability_${featureId}.md`), traceabilityTable(changeIdCell))
+    const state = await loadState(featureId, runDir)
+    return postValidatePhase1(state).then(() => null, (err) => err)
+  }
+
+  it('halts with code 2 on the exact BCIN-8194 cell', async () => {
+    const caught = await runWithTraceability('TEST-1-TRACEABILITY-COMBINED', 'PR-16224 + PR-16279')
+
+    expect(caught, 'a combined change_id cell must halt phase 1').not.toBeNull()
+    expect(caught.message).toContain('PR-16224 + PR-16279')
+    expect(caught.message).toContain('exactly one change id')
+    expect(caught.code).toBe(2)
+  })
+
+  it('completes when every change_id cell holds exactly one id', async () => {
+    const caught = await runWithTraceability('TEST-1-TRACEABILITY-SINGLE', 'PR-16224')
+
+    expect(caught).toBeNull()
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.current_phase).toBe('phase_1_evidence_gathering')
+  })
+
+  it('is silent when the run never requested github evidence (no artifact on disk)', async () => {
+    const featureId = 'TEST-1-TRACEABILITY-ABSENT'
+    runDir = await buildFixture(
+      featureId,
+      { requested_source_families: ['jira'], supporting_issue_keys: [] },
+      { spawn_history: [jiraSpawnHistoryEntry(featureId)] },
+    )
+    const state = await loadState(featureId, runDir)
+
+    await postValidatePhase1(state)
+
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.current_phase).toBe('phase_1_evidence_gathering')
+  })
+})
