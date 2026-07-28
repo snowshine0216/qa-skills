@@ -1456,7 +1456,7 @@ No new D-numbered entry filed.
 decomposition so far** (matching `manifestGeneration.mjs`'s Slice-5 margin
 exactly). 152 of the 198 lines are byte-frozen relocated content (the six
 moved functions plus their comments); the remaining 46 break down as an
-11-line header comment, 27 import lines (this cluster's dependency set is
+11-line header comment, **28** import lines (this cluster's dependency set is
 wide — `node:path`; `lib/json-io.mjs`; `unit-commit/eventsLogger.mjs` and
 `unitContainer.mjs`; `run-context/repoRoot.mjs` and `workflowState.mjs`;
 `coverage-contract/v3ExecutionRuntime.mjs`, `gateWaiver.mjs`,
@@ -1464,19 +1464,43 @@ wide — `node:path`; `lib/json-io.mjs`; `unit-commit/eventsLogger.mjs` and
 `unitScheduling.mjs`; `pipeline/stageLimits.mjs` and `spawnSignal.mjs`;
 `scenario-execution/scenarioRunner.mjs`; `environment/envParser.mjs`;
 `browser-session/sessionName.mjs` and `manifestPreflight.mjs`; and
-`lib/strategy-test/runBinding.mjs`), and 5 blank-line separators (one after
-the header, four between the six functions — no separator was needed at
-the old 341/351 boundary beyond the one already budgeted, since the
-excluded gap comment left no residue inside this module). Not split
-further: every available split separates one of the six functions from a
-sibling it calls internally (`emitExpansionForTerminalFailures` from
-`applyV2SchedulerSideEffects`, `v3DispatchEntries` from
-`emitV3ExecutionManifest`, `emitV3ExecutionManifest` from
-`runV3Execution`) without touching the actual size driver, the
-already-tracked 59-line `oversizedFunctions` entry for `runV3Execution`.
-The next edit that adds a line here trips the ratchet at 199, one line
-short of the cap — the same self-correcting-margin shape Slices 5-6
-recorded, just tighter.
+`lib/strategy-test/runBinding.mjs`), and **7** blank-line separators (one
+after the header, **one after the import block**, and **five** between the
+six functions — no separator was needed at the old 341/351 boundary beyond
+the one already budgeted, since the excluded gap comment left no residue
+inside this module).
+
+**Correction (Task 12b post-review; the original text below was wrong and
+is struck through in spirit, not in place, so the error stays visible):**
+11 + 27 + 5 = 43, not 46 — the paragraph above originally undercounted the
+import lines by one (27 instead of 28) and the blank-line separators by two
+(5 instead of 7: the "one after the header" term was correct, but "four
+between the six functions" should have been five, and the separator
+between the import block and the first function's comment was omitted
+entirely). 152 + 11 + 28 + 7 = 198, matching the module's actual measured
+size; the arithmetic above is now internally consistent with it.
+
+The more consequential error was the claim that used to justify accepting
+this margin instead of splitting further: "every available split separates
+one of the six functions from a sibling it calls internally." That was
+false, and it was the *sole stated basis* for stopping here. A clean split
+point existed the whole time: `isUnitEligibleInRun`,
+`emitExpansionForTerminalFailures`, and `applyV2SchedulerSideEffects` (the
+coverage-contract v2 trio) share zero call edges with `v3DispatchEntries`,
+`emitV3ExecutionManifest`, and `runV3Execution` (the v3 trio) — each trio
+calls only within itself, never across. The six functions were grouped by
+a property of their *caller* (`runExecution` reaches into all six), not of
+the callees, so "no split avoids breaking a call edge" was never actually
+tested against the callees' own graph — it was asserted from the caller's
+vantage point and not verified. The split was correctly available in this
+slice; it was deferred to Slice 7b instead of taken here, because
+`runExecution` itself was leaving this module in that very next slice and
+would dissolve the "everything it reaches into" rationale that justified a
+six-function module in the first place — taking the v2/v3 split here and
+the `runExecution` move in the next slice would have meant re-deriving the
+same module boundaries twice. Slice 7b took the split; see that section
+below for the result, including why it cost nothing (zero crossed call
+edges) and retired this 198/200 margin entirely.
 
 Two of the six symbols gained the sanctioned `export` keyword —
 `applyV2SchedulerSideEffects` and `runV3Execution` — because `runExecution`
@@ -1680,3 +1704,316 @@ larger than the 200-line module cap, so its new home is born oversized
 regardless of what else joins it. That slice will also be the point where
 `runStage.mjs`'s own remaining size and function-count violations are
 re-measured against the `slice-8` assignment.
+
+## Slice 7b (Task 12b) — the largest single move, part B of two
+
+Part B of Slice 7a: moves `runExecution` itself (565 AST lines — the
+largest single function in this project) out of `runStage.mjs`, and splits
+Slice 7a's `v3ExecutionDispatch.mjs` at the v2/v3 seam that slice's own
+review found but did not take.
+
+### Move 1 — `runExecution` to its own module
+
+Pure structural movement, one function:
+
+| module | contents |
+| --- | --- |
+| `pipeline/executionStage.mjs` *(new)* | `runExecution` |
+
+`runExecution`'s only surviving caller is `runStage.mjs`'s `STAGE_HANDLERS`
+dispatch table (`execution: runExecution`), which now imports it back from
+`./executionStage.mjs` exactly as it already imports every other relocated
+stage driver. No leading comment moved with it: the two comment blocks
+immediately above its old location (the "Coverage-contract v2" section
+overview and the "user_plan_approval" comment, both already the subject of
+D4/Slice-7a staleness notes) are each separated from `runExecution`'s
+declaration by a blank line, so neither is a *contiguous* leading comment
+under this project's move rule — both stayed exactly where they were.
+
+### `runStage.mjs` line count
+
+| | lines |
+| --- | ---: |
+| before | 1188 |
+| after | 603 |
+
+### New module, relocation-born
+
+| module | lines | oversized functions |
+| --- | ---: | --- |
+| `pipeline/executionStage.mjs` | 612 | `runExecution=565` (relocation-born function-level violation; baseline renamed from `pipeline/runStage.mjs`, not new; assigned batch `relocated`) |
+
+612/200 is unavoidable and was flagged as such when this slice was
+dispatched: byte-identity forbids splitting a 565-line function, and 565
+alone is already 2.8x the module cap. The other 47 lines are the 12-line
+header comment, 33 import lines across 30 import statements (this
+function's dependency set is the widest of any module in the project —
+one of the 30, the `workflowState.mjs` import, spans 4 physical lines;
+see the import audit below for the full 53-name list), and 2 blank-line
+separators (one after the header, one after the import block):
+12 + 33 + 2 = 47, 47 + 565 = 612. No further decomposition inside
+`executionStage.mjs` was attempted: the function is the entire module by
+design, and further internal splitting of `runExecution` itself is
+explicitly out of scope for a
+structural-movement slice (it would require the review this project has
+not requested and this slice was not asked to perform).
+
+### Move 2 — the coverage-contract v2/v3 seam Slice 7a found but did not take
+
+Slice 7a grouped `v3ExecutionDispatch.mjs`'s six symbols by "everything
+`runExecution` reaches into" — a property of the caller, not of the
+callees — and its own retrospective (corrected in this slice; see the
+Slice 7a section above) wrongly stated that every available split inside
+that module broke a call edge. It does not: the six functions are two
+disjoint call-graph islands with zero edges between them —
+`isUnitEligibleInRun` (no in-module caller at all; its only consumer is
+`runStageArtifactReady.test.mjs`), `emitExpansionForTerminalFailures`, and
+`applyV2SchedulerSideEffects` on the v2 side; `v3DispatchEntries`,
+`emitV3ExecutionManifest`, and `runV3Execution` on the v3 side. The split
+was deferred to this slice rather than taken in Slice 7a specifically
+because `runExecution` leaving `v3ExecutionDispatch.mjs`'s caller set in
+*this* slice dissolves the "everything the caller reaches into" grouping
+that was the only thing making the six-function module cohere as a unit —
+taking the split in 7a and the `runExecution` move in 7b would have meant
+re-deriving the same module boundary twice.
+
+| module | contents | lines | oversized functions |
+| --- | --- | ---: | --- |
+| `coverage-contract/v2SchedulerSideEffects.mjs` *(new)* | `isUnitEligibleInRun`, `emitExpansionForTerminalFailures`, `applyV2SchedulerSideEffects` | 83 | none (largest is `applyV2SchedulerSideEffects` at 18 lines) |
+| `coverage-contract/v3ExecutionDispatch.mjs` *(kept)* | `v3DispatchEntries`, `emitV3ExecutionManifest`, `runV3Execution` | 135 | `runV3Execution=59` (unchanged from Slice 7a; already relocation-born, already assigned `relocated`) |
+
+Both modules land comfortably under the 200-line cap — 135 lines retires
+the 198/200 margin Slice 7a called "the tightest of any module in this
+decomposition so far" entirely, and 83 lines is not close. Because the
+split crosses no call edge, this is pure movement like every other slice
+in this project: each function's whole body, including its leading
+comment where it had one, moved verbatim (`isUnitEligibleInRun`,
+`emitExpansionForTerminalFailures`, and `applyV2SchedulerSideEffects`,
+old lines 42-100 of the Slice-7a `v3ExecutionDispatch.mjs`) or stayed
+verbatim (`v3DispatchEntries` through `runV3Execution`, old lines
+102-198). `isUnitEligibleInRun` and `applyV2SchedulerSideEffects` were
+already `export`ed at their Slice-7a location (needed by
+`runStageArtifactReady.test.mjs` and by `runExecution` respectively) —
+carried over unchanged, no new `export` keyword added anywhere in this
+split. `emitExpansionForTerminalFailures` stayed plain (non-exported): its
+only caller, `applyV2SchedulerSideEffects`, moved into the same module.
+
+`v2SchedulerSideEffects.mjs` contains no function over 50 lines (its
+largest, `applyV2SchedulerSideEffects`, is 18), so per the ratchet's own
+`validateAssignments` rule — an assigned path that is not a current
+violation fails the gate — it must **not** appear in `assignments.json`,
+and does not. `v3ExecutionDispatch.mjs` keeps its existing `relocated`
+entry unchanged: it still holds the 59-line `runV3Execution`
+function-level violation Slice 7a already recorded there, at the same
+path, same line count — nothing about that entry needed touching.
+
+### Repointed importers
+
+Two symbols crossed modules and needed their importers repointed; one
+stayed put. Verified by matching on the import *statement* (not just the
+name), the same audit standard Slice 7a used, confirming no unlisted
+importer exists for any of the three:
+
+- `applyV2SchedulerSideEffects`: previously imported into `runStage.mjs`
+  from `v3ExecutionDispatch.mjs` (Slice 7a's re-import for `runExecution`'s
+  benefit). Now imported into `pipeline/executionStage.mjs` from
+  `../coverage-contract/v2SchedulerSideEffects.mjs` — `runExecution`'s new
+  home picks up the symbol at its new address. `runStage.mjs` itself no
+  longer imports this symbol at all (its only use was inside `runExecution`,
+  which left).
+- `isUnitEligibleInRun`: `skills/qa-browser-test/scripts/test/runStageArtifactReady.test.mjs:16`
+  repointed from `../lib/coverage-contract/v3ExecutionDispatch.mjs` to
+  `../lib/coverage-contract/v2SchedulerSideEffects.mjs` — import-line only,
+  no assertion or fixture touched.
+- `runV3Execution`: stayed in `v3ExecutionDispatch.mjs`. `executionStage.mjs`
+  imports it from there (unchanged path) for the same reason `runStage.mjs`
+  used to.
+
+### The import audit — both directions
+
+`runStage.mjs` carried 83 bound import names at this slice's start (the
+Slice 7a end state, confirmed by parsing the import block rather than
+counting by hand). Every one of the 83 was checked against every line of
+the file outside the import block itself, split into "inside
+`runExecution`'s span (old lines 275-839)" and "outside it," with each hit
+additionally checked for comment-vs-real-code before being counted (a
+name mentioned only in a comment does not, by itself, justify an import):
+
+- **40 names were exec-only** — real code usage inside `runExecution`,
+  zero real-code usage anywhere else in `runStage.mjs`. All 40 moved to
+  `executionStage.mjs`'s own import block and were removed from
+  `runStage.mjs` entirely: `updateScenarioStatus`, `parseTestProgress`,
+  `reconcileScenariosWithTask`, `partitionExecutableScenarios`,
+  `buildExecutionPlan`, `buildScenarioManifest`, `buildScenarioBatchManifest`,
+  `filterByIds`, `loadExecBriefing`, `assertRequiredEnv`,
+  `planEndOfRunScratchGc`, `laneSessionNames`, `resolveLaneCount`,
+  `initProgressFile`, `updateProgressFile`, `readProgressTextOrNull`,
+  `resolveProgressPath`, `appendScenarioEndEvent`, `appendProgressEvent`,
+  `readEvents`, `scenarioContainerDir`, `unitResultPath`, `unitMetaPath`,
+  `readProgress`, `writeLegacyProgress`, `resolveScenarioStatus`,
+  `selectEligibleUnits`, `isSchedulingBlocked`, `isObjectEntryReady`,
+  `buildEligibilityInputs`, `hasReopenableBlockedUnit`,
+  `persistBlockedReasons`, `buildExecutionRequests`,
+  `assertV2ManifestPresence`, `hasV2Signal`, `materializeAndQuarantine`,
+  `hasAnyScenarioResult`, `findJustCompletedZeroFindingsScenario`,
+  `applyV2SchedulerSideEffects`, `runV3Execution`.
+- **13 names were used both inside `runExecution` and elsewhere in
+  `runStage.mjs`** — stayed imported in `runStage.mjs` (unchanged) *and*
+  were added to `executionStage.mjs`'s own import block: `join`,
+  `saveState`, `beginStageWithEvent`, `finishStageWithEvent`, `readJson`,
+  `writeJson`, `fileExists`, `nowIso`, `debugAppend`, `formatDebugEntry`,
+  `readObjectsManifest`, `spawnSignal`, `assertV3RolloutMode`. One
+  near-miss checked and excluded: `runTestPlan` appears once inside
+  `runExecution`'s old span, but only in a comment ("v3 projection that
+  `runTestPlan` just seeded") — no real-code call — so it was **not**
+  added to `executionStage.mjs`; it stays in `runStage.mjs` for its one
+  genuine caller, the `STAGE_HANDLERS` table.
+- **22 names were outside-only** (real usage elsewhere in `runStage.mjs`,
+  none inside `runExecution`'s real code) — untouched: `dirname`,
+  `homedir`, `fileURLToPath`, `loadState`, `isRunCompleted`, `loadRegistry`,
+  `deleteProfile`, `saveRegistry`, `buildProfilesManifest`,
+  `appendSpawnEvent`, `assertSafeUnitName`, `runProgressApprovalStage`,
+  `runInit`, `runDependencyClassification`, `runObjectCreation`,
+  `runTestPlan`, `runKnowledgeSave`, `runFinalReport`, `runReproReport`,
+  `runSuggestionGeneration`, `runGithubIssues`, `runReview`.
+- **8 names were the pre-existing dead carve-outs** named in this task's
+  dispatch — `basename`, `beginStage`, `defaultRun`, `defaultTask`,
+  `finishStage`, `isDebugMode`, `objectContainerDir`,
+  `updateStageStatus` — left exactly as instructed.
+
+8 + 40 + 13 + 22 = 83, accounting for every name. A post-edit re-run of
+the same script against the final `runStage.mjs` (44 bound names: 8 dead +
+13 both + 22 outside-only + 1 new `runExecution` import) confirmed the
+dead set is *exactly* the 8 carve-outs — no ninth, matching the standing
+practice Slice 5 established and every slice since has repeated.
+`executionStage.mjs` itself carries 53 bound names (the 40 exec-only plus
+the 13 both), the largest single-module import count in the project,
+because `runExecution` is the largest single function in the project.
+
+Twenty whole import lines were removed from `runStage.mjs` outright
+because every name on each was exec-only: the `parseTestProgress.mjs`,
+`executableScenarios.mjs`, `scenarioRunner.mjs` (5 names),
+`manifestPreflight.mjs`, `phase2Wiring.mjs`, `sessionName.mjs`,
+`envParser.mjs`, `progressTracker.mjs`, `progressRead.mjs`,
+`progressRepository.mjs`, `scenarioStatus.mjs`, `eligibility.mjs`,
+`unitScheduling.mjs`, `eligibilityInputs.mjs`, `blockedReasons.mjs`,
+`executionRequests.mjs`, `v2ManifestGuard.mjs`, `quarantineStore.mjs`, and
+`findingsSummary.mjs` import lines, plus the Slice-7a re-import `{
+applyV2SchedulerSideEffects, runV3Execution } from
+'../coverage-contract/v3ExecutionDispatch.mjs'` — the last one dead in
+`runStage.mjs` for the first time this slice, since its only use was
+inside the function that just left. Seven names were peeled off three
+multi-name lines shared with still-live symbols, rather than the whole
+line being removed: `updateScenarioStatus` off the `workflowState.mjs`
+block (`saveState`/`beginStageWithEvent`/`finishStageWithEvent` on the
+same block are all still live), `appendScenarioEndEvent` +
+`appendProgressEvent` + `readEvents` off the `eventsLogger.mjs` line
+(`appendSpawnEvent` on the same line is still live, in
+`runProfileCollection`), and `scenarioContainerDir` + `unitResultPath` +
+`unitMetaPath` off the `unitContainer.mjs` line (`assertSafeUnitName` and
+the dead `objectContainerDir` on the same line are both still live/carved
+out respectively). The 20 removed lines carried 33 names between them;
+33 + 7 peeled = 40, matching the exec-only count above exactly. One new
+import line was added: `import { runExecution } from
+'./executionStage.mjs'`, placed in the same slot the removed
+`v3ExecutionDispatch.mjs` re-import used to occupy.
+
+### Documentation corrections
+
+Both required by this task, made directly in the Slice 7a section above
+(not here) since they correct text Slice 7a wrote:
+
+1. **The false "every split breaks a call edge" claim** (old lines
+   1470-1476) — replaced with an accurate account: a clean split point
+   existed at the v2/v3 seam, the claim that no such split existed was
+   never actually checked against the callees' own call graph, and the
+   split was deferred to this slice rather than taken in Slice 7a because
+   `runExecution`'s planned departure in this same slice would have
+   required re-deriving the same module boundary a second time anyway.
+2. **The 195-vs-198 arithmetic error** (old lines 1457-1468) — the
+   breakdown undercounted import lines by one (27 instead of 28) and
+   blank-line separators by two (5 instead of 7: the "four between the
+   six functions" should have been five, and the separator between the
+   import block and the first function's comment was omitted entirely).
+   Fixed in place rather than dropped, since the underlying arithmetic
+   (152 + 11 + 28 + 7 = 198) is still informative about that module's
+   Slice-7a-era shape.
+
+### Defects discovered, not fixed
+
+Two new entries in `discovered-defects.md`, both comment-only staleness
+this slice's moves caused or escalated — the same class D3-D5 already
+established, out of scope for a structural-movement slice:
+
+- **D6** — escalates D5: the two comments D5 recorded as "half wrong"
+  (`runFinalReport` had left `runStage.mjs`, `runExecution` genuinely
+  hadn't yet) are now wrong on **both** halves, since `runExecution` has
+  left too.
+- **D7** — seven more production comments (in `reconciler.mjs`,
+  `eligibility.mjs`, `v2ManifestGuard.mjs` x2, `quarantineStore.mjs`,
+  `scenarioRunner.mjs`, and `prepBatch.mjs`) that attributed `runExecution`
+  or "the execution seam" to `runStage.mjs` and no longer should, plus one
+  pre-existing stale line-number citation in `prepBatch.mjs` that this
+  slice compounds (wrong line number before, now the wrong file too).
+
+### Verification
+
+- `npm run ratchet:qbt`: `OK — no ratchet regressions, all violations
+  assigned.` (exit 0), after the baseline/assignments edits above. Before
+  those edits, the same command failed with exactly the expected
+  regressions: a new oversized module and a new oversized function for
+  `executionStage.mjs` (both relocation-born, both anticipated by this
+  task's dispatch), and nothing else.
+- Full suite (`npx vitest run skills/qa-browser-test lib test-support`):
+  **2 failed | 6185 passed | 4 skipped** — matching the known-good tally
+  exactly, both failures in `lib/tests/qaSkillDocumentationDiagrams.test.mjs`
+  (pre-existing, unrelated). Getting there required one non-production
+  fix: `test-support/tests/qpoRatchetScopeThreading.test.mjs` asserted
+  `runStage.mjs`'s line count is `> 1000` as a crude "the scope actually
+  measured real content, not zero" check; that arbitrary four-digit floor
+  was always going to break as this project shrinks `runStage.mjs` slice
+  by slice, and this slice's 1188 → 603 move is what finally crossed it.
+  Retargeted to `> 200` — the ratchet's own `OVERSIZED_MODULE_LINES`
+  constant — which still proves the same thing (a real, substantial
+  module was measured) without being coupled to a number this project's
+  own stated goal keeps eroding.
+- The execution stage is the heaviest-covered surface in this skill — a
+  targeted run of the same 16 test files / 142 tests Slice 7a used as its
+  most-relevant subset (`runStageArtifactReady.test.mjs`,
+  `runStageExecutionInterimEnd.test.mjs`,
+  `runStageExecutionLegacyResume.test.mjs`,
+  `runStageExecutionParallel.test.mjs`,
+  `runStageExecutionUsesTestProgress.test.mjs`,
+  `runExecutionStepTick.test.mjs`, `runStageBlockedPersistence.test.mjs`,
+  `runStageRetry.test.mjs`, `runStageRetrySkipped.test.mjs`,
+  `runStageDispatchPreflight.test.mjs`, `runStageEndToEnd.test.mjs`,
+  `coverage-contract/v3ExecutionRuntime.test.mjs`,
+  `coverage-contract/gateWaiver.test.mjs`,
+  `pipeline/enforceDispatchGate.test.mjs`, `pipeline/gateWaiverStage.test.mjs`,
+  `pipeline/reingestUnitCli.test.mjs`) — **16 passed (16)**, **142 passed
+  (142)**, all driving `runExecution` through a real subprocess against
+  its new address.
+- `node --input-type=module -e "import(...)"` against all four touched
+  modules resolves with no import errors and exactly the expected export
+  sets: `runStage.mjs` → `runProfileCollection`, `runReview`,
+  `verifyScenarioMeta`, `writeObjectMeta`, `writeScenarioMeta` (no
+  `runExecution`); `executionStage.mjs` → `runExecution`;
+  `v3ExecutionDispatch.mjs` → `runV3Execution`;
+  `v2SchedulerSideEffects.mjs` → `applyV2SchedulerSideEffects`,
+  `isUnitEligibleInRun`.
+- Byte-identity by reconstruction: deleting `runExecution`'s old span (old
+  lines 275-840, including the trailing blank line, from the Slice-7a
+  `runStage.mjs`) and diffing the remainder against the actual post-move
+  file shows **only** import-line differences — the same shape every
+  prior slice's reconstruction check found. A scan of the final
+  `runStage.mjs`, `executionStage.mjs`, `v3ExecutionDispatch.mjs`, and
+  `v2SchedulerSideEffects.mjs` for two-or-more consecutive blank lines
+  returns zero matches in all four files. `runExecution`'s own span (old
+  `runStage.mjs` lines 275-839, new `executionStage.mjs` lines 48-612)
+  diffs as identical apart from the one sanctioned `export` addition. The
+  v2 trio's span (old `v3ExecutionDispatch.mjs` lines 42-100, new
+  `v2SchedulerSideEffects.mjs` lines 25-83) and the v3 trio's span (old
+  lines 102-198, new lines 39-135) both diff as byte-for-byte identical —
+  no `export` changes needed on either side of that split, since
+  `isUnitEligibleInRun` and `applyV2SchedulerSideEffects` were already
+  exported and the v3 trio's exports were untouched.

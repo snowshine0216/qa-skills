@@ -69,6 +69,10 @@
       "lines": 240
     },
     {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+      "lines": 612
+    },
+    {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
       "lines": 730
     },
@@ -78,7 +82,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
-      "lines": 1188
+      "lines": 603
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
@@ -295,7 +299,7 @@
       "lines": 125
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
       "name": "runExecution",
       "lines": 565
     },
