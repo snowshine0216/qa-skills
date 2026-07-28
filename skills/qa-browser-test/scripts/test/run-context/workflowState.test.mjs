@@ -698,10 +698,16 @@ describe('finishStageWithEvent — D1 end timestamp', () => {
 describe('defaultRun (narrowed by per-unit rework)', () => {
   it('returns only immutable run metadata fields', () => {
     const run = defaultRun('BCDA-8653')
+    // run_key and finalized_at are run IDENTITY and run LIFECYCLE — both are
+    // metadata by this test's own standard, and lib/run-trace reads both. The
+    // narrowing this test guards is against mutable per-stage state creeping
+    // back in, which the negative assertions below still enforce.
     expect(run).toEqual({
       run_id: 'BCDA-8653',
+      run_key: expect.any(String),
       strategy_test_run_dir: null,
       started_at: expect.any(String),
+      finalized_at: null,
     })
     expect(run).not.toHaveProperty('updated_at')
     expect(run).not.toHaveProperty('last_active_stage')

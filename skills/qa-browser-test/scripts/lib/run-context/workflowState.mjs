@@ -22,6 +22,7 @@
 //       See: skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs
 
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendStartEvent, appendEndEvent } from '../unit-commit/eventsLogger.mjs'
@@ -118,12 +119,23 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
   }
 }
 
-// Pure: create a default run
+// Create a default run.
+//
+// `run_key` is the run's own identity, distinct from `run_id` — which is the
+// FEATURE key (a Jira issue), shared by every run of that feature. lib/run-trace
+// derives a run id from (started_at, run_key); with no key, all 20 existing
+// qa-browser-test directories fall back to a directory-name id at migration.
+//
+// `finalized_at` starts null rather than absent. runRegistry.listRuns and
+// classifyRunStatus both key on it, so an always-present field is the
+// difference between "this run is still going" and "this skill never says".
 export function defaultRun(runId) {
   return {
     run_id: runId,
+    run_key: randomUUID(),
     strategy_test_run_dir: null,
     started_at: nowIso(),
+    finalized_at: null,
   }
 }
 
@@ -216,7 +228,14 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
     stages: { ...task.stages, [stageKey]: updatedStage },
     updated_at: timestamp,
   }
-  return { task: updatedTask, run }
+  // Closing the run is what stamps finalized_at, and it is stamped ONCE: a
+  // resume that re-runs final_report must not move the instant the run ended,
+  // or a feature's run history silently reorders itself. Both terminal statuses
+  // count, because both set taskStatus to 'completed' above.
+  const updatedRun = taskStatus === 'completed' && !run?.finalized_at
+    ? { ...run, finalized_at: timestamp }
+    : run
+  return { task: updatedTask, run: updatedRun }
 }
 
 // Pure: reset a stage to fresh pending state, clearing any stale timestamps.
