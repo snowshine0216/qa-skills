@@ -54,6 +54,24 @@ fi
 ```
 
 Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; injected QA_BROWSER_PW_SESSION='qa-20260728T100433Z-e4466533' (28 chars) -> 115-char socket path
+## Two compounding session traps in a lane-parallel qa-browser-test run. (1) The documented bootstrap guard `playwright-cli list | grep -qw "$QA_BROWSER_PW_SESSION"` gives a FALSE POSITIVE when per-lane sessions exist: '-' is not a word character, so grep -w matches 'qa-an earlier run' inside 'qa-an earlier run-w1' and the guard skips the open, after which every command against the bare name fails with 'is not open'. Anchor the match instead. (2) Lanes do NOT share the credential-slot user - read lane_auth.json before assuming whose data you are looking at, because subscriptions, bookmarks and personal views are per-user: a fixture created under the slot user (mstr1) is INVISIBLE from every lane, and the lane's own grid looks like the fixture silently vanished.
+
+```text
+# (1) anchor the guard - grep -w is not enough when lanes are '<name>-w1'..'<name>-wN'
+if ! playwright-cli list 2>/dev/null | grep -qE "^- ${QA_BROWSER_PW_SESSION}:\$"; then
+  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+fi
+# ALWAYS prove the socket bound before trusting the name:
+playwright-cli -s="$QA_BROWSER_PW_SESSION" --raw eval '() => 1' || echo 'name registered but unusable'
+
+# (2) resolve WHO the lane is before hunting for a missing per-user row
+cat "$RUN_DIR/lane_auth.json"   # -> [{lane:1, session:'qa-...-w1', user:'ai-admin-1'}, ...]
+playwright-cli click '[data-feature-id="navbar-account"]'; sleep 4
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-DropdownMenu-main")].filter(e=>e.offsetParent).map(e=>e.innerText.split("\n")[1])'
+# => ['ai-admin-1']   <-- not the slot user; per-user objects will differ
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master. QA_BROWSER_PW_SESSION was injected as 'qa-an earlier run' but `playwright-cli -s=qa-an earlier run --raw eval` answered "The browser 'qa-an earlier run' is not open, please run open first", while `playwright-cli list` showed qa-an earlier run-w1..w5 all status:open. The run's lane_auth.json confirmed the five lanes authenticate as ai-admin-1..ai-admin-5, NOT the mstr1 named in the unit's credential slot.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

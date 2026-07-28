@@ -283,6 +283,49 @@ playwright-cli --raw eval '() => [...new Set([...document.querySelectorAll("body
 ```
 
 Evidence: run 20260728T100433Z-e4466533, unit SUB_EmailBursting attempt 2, Library 26.08 tec-l-1183620; screenshots 022/025/028/030
+## The Subscriptions grid Unsubscribe action does NOT open a modal - it swaps the row's trailing cells for an INLINE 'Unsubscribe?  Yes / No' confirmation rendered inside the same [role=row], so every [role=dialog] / .mstrd-Dialog / .mstrd-MessageBox probe returns zero and the delete silently reads as a dead button. The Yes control is a .mstrd-ConfirmationDialog-button (the class says dialog, the DOM position does not) and must be found by scoping the search to the row element. Do not conclude the Unsubscribe button is broken, and do not re-click it - a second click re-renders the row and can dismiss the pending confirmation.
+
+```text
+# WRONG - returns [] even though the confirmation IS on screen
+# playwright-cli --raw eval '() => [...document.querySelectorAll("[role=dialog],.mstrd-Dialog,.mstrd-MessageBox")].filter(e=>e.offsetParent).map(e=>e.innerText)'
+
+# RIGHT - the confirmation lives inside the row; scope to the row and tag Yes
+playwright-cli --raw eval '() => { const r=[...document.querySelectorAll(".ReactVirtualized__Table__row")].find(x=>/<SUB_NAME>/.test(x.innerText)); [...r.querySelectorAll("button,[role=button]")].find(b=>b.getAttribute("aria-label")==="Unsubscribe").click(); }'
+sleep 6
+playwright-cli --raw eval '() => { const r=[...document.querySelectorAll(".ReactVirtualized__Table__row")].find(x=>/<SUB_NAME>/.test(x.innerText)); const y=[...r.querySelectorAll("*")].find(e=>e.children.length===0 && e.textContent.trim()==="Yes"); (y.closest("button,[role=button]")||y).setAttribute("data-qa-yes","1"); }'
+playwright-cli click '[data-qa-yes="1"]'   # => row count drops by 1
+# Yes carries class 'mstrd-Button ... mstrd-ConfirmationDialog-button' but is NOT in a dialog.
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master, Library 26.08 tec-l-1183620 lane qa-an earlier run-w1. A JS .click() and a real playwright-cli click on the row's aria-label='Unsubscribe' button both left the row present after 8s and a [role=dialog]/.mstrd-Dialog/.mstrd-MessageBox scan returned [] twice, which reads exactly like 'the button is wired to nothing'. A screenshot showed the confirmation was already open INSIDE the row. Clicking the tagged Yes button dropped the grid from 12 rows to 11. Screenshot 007-unsubscribe-attempt-state.png
+## On Library 26.08 the Email subscription's CONTENT 'Format' dropdown offers only Excel / CSV / PDF / Google Sheets - there is no Snapshot (or 'Library Snapshot') format any more, because snapshot moved out of Format and became its own delivery Type. Consequence for fixture builders: a subscription in the LEGACY pre-migration storage shape (Email delivery + snapshot content format) is structurally UNCONSTRUCTIBLE from any browser surface on this build, so any plan step that says 'create a pre-migration snapshot subscription' can only be satisfied by direct repository/API manipulation. A fixture merely NAMED for that shape is not in it - SUB_SnapshotByFormat is stored with Format=Excel and correctly displays Type=Email, which will otherwise be mis-read as the product failing to relabel a migrated subscription.
+
+```text
+# Read the Email CONTENT Format options (portalled by aria-controls, same pattern as the Type select)
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-SubscriptionDialog"); const leaf=[...d.querySelectorAll("*")].find(e=>e.children.length===0 && /^format$/i.test((e.textContent||"").trim())); const btn=leaf.parentElement.querySelector("[role=combobox],button,[aria-haspopup]"); btn.setAttribute("data-qa-fmt","1"); return (btn.innerText||"").trim(); }'
+playwright-cli click '[data-qa-fmt="1"]'; sleep 4
+playwright-cli --raw eval '() => { const b=document.querySelector("[data-qa-fmt=\"1\"]"); const l=document.getElementById(b.getAttribute("aria-controls")); return [...l.querySelectorAll("[role=option]")].map(o=>o.textContent.trim()+":"+o.getAttribute("aria-selected")); }'
+# => ["Excel:true","CSV:false","PDF:false","Google Sheets:false"]   <-- no snapshot format
+
+# Before calling a row a mislabelled snapshot, open it and read BOTH controls:
+#   Type=Email + Format=Excel  -> genuine Email subscription, label is correct
+#   Type=Snapshot              -> snapshot subscription (DELIVERY gains 'Email Notification')
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master, Library 26.08 tec-l-1183620. Edit Subscription on SUB_SnapshotByFormat (an Email subscription on DSH_GrossRevenue): the CONTENT 'Format' control is a portalled mstrd-Select whose option list is [Excel(selected), CSV, PDF, Google Sheets] - no snapshot entry. The same dialog's grid row reads Type='Email'. Screenshots 002 and 006.
+## A stale ant-design tooltip from a previous hover stays pinned over the Subscriptions grid's inline Run Now / Edit / Unsubscribe buttons and silently eats every real click on them - playwright-cli only reports 'retrying click action', which reads as 'the button is not ready' rather than 'something is covering it'. Moving the pointer elsewhere does not clear it. Gate on elementFromPoint before blaming the button, then hide .ant-tooltip and use a JS .click() (these are plain React buttons, so a synthetic click is honoured - no trusted-event requirement like mstrmojo).
+
+```text
+# TELL: the click target is covered, not unready
+playwright-cli --raw eval '() => { const b=document.querySelector("[data-qa-edit=\"1\"]"); const r=b.getBoundingClientRect(); const top=document.elementFromPoint(Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)); return {hitOk:b===top||b.contains(top), topCls: top&&top.className}; }'
+# => {hitOk:false, topCls:"ant-tooltip-inner"}    <-- stale tooltip, NOT a dead button
+
+# FIX: hide the tooltip layer and dispatch a synthetic click in the same eval
+playwright-cli --raw eval '() => { document.querySelectorAll(".ant-tooltip").forEach(t=>t.style.display="none"); const r=[...document.querySelectorAll(".ReactVirtualized__Table__row")].find(x=>/<SUB_NAME>/.test(x.innerText)); [...r.querySelectorAll("button,[role=button]")].find(b=>b.getAttribute("aria-label")==="Edit").click(); }'
+sleep 10   # => .mstrd-SubscriptionDialog, header 'Edit Subscription'
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master, Library 26.08 tec-l-1183620. After cancelling one Edit Subscription dialog, three consecutive attempts to open Edit on another row failed: `playwright-cli click` printed 'retrying click action / waiting 500ms' and the dialog never appeared. An elementFromPoint probe at the button centre returned class 'ant-tooltip-inner'. `playwright-cli mousemove` to a far point did NOT retract the tooltip. Hiding .ant-tooltip and firing a JS .click() opened the dialog immediately (header 'Edit Subscription').
 ## URL and entry
 
 The Subscriptions page renders at the plain Library root:
