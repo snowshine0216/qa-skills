@@ -589,7 +589,7 @@ describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () =>
   // component-less result.json claiming "created". reconcileFromDisk re-reads that
   // result on EVERY later CLI invocation, so the entry stays re-poisoned even without
   // a fresh commit: status flips to 'created', the failed component stops being named
-  // by partialObjectsComponentGaps, and runStage's isPending goes false so the object
+  // by partialObjectsComponentGaps, and isPendingObject goes false so the object
   // is never retried.
   it('a component-less result must NOT overwrite a component-aware entry back to "created"', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'rec-poison-'))
@@ -851,7 +851,7 @@ describe('reconcileFromDisk — fix A2 (part 2): fails closed on v2 identity wit
   // fresh v2 run before Stage 6 dispatch, same fixture shape as the test just
   // above). Before this fix, a corrupt manifest reached THAT unguarded read
   // and raw-crashed with an uncaught JSON.parse SyntaxError — surfacing to
-  // pipeline/stageDispatch.mjs's ambient pre-stage reconcile call as an opaque crash instead
+  // pipeline/stageEntryReconcile.mjs's ambient pre-stage reconcile call as an opaque crash instead
   // of ever reaching runExecution's own typed V2_MANIFEST_REQUIRED guard
   // (which DOES see test_progress.md's marker; this module never does). This
   // module has no v2 identity to protect here (task.scenarios is empty), so a

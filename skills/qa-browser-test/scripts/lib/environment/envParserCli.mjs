@@ -17,8 +17,7 @@
 import { writeFileSync } from 'node:fs'
 import { buildEnvs, stripPasswords, EnvParseError } from './envParser.mjs'
 import { parseProfileFlags } from './profileCli.mjs'
-import { homedir } from 'node:os'
-import { join as pathJoin } from 'node:path'
+import { defaultProfileRegistryPath } from './profileRegistry.mjs'
 
 function parseArgv(argv) {
   const collect = {
@@ -80,7 +79,7 @@ export function parseCliArgs(argv) {
     if (argv[i] === '--profile-registry') { registryPath = argv[++i] }
   }
   if (!registryPath) {
-    registryPath = pathJoin(homedir(), '.qa-skills', 'qa-browser-test', 'profiles.json')
+    registryPath = defaultProfileRegistryPath()
   }
 
   opts.profiles = {

@@ -1018,7 +1018,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
 
   it('approval is digest-bound: the manifest publishes an immutable snapshot, and approval completes against that exact digest', async () => {
     // Precondition: test_plan + review completed. The stage functions above
-    // return completed state to their CALLER (runStage's main persists it);
+    // return completed state to their CALLER (stageHandlerRun.mjs persists it);
     // this harness drives stages directly, so persist the completions here.
     const taskPath = join(runDir, 'task.json')
     const task = JSON.parse(readFileSync(taskPath, 'utf8'))

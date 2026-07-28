@@ -85,7 +85,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
     })
     expect(result.status).not.toBe(0)
     // With --json flag, the CLI emits to stdout; runStage re-throws, so the error message
-    // reaches process.stderr via the main() catch in pipeline/stageDispatch.mjs
+    // reaches process.stderr via the catch in pipeline/stageHandlerRun.mjs
     const combined = (result.stderr || '') + (result.stdout || '')
     expect(combined).toMatch(/strategy-test-run/)
     expect(combined).toMatch(/RUN_DIR_EXISTS/)
