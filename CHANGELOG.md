@@ -1,3 +1,17 @@
+## [0.15.57.0] - 2026-07-28
+
+### Fixed
+
+- **The phase-0.5 UX preflight no longer gates a `--reuse-evidence-from` run on a Figma session it does not need.** `decidePreflight` keyed only on (figmaUrl, live probe, allowProvisional) and never asked whether the evidence was already on disk, so the BCIN-8194 gating backtest halted `HALT_UX_PREFLIGHT` while holding 25,509 bytes of `figma_metadata` carried forward from the 2026-07-17 run. Both escapes damaged the artifact rather than fixing it: clearing `seed_figma_url` makes the gate skip but drops the `UX / Figma` provenance row from `finalPlanHeader`, so the finished plan stops citing the design it was built from; `--allow-provisional-ux` stamps `figma-pending` on a plan whose figma evidence is complete. `isCarriedForwardUxEvidence` requires BOTH the reuse manifest's `families_reused` claim AND non-zero metadata bytes — either alone would be a silent-degrade backdoor letting a stray or zero-byte file buy a pass past the auth gate. `runPhase0_5` short-circuits BEFORE `probeUxAccess`, which dispatches a subagent by throwing `OrchestratorSpawnSignal`, so checking after it would still stop the run for a dispatch it does not need; the pass records a traced step so a gate that stops firing stays visible in `run_report.json`. All five stratified-backtest features reuse evidence and would have hit this.
+
+### Added
+
+- **`FQPO_NO_SIBLING_PLANS` withholds sibling-plan evidence from the phase-2.5 resolver.** Off by default. A selected sibling generation is ~19 page/XMind artifacts the resolver reads in full before writing a single dimension; the switch drops the BCIN-8194 resolver prompt from 14,880 to 7,594 chars. Implemented as a switch rather than a removal — the sibling subsystem spans ~15 modules plus its own provenance validators, digest gate and manifest contract, and other features still consume it. Two sides move together: suppressing only the prompt would leave `validateSiblingConsumption` looking at a manifest with selections and no citations, which is exactly `SIBLING_EVIDENCE_NOT_CITED`, so `finalizeSpineContract` nulls the manifest for that check when the switch is on — the same path a generation with no selections already takes. The default lives in `buildSpineResolverPrompt`, not its callers: there are three call sites, and threading it through `siblingSpineGate` alone left `resolveOrDispatchSpine` — the no-spine-yet path — silently re-emitting a byte-identical prompt. The withheld block says WITHHELD and names the count, never "none selected", so the resolver can tell absent evidence from withheld evidence instead of going to look for the directory itself.
+
+### Notes
+
+- The BCIN-8194 gating backtest finalized on this pipeline — 81 scenarios, 14 canonical top layers, `stages_untraced` 0 against 13 on both pre-instrumentation runs, risk traceability 24/24 direct, and phase 7 verified end to end for the first time. Outcome, twelve operator deviations and the four upstream fixes it surfaced are in `docs/handoffs/2026-07-28-bcin-8194-backtest.md`.
+
 ## [0.15.56.0] - 2026-07-28
 
 ### Added

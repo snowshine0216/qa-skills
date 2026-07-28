@@ -32,6 +32,7 @@ import { deriveSourceAccounting } from './spineSourceAccounting.mjs'
 import { carryForwardOrchestratorOwnedFields } from './spineCoveragePreservation.mjs'
 import { stampPendingReviewIfPresent } from './spinePendingReviewStamp.mjs'
 import { validateSpineShape } from './spineShapeValidator.mjs'
+import { siblingPlansDisabled } from './spineResolverPromptBlocks.mjs'
 
 // Pure: the decision fields that travel on the spine (mirrors runPhase2_5.mjs's
 // pre-extraction `spineDecisionFields`, which stamped these unconditionally —
@@ -122,8 +123,12 @@ function buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sib
   }
   const validation = validateSpineShape(finalSpine, validationContext)
   const requiredConsumption = validateRequiredCapabilityConsumption({ decisionContext, accounting: sourceAccounting })
+  // Siblings withheld by operator decision: the manifest's selections were never
+  // put in front of the resolver, so an uncited selection is the switch working,
+  // not evidence ignored. Nulling the manifest is exactly how a generation with
+  // no selections already behaves, so there is one code path, not two.
   const siblingConsumption = validateSiblingConsumption({
-    manifest: siblingManifest.manifest,
+    manifest: siblingPlansDisabled() ? null : siblingManifest.manifest,
     accounting: sourceAccounting,
     attempted: siblingFeedbackAttempted,
     // The citations the finalized spine actually resolved — see

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
+import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, siblingPlansDisabled, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock } from '../../lib/spine/spineResolverPromptBlocks.mjs'
 import { buildSpineResolverPrompt } from '../../lib/spine/spineResolverInputs.mjs'
 
 const REF = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'references')
@@ -137,5 +137,81 @@ describe('interrogation-taxonomy conditional mode-state bank (Task 3)', () => {
     for (const entry of ['outline', 'subtotal-visibility', 'empty-container', 'search-active', 'view-mode-toggle', 'navigate-into-child-and-back']) {
       expect(taxonomy, entry).toContain(entry)
     }
+  })
+})
+
+// Operator switch: withhold sibling evidence from the resolver without deleting
+// the sibling subsystem other features still use. A selected generation runs to
+// ~19 page/XMind artifacts the resolver reads in full before writing a single
+// dimension; on the BCIN-8194 backtest the operator chose to spend that budget
+// elsewhere and treat sibling plans as an offline concern.
+describe('siblingPlansDisabled', () => {
+  it('is off by default and on only for explicit truthy values', () => {
+    expect(siblingPlansDisabled({})).toBe(false)
+    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '' })).toBe(false)
+    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '0' })).toBe(false)
+    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '1' })).toBe(true)
+    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: 'true' })).toBe(true)
+    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: 'YES' })).toBe(true)
+  })
+})
+
+describe('siblingPlansBlock when siblings are withheld', () => {
+  const manifest = {
+    selected: [{ artifact_ids: ['a1', 'a2'] }],
+    artifacts: [
+      { artifact_id: 'a1', status: 'usable', path: 'output/x/5158043649.page.md' },
+      { artifact_id: 'a2', status: 'usable', path: 'output/x/5083892170.page.md' },
+    ],
+  }
+  const args = { featureId: 'BCIN-8194', runDir: '/run', siblingManifest: manifest, repoRoot: '/repo' }
+
+  it('lists every selected artifact when enabled', () => {
+    const lines = siblingPlansBlock({ ...args, disabled: false }).join('\n')
+    expect(lines).toContain('5158043649.page.md')
+    expect(lines).toContain('5083892170.page.md')
+  })
+
+  it('names NO artifact path when disabled — that is the whole point', () => {
+    const lines = siblingPlansBlock({ ...args, disabled: true }).join('\n')
+    expect(lines).not.toContain('5158043649.page.md')
+    expect(lines).not.toContain('5083892170.page.md')
+    expect(lines).not.toContain('_fetch.json')
+  })
+
+  it('says WITHHELD, not "none selected" — the resolver must not go looking', () => {
+    const lines = siblingPlansBlock({ ...args, disabled: true }).join('\n')
+    expect(lines).toContain('WITHHELD')
+    expect(lines).toContain('FQPO_NO_SIBLING_PLANS')
+    expect(lines).toContain('2 sibling artifact(s) were selected')
+    expect(lines).not.toContain('there are no sibling plans selected')
+  })
+
+  it('forbids citing a sibling token when disabled', () => {
+    const lines = siblingPlansBlock({ ...args, disabled: true }).join('\n')
+    expect(lines).toMatch(/do NOT cite a `sibling:` token/i)
+  })
+})
+
+describe('buildSpineResolverPrompt honours siblingPlansOff', () => {
+  const manifest = {
+    selected: [{ artifact_ids: ['a1'] }],
+    artifacts: [{ artifact_id: 'a1', status: 'usable', path: 'output/x/5158043649.page.md' }],
+  }
+  const base = {
+    featureId: 'BCIN-8194', runDir: '/run', decision: { feature_type: 'parity-port' },
+    siblingManifest: manifest, outputPath: '/run/coverage_spine.json',
+  }
+
+  it('drops the sibling artifact list from the assembled prompt', () => {
+    expect(buildSpineResolverPrompt({ ...base })).toContain('5158043649.page.md')
+    expect(buildSpineResolverPrompt({ ...base, siblingPlansOff: true })).not.toContain('5158043649.page.md')
+  })
+
+  it('keeps the schema contract and taxonomy blocks intact when siblings are off', () => {
+    const prompt = buildSpineResolverPrompt({ ...base, siblingPlansOff: true })
+    expect(prompt).toContain('Schema contracts the validators enforce mechanically')
+    expect(prompt).toContain('execution_route must be one of')
+    expect(prompt).toContain('Resolve the coverage spine for BCIN-8194')
   })
 })

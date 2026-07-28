@@ -28,9 +28,39 @@ export function selectedSiblingArtifactAbsolutePaths(manifest, repoRoot) {
 // unranked evidence. Carries the spec §6 untrusted-evidence warning and the two
 // citation token forms verbatim so the agent can cite (and the orchestrator can
 // later validate) exactly which artifact backed each dimension/interaction.
-export function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot }) {
+/**
+ * Pure: has the operator switched sibling-plan evidence OFF for this run?
+ *
+ * Distinct from "no siblings were selected": here the manifest may name plenty,
+ * and the operator has decided not to spend the resolver's budget reading them.
+ * A selected generation runs to ~19 page/XMind artifacts, and every one is read
+ * in full by the resolver before it writes a single dimension.
+ *
+ * This is deliberately NOT the default. Sibling retrieval is one of the two
+ * things evidenceReuseContract.mjs marks "under test" and always re-runs, so a
+ * run with siblings withheld is not comparable to one without on that axis —
+ * which is exactly why the withholding is announced in the prompt and stamped
+ * into source_accounting rather than being silently absent.
+ */
+export function siblingPlansDisabled(env = process.env) {
+  const raw = String(env?.FQPO_NO_SIBLING_PLANS ?? '').trim().toLowerCase()
+  return raw === '1' || raw === 'true' || raw === 'yes'
+}
+
+export function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot, disabled = false }) {
   const manifestPathAbs = join(runDir, 'context', `sibling_plans_${featureId}`, '_fetch.json')
   const selectedPaths = selectedSiblingArtifactAbsolutePaths(siblingManifest, repoRoot)
+  // Stated, never silent. The resolver must know the difference between "there
+  // was no sibling evidence" and "there was, and you are not being given it" —
+  // otherwise it may go looking for the directory itself.
+  if (disabled) {
+    return [
+      'Sibling QA plans: WITHHELD for this run by operator decision (FQPO_NO_SIBLING_PLANS).',
+      `  ${selectedPaths.length} sibling artifact(s) were selected and are on disk, and you are deliberately not being given them.`,
+      '  Do NOT go looking for them, do NOT glob the sibling_plans directory, and do NOT cite a `sibling:` token.',
+      '  Resolve the spine from the primary evidence, the capability matrix and the taxonomy alone.',
+    ]
+  }
   if (selectedPaths.length === 0) {
     return ['Sibling QA plans: there are no sibling plans selected this generation — proceed without sibling evidence.']
   }
