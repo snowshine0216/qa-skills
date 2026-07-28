@@ -15,11 +15,13 @@ history and its (still entirely valid) gotcha register. Everything below is addi
 ## Branch + PR
 
 Branch `claude/qa-browser-ratchet-runreview-fe0422`, off `main` at `f3235d17` (#447 merged; the
-brief's `7c6f3441` was one merge stale).
+brief's `7c6f3441` was one merge stale). **Merged and cleaned up** — local and remote branch both
+deleted; the worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` was **reused**
+rather than removed, and now holds `claude/qbt-ratchet-runinit-a71c33` off the merged `main`.
 
-| PR | What | State |
+| PR | What | Merged |
 | --- | --- | --- |
-| [#448](https://github.com/xuyin_mstr/qa-skills/pull/448) | **`runReview`** — 176 → 41 lines across 6 collaborators | open |
+| [#448](https://github.com/xuyin_mstr/qa-skills/pull/448) | **`runReview`** — 176 → 41 lines across 6 collaborators | 2026-07-28, merge commit `9f1b523a` |
 
 ## Environment
 
@@ -171,13 +173,34 @@ npm run ratchet:qbt
         `relocated`)
 
       **Next target: `pipeline/initStage.mjs :: runInit`** — the largest remaining `relocated` one.
-      Note the difference from the last four: its **module is 185, already under 200**, so there is
-      **one** baseline entry to prune (the function), not two, and the `assignments.json` entry
-      **stays** — `initStage.mjs` remains a violation-carrying path until `runInit` complies, at
-      which point it stops being one. Verify with
-      `validateAssignments(...).assignedButNotAViolation` rather than assuming either way.
+      All facts below read from `baseline.json` / `assignments.json` on merged `main` (`9f1b523a`),
+      not inferred:
+      - `runInit` is **169** AST lines and is `initStage.mjs`'s **only** function over 50 (the one
+        other is a 1-line anonymous arrow).
+      - The **module is 185, already under 200**, so it has **no** `oversizedModules` entry. There
+        is exactly **ONE** baseline entry to prune — the function.
+      - The `assignments.json` entry **must still be hand-deleted.** An earlier draft of this
+        handoff said it "stays"; that was **wrong**. `computeViolationPaths`
+        (`ratchet.mjs:174-177`) unions `oversizedModules` and `oversizedFunctions`, so
+        `initStage.mjs` is a violation *solely* because of `runInit` — the moment `runInit`
+        complies the path leaves the violation set and the assignment is orphaned. Compute it with
+        `validateAssignments(...).assignedButNotAViolation`; never assume from the module size.
+      - **The reverse-dependency hazard is much lighter than #448's.** `runInit` is imported only
+        by `pipeline/stageDispatch.mjs` (line 15, into `STAGE_HANDLERS`). `runStage.mjs` neither
+        imports nor re-exports it, so there is no entrypoint re-export to preserve. New modules
+        still must not import `pipeline/runStage.mjs`; check `reverseDeps` before committing.
+      - **No `review/`-style tree-scan hazard.** `initStage.mjs` contains no legacy-artifact
+        literal at all, and `repositoryBoundary.test.mjs`'s main case already scans every `.mjs`
+        under `lib/`, so new modules under `pipeline/` are covered with no extra wiring.
+      - **The comment surface is small** — one production site elsewhere,
+        `object-provisioning/seedAwarePrompt.mjs:6` ("not from initStage.mjs's runInit, despite the
+        declaration proximity…"), which a decomposition makes *more* true, not less. Note
+        `runInitStage` in `seedIngestion.integration.test.mjs` is a test-local subprocess helper,
+        not a reference to production. Still run the prose sweep (`initStage's`, `runInit's`).
+
       `reviewStage.mjs`'s decomposition (#448) is the freshest worked example; #442/#444/#445/#446
-      are the others.
+      are the others. The harness at
+      `docs/handoffs/2026-07-28-runreview-decomposition.md` § Harness transfers directly.
 - [ ] **The other oversized modules** in the `deferred` batch (51 paths). Out of this project's
       scope — frozen so they cannot grow. Largest: `progressApprovalStage.mjs` 730,
       `progressStore.mjs` 629, `dispatchBatch.mjs` 603, `scenarioRunner.mjs` 592,
@@ -198,3 +221,6 @@ Expect **2 failed / 6,494 passed / 4 skipped** — the two pre-existing `qaSkill
 ones, in a single file. **Five** failing files means you are in the main checkout hitting
 `LEFTOVER_INBOX` (`skills/strategy-test/drafts/inbox.md`, the user's untracked drafts). Use a
 worktree; do not delete that file.
+
+Re-measure rather than trusting that number: it was 6,409 in the previous handoff and 6,433 by the
+time this session started, because unrelated PRs land between decompositions.
