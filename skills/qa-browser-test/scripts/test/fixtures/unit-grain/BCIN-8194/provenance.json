@@ -1,0 +1,24 @@
+{
+  "feature_key": "BCIN-8194",
+  "unit_id": "campaign_0203fa5f:master",
+  "fixture_files": {
+    "meta.json": "1684645f457057d71f59f4cdf3e7f9defaad28269ce9fa15452be8020713e663",
+    "usage.json": "f0f5446efdb711e54ff91bcb79b840ca3b0295255c4835963ede5aa3103caba3",
+    "result.json": "1cd576b874ba6884870a8048d480bf34012ce8424e6e62ac9a7f4ef91c448f33"
+  },
+  "contract_purpose": "The B2 unit-grain contract: proves one complete per-unit LLM record is DERIVABLE from the per-unit container already on disk — agent_name, the unit's own attempt, model and token source — with no subagent-authored receipt anywhere in the chain (plan decision 7). Deliberately the unit whose usage sidecar records tokens_source=estimator_skipped, because it exercises both halves of the contract at once: every field that HAS a source is measured, and the one that does not renders unmeasurable CARRYING A REASON rather than as zero.",
+  "source": {
+    "run_path": "output/qa-browser-test/BCIN-8194/runs/legacy-BCIN-8194/scenarios/campaign_0203fa5f:master/",
+    "source_checkout": "~/Documents/Repository/qa-skills (primary working checkout)",
+    "generated_at": "2026-07-25T11:14:07.897Z",
+    "redaction": "none — full snapshot committed after a secret/internal-data scan (no IPs, credentials, tokens, API keys or URLs of any kind; the only proper nouns are the agent name, the model id and a MicroStrategy capability gap)",
+    "selection_rationale": "Not synthesised. These are the bytes the real 2026-07-25 BCIN-8194 run left behind, copied verbatim from the run directory the B0 migration relocated to runs/legacy-BCIN-8194/. A hand-written mock would have had a plausible non-zero token count, and would therefore never have exercised the estimator_skipped path that this fixture exists to pin.",
+    "note_on_the_shared_gate": "NOT registered in fixtureProvenance.test.mjs's PROVENANCED_FAMILIES: that gate's record shape is single-file (fixture_file / fixture_sha256) and a unit container is irreducibly three files. Integrity is asserted instead by unitTrace.test.mjs, against fixture_files above, plus a drift check against the live run directory when this machine still has it."
+  },
+  "recompute_command": "shasum -a 256 skills/qa-browser-test/scripts/test/fixtures/unit-grain/BCIN-8194/{meta,usage,result}.json",
+  "pins": {
+    "unitAttempt": 2,
+    "inputTokens": 0,
+    "outputTokens": 0
+  }
+}
