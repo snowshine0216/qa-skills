@@ -11,21 +11,16 @@ describe('run-eval - orchestrator integration', () => {
   })
 
   afterEach(() => {
-    delete process.env.SPAWN_BRIDGE
     delete process.env.MAX_PHASE_ROUNDS
     __resetMaxRoundsCache()
     __resetPhaseRetryCache()
   })
 
-  it('should detect orchestrator mode from SPAWN_BRIDGE env var', () => {
-    process.env.SPAWN_BRIDGE = 'orchestrator'
+  // Dispatch mode is no longer selectable at runtime (CLAUDE.md "Spawn Bridge"),
+  // so this predicate is a constant. It survives only because callers branch on
+  // it; the assertion keeps that fact visible rather than deleting the coverage.
+  it('reports orchestrator mode unconditionally, with no environment input', () => {
     expect(isOrchestratorMode()).toBe(true)
-
-    process.env.SPAWN_BRIDGE = 'copilot'
-    expect(isOrchestratorMode()).toBe(false)
-
-    delete process.env.SPAWN_BRIDGE
-    expect(isOrchestratorMode()).toBe(false)
   })
 
   it('should use phase-specific max rounds', () => {

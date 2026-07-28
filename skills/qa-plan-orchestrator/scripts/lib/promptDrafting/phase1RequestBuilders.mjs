@@ -87,7 +87,18 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     throw new Error('requested_source_families must contain at least one source.')
   }
 
-  const agents = requestedSources.map((sourceFamily) => {
+  // A family carried forward by --reuse-evidence-from already has its artifacts
+  // and its phase-1 output on disk. It must be dropped from the agent list, not
+  // merely left to short-circuit: runSourceFamilyAgents only short-circuits when
+  // EVERY agent is precomputed, so one live family (github) would otherwise
+  // re-dispatch all of them.
+  const reusedFamilies = new Set(run?.evidence_reuse?.families_reused ?? [])
+  const familiesToRun = requestedSources.filter((family) => !reusedFamilies.has(family))
+  for (const family of requestedSources.filter((f) => reusedFamilies.has(f))) {
+    console.log(`[phase1] ${family}: evidence carried forward from ${run.evidence_reused_from} — not dispatched`)
+  }
+
+  const agents = familiesToRun.map((sourceFamily) => {
     const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task)
     return {
       agentId: sourceFamily,

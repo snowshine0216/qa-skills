@@ -56,7 +56,6 @@ const ENTRY_POINTS = [
 
   // --- the `file://${argv[1]}` template form -------------------------------
   { path: 'lib/confluence/markdown.mjs' },
-  { path: 'lib/spawn-bridge.mjs' },
   { path: 'skills/analyze-job-report/scripts/analyze-job-report.mjs' },
   { path: 'skills/analyze-job-report/scripts/regenerate-report.mjs' },
   { path: 'skills/analyze-job-report/scripts/update-spectre-baselines.mjs' },

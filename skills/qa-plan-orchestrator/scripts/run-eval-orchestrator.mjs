@@ -14,7 +14,7 @@ import { buildCaseRunnerAgents, buildDispatchPlan, dispatchCases } from './lib/e
 import { resolveEvalAuthority, readConfiguredEvalModel, buildOrchestratorReport } from './lib/eval/evalOrchestratorReport.mjs'
 import { loadOrchestratorState, persistOrchestratorState, clearOrchestratorState } from './lib/eval/evalOrchestratorState.mjs'
 import { buildLegacyArgv, runLegacyEval } from './lib/eval/evalLegacyRunner.mjs'
-import { isMissingSpawnAuthority, runEvalOrchestratorPipeline } from './lib/eval/evalOrchestratorCliSteps.mjs'
+import { runEvalOrchestratorPipeline } from './lib/eval/evalOrchestratorCliSteps.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 
 export {
@@ -27,11 +27,6 @@ export {
   runLegacyEval,
   shouldUseLegacyEvalFallback,
 }
-
-const HARD_GUARD_MESSAGE =
-  'Error: SPAWN_BRIDGE must be "orchestrator" (Claude path) or SUBAGENT_RUNTIME must be "copilot" (Copilot path).\n' +
-  'Run via a Claude Code agent (SPAWN_BRIDGE=orchestrator) or via the Copilot runner (SUBAGENT_RUNTIME=copilot).\n' +
-  'Direct node invocation produces serial execution and is not supported.\n'
 
 function resolveCliDeps(deps) {
   return {
@@ -57,12 +52,6 @@ function resolveCliDeps(deps) {
 export async function runEvalOrchestratorCli(argv = process.argv.slice(2), deps = {}) {
   const ctx = resolveCliDeps(deps)
   const { env, stdout, stderr, invocationCwd, nowFn } = ctx
-
-  // Hard guard — standalone invocation detection (spec §3.1). Must run before --help.
-  if (isMissingSpawnAuthority(env)) {
-    stderr.write(HARD_GUARD_MESSAGE)
-    return 1
-  }
 
   if (usesLegacyOnlyOptions(argv)) {
     stderr.write('[eval] canonical phase-matrix orchestrator does not support this flag set yet; using legacy eval\n')

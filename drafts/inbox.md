@@ -756,3 +756,80 @@ All three gaps were worked around manually this run (documented in full in the s
 memory/handoff, not reproduced here) rather than fixed in code, since fixing them properly is a
 real engineering task, not a per-run patch — same category of "defer to a dedicated pass" as the
 Mailpit env-role gap logged earlier in this file.
+
+---
+
+## 2026-07-27 — Run output dirs must resolve to the MAIN worktree root, never the worktree's own root
+
+**Operator convention, stated explicitly during the run-trace plan grilling.** Any skill that writes
+per-run output under `output/<skill>/<feature>/` must resolve its repo root to the **main worktree
+root**, not to the checkout it happens to be executing from.
+
+**Current state: violated, and actively losing data.** Both root resolvers derive from the module's
+own file location, so every worktree gets its own output tree:
+
+- `skills/qa-plan-orchestrator/scripts/lib/workflowState/runStateIO.mjs:20` —
+  `const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')`
+- `skills/qa-plan-orchestrator/scripts/lib/common.sh:5` —
+  `REPO_ROOT="$(cd "${SKILL_ROOT}/../.." && pwd)"`
+
+Three worktrees already hold stranded run dirs that die when the worktree is removed
+(`.claude/worktrees/angry-heyrovsky-4678d1`, `gallant-moore-b43a68`, `mdx-benchmark` — one run each).
+Same failure class as the `strategy_test_run_dir` strand in qa-browser-test.
+
+**Resolution primitive.** `git rev-parse --path-format=absolute --git-common-dir` returns
+`<main-root>/.git` from *both* the main checkout and any linked worktree; `dirname` it. The
+`--path-format=absolute` is required — plain `--git-common-dir` returns the relative string `.git`
+when run from the main checkout. Filesystem-only fallback: walk up to the nearest `.git`; it is a
+**directory** in the main worktree and a **file** (`gitdir: …`) in a linked worktree.
+
+**Caveat this creates.** Once run dirs are shared in main root, they become shared mutable state
+across concurrent worktrees. Any "latest"-style pointer must not sit on a correctness path — resolve
+resume by run state (the unique run with `finalized_at: null`) and refuse when ambiguous, rather than
+by following a pointer another worktree can flip.
+
+---
+
+## eks-env: osk33 has a CR name that is NOT the namespace — breaks eks-doctor / eks-update
+
+Discovered 2026-07-27 while diagnosing a stuck upgrade on `osk33`.
+
+The `MstrEnvironment` CR in namespace `env-sjqgjxjkk9az583p` is named **`mci-osk33-dev`**, not
+`env-sjqgjxjkk9az583p`. Every eks-env script that addresses the CR as
+`kubectl get mstrenvironment <ns> -n <ns>` fails on this env:
+
+- `eks-doctor osk33` → `Error: cannot fetch mstrenvironment/env-sjqgjxjkk9az583p in env-sjqgjxjkk9az583p`
+- `update-env.sh` (`eks-update`) → same assumption at line 86, **plus** it applies
+  `$EKS_DIR/<ns>.yaml`, which does not exist for osk33 — so `eks-update osk33 --revision N`
+  cannot work at all here.
+
+Resolution primitive: derive the CR name instead of assuming it —
+`kubectl get mstrenvironment -n <ns> -o jsonpath='{.items[0].metadata.name}'`. Worth auditing
+which other envs in the inventory have a `mci-<alias>-dev`-style CR name.
+
+## eks-env: "cannot re-use a name that is still in use" = operator misjudged install-vs-upgrade under API-server connection starvation
+
+New failure signature, distinct from the documented `pending-upgrade` helm-lock case (there is **no**
+orphan lock here — all releases are `deployed`/`superseded`).
+
+Symptom: `status.actionStatus` = `UPGRADE / FAILED`, message
+`Exec helm install <release>-autobot2 …/autobot-<ver>.tgz … failed: [Error: INSTALLATION FAILED:
+cannot re-use a name that is still in use]`, while the env itself stays `RUNNING` on the old version.
+
+Mechanism: during the upgrade the operator logs `AbstractHelm - Checking helm exists for <ns>`. A
+healthy check returns an `Exec result:` line in <1s. Under connection starvation the check hangs
+~10s (matching the fabric8 `timeout of 10000 ms … getting a connection to 10.96.0.1:443`), emits no
+`Exec result:`, and the operator then takes the **install** branch for a release that already exists
+— helm rejects it. Corroborating evidence in the same window: 206 of those 10 s timeouts in ~100 min
+of leader-pod logs, one landing on the failing env's own resource 2 s before the wrong branch.
+Operator CPU limit is only `500m` for ~77 envs, which is the plausible driver.
+
+Why it then sits forever: the operator sets `installedGeneration == metadata.generation` even though
+the action FAILED, and returns to `MonitoringState`. `ReconcileFilter` only re-fires when the
+generation differs, so **the upgrade is never retried on its own**. Re-trigger with a
+`spec.internalRevision` bump (CRD type is **string**, nullable).
+
+Diagnostic that distinguishes "one env unlucky" from "operator broken": compare `spec.microstrategyVersion`
+vs `status.installedVersion` across all envs —
+`kubectl get mstrenvironment -A -o json | …`. If ~55 envs reached the target version and one did not,
+the operator is healthy and a restart is the wrong lever.

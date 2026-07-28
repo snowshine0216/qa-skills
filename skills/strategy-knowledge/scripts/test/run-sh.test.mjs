@@ -397,7 +397,7 @@ Session timeout handling and recovery patterns.
       expect(result.status).toBe(0)
       expect(result.stdout).toContain('--source')
       expect(result.stdout).toContain('--run')
-      expect(result.stdout).toContain('SPAWN_BRIDGE')
+      expect(result.stdout).toContain('--llm-output')
     })
   })
 

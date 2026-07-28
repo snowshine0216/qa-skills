@@ -4,7 +4,7 @@
 // agent instead of degrading to an audit-only `ambiguous` receipt.
 //
 // The two seam methods are thin wrappers over runSingleAgent with STABLE output
-// paths: under SPAWN_BRIDGE=orchestrator each throws OrchestratorSpawnSignal on
+// paths: under orchestrator dispatch each throws OrchestratorSpawnSignal on
 // first entry (the orchestrator spawns the agent, writes the output, and
 // re-enters via --resume) and returns the cached output on resume. The signal
 // MUST propagate — the runner's best-effort catch re-throws it (it is a

@@ -90,15 +90,28 @@
 
 ### Spawn Bridge
 
-- Always use `SPAWN_BRIDGE=orchestrator` — the agent handles subagent spawning natively
-  via orchestrate.sh. Never use `SPAWN_BRIDGE=api` or `SPAWN_BRIDGE=copilot`.
-- Set `SUBAGENT_RUNTIME` in `.env` to control dispatch:
+**Dispatch is orchestrator-only. There is no selector, and nothing reads an
+environment variable to choose one.** A skill that needs a subagent writes a spawn
+manifest, prints `SPAWN_MANIFEST: <path>`, and stops. The calling agent dispatches
+the manifest and re-enters the skill (`--resume`, `--post`, or `--llm-output`,
+depending on the skill). No code path shells out to a `claude`/`codex` CLI or calls
+a hosted API to stand in for a subagent.
+
+This is a hard rule, enforced by `lib/tests/noBridgeSelector.test.mjs`, which fails
+the build on any production reference to the removed machinery — **including in
+comments**, because a comment naming it is indistinguishable from a live call site
+to the next person grepping. Write "orchestrator dispatch", not the old name.
+
+Why: while a selector existed, leaving it unset auto-detected a reachable `claude`
+binary, so a run that looked normal silently used a different model, a different
+tool set, and a token profile nothing reconciled. The 2026-07-27 BCIN-8194 pilot
+run hit exactly that.
+
+- Set `SUBAGENT_RUNTIME` in `.env` to control which agent runtime dispatches:
   - `copilot` (default): `runSubagent()` with `.github/agents/*.agent.md`
   - `claude`: Claude Code Agent tool with prompt dispatch
-- Tests: use `TEST_SPAWN_OUTPUT_MODE=materialize` or `SPAWN_BRIDGE=/path/to/script.sh`
-  instead of `SPAWN_BRIDGE=stub`
-- Note: `lib/spawn-bridge.mjs` retains stub, claude, codex as fallback bridges —
-  stub is a non-AI fallback; it is NOT valid for production spawning
+- Tests: `TEST_SPAWN_OUTPUT_MODE=materialize` is the only supported non-AI seam. It
+  materializes stub outputs in-process so a pipeline test can run end to end.
 
 ### Spawn Subagent Pattern
 

@@ -5,13 +5,19 @@
 // ids, design contract ids), applies the gate, and — on success — writes the
 // canonicalized ledger JSON back (semantic ids recomputed, ordinals display-only,
 // id_migrations merged).
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson, writeJson } from '../../../../../lib/json-io.mjs'
 import { parseRiskLedgerJson, validateRiskVectors } from '../risk/riskVectorContract.mjs'
 import { reconcileRiskVectorIds } from '../risk/semanticId.mjs'
 import { validateRiskLedgerAlignment } from '../risk/riskLedgerValidation.mjs'
 import { loadCoverageSpineOrThrow } from '../spine/coverageLedgerMapping.mjs'
+import { parseDeferredCoverage } from '../risk/riskTraceabilityArtifact.mjs'
+import {
+  buildUnsatisfiableReport,
+  findUnsatisfiableRisks,
+  renderUnsatisfiableFailure,
+} from '../risk/unsatisfiableCoordinates.mjs'
 
 const TABLE_ROW_RE = /^\|(.+)\|\s*$/
 const SEPARATOR_CELL_RE = /^:?-{3,}:?$/
@@ -83,6 +89,36 @@ const mergeMigrations = (agentMigrations, computedMigrations) => {
   return [...agentMigrations, ...computedMigrations.filter((m) => !seen.has(`${m.from_id}->${m.to_id}`))]
 }
 
+// I/O: the declarability check plus its machine-readable remedy file. Throws with
+// the rendered failure when any risk is unsatisfiable; writes nothing and returns
+// quietly otherwise (a stale remedy file from an earlier round is removed, so its
+// presence always means "there is something to act on right now").
+async function assertRiskCoordinatesAreDeclarable({ featureId, contextDir, spine, riskVectors, ledgerJson, idMigrations }) {
+  const reportPath = join(contextDir, `unsatisfiable_risk_coordinates_${featureId}.json`)
+  const rows = findUnsatisfiableRisks({
+    riskVectors,
+    // A scenario's `Applies to:` vocabulary is exactly the spine's platform_matrix
+    // (validateVocabulary) — NOT the wider coordinate universe the ledger tracks.
+    // That gap is the deadlock: the ledger happily accepts an evidence_named
+    // coordinate that no scenario is permitted to name.
+    declarableCoordinates: expandSupportedCoordinates(spine),
+    deferredRiskIds: parseDeferredCoverage(ledgerJson || {}).map((entry) => String(entry?.risk_id || '').trim()),
+    idMigrations,
+  })
+
+  if (rows.length === 0) {
+    await rm(reportPath, { force: true })
+    return
+  }
+
+  await writeJson(reportPath, buildUnsatisfiableReport({
+    featureId, rows, declarableCoordinates: expandSupportedCoordinates(spine),
+  }))
+  throw new Error(renderUnsatisfiableFailure({
+    featureId, rows, reportPath: `context/unsatisfiable_risk_coordinates_${featureId}.json`,
+  }))
+}
+
 // The gate. Legacy runs stay legacy: no ledger-JSON risk machinery AND no live
 // traceability change rows -> inert. A traceability artifact with >=1 change row
 // makes risk_vectors[] mandatory (change impact became a planning input in Task 2;
@@ -123,6 +159,13 @@ export async function assertPhase3RiskVectors(featureId, runDir, ledgerMarkdown)
     evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,
     designContractIds: designText != null ? parseDesignContractIds(designText) : null,
   })
+  // The unsatisfiable-coordinate check runs BEFORE the general failure throw, so
+  // its named remedy is what the operator sees rather than being buried in a
+  // semicolon-joined list. See risk/unsatisfiableCoordinates.mjs for why this
+  // belongs at phase 3 and not at phase 5a, where it cost the 2026-07-27 pilot
+  // two rounds and would have burned three more.
+  await assertRiskCoordinatesAreDeclarable({ featureId, contextDir, spine, riskVectors: rows, ledgerJson, idMigrations })
+
   const failures = [...validateRiskVectors(rows).failures, ...alignment.failures]
   if (failures.length > 0) {
     throw new Error(`phase-3 risk-vector validation failed: ${failures.join('; ')}`)

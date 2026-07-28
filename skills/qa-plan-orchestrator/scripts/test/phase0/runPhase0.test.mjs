@@ -6,7 +6,7 @@
 // file adds the two pieces of this leaf with no coverage anywhere:
 // reindexKnowledgeCatalog (the in-process catalog rebuild) and runPhase0's
 // CONCURRENT_RUN_BLOCKED guard (prepareTaskForPhase0).
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,15 +35,33 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
   let previousRunKeyEnv
   let previousEvalFixturesEnv
   let previousKnowledgeDirEnv
+  let designMapDir
+  let previousDesignMapEnv
+  let previousDesignIngestionEnv
   afterEach(() => {
     if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    if (designMapDir) { rmSync(designMapDir, { recursive: true, force: true }); designMapDir = undefined }
     if (previousRunKeyEnv === undefined) delete process.env.FQPO_RUN_KEY
     else process.env.FQPO_RUN_KEY = previousRunKeyEnv
     if (previousEvalFixturesEnv === undefined) delete process.env.EVAL_FIXTURES_DIR
     else process.env.EVAL_FIXTURES_DIR = previousEvalFixturesEnv
     if (previousKnowledgeDirEnv === undefined) delete process.env.KNOWLEDGE_DIR
     else process.env.KNOWLEDGE_DIR = previousKnowledgeDirEnv
+    if (previousDesignMapEnv === undefined) delete process.env.FQPO_DESIGN_MAP_DIR
+    else process.env.FQPO_DESIGN_MAP_DIR = previousDesignMapEnv
+    if (previousDesignIngestionEnv === undefined) delete process.env.FQPO_DESIGN_INGESTION
+    else process.env.FQPO_DESIGN_INGESTION = previousDesignIngestionEnv
   })
+
+  // The design-link gate runs before anything expensive, so every full-phase0 case
+  // below has to answer it. Isolated shard dir — never the committed design-map.
+  function declareNoDesign() {
+    designMapDir = mkdtempSync(join(tmpdir(), 'phase0-design-map-'))
+    previousDesignMapEnv = process.env.FQPO_DESIGN_MAP_DIR
+    previousDesignIngestionEnv = process.env.FQPO_DESIGN_INGESTION
+    process.env.FQPO_DESIGN_MAP_DIR = designMapDir
+    process.env.FQPO_DESIGN_INGESTION = 'skipped'
+  }
 
   it('rejects a run whose FQPO_RUN_KEY differs from an already-active task.run_key, before any wiki/network work runs', async () => {
     const featureId = 'TEST-CONCURRENT-RUN'
@@ -83,6 +101,7 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
     process.env.FQPO_RUN_KEY = 'same-run-key'
     previousKnowledgeDirEnv = process.env.KNOWLEDGE_DIR
     process.env.KNOWLEDGE_DIR = join(runDir, 'nonexistent-knowledge-dir')
+    declareNoDesign()
 
     // A matching run key clears the guard and the rest of phase0 (wiki
     // retrieval, runtime setup) completes for real against this temp runDir.
@@ -99,5 +118,50 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
     expect(evidenceState.feature_id).toBe(featureId)
     expect(Object.keys(evidenceState.sources).length).toBeGreaterThan(0)
     expect(evidenceState.sources).toHaveProperty('github')
+    // The design answer this test declared is recorded on the task, so the final
+    // plan header can disclose the skip rather than silently omitting the row.
+    expect(taskAfter.design_ingestion_skipped).toBe(true)
+  })
+})
+
+describe('runPhase0 — design-link gate', () => {
+  let runDir
+  let designMapDir
+  let savedEnv
+
+  beforeEach(() => {
+    savedEnv = { ...process.env }
+    runDir = mkdtempSync(join(tmpdir(), 'phase0-design-'))
+    designMapDir = mkdtempSync(join(tmpdir(), 'phase0-design-map-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-DESIGN-GATE' }, null, 2))
+    writeFileSync(join(runDir, 'run.json'), '{}')
+    process.env.FQPO_DESIGN_MAP_DIR = designMapDir
+    delete process.env.EVAL_FIXTURES_DIR
+    delete process.env.FQPO_SEED_CONFLUENCE_URL
+    delete process.env.FQPO_DESIGN_INGESTION
+    process.env.KNOWLEDGE_DIR = join(runDir, 'nonexistent-knowledge-dir')
+  })
+
+  afterEach(() => {
+    process.env = savedEnv
+    vi.restoreAllMocks()
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(designMapDir, { recursive: true, force: true })
+  })
+
+  // The pilot's headline friction: a run with no design link proceeded anyway and
+  // drove its whole wiki retrieval off the bare Jira key. It must halt instead,
+  // BEFORE the knowledge refresh, so nothing is spent on an under-evidenced run.
+  it('halts with exit 7 before any knowledge work when no design answer exists', async () => {
+    const logs = []
+    vi.spyOn(console, 'log').mockImplementation((m) => logs.push(String(m)))
+    vi.spyOn(process, 'exit').mockImplementation((code) => { throw new Error(`EXIT_${code}`) })
+
+    await expect(runPhase0('TEST-DESIGN-GATE', runDir)).rejects.toThrow('EXIT_7')
+
+    expect(logs.join('\n')).toContain('HALT_DESIGN_LINK_UNCONFIRMED')
+    // Nothing downstream ran: no evidence-state artifact was produced.
+    expect(existsSync(join(runDir, 'context', 'evidence_state_TEST-DESIGN-GATE.json'))).toBe(false)
   })
 })

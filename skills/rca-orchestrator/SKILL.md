@@ -80,10 +80,10 @@ Every Jira comment tags the manager(s) defined in `config/owner-manager-mapping.
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+Invoke normally — the agent dispatches every spawn manifest this skill emits:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD]
+bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD]
 ```
 
 Phases 0–2 and 4–5 run non-interactively. Phase 3 (RCA generation) emits a `SPAWN_MANIFEST:` signal.

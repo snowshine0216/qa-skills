@@ -228,7 +228,7 @@ Strategy-test run dir: `output/strategy-test/runs/<run-id>/` — referenced via 
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator`. Each stage emits `SPAWN_MANIFEST: <path>` and exits 0.
+Each stage emits `SPAWN_MANIFEST: <path>` and exits 0; the calling agent dispatches it and re-enters.
 
 For each spawn point:
 1. Read the manifest. For each entry:
@@ -281,7 +281,6 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_<ROLE>_<SLOT>_URL` | e.g. `QA_LIBRARY_DEFAULT_URL` — equivalent to `--library-url` |
 | `QA_<ROLE>_<SLOT>_USER` | e.g. `QA_LIBRARY_ADMIN_USER` |
 | `QA_<ROLE>_<SLOT>_PASS` | Password — process env only, never written to disk |
-| `SPAWN_BRIDGE` | Use `orchestrator` for production |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |

@@ -23,7 +23,7 @@ Runs a phased analysis pipeline for a single Jira defect:
 
 1. **Phase 0** — resume detection and runtime env check
 2. **Phase 1** — fetch Jira issue context
-3. **Phase 2** — spawn PR impact analysis (via `SPAWN_BRIDGE`)
+3. **Phase 2** — spawn PR impact analysis (the agent dispatches the manifest)
 4. **Phase 3** — FC risk scoring
 5. **Phase 4** — testing plan generation and optional Feishu notification
 
@@ -46,25 +46,14 @@ bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key|jira_brows
 
 ## Environment Variables
 
-### Spawn bridge selection (`SPAWN_BRIDGE`)
+### Dispatch
 
-| Value | Behaviour | Requires |
-|---|---|---|
-| _(unset)_ | Auto-detect: `claude` CLI → `codex` CLI → `stub` (fallback; not for production). Override with explicit `SPAWN_BRIDGE=<value>`. | — |
-| `orchestrator` | Agent handles subagent spawning natively via orchestrate.sh | Claude Code agent session |
-| `claude` | Subprocess: `claude --print <task>` | Claude Code CLI |
-| `codex` | Subprocess: `codex <task>` | Codex CLI |
-| `stub` | Non-AI fallback; returns placeholder output | — |
-| `<path>` | Custom binary — receives manifest path as argument | executable at path |
+Phase 2 emits `SPAWN_ORCHESTRATOR: <manifest>` plus a `SPAWN_RESUME_CMD` and exits 0.
+The calling agent dispatches the manifest, then runs the resume command. There is no
+bridge to select (see CLAUDE.md "Spawn Bridge").
 
-**Agent session (Claude Code / orchestrator loop):**
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
-```
-
-**CLI / local dev:**
-```bash
-SPAWN_BRIDGE=claude bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
+bash skills/single-defects-analysis/scripts/orchestrate.sh ABC-123
 ```
 
 ### Other variables
@@ -78,10 +67,10 @@ SPAWN_BRIDGE=claude bash skills/single-defects-analysis/scripts/orchestrate.sh A
 
 ## Orchestrator Loop
 
-Always invoke `orchestrate.sh` with `SPAWN_BRIDGE=orchestrator` so the shell script knows the agent is handling subagent spawning natively:
+Invoke `orchestrate.sh` normally — it emits a spawn manifest and stops; the agent dispatches it and re-enters:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key>
+bash skills/single-defects-analysis/scripts/orchestrate.sh <issue_key>
 ```
 
 When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator must handle Phase 2 natively.
@@ -144,11 +133,11 @@ bash skills/single-defects-analysis/scripts/phase5.sh <issue_key> "$RUN_DIR" --p
 
 This promotes the draft to the final plan, appends reviewer notes, updates `tester_handoff.json`, and handles the legacy workspace-reporter copy.
 
-**Other environments — override `SPAWN_BRIDGE`:**
+**Other environments:**
 
 | Environment | Command |
 |-------------|---------|
-| Agent session (Claude Code) | `SPAWN_BRIDGE=orchestrator bash ... <issue_key>` |
+| Agent session (Claude Code) | `bash ... <issue_key>` |
 
 ## Outputs
 

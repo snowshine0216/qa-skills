@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--figma-url <url>] [--feature-type <type>]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--force-wiki-compile]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -20,10 +20,32 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
   --run-id <id>          Resume a NAMED run. Required only when two runs are unfinalized at once,
                          which makes a bare --resume ambiguous.
   --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
-  --confluence-url <url> Seed Confluence page URL for Phase 0. Sets seed_confluence_url in
-                         task.json, which triggers the confluence source-family agent in Phase 1.
+  --confluence-url <url> The design page for this feature. Sets seed_confluence_url in task.json,
+                         which triggers the confluence source-family agent in Phase 1.
+                         Phase 0 HALTS (exit 7) when a feature has neither this nor --no-design:
+                         without a design doc the plan loses every testable contract it would
+                         have cited, and the wiki retrieval degrades to the Jira key alone.
+                         The answer is persisted to references/design-map/<KEY>.json and asked
+                         ONCE EVER; supplying this later overwrites an earlier --no-design.
+  --no-design            Proceed WITHOUT design ingestion. Recorded against your name and date
+                         (FQPO_DESIGN_DECIDED_BY, else JIRA_EMAIL/USER). Use it when you know
+                         there is no design doc — not merely when you lack the link.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
+  --reuse-evidence-from <run-id|latest>
+                         Carry this feature's jira, confluence and figma evidence forward from a
+                         previous run instead of re-fetching it. For the stratified backtest,
+                         where re-fetching measures the fetchers rather than the pipeline.
+                         GitHub change impact, sibling-plan retrieval and wiki retrieval are
+                         ALWAYS re-run: the first moves between runs and feeds the phase-3 risk
+                         gate; the other two are what the backtest measures. A family whose
+                         source artifacts are incomplete is re-fetched whole. The reuse is
+                         stamped into run.json/run_report.json so a cohort can tell a
+                         carried-forward run from a full one.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
+  --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
+                         one already covers the collected raw content unchanged. Phase 7 skips
+                         that compile by default — recompiling identical inputs churns the
+                         article and feeds the next run's retrieval its own prior output.
   --feature-type <decl>  The feature DECISION for Phase 2.5 (ADR 0025). Sets FQPO_FEATURE_TYPE.
                          There is no inference: a feature with no answer on disk halts (exit 5)
                          and asks once; the answer is persisted to
@@ -39,6 +61,19 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          Declare capability_applicability=not-applicable to explicitly disprove
                          the need for legacy research on an enhancement.
 
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk <RISK_ID>
+                                                       --reason <text> --approved-by <name>
+                                                       --approval-role <role> [--estimated-cost <text>]
+
+  --defer-risk <RISK_ID> Record an approved accepted-risk disposition for a P2/P3 risk that no
+                         scenario can cover, writing a deferred_coverage[] entry into the run's
+                         coverage ledger. This is an OPERATOR SIGNATURE: --reason, --approved-by
+                         and --approval-role are all required, and no agent may supply them.
+                         P0/P1 are refused — their direct coverage is mandatory. Touches no phase
+                         and consumes no attempt; re-run with --resume afterwards.
+                         See context/unsatisfiable_risk_coordinates_<KEY>.json for the per-risk
+                         remedy phase 3 emits when it detects an undeclarable coordinate.
+
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
                                                        [--feature-type <decl>]
 
@@ -49,8 +84,7 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
-Optional env vars: SPAWN_BRIDGE (auto|orchestrator|claude|codex|stub) — use orchestrator for real runs
-                   NOTIFY_TEAMS=true + TEAMS_WEBHOOK_URL (opt-in Teams notification)
+Optional env vars: NOTIFY_TEAMS=true + TEAMS_WEBHOOK_URL (opt-in Teams notification)
 EOF
 }
 
@@ -114,10 +148,36 @@ if [[ "${1:-}" == "--refine" ]]; then
   exit ${rc}
 fi
 
+# --defer-risk is a VERB, like --refine: it edits the parked run's ledger and
+# exits, running no phase and consuming no attempt.
+if [[ " $* " == *" --defer-risk "* ]]; then
+  DEFER_KEY=""
+  for arg in "$@"; do
+    if [[ "${arg}" != --* && -z "${DEFER_KEY}" ]]; then DEFER_KEY="${arg}"; fi
+  done
+  if [[ -z "${DEFER_KEY}" ]]; then printf 'Error: --defer-risk requires an ISSUE_KEY\n\n' >&2; usage >&2; exit 1; fi
+  if [[ -n "${FQPO_RUN_DIR:-}" ]]; then
+    DEFER_DIR="${FQPO_RUN_DIR}"
+  else
+    set +e
+    DEFER_DIR="$(resolve_run_dir "${DEFER_KEY}" --resume)"
+    defer_rc=$?
+    set -e
+    if [[ ${defer_rc} -ne 0 || -z "${DEFER_DIR}" ]]; then
+      printf 'Error: no unfinalized run found for %s to defer a risk in.\n' "${DEFER_KEY}" >&2
+      exit 1
+    fi
+  fi
+  node "${SCRIPT_DIR}/lib/deferRiskCli.mjs" "${DEFER_KEY}" "${DEFER_DIR}" "$@"
+  exit $?
+fi
+
 # Parse args
 ISSUE_KEY=""
 DRY_RUN=""
 NO_XF_AUDIT=""
+NO_DESIGN=""
+REUSE_EVIDENCE_FROM=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
 RESUME=""
@@ -138,6 +198,16 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${RUN_ID}" ]]; then printf 'Error: --run-id requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
     --no-xf-audit) NO_XF_AUDIT="true" ;;
+    --no-design) NO_DESIGN="true" ;;
+    --reuse-evidence-from)
+      shift
+      REUSE_EVIDENCE_FROM="${1:-}"
+      if [[ -z "${REUSE_EVIDENCE_FROM}" ]]; then
+        printf 'Error: --reuse-evidence-from requires a run id (or "latest")\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --confluence-url)
       shift
       CONFLUENCE_URL="${1:-}"
@@ -157,6 +227,7 @@ while [[ $# -gt 0 ]]; do
       fi
       ;;
     --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
+    --force-wiki-compile) export FQPO_FORCE_WIKI_COMPILE="true" ;;
     --feature-type)
       shift; export FQPO_FEATURE_TYPE="${1:-}"
       if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
@@ -186,6 +257,10 @@ export RUN_MODE="${DRY_RUN:+dry_run}"
 export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
 export ISSUE_KEY
 export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
+# Only ever "skipped" or empty — the phase-0 design gate reads it as a declaration,
+# never as a dispatch switch.
+export FQPO_DESIGN_INGESTION="${NO_DESIGN:+skipped}"
+export FQPO_REUSE_EVIDENCE_FROM="${REUSE_EVIDENCE_FROM:-}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
 
 if [[ -n "${NO_XF_AUDIT:-}" ]]; then

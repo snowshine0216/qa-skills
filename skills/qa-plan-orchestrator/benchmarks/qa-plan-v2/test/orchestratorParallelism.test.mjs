@@ -1,73 +1,76 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// The eval fan-out guard.
+//
+// This file used to pin BOTH halves of a two-mode dispatcher: an inline mode
+// that ran agents strictly serially (asserted via a concurrency counter, so a
+// `Promise.all` wrapper could not pass itself off as parallelism), and the
+// orchestrator mode that emits ONE manifest for the whole fan-out.
+//
+// The inline mode is gone (CLAUDE.md "Spawn Bridge"), and with it the only way
+// an eval fan-out could silently serialize. What is left to protect is the
+// property that actually delivers the parallelism: a single manifest naming
+// EVERY agent, emitted once, rather than one dispatch per agent.
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-
-const mocks = vi.hoisted(() => ({
-  callBridge: vi.fn(),
-  resolveBridge: vi.fn(),
-}))
-
-vi.mock('../../../../../lib/spawn-bridge.mjs', () => ({
-  callBridge: mocks.callBridge,
-  resolveBridge: mocks.resolveBridge,
-}))
+import { tmpdir } from 'node:os'
 
 import { runSourceFamilyAgents, OrchestratorSpawnSignal } from '../../../scripts/lib/spawnAgents.mjs'
 
+const agentSpecs = (dir, ids) => ids.map((agentId) => ({
+  agentId,
+  prompt: agentId,
+  outputFile: join(dir, `${agentId}.json`),
+  agentName: 'qa-plan-eval-case-runner',
+}))
+
 describe('orchestrator parallelism guard', () => {
-  beforeEach(() => {
-    mocks.callBridge.mockReset()
-    mocks.resolveBridge.mockReset()
-  })
-
-  afterEach(() => {
-    delete process.env.SPAWN_BRIDGE
-  })
-
-  it('serializes non-orchestrator bridge execution instead of pretending Promise.all is parallel', async () => {
+  it('emits ONE manifest naming every agent, so the fan-out can run in parallel', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'qpo-orch-parallel-'))
     try {
-      mocks.resolveBridge.mockReturnValue('claude')
+      const agents = agentSpecs(tempDir, ['case-a', 'case-b', 'case-c'])
 
-      let active = 0
-      let maxActive = 0
-      mocks.callBridge.mockImplementation(async (prompt) => {
-        active += 1
-        maxActive = Math.max(maxActive, active)
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        active -= 1
-        return `${prompt} done`
-      })
+      const signal = await runSourceFamilyAgents(agents).then(
+        () => { throw new Error('expected an OrchestratorSpawnSignal') },
+        (err) => err,
+      )
 
-      const agents = ['case-a', 'case-b', 'case-c'].map((agentId) => ({
-        agentId,
-        prompt: agentId,
-        outputFile: join(tempDir, `${agentId}.json`),
-      }))
-
-      const results = await runSourceFamilyAgents(agents)
-
-      expect(results).toHaveLength(3)
-      expect(maxActive).toBe(1)
-      expect(readFileSync(join(tempDir, 'case-a.json'), 'utf8')).toContain('case-a done')
-      expect(readFileSync(join(tempDir, 'case-b.json'), 'utf8')).toContain('case-b done')
-      expect(readFileSync(join(tempDir, 'case-c.json'), 'utf8')).toContain('case-c done')
+      expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+      const manifest = JSON.parse(readFileSync(signal.manifestPath, 'utf8'))
+      // One manifest, three requests — NOT three manifests. A per-agent manifest
+      // would serialize the fan-out no matter how the caller dispatches it.
+      expect(manifest.requests).toHaveLength(3)
+      expect(manifest.requests.map((r) => r.openclaw.args.label)).toEqual(['case-a', 'case-b', 'case-c'])
+      for (const request of manifest.requests) {
+        expect(request.openclaw.agentName).toBe('qa-plan-eval-case-runner')
+        expect(request.openclaw.args.output_file).toBeTruthy()
+      }
     } finally {
       rmSync(tempDir, { recursive: true, force: true })
     }
   })
 
-  it('still emits a single manifest for orchestrator fan-out', async () => {
-    const tempDir = mkdtempSync(join(tmpdir(), 'qpo-orch-parallel-'))
+  it('returns every agent output on resume, without re-emitting a manifest', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'qpo-orch-parallel-resume-'))
     try {
-      mocks.resolveBridge.mockReturnValue('orchestrator')
-      const agents = ['case-a', 'case-b'].map((agentId) => ({
-        agentId,
-        prompt: agentId,
-        outputFile: join(tempDir, `${agentId}.json`),
-        agentName: 'qa-plan-eval-case-runner',
-      }))
+      const agents = agentSpecs(tempDir, ['case-a', 'case-b'])
+      // The dispatched subagents wrote their outputs during the pause.
+      for (const agent of agents) writeFileSync(agent.outputFile, `${agent.agentId} done`)
+
+      const results = await runSourceFamilyAgents(agents)
+
+      expect(results).toHaveLength(2)
+      expect(results.every((r) => r.status === 'completed')).toBe(true)
+      expect(results.map((r) => r.output)).toEqual(['case-a done', 'case-b done'])
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it('re-dispatches the whole fan-out when even one output is still missing', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'qpo-orch-parallel-partial-'))
+    try {
+      const agents = agentSpecs(tempDir, ['case-a', 'case-b'])
+      writeFileSync(agents[0].outputFile, 'case-a done')
 
       await expect(runSourceFamilyAgents(agents)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
     } finally {

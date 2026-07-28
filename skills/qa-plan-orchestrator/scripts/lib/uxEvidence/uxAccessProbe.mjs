@@ -120,7 +120,7 @@ async function defaultDispatch({ featureId, prompt, outputPath, phaseId, runDir 
   return null
 }
 
-// Edge. Under SPAWN_BRIDGE=orchestrator the dispatch throws OrchestratorSpawnSignal, which
+// Edge. Under orchestrator dispatch the dispatch throws OrchestratorSpawnSignal, which
 // runPhase.mjs's main guard relays as SPAWN_MANIFEST + exit 0; control returns here on
 // --resume, when the artifact exists and is consumed above.
 export async function probeUxAccess(figmaUrl, runDir, featureId, deps = {}) {

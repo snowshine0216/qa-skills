@@ -108,7 +108,7 @@ async function dispatchOrLoadSpineResolution(featureId, runDir, decisionContext,
     resolutionPath,
   })
   await runSingleAgent(`refine-spine-${featureId}`, prompt, resolutionPath, { phaseId: 'refine', runDir, agentName: 'qa-spine-resolver' })
-  // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed by
+  // Under orchestrator dispatch this throws OrchestratorSpawnSignal (relayed by
   // runRefine's main guard as SPAWN_MANIFEST); control returns here only after
   // --resume, once resolutionPath exists.
   return loadJsonOrNull(resolutionPath)

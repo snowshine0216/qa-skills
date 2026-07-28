@@ -42,7 +42,7 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run }) {
       console.log(`[wiki] No relevant knowledge found for ${featureId}`)
       // skipped, not failed: an empty catalog hit is a fact about the corpus,
       // and a `failed` row here would libel every net-new feature.
-      await step(runDir, WIKI_RETRIEVAL_STEP, 'skipped', `no relevant wiki knowledge found for ${featureId}`)
+      await step(runDir, WIKI_RETRIEVAL_STEP, 'skipped', `no_matches: no relevant wiki knowledge found for ${featureId}`)
     }
   } catch (err) {
     console.log(`[wiki] Retrieval skipped: ${err.message}`)
@@ -62,8 +62,21 @@ async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledg
   run.wiki_knowledge_loaded_at = new Date().toISOString()
   run.wiki_knowledge_article_count = wikiKnowledge.articles.length
   run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
+  // S10 finding #6: the slug list alone makes a bad retrieval unfalsifiable
+  // later — it cannot distinguish an article that dominated the ranking from
+  // one that scraped in on a single incidental token, and phase 3 is gated on
+  // dispositioning exactly these slugs. wikiRetrieval already computes both
+  // numbers; this stops discarding them. `score: null` where the retriever
+  // supplied none — never a guessed 0, which would read as "scored, badly".
+  run.wiki_knowledge_matches = wikiKnowledge.articles
+    .filter((a) => a.slug)
+    .map((a) => ({
+      slug: a.slug,
+      score: Number.isFinite(a.score) ? a.score : null,
+      matchedTerms: Array.isArray(a.matchedTerms) ? [...a.matchedTerms] : [],
+    }))
   console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
-  await step(runDir, WIKI_RETRIEVAL_STEP, 'ok', `${wikiKnowledge.articles.length} articles applied for ${featureId}`)
+  await step(runDir, WIKI_RETRIEVAL_STEP, 'ok', `applied: ${wikiKnowledge.articles.length} articles applied for ${featureId}`)
 }
 
 // Enrich query texts with a human-readable jira summary (non-fatal). Split
@@ -73,9 +86,15 @@ async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledg
 // S4: the empty catch erased a jira outage entirely, and the summary feeds
 // buildWikiQueryTexts — so losing it silently degrades every downstream
 // retrieval score with no way to tell that from a feature nobody described.
+//
+// Every reason here leads with a machine-readable outcome code, per S4's
+// convention. It did not until the 2026-07-27 pilot: the no-summary branch
+// reported bare prose, so it grouped under a `null` code in steps_by_path — and
+// "BOTH phase-0 enrichments failed", which is what degraded that run's whole
+// wiki query to the bare Jira key, could not be seen by grouping at all.
 async function enrichFeatureSummaryFromJira(task, featureId, runDir) {
   if (task.feature_summary) {
-    await step(runDir, JIRA_SUMMARY_STEP, 'skipped', 'task.feature_summary was already set; jira was not called')
+    await step(runDir, JIRA_SUMMARY_STEP, 'skipped', 'already_present: task.feature_summary was already set; jira was not called')
     return
   }
   try {
@@ -89,11 +108,11 @@ async function enrichFeatureSummaryFromJira(task, featureId, runDir) {
     if (summary) {
       task.feature_summary = summary
       console.log(`[wiki] Enriched query: jira summary loaded (${summary.length} chars)`)
-      await step(runDir, JIRA_SUMMARY_STEP, 'ok', `jira summary loaded (${summary.length} chars)`)
+      await step(runDir, JIRA_SUMMARY_STEP, 'ok', `loaded: jira summary loaded (${summary.length} chars)`)
     } else {
-      await step(runDir, JIRA_SUMMARY_STEP, 'skipped', `jira returned no summary for ${featureId}`)
+      await step(runDir, JIRA_SUMMARY_STEP, 'skipped', `no_summary: jira returned no summary for ${featureId}`)
     }
   } catch (error) {
-    await recordFailedStep(runDir, { phaseId: 'phase0', name: JIRA_SUMMARY_STEP, error })
+    await recordFailedStep(runDir, { phaseId: 'phase0', name: JIRA_SUMMARY_STEP, error, context: 'fetch_threw' })
   }
 }

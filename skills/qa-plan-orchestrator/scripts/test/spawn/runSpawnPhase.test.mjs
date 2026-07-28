@@ -74,27 +74,31 @@ describe('runSpawnPhase — already-complete gate resets the attempts counter', 
   })
 })
 
-describe('runSpawnPhase — phase5a/5b require SPAWN_BRIDGE=orchestrator', () => {
+describe('runSpawnPhase — phase5a no longer gates on a dispatch mode', () => {
   let runDir
   afterEach(() => {
     if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
   })
 
-  it('rejects a phase5a dispatch under a non-orchestrator bridge before touching any draft file', async () => {
-    const featureId = 'TEST-SPAWN-BRIDGE-GUARD'
+  // Phases 5a/5b use a split review pattern: the subagent writes findings and the
+  // orchestrator applies them into the output draft. That once needed a guard,
+  // because an inline dispatch mode had no apply-fixes step and would leave the
+  // draft unwritten. Dispatch is orchestrator-only now (CLAUDE.md "Spawn Bridge"),
+  // so the guard was a tautology — and its removal must not turn a real
+  // prerequisite failure into a pass, which is what this asserts.
+  it('reaches its own prerequisite checks instead of rejecting on a dispatch mode', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-PREREQ'
     runDir = buildFixture(featureId, { current_phase: 'phase_4b_top_category_draft' })
 
     let caught = null
-    await withEnvOverride({ SPAWN_BRIDGE: 'claude' }, async () => {
-      try {
-        await runSpawnPhase(featureId, runDir, 'phase5a')
-      } catch (err) {
-        caught = err
-      }
-    })
+    try {
+      await runSpawnPhase(featureId, runDir, 'phase5a')
+    } catch (err) {
+      caught = err
+    }
 
-    expect(caught, 'phase5a must reject a non-orchestrator bridge').not.toBeNull()
-    expect(caught.message).toContain('phase5a requires SPAWN_BRIDGE=orchestrator')
+    expect(caught, 'phase5a must still refuse an incomplete run').not.toBeNull()
+    expect(caught.message).toMatch(/prerequisite/i)
   })
 })
 

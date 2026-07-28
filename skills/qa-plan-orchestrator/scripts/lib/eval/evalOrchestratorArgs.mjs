@@ -10,7 +10,7 @@ Options:
   --help                      Show this help
 
 Notes:
-  - This command expects SPAWN_BRIDGE=orchestrator so the case fan-out goes through
+  - The case fan-out goes through
     the spawn-manifest bridge.
   - SUBAGENT_RUNTIME=claude is authoritative; SUBAGENT_RUNTIME=copilot is smoke-only.
 `

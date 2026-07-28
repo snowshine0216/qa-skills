@@ -84,7 +84,6 @@ bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b> -
 | Variable | Default | Description |
 |---|---|---|
 | `SUBAGENT_RUNTIME` | `copilot` | `copilot` or `claude` — controls how the orchestrator dispatches the manifest |
-| `SPAWN_BRIDGE` | — | Must be `orchestrator` in production (see CLAUDE.md) |
 | `GAP_MINER_REPO_ROOT` | git rev-parse | Testing hook — redirects output root; do not set in production |
 
 ## Telemetry (run last)

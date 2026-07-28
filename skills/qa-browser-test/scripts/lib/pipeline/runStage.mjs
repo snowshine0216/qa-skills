@@ -10,14 +10,7 @@
 // - Saves state
 // - Emits SPAWN_MANIFEST: <path> when a subagent is needed, then exits
 
-import { basename } from 'node:path'
-import {
-  loadState, defaultTask, defaultRun,
-  updateStageStatus,
-  beginStage, finishStage,
-} from '../run-context/workflowState.mjs'
-import { isDebugMode } from '../run-context/debugLog.mjs'
-import { objectContainerDir } from '../unit-commit/unitContainer.mjs'
+import { loadState } from '../run-context/workflowState.mjs'
 import { runProfileCollection } from '../environment/profileCollectionStage.mjs'
 import { main } from './stageDispatch.mjs'
 import { runReview } from '../review/reviewStage.mjs'

@@ -28,7 +28,7 @@ async function loadStateIfPresent(runDir) {
 
 /**
  * Best-effort side-car for token/model metadata. The spawn bridges do not
- * surface token counts to the harness today (see lib/spawn-bridge.mjs), so
+ * surface token counts to the harness today, so
  * this file is absent on current runs and `tokens` stays null. When a bridge
  * gains token support it can drop `<runDir>/eval/spawn_meta_<phase>.json`
  * with shape `{ tokens: {input, output, total}, model, finish_reason }` and

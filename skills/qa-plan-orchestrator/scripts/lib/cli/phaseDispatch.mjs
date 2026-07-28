@@ -16,60 +16,15 @@ import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { runPhase0 } from '../phase0/runPhase0.mjs'
 import { runSpawnPhase } from '../spawn/runSpawnPhase.mjs'
 import { runPhase7 } from '../final/phase7Finalization.mjs'
-import { beginPhaseTrace, endPhaseTrace, tracePhaseSpawnPause } from './phaseTrace.mjs'
+import { runWikiInjectionHook } from '../final/wikiInjectionHook.mjs'
+import { beginPhaseTrace, endPhaseTrace } from './phaseTrace.mjs'
 
-/**
- * Handle the result of injectKnowledge. Encapsulates all four branches:
- * compiled, no-files-collected, pending (orchestrator-bridge), and error.
- *
- * When result.pending is true: emits SPAWN_MANIFEST: <path> to stdout and exits 0.
- * The outer orchestrator loop detects SPAWN_MANIFEST, dispatches qa-wiki-compiler,
- * then re-runs with --resume so injectKnowledge is called again with opts.llmOutputFile.
- */
-export async function handleWikiInjectionResult(result, { state, featureId, runDir } = {}) {
-  if (result?.compiled) {
-    console.log(`[wiki] Knowledge compiled for ${featureId ?? ''}`)
-    if (state) {
-      state.run.wiki_pending_llm_output_file = null
-      state.run.wiki_compiled_article_path = result.articlePath || null
-      await saveState(state)
-    }
-    return
-  }
-
-  if (result?.pending && result.manifestPath) {
-    if (state) {
-      state.run.wiki_pending_llm_output_file = result.llmOutputFile || null
-      state.run.wiki_pending_manifest_path = result.manifestPath
-      await saveState(state)
-    }
-    // This branch exits the process ITSELF, from inside the dispatch, so
-    // dispatchPhase's catch never sees it — and process.exit does not flush a
-    // pending async fs write. tracePhaseSpawnPause writes synchronously, and is
-    // awaited here only because deriving the attempt reads the run dir.
-    await tracePhaseSpawnPause(runDir, 'phase7', result.manifestPath)
-    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
-    process.exit(0)
-    return
-  }
-
-  if (result?.reason === 'no-files-collected') {
-    console.log(`[wiki] No output files to ingest for ${featureId ?? ''}`)
-    return
-  }
-
-  if (result?.error) {
-    console.log(`[wiki] Injection failed (non-fatal): ${result.error}`)
-    if (result.retryCommand) console.log(`[wiki] Retry: ${result.retryCommand}`)
-    try {
-      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
-      console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId ?? ''))
-    } catch { /* advisory module unavailable */ }
-    return
-  }
-
-  console.log(`[wiki] Unrecognized injection result for ${featureId ?? ''}: ${JSON.stringify(result)}`)
-}
+// S10 finding #3 moved both of these to final/wikiInjectionHook.mjs, so
+// `--refine` — a second, complete finalization path that ran none of this —
+// executes the same hook rather than a second copy of it. Re-exported here
+// because this module is the CLI's dispatch surface and existing callers
+// (including runPhase.test.mjs) import it from this path.
+export { handleWikiInjectionResult } from '../final/wikiInjectionHook.mjs'
 
 async function runPhase2(featureId, runDir) {
   if (process.env.EVAL_FIXTURES_DIR) {
@@ -88,30 +43,6 @@ async function runPhase2(featureId, runDir) {
   await saveState(state)
   await recordNonLlmUsage('phase2', 1, runDir)
   console.log(`PHASE_2_COMPLETE: ${join(runDir, 'context', `artifact_lookup_${featureId}.md`)}`)
-}
-
-// Inject knowledge into wiki (non-fatal; skipped in eval mode) — the phase7
-// follow-up half of dispatchPhase's phase7 branch. Split out to keep
-// dispatchPhase itself under the 50-line function limit.
-async function injectPhase7WikiKnowledge(featureId, runDir, state) {
-  if (process.env.EVAL_FIXTURES_DIR) {
-    console.log('[wiki] Skipping knowledge injection in eval mode')
-    return
-  }
-  try {
-    const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
-    const opts = state?.run?.wiki_pending_llm_output_file
-      ? { llmOutputFile: state.run.wiki_pending_llm_output_file }
-      : {}
-    const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir, opts)
-    await handleWikiInjectionResult(result, { state, featureId, runDir })
-  } catch (importErr) {
-    // Module import failure → fall back to advisory
-    try {
-      const { buildAdvisoryMessage } = await import('../../../../strategy-knowledge/scripts/lib/ingest/advisory.mjs')
-      console.log(buildAdvisoryMessage('qa-plan-orchestrator', featureId))
-    } catch { /* advisory module unavailable — skip silently */ }
-  }
 }
 
 // The phase-id -> handler routing table. Throws (including
@@ -151,7 +82,7 @@ async function routePhase(phaseId, featureId, runDir, dryRun) {
     await runPhase7(featureId, runDir, dryRun)
     // Reload state so wiki injection can read fields written by runPhase7
     const state = await loadState(featureId, runDir)
-    await injectPhase7WikiKnowledge(featureId, runDir, state)
+    await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
   } else {
     throw new Error(`Unsupported phase: ${phaseId}`)
   }

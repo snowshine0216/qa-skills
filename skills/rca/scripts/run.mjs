@@ -2,7 +2,6 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
-import { callBridge, detectBridge } from '../../../lib/spawn-bridge.mjs'
 import { fetchRcaContext } from './lib/fetch-rca-context.mjs'
 import { buildRcaPrompt } from './lib/build-rca-prompt.mjs'
 
@@ -30,13 +29,10 @@ async function main() {
   await writeFile(resolve(outputDir, 'context.json'), JSON.stringify(context, null, 2))
 
   const prompt = buildRcaPrompt(context)
-  const bridge = process.env.SPAWN_BRIDGE ?? detectBridge()
-  console.log(`[rca] Calling bridge: ${bridge}`)
 
   const rcaFile = resolve(outputDir, 'rca.md')
   const runMeta = {
     issueKey,
-    bridge,
     prCount,
     commentCount,
     generatedAt: new Date().toISOString(),
@@ -44,33 +40,25 @@ async function main() {
   }
   await writeFile(resolve(outputDir, 'run.json'), JSON.stringify(runMeta, null, 2))
 
-  if (bridge === 'orchestrator') {
-    const manifestPath = resolve(outputDir, 'spawn_manifest.json')
-    const manifest = {
-      requests: [{
-        openclaw: {
-          args: {
-            task: prompt,
-            label: issueKey,
-            mode: 'run',
-            runtime: 'subagent',
-            output_file: 'rca.md',
-            agentName: 'rca-writer',
-          },
+  // The rca-writer subagent writes rca.md; the orchestrating agent dispatches
+  // it. There is no in-process alternative (CLAUDE.md "Spawn Bridge").
+  const manifestPath = resolve(outputDir, 'spawn_manifest.json')
+  const manifest = {
+    requests: [{
+      openclaw: {
+        args: {
+          task: prompt,
+          label: issueKey,
+          mode: 'run',
+          runtime: 'subagent',
+          output_file: 'rca.md',
+          agentName: 'rca-writer',
         },
-      }],
-    }
-    await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
-    console.log(`SPAWN_MANIFEST: ${manifestPath}`)
-    process.exit(0)
+      },
+    }],
   }
-
-  const rca = await callBridge(prompt, { bridge })
-
-  await writeFile(rcaFile, rca)
-
-  console.log(`\n[rca] Done. Output: ${rcaFile}\n`)
-  console.log(rca)
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`)
 }
 
 main().catch(err => {

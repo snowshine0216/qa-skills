@@ -14,6 +14,7 @@ import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
 import { classifyRefineCliError } from './refine/classifyRefineCliError.mjs'
+import { runWikiInjectionHook } from './final/wikiInjectionHook.mjs'
 
 // ---------------------------------------------------------------------------
 // Task 5.5: `run.sh --refine` verb — runRefine edge fn + its pure helpers.
@@ -53,6 +54,18 @@ async function loadRefineBaseline(runDir) {
   return { finalPath, baseline, buildRefineEvidenceManifest, writeXmindmarkCompanion }
 }
 
+// Edge (I/O): S10 finding #3 — a no-op round still has to finish a wiki
+// compile THIS run started. Under the orchestrator bridge the hook emits
+// SPAWN_MANIFEST and exits, so the compiled article only lands on the
+// --resume that follows; by then the evidence hashes are unchanged, which is
+// precisely the no-op condition. Returning from the no-op gate without the
+// hook would strand the compile forever. Guarded on the pending marker so an
+// ordinary no-op round stays a no-op.
+async function finishPendingWikiCompile(featureId, runDir, state) {
+  if (!state.run?.wiki_pending_llm_output_file) return
+  await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
+}
+
 // Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over four
 // extracted phases (batch-7 step 8) — loadRefineRoundState (step 0.5 UX gate),
 // resolveRefineRoundDecision (decision + capability evidence + no-op check),
@@ -74,7 +87,7 @@ export async function runRefine(featureId, runDir) {
   // states"): re-dispatch any jira/github evidence source recorded as unavailable or
   // pre_implementation, strictly BEFORE the no-op gate below so a refreshed artifact's
   // new hash is what resolveRefineRoundDecision's manifest compares. No try/catch — under
-  // SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed as
+  // orchestrator dispatch this throws OrchestratorSpawnSignal (relayed as
   // SPAWN_MANIFEST), propagating unchanged exactly like every other dispatch in this leg.
   await redispatchStaleSourceEvidence({ featureId, runDir, task: state.task, run: state.run })
 
@@ -83,7 +96,7 @@ export async function runRefine(featureId, runDir) {
   // edit is never swallowed as "no evidence changed").
   const decision = await resolveRefineRoundDecision({ featureId, runDir, state, prevManifest, buildRefineEvidenceManifest })
   if (decision.halt) { haltRound(decision); return }
-  if (decision.noop) return
+  if (decision.noop) { await finishPendingWikiCompile(featureId, runDir, state); return }
   const { decisionContext, pendingReview, lifecycleHashes } = decision
 
   // Spine refresh + dispositions dispatch/validate + apply + §4 preservation checks +
@@ -98,6 +111,13 @@ export async function runRefine(featureId, runDir) {
     captureArrived, pendingReview, lifecycleHashes, manifestPath,
     buildRefineEvidenceManifest, writeXmindmarkCompanion,
   })
+
+  // S10 finding #3: the SAME post-finalization hook phase7 runs. --refine
+  // promotes a plan exactly as phase7 does, and used to run none of the
+  // follow-up — so a refined run's lessons never reached the wiki and nothing
+  // said so. Strictly after the commit, matching phase7's ordering, and
+  // non-fatal by contract: a committed plan is not undone by the hook.
+  await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
 }
 
 if (isMainModule(import.meta.url)) {

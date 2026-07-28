@@ -14,7 +14,7 @@
     "test:bash": "bats tests/bash/*.bats",
     "test:bash:cleanup": "bash tests/qa-cleanup-strays.sh",
     "test:all": "./test-all.sh",
-    "eval": "SPAWN_BRIDGE=orchestrator node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
+    "eval": "node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
     "eval:sibling-retrieval": "node skills/qa-plan-orchestrator/benchmarks/sibling-retrieval/run-eval.mjs",
     "eval:feature-decision": "node skills/qa-plan-orchestrator/benchmarks/feature-decision/run-eval.mjs",
     "eval:capability-article": "node skills/qa-plan-orchestrator/benchmarks/capability-article/run-eval.mjs",

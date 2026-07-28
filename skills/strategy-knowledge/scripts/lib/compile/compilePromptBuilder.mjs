@@ -1,5 +1,5 @@
 // Pure: prompt construction + LLM-output validation for strategy-knowledge compile.
-// No I/O, no callBridge — that lives in the orchestrator-driven cmd-compile.mjs path.
+// No I/O and no dispatch — the subagent call lives in cmd-compile.mjs.
 
 import { parse } from '../article-schema/articleFrontmatter.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'

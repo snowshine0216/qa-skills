@@ -43,7 +43,7 @@ async function figmaMetadataStillProvisional(runDir, featureId) {
 // check (readExistingOutputIfReady) would short-circuit dispatch and treat the stale
 // provisional file as the capture — archive it OUT of context/ first (to the run-dir root,
 // so it is neither re-hashed nor mis-read as arrival) to force a real dispatch. Under
-// SPAWN_BRIDGE=orchestrator runSingleAgent throws OrchestratorSpawnSignal (relayed by
+// orchestrator dispatch runSingleAgent throws OrchestratorSpawnSignal (relayed by
 // runRefine's main guard as SPAWN_MANIFEST); control returns here only after --resume.
 async function defaultDispatchRecapture({ featureId, runDir, task, run }) {
   const figmaOutputPath = join(runDir, 'context', `figma_metadata_${featureId}.md`)

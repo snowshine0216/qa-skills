@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { compile } from '../../lib/compile/articleCompiler.mjs'
+import { compileFromLlmOutput } from '../../lib/compile/articleCompiler.mjs'
 
 // --- Helpers ---
 
@@ -45,11 +45,20 @@ function makeCatalog(entries = []) {
   }
 }
 
-describe('articleCompiler.compile', () => {
+// These cover the ARTICLE-WRITING half of the compiler: validation, whitelisting,
+// placement, slug dedup, atomic write. They used to reach it through a compile()
+// that fetched the LLM output itself via an injected bridge function; that entry
+// point is gone (CLAUDE.md "Spawn Bridge"), so they now hand the same output text
+// straight to compileFromLlmOutput. The prompt half (truncation, catalog context)
+// is covered directly in compilePromptBuilder.test.mjs.
+describe('articleCompiler.compileFromLlmOutput — article writing', () => {
   let tmpRoot
   let rawDir
   let knowledgeDir
-  let mockCallBridge
+  let llmOutput
+
+  const runCompile = (runKey = 'BCIN-2681') =>
+    compileFromLlmOutput({ source: 'qa-browser-test', runKey, llmOutput, knowledgeDir })
 
   beforeEach(() => {
     tmpRoot = mkdtempSync(join(tmpdir(), 'article-compiler-test-'))
@@ -68,8 +77,7 @@ describe('articleCompiler.compile', () => {
       '# Lessons Learned\nSelector: div.mstr-login\nSession timeout: 30min'
     )
 
-    // Default stub bridge
-    mockCallBridge = vi.fn().mockResolvedValue(makeValidArticle())
+    llmOutput = makeValidArticle()
   })
 
   afterEach(() => {
@@ -78,7 +86,7 @@ describe('articleCompiler.compile', () => {
   })
 
   it('produces an article file in knowledge/operational/ for operational type', async () => {
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.error).toBeUndefined()
     expect(result.articlePath).toBeTruthy()
@@ -87,14 +95,14 @@ describe('articleCompiler.compile', () => {
   })
 
   it('produces an article with status: draft', async () => {
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     const content = readFileSync(result.articlePath, 'utf-8')
     expect(content).toContain('status: draft')
   })
 
   it('includes source key in article slug', async () => {
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.articlePath).toContain('BCIN-2681')
   })
@@ -102,7 +110,7 @@ describe('articleCompiler.compile', () => {
   it('writes article atomically (via tmp+rename)', async () => {
     // Spy on rename to verify it was used (atomic pattern)
     // We verify atomicity by checking no tmp file remains after compile
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     const dir = join(knowledgeDir, 'operational')
     const files = readdirSync(dir)
@@ -112,13 +120,12 @@ describe('articleCompiler.compile', () => {
   })
 
   it('whitelists frontmatter fields — strips unexpected fields from LLM output', async () => {
-    const llmOutput = makeValidArticle().replace(
+    llmOutput = makeValidArticle().replace(
       'status: draft',
       'status: draft\nmalicious_field: inject\nexec: rm -rf /'
     )
-    mockCallBridge.mockResolvedValue(llmOutput)
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     const content = readFileSync(result.articlePath, 'utf-8')
     expect(content).not.toContain('malicious_field')
@@ -128,9 +135,9 @@ describe('articleCompiler.compile', () => {
   })
 
   it('returns error and preserves raw when LLM output has no valid frontmatter', async () => {
-    mockCallBridge.mockResolvedValue('This is not a valid article, no frontmatter at all.')
+    llmOutput = 'This is not a valid article, no frontmatter at all.'
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.error).toBeTruthy()
     expect(result.articlePath).toBeUndefined()
@@ -140,26 +147,26 @@ describe('articleCompiler.compile', () => {
 
   it('returns error and preserves raw when frontmatter missing required fields', async () => {
     // Missing title and type
-    mockCallBridge.mockResolvedValue('---\nstatus: draft\n---\n\n# No title or type here')
+    llmOutput = '---\nstatus: draft\n---\n\n# No title or type here'
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.error).toBeTruthy()
     expect(result.articlePath).toBeUndefined()
   })
 
   it('returns error and preserves raw when type is invalid', async () => {
-    mockCallBridge.mockResolvedValue(makeValidArticle({ type: 'invalid-type' }))
+    llmOutput = makeValidArticle({ type: 'invalid-type' })
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.error).toBeTruthy()
   })
 
   it('warns on unknown tags but does not fail compile', async () => {
-    mockCallBridge.mockResolvedValue(makeValidArticle({ tags: '[login, totally-custom-tag-xyz]' }))
+    llmOutput = makeValidArticle({ tags: '[login, totally-custom-tag-xyz]' })
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     // Compile succeeds
     expect(result.error).toBeUndefined()
@@ -167,24 +174,24 @@ describe('articleCompiler.compile', () => {
   })
 
   it('places domain-type articles in knowledge/domain/', async () => {
-    mockCallBridge.mockResolvedValue(makeValidArticle({ type: 'domain' }))
+    llmOutput = makeValidArticle({ type: 'domain' })
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.articlePath).toContain('domain')
     expect(existsSync(result.articlePath)).toBe(true)
   })
 
   it('places operational-type articles in knowledge/operational/', async () => {
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.articlePath).toContain('operational')
   })
 
   it('forces status to draft even if LLM output says reviewed', async () => {
-    mockCallBridge.mockResolvedValue(makeValidArticle({ status: 'reviewed' }))
+    llmOutput = makeValidArticle({ status: 'reviewed' })
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     const content = readFileSync(result.articlePath, 'utf-8')
     expect(content).toContain('status: draft')
@@ -197,50 +204,17 @@ describe('articleCompiler.compile', () => {
     const slug = 'login-flow-patterns-BCIN-2681'
     writeFileSync(join(knowledgeDir, 'operational', `${slug}.md`), article)
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     // New article should have a different filename (numeric suffix)
     expect(result.articlePath).not.toBe(join(knowledgeDir, 'operational', `${slug}.md`))
     expect(existsSync(result.articlePath)).toBe(true)
   })
 
-  it('truncates oversized input before calling LLM', async () => {
-    // Write a very large raw file (>6000 words)
-    const bigContent = Array(7000).fill('word').join(' ')
-    writeFileSync(
-      join(rawDir, 'qa-browser-test', 'BCIN-2681', 'lessons_learned.md'),
-      bigContent
-    )
-
-    await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
-
-    // LLM should have been called with truncated input
-    expect(mockCallBridge).toHaveBeenCalledOnce()
-    const promptArg = mockCallBridge.mock.calls[0][0]
-    const wordCount = promptArg.split(/\s+/).length
-    // The prompt should be significantly shorter than the original 7000 words
-    expect(wordCount).toBeLessThan(5000)
-  })
-
-  it('errors when raw directory for source/key does not exist', async () => {
-    const result = await compile('qa-browser-test', 'BCIN-9999', rawDir, knowledgeDir, { callBridge: mockCallBridge })
-
-    expect(result.error).toBeTruthy()
-    expect(result.error).toContain('BCIN-9999')
-  })
-
-  it('passes catalog context to LLM for wikilink generation', async () => {
-    await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
-
-    const promptArg = mockCallBridge.mock.calls[0][0]
-    // The catalog slugs should appear in the prompt so LLM knows valid wikilink targets
-    expect(promptArg).toContain('session-recovery')
-  })
-
   it('returns retry command in error result', async () => {
-    mockCallBridge.mockResolvedValue('not valid')
+    llmOutput = 'not valid'
 
-    const result = await compile('qa-browser-test', 'BCIN-2681', rawDir, knowledgeDir, { callBridge: mockCallBridge })
+    const result = await runCompile()
 
     expect(result.retryCommand).toBeTruthy()
     expect(result.retryCommand).toContain('compile')

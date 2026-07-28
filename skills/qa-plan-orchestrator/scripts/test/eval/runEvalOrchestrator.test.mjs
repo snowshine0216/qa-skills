@@ -264,40 +264,30 @@ describe('resolveEvalAuthority', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SPAWN_BRIDGE hard guard — standalone invocation detection
+// ─────────────────────────────────────────────────────────────────────────────
+// Standalone invocation — the hard guard is retired
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('runEvalOrchestratorCli — SPAWN_BRIDGE hard guard', () => {
-  it('exits 1 and prints error when neither SPAWN_BRIDGE=orchestrator nor SUBAGENT_RUNTIME=copilot is set', async () => {
+describe('runEvalOrchestratorCli — no dispatch-mode gate', () => {
+  // The guard rejected a bare `node` invocation because an inline dispatch
+  // fallback would have run every case serially. That fallback is gone
+  // (CLAUDE.md "Spawn Bridge"), so an empty environment must no longer be a
+  // reason to refuse — and --help in particular must be reachable.
+  it('serves --help with an empty environment instead of refusing', async () => {
     const stderr = { write: vi.fn() }
-    const code = await runEvalOrchestratorCli([], { env: {}, stderr, stdout: { write: vi.fn() } })
-    expect(code).toBe(1)
-    expect(stderr.write).toHaveBeenCalledWith(expect.stringContaining('SPAWN_BRIDGE'))
+    const stdout = { write: vi.fn() }
+    const code = await runEvalOrchestratorCli(['--help'], { env: {}, stderr, stdout })
+    expect(code).toBe(0)
+    expect(stderr.write).not.toHaveBeenCalled()
+    expect(stdout.write.mock.calls.map(([m]) => m).join('')).toContain('Usage:')
   })
 
-  it('passes the guard when SPAWN_BRIDGE=orchestrator (Claude Code path)', async () => {
-    const stderr = { write: vi.fn() }
-    // Use a loadCaseDefsFn that throws so we exit cleanly without running the full pipeline
-    const code = await runEvalOrchestratorCli(['--help'], {
-      env: { SPAWN_BRIDGE: 'orchestrator' },
-      stderr,
-      stdout: { write: vi.fn() },
-    })
-    // --help exits 0
-    expect(code).toBe(0)
-    const guardError = stderr.write.mock.calls.some(([msg]) => typeof msg === 'string' && msg.includes('SPAWN_BRIDGE must be'))
-    expect(guardError).toBe(false)
-  })
-
-  it('passes the guard when SUBAGENT_RUNTIME=copilot (Copilot path)', async () => {
+  it('serves --help identically under the Copilot runtime', async () => {
     const stderr = { write: vi.fn() }
     const code = await runEvalOrchestratorCli(['--help'], {
-      env: { SUBAGENT_RUNTIME: 'copilot' },
-      stderr,
-      stdout: { write: vi.fn() },
+      env: { SUBAGENT_RUNTIME: 'copilot' }, stderr, stdout: { write: vi.fn() },
     })
     expect(code).toBe(0)
-    const guardError = stderr.write.mock.calls.some(([msg]) => typeof msg === 'string' && msg.includes('SPAWN_BRIDGE must be'))
-    expect(guardError).toBe(false)
+    expect(stderr.write).not.toHaveBeenCalled()
   })
 })

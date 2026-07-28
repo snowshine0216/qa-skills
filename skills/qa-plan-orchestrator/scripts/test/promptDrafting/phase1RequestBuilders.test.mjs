@@ -15,3 +15,53 @@ describe('phase1RequestBuilders.mjs (batch-5 leaf)', () => {
     expect(buildFigmaRecapturePrompt('FEAT1', '/rd', {}, {})).toContain('figma evidence sub-agent')
   })
 })
+
+describe('buildPhase1Agents — evidence carry-forward', () => {
+  const task = { requested_source_families: ['jira', 'confluence', 'figma', 'github'] }
+
+  // runSourceFamilyAgents short-circuits ONLY when every agent is precomputed, so
+  // leaving a carried-forward family in the list would re-dispatch all four the
+  // moment one live family (github) needs to run. Dropping it from the list is
+  // what actually saves the dispatch.
+  it('drops the families whose evidence was carried forward', async () => {
+    const run = {
+      has_supporting_artifacts: false,
+      evidence_reused_from: '20260727T111947Z-b9510658',
+      evidence_reuse: { families_reused: ['jira', 'confluence', 'figma'] },
+    }
+
+    const agents = await buildPhase1Agents('FEAT1', '/rd', run, task)
+
+    expect(agents.map((a) => a.agentId)).toEqual(['github'])
+  })
+
+  it('dispatches every family when nothing was carried forward', async () => {
+    const agents = await buildPhase1Agents('FEAT1', '/rd', { has_supporting_artifacts: false }, task)
+
+    expect(agents.map((a) => a.agentId)).toEqual(['jira', 'confluence', 'figma', 'github'])
+  })
+
+  it('still dispatches a family the reuse manifest reports as re-fetched', async () => {
+    const run = {
+      has_supporting_artifacts: false,
+      evidence_reused_from: 'r1',
+      evidence_reuse: { families_reused: ['jira'] },
+    }
+
+    const agents = await buildPhase1Agents('FEAT1', '/rd', run, task)
+
+    expect(agents.map((a) => a.agentId)).toEqual(['confluence', 'figma', 'github'])
+  })
+
+  it('keeps the supporting-issue agents, which reuse never covers', async () => {
+    const run = {
+      has_supporting_artifacts: true,
+      evidence_reused_from: 'r1',
+      evidence_reuse: { families_reused: ['jira', 'confluence', 'figma', 'github'] },
+    }
+
+    const agents = await buildPhase1Agents('FEAT1', '/rd', run, { ...task, supporting_issue_keys: ['SUP-1'] })
+
+    expect(agents.map((a) => a.agentId)).toEqual(['supporting-SUP-1'])
+  })
+})
