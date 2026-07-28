@@ -7,15 +7,26 @@ import { spawnSync } from 'node:child_process'
 import { saveState } from '../run-context/workflowState.mjs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { deriveSessionName } from './sessionName.mjs'
+import { traceSilentFailure, traceSilentFailureSync, describeCause } from '../trace/silentFailure.mjs'
 
 // Close the shared playwright-cli session. Best-effort; never throws.
 // `spawn` is injected to make this testable without spying on node:child_process.
+//
+// B3: still best-effort, and now RECORDED. A failed close leaves a browser
+// process holding a session for a run that believes it cleaned up, and nothing
+// said so — the operator found out from a stale lane the next run could not
+// authenticate. Synchronous on purpose: this is called from cleanup paths that
+// do not await, and a floating promise here would never settle.
 export function closeSharedSession(runDir, spawn = spawnSync) {
   try {
     const sessionName = deriveSessionName(runDir)
     spawn('playwright-cli', [`-s=${sessionName}`, 'close'], { stdio: 'ignore' })
-  } catch {
-    // Cleanup is best-effort; never block run completion on it.
+  } catch (error) {
+    traceSilentFailureSync(runDir, {
+      step: 'close_shared_session',
+      code: 'session_close_failed',
+      detail: describeCause(error),
+    })
   }
 }
 
@@ -34,9 +45,17 @@ export async function closeOnceIfNeeded(
   const updatedState = { ...state, run: updatedRun }
   try {
     await deps.save(updatedState)
-  } catch {
+  } catch (error) {
     // Persistence is best-effort; the marker is on the returned state so the
-    // current process won't double-close even if disk write failed.
+    // current process won't double-close even if disk write failed. B3: the
+    // NEXT process gets no marker at all, so it closes a session that is
+    // already gone — recorded here rather than left to be re-derived from the
+    // symptom.
+    await traceSilentFailure(opts.runDir, {
+      step: 'persist_session_close_marker',
+      code: 'state_save_failed',
+      detail: describeCause(error),
+    })
   }
   return updatedState
 }

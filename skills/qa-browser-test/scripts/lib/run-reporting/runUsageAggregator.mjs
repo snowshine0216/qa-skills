@@ -3,6 +3,7 @@ import { join, dirname, extname } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { sidecarPathFor, writeEstimatedSidecar } from './depClassifierUsageBackfill.mjs'
 
 const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
@@ -227,36 +228,16 @@ async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
   await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
 }
 
-// Phase 4b (B3 / item 9): dep-classifier's output_file is JSON — structurally unable
-// to carry a markdown ## Usage block, and its own contract forbids "markdown
-// wrapping, no commentary" outright. Mirrors backfillMissingUsageSidecars' estimation
-// approach (never a genuine agent-reported count) rather than depending on the
-// subagent reliably writing a second sidecar file as a separate tool-call side effect.
-// Idempotent — never overwrites an existing sidecar. Best-effort on write failure,
-// same as the per-unit backfill: leave the sidecar missing (a coverage gap) rather
-// than throw and abort aggregation.
-async function backfillDepClassifierUsageSidecar({ runDir, writeSidecar = defaultWriteSidecar }) {
+// Idempotent — never overwrites an existing sidecar. Discovery lives here (this
+// module owns the request list); producing the sidecar itself lives in
+// depClassifierUsageBackfill.mjs, which also owns its two recorded failure paths.
+export async function backfillDepClassifierUsageSidecar({ runDir, writeSidecar = defaultWriteSidecar }) {
   const requests = await collectMarkdownRequests(runDir)
   const req = requests.find((r) => r.agentName === 'qa-dep-classifier')
   if (!req) return
+  if (await fileExists(sidecarPathFor(req))) return
 
-  const sidecarPath = join(dirname(req.outputFile), `${req.label}.usage.json`)
-  if (await fileExists(sidecarPath)) return
-
-  let resultText
-  try { resultText = await readFile(req.outputFile, 'utf8') } catch { return }
-
-  const inputTokens = estimateTokensFromText(resultText)
-  const { usd } = estimateUsdCost({ inputTokens, outputTokens: 0, model: 'claude-opus-4' })
-  const sidecar = {
-    input_tokens: inputTokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0,
-    tool_uses: 0, duration_ms: 0, usd_estimate: usd, tokens_source: 'estimated_backfill', rate_source: 'fallback_opus',
-  }
-  try {
-    await writeSidecar({ dir: dirname(sidecarPath), usagePath: sidecarPath, sidecar })
-  } catch {
-    // Best-effort — see doc comment above.
-  }
+  await writeEstimatedSidecar({ runDir, req, writeSidecar })
 }
 
 export async function aggregateRunUsage({ runDir }) {
