@@ -101,10 +101,6 @@
       "lines": 257
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/review/reviewStage.mjs",
-      "lines": 216
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/review/shardReviewResult.mjs",
       "lines": 295
     },
@@ -321,11 +317,6 @@
       "path": "skills/qa-browser-test/scripts/lib/review/reviewRubrics.mjs",
       "name": "formatReviewPrompt",
       "lines": 62
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/review/reviewStage.mjs",
-      "name": "runReview",
-      "lines": 176
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",

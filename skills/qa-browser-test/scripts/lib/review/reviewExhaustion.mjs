@@ -1,13 +1,14 @@
 // Pure: decision logic for the `review_exhausted` operator-choice flow (ADR 0024
-// decision 10 / plan D9). reviewStage.mjs's runReview is the I/O wiring (spawn manifest,
+// decision 10 / plan D9). reviewExhaustionHandlers.mjs is the I/O wiring (spawn manifest,
 // result-file polling, waiver persistence) — everything decidable without I/O lives
 // here so it is directly unit-testable, in particular the non-waivability invariant:
 // no operator choice can ever waive a deterministic coverage-gate violation.
 import { createHash } from 'node:crypto'
+import { failingRubricIds } from './reviewScoring.mjs'
 
 /**
- * Pure: decide what runReview should do when review_iteration has reached the
- * 3-round cap. `gateOk` is the CURRENT deterministic coverage-gate result — always
+ * Pure: decide what the review stage should do once review_iteration has reached
+ * the 3-round cap. `gateOk` is the CURRENT coverage-gate result — always
  * re-checked here, never trusted from an earlier point in the run, so that even a
  * forged/stale `choice: 'proceed_at_risk'` result file can never bypass a structural
  * violation (decision 10: "no waiver can override structural failure").
@@ -37,15 +38,18 @@ export function decideReviewExhaustion({ skipConfirm, gateOk, choice = null }) {
 }
 
 /**
- * Pure: the qualitative criteria still failing (score < 7) in a parsed review result,
- * shaped for the waiver audit record. Mirrors buildRewriteFeedback's failing-criteria
- * selection (reviewRubrics.mjs) but returns structured data instead of Markdown prose.
+ * Pure: the qualitative criteria still failing (below PASSING_SCORE) in a parsed
+ * review result, shaped for the waiver audit record. Shares reviewRubrics.mjs's
+ * failingRubricIds selection with buildRewriteFeedback and the review-loop debug
+ * entry, so a waiver can never record a different failing set than the one the
+ * planner was told about; this returns structured data instead of Markdown prose.
  * A null reviewResult (unparseable reviewer output) has nothing to extract from.
  */
 export function extractFailingFindings(reviewResult, rubrics) {
   if (!reviewResult) return []
+  const failing = new Set(failingRubricIds(reviewResult, rubrics))
   return rubrics
-    .filter((r) => (reviewResult.scores?.[r.id] ?? 0) < 7)
+    .filter((r) => failing.has(r.id))
     .map((r) => ({
       criterion_id: r.id,
       score: reviewResult.scores?.[r.id] ?? 0,

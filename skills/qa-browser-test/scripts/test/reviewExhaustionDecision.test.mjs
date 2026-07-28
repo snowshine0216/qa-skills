@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { decideReviewExhaustion, extractFailingFindings, buildWaiverRecord, hashReviewText } from '../lib/review/reviewExhaustion.mjs'
 
 // Pure decision-helper tests for the `review_exhausted` operator-choice flow
-// (ADR 0024 decision 10 / plan D9). review/reviewStage.mjs's runReview wires this helper into
-// the actual review loop — reviewExhaustion.test.mjs (subprocess smoke test) exercises
+// (ADR 0024 decision 10 / plan D9). review/reviewExhaustionHandlers.mjs wires this helper
+// into the actual review loop — reviewExhaustion.test.mjs (subprocess smoke test) exercises
 // that real wiring. This file isolates the decision logic itself, in particular proving
 // that a deterministic gate violation is never waivable no matter what the operator
 // (or a malformed/forged result file) requests.

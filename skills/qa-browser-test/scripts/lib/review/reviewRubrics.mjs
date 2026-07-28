@@ -32,6 +32,7 @@
 //     slots by exact name.
 // v1 (buildRubrics/scoreReview/formatReviewPrompt/parseReviewResult/buildRewriteFeedback)
 // is completely unaffected — `appliesTo` is an additive field these functions never read.
+import { PASSING_SCORE, failingRubricIds } from './reviewScoring.mjs'
 
 const RUBRICS = [
   {
@@ -126,7 +127,7 @@ export function scoreReview(criterionScores, rubrics = buildRubrics()) {
   })
 
   const score = totalWeight > 0 ? Math.round((totalWeighted / (totalWeight / 100)) * 100) / 100 : 0
-  const verdict = score >= 7 ? 'PASS' : 'FAIL'
+  const verdict = score >= PASSING_SCORE ? 'PASS' : 'FAIL'
 
   return { score, verdict, breakdown }
 }
@@ -236,9 +237,8 @@ export function parseReviewResult(markdown) {
 // Pure: build rewrite feedback from review result, including only failing criteria.
 export function buildRewriteFeedback(reviewResult) {
   const rubrics = buildRubrics()
-  const failingCriteria = rubrics.filter(
-    (r) => (reviewResult.scores[r.id] ?? 0) < 7,
-  )
+  const failing = new Set(failingRubricIds(reviewResult, rubrics))
+  const failingCriteria = rubrics.filter((r) => failing.has(r.id))
 
   const lines = [
     `## Review Feedback (Score: ${reviewResult.rawScore} — ${reviewResult.verdict})`,

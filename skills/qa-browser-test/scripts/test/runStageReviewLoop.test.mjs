@@ -1,6 +1,6 @@
 /**
  * Integration tests for the FAIL → feedback → reset review loop, driven through
- * runStage.mjs (still the CLI entrypoint) and implemented in review/reviewStage.mjs.
+ * runStage.mjs (still the CLI entrypoint) and implemented across review/'s modules.
  *
  * Tests cover:
  *   1. FAIL result with iterations < 3 → writes review_feedback.md, resets stage statuses
