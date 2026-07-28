@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// The qa-browser-test entry point for the shared run reducer.
+//
+// It lives in the SKILL, not in lib/, for the reason lib/run-trace states in its
+// own source: the pipeline is a PARAMETER because the layer is shared
+// infrastructure. qa-plan-orchestrator supplies PHASE_ORDER through its own
+// runReportCli; this module supplies qa-browser-test's TRACE_PIPELINE and the
+// one other skill fact the reducer needs — that this skill's cost-events oracle
+// is called `events.jsonl` and not `cost_events.jsonl` (plan decision 3).
+//
+// FEATURE MODE ENUMERATES runs/ BY DIRECTORY LISTING, never through the `latest`
+// pointer. `latest` is written only on finalize, so following it would make
+// every mid-flight and every abandoned run invisible — and until B0 this skill
+// wrote no pointer at all, so on this side it would have hidden everything.
+//
+// Contract (identical to qa-plan-orchestrator's, deliberately — an operator who
+// has learned one should not have to learn the other):
+//   exit 0  every reported run passed the gate, or is legitimately not evaluable
+//   exit 1  at least one evaluated run has completeness violations
+//   exit 2  usage error
+//   exit 3  nothing to report on
+import { statSync } from 'node:fs'
+import { generateRunReport } from '../../../../../lib/run-trace/reportIo.mjs'
+import { listFeatureRuns } from '../../../../../lib/run-trace/runRegistry.mjs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
+import { isMainModule } from '../../../../../lib/isMainModule.mjs'
+import { TRACE_PIPELINE } from '../run-context/stagePipeline.mjs'
+
+const SKILL = 'qa-browser-test'
+
+// Not renamed and not aliased: events.jsonl is the completeness gate's
+// independent oracle, it must stay byte-stable, and every run directory already
+// on disk carries that name.
+const COST_EVENTS_FILENAME = 'events.jsonl'
+
+const USAGE = `Usage: runReportCli.mjs (--run-dir <dir> | --feature <KEY>) [options]
+
+  --run-dir <dir>        Report on one run directory
+  --feature <KEY>        Report on EVERY run of a feature, enumerated by directory
+  --generated-at <iso>   Pin the report timestamp and the staleness "now" (reproducible output)
+  --main-root <dir>      Override the resolved main repo root (feature mode)
+`
+
+export function parseArgs(argv = []) {
+  const options = { runDir: '', feature: '', generatedAt: '', mainRoot: '' }
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--run-dir') options.runDir = argv[++index] || ''
+    else if (arg === '--feature') options.feature = argv[++index] || ''
+    else if (arg === '--generated-at') options.generatedAt = argv[++index] || ''
+    else if (arg === '--main-root') options.mainRoot = argv[++index] || ''
+    else return { error: `Unknown option: ${arg}` }
+  }
+  if (Boolean(options.runDir) === Boolean(options.feature)) {
+    return { error: 'exactly one of --run-dir and --feature is required' }
+  }
+  return options
+}
+
+function isDirectory(path) {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+// One line per run: the two facts a reader triages on (status, gate verdict),
+// then the violation types, so a failure is actionable without opening the JSON.
+function describe(report) {
+  const { completeness: gate, run } = report
+  const types = [...new Set(gate.violations.map((violation) => violation.type))]
+  const detail = types.length > 0 ? `  ${types.join(',')}` : ''
+  return `${run.run_id}  ${run.status}  ${gate.verdict}  ${gate.violations.length} violation(s)${detail}`
+}
+
+function resolveTargets(options) {
+  if (options.runDir) {
+    return isDirectory(options.runDir)
+      ? { dirs: [options.runDir] }
+      : { error: `NO_RUN_DIR: ${options.runDir} is not a readable run directory.` }
+  }
+
+  const mainRoot = options.mainRoot || resolveMainRepoRoot()
+  const dirs = listFeatureRuns({ mainRoot, skill: SKILL, feature: options.feature }).map((entry) => entry.runDir)
+  return dirs.length > 0
+    ? { dirs }
+    : { error: `NO_RUNS_FOUND: ${SKILL}/${options.feature} has no run directory on disk.` }
+}
+
+export function runReportCli(argv = process.argv.slice(2), io = console) {
+  const options = parseArgs(argv)
+  if (options.error) {
+    io.error(`${options.error}\n\n${USAGE}`)
+    return 2
+  }
+
+  const targets = resolveTargets(options)
+  if (targets.error) {
+    io.error(targets.error)
+    return 3
+  }
+
+  const reports = targets.dirs.map((runDir) => generateRunReport({
+    runDir,
+    pipeline: TRACE_PIPELINE,
+    generatedAt: options.generatedAt || null,
+    costEventsFilename: COST_EVENTS_FILENAME,
+  }).report)
+
+  for (const report of reports) io.log(describe(report))
+
+  return reports.some((report) => report.completeness.verdict === 'fail') ? 1 : 0
+}
+
+if (isMainModule(import.meta.url)) {
+  process.exit(runReportCli())
+}
