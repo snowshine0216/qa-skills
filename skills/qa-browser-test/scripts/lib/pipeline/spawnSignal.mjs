@@ -1,8 +1,8 @@
 // skills/qa-browser-test/scripts/lib/pipeline/spawnSignal.mjs
 // Extracted from runStage.mjs (Slice 2 of the runStage.mjs decomposition —
 // see docs/2026-07-27-qa-browser-test-runstage-decomposition/), for the same
-// reason stageLimits.mjs was: objectCreationStage.mjs (and any future
-// extracted stage module) needs to throw this signal too, and runStage.mjs is
+// reason stageLimits.mjs was: the extracted stage modules (and any future
+// one) need to throw this signal too, and runStage.mjs is
 // the QBT ratchet's sole registered entrypoint — nothing under lib/ may
 // import it back without creating a domain->entrypoint reverse dependency
 // (and, here, a two-file import cycle with whichever stage module calls

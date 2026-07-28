@@ -103,7 +103,7 @@ export async function runInit(state, opts) {
       }
       // F9: for sub-object-v1 manifests, validate structure early in Stage 1 so the error is
       // surfaced with a clear "Stage 1 validation" message rather than a raw internal throw
-      // from parseMatrix deep inside runObjectCreation.
+      // from parseMatrix deep inside objectMatrixDispatch.mjs.
       if (isMatrix) {
         const { parseMatrix: validateMatrixSeed } = await import('../test-plan/subObjectV1.mjs')
         try {
