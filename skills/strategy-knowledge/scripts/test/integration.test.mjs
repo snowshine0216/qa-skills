@@ -12,7 +12,7 @@ import { renderIndex } from '../lib/catalog/indexRenderer.mjs'
 import { retrieve } from '../lib/retrieval/wikiRetrieval.mjs'
 import { resolveWikilinks } from '../lib/retrieval/wikilinkResolver.mjs'
 import { collect } from '../lib/ingest/rawCollector.mjs'
-import { compile } from '../lib/compile/articleCompiler.mjs'
+import { compileFromLlmOutput } from '../lib/compile/articleCompiler.mjs'
 
 describe('integration: reindex → retrieve pipeline', () => {
   let knowledgeDir
@@ -232,11 +232,11 @@ Key operational patterns discovered during BCIN-5000 test execution.
   })
 
   it('compile: produces a wiki article with status:draft', async () => {
-    const rawDir = join(knowledgeDir, 'raw')
-    // Stub LLM bridge
-    const mockBridge = vi.fn().mockResolvedValue(STUB_ARTICLE)
-
-    const result = await compile('qa-browser-test', 'BCIN-5000', rawDir, knowledgeDir, { callBridge: mockBridge })
+    // STUB_ARTICLE stands in for the qa-wiki-compiler subagent's output — the
+    // pipeline's LLM step, which the orchestrating agent dispatches.
+    const result = await compileFromLlmOutput({
+      source: 'qa-browser-test', runKey: 'BCIN-5000', llmOutput: STUB_ARTICLE, knowledgeDir,
+    })
 
     expect(result.error).toBeUndefined()
     expect(result.articlePath).toBeTruthy()

@@ -61,37 +61,22 @@ function seedDispatchCase(runRoot, { expectedVerdict } = {}) {
   return { casesPath, out, runId }
 }
 
-describe('run-eval-orchestrator.mjs — hard guard (SPAWN_BRIDGE/SUBAGENT_RUNTIME)', () => {
-  it('neither var set: exits 1 with the 3-line stderr message, nothing on stdout', () => {
-    const res = run([], {})
-    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
-    expect(res.stdout).toBe('')
-    expect(res.stderr).toContain('SPAWN_BRIDGE must be "orchestrator"')
-    expect(res.stderr).toContain('Direct node invocation produces serial execution')
-  }, PER_SPAWN_TIMEOUT * 2)
-
-  // Divergence from the brief's table: the brief lists "0 | --help/-h" as if
-  // reachable independent of the guard. Measured reality is that the hard
-  // guard runs FIRST — --help with no qualifying env still exits 1 and never
-  // reaches HELP_TEXT. Pinned here so a future refactor that reorders the
-  // guard vs. arg-parsing is caught.
-  it('DIVERGENCE: --help with no qualifying env still hits the hard guard first — exits 1, not 0', () => {
+// The standalone-invocation hard guard is RETIRED. It rejected a direct `node`
+// invocation because, while dispatch could fall back to an inline LLM CLI, such a
+// run silently executed every case SERIALLY through that fallback. There is no
+// fallback now (CLAUDE.md "Spawn Bridge"): a run with nobody to dispatch its
+// manifest emits SPAWN_MANIFEST and stops, which announces itself. What must be
+// pinned instead is that --help is reachable with NO environment at all — the
+// guard used to swallow it, which was itself a documented divergence.
+describe('run-eval-orchestrator.mjs — --help / -h', () => {
+  it('--help exits 0 with HELP_TEXT on stdout, with no environment set', () => {
     const res = run(['--help'], {})
-    expect(res.status).toBe(1)
-    expect(res.stdout).toBe('')
-    expect(res.stderr).toContain('SPAWN_BRIDGE must be "orchestrator"')
-  }, PER_SPAWN_TIMEOUT * 2)
-})
-
-describe('run-eval-orchestrator.mjs — --help / -h (guard satisfied)', () => {
-  it('SPAWN_BRIDGE=orchestrator: exits 0 with HELP_TEXT on stdout', () => {
-    const res = run(['--help'], { SPAWN_BRIDGE: 'orchestrator' })
-    expect(res.status).toBe(0)
+    expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('Usage: node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs')
     expect(res.stderr).toBe('')
   }, PER_SPAWN_TIMEOUT * 2)
 
-  it('SUBAGENT_RUNTIME=copilot (-h form): exits 0 with HELP_TEXT on stdout', () => {
+  it('-h form behaves identically', () => {
     const res = run(['-h'], { SUBAGENT_RUNTIME: 'copilot' })
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('Usage: node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs')

@@ -124,13 +124,8 @@ it('parseCliArgs returns error when --cwd value is missing', () => {
 
 // ── empty bridge response ─────────────────────────────────────────────────────
 
-it('records failed entry when callBridge returns empty string', async () => {
-  const runDir = await mkdtemp(join(tmpdir(), 'sda-spawn-empty-response-'))
-  const bridgePath = join(runDir, 'empty-bridge.sh')
-  await writeFile(bridgePath, '#!/usr/bin/env bash\necho ""\n')
-  const { chmodSync } = await import('node:fs')
-  chmodSync(bridgePath, 0o755)
-
+it('refuses an undispatched manifest instead of recording silent failures', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'sda-spawn-undispatched-'))
   const manifestPath = join(runDir, 'manifest.json')
   await writeFile(manifestPath, JSON.stringify({
     requests: [
@@ -142,16 +137,10 @@ it('records failed entry when callBridge returns empty string', async () => {
     ],
   }))
 
-  const originalBridge = process.env.SPAWN_BRIDGE
-  process.env.SPAWN_BRIDGE = bridgePath
   try {
-    const result = await runFromManifest(manifestPath)
-    expect(result.failed).toBe(true)
-    const spawnResults = JSON.parse(await readFile(join(runDir, 'spawn_results.json'), 'utf8'))
-    expect(spawnResults.results[0].status).toBe('failed')
-    expect(spawnResults.results[0].error).toMatch(/empty response/)
+    // Dispatch belongs to the calling agent (CLAUDE.md "Spawn Bridge").
+    await expect(runFromManifest(manifestPath)).rejects.toThrow(/SPAWN_MANIFEST_NOT_DISPATCHED/)
   } finally {
-    process.env.SPAWN_BRIDGE = originalBridge
     await rm(runDir, { recursive: true, force: true })
   }
 })

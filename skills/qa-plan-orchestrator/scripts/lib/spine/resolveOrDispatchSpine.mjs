@@ -1,7 +1,7 @@
 // Spine load-or-dispatch-or-reuse (batch-6). Extracted out of runPhase2_5.mjs.
 //
 // SIGNAL PROTOCOL: runSingleAgent throws OrchestratorSpawnSignal under
-// SPAWN_BRIDGE=orchestrator (spawnAgents.mjs), which runPhaseCli relays as
+// orchestrator dispatch (spawnAgents.mjs), which runPhaseCli relays as
 // SPAWN_MANIFEST. There is deliberately NO try/catch around the runSingleAgent
 // call below — the throw must propagate through this function, through
 // runPhase2_5, and out to runPhaseCli unmodified. Control returns here only
@@ -24,7 +24,7 @@ export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, dec
   if (!spine) {
     const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
     await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', runDir, agentName: 'qa-spine-resolver' })
-    // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal (relayed
+    // Under orchestrator dispatch this throws OrchestratorSpawnSignal (relayed
     // by runPhaseCli as SPAWN_MANIFEST); control returns here only after --resume.
     spine = await loadExistingSpineOrThrow(spinePath, featureId)
   } else {

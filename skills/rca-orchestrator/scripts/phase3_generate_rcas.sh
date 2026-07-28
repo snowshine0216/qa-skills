@@ -152,27 +152,19 @@ main() {
   # [E-2 fix] Short-circuit when no issues — write empty spawn-results.json and fall through
   if [[ "${total_gen}" -eq 0 ]]; then
     printf '{"generated_at":"%s","total_issues":0,"results":[]}\n' "$(timestamp_utc)" > "${spawn_results}"
-  elif [[ "${SPAWN_BRIDGE:-}" == "orchestrator" ]]; then
-    local orch_manifest="${RUN_DIR}/.orch-manifest.json"
-    jq -n --argjson issues "$(jq '.issues' "${gen_manifest}")" '{
-      requests: ($issues | map({
-        openclaw: {
-          args: {
-            task: ("Generate an RCA for Jira issue " + .issue_key + ". Input context is in " + .rca_input_file),
-            label: .issue_key,
-            mode: "run",
-            runtime: "subagent",
-            output_file: .rca_output_file
-          }
-        }
-      }))
-    }' > "${orch_manifest}"
-    echo "SPAWN_MANIFEST: ${orch_manifest}"
-    exit 0
   else
+    # generate-rcas.mjs owns BOTH halves: pass 1 emits the rca-writer spawn
+    # manifest (honouring --reuse, which this shell's old inline jq silently
+    # ignored) and prints SPAWN_MANIFEST; pass 2, after the agent dispatches,
+    # writes spawn-results.json. A printed SPAWN_MANIFEST means "not done yet".
     local reuse_flag=""
     [[ "${REUSE_OUTPUT}" == "true" ]] && reuse_flag="--reuse"
-    node "${SCRIPT_DIR}/lib/generate-rcas.mjs" "${gen_manifest}" "${spawn_results}" ${reuse_flag}
+    local gen_out
+    gen_out="$(node "${SCRIPT_DIR}/lib/generate-rcas.mjs" "${gen_manifest}" "${spawn_results}" ${reuse_flag})"
+    printf '%s\n' "${gen_out}"
+    if printf '%s\n' "${gen_out}" | grep -q '^SPAWN_MANIFEST:'; then
+      exit 0
+    fi
   fi
 
   run_state_machine "${spawn_results}"

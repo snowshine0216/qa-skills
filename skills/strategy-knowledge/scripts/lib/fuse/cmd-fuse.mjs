@@ -6,8 +6,8 @@
 // Usage: cmd-fuse.mjs <knowledge-dir> --source <skill> --run <key> [--fuse-output <file>]
 //
 // Modes:
-//   SPAWN_BRIDGE=orchestrator (no --fuse-output): scan catalog, emit SPAWN_MANIFEST_FUSE
-//   SPAWN_BRIDGE=orchestrator + --fuse-output <file>: apply LLM fuse output
+//   no --fuse-output: scan catalog, emit SPAWN_MANIFEST_FUSE
+//   --fuse-output <file>: apply the fuse subagent output
 
 import { join, dirname } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'

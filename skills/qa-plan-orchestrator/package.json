@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "eval": "SPAWN_BRIDGE=orchestrator node scripts/run-eval-orchestrator.mjs",
+    "eval": "node scripts/run-eval-orchestrator.mjs",
     "check:fixtures": "node scripts/checkFixtureStaleness.mjs"
   },
   "dependencies": {

@@ -46,8 +46,10 @@ const DRY_RUN_PHASES = ['phase0', 'phase1', 'phase2']
 // this module) continue to work after the shared-module extraction.
 export { RETRY_PHASES, __resetMaxRoundsCache, getMaxRounds }
 
+// Dispatch is always orchestrator-driven now (CLAUDE.md "Spawn Bridge"); this
+// predicate survives only because callers still branch on it.
 export function isOrchestratorMode() {
-  return process.env.SPAWN_BRIDGE === 'orchestrator'
+  return true
 }
 
 export function getPhaseMaxRoundsForEval(phaseId) {
@@ -265,7 +267,7 @@ async function waitForOutputFile(filePath) {
   throw new Error(`Timeout (${AGENT_WAIT_TIMEOUT / 1000}s) waiting for agent output: ${filePath}`)
 }
 
-// I/O: run a phase subprocess once with SPAWN_BRIDGE=orchestrator
+// I/O: run a phase subprocess once
 function spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir) {
   const extraArgs = phaseId === 'phase7' ? ['--dry-run'] : []
   const result = spawnSync(
@@ -274,7 +276,7 @@ function spawnPhaseOnce(phaseId, featureId, runDir, fixtureDir) {
     {
       cwd: SKILL_ROOT,
       timeout: PHASE_TIMEOUT,
-      env: { ...process.env, EVAL_FIXTURES_DIR: fixtureDir, SPAWN_BRIDGE: 'orchestrator' },
+      env: { ...process.env, EVAL_FIXTURES_DIR: fixtureDir },
       encoding: 'utf8',
     }
   )

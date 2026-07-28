@@ -60,7 +60,7 @@ describe('phase2 — artifact existence gate after auto-invoking defects-analysi
       const code = await runPhase2(featureKey, runDir, 'main', deps);
       expect(code).toBe(2);
       expect(cap.errors.join('\n')).toMatch(/BLOCKED/);
-      expect(cap.errors.join('\n')).toMatch(/SPAWN_BRIDGE=orchestrator/);
+      expect(cap.errors.join('\n')).toMatch(/cannot be auto-run to completion/);
       // must NOT have advanced into the defect-summary spawn step
       expect(existsSync(join(runDir, 'phase2_defect_summary_manifest.json'))).toBe(false);
       const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));

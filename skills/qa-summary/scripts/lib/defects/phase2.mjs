@@ -318,8 +318,7 @@ export async function runPhase2(featureKey, runDir, mode = 'main', deps = {}) {
 
       // Artifact-existence gate.
       //
-      // Under the mandated SPAWN_BRIDGE=orchestrator, defects-analysis exits 0 at
-      // its FIRST SPAWN_MANIFEST (see skills/defects-analysis/scripts/orchestrate.sh)
+      // defects-analysis exits 0 at its FIRST SPAWN_MANIFEST (see skills/defects-analysis/scripts/orchestrate.sh)
       // WITHOUT producing any artifacts — nobody dispatches the child's manifest in
       // this synchronous invoke. A status-0 return therefore does NOT imply the
       // defect run actually completed. Without this gate, phase 2 would proceed to
@@ -332,7 +331,7 @@ export async function runPhase2(featureKey, runDir, mode = 'main', deps = {}) {
       if (!(await hasDefectArtifacts(defectsRunDir, featureKey))) {
         console.error(
           `BLOCKED: defects-analysis produced no consumable artifacts for ${featureKey} under ${defectsRunDir}.\n` +
-          '  Under SPAWN_BRIDGE=orchestrator, defects-analysis cannot be auto-run to completion here\n' +
+          '  defects-analysis cannot be auto-run to completion here\n' +
           '  (it exits at its first SPAWN_MANIFEST with no artifacts). Run the defects-analysis skill\n' +
           `  separately to completion for ${featureKey}, or point DEFECTS_RUN_ROOT at an existing\n` +
           '  defects-analysis run, then re-run phase 2.'

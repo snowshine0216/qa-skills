@@ -19,7 +19,7 @@ import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { isExhaustiveMode, draftingModeContradictsEnv } from '../promptDrafting/exhaustiveDraftEnv.mjs'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
-import { runSingleAgent, OrchestratorSpawnSignal, requireOrchestratorBridge } from '../spawnAgents.mjs'
+import { runSingleAgent, OrchestratorSpawnSignal } from '../spawnAgents.mjs'
 import { archiveFailedRoundOutputs, writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postValidate/postValidatePhase3.mjs'
@@ -130,7 +130,8 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
   } else if (phaseId === 'phase4c') {
     await repairPoisonedCacheOnError(() => spawnPhase4cAgents(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
-    requireOrchestratorBridge(phaseId)
+    // Split review: the subagent writes findings, the orchestrator applies them.
+    // The guard that stood here rejected inline dispatch (CLAUDE.md "Spawn Bridge").
     if (phaseId === 'phase5a') {
       const phase5aDraftPath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
       if (phase5aDraftPath) {
@@ -183,7 +184,10 @@ async function repairPoisonedCacheOnError(spawnFn, { phaseId, featureId, runDir,
   } catch (err) {
     if (err instanceof OrchestratorSpawnSignal || err instanceof OrchestratorMaxAttemptsError || !cachedResume) throw err
     const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, state.task)
-    const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp())
+    // {runDir, phaseId} is what lets archiveFailedRoundOutputs trace a failed
+    // rename and re-declare a successful one. This call site passed neither
+    // until the 2026-07-27 pilot found it, so a failed archive here was silent.
+    const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp(), { runDir, phaseId })
     state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
     await saveState(state)
     await writeRoundFeedbackArtifact({ runDir, phaseId, failures: [err.message] })

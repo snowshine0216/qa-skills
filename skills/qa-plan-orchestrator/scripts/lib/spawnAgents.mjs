@@ -1,6 +1,15 @@
+// Subagent dispatch. There is exactly one mode: write a manifest, record the
+// dispatch half of the trace, and hand control to the orchestrating agent via
+// OrchestratorSpawnSignal. The resumed process finds the output on disk and
+// records the completion half.
+//
+// This file used to branch on a runtime-selected dispatch mode, with an inline
+// fallback that piped prompts to a local LLM CLI. The 2026-07-27 BCIN-8194
+// pilot proved the cost of that seam: with the selector unset, auto-detection
+// silently chose the CLI, so a run measured a different model, a different tool
+// set, and a token profile nothing reconciled. See CLAUDE.md "Spawn Bridge".
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { callBridge, resolveBridge } from '../../../../lib/spawn-bridge.mjs'
 import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
 
 export class OrchestratorSpawnSignal extends Error {
@@ -92,95 +101,54 @@ function buildOrchManifest(agents) {
   }
 }
 
-// I/O: run one agent and write output to outputFile
-async function runOneAgent(agentId, prompt, outputFile, opts = {}) {
-  try {
-    const output = await callBridge(prompt, { timeout: opts.timeout ?? 300_000 })
-    await mkdir(dirname(outputFile), { recursive: true })
-    await writeFile(outputFile, output, 'utf8')
-    return { agentId, outputFile, status: 'completed', output }
-  } catch (err) {
-    return { agentId, outputFile, status: 'failed', error: err.message }
-  }
-}
-
-async function runAgentsSequentially(agents, opts = {}) {
-  const results = []
-  for (const agent of agents) {
-    results.push(await runOneAgent(agent.agentId, agent.prompt, agent.outputFile, opts))
-  }
-  return results
-}
-
-// I/O: Phase 1 — fan-out to multiple source-family agents.
-// With SPAWN_BRIDGE=orchestrator (production): checks for pre-computed outputs, emits a
-// manifest for the outer orchestrator to dispatch in parallel, then short-circuits via
-// OrchestratorSpawnSignal. All other bridges run agents sequentially via runAgentsSequentially.
+// I/O: Phase 1 — fan-out to multiple source-family agents. Checks for
+// pre-computed outputs, emits a manifest for the outer orchestrator to dispatch
+// in parallel, then short-circuits via OrchestratorSpawnSignal.
 export async function runSourceFamilyAgents(agents, opts = {}) {
-  if (resolveBridge() === 'orchestrator') {
-    const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
-    const trace = traceCtx(opts, manifestPath)
-    const precomputed = await Promise.all(
-      agents.map(async (a) => ({
-        agentId: a.agentId,
-        agentName: a.agentName ?? null,
-        outputFile: a.outputFile,
-        output: await readExistingOutputIfReady(a.outputFile),
-      }))
-    )
-    if (precomputed.every((entry) => entry.output !== null)) {
-      await onCompletion(trace, precomputed)
-      return precomputed.map((entry) => ({
-        agentId: entry.agentId,
-        outputFile: entry.outputFile,
-        status: 'completed',
-        output: entry.output,
-      }))
-    }
-    await writeManifestFile(manifestPath, buildOrchManifest(agents))
-    await onDispatch(trace, agents)
-    throw new OrchestratorSpawnSignal(manifestPath)
+  const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
+  const trace = traceCtx(opts, manifestPath)
+  const precomputed = await Promise.all(
+    agents.map(async (a) => ({
+      agentId: a.agentId,
+      agentName: a.agentName ?? null,
+      outputFile: a.outputFile,
+      output: await readExistingOutputIfReady(a.outputFile),
+    }))
+  )
+  if (precomputed.every((entry) => entry.output !== null)) {
+    await onCompletion(trace, precomputed)
+    return precomputed.map((entry) => ({
+      agentId: entry.agentId,
+      outputFile: entry.outputFile,
+      status: 'completed',
+      output: entry.output,
+    }))
   }
-  return runAgentsSequentially(agents, opts)
+  await writeManifestFile(manifestPath, buildOrchManifest(agents))
+  await onDispatch(trace, agents)
+  throw new OrchestratorSpawnSignal(manifestPath)
 }
 
-// I/O: Phases 3–6 — run a single agent
+// I/O: Phases 3–6 — dispatch a single agent.
 export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
-  if (resolveBridge() === 'orchestrator') {
-    // Hoisted above the readiness check so the RESUMED process names the same
-    // manifest the dispatching one wrote, without having to write it again.
-    const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
-    const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
-    const trace = traceCtx(opts, manifestPath)
-    const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
+  // Hoisted above the readiness check so the RESUMED process names the same
+  // manifest the dispatching one wrote, without having to write it again.
+  const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
+  const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
+  const trace = traceCtx(opts, manifestPath)
+  const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
 
-    const existingOutput = await readExistingOutputIfReady(outputFile)
-    if (existingOutput !== null) {
-      await onCompletion(trace, [{ agentId, agentName: opts.agentName ?? null, outputFile, output: existingOutput }])
-      return {
-        agentId,
-        outputFile,
-        status: 'completed',
-        output: existingOutput,
-      }
+  const existingOutput = await readExistingOutputIfReady(outputFile)
+  if (existingOutput !== null) {
+    await onCompletion(trace, [{ agentId, agentName: opts.agentName ?? null, outputFile, output: existingOutput }])
+    return {
+      agentId,
+      outputFile,
+      status: 'completed',
+      output: existingOutput,
     }
-    await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
-    await onDispatch(trace, [agentSpec])
-    throw new OrchestratorSpawnSignal(manifestPath)
   }
-  return runOneAgent(agentId, prompt, outputFile, opts)
-}
-
-// Guard: phases 5a and 5b require SPAWN_BRIDGE=orchestrator because the review subagent
-// only writes findings — the orchestrator must apply fixes and write the output draft.
-// Non-orchestrator bridges have no such apply-fixes step, so the draft would never exist.
-export function requireOrchestratorBridge(phaseId) {
-  const bridge = resolveBridge()
-  if (bridge !== 'orchestrator') {
-    throw new Error(
-      `${phaseId} requires SPAWN_BRIDGE=orchestrator (got: ${bridge}). ` +
-      'Phases 5a and 5b use a split review pattern where the orchestrator applies fixes. ' +
-      'Run with: SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>'
-    )
-  }
+  await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
+  await onDispatch(trace, [agentSpec])
+  throw new OrchestratorSpawnSignal(manifestPath)
 }

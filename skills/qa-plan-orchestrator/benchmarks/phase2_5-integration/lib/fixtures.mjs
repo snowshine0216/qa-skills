@@ -6,7 +6,7 @@
 // task.json/run.json/coverage_spine.json/context/* directly to a mkdtempSync
 // run dir (simulating "the resolver/draft-agent already ran and wrote its
 // output"), then call the production entry point (runPhase2_5 / runRefine)
-// directly. No live agent, no SPAWN_BRIDGE=orchestrator dispatch is ever
+// directly. No live agent and no real dispatch is ever
 // reached because every output file a dispatch would produce is already on
 // disk before the production function runs.
 //
@@ -406,19 +406,13 @@ class ExitSignal extends Error {
 // this ONE helper so console noise never leaks into the gate table and every
 // halt/throw is captured, never crashes run-eval.mjs itself.
 //
-// SAFETY NET (defense in depth, on top of every scenario pre-seeding every
-// output a dispatch would produce): `runSingleAgent` -> `resolveBridge()`
-// (lib/spawn-bridge.mjs) reads `process.env.SPAWN_BRIDGE` directly — NEVER
-// the `env` object callers pass to runPhase2_5/runRefine (the exact footgun
-// runPhase2_5.test.mjs's own comment calls out). Left unset, `resolveBridge`
-// auto-detects and would happily shell out to a REAL `claude` CLI if a
-// dispatch were ever (erroneously) reached. This helper unconditionally
-// forces `SPAWN_BRIDGE=orchestrator` for the duration of `fn()` — orchestrator
-// mode's dispatch path only writes a manifest file and throws
-// OrchestratorSpawnSignal as control flow; it NEVER shells out. If a
-// scenario's pre-seeding has a bug and dispatch is genuinely reached, this
-// makes that a loud, catchable `ok:false` failure here instead of a live
-// agent call.
+// This helper used to force a dispatch-mode selector for the duration of
+// `fn()`, as defense in depth: the selector auto-detected when unset, so a
+// scenario whose pre-seeding had a bug could reach a real dispatch and shell
+// out to a live `claude` CLI. The selector is gone (CLAUDE.md "Spawn Bridge")
+// and dispatch now only ever writes a manifest and throws
+// OrchestratorSpawnSignal as control flow, so an unseeded scenario surfaces
+// here as a loud, catchable `ok:false` with no live agent call to prevent.
 export async function runCaptured(fn) {
   const logs = []
   const warns = []
@@ -427,12 +421,10 @@ export async function runCaptured(fn) {
   const origWarn = console.warn
   const origError = console.error
   const origExit = process.exit
-  const priorBridge = process.env.SPAWN_BRIDGE
   console.log = (...args) => logs.push(args.map(String).join(' '))
   console.warn = (...args) => warns.push(args.map(String).join(' '))
   console.error = (...args) => errors.push(args.map(String).join(' '))
   process.exit = (code) => { throw new ExitSignal(code) }
-  process.env.SPAWN_BRIDGE = 'orchestrator'
   try {
     const value = await fn()
     return { ok: true, exited: false, exitCode: null, value, error: null, logs, warns, errors }
@@ -446,8 +438,6 @@ export async function runCaptured(fn) {
     console.warn = origWarn
     console.error = origError
     process.exit = origExit
-    if (priorBridge === undefined) delete process.env.SPAWN_BRIDGE
-    else process.env.SPAWN_BRIDGE = priorBridge
   }
 }
 

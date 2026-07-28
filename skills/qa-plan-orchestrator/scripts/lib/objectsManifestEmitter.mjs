@@ -22,7 +22,7 @@ const INVENTORY_MATCH_LIMIT = 30
  * Pre-Requisites section. Returns { written, reason? } so callers can log telemetry.
  *
  * The default classifier dispatches the `qa-dep-classifier` agent through the orchestrator
- * spawn protocol (the same mechanism every other phase uses). Under SPAWN_BRIDGE=orchestrator
+ * spawn protocol (the same mechanism every other phase uses). Under orchestrator dispatch
  * it throws OrchestratorSpawnSignal on the first pass — that signal MUST propagate so the
  * outer loop can dispatch the agent; on the resume pass it finds the agent-written
  * objects_to_create.json and reports success. This replaces the previous shell-out to a
@@ -145,7 +145,7 @@ async function defaultClassifyViaAgent({ planPath, outputPath, featureId }) {
   const prompt = buildDepClassifierPrompt({ planPath, outputPath: stagedPath, featureId, inventoryMatches, knowledgeContextPath })
   const responseLog = join(runDir, 'objects_classifier_output.md')
 
-  // Under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal on the first pass
+  // Under orchestrator dispatch this throws OrchestratorSpawnSignal on the first pass
   // (writing a manifest the outer loop dispatches) and returns a completed result on the
   // resume pass. Under other bridges it runs the agent inline and returns its text output.
   const result = await runSingleAgent('qa-dep-classifier', prompt, stagedPath, {

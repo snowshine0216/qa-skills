@@ -49,8 +49,7 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
-Optional env vars: SPAWN_BRIDGE (auto|orchestrator|claude|codex|stub) — use orchestrator for real runs
-                   NOTIFY_TEAMS=true + TEAMS_WEBHOOK_URL (opt-in Teams notification)
+Optional env vars: NOTIFY_TEAMS=true + TEAMS_WEBHOOK_URL (opt-in Teams notification)
 EOF
 }
 

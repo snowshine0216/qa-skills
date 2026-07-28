@@ -24,7 +24,6 @@ Options:
 
 Env (advanced):
   SUBAGENT_RUNTIME           copilot (default) | claude
-  SPAWN_BRIDGE               orchestrator (required for production)
   GAP_MINER_REPO_ROOT        (testing hook; do not set in production)
 EOF
 }

@@ -46,10 +46,10 @@ output/qa-summary/<ISSUE_KEY>/
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+Invoke normally — the agent dispatches every spawn manifest this skill emits:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
+bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
 ```
 
 For phases `0..3` and `5..6`:
@@ -59,7 +59,7 @@ For phases `0..3` and `5..6`:
 4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
 5. Stop immediately on non-zero exit.
 
-**Phase 2 defect-analysis artifact gate:** When no prior defects-analysis run exists, phase 2 auto-invokes the `defects-analysis` skill. Under `SPAWN_BRIDGE=orchestrator` that child exits at its first `SPAWN_MANIFEST` without producing artifacts, so phase 2 verifies the consumable artifacts (`<KEY>_REPORT_FINAL.md`/`_REPORT_DRAFT.md`, or `context/defect_index.json`/`jira_raw.json`) exist before continuing. If they are missing it BLOCKs (exit 2) — run the `defects-analysis` skill separately to completion, or point `DEFECTS_RUN_ROOT` at an existing run, then re-run phase 2 (this prevents a false "no defects found" summary).
+**Phase 2 defect-analysis artifact gate:** When no prior defects-analysis run exists, phase 2 auto-invokes the `defects-analysis` skill. That child exits at its first `SPAWN_MANIFEST` without producing artifacts, so phase 2 verifies the consumable artifacts (`<KEY>_REPORT_FINAL.md`/`_REPORT_DRAFT.md`, or `context/defect_index.json`/`jira_raw.json`) exist before continuing. If they are missing it BLOCKs (exit 2) — run the `defects-analysis` skill separately to completion, or point `DEFECTS_RUN_ROOT` at an existing run, then re-run phase 2 (this prevents a false "no defects found" summary).
 
 **Phase 4 review + approval gate (automated review max 3 rounds, then a mandatory human approval handshake):**
 1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>`.
@@ -81,7 +81,6 @@ For phases `0..3` and `5..6`:
 | `FEISHU_APP_SECRET` | Yes | Feishu bot secret |
 | `FEISHU_CHAT_ID` | Yes | Feishu chat/group ID (oc_xxxxxxx) |
 | `TEAMS_WEBHOOK_URL` | No | Teams webhook for additional notification |
-| `SPAWN_BRIDGE` | No | LLM bridge: claude\|codex\|api\|stub\|auto (default: auto) |
 | `JIRA_BASE_URL` | Yes | Jira instance base URL |
 | `JIRA_EMAIL` | Yes | Jira account email |
 | `JIRA_API_TOKEN` | Yes | Jira API token |

@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 // CLI command: compile
 // Two modes:
-//   1. SPAWN_BRIDGE=orchestrator (no --llm-output): build prompt + manifest, emit
+//   1. no --llm-output: build prompt + manifest, emit
 //      SPAWN_MANIFEST: <path>, exit 0. The orchestrator dispatches qa-wiki-compiler
 //      and re-runs us with --llm-output <file>.
-//   2. SPAWN_BRIDGE=orchestrator + --llm-output <file>: read the file, validate,
+//   2. --llm-output <file>: read the file, validate,
 //      write the article. (Resume path.)
-//   3. Other SPAWN_BRIDGE values (claude, codex, custom binary): legacy in-process
-//      LLM call via lib/spawn-bridge.mjs. CLI-only sessions still work.
 
 import { join, dirname, resolve } from 'node:path'
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { compile, compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, loadCatalogEntries, writeFusedArticle } from './articleCompiler.mjs'
+import { compileFromLlmOutput, truncateRawContent, readRawFiles, loadCatalogSlugs, loadCatalogEntries, writeFusedArticle } from './articleCompiler.mjs'
 import { ARTICLE_TYPES, isValidArticleType } from '../article-schema/articleFrontmatter.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
@@ -28,9 +26,8 @@ function usage() {
   console.log('Usage: cmd-compile.mjs <knowledge-dir> --source <skill> --run <key> [--target <type>] [--llm-output <file>]')
   console.log('')
   console.log('Modes:')
-  console.log('  SPAWN_BRIDGE=orchestrator (no --llm-output): emit spawn manifest, exit 0')
-  console.log('  SPAWN_BRIDGE=orchestrator + --llm-output <file>: validate and write article')
-  console.log('  SPAWN_BRIDGE=claude|codex|<binary>: legacy in-process compile (CLI use)')
+  console.log('  (no --llm-output): emit a qa-wiki-compiler spawn manifest, exit 0')
+  console.log('  --llm-output <file>: validate the subagent output and write the article')
   console.log('')
   console.log('Options:')
   console.log('  --target <type>   Optional write-target gate: one of domain, operational, cross_functional.')
@@ -87,7 +84,6 @@ if (target !== null) {
 }
 
 const rawDir = join(knowledgeDir, 'raw')
-const bridge = process.env.SPAWN_BRIDGE || ''
 
 async function runOrchestratorEmit() {
   const rawRunDir = join(rawDir, source, runKey)
@@ -188,27 +184,11 @@ async function runOrchestratorResume() {
   console.log('  bash skills/strategy-knowledge/scripts/run.sh reindex')
 }
 
-async function runLegacyInProcess() {
-  console.log(`[compile] Synthesizing ${source}/${runKey} → wiki article...`)
-  const result = await compile(source, runKey, rawDir, knowledgeDir)
-  if (result.warnings?.length) {
-    for (const w of result.warnings) console.warn(`[compile] Warning: ${w}`)
-  }
-  if (result.error) {
-    console.error(`[compile] Error: ${result.error}`)
-    if (result.retryCommand) console.error(`[compile] Retry: ${result.retryCommand}`)
-    process.exit(1)
-  }
-  console.log(`[compile] Article written: ${result.articlePath.replace(knowledgeDir + '/', 'knowledge/')}`)
-  console.log('[compile] Status: draft — review before promoting to reviewed')
-}
-
-if (bridge === 'orchestrator') {
-  if (llmOutputFile || fuseOutputFile) {
-    await runOrchestratorResume()
-  } else {
-    await runOrchestratorEmit()
-  }
+// Dispatch is a subagent dispatch, always: emit a manifest, then resume with the
+// subagent's output file. The third branch this used to carry ran the compile
+// in-process against a local LLM CLI and is gone (CLAUDE.md "Spawn Bridge").
+if (llmOutputFile || fuseOutputFile) {
+  await runOrchestratorResume()
 } else {
-  await runLegacyInProcess()
+  await runOrchestratorEmit()
 }

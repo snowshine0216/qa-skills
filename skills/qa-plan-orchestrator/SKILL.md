@@ -651,7 +651,7 @@ advisory supplementary input thereafter, and its influence flows forward into `q
 ### Catalog reindex + draft promotion (Phase 0, before retrieval)
 
 Before retrieving, Phase 0 reindexes the knowledge catalog in-process and — under
-`SPAWN_BRIDGE=orchestrator` — promotes pending `draft` domain/operational articles into the
+Promotes pending `draft` domain/operational articles into the
 reviewed base (novel drafts flipped in place; mergeable drafts fused into a related reviewed
 article via the `qa-wiki-compiler` subagent, then archived). This replaces the former Phase 4.5
 reindex preflight, so the whole run reads a freshly reindexed and curated base. Disable with
@@ -828,8 +828,6 @@ that fed the deterministic token-bag retrieval.
 | `FEISHU_APP_ID` | Feishu app ID — the Phase 7 notification goes to Feishu **by default** |
 | `FEISHU_APP_SECRET` | Feishu app secret |
 | `FEISHU_CHAT_ID` | Feishu chat ID the completed-plan card is posted to (Phase 7 fails the notification if unset) |
-| `SPAWN_BRIDGE` | Agent bridge: `orchestrator`, `claude`, `codex`, `stub`, or `auto` (default: `auto`). Auto-detect order: `claude` CLI → `codex` CLI → `stub`. **Use `orchestrator` for any real run** (see Orchestrator Loop) — it is mandatory for phases 5a/5b and required for true Phase 1 parallelism. The `copilot` and `api` bridges have been removed and throw an error. |
-
 ### Optional
 
 | Variable | Description |
@@ -846,10 +844,10 @@ that fed the deterministic token-bag retrieval.
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator` so Claude handles subagent spawning natively:
+Invoke normally — the agent dispatches every spawn manifest this skill emits:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>
+bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>
 ```
 
 Each phase that spawns agents emits `SPAWN_MANIFEST: <path>` and exits 0.
@@ -956,8 +954,8 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
 ## Parallelism Note
 
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With
-`SPAWN_BRIDGE=claude` or `SPAWN_BRIDGE=codex`, `callBridge()` uses `spawnSync` (blocking),
-so parallelism is serialized. True parallel execution requires `SPAWN_BRIDGE=orchestrator`.
+Parallelism comes from ONE manifest naming every phase-1 agent: the calling agent
+dispatches them together. A per-agent manifest would serialize the fan-out.
 
 ## Telemetry (run last)
 

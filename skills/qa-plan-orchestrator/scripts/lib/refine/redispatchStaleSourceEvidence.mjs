@@ -64,7 +64,7 @@ export async function redispatchStaleSourceEvidence({ featureId, runDir, task, r
     await archiveExistingArtifacts(runDir, featureId, sourceFamily, ts)
     const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task)
     const outputFile = join(runDir, getSourceFamilyArtifactPaths(sourceFamily, featureId)[0])
-    // No try/catch — under SPAWN_BRIDGE=orchestrator this throws OrchestratorSpawnSignal
+    // No try/catch — under orchestrator dispatch this throws OrchestratorSpawnSignal
     // (relayed by refine.mjs's main guard as SPAWN_MANIFEST); control returns here only
     // after --resume, at which point reconcileRequestedSources above will have already
     // seen the fresh artifact on the NEXT invocation.

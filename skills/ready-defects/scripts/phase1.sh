@@ -144,14 +144,10 @@ fi
 
 # Build spawn manifest
 MANIFEST_FILE="$CONTEXT_DIR/phase1_spawn_manifest.json"
-INNER_BRIDGE="${INNER_SPAWN_BRIDGE:-}"
-# Never use orchestrator for inner bridge — let single-defects-analysis handle its own spawning
-if [[ "$INNER_BRIDGE" == "orchestrator" || -z "$INNER_BRIDGE" ]]; then
-  INNER_BRIDGE=""
-fi
 
-jq --arg inner_bridge "$INNER_BRIDGE" \
-  '{
+# The inner single-defects-analysis run does its own spawning; this prompt used
+# to be able to hand it a dispatch-mode override, which no longer exists.
+jq '{
     requests: [
       .defects[]
       | select(.action != "use_existing")
@@ -160,7 +156,6 @@ jq --arg inner_bridge "$INNER_BRIDGE" \
             args: {
               task: (
                 "Run single-defects-analysis for " + .key + ". "
-                + (if $inner_bridge != "" then "SPAWN_BRIDGE=" + $inner_bridge + " " else "" end)
                 + "Execute: bash skills/single-defects-analysis/scripts/orchestrate.sh "
                 + .key + " use_existing"
               ),

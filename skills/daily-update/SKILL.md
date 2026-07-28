@@ -38,10 +38,10 @@ bash skills/daily-update/scripts/run.sh [YYYY-MM-DD] [--repo owner/repo]... [--m
 
 ## Orchestrator Loop
 
-Always invoke with `SPAWN_BRIDGE=orchestrator`:
+Invoke normally:
 
 ```bash
-SPAWN_BRIDGE=orchestrator bash skills/daily-update/scripts/run.sh [YYYY-MM-DD]
+bash skills/daily-update/scripts/run.sh [YYYY-MM-DD]
 ```
 
 1. Run `bash skills/daily-update/scripts/run.sh <date>` — it exits 0 after emitting `SPAWN_MANIFEST: <path>`.

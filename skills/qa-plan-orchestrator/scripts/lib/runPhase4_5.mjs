@@ -41,7 +41,7 @@ export async function runPhase4_5(featureId, runDir) {
   if (reservoir.handled) return
   const { projectedReservoir } = reservoir
 
-  // Under SPAWN_BRIDGE=orchestrator, resolveAuditJson's dispatch throws
+  // Under orchestrator dispatch, resolveAuditJson's dispatch throws
   // OrchestratorSpawnSignal which runPhaseCli relays as SPAWN_MANIFEST — NOT
   // caught here, so it propagates unchanged. Control returns here only after
   // --resume.
