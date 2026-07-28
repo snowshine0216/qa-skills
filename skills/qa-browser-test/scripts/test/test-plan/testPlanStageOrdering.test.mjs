@@ -313,6 +313,65 @@ describe('runTestPlan — guard order (characterization)', () => {
     expect(spawns.at(-1).attempt).toBe(MAX_SPAWN_ATTEMPTS)
   })
 
+  // O10: the v1 rewrite branch. A pending v1 stage with review_feedback.md on disk
+  // builds the REWRITE prompt, carrying the feedback into the dispatched manifest.
+  //
+  // Found by probing, not by reading: replacing the `feedback ?` selector with a
+  // constant `false` — so every v1 run builds the fresh prompt — left the entire
+  // suite green. The v2 sibling asserts the NEGATIVE of this ("a stray
+  // review_feedback.md does not change the v2 wave dispatch"), and nothing asserted
+  // the positive for v1.
+  it('O10: a v1 stage with review_feedback.md builds the rewrite prompt, not the fresh one', async () => {
+    writePlan(V1_PLAN_MD)
+    writeEnvironment()
+    writeFileSync(join(runDir, 'review_feedback.md'), 'Scenario A is missing its teardown step.')
+    const state = await seedState('pending')
+
+    const error = await runTestPlan(state, { runDir }).then(() => null, (e) => e)
+
+    expect(error?.type).toBe('SpawnSignal')
+    const manifest = readFileSync(join(runDir, SPAWN_MANIFEST), 'utf8')
+    expect(manifest).toContain('## Previous Review Feedback')
+    expect(manifest).toContain('Scenario A is missing its teardown step.')
+  })
+
+  // O11: the spawn counter is scoped to the test_plan stage, so another stage's
+  // spawn history can never consume this stage's retry budget.
+  //
+  // Also found by probing: dropping `&& e.stage === 'test_plan'` from the filter left
+  // the suite green, because no fixture mixed stages. Here the run carries enough
+  // dependency_classification spawns to blow the cap on their own, and the stage must
+  // still dispatch rather than throw.
+  it('O11: another stage\'s spawn events never count against the test_plan retry budget', async () => {
+    writePlan(V1_PLAN_MD)
+    writeEnvironment()
+    seedEvents(MAX_SPAWN_ATTEMPTS, 'spawn', 'dependency_classification')
+    seedEvents(1)
+    const state = await seedState('in_progress')
+
+    const error = await runTestPlan(state, { runDir }).then(() => null, (e) => e)
+
+    expect(error?.type).toBe('SpawnSignal')
+    const spawns = readEventLines().filter((e) => e.kind === 'spawn' && e.stage === 'test_plan')
+    expect(spawns.at(-1).attempt).toBe(2)
+  })
+
+  // O12: the operator-facing hint recorded when the retry budget is spent. Nothing
+  // asserted this string, so it could be reworded — or lost — silently; O7 pins the
+  // thrown message, this pins what the operator is actually told to go look at.
+  it('O12: the exhausted-retry problem entry carries the operator hint', async () => {
+    process.env.DEBUG_MODE = 'true'
+    writePlan(V1_PLAN_MD)
+    writeEnvironment()
+    seedEvents(MAX_SPAWN_ATTEMPTS)
+    const state = await seedState('in_progress')
+
+    await runTestPlan(state, { runDir }).catch(() => null)
+
+    expect(readFileSync(join(runDir, 'debug.md'), 'utf8'))
+      .toContain('Subagent failed to write output file — check absolute path and directory permissions.')
+  })
+
   // O9: the review_feedback.md read swallows EVERY error, not just ENOENT. A
   // directory at that path throws EISDIR, and the stage still builds the FRESH
   // prompt rather than propagating — the breadth of that catch is behavior, and
