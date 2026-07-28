@@ -8,8 +8,8 @@
 // canonical/sharded progress store are both present). Originally paired with
 // materializeReviewResultSnapshot in this file; that helper moved out to its
 // own reviewArtifacts.mjs (post-review fix) because it shares no caller or
-// purpose with dispatchShardedReview — its only caller is finalReportStage.mjs's
-// runFinalReport, not the review stage. (Slice 3 said "the knowledge-save
+// purpose with dispatchShardedReview — its only caller is the final_report stage's
+// finalReportSnapshots.mjs, not the review stage. (Slice 3 said "the knowledge-save
 // stage"; wrong when written — see reviewArtifacts.mjs's own header.)
 import { join } from 'node:path'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'

@@ -1,0 +1,39 @@
+// skills/qa-browser-test/scripts/lib/run-reporting/finalReportPromptInput.mjs
+// Split out of run-reporting/finalReportStage.mjs's runFinalReport: the PURE assembly of
+// buildFinalReportPrompt's argument. Every field is passed through or derived from values
+// already read — the reads themselves live in the collaborators the driver calls first —
+// so the whole prompt-shaping surface is testable without a run dir.
+
+// Pure: Phase 1c — a skipped knowledge_save means nothing durable was captured by the run.
+// Surface it, with the reason the skip recorded, or a generic one when it recorded none. A
+// pending or completed knowledge_save is not a skip and reports nothing.
+export function deriveKnowledgeSaveSkipped(task) {
+  const stage = task.stages?.knowledge_save
+  if (stage?.status !== 'skipped') return null
+  return stage.skipped_reason ?? 'knowledge_save was skipped'
+}
+
+// Pure: the complete buildFinalReportPrompt input.
+export function buildFinalReportPromptInput({
+  task, runDir, reportPath, tally, snapshots, coverage,
+  findingsSection, strategyTestRunDir, costReportAvailable,
+}) {
+  return {
+    runId: task.run_id,
+    runDir,
+    // D3: total counts every planned scenario, including those with no result.json.
+    summary: { total: tally.allScenarioResults.length, ...tally.counts },
+    progressSnapshotPath: snapshots.progressSnapshotPath,
+    objectsSnapshotPath: snapshots.objectsSnapshotPath,
+    reviewSnapshotPath: snapshots.reviewSnapshotPath,
+    scenarioResults: tally.allScenarioResults,
+    outputFile: reportPath,
+    strategyTestRunDir,
+    costReportAvailable,
+    findingsSection,
+    coverageStatus: coverage.coverageStatus,
+    checkResults: coverage.checkResults,
+    gateWaivers: coverage.gateWaivers,
+    knowledgeSaveSkipped: deriveKnowledgeSaveSkipped(task),
+  }
+}

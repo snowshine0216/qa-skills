@@ -329,11 +329,6 @@
       "lines": 137
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
-      "name": "runFinalReport",
-      "lines": 154
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
       "name": "runReproReport",
       "lines": 66
