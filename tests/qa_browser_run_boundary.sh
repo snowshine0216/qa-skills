@@ -87,4 +87,37 @@ named="$(resolve --resume --run-id 20260101T000000Z-deadbeef)"
 # 8. Runs land under the MAIN root, never a worktree root.
 [[ "${first}" == "${SANDBOX}/"* ]] || fail "run dir escaped the configured main root: ${first}"
 
-printf 'PASS: qa_browser_run_boundary (8 assertions)\n'
+# --- READ paths -------------------------------------------------------------
+# run.sh's --status and --repro-report take an ISSUE_KEY and were rewired from
+# the flat run_dir() to latest_run_dir(). They must resolve an existing run and
+# must NEVER mint one: a reporting verb that silently creates a run directory
+# would put an empty run in the feature's history and move `latest` onto it.
+# shellcheck source=/dev/null
+source "${ROOT}/skills/qa-browser-test/scripts/lib/common.sh"
+
+# 9. The read path resolves to a real run of the feature.
+read_dir="$(latest_run_dir "${KEY}")" || fail "latest_run_dir failed for a feature that has runs"
+[[ -d "${read_dir}" ]] || fail "latest_run_dir returned a non-directory: ${read_dir}"
+[[ "${read_dir}" == "${SANDBOX}/output/qa-browser-test/${KEY}/runs/"* ]] \
+  || fail "latest_run_dir escaped the feature's runs/: ${read_dir}"
+
+# 10. It prefers the FINALIZED run. `first` was finalized in step 5; the two
+#     later ones were not, and a reporting verb must not default to a run that
+#     never produced a report.
+[[ "${read_dir}" == "${first}" ]] \
+  || fail "latest_run_dir returned '${read_dir}', expected the finalized run '${first}'"
+
+# 11. It does NOT mint. Count is unchanged by the read.
+count="$(find "${SANDBOX}/output/qa-browser-test/${KEY}/runs" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+[[ "${count}" -eq 3 ]] || fail "a read path changed the run count (expected 3, found ${count})"
+
+# 12. An unknown feature is refused, not invented.
+set +e
+missing_out="$(latest_run_dir "BCIN-00000" 2>&1)"
+missing_rc=$?
+set -e
+[[ "${missing_rc}" -ne 0 ]] || fail "latest_run_dir succeeded for a feature with no runs: ${missing_out}"
+[[ ! -d "${SANDBOX}/output/qa-browser-test/BCIN-00000" ]] \
+  || fail "the read path created a directory for an unknown feature"
+
+printf 'PASS: qa_browser_run_boundary (12 assertions)\n'
