@@ -9,7 +9,7 @@
 // leaf's own physical-home contract (imports directly from
 // draftPaths/draftPathResolver.mjs, never through the runPhase.mjs facade).
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -158,5 +158,68 @@ describe('resolvePreviousDraftPath', () => {
   it('throws for a phaseId with no configured previous-phase mapping', async () => {
     const runDir = makeRunDir()
     await expect(resolvePreviousDraftPath({}, runDir, 'phase1')).rejects.toThrow(/No previous draft mapping configured for phase1/)
+  })
+})
+
+// Adversarial pre-landing review (A1/A2). Choosing the interposed draft on
+// FILENAME EXISTENCE alone is wrong in two reachable ways, both of which put a
+// STALE file in front of phase 5a as its baseline:
+//   A1 — phase4_5 is NOT in ROUND_TRACKED_PHASES, and shortCircuitXfAudit
+//        guarantees "no draft mutation" when the XF lane is switched off. So a
+//        run that did round 1 with XF on and a later round with XF off leaves
+//        qa_plan_phase4_5_r1.md sitting next to a fresh qa_plan_phase4b_r2.md.
+//   A2 — a crashed or interrupted 4.5 leaves a zero-byte draft, which then beats
+//        a perfectly good phase4b draft and halts phase 5a on an empty baseline.
+// The interposed draft only wins when it is at least as NEW as the phase it
+// interposes on. (The reviewer also claimed round-2 content would be discarded
+// entirely; that part is wrong — phase 5a's input draft comes from
+// task.latest_draft_path via resolvePhasePaths, not from this function.)
+describe('resolvePreviousDraftPath — the interposed draft must not be stale (A1/A2)', () => {
+  const backdate = (path, msAgo) => {
+    const when = new Date(Date.now() - msAgo)
+    utimesSync(path, when, when)
+  }
+
+  it('falls back to phase4b when the phase4_5 draft predates it (XF switched off for a later round)', async () => {
+    const runDir = makeRunDir()
+    const xf = join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md')
+    const b2 = join(runDir, 'drafts', 'qa_plan_phase4b_r2.md')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), '# round 1')
+    writeFileSync(xf, '# round 1 + XF injections')
+    backdate(xf, 120_000)
+    writeFileSync(b2, '# round 2, XF lane off')
+
+    expect(await resolvePreviousDraftPath({}, runDir, 'phase5a')).toBe(b2)
+  })
+
+  it('still prefers phase4_5 when it is the newer draft (the normal XF-on round)', async () => {
+    const runDir = makeRunDir()
+    const b1 = join(runDir, 'drafts', 'qa_plan_phase4b_r1.md')
+    const xf = join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md')
+    writeFileSync(b1, '# phase4b')
+    backdate(b1, 120_000)
+    writeFileSync(xf, '# phase4b + XF injections')
+
+    expect(await resolvePreviousDraftPath({}, runDir, 'phase5a')).toBe(xf)
+  })
+
+  it('ignores a zero-byte phase4_5 draft left by an aborted audit', async () => {
+    const runDir = makeRunDir()
+    const b1 = join(runDir, 'drafts', 'qa_plan_phase4b_r1.md')
+    writeFileSync(b1, '# phase4b')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '')
+
+    expect(await resolvePreviousDraftPath({}, runDir, 'phase5a')).toBe(b1)
+  })
+
+  it('applies the same staleness rule to phase4b/phase4c', async () => {
+    const runDir = makeRunDir()
+    const c1 = join(runDir, 'drafts', 'qa_plan_phase4c_r1.md')
+    const a2 = join(runDir, 'drafts', 'qa_plan_phase4a_r2.md')
+    writeFileSync(c1, '# compressed round 1')
+    backdate(c1, 120_000)
+    writeFileSync(a2, '# candidate round 2')
+
+    expect(await resolvePreviousDraftPath({}, runDir, 'phase4b')).toBe(a2)
   })
 })

@@ -46,9 +46,18 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
     return { written: false, reason: 'plan declares no fixtures required' }
   }
 
+  // Pre-landing review: `baselinePath || planPath` would silently restore the
+  // livelock when a caller passes '' or null, because planPath at the
+  // finalization-companion step is the file that pass just rewrote. `undefined`
+  // is the documented default (every pre-existing caller omits it); anything
+  // else falsy is a programming error and says so.
+  if (baselinePath !== undefined && !baselinePath) {
+    return { written: false, reason: `baselinePath was passed as ${JSON.stringify(baselinePath)} — omit it to default to planPath, or pass the phase's real input draft; falling back silently would reintroduce the phase-7 re-dispatch livelock` }
+  }
+
   const fn = classifyFn ?? defaultClassifyViaAgent
   try {
-    const result = await fn({ planPath, outputPath, featureId, baselinePath: baselinePath || planPath })
+    const result = await fn({ planPath, outputPath, featureId, baselinePath: baselinePath ?? planPath })
     if (result?.written !== true) {
       return { written: false, reason: result?.error || 'classifier reported no output' }
     }
@@ -127,7 +136,13 @@ export async function resolveInventoryMatches({ featureId, planText = '', env = 
 // so the manifest was stale BY CONSTRUCTION — deleted and re-dispatched on every pass, a
 // livelock reproduced on three consecutive passes. The phase's own input draft is the
 // stable comparand: it carries the plan content the manifest was actually derived from.
+// Pre-landing review: a MISSING baseline is not "fresh". statSync would throw
+// ENOENT, emitObjectsManifest's catch would turn that into {written:false}, and
+// phase 7 would log `[objects] skipped:` and still report completed — the
+// manifest silently absent rather than regenerated. Treat it as stale so the
+// classifier re-runs against a plan we can actually compare.
 function isManifestStale(outputPath, baselinePath) {
+  if (!existsSync(baselinePath)) return true
   return statSync(outputPath).mtimeMs < statSync(baselinePath).mtimeMs
 }
 

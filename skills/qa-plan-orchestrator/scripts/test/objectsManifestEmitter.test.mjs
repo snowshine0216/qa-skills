@@ -425,3 +425,34 @@ describe('emitObjectsManifest — staleness baselines on the phase input, not th
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 })
+
+// Pre-landing review (both reviewers, P1). Two ways the baselinePath seam could
+// fail quietly, in a function whose whole purpose is to stop a silent loop.
+describe('emitObjectsManifest — baselinePath cannot fail silently (pre-landing review)', () => {
+  it('does not reuse a manifest when the baseline is missing — it regenerates rather than skipping', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+
+    // A baseline that does not exist must not degrade into `{written:false}` via
+    // a statSync ENOENT caught by the outer handler — that skips the manifest
+    // entirely and phase 7 still reports completed.
+    await expect(emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', baselinePath: join(tmp, 'gone.md'),
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+
+  it('treats an explicitly-falsy baselinePath as a programming error, not as "use planPath"', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+
+    // `baselinePath: ''` silently falling back to planPath is how the livelock
+    // comes back: planPath at the companion step is the file that pass rewrote.
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', baselinePath: '' })
+    expect(result.written).toBe(false)
+    expect(result.reason).toMatch(/baselinePath/i)
+  })
+})

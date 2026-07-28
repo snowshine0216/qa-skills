@@ -20,7 +20,7 @@
 // not part of the runPhase4_5.mjs reverse-dependency this seam exists to
 // fix) import both back from here rather than each keeping a private copy.
 
-import { readdir, mkdir, copyFile } from 'node:fs/promises'
+import { readdir, mkdir, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
@@ -48,6 +48,31 @@ export async function findLatestPhaseDraftPath(runDir, phaseId) {
     .filter(Boolean)
     .sort((left, right) => right.round - left.round)
   return rounds[0]?.path || ''
+}
+
+// An optional phase (phase4c before phase4b, phase4_5 before phase5a) only
+// supplies the baseline when its draft is REAL and CURRENT — present, non-empty,
+// and at least as new as the draft of the phase it interposes on.
+//
+// Adversarial pre-landing review (A1/A2). Existence alone is not enough:
+//   * phase4_5 is not in ROUND_TRACKED_PHASES and shortCircuitXfAudit guarantees
+//     "no draft mutation" when the XF lane is off, so a run that did round 1 with
+//     the audit ON and a later round with it OFF leaves a round-1 4.5 draft beside
+//     a fresh phase4b round-2 draft — and the stale one would win on filename;
+//   * a crashed 4.5 leaves a zero-byte draft that would beat a good phase4b draft
+//     and halt phase 5a on an empty baseline.
+// Returns '' to mean "fall back to the mapped previous phase".
+async function resolveInterposedDraftPath(runDir, interposedPhase, mappedPhase) {
+  const interposed = await findLatestPhaseDraftPath(runDir, interposedPhase)
+  if (!interposed) return ''
+  const interposedStat = await stat(interposed).catch(() => null)
+  if (!interposedStat || interposedStat.size === 0) return ''
+
+  const mapped = mappedPhase ? await findLatestPhaseDraftPath(runDir, mappedPhase) : ''
+  if (!mapped) return interposed
+  const mappedStat = await stat(mapped).catch(() => null)
+  if (!mappedStat) return interposed
+  return interposedStat.mtimeMs >= mappedStat.mtimeMs ? interposed : ''
 }
 
 export async function resolvePreviousDraftPath(task, runDir, phaseId) {
@@ -81,7 +106,9 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   // file. A disabled/skipped 4.5 writes no draft, so absence correctly means phase4b.
   const OPTIONAL_INTERPOSED_PHASE = { phase4b: 'phase4c', phase5a: 'phase4_5' }
   const interposedPhase = OPTIONAL_INTERPOSED_PHASE[phaseId]
-  const interposedDraftOnDisk = interposedPhase ? await findLatestPhaseDraftPath(runDir, interposedPhase) : ''
+  const interposedDraftOnDisk = interposedPhase
+    ? await resolveInterposedDraftPath(runDir, interposedPhase, previousMap[phaseId])
+    : ''
   const previousPhase = interposedDraftOnDisk ? interposedPhase : previousMap[phaseId]
   if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
 

@@ -6,7 +6,7 @@
 // requested source families and no supporting issues (the trivial no-op
 // shape) must complete cleanly.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { postValidatePhase1 } from '../../lib/postValidate/postValidatePhase1.mjs'
@@ -203,5 +203,43 @@ describe('postValidatePhase1 — rejects a multi-id change_id cell in the github
 
     const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(taskAfter.current_phase).toBe('phase_1_evidence_gathering')
+  })
+})
+
+// Pre-landing review (P0). `fileExists` is access(F_OK) — "present" is not
+// "readable". A traceability artifact that exists but cannot be read (EACCES,
+// EISDIR, a TOCTOU delete between the two calls) used to degrade to '', which
+// the validator reports as zero failures, and phase 1 printed PHASE_1_COMPLETE.
+// That is the exact failure shape this gate exists to kill: fixtureFeasibilityGate
+// degrades the SAME unreadable artifact to an empty change-id set, so every spine
+// citation goes unresolvable and the run dies three phases later naming the spine
+// value rather than the artifact. A validation gate that cannot read its input
+// must fail closed, not report clean.
+describe('postValidatePhase1 — an unreadable traceability artifact fails closed', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { chmodSync(join(runDir, 'context'), 0o755); rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('halts rather than reporting clean when the artifact exists but cannot be read', async () => {
+    const featureId = 'TEST-1-TRACEABILITY-UNREADABLE'
+    runDir = await buildFixture(
+      featureId,
+      { requested_source_families: ['github'], supporting_issue_keys: [] },
+      { spawn_history: [githubSpawnHistoryEntry(featureId)] },
+    )
+    writeFileSync(join(runDir, 'context', `github_diff_${featureId}.md`), 'Evidence-Status: available\n')
+    const artifact = join(runDir, 'context', `github_traceability_${featureId}.md`)
+    writeFileSync(artifact, '## GitHub Traceability\n\n| change_id |\n| --- |\n| PR-1 |\n')
+    chmodSync(artifact, 0o000)
+    const state = await loadState(featureId, runDir)
+
+    let caught = null
+    try { await postValidatePhase1(state) } catch (err) { caught = err }
+
+    expect(caught, 'an unreadable traceability artifact must not pass silently').not.toBeNull()
+    expect(caught.message).toMatch(/could not be read|unreadable/i)
+    expect(caught.message).toContain(`github_traceability_${featureId}.md`)
+    expect(caught.code).toBe(2)
   })
 })
