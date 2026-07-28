@@ -13,8 +13,8 @@ import {
 
 // Review follow-up (fix A4 review): commitUnit rejects a bad result.json BEFORE any write in
 // all five of these cases — the legacy RESULT_INVALID (missing/invalid top-level status) and
-// the four component-aware evidence codes atomicUnitCommit.mjs's checkComponentAwareResult can
-// raise. Every one of them is an actionable, pre-write commit rejection and must map to the
+// the four component-aware evidence codes commitResultValidation.mjs's checkComponentAwareResult
+// can raise. Every one is an actionable, pre-write commit rejection and must map to the
 // same exit 3 — a Set (not four near-identical `else if` branches) so a fifth future code is
 // one line to add, not a forgotten conditional that silently falls through to the generic
 // `throw err` below (exit 1, indistinguishable from an unhandled crash — exactly the gap this
@@ -106,7 +106,7 @@ export async function handleReconcile(opts) {
 export async function handleMarkDispatched(opts) {
   const isObject = opts.stage === 'mark-object-dispatched'
   // Checklist 2 Task 6 follow-up (mirrors #374): a strategy-object retry now books a REAL,
-  // strictly-increasing generation via objectCreationStage.mjs's objectGenerationFor (= prior object_start
+  // strictly-increasing generation via objectPendingSelection.mjs's generationFor (= prior object_start
   // count + 1) exactly like a scenario dispatch's attemptCount-derived generation — so it must
   // state --attempt explicitly too. Before this, --attempt was optional-default-1 for every
   // mark-object-dispatched call, so a retry's object_start silently defaulted to attempt 1 and

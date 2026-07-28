@@ -41,10 +41,6 @@
       "lines": 229
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
-      "lines": 371
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
       "lines": 362
     },
@@ -177,10 +173,6 @@
       "lines": 546
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
-      "lines": 481
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
       "lines": 406
     },
@@ -263,11 +255,6 @@
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/dependencyClassificationStage.mjs",
       "name": "runDependencyClassification",
       "lines": 125
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
-      "name": "runObjectCreation",
-      "lines": 268
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
@@ -413,11 +400,6 @@
       "path": "skills/qa-browser-test/scripts/lib/test-plan/testPlanStage.mjs",
       "name": "runTestPlan",
       "lines": 119
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
-      "name": "commitUnitLocked",
-      "lines": 274
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",

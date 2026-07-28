@@ -193,7 +193,7 @@ function loadMetas(runDir, scenarios) {
 }
 
 // coverage-contract v2 (Task 6): read each scenario's result.json check_results[] (written
-// by atomicUnitCommit.mjs's extendResultWithChecks). A v1 result.json (no check_results
+// by commitResultProjection.mjs's check extension). A v1 result.json (no check_results
 // field) or a missing result.json simply contributes nothing — buildStatusJson's own
 // `?? []` default covers the gap.
 function loadCheckResultsById(runDir, scenarios) {

@@ -1,0 +1,92 @@
+// Phase 2 of a unit commit (atomicUnitCommit.mjs's commitUnitLocked): fold this pass's
+// derived facts — canonical error codes, and the coverage-contract v2 check results — into
+// the unit's result.json, writing it back only when the document actually changed.
+// Relocated from commitUnitLocked, which is the only caller.
+import { join } from 'node:path'
+import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { normalizeErrors } from '../defect-detection/errorCodes.mjs'
+import { unitResultPath, unitCheckJournalPath } from './unitContainer.mjs'
+import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
+
+/**
+ * Pure. The `ORIGINAL→CANONICAL, ...` summary for the codes coerced on THIS pass, or `null`
+ * when nothing was coerced.
+ *
+ * `original_code` persists on disk after the first commit, so it cannot be the trigger on
+ * its own — otherwise every re-commit of an already-coerced unit would re-warn spuriously.
+ * The discriminator is that the RAW code at the same index still differs from the canonical
+ * one, which is only true the first time. normalizeErrors maps element-for-element, so the
+ * index alignment between `rawErrors` and `canonicalErrors` holds by construction.
+ */
+export function describeCoercedCodes(rawErrors, canonicalErrors) {
+  const coercedThisPass = canonicalErrors.filter(
+    (e, i) => e.original_code !== undefined && rawErrors[i]?.code !== e.code)
+  if (coercedThisPass.length === 0) return null
+  return coercedThisPass.map((e) => `${e.original_code}→${e.code}`).join(', ')
+}
+
+/**
+ * Pure. `result` with its errors replaced by the canonical set.
+ *
+ * Unconditional by design. The caller used to gate this spread on a
+ * `JSON.stringify(result.errors) !== JSON.stringify(canonicalErrors)` pre-check, but the
+ * write itself is already gated on the projected document differing from `result` — and a
+ * spread that replaces a key with an equal value preserves insertion order, so it
+ * stringifies identically and the write is skipped anyway. The pre-check only duplicated
+ * the comparison that decides the write.
+ */
+export function applyCanonicalErrors(result, canonicalErrors) {
+  return { ...result, errors: canonicalErrors }
+}
+
+/** Effect boundary: normalize this unit's error codes, warning once for codes coerced now. */
+export function canonicalizeUnitErrors(result, unitId) {
+  const rawErrors = result.errors ?? []
+  const canonicalErrors = normalizeErrors(rawErrors)
+  const summary = describeCoercedCodes(rawErrors, canonicalErrors)
+  if (summary) console.warn(`[atomicUnitCommit] error codes coerced for ${unitId}:`, summary)
+  return canonicalErrors
+}
+
+// coverage-contract v2 (Task 6): fold in check_results/fingerprints/coverage_depth whenever
+// this unit has manifest-owned checks. A pure v1 run (no coverage_execution_manifest.json)
+// or a v2 unit with no checks assigned to it (e.g. an object) returns `projected` unchanged,
+// so v1 result.json shape is preserved exactly. deriveCheckResults/extendResultWithChecks
+// (checkResult.mjs) already default un-journaled checks sanely, so an empty/missing journal
+// is fine here.
+async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projected }) {
+  const coverageManifest = kind === 'scenario'
+    ? await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+    : null
+  const unitChecks = (coverageManifest?.checks || []).filter((c) => c.unit_id === unitId)
+  if (unitChecks.length === 0) return projected
+
+  const journal = await readJson(unitCheckJournalPath(containerDir), [])
+  const unit = (coverageManifest.execution_units || []).find((u) => u.id === unitId) || null
+  const extended = extendResultWithChecks(projected, journal, { ...coverageManifest, checks: unitChecks }, unit)
+
+  // Diagnostic ONLY (P1 #374): committing with required checks still `pending` is a
+  // coverage hole the operator has to act on, and until now nothing said WHICH checks
+  // were missing. Deliberately does not change result.status or the commit outcome —
+  // the coverage gate (review/coverageGate.mjs) remains the sole enforcement point.
+  const pendingIds = pendingRequiredCheckIds(extended.check_results)
+  if (pendingIds.length > 0) {
+    console.warn(`[atomicUnitCommit] required checks still pending for ${unitId}: ${pendingIds.join(', ')}`)
+  }
+  return extended
+}
+
+/**
+ * Projects `result` forward and persists it. WRITES back only when the projection actually
+ * differs from what is on disk (error normalization and/or the v2 extension), so
+ * reconcileFromDisk and auditScreenshots see canonical codes without churning result.json
+ * on every re-commit.
+ */
+export async function projectAndPersistResult({ runDir, containerDir, kind, unitId, result, canonicalErrors }) {
+  const projected = await extendWithUnitChecks({
+    runDir, containerDir, kind, unitId, projected: applyCanonicalErrors(result, canonicalErrors),
+  })
+  if (JSON.stringify(projected) !== JSON.stringify(result)) {
+    await writeJsonAtomic(unitResultPath(containerDir), projected)
+  }
+}

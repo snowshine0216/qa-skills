@@ -171,7 +171,7 @@ describe('buildOrderWithinPage', () => {
 })
 
 describe('pageBuildUnits — F6 zero-object pages', () => {
-  it('F6: pageBuildUnits includes zero-object pages; the runObjectCreation pageDone logic skips them as done', () => {
+  it('F6: pageBuildUnits includes zero-object pages; objectMatrixDispatch.mjs pageIsDone skips them as done', () => {
     // Build a minimal manifest with one page that has no objects
     const m = {
       schema_version: 'sub-object-v1',
@@ -192,7 +192,7 @@ describe('pageBuildUnits — F6 zero-object pages', () => {
     const emptyUnit = units.find(u => u.pageId === '1.2')
     expect(emptyUnit).toBeDefined()
     expect(emptyUnit.objects).toHaveLength(0)
-    // The runObjectCreation pageDone logic: pageDone = (u) => u.objects.length === 0 || u.objects.every(...)
+    // Mirrors objectMatrixDispatch.mjs's pageIsDone (pinned directly in objectMatrixDispatch.test.mjs)
     // Verify the semantics: zero-object unit is "done" (must not stay pending forever)
     const pageDone = (u) => u.objects.length === 0 || u.objects.every((o) => o.created === true)
     expect(pageDone(emptyUnit)).toBe(true)

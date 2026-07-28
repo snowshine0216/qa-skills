@@ -61,7 +61,7 @@ async function applyObjectStatusUpdate(updater, runDir, transform) {
 }
 
 // I/O: object-status mutation for a caller that already holds the commit
-// lock (atomicUnitCommit.mjs's commitUnitLocked/commitCheckLocked).
+// lock (commitObjectManifestSync.mjs, inside commitUnitLocked's withCommitLock).
 export function updateObjectStatusLocked(runDir, transform) {
   return applyObjectStatusUpdate(updateObjectsManifestLocked, runDir, transform)
 }
@@ -94,10 +94,10 @@ function mergeComponents(priorComponents, incomingComponents) {
 // Pure: fields.components (when a non-empty array) is the ONLY authoritative signal for an
 // entry's status — checklist 2 / Task 4, binding requirement 1. A direct `fields.status` is
 // validated against the derivation but never wins on conflict: componentReadiness.mjs's own
-// commit-time validation (checkComponentAwareResult, atomicUnitCommit.mjs) already rejects a
-// disagreeing pair before it ever reaches this module, so derivation "winning" here is a
+// commit-time validation (checkComponentAwareResult, commitResultValidation.mjs) already rejects
+// a disagreeing pair before it ever reaches this module, so derivation "winning" here is a
 // silent no-op in the normal case and a defense-in-depth backstop otherwise. Each component
-// wrapper carries its verification record under `.verification` (the shape atomicUnitCommit.mjs
+// wrapper carries its verification record under `.verification` (the shape the commit boundary
 // stores: `{component_id, status, verification}`) — `c.verification ?? c` tolerates a caller
 // (or a hand-built test fixture) passing bare verification records directly.
 //
@@ -206,8 +206,8 @@ export function summarizeStatus(manifest) {
   if (isSubObjectV1(manifest)) {
     // out_of_scope: 0 — defensive insurance, not reachable today. Sub-object-v1 (matrix)
     // objects never carry iteration_fixture_bindings and are never routed through
-    // reconcileObjectsToCreate (the matrix path in objectCreationStage.mjs's runObjectCreation
-    // returns/throws its spawn signal before the v3 reconcile block runs, and
+    // reconcileObjectsToCreate (the matrix path in objectMatrixDispatch.mjs returns/throws
+    // its spawn signal before the v3 reconcile block runs, and
     // reconcileObjectsToCreate only ever maps strategy_objects[]/standalone_files[]) —
     // but keeping this branch's output shape identical to the legacy branch's costs
     // nothing and guards against the same NaN class of bug if that ever changes.

@@ -144,7 +144,7 @@ export function componentReady(entry, componentId) {
 }
 
 // Pure: the single "is this object a retry candidate" predicate (Task 6) — shared by
-// runStage's isPending and the retry-scoped prompt builders. Unwraps `c.verification ?? c`
+// objectPendingSelection.mjs's isPendingObject and the prompt builders. Unwraps `c.verification ?? c`
 // (wrapper or bare record); only a STRUCTURALLY VALID 'failed' record counts, so a
 // hand-built fixture can't masquerade as a real retry candidate.
 export function hasFailedComponent(entry) {

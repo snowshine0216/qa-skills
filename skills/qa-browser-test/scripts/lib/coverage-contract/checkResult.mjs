@@ -3,7 +3,7 @@
 // for redispatch/resume (Task 6, ADR 0024 D7/D9).
 //
 // deriveCheckResults is intentionally manifest-scoped, not unit-scoped: it maps whatever
-// `manifest.checks` the caller passes (the whole manifest, or — as atomicUnitCommit.mjs
+// `manifest.checks` the caller passes (the whole manifest, or — as commitResultProjection.mjs
 // does — pre-filtered to one execution unit's checks) against the journal's latest event
 // per check_id. This keeps the module ignorant of "units" as a concept; the caller decides
 // the scope.

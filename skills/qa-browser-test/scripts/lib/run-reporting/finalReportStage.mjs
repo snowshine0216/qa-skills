@@ -121,7 +121,7 @@ export async function runFinalReport(state, opts) {
   // check_results (Task 6) into the final report prompt. Mirrors showStatus.mjs's
   // loadCoverageSummary composition of the SAME exported pure helpers, reusing
   // scenarioResults already read above (each v2 result.json already carries its own
-  // check_results[] — atomicUnitCommit.mjs's extendResultWithChecks) instead of
+  // check_results[] — commitResultProjection.mjs's check extension) instead of
   // re-reading every result.json a second time. Stays null/[] for a v1 run (no
   // coverage_execution_manifest.json) so buildFinalReportPrompt's v1 rendering is
   // byte-identical to before this wiring.
