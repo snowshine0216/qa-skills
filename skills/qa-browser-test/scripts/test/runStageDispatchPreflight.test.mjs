@@ -11,7 +11,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { defaultTask } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')

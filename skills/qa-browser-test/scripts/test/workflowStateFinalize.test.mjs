@@ -17,7 +17,8 @@
 // task.json.status stays the in-pipeline signal and is deliberately NOT
 // repurposed — one rule for "is this run over?", read by the shared layer.
 import { describe, it, expect } from 'vitest'
-import { defaultRun, finishStage, defaultTask } from '../lib/run-context/workflowState.mjs'
+import { finishStage, defaultTask } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
 

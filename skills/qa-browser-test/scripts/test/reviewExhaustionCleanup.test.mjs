@@ -33,7 +33,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
+import { defaultTask } from '../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
 // Narrowest possible boundary mock: node:fs/promises is passed through verbatim EXCEPT
 // unlink of review_exhaustion_result.json, which throws `mockState.unlinkError` when set.

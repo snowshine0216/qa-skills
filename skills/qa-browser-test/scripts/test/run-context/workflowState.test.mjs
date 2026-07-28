@@ -2,22 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import {
-  STAGE_ORDER,
-  defaultTask,
-  defaultRun,
-  loadState,
-  saveState,
-  updateStageStatus,
-  updateScenarioStatus,
-  isRunCompleted,
-  beginStage,
-  finishStage,
-  listPendingItems,
-  beginStageWithEvent,
-  finishStageWithEvent,
-  resetStage,
-} from '../../lib/run-context/workflowState.mjs'
+import { STAGE_ORDER, defaultTask, loadState, saveState, updateStageStatus, updateScenarioStatus, isRunCompleted, beginStage, finishStage, listPendingItems, beginStageWithEvent, finishStageWithEvent, resetStage } from '../../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {

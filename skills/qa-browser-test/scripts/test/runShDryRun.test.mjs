@@ -9,8 +9,27 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUN_SH = join(REPO_ROOT, 'skills/qa-browser-test/scripts/run.sh')
-const RUNS_ROOT = join(REPO_ROOT, 'output', 'qa-browser-test')
-const STRATEGY_RUNS_ROOT = join(REPO_ROOT, 'output', 'strategy-test', 'runs')
+
+// These spawn the real run.sh, which now resolves its output root to the MAIN
+// worktree root. Left unsandboxed they would write test runs into the main
+// checkout's output/ tree from whichever worktree happened to run them — so
+// each test gets its own root via QA_SKILLS_MAIN_ROOT and cleans up one dir.
+// (Before the run-scoped layout this test wrote to the worktree's own output/
+// and swept it with two rmSync calls; the sandbox subsumes both.)
+function sandboxEnv(root) {
+  return { ...process.env, QA_SKILLS_MAIN_ROOT: root, QA_LIBRARY_DEFAULT_PASS: 'p' }
+}
+
+// A run now lives at <feature>/runs/<minted-run-id>/, so a test cannot name its
+// directory in advance — it enumerates the one run the dry run minted.
+function soleRunDir(root, feature) {
+  const runsRoot = join(root, 'output', 'qa-browser-test', feature, 'runs')
+  const entries = readdirSync(runsRoot)
+  if (entries.length !== 1) {
+    throw new Error(`expected exactly one run under ${runsRoot}, found ${entries.length}: ${entries}`)
+  }
+  return join(runsRoot, entries[0])
+}
 
 
 // Task 18: --help must advertise the migration verb (pure-bash usage heredoc,
@@ -39,10 +58,11 @@ describe('run.sh --help', () => {
 })
 
 describe('run.sh --dry-run', () => {
-  let tmpPlanDir, qaPlan, runId, extraTmpDir
+  let tmpPlanDir, qaPlan, runId, extraTmpDir, mainRoot
 
   beforeEach(() => {
     tmpPlanDir = mkdtempSync(join(tmpdir(), 'qabt-runsh-plan-'))
+    mainRoot = mkdtempSync(join(tmpdir(), 'qabt-runsh-root-'))
     runId = `test-dry-run-${Date.now()}`
     extraTmpDir = null
     qaPlan = join(tmpPlanDir, 'qa_plan.md')
@@ -51,9 +71,8 @@ describe('run.sh --dry-run', () => {
 
   afterEach(() => {
     rmSync(tmpPlanDir, { recursive: true, force: true })
+    rmSync(mainRoot, { recursive: true, force: true })
     if (extraTmpDir) try { rmSync(extraTmpDir, { recursive: true, force: true }) } catch (_) {}
-    try { rmSync(join(RUNS_ROOT, runId), { recursive: true, force: true }) } catch (_) {}
-    try { rmSync(join(STRATEGY_RUNS_ROOT, runId), { recursive: true, force: true }) } catch (_) {}
   })
 
   it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 90_000 }, () => {
@@ -65,22 +84,37 @@ describe('run.sh --dry-run', () => {
       '--dry-run',
       '--skip-confirm',
     ], {
-      env: {
-        ...process.env,
-        QA_LIBRARY_DEFAULT_PASS: 'p',
-      },
+      env: sandboxEnv(mainRoot),
       timeout: 60000,
       encoding: 'utf8',
     })
 
     expect(result.status).toBe(0)
 
-    const runDir = join(RUNS_ROOT, runId)
+    const runDir = soleRunDir(mainRoot, runId)
     const manifests = readdirSync(runDir).filter((f) => f.startsWith('spawn_manifest_'))
     for (const m of manifests) {
       const text = readFileSync(join(runDir, m), 'utf8')
       expect(text).not.toContain('WIKI_INJECTED')
     }
+  })
+
+  // The run-scoped layout's whole point: a second run of the same feature is a
+  // NEW directory, and the first survives. Before this it was the same
+  // directory, which is why six hand-made backup dirs exist on disk.
+  it('refuses a second run over an unfinalized one instead of overwriting it', { timeout: 120_000 }, () => {
+    const args = [RUN_SH, '--qa-plan', qaPlan, '--run-id', runId,
+      '--library-url', 'https://lib', '--library-user', 'u:p', '--dry-run', '--skip-confirm']
+    const opts = { env: sandboxEnv(mainRoot), timeout: 60000, encoding: 'utf8' }
+
+    expect(spawnSync('bash', args, opts).status).toBe(0)
+    const first = soleRunDir(mainRoot, runId)
+
+    const second = spawnSync('bash', args, opts)
+    expect(second.status).not.toBe(0)
+    expect(second.stderr).toContain('--resume')
+    // Still exactly one run, and it is the original.
+    expect(soleRunDir(mainRoot, runId)).toBe(first)
   })
 
   it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 90_000 }, () => {
@@ -95,10 +129,7 @@ describe('run.sh --dry-run', () => {
       '--dry-run',
       '--skip-confirm',
     ], {
-      env: {
-        ...process.env,
-        QA_LIBRARY_DEFAULT_PASS: 'p',
-      },
+      env: sandboxEnv(mainRoot),
       timeout: 60000,
       encoding: 'utf8',
     })
@@ -122,10 +153,7 @@ describe('run.sh --dry-run', () => {
       '--dry-run',
       '--skip-confirm',
     ], {
-      env: {
-        ...process.env,
-        QA_LIBRARY_DEFAULT_PASS: 'p',
-      },
+      env: sandboxEnv(mainRoot),
       timeout: 60000,
       encoding: 'utf8',
     })
