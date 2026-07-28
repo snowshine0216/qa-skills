@@ -5,13 +5,15 @@ qa-browser-test, but deliberately not fixed in this slice — each deserves
 its own PR and its own reviewer, and fixing them here would blur a
 structural-movement-only slice with behavior changes.
 
-## STATUS (2026-07-28) — D1 and D3–D10 are CLOSED
+## STATUS (2026-07-28) — every entry in this register is now CLOSED or ruled on
 
 - **D1** — fixed in its own PR: `runStage.mjs` now uses `lib/isMainModule.mjs` and is
   listed in `test-support/tests/mainGuardSymlink.test.mjs`'s `ENTRY_POINTS`.
 - **D3–D10** — closed by the single mechanical comment-reconciliation pass those entries
   repeatedly asked for. **63 files, comments only** (mechanically verified: zero
   non-comment lines in the diff).
+- **The vacuous boundary test** (the one thing that pass deliberately deferred, recorded
+  below) — closed in its own PR, [#441](https://github.com/xuyin_mstr/qa-skills/pull/441).
 - **D2** stands as recorded — a ruled-on deviation, not a defect to fix.
 - **D5 item 2 / D6 item 2 remain retracted.** Re-read at HEAD during the pass; the
   `objectCreationStage.mjs` sentence parses exactly as the retraction says and was left
@@ -46,16 +48,31 @@ them.** Every stale line-number citation the register recorded (D3's `:1088`/`:1
 D5's `(2860)`/`(2200, 2479)`, D7's `~runStage.mjs:2337`) was stale *before* the slice that
 noticed it. A file-plus-symbol reference survives a move; a line number does not.
 
-### One thing this pass deliberately did NOT fix
+### One thing this pass deliberately did NOT fix — since CLOSED by #441
 
 `test/run-artifacts/repositoryBoundary.test.mjs`'s "runStage.mjs no longer contains any
-quoted legacy-artifact path directive of its own" case is now **vacuous**: it scans
+quoted legacy-artifact path directive of its own" case was **vacuous**: it scanned
 `pipeline/runStage.mjs`, which the decomposition reduced to header + imports + main guard,
-so it passes because there is no code left to scan, not because the Task 14 relocation
+so it passed because there was no code left to scan, not because the Task 14 relocation
 held. The v1 review branch it was written to guard lives in `review/reviewStage.mjs`.
-Repointing it is a *test* change, and folding that into a comments-only pass would break
-the same never-mix rule this register exists to enforce. The comment now states the
-vacuity in place; the fix needs its own PR.
+Repointing it is a *test* change, and folding that into a comments-only pass would have
+broken the same never-mix rule this register exists to enforce, so the comment stated the
+vacuity in place and the fix took its own PR.
+
+**Closed by [#441](https://github.com/xuyin_mstr/qa-skills/pull/441).** The case now scans
+the whole `review/` tree minus `shardedReviewStage.mjs`, the module that legitimately owns
+both literals. Two things beyond the repoint, so the replacement could not inherit the same
+defect: it scans via `findMatches` directly rather than `scanFileText` (which consults
+`ALLOWLIST`, so allowlisting a scanned file used to silence this pin *and* the main scan
+together), and it asserts `reviewStage.mjs` is in the scanned set, so a rename fails loudly
+instead of quietly measuring an empty set.
+
+Proven by mutate-observe-revert on both sides of the fix. With `reviewStage.mjs`'s
+`legacyReviewResultFile(opts.runDir)` reverted to `join(opts.runDir, 'review_result.md')`,
+the OLD case **passed** (4 passed, only the main scan red) — the vacuity reproduced — and
+additionally allowlisting the file made **all 5** pass with the literal live in production.
+The new case fails on that regression, and **still** fails once the file is allowlisted.
+Both probes reverted; production left byte-identical.
 
 ## D1
 
