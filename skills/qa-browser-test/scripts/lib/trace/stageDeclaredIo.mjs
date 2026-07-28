@@ -31,8 +31,8 @@ const STAGE_IO = {
     { direction: 'out', path: join(runDir, 'run.json') },
     { direction: 'out', path: join(runDir, 'context', 'environment.json') },
   ],
-  // dependencyClassificationStage.mjs reads both of these by absolute path
-  // before it builds its spawn manifest.
+  // object-provisioning/depClassifierDispatch.mjs's readDepClassifierInputs reads
+  // both of these by absolute path before the stage builds its spawn manifest.
   dependency_classification: (runDir) => [
     { direction: 'in', path: join(runDir, 'context', 'qa_plan_input.md') },
     { direction: 'in', path: join(runDir, 'context', 'environment.json') },

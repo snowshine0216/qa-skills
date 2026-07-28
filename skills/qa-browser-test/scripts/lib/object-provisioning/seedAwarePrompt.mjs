@@ -2,9 +2,9 @@
 // Slice 4 (Task 9) of the runStage.mjs decomposition (see
 // docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
 // from runStage.mjs: buildStage2SeedAwarePrompt and assertSeedEntriesPreserved,
-// both called from dependencyClassificationStage.mjs's runDependencyClassification
-// (not from initStage.mjs's runInit, despite the declaration proximity in the
-// original file).
+// called from object-provisioning/depClassifierDispatch.mjs and
+// depClassifierSeedAudit.mjs respectively — the dependency_classification stage,
+// never initStage.mjs's runInit despite the declaration proximity in runStage.mjs.
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readJson } from '../../../../../lib/json-io.mjs'
