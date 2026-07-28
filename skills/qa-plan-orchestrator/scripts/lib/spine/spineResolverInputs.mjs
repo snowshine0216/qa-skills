@@ -28,7 +28,7 @@ import {
   resolveCapabilitySlug,
   resolveCapabilityMatrixPaths,
 } from '../capability/capabilitySlugResolution.mjs'
-import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock, resolverSchemaContractBlock } from './spineResolverPromptBlocks.mjs'
+import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, siblingPlansDisabled, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock, resolverSchemaContractBlock } from './spineResolverPromptBlocks.mjs'
 
 // Re-exported for the existing consumers that import it from here. The
 // definition moved to the cycle-free leaf module so capabilityProvenance can
@@ -73,7 +73,7 @@ async function readOptional(path) {
 // glob). `outputPath` defaults to coverage_spine.json but is overridden for an
 // attempt-scoped dispatch (spec §8's digest-mismatch resolve leg writes to
 // coverage_spine_resolution_attempts/... instead).
-export function buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths = [], capabilitySlug = null, siblingManifest = null, outputPath, roundFeedbackPath = null }) {
+export function buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths = [], capabilitySlug = null, siblingManifest = null, outputPath, roundFeedbackPath = null, siblingPlansOff = siblingPlansDisabled() }) {
   const d = decision || {}
   const repoRoot = join(getSkillRoot(), '..', '..')
   return [
@@ -99,7 +99,7 @@ export function buildSpineResolverPrompt({ featureId, runDir, decision, capabili
     '',
     ...valueEquivalenceBlock(),
     '',
-    ...siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot }),
+    ...siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot, disabled: siblingPlansOff }),
     ...(roundFeedbackPath ? ['', `Prior resolver feedback (read and address before writing): ${roundFeedbackPath}`] : []),
     '',
     `Write the coverage spine JSON (schema in your role definition) to: ${outputPath || join(runDir, 'coverage_spine.json')}`,
