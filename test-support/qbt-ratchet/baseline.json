@@ -269,11 +269,6 @@
       "lines": 77
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
-      "name": "runInit",
-      "lines": 169
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs",
       "name": "runKnowledgeSave",
       "lines": 52
