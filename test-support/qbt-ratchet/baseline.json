@@ -199,11 +199,6 @@
       "lines": 78
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestGeneration.mjs",
-      "name": "generateCoverageExecutionManifest",
-      "lines": 119
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
       "name": "runV3Execution",
       "lines": 59

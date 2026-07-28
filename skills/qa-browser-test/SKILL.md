@@ -291,6 +291,7 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_<ROLE>_<SLOT>_URL` | e.g. `QA_LIBRARY_DEFAULT_URL` — equivalent to `--library-url` |
 | `QA_<ROLE>_<SLOT>_USER` | e.g. `QA_LIBRARY_ADMIN_USER` |
 | `QA_<ROLE>_<SLOT>_PASS` | Password — process env only, never written to disk |
+| `QA_APP_URL` | **Required by `ensure-lanes-authed`** — the URL each lane is navigated to before its login check, and the origin every lane's final href is compared against. It is NOT derived from `QA_LIBRARY_DEFAULT_URL`: without it the verb exits `Missing required config: QA_APP_URL` before a single lane is touched, so Stage 6 parallel dispatch cannot start. Normally the same value as the library URL |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
@@ -535,6 +536,8 @@ This skill reuses a single `playwright-cli` named session across every Stage 5 o
 >
 > **That isolation stops at the browser — it does not extend to the server.** The `ensure-lanes-authed` verb (below) authenticates each lane as its **own** distinct `QA_LANE_<k>_USER`/`PASS` account, removing the (object, user) server-side state bleed between lanes — and parallel dispatch **requires** this to succeed: any lane with a missing/duplicate/invalid account forces a LOUD serial fallback to 1 lane on the shared default account, never a silent same-account parallel run. In that fallback every lane would authenticate as the same user against the same objects, so lanes again share server-side state keyed by (object, user): personal prompt answers, view state, and anything any lane commits become visible to every other lane. This is observed, not theoretical — BCIN-8324's scenario-22 was contaminated by a sibling lane's personal prompt answer with no save involved. A lane that sees state it did not create must treat **cross-lane contention as the first hypothesis** and contention-test before reporting a product defect; a contended session is abandoned, never fought.
 >
+> **Lane accounts and Stage-5 fixture ownership are not reconciled — check this before trusting a parallel Stage 6.** Stage 5 creates every object as the run's `QA_LIBRARY_DEFAULT_USER`, while Stage 6 lanes authenticate as `QA_LANE_<k>_USER`. For any object type scoped **per user** — subscriptions above all — the run's own fixtures are then INVISIBLE from every lane, and a unit looking for them sees an empty list rather than an error. Observed on the BCIN-8194 pilot: units bound to lane `w1` (`ai-admin-1`) could not see a single `mstr1`-owned subscription the run had just created and verified. A unit in that position must report `blocked` naming the ownership mismatch, never `fail` — and never quietly substitute a different fixture it happens to be able to see, because the resulting pass attests to the wrong object. Until this is reconciled, prefer `QA_BROWSER_LANES=1` for any plan whose fixtures are per-user.
+>
 > **The `depends_on` gate is inert on v1 plans — it guarantees nothing.** Eligibility computes `(s.depends_on || []).every(...)` (`runStage.mjs`), but `**Depends on:**` is a **v2-only** section key (`V2_SECTION_KEYS`, `parseTestProgress.mjs`); v1's `SECTION_KEYS` has no such field, so on a v1 plan `depends_on` is always `undefined` → `[].every()` → **vacuously true**. Every v1 scenario is unconditionally eligible and a v1 batch carries **no** cross-scenario ordering guarantee. Concurrency safety on a v1 plan rests entirely on the authored scenarios genuinely being independent — the harness does not verify it.
 
 ### Stage 6 Parallel Dispatch (default — `QA_BROWSER_LANES=5`)
@@ -568,6 +571,28 @@ Four explicit repairs for a run that would otherwise be stuck or silently wrong.
 2. `reingest-unit <runDir> --unit-id <unit_id>` — forces one already-terminal unit's current `result.json` into the journal as a corrective event. Ordinary ingestion does this automatically when the unit's on-disk `meta.json` `attempt` exceeds its latest journal event's attempt; reach for the verb only when the correction reuses the same attempt number.
 3. `bin/strategy-test-run rebind <qaRunDir> --run-dir <path>` — re-points a stranded run at a live strategy-test run dir (most often after the worktree the run began in was deleted). Validates the target the same way a stage boundary does, so it can never swap one dead path for another. **Without it, `capture-finding` degrades to a silent no-op and the run keeps executing while recording nothing.**
 4. `reset-dependency-classification <runDir>` — resets Stage 2 (`dependency_classification`) to `pending` so re-running it regenerates `objects_to_create` restamped with the current plan's `source_plan_sha256`. Use when Stage 5 refuses with `OBJECTS_TO_CREATE_STALE` (the plan moved out from under Stage 2's original classification). It resets stage status only — the stale `objects_to_create/` directory is left in place, so Stage 2 will refuse to overwrite it with `OBJECTS_ALREADY_EXISTS` unless it is removed first. **Without removing that directory too, the run stays wedged on the same staleness error it was meant to fix.**
+
+### Session-name and `TMPDIR` budget (macOS) — read before dispatching any unit
+
+`playwright-cli` addresses a session through a unix socket at
+`$TMPDIR/pw-<id>/cli/<16hex>-<session-name>.sock`, against the platform's **104-byte `sun_path`
+cap**. Blowing it is a SILENT half-failure, never a clean error: `open` dies with
+`listen EINVAL` and registers nothing, yet `playwright-cli list` still **reports the name**
+while every command answers "is not open". Two independent ways to blow it:
+
+- **The session name.** `deriveSessionName` takes the FEATURE KEY under a `<feature>/runs/<runId>`
+  layout precisely because the run id is 25 chars and left no budget. Keep any hand-set name short;
+  `qa-BCIN-8194` (12) and its `-w<k>` lanes (15) fit, `qa-<runId>` (28) does not.
+- **`TMPDIR` itself.** Each Stage-6 unit's manifest env re-points `TMPDIR` at
+  `scenarios/<id>/attempts/<gen>/scratch` — a ~155-char path — for scratch isolation. A unit that
+  exports it and then calls `playwright-cli` fails the cap **no matter how short the session name
+  is**. Save the real value before sourcing the unit env and run every CLI call under it:
+  `REAL_TMPDIR="$TMPDIR"` … `TMPDIR="$REAL_TMPDIR" playwright-cli <args>` (recover it with
+  `getconf DARWIN_USER_TEMP_DIR`). Use the run-dir `TMPDIR` only for the unit's own scratch files.
+
+Also: the documented bootstrap guard `grep -qw "$QA_BROWSER_PW_SESSION"` **false-positives against
+lane names** — `-` is not a word character, so `-w` matches inside `qa-BCIN-8194-w1` and a unit can
+conclude the base session is open when only lanes exist. Match the whole line, not a word.
 
 ### Stage 6 Preflight Warm-Up
 

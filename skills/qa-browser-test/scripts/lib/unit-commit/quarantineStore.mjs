@@ -35,8 +35,8 @@ export async function persistQuarantinedScenarios(runDir, entries) {
 
 /**
  * I/O: the materializeProjection → quarantine-if-any pattern repeated at three call
- * sites (coverage-contract/manifestGeneration.mjs's freeze seam,
- * pipeline/executionStage.mjs's execution seam, reconciler.mjs's scenario fold) —
+ * sites (coverage-contract/manifestPersist.mjs's freeze seam,
+ * scenario-execution/executionScenarioRebuild.mjs's execution seam, reconciler.mjs's scenario fold) —
  * extracted into one shared helper. Materializes `scenarios` against `manifest`'s
  * browser units (optionally seeding missing entries from `knownStatuses`, the
  * skipped-unit seeding-fidelity fix), then persists any quarantined extras/duplicates

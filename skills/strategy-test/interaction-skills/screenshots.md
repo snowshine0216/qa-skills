@@ -22,6 +22,23 @@ ls -la "$SHOT"   # verify the file actually landed
 ```
 
 Evidence: an earlier run fixture repair 2026-07-17, playwright-cli
+## playwright-cli screenshot --filename enforces an allowed-roots jail derived from the CWD OF THE PROCESS THAT OPENED THE SESSION, not the CWD of the process issuing the command. When the shared run session was opened from another git worktree, every screenshot into the run's output/ tree failed with 'File access denied: <path> is outside allowed roots. Allowed roots: <other-worktree>/.playwright-cli, <other-worktree>'. It is a hard error, not a silent no-op, so it is only dangerous if masked with 2>/dev/null. Workaround: write into the allowed root and copy the file to the required destination afterwards; do NOT re-open the session to fix the roots, since sibling lanes share it.
+
+```text
+# Screenshot roots follow the SESSION OWNER's cwd, not yours.
+# Discover them from the error text of one failing call, then stage + copy.
+SHOT_STAGE="<allowed-root>/.playwright-cli/<unit-slug>"
+mkdir -p "$SHOT_STAGE" "$QA_BROWSER_SCREENSHOT_DIR"
+
+playwright-cli screenshot --filename="$SHOT_STAGE/007-subscribe-editor.png"
+cp "$SHOT_STAGE/007-subscribe-editor.png" "$QA_BROWSER_SCREENSHOT_DIR/"
+
+# Symptom when the jail bites (NEVER mask this with 2>/dev/null):
+#   Error: File access denied: .../output/.../screenshots/001-login.png is outside allowed roots.
+#   Allowed roots: /Users/<u>/<repo>/.claude/worktrees/<other>/.playwright-cli, /Users/<u>/<repo>/.claude/worktrees/<other>
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; shared session qa-an earlier run had been opened from worktree pensive-chatelet-c40c0c while this unit ran from worktree qa-browser-test-trace-analysis-ffc35b
 ## `snapshot` (default for most steps)
 
 ```bash

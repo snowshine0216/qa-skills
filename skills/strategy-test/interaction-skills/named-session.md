@@ -35,6 +35,43 @@ export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
 ```
 
 Evidence: an earlier run Stage-5 bootstrap on tec-l-1265449 (labs.microstrategy.com self-signed cert), playwright-cli v1.60.0-alpha
+## qa-browser-test can inject a QA_BROWSER_PW_SESSION built from the full run id ('qa-<ISO-compact>-<hash>', 28 chars), which blows the macOS sun_path cap and makes the documented bootstrap unrunnable: `playwright-cli -s="$QA_BROWSER_PW_SESSION" open` exits with an unhandled 'Error: listen EINVAL: invalid argument .../cli/<16hex>-<name>.sock' Node stack trace and registers nothing, so the follow-up probe reports 'The browser <name> is not open, please run open first'. In this run a SHORT-named session for the same feature ('qa-an earlier run', 12 chars) was already open and healthy against the same host, so the recovery was to bind to that instead of opening a second browser. Budget-check the name before opening and prefer the feature-key form over the run-id form.
+
+```text
+# Budget-check FIRST - the failure mode is a Node stack trace, not a session error.
+NAME="$QA_BROWSER_PW_SESSION"
+LEN=$(echo -n "${TMPDIR}pw-1036b886/cli/d6836f3cff367521-${NAME}.sock" | wc -c)
+if [ "$LEN" -gt 104 ]; then
+  echo "session name '$NAME' (${#NAME} chars) -> ${LEN}-char socket path, over the 104 cap"
+  # Look for a healthy short-named sibling session for the same feature before opening anything:
+  playwright-cli list | grep -E '^- qa-'
+  playwright-cli -s=qa-an earlier run --raw eval '() => location.href'   # prove the socket really bound
+fi
+
+# Observed verbatim on the over-cap name:
+#   Error: listen EINVAL: invalid argument /var/folders/.../cli/d6836f3cff367521-qa-20260728T100433Z-e4466533.sock
+#   ... then: The browser 'qa-20260728T100433Z-e4466533' is not open, please run open first
+```
+
+Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; injected QA_BROWSER_PW_SESSION='qa-20260728T100433Z-e4466533' (28 chars) -> 115-char socket path
+## Two compounding session traps in a lane-parallel qa-browser-test run. (1) The documented bootstrap guard `playwright-cli list | grep -qw "$QA_BROWSER_PW_SESSION"` gives a FALSE POSITIVE when per-lane sessions exist: '-' is not a word character, so grep -w matches 'qa-an earlier run' inside 'qa-an earlier run-w1' and the guard skips the open, after which every command against the bare name fails with 'is not open'. Anchor the match instead. (2) Lanes do NOT share the credential-slot user - read lane_auth.json before assuming whose data you are looking at, because subscriptions, bookmarks and personal views are per-user: a fixture created under the slot user (mstr1) is INVISIBLE from every lane, and the lane's own grid looks like the fixture silently vanished.
+
+```text
+# (1) anchor the guard - grep -w is not enough when lanes are '<name>-w1'..'<name>-wN'
+if ! playwright-cli list 2>/dev/null | grep -qE "^- ${QA_BROWSER_PW_SESSION}:\$"; then
+  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+fi
+# ALWAYS prove the socket bound before trusting the name:
+playwright-cli -s="$QA_BROWSER_PW_SESSION" --raw eval '() => 1' || echo 'name registered but unusable'
+
+# (2) resolve WHO the lane is before hunting for a missing per-user row
+cat "$RUN_DIR/lane_auth.json"   # -> [{lane:1, session:'qa-...-w1', user:'ai-admin-1'}, ...]
+playwright-cli click '[data-feature-id="navbar-account"]'; sleep 4
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-DropdownMenu-main")].filter(e=>e.offsetParent).map(e=>e.innerText.split("\n")[1])'
+# => ['ai-admin-1']   <-- not the slot user; per-user objects will differ
+```
+
+Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master. QA_BROWSER_PW_SESSION was injected as 'qa-an earlier run' but `playwright-cli -s=qa-an earlier run --raw eval` answered "The browser 'qa-an earlier run' is not open, please run open first", while `playwright-cli list` showed qa-an earlier run-w1..w5 all status:open. The run's lane_auth.json confirmed the five lanes authenticate as ai-admin-1..ai-admin-5, NOT the mstr1 named in the unit's credential slot.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

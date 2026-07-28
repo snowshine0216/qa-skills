@@ -44,13 +44,37 @@ function isLoginDetectEval(args) {
 // Mirrors the private DOM-resilience selector constants inside fillCredentials
 // (ensureLanesAuthed.mjs) — not exported (I/O-adjacent, not pure), so the exact literal
 // strings are duplicated here to drive each fallback branch deliberately.
-const USERNAME_SELECTOR = 'input[name=username], input[name=login]'
-const USERNAME_FALLBACK_SELECTOR = 'input[type=text]'
-const PASSWORD_SELECTOR = 'input[type=password]'
+const USERNAME_SELECTOR = '#loginForm input[name=username], #loginForm input[name=login]'
+const USERNAME_FALLBACK_SELECTOR = '#loginForm input[type=text]'
+const PASSWORD_SELECTOR = '#loginForm input[type=password]'
 
 function isFillCall(args, selector) {
   return args[1] === 'fill' && args[2] === selector
 }
+
+// Regression (BCIN-8194 pilot): the Library login page carries THREE forms — #loginForm
+// (visible) plus the hidden #miscLoginForm and #changePwdForm — so a BARE
+// `input[name=username]` matches 3 nodes and `input[type=password]` matches 5, and the
+// fill lands on a hidden form. Every lane then reported "still on a login page after the
+// auth attempt", including a `mstr1` account that authenticates fine through the
+// documented flow. skills/strategy-test/interaction-skills/login.md already documents
+// this trap and the fix: scope every login fill to #loginForm.
+describe('login selectors are scoped to the visible #loginForm', () => {
+  it('never uses a bare, unscoped username/password selector', () => {
+    const source = readFileSync(
+      new URL('../../lib/browser-session/ensureLanesAuthed.mjs', import.meta.url), 'utf8',
+    )
+    const constants = source.split('\n').filter((l) => /^const (USERNAME|PASSWORD)\w*_SELECTOR/.test(l))
+    expect(constants.length).toBeGreaterThan(0)
+    for (const line of constants) {
+      const value = line.slice(line.indexOf('=') + 1)
+      for (const selector of value.split(',')) {
+        if (!/input/.test(selector)) continue
+        expect(selector.trim().replace(/^['"]/, '')).toMatch(/^#loginForm\s/)
+      }
+    }
+  })
+})
 function isSubmitPasswordFill(args) {
   return isFillCall(args, PASSWORD_SELECTOR) && args[args.length - 1] === '--submit'
 }
@@ -72,7 +96,12 @@ function makeStubRunCli({ hrefBySession = {}, onCall } = {}) {
     if (isHrefEval(args)) {
       const session = sessionOf(args)
       const href = hrefBySession[session] ?? DASHBOARD_HREF
-      return { code: 0, stdout: `${href}\n`, stderr: '' }
+      // FIDELITY: `playwright-cli --raw eval` serializes the return value as JSON, so a
+      // string href comes back WITH surrounding double quotes (verified against the real
+      // binary: `"https://host/app"\n`). This stub previously emitted a BARE href, which is
+      // why every lane passed here while EVERY real lane failed `final href is not a valid
+      // URL` — `new URL('"https://…"')` throws. Do not "simplify" this back to a bare href.
+      return { code: 0, stdout: `${JSON.stringify(href)}\n`, stderr: '' }
     }
     return { code: 0, stdout: '', stderr: '' }
   }

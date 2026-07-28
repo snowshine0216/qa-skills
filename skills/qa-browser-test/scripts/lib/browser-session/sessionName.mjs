@@ -1,14 +1,39 @@
 // Pure: derive a stable playwright-cli session name from a qa-browser-test run dir.
 // Session names must be safe shell tokens — restrict to [A-Za-z0-9_-].
 
-import { basename } from 'node:path'
+import { basename, dirname } from 'node:path'
+
+// The macOS budget for a playwright-cli session name. The socket path is
+// `$TMPDIR/pw-<id>/cli/<16hex>-<session-name>.sock` against the platform's 104-byte
+// `sun_path` cap, which leaves roughly this many characters for the name itself.
+// Exceeding it is a SILENT half-failure, not a clean error: `open` dies with
+// `listen EINVAL` and registers nothing, yet `playwright-cli list` still reports the
+// name while every subsequent command answers "is not open".
+// Documented in skills/strategy-test/interaction-skills/named-session.md.
+export const MAX_SESSION_NAME_LENGTH = 17
+
+// The run-scoped layout is `<...>/<feature>/runs/<runId>/`. Its basename is the run id
+// (25 chars), which blows the budget above — but the feature key one level up is the
+// short, stable identity the session naming used before run-scoping, and is what every
+// existing session name in this skill's history looks like. The run boundary
+// (lib/run-trace/runResolution.mjs) refuses a second unfinalized run per feature, so a
+// feature-keyed session cannot collide with a concurrent sibling run in practice.
+// Any other shape keeps the basename, so non-run-scoped callers are byte-identical.
+function sessionIdentitySegment(trimmed) {
+  if (basename(dirname(trimmed)) !== 'runs') return basename(trimmed)
+  // `/runs/<id>` has no feature segment above it — its grandparent is the filesystem
+  // root, whose basename is ''. Fall back to the basename rather than deriving a name
+  // from nothing (which would throw `session-safe` and blame the wrong segment).
+  const feature = basename(dirname(dirname(trimmed)))
+  return feature === '' ? basename(trimmed) : feature
+}
 
 export function deriveSessionName(runDir) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('deriveSessionName: runDir must be a non-empty string')
   }
   const trimmed = runDir.replace(/\/+$/, '')
-  const raw = basename(trimmed)
+  const raw = sessionIdentitySegment(trimmed)
   const safe = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
   if (!safe) {
     throw new Error(`deriveSessionName: basename of '${runDir}' has no session-safe characters`)

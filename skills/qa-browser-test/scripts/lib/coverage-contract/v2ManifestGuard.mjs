@@ -82,7 +82,7 @@ export function hasV2Signal({ progressText = null, scenarioIds = [] } = {}) {
  * `coverage_contract_version: 2`, and carries a non-empty `execution_units`
  * array. Full staleness/content-hash freshness checking is NOT this
  * function's job — that belongs to manifestGeneration.mjs
- * (generateCoverageExecutionManifest / assertManifestNotStale).
+ * (generateCoverageExecutionManifest / manifestStaleGuard.mjs's assertManifestNotStale).
  */
 export function isReadableManifest(manifest) {
   return manifest !== null

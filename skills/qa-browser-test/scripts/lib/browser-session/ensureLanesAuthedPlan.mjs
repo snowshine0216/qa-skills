@@ -58,3 +58,23 @@ export function buildAuthPlan(runDir, decision, env, onlyLanes) {
   }
   return [defaultAccountLane(runDir, env)]
 }
+
+// Pure: read a STRING return value out of `playwright-cli --raw eval` stdout.
+//
+// `--raw` serializes the value as JSON, so a string href arrives QUOTED —
+// `"https://host/app"\n`, not `https://host/app`. Passing the quoted form straight to
+// `new URL()` throws, so classifyLaneOrigin returned `final href is not a valid URL` for
+// EVERY lane, including lanes that had authenticated perfectly — the verb could never
+// report `authed` at all. The unit stub emitted a BARE href, which is why nothing caught
+// it. Falls back to the trimmed raw text when the payload is not JSON, so a future
+// plain-string CLI output keeps working rather than becoming a new silent failure.
+export function unwrapEvalString(stdout) {
+  const text = String(stdout ?? '').trim()
+  if (text === '') return ''
+  try {
+    const parsed = JSON.parse(text)
+    return typeof parsed === 'string' ? parsed : text
+  } catch {
+    return text
+  }
+}
