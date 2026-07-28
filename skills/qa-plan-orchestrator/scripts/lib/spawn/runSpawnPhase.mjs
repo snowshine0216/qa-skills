@@ -5,14 +5,13 @@
 //
 // *** HIGH-RISK MOVE — signal-propagation invariant *** repairPoisonedCacheOnError's
 // catch holds one of this codebase's two `instanceof OrchestratorSpawnSignal` checks
-// (the other is runPhaseCli's own outer catch, resident in runPhase.mjs, unmoved).
-// Moved only after batch-8 step 22 landed characterization tests
-// (scripts/test/runPhase.test.mjs, describe "repairPoisonedCacheOnError —
-// OrchestratorSpawnSignal/OrchestratorMaxAttemptsError bypass") pinning: a fresh signal
-// or an already-decided max-attempts error over cachedResume=true passes through
-// untouched (no archive/attempt/feedback), while a genuine poisoned-cache error IS
-// repaired and rethrown unmodified — never swallowed. Green pre-move, green post-move.
-// The try/catch is relocated byte-for-byte, never re-nested.
+// (the other is runPhaseCli's own outer catch in runPhase.mjs, unmoved). Moved only
+// after batch-8 step 22 landed characterization tests (scripts/test/runPhase.test.mjs,
+// describe "repairPoisonedCacheOnError — OrchestratorSpawnSignal/
+// OrchestratorMaxAttemptsError bypass") pinning: a fresh signal or an already-decided
+// max-attempts error over cachedResume=true passes through untouched (no archive/
+// attempt/feedback), while a genuine poisoned-cache error IS repaired and rethrown
+// unmodified — never swallowed. The try/catch is relocated byte-for-byte.
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { isPhasePast } from '../workflowState/phaseOrder.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
@@ -20,7 +19,8 @@ import { isExhaustiveMode, draftingModeContradictsEnv } from '../promptDrafting/
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { runSingleAgent, OrchestratorSpawnSignal } from '../spawnAgents.mjs'
-import { archiveFailedRoundOutputs, writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs'
+import { writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs'
+import { archiveFailedRoundOutputs } from '../postValidate/roundArchival.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postValidate/postValidatePhase3.mjs'
 import { resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'

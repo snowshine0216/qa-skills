@@ -201,3 +201,41 @@ between your dimensions/platform_matrix and the taxonomy reference), so you NEVE
 have to declare a `covered` axis — omit rows for axes your dimensions already cover.
 `source_accounting[]` and `spine_contract_version` are likewise injected by the
 orchestrator; do NOT author them.
+
+## Schema contracts the validators enforce mechanically
+
+Get any of these wrong and the spine is rejected, costing a full re-dispatch. None
+of them is a judgement call.
+
+### 1. `evidence_ids` / `evidence_refs` must RESOLVE
+
+The orchestrator checks every id against this run's frozen evidence inventory.
+Exactly three forms resolve:
+
+- a change id listed in `context/github_traceability_<KEY>.md` — e.g. `PR-23950`
+- a contract id listed in `context/design_contracts_<KEY>.md` — e.g. `CT12`
+- `<artifact>.md#fragment`, where `fragment` is a **literal substring** of that
+  context file's text
+
+**Free text never resolves.** Not a Jira key (`BCIN-9138`), not an
+acceptance-criterion label (`<KEY>:AC2`), not a defect number, not a prose
+sentence. If a claim is grounded in a PR, cite that PR's change id; if in the
+design doc, cite its `CT` id; if in a narrative artifact, cite
+`artifact.md#<exact phrase from the file>`.
+
+### 2. `execution_route` has exactly six legal values
+
+`browser` | `workstation_via_webstation` | `workstation_native_editor` | `mobile` |
+`api` | `manual`
+
+`android_native` and `ios_native` are **not** routes — mobile platforms use
+`mobile`. A route outside this list fails the fixture-feasibility gate.
+
+### 3. Taxonomy coverage is exact string equality
+
+Axis coverage is computed by **exact, normalized string equality** against the axis
+names in `references/interrogation-taxonomy.md`. Token overlap does not count, and
+neither does reasoning that your dimensions "already overlap those axes". Either
+name the axis string exactly, or dispose of it explicitly in
+`taxonomy_dispositions[]`.
+

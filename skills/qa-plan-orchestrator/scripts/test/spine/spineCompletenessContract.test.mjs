@@ -50,6 +50,25 @@ describe('spineCompletenessContract — selected sibling consumption advisory', 
     })
   })
 
+  // The 2026-07-27 pilot's promoted spine carried FIVE valid sibling tokens on
+  // dimensions[].source and interactions[].source, and was still recorded as
+  // non-compliant — permanently, because the orchestrator then stamped "resolver
+  // did not cite after 1 feedback round" into the artifact. The accounting row is
+  // a DERIVED summary; the citations are the evidence. When they disagree, the
+  // citations win, or a correct resolver is libelled and every downstream reader
+  // of source_accounting is told no sibling evidence was used.
+  it('does not diagnose a spine that actually cites a selected sibling artifact', () => {
+    expect(validateSiblingConsumption({
+      manifest: selectedManifest, accounting, attempted: false, consumedArtifactIds: ['123#page'],
+    })).toBeNull()
+  })
+
+  it('still diagnoses when the citations resolved to nothing', () => {
+    expect(validateSiblingConsumption({
+      manifest: selectedManifest, accounting, attempted: false, consumedArtifactIds: [],
+    })).toMatchObject({ code: 'SIBLING_EVIDENCE_NOT_CITED' })
+  })
+
   it('does not diagnose absent selections or sibling evidence that was consumed', () => {
     expect(validateSiblingConsumption({ manifest: { selected: [] }, accounting, attempted: false })).toBeNull()
     expect(validateSiblingConsumption({

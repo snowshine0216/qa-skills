@@ -1,15 +1,14 @@
 // Batch-8 extraction from runPhase.mjs (postValidate service): the accumulating
 // validator runner plus its halt/feedback-artifact machinery. Byte-compatibility
 // pinned by scripts/test/postValidate/validationRunner.test.mjs.
-import { readFile, rename, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileExists } from '../../../../../lib/json-io.mjs'
 import { appendAdvisory, nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { toSnakeCase } from '../reviewContracts/validatorLabels.mjs'
 import { writeValidatorFeedbackArtifact, writeHaltArtifact, writePostValidationRecord } from './validationArtifacts.mjs'
 import { recordValidationOutcome } from './validationTrace.mjs'
-import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { archiveFailedRoundOutputs } from './roundArchival.mjs'
 import { assertValidationIsConverging } from './convergenceGuard.mjs'
 
 /**
@@ -52,39 +51,6 @@ export async function safeReadTask(runDir) {
 export async function safeReadFeatureId(runDir) {
   const task = await safeReadTask(runDir)
   return String(task?.feature_id || '').trim()
-}
-
-export const ARCHIVE_STEP = 'archive_rejected_round'
-
-// I/O: archive each failed round output file to a `.rejected-<timestamp>` sibling.
-// Removing the round-numbered agent output is what forces the next --resume to
-// re-spawn (readExistingOutputIfReady no longer finds cached content) instead of
-// re-validating the identical rejected content (Defect B). Best-effort per file.
-//
-// S4: still best-effort and still never masks the halt — but a failure here
-// loses the round's evidence AND leaves the cached output for the resume to
-// re-validate, and nothing said so. `context` is optional so the pre-S4
-// two-argument call sites are unchanged.
-export async function archiveFailedRoundOutputs(outputFiles, timestamp, context = {}) {
-  const archived = []
-  for (const outputFile of outputFiles) {
-    if (!outputFile || !(await fileExists(outputFile))) continue
-    const target = `${outputFile}.rejected-${timestamp}`
-    try {
-      await rename(outputFile, target)
-      archived.push(target)
-    } catch (error) {
-      if (context.runDir) {
-        await recordFailedStep(context.runDir, {
-          phaseId: context.phaseId,
-          name: ARCHIVE_STEP,
-          error,
-          context: `rejected-round output NOT archived, so --resume will re-validate it: ${outputFile}`,
-        })
-      }
-    }
-  }
-  return archived
 }
 
 // I/O: write context/<phaseId>_round_feedback.md, which prependRoundFeedback

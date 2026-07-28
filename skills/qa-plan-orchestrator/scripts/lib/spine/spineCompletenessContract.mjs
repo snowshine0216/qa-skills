@@ -67,16 +67,29 @@ export function validateRequiredCapabilityConsumption({ decisionContext, account
 
 // Pure and deliberately soft: selecting sibling artifacts creates an evidence
 // opportunity, not a hard requirement that every resolver must use one. It is
-// only actionable when selected evidence was available yet source accounting
-// proves none of it was cited. The I/O caller owns the one bounded feedback
-// redispatch; this contract merely reports the observable condition.
-export function validateSiblingConsumption({ manifest, accounting, attempted = false }) {
+// only actionable when selected evidence was available yet NOTHING in the spine
+// cites it. The I/O caller owns the one bounded feedback redispatch; this
+// contract merely reports the observable condition.
+//
+// `consumedArtifactIds` is the load-bearing argument, and it was missing. This
+// check used to read source_accounting alone — a DERIVED summary — so the
+// 2026-07-27 pilot's promoted spine, carrying five valid sibling tokens across
+// dimensions[] and interactions[], was still recorded as non-compliant, and the
+// orchestrator then stamped "resolver did not cite after 1 feedback round"
+// permanently into the artifact. Self-confirming and durable: every later reader
+// of source_accounting would be told no sibling evidence was used.
+//
+// The citations ARE the evidence. When they disagree with the summary, they win.
+export function validateSiblingConsumption({ manifest, accounting, attempted = false, consumedArtifactIds }) {
   const selectedArtifactCount = (manifest?.selected || [])
     .flatMap((selection) => Array.isArray(selection?.artifact_ids) ? selection.artifact_ids : [])
     .filter(Boolean)
     .length
   const siblingAccounting = (accounting || []).find((entry) => entry?.source === 'sibling_plans')
   if (selectedArtifactCount === 0 || siblingAccounting?.outcome !== 'empty') return null
+  // At least one citation resolved against the manifest: the spine consumed
+  // sibling evidence whatever the accounting row says.
+  if ((consumedArtifactIds ?? []).length > 0) return null
   return {
     code: 'SIBLING_EVIDENCE_NOT_CITED',
     attempted: Boolean(attempted),

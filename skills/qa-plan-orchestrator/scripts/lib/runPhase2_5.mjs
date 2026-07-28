@@ -105,7 +105,9 @@ async function finalizePhase(args) {
     await saveState(state)
     return runPhase2_5(featureId, runDir, env)
   }
-  const finalizedSpine = finalized.diagnostics.siblingConsumption ? recordSiblingCitationWarning(finalized.spine) : finalized.spine
+  const finalizedSpine = finalized.diagnostics.siblingConsumption
+    ? recordSiblingCitationWarning(finalized.spine)
+    : repairSiblingAccounting(finalized.spine, finalized.diagnostics.siblingConsumedArtifactIds)
   if (finalized.diagnostics.siblingConsumption) console.warn('[phase2.5] SIBLING_EVIDENCE_NOT_CITED: resolver did not cite after 1 feedback round; proceeding with the advisory recorded.')
   task.phase2_5_sibling_feedback_pending = false
   await writeJsonAtomic(spinePath, finalizedSpine)
@@ -120,6 +122,12 @@ async function writeSiblingCitationFeedback(runDir, manifest) {
   await writeFile(join(contextDir, 'phase2_5_round_feedback.md'), buildSiblingCitationFeedback(manifest), 'utf8')
 }
 
+// The advisory is STAMPED INTO THE ARTIFACT, so it had better be true. It is
+// written only when validateSiblingConsumption still fires after the one bounded
+// feedback round — and that check now reads the spine's actual citations, not
+// just the derived accounting row. Before it did, the 2026-07-27 pilot stamped
+// this reason onto a spine carrying five valid sibling tokens, permanently
+// telling every later reader that no sibling evidence was used.
 function recordSiblingCitationWarning(spine) {
   const source_accounting = (spine.source_accounting || []).map((entry) =>
     entry.source === 'sibling_plans'
@@ -127,6 +135,28 @@ function recordSiblingCitationWarning(spine) {
       : entry,
   )
   return { ...spine, source_accounting }
+}
+
+// The repair. When the spine DOES cite selected sibling artifacts but the derived
+// accounting row still reads `empty` — a stale row carried forward from an
+// earlier attempt — the row is corrected to match the citations rather than left
+// to contradict them. A downstream consumer reads source_accounting, not the
+// dimension sources, so a wrong row here is a wrong answer everywhere.
+function repairSiblingAccounting(spine, consumedArtifactIds) {
+  if ((consumedArtifactIds ?? []).length === 0) return spine
+  const rows = spine.source_accounting || []
+  const stale = rows.find((entry) => entry?.source === 'sibling_plans' && entry.outcome === 'empty')
+  if (!stale) return spine
+  console.warn(
+    `[phase2.5] source_accounting.sibling_plans read "empty" while the spine cites ${consumedArtifactIds.length} `
+    + 'selected sibling artifact(s); correcting the row to "used" — the citations are the evidence.'
+  )
+  return {
+    ...spine,
+    source_accounting: rows.map((entry) => (entry === stale
+      ? { ...entry, outcome: 'used', reason: `cited ${consumedArtifactIds.length} selected sibling artifact(s)` }
+      : entry)),
+  }
 }
 
 // ADR 0025: a decision is decided or the run halted — clear any

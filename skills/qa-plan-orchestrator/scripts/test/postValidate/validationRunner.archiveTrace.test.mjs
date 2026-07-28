@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest'
 import { chmodSync, mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { archiveFailedRoundOutputs, ARCHIVE_STEP } from '../../lib/postValidate/validationRunner.mjs'
+import { archiveFailedRoundOutputs, ARCHIVE_STEP } from '../../lib/postValidate/roundArchival.mjs'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 
 function readTrace(runDir) {
