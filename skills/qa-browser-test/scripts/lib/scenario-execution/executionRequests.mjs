@@ -1,0 +1,61 @@
+import { mkdir } from 'node:fs/promises'
+import { derivePhase2PromptOpts } from './phase2Wiring.mjs'
+import { buildScenarioPrompt } from './scenarioRunner.mjs'
+import { assignLanes } from '../browser-session/laneScheduler.mjs'
+import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+
+// Task 6 (checklist 3, A5/A8): the ONE shared prompt/scratch/lane assembly path — extracted
+// from runExecution's inline `buildEntry` + lane-assignment block so the execution stage AND
+// prep-batch (prepBatch.mjs) build requests for already-`selected` (selectEligibleUnits)
+// units identically. Everything upstream of `selected` (progress reconciliation, task/
+// manifest materialization, the eligibility gate itself) stays each caller's own concern —
+// buildEligibilityInputs (above) is the shared piece for THAT half; this is the shared piece
+// for prompt/scratch/lane.
+//
+// Generation-defaulting rule (unifies the C3.3 review finding): buildScenarioManifest
+// normalizes a caller-supplied generation via `generation ?? 1` before deriving any path from
+// it. This function's own `buildEntry` now applies the IDENTICAL `?? 1` before calling
+// attemptScratchDir, so a caller whose `generationFor` ever yields undefined/null degrades to
+// generation 1 (matching what the eventual manifest builder would stamp) instead of
+// attemptScratchDir's assertGeneration throwing. Every REAL caller today (buildEligibilityInputs's
+// generationFor = attemptCount(id) + 1) already guarantees a defined positive integer, so this
+// default never actually fires for runExecution or prepBatch — it only forecloses the gap for
+// whichever caller arrives next without that guarantee.
+//
+// `parallel` decides lane-session assignment ONLY (round-robin across `laneSessions` via
+// assignLanes) — it is the caller's own "batch vs single" decision (runExecution's outer
+// `laneCount > 1` branch), not re-derived here. `laneSessions` must already be sized to the
+// lane count this round actually uses (laneSessionNames(runDir, effectiveLanes)); empty/
+// ignored when `parallel` is false. Every entry's scratch dir is created (mkdir -p) before
+// this function returns — the ONE place serial, parallel, and prep-batch agree a dispatched
+// unit's scratch container exists before any prompt referencing it is handed out.
+export async function buildExecutionRequests({ run }, opts) {
+  const {
+    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions = [],
+  } = opts
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) {
+    throw new Error('buildExecutionRequests: run.strategy_test_run_dir is missing — Stage 1 must complete first')
+  }
+
+  const buildEntry = (scenario, rawGeneration, laneSession) => {
+    const generation = rawGeneration ?? 1
+    const promptOpts = derivePhase2PromptOpts({
+      scenario, strategyTestRunDir, invariants: invariantsDoc,
+      preflight: run.preflight, capture: run.capture,
+    })
+    const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
+      ...promptOpts, generation, scratchDir, briefingText,
+    })
+    return { scenario, prompt, promptOpts, generation, laneSession, scratchDir }
+  }
+
+  const assignments = parallel ? assignLanes(selected.map((s) => s.id), laneSessions.length) : []
+  const entries = selected.map((scenario, i) => {
+    const laneSession = parallel ? laneSessions[assignments[i].lane - 1] : undefined
+    return buildEntry(scenario, generationFor(scenario.id), laneSession)
+  })
+  await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
+  return { entries }
+}

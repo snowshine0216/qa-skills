@@ -16,9 +16,8 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { defaultTask, defaultRun } from '../lib/run-context/workflowState.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
-import {
-  persistBlockedReasons, SCHEDULING_BLOCK_CODES, isSchedulingBlocked, statusForScheduling,
-} from '../lib/pipeline/runStage.mjs'
+import { persistBlockedReasons } from '../lib/coverage-contract/blockedReasons.mjs'
+import { SCHEDULING_BLOCK_CODES, isSchedulingBlocked, statusForScheduling } from '../lib/coverage-contract/unitScheduling.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')

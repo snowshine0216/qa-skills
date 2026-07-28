@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import {
   isCoverageContractV2,
   generateCoverageExecutionManifest,
-} from '../../lib/pipeline/runStage.mjs'
+} from '../../lib/coverage-contract/manifestGeneration.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 

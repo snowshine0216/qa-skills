@@ -1,0 +1,42 @@
+// skills/qa-browser-test/scripts/lib/browser-session/sharedSession.mjs
+// Slice 6 (Task 11) of the runStage.mjs decomposition (see
+// docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
+// from runStage.mjs: closeSharedSession and closeOnceIfNeeded.
+
+import { spawnSync } from 'node:child_process'
+import { saveState } from '../run-context/workflowState.mjs'
+import { nowIso } from '../../../../../lib/json-io.mjs'
+import { deriveSessionName } from './sessionName.mjs'
+
+// Close the shared playwright-cli session. Best-effort; never throws.
+// `spawn` is injected to make this testable without spying on node:child_process.
+export function closeSharedSession(runDir, spawn = spawnSync) {
+  try {
+    const sessionName = deriveSessionName(runDir)
+    spawn('playwright-cli', [`-s=${sessionName}`, 'close'], { stdio: 'ignore' })
+  } catch {
+    // Cleanup is best-effort; never block run completion on it.
+  }
+}
+
+// Close the shared session exactly once per run. Subsequent calls are no-ops
+// (avoids spawning `playwright-cli close` on every later-stage CLI invocation
+// after final_report has already completed). Returns the (possibly updated) state.
+// `deps` is dependency-injected for testability.
+export async function closeOnceIfNeeded(
+  state,
+  opts,
+  deps = { close: closeSharedSession, save: saveState }
+) {
+  if (state.run?.pw_session_closed_at) return state
+  deps.close(opts.runDir)
+  const updatedRun = { ...state.run, pw_session_closed_at: nowIso() }
+  const updatedState = { ...state, run: updatedRun }
+  try {
+    await deps.save(updatedState)
+  } catch {
+    // Persistence is best-effort; the marker is on the returned state so the
+    // current process won't double-close even if disk write failed.
+  }
+  return updatedState
+}

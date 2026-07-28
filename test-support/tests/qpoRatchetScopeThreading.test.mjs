@@ -63,7 +63,19 @@ describe('the graph and inventory reach qa-browser-test under the qbt scope', ()
     expect(inventory.totals.files).toBeGreaterThan(100)
     const runStage = inventory.modules.find((m) => m.path === QBT_RUNSTAGE)
     expect(runStage).toBeDefined()
-    expect(runStage.lines).toBeGreaterThan(1000)
+    // Deliberately small. This project's stated success criterion is runStage.mjs
+    // finishing UNDER 200 lines (Slice 8, closed via `ratchet:qbt:close slice-8`), so
+    // any floor at or near that number is a tripwire on the project's own goal, not a
+    // real guard — it would start failing the moment the decomposition succeeds. The
+    // two assertions above already carry the real weight: `files > 100` proves the
+    // scope resolved a real tree, and `runStage` being defined proves this specific
+    // module was found in it. All this line-count floor adds beyond those two is "and
+    // its line count was computed as a real, non-trivial number" — i.e. not a
+    // `measureModule` bug silently returning 0 for a file that plainly is not empty.
+    // 20 is comfortably below anything runStage.mjs is likely to shrink to even after
+    // Slice 8 (it was 3744 lines originally, 603 as of Slice 7b) while still being
+    // unreachable by that kind of broken counter.
+    expect(runStage.lines).toBeGreaterThan(20)
   })
 })
 

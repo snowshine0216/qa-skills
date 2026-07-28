@@ -1,10 +1,10 @@
 // Task 6 (checklist 3, batch orchestration ergonomics, fix A5/A8) — I/O layer for
 // `prep-batch`: deterministically prepare a dispatch batch's prompts/scratch dirs/lane
 // plan WITHOUT spending an attempt or appending an event. Reuses, never re-derives:
-//   - buildEligibilityInputs / selectEligibleUnits (pipeline/runStage.mjs,
+//   - buildEligibilityInputs / selectEligibleUnits (coverage-contract/eligibilityInputs.mjs,
 //     coverage-contract/eligibility.mjs) — the SAME predicate runExecution's Stage 6
 //     dispatch uses for selection.
-//   - buildExecutionRequests (pipeline/runStage.mjs) — the SAME prompt/scratch/lane
+//   - buildExecutionRequests (scenario-execution/executionRequests.mjs) — the SAME prompt/scratch/lane
 //     assembly runExecution's Stage 6 dispatch uses.
 //   - resolveLaneAccounts (browser-session/laneAuth.mjs) — informs the record's
 //     `lane_mode`; purely informational here. It never gates selection — ensureLanesAuthed
@@ -45,7 +45,9 @@ import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { assertNoInFlightBatch } from './inFlightGuard.mjs'
 import { unitResultPath, attemptResultPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
-import { buildEligibilityInputs, buildExecutionRequests, readProgressTextOrNull } from '../pipeline/runStage.mjs'
+import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
+import { buildExecutionRequests } from '../scenario-execution/executionRequests.mjs'
+import { readProgressTextOrNull } from '../progress-tracking/progressRead.mjs'
 import { buildPreparedBatch, validatePreparedBatch } from './preparedBatch.mjs'
 
 // Pure-ish object shaping (no I/O of its own — `testProgressText` is already read): the

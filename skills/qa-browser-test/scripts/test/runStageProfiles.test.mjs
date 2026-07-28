@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { runProfileCollection } from '../lib/pipeline/runStage.mjs'
+import { runProfileCollection } from '../lib/environment/profileCollectionStage.mjs'
 import { defaultTask, defaultRun, saveState } from '../lib/run-context/workflowState.mjs'
 
 let tmpDir

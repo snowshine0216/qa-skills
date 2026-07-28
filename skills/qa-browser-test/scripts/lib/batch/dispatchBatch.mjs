@@ -96,7 +96,9 @@ import {
   attemptResultPath, attemptScratchDir, unitResultPath, scenarioContainerDir,
 } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
-import { buildEligibilityInputs, buildExecutionRequests, readProgressTextOrNull } from '../pipeline/runStage.mjs'
+import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
+import { buildExecutionRequests } from '../scenario-execution/executionRequests.mjs'
+import { readProgressTextOrNull } from '../progress-tracking/progressRead.mjs'
 import { validatePreparedBatch } from './preparedBatch.mjs'
 import {
   recordBooking, readBookingLedger, bookedNotLaunched, manifestUnitIds, manifestRequestFor,
