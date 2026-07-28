@@ -339,3 +339,67 @@ describe('finalizeSpineContract — pendingReview stamping (Item 5.5)', () => {
     expect('capability_draft_pending_review' in result.spine).toBe(false)
   })
 })
+
+// TODOS.md "## Tests": the `siblingPlansDisabled() ? null : siblingManifest.manifest`
+// call site inside buildFinalResult had no direct test. The predicate itself is
+// pinned by spineResolverPromptBlocks.test.mjs and the prompt block that reads it
+// is pinned there too, but THIS branch — the one that decides whether an uncited
+// sibling selection is reported as SIBLING_EVIDENCE_NOT_CITED — was exercised only
+// end to end. It is the switch that made the BCIN-8194 backtest run (FQPO_NO_SIBLING_PLANS=1)
+// legible: with siblings withheld the manifest's selections were never put in front
+// of the resolver, so an uncited selection is the switch working, not evidence ignored.
+describe('finalizeSpineContract — FQPO_NO_SIBLING_PLANS nulls the manifest for the consumption check', () => {
+  const SIBLING_MANIFEST_WITH_SELECTIONS = {
+    manifest: { selected: [{ feature_key: 'BCIN-1', artifact_ids: ['sib-a1', 'sib-a2'] }] },
+    manifestPath: 'output/x/context/sibling_plans_X/_fetch.json',
+    manifestError: null,
+  }
+
+  function finalizeWithUncitedSiblings() {
+    const candidateSpine = { feature_key: 'X', dimensions: [], platform_matrix: [] }
+    return finalizeSpineContract({
+      candidateSpine,
+      priorSpine: candidateSpine,
+      operatorOverrides: { added: [], excluded: [] },
+      decisionContext: { decision: decisionOf({ feature_type: 'net-new', legacy_reference: null, capability_applicability: 'not-applicable' }) },
+      capabilityArticle: emptyCapabilityArticle,
+      siblingManifest: SIBLING_MANIFEST_WITH_SELECTIONS,
+      taxonomy: readableTaxonomy,
+      mode: 'fresh',
+    })
+  }
+
+  const withEnv = (value, fn) => {
+    const previous = process.env.FQPO_NO_SIBLING_PLANS
+    if (value === undefined) delete process.env.FQPO_NO_SIBLING_PLANS
+    else process.env.FQPO_NO_SIBLING_PLANS = value
+    try { return fn() } finally {
+      if (previous === undefined) delete process.env.FQPO_NO_SIBLING_PLANS
+      else process.env.FQPO_NO_SIBLING_PLANS = previous
+    }
+  }
+
+  it('reports SIBLING_EVIDENCE_NOT_CITED when siblings were offered and none was cited (flag off)', () => {
+    const result = withEnv(undefined, finalizeWithUncitedSiblings)
+    expect(result.diagnostics.siblingConsumption).not.toBeNull()
+    expect(result.diagnostics.siblingConsumption.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
+    expect(result.diagnostics.siblingConsumption.message).toContain('selected 2 artifact(s)')
+  })
+
+  it('reports nothing for the SAME inputs when the operator withheld siblings (flag on)', () => {
+    const result = withEnv('1', finalizeWithUncitedSiblings)
+    expect(result.diagnostics.siblingConsumption).toBeNull()
+  })
+
+  it('treats a falsy flag value as siblings-enabled', () => {
+    expect(withEnv('0', finalizeWithUncitedSiblings).diagnostics.siblingConsumption?.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
+    expect(withEnv('', finalizeWithUncitedSiblings).diagnostics.siblingConsumption?.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
+  })
+
+  it('nulls only the consumption check\'s view — source_accounting still records the real manifest outcome', () => {
+    const off = withEnv(undefined, finalizeWithUncitedSiblings)
+    const on = withEnv('1', finalizeWithUncitedSiblings)
+    const siblingRow = (r) => r.spine.source_accounting.find((e) => e.source === 'sibling_plans')
+    expect(siblingRow(on)).toEqual(siblingRow(off))
+  })
+})
