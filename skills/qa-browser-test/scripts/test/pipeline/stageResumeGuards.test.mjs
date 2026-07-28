@@ -23,9 +23,13 @@ describe('isUnresumableRun', () => {
     expect(isUnresumableRun(stateWith('/tmp/st-run'), 'execution')).toBe(false)
   })
 
-  it('accepts a run dir literally named "0"', () => {
-    // The guard is `== null || === ''`, not `!dir`, precisely so this stays
-    // resumable. A falsy-check rewrite reads identically and breaks exactly here.
+  it('treats only null, undefined and empty-string as absent, not every falsy value', () => {
+    // The guard is `== null || === ''`, not `!dir`. Note the two agree on every
+    // STRING a run.json carries — including '0', which is truthy — so this pins the
+    // predicate's contract rather than a production scenario. A `!dir` rewrite reads
+    // identically and silently widens "absent" to "falsy"; these are what catch it.
+    expect(isUnresumableRun(stateWith(0), 'execution')).toBe(false)
+    expect(isUnresumableRun(stateWith(false), 'execution')).toBe(false)
     expect(isUnresumableRun(stateWith('0'), 'execution')).toBe(false)
   })
 

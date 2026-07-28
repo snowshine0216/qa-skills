@@ -16,9 +16,11 @@ export const UNRESUMABLE_RUN_MESSAGE =
  * strategy_test_run_dir=null and cannot be resumed: every stage handler needs the
  * value the init stage sets. init itself is exempt because it is what sets it.
  *
- * The emptiness test is `== null || === ''` rather than a bare falsy check on
- * purpose — a strategy-test run dir literally named '0' is a real path, and a
- * `!dir` rewrite would declare that run unresumable.
+ * "Absent" means exactly three values — null, undefined, and the empty string —
+ * not every falsy one. That is the original spelling, preserved deliberately. It
+ * agrees with a bare `!dir` on every string a run.json actually carries, so the
+ * difference is a contract statement rather than a production scenario: this
+ * predicate answers a question about presence, not about truthiness.
  *
  * The 'write-meta' exemption is unreachable through stageDispatch's main:
  * directVerbs.mjs serves that verb and returns first. It is kept because this
