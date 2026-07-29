@@ -28,6 +28,7 @@ source.
 | Leftovers after gate-blindness — the durable-record read, two raw parses, a schema-version rule | [`leftovers-after-gate-blindness.md`](leftovers-after-gate-blindness.md) | **Opus** for §1, Sonnet for §2–§3 |
 | S11 + BACKTEST — where tests run, the trace ratchet, one eval case, the stratified 5 | [`s11-and-backtest.md`](s11-and-backtest.md) | **Opus** for S11 §1, Sonnet for §2–§3; BACKTEST supervised |
 | After S11 §1 — the trigger that cannot fire, the ratchet, the eval case, the backtest | [`after-s11-part1.md`](after-s11-part1.md) | **Opus** for §1, Sonnet for §3–§4; BACKTEST supervised |
+| After the gate-blindness leftovers — router + four findings (CI-scope cost, two test-repair lessons) | [`after-gate-blindness-leftovers.md`](after-gate-blindness-leftovers.md) | router; routes to **Opus** work |
 
 **Start from [`after-s11-part1.md`](after-s11-part1.md), not `s11-and-backtest.md`.** S11 §1 merged as
 [#496](https://github.com/xuyin_mstr/qa-skills/pull/496) and found that GitHub Actions is disabled by
