@@ -124,24 +124,46 @@ declared 90000 budget, the suite went clean.
 Worth keeping: a failure that moves between files is contention; a failure that stays put is
 arithmetic. Both look identical in a single run.
 
-### 5. The convergence
+### 5. Where it actually landed — including the part that is NOT finished
 
-| | failures per full-suite run at 3x concurrency |
+| tree | failures per full-suite run at 3x concurrency |
 | --- | --- |
 | before any change | 11, 18, 22 |
 | after the repo-wide conversion | 1, 2, 3, 5, 6, 7, 6, 3, 3 |
-| after the nvm-probe budget fix | **0, 0, 0, 0, 0, 0** |
+| after the nvm-probe budget fix (7,234 tests) | **0, 0, 0, 0, 0, 0** |
+| **after merging #488/#489 (7,254 tests) — SHIPPED** | 5, 4, 5, 2, 2, 0 |
 
-**Six consecutive full-suite runs at 3x, 7,234 tests each, zero failures** — at the load level
-that previously broke the tree every time. Across all 15 load runs in this session the five
+Read the last two rows together, because the difference matters more than either alone.
+
+**The scoped goal is met, hard.** Across all **21** load runs in this session the five
 originally-named files failed **zero** times.
 
-Do not take one green run as proof of anything; that is exactly how this bug hid. The
-reproduction recipe is at the bottom of this document.
+**The repo-wide goal is not.** Six consecutive fully-green runs were real — and they were real
+about a tree that is no longer the tree. Merging 20 new tests from #488/#489 put a 0-5 tail
+back. Suite-wide that is still a ~5x improvement on 11/18/22, but it is not zero, and claiming
+otherwise on the strength of the green run would be precisely the error this whole session is
+about.
+
+The residual is contention, not arithmetic, and the distinction is checkable: 18 failures over
+6 runs spread across **10 different files**, a different test each time. A failure that moves is
+contention; one that stays put is a budget. (Signatures: 10 vitest test-timeouts, 8 the
+`status: null` family.)
+
+Where to go next is concrete. The files in that tail — `seedIngestion.integration`,
+`markCheckCli`, `runStageProfiles`, `commitConcurrency`, `reproReportStage.smoke`,
+`bcin8194Compat.e2e` — are the ones whose spawns declare **no `timeout` at all**. They were
+deliberately left unbounded by this change (bounding a child whose real duration is unknown is
+how you invent a flake), so neither the gate nor the hand audit can check them. Bounding them
+needs each child measured first, exactly as was done for the nvm probes.
+
+Do not take one green run as proof of anything; that is how this bug hid, and it nearly hid
+again here. The reproduction recipe is at the bottom of this document.
 
 ## Numbers on the shipped tree
 
-- `npx vitest run skills/qa-browser-test lib test-support` — **7,234 total, 0 failed** (quiet).
+- `npx vitest run skills/qa-browser-test lib test-support` — **7,254 total, 0 failed** on a
+  quiet machine. Under 3x concurrency, 0-5 (see the table above — not zero, and that is the
+  honest number).
 - `npm run ratchet:qbt` exits 0; `qbtRatchetGate.test.mjs` passes.
 - oversizedModules **44 -> 43** (one pure prune, 0 additions — `v3ExecutionRuntime.mjs` reached
   compliance in #487), oversizedFunctions **35**, cycles **2**, reverseDeps and
@@ -154,10 +176,14 @@ merge.
 
 ## Remaining
 
+- [ ] **The 0-5 residual tail at 3x** (see finding 5). Next step is to MEASURE each unbounded
+      child in `seedIngestion.integration`, `markCheckCli`, `runStageProfiles`,
+      `commitConcurrency`, `reproReportStage.smoke`, `bcin8194Compat.e2e`, then bound and
+      budget them the way the nvm probes were. Measure first — a guessed bound is a new flake.
 - [ ] **Load beyond 3x is unmeasured.** The handoff that opened this work reported up to 16
-      simultaneous vitest processes. 3x is where the tree used to break and is now clean; 5x+
-      has not been tried, and `MAX_ATTEMPTS` is only 2. Raising it to 3 is the obvious next
-      lever but multiplies every budget by 1.5 (60+ re-raises) and changes a helper shared with
+      simultaneous vitest processes. 3x is where the tree used to break reliably; 5x+ has not
+      been tried, and `MAX_ATTEMPTS` is only 2. Raising it to 3 is a plausible lever but
+      multiplies every budget by 1.5 (60+ re-raises) and changes a helper shared with
       qa-plan-orchestrator — its own pass, not a drive-by.
 - [ ] **`runShDryRun.test.mjs`'s 90000 spawn timeout** now implies a 180000 test budget. That is
       a correct ceiling but a 3-minute stall if the child ever truly hangs. Worth asking whether
