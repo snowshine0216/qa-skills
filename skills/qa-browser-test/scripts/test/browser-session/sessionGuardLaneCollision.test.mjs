@@ -11,7 +11,7 @@
 // passed against the broken version.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -51,7 +51,7 @@ function runGuard(snippet, listOutput) {
   writeFileSync(stub, `#!/bin/bash\nif [ "$1" = "list" ]; then printf '%s' "$LIST_FIXTURE"; exit 0; fi\necho "OPEN_CALLED"\n`)
   chmodSync(stub, 0o755)
   const script = `set -u\nQA_BROWSER_PW_SESSION="qa-BCIN-8194"\n${snippet}\n`
-  return spawnSync('bash', ['-c', script], {
+  return spawnResilient('bash', ['-c', script], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${binDir}:${process.env.PATH}`, LIST_FIXTURE: listOutput },
   })

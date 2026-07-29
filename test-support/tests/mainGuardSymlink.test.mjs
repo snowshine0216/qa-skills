@@ -19,7 +19,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, rm, symlink } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { spawnResilient } from '../spawnResilient.mjs'
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -125,7 +125,7 @@ afterAll(async () => {
 });
 
 function runThroughSymlink(relPath, args = []) {
-  const result = spawnSync(process.execPath, [join(linkRoot, relPath), ...args], {
+  const result = spawnResilient(process.execPath, [join(linkRoot, relPath), ...args], {
     encoding: 'utf8',
     cwd: scratchCwd,
     timeout: 60_000,
@@ -135,7 +135,7 @@ function runThroughSymlink(relPath, args = []) {
 
 describe('main guards fire when the module is reached through a symlink', () => {
   for (const { path: relPath, args = [], exitsZero = false } of ENTRY_POINTS) {
-    it(`${relPath} runs instead of silently exiting 0`, () => {
+    it(`${relPath} runs instead of silently exiting 0`, { timeout: 120000 }, () => {
       const result = runThroughSymlink(relPath, args);
 
       // Output is the signal that main() was entered. A guard that does not

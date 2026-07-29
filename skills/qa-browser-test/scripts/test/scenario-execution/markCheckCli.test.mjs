@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -11,7 +11,7 @@ const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 const CLI = join('scripts', 'lib', 'scenario-execution', 'markCheckCli.mjs')
 
 const runCli = (args) =>
-  spawnSync(process.execPath, [CLI, ...args], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  spawnResilient(process.execPath, [CLI, ...args], { cwd: SKILL_ROOT, encoding: 'utf8' })
 
 let runDir
 

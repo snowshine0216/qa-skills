@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { buildStatusJson, buildScenarioTotals, formatScenarioTable } from '../lib/run-context/showStatus.mjs'
@@ -206,7 +206,7 @@ describe('showStatus CLI — --json surfaces check_results from result.json', ()
         check_results: CHECK_RESULTS,
       }))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       const s1 = parsed.scenarios.find((s) => s.id === unitId)
@@ -221,7 +221,7 @@ describe('showStatus CLI — --json surfaces check_results from result.json', ()
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       const s1 = parsed.scenarios.find((s) => s.id === 'scenario-01--Library-Report--authoring')
@@ -263,7 +263,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1')))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const stdout = result.stdout.toString()
       expect(stdout).toMatch(/Scenarios:\s*2\s*total/)
@@ -285,7 +285,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-TABLE')))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const stdout = result.stdout.toString()
       // The diagnostic drift line ALSO names unit-B, so scope to the actual table row —
@@ -309,7 +309,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-JSON')))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.scenarios).toHaveLength(2)

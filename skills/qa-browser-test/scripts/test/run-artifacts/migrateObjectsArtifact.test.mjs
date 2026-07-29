@@ -1,14 +1,14 @@
 // Subprocess tests for Task 9's object-artifact migration: the objects
 // sub-migrator (migrateObjectsArtifact.mjs), the combined run-artifact
 // orchestrator (migrateRunArtifacts.mjs), and run.sh's `migrate-run-artifacts`
-// verb. Each module is exercised across a real process boundary — spawnSync,
+// verb. Each module is exercised across a real process boundary — a real spawn,
 // like markCheckCli.test.mjs and runShDryRun.test.mjs — because the contract
 // that matters is the one the CLI/process boundary enforces, not the one the
 // module happens to export. See docs/adr/0027-qa-browser-test-canonical-sharded-run-artifacts.md
 // decision 8 and plan-shared-context.md's on-disk contract.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { createHash } from 'node:crypto'
 import {
   mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync,
@@ -35,16 +35,48 @@ const canonicalDirOf = (runDir) => join(runDir, 'objects_to_create')
 const archivePathOf = (runDir) => join(runDir, 'archive', 'objects_to_create.v1.json')
 const evidencePathOf = (runDir) => join(runDir, 'archive', 'run-artifact-migration.json')
 
+// Every subprocess below goes through spawnResilient rather than raw spawnSync,
+// and each one is now BOUNDED where it previously had no `timeout` at all.
+//
+// WHY. These suites failed only under load from CONCURRENT worktrees, never in
+// isolation. The cause is not this repo: on a saturated host every external
+// `exec` costs ~0.25s (measured under two concurrent full-suite runs), and a
+// `bash run.sh <verb>` invocation execs several processes, so a spawn that takes
+// 50ms idle can take seconds. run.sh's prologue was cut from five execs to two,
+// and spawnResilient covers the remaining tail by retrying ONLY when the child
+// produced no exit status at all — a child that ran and exited non-zero is never
+// retried, so a genuine failure can never be retried into a pass.
+//
+// An UNBOUNDED spawn (this file's previous shape) does not avoid the problem: it
+// converts a slow child into a vitest testTimeout failure whose message names the
+// test rather than the spawn, which is strictly harder to diagnose. A named
+// bound plus one retry says which of the two actually happened.
+//
+// BUDGETS. A retry multiplies the worst case, so a test's vitest budget must be
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
+// that arithmetic. It cannot see spawns made through the module-level helpers
+// below (its documented limit #1), so the budgets here are sized by hand against
+// the same rule rather than left to the gate.
+const SPAWN_TIMEOUT_MS = 15000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const TWO_SPAWN_BUDGET_MS = 60000
+
 function runObjectsCli(runDir) {
-  return spawnSync(process.execPath, [OBJECTS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [OBJECTS_CLI, runDir], {
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+  })
 }
 
 function runMigrateCli(runDir) {
-  return spawnSync(process.execPath, [RUN_ARTIFACTS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [RUN_ARTIFACTS_CLI, runDir], {
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+  })
 }
 
 function runBashMigrate(args) {
-  return spawnSync('bash', [RUN_SH, 'migrate-run-artifacts', ...args], { encoding: 'utf8' })
+  return spawnResilient('bash', [RUN_SH, 'migrate-run-artifacts', ...args], {
+    encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+  })
 }
 
 // Deliberately NOT canonical-lean bytes (2-space pretty print) — proves the
@@ -120,7 +152,7 @@ afterEach(() => {
 })
 
 describe('migrateObjectsArtifact CLI — successful migration', () => {
-  it('migrates a legacy strategy_objects/standalone_files aggregate to the canonical directory', async () => {
+  it('migrates a legacy strategy_objects/standalone_files aggregate to the canonical directory', { timeout: 90000 }, async () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, LEGACY_FIXTURE)
 
@@ -135,7 +167,7 @@ describe('migrateObjectsArtifact CLI — successful migration', () => {
     expect(existsSync(canonicalDirOf(runDir))).toBe(true)
   })
 
-  it('migrates a sub-object-v1 aggregate to the canonical directory', async () => {
+  it('migrates a sub-object-v1 aggregate to the canonical directory', { timeout: 60000 }, async () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, SUB_OBJECT_V1_FIXTURE)
 
@@ -148,7 +180,7 @@ describe('migrateObjectsArtifact CLI — successful migration', () => {
     expect(reconstructed).toEqual(SUB_OBJECT_V1_FIXTURE)
   })
 
-  it('archives the EXACT legacy bytes (idiosyncratic formatting a reserializer could not reproduce) — source_sha256 matches both the original bytes and the archived file', () => {
+  it('archives the EXACT legacy bytes (idiosyncratic formatting a reserializer could not reproduce) — source_sha256 matches both the original bytes and the archived file', { timeout: 120000 }, () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolithRawBytes(runDir, LEGACY_FIXTURE_IDIOSYNCRATIC_BYTES)
     const expectedSha = sha256(bytes)
@@ -172,7 +204,7 @@ describe('migrateObjectsArtifact CLI — successful migration', () => {
     }
   })
 
-  it('deep-equal reconstruction — the assembled canonical aggregate equals the original, with an omitted collection key materialized back as []', async () => {
+  it('deep-equal reconstruction — the assembled canonical aggregate equals the original, with an omitted collection key materialized back as []', { timeout: 60000 }, async () => {
     const runDir = makeRunDir()
     const omittingBindings = { strategy_objects: [{ name: 'A', status: 'pending' }], standalone_files: [] }
     writeLegacyMonolith(runDir, omittingBindings)
@@ -186,7 +218,7 @@ describe('migrateObjectsArtifact CLI — successful migration', () => {
     expect(reconstructed.iteration_fixture_bindings).toEqual([])
   })
 
-  it('is idempotent — a second run reports already_migrated with the same hashes', () => {
+  it('is idempotent — a second run reports already_migrated with the same hashes', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, LEGACY_FIXTURE)
     const first = JSON.parse(runObjectsCli(runDir).stdout)
@@ -202,7 +234,7 @@ describe('migrateObjectsArtifact CLI — successful migration', () => {
 })
 
 describe('migrateObjectsArtifact CLI — coexistence recovery and refusal', () => {
-  it('interruption after promotion (equal coexistence): completes by verifying equality then archiving', async () => {
+  it('interruption after promotion (equal coexistence): completes by verifying equality then archiving', { timeout: 150000 }, async () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolith(runDir, LEGACY_FIXTURE)
     // Simulate a crash between "canonical promoted" and "monolith archived" —
@@ -220,7 +252,7 @@ describe('migrateObjectsArtifact CLI — coexistence recovery and refusal', () =
     expect(readFileSync(archivePathOf(runDir)).equals(bytes)).toBe(true)
   })
 
-  it('unequal coexistence: refuses and touches neither the legacy monolith nor the canonical directory', async () => {
+  it('unequal coexistence: refuses and touches neither the legacy monolith nor the canonical directory', { timeout: 120000 }, async () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolith(runDir, LEGACY_FIXTURE)
     const different = { ...LEGACY_FIXTURE, strategy_objects: [{ name: 'ZZZ', status: 'pending' }] }
@@ -236,7 +268,7 @@ describe('migrateObjectsArtifact CLI — coexistence recovery and refusal', () =
     expect(existsSync(archivePathOf(runDir))).toBe(false)
   })
 
-  it('malformed input: refuses and leaves the on-disk state untouched', () => {
+  it('malformed input: refuses and leaves the on-disk state untouched', { timeout: 150000 }, () => {
     const runDir = makeRunDir()
     writeFileSync(legacyPathOf(runDir), '{ this is not json', 'utf8')
 
@@ -249,7 +281,7 @@ describe('migrateObjectsArtifact CLI — coexistence recovery and refusal', () =
     expect(existsSync(archivePathOf(runDir))).toBe(false)
   })
 
-  it('absent: a run with no legacy monolith and no canonical directory reports absent with null hashes', () => {
+  it('absent: a run with no legacy monolith and no canonical directory reports absent with null hashes', { timeout: 90000 }, () => {
     const runDir = makeRunDir()
 
     const res = runObjectsCli(runDir)
@@ -263,7 +295,7 @@ describe('migrateObjectsArtifact CLI — coexistence recovery and refusal', () =
 })
 
 describe('migrateObjectsArtifact CLI — pre-existing archive handling', () => {
-  it('accepts a same-byte pre-existing archive (idiosyncratic bytes) and proceeds to migrate', () => {
+  it('accepts a same-byte pre-existing archive (idiosyncratic bytes) and proceeds to migrate', { timeout: 150000 }, () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolithRawBytes(runDir, LEGACY_FIXTURE_IDIOSYNCRATIC_BYTES)
     mkdirSync(join(runDir, 'archive'), { recursive: true })
@@ -279,7 +311,7 @@ describe('migrateObjectsArtifact CLI — pre-existing archive handling', () => {
     expect(readFileSync(archivePathOf(runDir)).equals(bytes)).toBe(true)
   })
 
-  it('refuses a conflicting pre-existing archive BEFORE mutating the canonical directory', () => {
+  it('refuses a conflicting pre-existing archive BEFORE mutating the canonical directory', { timeout: 150000 }, () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolith(runDir, LEGACY_FIXTURE)
     mkdirSync(join(runDir, 'archive'), { recursive: true })
@@ -297,7 +329,7 @@ describe('migrateObjectsArtifact CLI — pre-existing archive handling', () => {
 })
 
 describe('migrateRunArtifacts CLI — evidence merge', () => {
-  it('writes archive/run-artifact-migration.json as canonical lean JSON with the objects result', () => {
+  it('writes archive/run-artifact-migration.json as canonical lean JSON with the objects result', { timeout: 60000 }, () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, LEGACY_FIXTURE)
 
@@ -315,7 +347,7 @@ describe('migrateRunArtifacts CLI — evidence merge', () => {
     expect(parsed.artifacts.progress.status).toBe('absent')
   })
 
-  it('records an absent objects entry for a run with no objects artifact at all', () => {
+  it('records an absent objects entry for a run with no objects artifact at all', { timeout: 60000 }, () => {
     const runDir = makeRunDir()
 
     const res = runMigrateCli(runDir)
@@ -325,7 +357,7 @@ describe('migrateRunArtifacts CLI — evidence merge', () => {
     expect(evidence.artifacts.objects).toEqual({ artifact: 'objects', status: 'absent', source_sha256: null, snapshot_sha256: null, verification: null })
   })
 
-  it('atomically merges the objects result without deleting or rewriting an existing progress entry', () => {
+  it('atomically merges the objects result without deleting or rewriting an existing progress entry', { timeout: 90000 }, () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, LEGACY_FIXTURE)
     const preexistingProgress = {
@@ -355,7 +387,7 @@ describe('migrateRunArtifacts CLI — evidence merge', () => {
 })
 
 describe('run.sh migrate-run-artifacts dispatch', () => {
-  it('dispatches to the node CLI and produces the same merged evidence on disk', () => {
+  it('dispatches to the node CLI and produces the same merged evidence on disk', { timeout: 60000 }, () => {
     const runDir = makeRunDir()
     writeLegacyMonolith(runDir, LEGACY_FIXTURE)
 
@@ -386,7 +418,7 @@ describe('run.sh migrate-run-artifacts dispatch', () => {
   // Hard rule: migration has no --force escape hatch. An extra CLI argument
   // is a usage error, never a silently-accepted (and silently ignored, or
   // worse — silently honored) option.
-  it('has no --force option — an extra argument is a usage error and never reaches the migrator', () => {
+  it('has no --force option — an extra argument is a usage error and never reaches the migrator', { timeout: 90000 }, () => {
     const runDir = makeRunDir()
     const bytes = writeLegacyMonolith(runDir, LEGACY_FIXTURE)
 

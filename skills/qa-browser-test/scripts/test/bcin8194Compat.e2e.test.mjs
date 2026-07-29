@@ -117,7 +117,7 @@
 // recompute from its actual on-disk state and every assertion in both
 // describe blocks runs unconditionally again.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import {
   existsSync, mkdtempSync, rmSync, cpSync, readFileSync, writeFileSync, readdirSync,
 } from 'node:fs'
@@ -299,13 +299,13 @@ describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 r
       }
 
       // 1. A full --reconcile-progress pass.
-      const reconcile1 = spawnSync(process.execPath, [RECONCILE_CLI, runDir], {
+      const reconcile1 = spawnResilient(process.execPath, [RECONCILE_CLI, runDir], {
         encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS,
       })
       reconcilePass1Stdout = reconcile1.stdout
 
       // 2. A status invocation.
-      statusResult = spawnSync(process.execPath, [SHOW_STATUS, runDir], {
+      statusResult = spawnResilient(process.execPath, [SHOW_STATUS, runDir], {
         encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS,
       })
 
@@ -313,13 +313,13 @@ describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 r
       // stripped so this deterministically hits the real "missing env" gate
       // (manifestPreflight.mjs's assertRequiredEnv) rather than an ambient
       // placeholder happening to satisfy it.
-      executionResult = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      executionResult = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
         encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS, env: stripCredentialEnv(process.env),
       })
 
       // A second reconcile pass, run AFTER status + execution have already
       // materialized/mutated task.json — for the totals-stability assertion.
-      const reconcile2 = spawnSync(process.execPath, [RECONCILE_CLI, runDir], {
+      const reconcile2 = spawnResilient(process.execPath, [RECONCILE_CLI, runDir], {
         encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS,
       })
       reconcilePass2Stdout = reconcile2.stdout

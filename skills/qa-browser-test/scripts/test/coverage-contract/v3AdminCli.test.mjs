@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { runResetDependencyClassificationCli } from '../../lib/coverage-contract/v3AdminCli.mjs'
 import { canonicalObjectsDirectory } from '../../lib/object-provisioning/objectsRecovery.mjs'
@@ -12,7 +12,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
 
 function run(args) {
-  return spawnSync(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
+  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
 }
 
 describe('runResetDependencyClassificationCli', () => {

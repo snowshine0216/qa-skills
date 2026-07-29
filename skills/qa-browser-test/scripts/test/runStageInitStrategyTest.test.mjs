@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
@@ -48,7 +48,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
   })
 
   it('writes strategy_test_run_dir to run.json and creates the runs root dir', () => {
-    const result = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
+    const result = spawnResilient(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
       env: {
         ...process.env,
         QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
@@ -74,7 +74,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
     mkdirSync(join(runsRoot, 'TEST-INIT-1'), { recursive: true })
     writeFileSync(join(runsRoot, 'TEST-INIT-1', 'preexisting.txt'), 'x')
 
-    const result = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
+    const result = spawnResilient(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
       env: {
         ...process.env,
         QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
@@ -99,7 +99,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
   // UNDER the qa-browser-test run dir, so a run is ONE directory and "persist a backtest"
   // means copying one path. QA_STRATEGY_TEST_RUNS_ROOT (asserted above) stays the escape hatch.
   it('defaults the strategy-test run dir to <runDir>/strategy-test when no runs-root is set', () => {
-    const result = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
+    const result = spawnResilient(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
       // QA_STRATEGY_TEST_RUNS_ROOT deliberately absent — that is what is under test.
       env: envWithoutRunsRoot(repoRoot),
       timeout: 15000,
@@ -118,7 +118,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
   // The bug the fold-in fixes: `begin` is keyed on task.run_id — the FEATURE key — so every
   // run of one feature resolved to the same output/strategy-test/runs/<KEY>. The second run
   // then either shared the first's knowledge or died on RUN_DIR_EXISTS.
-  it('gives two runs of the SAME feature two distinct strategy-test run dirs', () => {
+  it('gives two runs of the SAME feature two distinct strategy-test run dirs', { timeout: 60000 }, () => {
     const secondRunDir = mkdtempSync(join(tmpdir(), 'qabt-init-rundir2-'))
     try {
       const task = defaultTask('TEST-INIT-1', qaPlanPath, { library: { urls: { default: 'https://x' }, users: { default: { user: 'u', pass_env: 'P' } } } }, { headless: true })
@@ -126,9 +126,9 @@ describe('runStage init — strategy-test-run begin integration', () => {
       writeFileSync(join(secondRunDir, 'run.json'), JSON.stringify(defaultRun('TEST-INIT-1')))
 
       const env = envWithoutRunsRoot(repoRoot)
-      const first = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], { env, timeout: 15000, encoding: 'utf8' })
+      const first = spawnResilient(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], { env, timeout: 15000, encoding: 'utf8' })
       expect(first.status).toBe(0)
-      const second = spawnSync(process.execPath, [RUNSTAGE, 'init', secondRunDir, '--qa-plan', qaPlanPath], { env, timeout: 15000, encoding: 'utf8' })
+      const second = spawnResilient(process.execPath, [RUNSTAGE, 'init', secondRunDir, '--qa-plan', qaPlanPath], { env, timeout: 15000, encoding: 'utf8' })
       expect(second.status).toBe(0)
 
       const firstDir = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).strategy_test_run_dir
@@ -143,7 +143,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
   })
 
   it('runInit seeds run_usage.json with canonical shape', async () => {
-    const result = spawnSync(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
+    const result = spawnResilient(process.execPath, [RUNSTAGE, 'init', runDir, '--qa-plan', qaPlanPath], {
       env: {
         ...process.env,
         QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,

@@ -15,8 +15,8 @@
  *
  * Isolation strategy:
  *   - Each test uses a real mkdtempSync temp dir (cleaned up in finally blocks)
- *   - Tests drive runStage.mjs via spawnSync (subprocess tests)
- *   - vi.mock is NOT used — mocks do not cross process boundaries in spawnSync tests
+ *   - Tests drive runStage.mjs via spawnResilient (subprocess tests)
+ *   - vi.mock is NOT used — mocks do not cross process boundaries in spawnResilient tests
  */
 
 import { describe, it, expect } from 'vitest'
@@ -24,7 +24,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
@@ -75,7 +75,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-SKIP-01'), strategy_test_run_dir: '/tmp/st-stub' }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -102,7 +102,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-ENVSKIP-01'), strategy_test_run_dir: '/tmp/st-stub' }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'true' },
         timeout: 15000,
       })
@@ -123,7 +123,7 @@ describe('runStage — user_plan_approval', () => {
   it('first entry (stage pending) → emits SPAWN_MANIFEST, stage becomes in_progress, manifest type is user_plan_approval', () => {
     const runDir = setupDir('UPA-FIRST-01')
     try {
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -166,7 +166,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-REEMIT-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       // No user_approval_result.json written
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -193,7 +193,7 @@ describe('runStage — user_plan_approval', () => {
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('UPA-APPROVED-01'), strategy_test_run_dir: '/tmp/st-stub' }))
       writeFileSync(join(runDir, 'user_approval_result.json'), JSON.stringify({ approved: true }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -232,7 +232,7 @@ describe('runStage — user_plan_approval', () => {
         feedback: 'Add a scenario for the logout flow. Steps should be more specific.',
       }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -285,7 +285,7 @@ describe('runStage — user_plan_approval', () => {
         feedback: 'Still missing edge cases.',
       }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })

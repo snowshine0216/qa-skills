@@ -3,13 +3,13 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 function update(args, runDir) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'update-meta', runDir, ...args], {
+  return spawnResilient(process.execPath, [RUNSTAGE, 'update-meta', runDir, ...args], {
     encoding: 'utf8', timeout: 10000,
   })
 }

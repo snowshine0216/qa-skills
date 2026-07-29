@@ -22,7 +22,7 @@
  *   O6  at the cap, the seed-drop throw pre-empts the "output missing" throw — the operator
  *       is told the seed was dropped, not that the file is absent
  *
- * These are subprocess tests (spawnSync through runStage.mjs) for the same reason the
+ * These are subprocess tests (spawnResilient through runStage.mjs) for the same reason the
  * sibling suite is: vi.mock does not cross a process boundary. DEBUG_MODE=true is set
  * where debug.md is asserted — debugAppend is a no-op without it, and it writes debug.md
  * (not debug_log.md).
@@ -33,7 +33,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { classifierStagingOutputPath } from '../../lib/object-provisioning/classifierPromotion.mjs'
 import { seedStrategyTestRun } from '../helpers/strategyTestRun.mjs'
 
@@ -97,7 +97,7 @@ function writeSeedDropScenario(runDir) {
 }
 
 function runStage(runDir, { debug = false } = {}) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
     env: { ...process.env, RUN_ID: 'TEST-ORD', ...(debug ? { DEBUG_MODE: 'true' } : {}) },
     timeout: 20000,
   })
@@ -107,7 +107,7 @@ const readEvents = (runDir) =>
   readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
 
 describe('runDependencyClassification — guard order (characterization)', () => {
-  it('O1: a dropped-seed resume still records agent_complete, then re-dispatches', () => {
+  it('O1: a dropped-seed resume still records agent_complete, then re-dispatches', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -130,7 +130,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O2: the spawn count is read once on entry — agent_complete carries N, the new spawn N+1', () => {
+  it('O2: the spawn count is read once on entry — agent_complete carries N, the new spawn N+1', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 2)
@@ -148,7 +148,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O3: the dropped-seed fall-through also reports "output missing", seed-drop entry first', () => {
+  it('O3: the dropped-seed fall-through also reports "output missing", seed-drop entry first', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -169,7 +169,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O4: staged output is promoted before the manifest is read, so the resume completes', () => {
+  it('O4: staged output is promoted before the manifest is read, so the resume completes', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -191,7 +191,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O5: the retry cap is >=, and the failing run appends no further spawn event', () => {
+  it('O5: the retry cap is >=, and the failing run appends no further spawn event', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 3)
@@ -207,7 +207,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O6: at the cap the dropped-seed throw pre-empts the missing-output throw', () => {
+  it('O6: at the cap the dropped-seed throw pre-empts the missing-output throw', { timeout: 40000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 3)

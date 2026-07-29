@@ -13,7 +13,26 @@ import { mkdtempSync, rmSync, writeFileSync, chmodSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+
+// Every subprocess below goes through spawnResilient rather than raw spawnSync.
+//
+// WHY. These suites failed only under load from CONCURRENT worktrees, never in
+// isolation. The cause is not this repo: on a saturated host every external
+// `exec` costs ~0.25s (measured under two concurrent full-suite runs), and a
+// `bash run.sh <verb>` invocation execs several processes, so a spawn that takes
+// 50ms idle can take seconds. spawnSync then returns `status: null` with EMPTY
+// stderr, which reads as "the error message vanished" rather than "the host was
+// busy". run.sh's prologue was cut from five execs to two, and spawnResilient
+// covers the remaining tail by retrying ONLY when the child produced no exit
+// status at all — a child that ran and exited non-zero is never retried, so a
+// genuine failure can never be retried into a pass.
+//
+// BUDGETS. A retry multiplies the worst case, so every test's vitest budget is
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
+// that arithmetic and fails the build when it does not hold; the explicit
+// per-test timeouts below exist to satisfy it, not because the tests are slow.
+const SPAWN_TIMEOUT_MS = 15000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -52,9 +71,9 @@ function writeFakeCli(dir) {
 }
 
 function run(runDir, fakeCliPath, outcome) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'ensure-lanes-authed', runDir], {
+  return spawnResilient(process.execPath, [RUNSTAGE, 'ensure-lanes-authed', runDir], {
     encoding: 'utf8',
-    timeout: 10000,
+    timeout: SPAWN_TIMEOUT_MS,
     env: {
       ...process.env,
       QA_APP_URL: APP_URL,
@@ -96,7 +115,7 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
   it('exits 1 (no runDir) with a usage message', () => {
     // Caught by main()'s generic `!opts.runDir` guard before dispatch ever reaches
     // ensure-lanes-authed's own handler — same behavior as every other sub-verb.
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })
@@ -114,7 +133,7 @@ describe('run.sh ensure-lanes-authed dispatch (bash)', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function runBashEnsureLanesAuthed(args) {
-    return spawnSync('bash', [RUN_SH, 'ensure-lanes-authed', ...args], { encoding: 'utf8', timeout: 10000 })
+    return spawnResilient('bash', [RUN_SH, 'ensure-lanes-authed', ...args], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
   }
 
   it('requires a runDir argument', () => {

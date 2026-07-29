@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
@@ -63,7 +63,7 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
 
   it('emits a manifest for scenario-01 with all 7 steps from test_progress.md', () => {
     setup(runDir)
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -79,7 +79,7 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
   it('hard-fails Stage 6 when test_progress.md is absent and no scenario state exists', () => {
     setup(runDir)
     rmSync(join(runDir, 'test_progress.md'))
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).not.toBe(0)
@@ -131,7 +131,7 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
 **Notes:** none
 `)
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
     })
     // Stage dispatches scenario-02, so SPAWN_MANIFEST is emitted and task.json is saved
@@ -192,7 +192,7 @@ describe('runExecution — canonical (sharded) progress store (Task 17 obligatio
   it('dispatches from an already-initialized canonical store without the init-guard TypeError', async () => {
     await setupV2CanonicalRun(runDir)
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TP-SHARD-1' }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -292,7 +292,7 @@ describe('runExecution — v2 manifest-driven materialization restores a unit dr
   it('restores the dropped unit as pending in task.json.scenarios instead of silently vanishing it', () => {
     setupTruncatedV2Run(runDir)
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
@@ -311,7 +311,7 @@ describe('runExecution — v2 manifest-driven materialization restores a unit dr
       observations: [], lessons: [], screenshots: [],
     }))
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
@@ -395,7 +395,7 @@ describe('runExecution — an id outside the manifest browser-unit set is never 
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('GHOST-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'GHOST-A1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
@@ -480,7 +480,7 @@ describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds 
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('SKIP-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'SKIP-A1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
@@ -554,7 +554,7 @@ describe('runExecution — progress-header `ready:` flag derivation (Task 5, fix
 
   it('the freshly-initialized test_progress.md reports Created/Pending off DERIVED component status, not the stale legacy fields', () => {
     setupObjectReadyRunDir(runDir, 'READY-DERIVE-1')
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'READY-DERIVE-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)

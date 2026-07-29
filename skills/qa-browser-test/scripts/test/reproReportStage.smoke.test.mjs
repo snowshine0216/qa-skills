@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -23,7 +23,7 @@ describe('repro_report stage (subprocess smoke)', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'BCIN-8099', strategy_test_run_dir: join(runDir, 'st') }))
     mkdirSync(join(runDir, 'st'), { recursive: true })
 
-    const res = spawnSync(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const res = spawnResilient(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/^SPAWN_MANIFEST: .*spawn_manifest_repro_report\.json$/m)
     const manifestPath = res.stdout.match(/SPAWN_MANIFEST: (.*spawn_manifest_repro_report\.json)/)[1]
@@ -38,7 +38,7 @@ describe('repro_report stage (subprocess smoke)', () => {
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'BCIN-0000', strategy_test_run_dir: join(runDir, 'st') }))
     mkdirSync(join(runDir, 'st'), { recursive: true })
 
-    const res = spawnSync(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const res = spawnResilient(process.execPath, [RUN_STAGE, 'repro_report', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(0)
     expect(res.stdout).not.toMatch(/SPAWN_MANIFEST:/)
     expect(existsSync(join(runDir, 'spawn_manifest_repro_report.json'))).toBe(false)

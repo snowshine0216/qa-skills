@@ -16,7 +16,7 @@
  *
  * Isolation strategy:
  *   - Each test uses mkdtempSync temp dir (cleaned up in finally blocks)
- *   - Tests drive runStage.mjs via spawnSync (subprocess tests)
+ *   - Tests drive runStage.mjs via spawnResilient(subprocess tests)
  *   - vi.mock is NOT used — mocks do not cross process boundaries
  */
 
@@ -25,7 +25,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { classifierStagingOutputPath } from '../lib/object-provisioning/classifierPromotion.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
@@ -90,7 +90,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
   it('TC-int-1: first run emits SPAWN_MANIFEST for qa-dep-classifier', () => {
     const runDir = setupRunDir()
     try {
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -147,7 +147,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       writeFileSync(stagingPath, JSON.stringify(objectsToCreate))
 
       // Resume
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -190,7 +190,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       // DO NOT write objects_to_create.json
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -216,7 +216,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       // DO NOT write objects_to_create.json
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -231,7 +231,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
   it('TC-int-6: Stage 3 prompt includes strategy-test preamble with STRATEGY_TEST_RUN_DIR', () => {
     const runDir = setupRunDir()
     try {
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -251,7 +251,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
   it('TC-int-7: Stage 3 succeeds without wiki_knowledge.md (preamble is strategy-test-based)', () => {
     const runDir = setupRunDir()
     try {
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
         timeout: 15000,
       })
@@ -306,7 +306,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       const spawnEvt = { kind: 'spawn', stage: 'test_plan', attempt: 1, subagent: 'qa-test-planner', id: 'test_plan::qa-test-planner::1', timestamp: '2026-01-01T00:00:00Z' }
       appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(spawnEvt) + '\n')
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-002' },
         timeout: 15000,
       })
