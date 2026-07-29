@@ -1,6 +1,10 @@
 # Plan: S9-minimal — a read-only dashboard for per-phase scrutiny
 
-Status: awaiting approval
+Status: **built** 2026-07-29 — `tools/run-dashboard/` (see its README), `lib/run-trace/dashboard/viewModel.mjs`,
+`.claude/launch.json`. Every row of the Verification table below was executed against BCIN-8194's real
+data, including the mid-flight row: BCIN-8171's `20260729T032131Z-ea228563` renders `in_progress` /
+`not_yet_evaluated` with 0 violations, recomputed in memory because that live run has no committed
+report yet.
 Parent plan: [`plans/2026-07-26-run-trace-observability.md`](2026-07-26-run-trace-observability.md) revision 3, step S9
 Trigger: reorder requested 2026-07-29 — build the dashboard **before** the stratified-5, so each
 stage of BCIN-8194 is scrutinized rather than five more runs produced blind.

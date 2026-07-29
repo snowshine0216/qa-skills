@@ -15,14 +15,16 @@
 //
 // The subprocess test is the one that proves the main guard fires and the
 // process actually listens; the in-process tests exercise the routes.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { startServer } from '../server.mjs'
+import { startServer, parseArgs } from '../server.mjs'
+import { skillProfile } from '../skillRegistry.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
@@ -244,6 +246,33 @@ describe('GET /api/artifact', () => {
     expect((await get(query('context/absent.md'))).status).toBe(404)
   })
 
+  it('refuses a SYMLINK inside the run dir that points outside it', async () => {
+    // The invariant most likely to regress under refactor: a string-prefix check
+    // on the un-resolved path passes this, and the file served is /etc/passwd.
+    const link = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'context', 'escape.md')
+    symlinkSync('/etc/hosts', link)
+    try {
+      expect((await get(query('context/escape.md'))).status).toBe(403)
+    } finally {
+      rmSync(link, { force: true })
+    }
+  })
+
+  it('refuses an artifact over the viewer cap with 413 and names the size', async () => {
+    // trace.jsonl on a long run is unbounded, and the page puts an artifact into
+    // ONE text node. Refusing beats serving bytes that kill the tab.
+    const big = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'huge.log')
+    writeFileSync(big, Buffer.alloc(8 * 1024 * 1024 + 1, 0x61))
+    try {
+      const response = await get(query('huge.log'))
+      expect(response.status).toBe(413)
+      expect(response.json().error).toBe('ARTIFACT_TOO_LARGE')
+      expect(response.json().detail).toMatch(/8388609 bytes/)
+    } finally {
+      rmSync(big, { force: true })
+    }
+  })
+
   it('400s without the run coordinates that establish the confinement root', async () => {
     expect((await get('/api/artifact?path=context/evidence.md')).status).toBe(400)
   })
@@ -271,6 +300,153 @@ describe('the server is read-only', () => {
     for (const source of sources) {
       expect(source).not.toMatch(/anthropic|openai|@anthropic-ai|runSubagent|spawnAgent/i)
     }
+  })
+})
+
+// The riskiest logic in server.mjs: which of four things you are looking at.
+// Only `on_disk` was covered, and the recompute branches are what run against a
+// live, half-written directory.
+describe('which report you are looking at', () => {
+  const RUN2 = '20260728T050000Z-beefcafe'
+  const runDir2 = () => join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN2)
+  const detailFor = async (runId) => (await get(`/api/run/${SKILL}/${FEATURE}/${runId}`)).json()
+
+  beforeEach(() => {
+    mkdirSync(runDir2(), { recursive: true })
+    writeFileSync(join(runDir2(), 'run.json'), JSON.stringify({ run_id: RUN2, version_at_start: '0.15.53.0' }), 'utf8')
+  })
+  afterEach(() => rmSync(runDir2(), { recursive: true, force: true }))
+
+  it('recomputes when no report has been written yet, and says so', async () => {
+    const body = await detailFor(RUN2)
+    expect(body.source).toBe('recomputed_absent')
+    // The pipeline came from the registry, so every reserved phase is present
+    // even though this run traced nothing at all.
+    expect(body.detail.phases).toHaveLength(14)
+    expect(body.detail.phases.every((row) => row.disposition === 'not_run')).toBe(true)
+  })
+
+  it('recomputes when the trace is newer than the report, and does NOT call it committed', async () => {
+    writeFileSync(join(runDir2(), 'run_report.json'), JSON.stringify({ run: {}, stages: [] }), 'utf8')
+    // A trace written after the report is the definition of stale.
+    writeFileSync(join(runDir2(), 'trace.jsonl'), '{"kind":"stage"}\n', 'utf8')
+    const future = Date.now() / 1000 + 60
+    utimesSync(join(runDir2(), 'trace.jsonl'), future, future)
+
+    expect((await detailFor(RUN2)).source).toBe('recomputed_stale')
+  })
+
+  it('recomputes an unparsable report under its own label, not as an absent one', async () => {
+    writeFileSync(join(runDir2(), 'run_report.json'), '{ this is not json', 'utf8')
+    expect((await detailFor(RUN2)).source).toBe('recomputed_unparsable_report')
+  })
+
+  it('serves a committed report as on_disk when the trace is older', async () => {
+    expect((await detailFor(RUN_ID)).source).toBe('on_disk')
+  })
+
+  it('warns when no pipeline is registered, because reserved phases then vanish silently', async () => {
+    // qa-browser-test has no registry entry, so a recomputed report has no
+    // oracle for "which phases should exist" — L2 would show only what ran and
+    // look complete.
+    const other = join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, 'run.json'), '{}', 'utf8')
+
+    const body = (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
+    expect(body.source).toBe('recomputed_absent')
+    expect(body.notice).toMatch(/no pipeline is registered/)
+    expect(body.detail.phases).toEqual([])
+    rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true })
+  })
+})
+
+describe('parseArgs', () => {
+  it('defaults to 4317 with no arguments', () => {
+    expect(parseArgs([])).toEqual({ port: 4317, mainRoot: '', floor: '' })
+  })
+
+  it('refuses a value-taking flag that ate the next flag', () => {
+    // Without this, `--port --floor` listens on a port named '--floor', which
+    // Number()s to NaN and binds somewhere nobody asked for.
+    expect(parseArgs(['--port', '--floor']).error).toMatch(/--port needs a value/)
+    expect(parseArgs(['--main-root']).error).toMatch(/end of arguments/)
+  })
+
+  it('refuses a port that is not a valid port', () => {
+    for (const bad of ['abc', '-1', '70000', '80.5']) {
+      expect(parseArgs(['--port', bad]).error, `port ${bad}`).toMatch(/--port must be an integer/)
+    }
+  })
+
+  it('accepts 0, which asks the OS for a free port', () => {
+    expect(parseArgs(['--port', '0']).port).toBe(0)
+  })
+})
+
+describe('skillProfile', () => {
+  it('carries the orchestrator pipeline and its 14-phase legend', () => {
+    const profile = skillProfile('qa-plan-orchestrator')
+    expect(profile.pipeline).toHaveLength(14)
+    expect(profile.phaseNotes.phase_4c_compress.label).toBe('P4c')
+  })
+
+  it('answers empty defaults for an unregistered skill, so it still renders', () => {
+    expect(skillProfile('qa-browser-test')).toEqual({ pipeline: [], phaseNotes: {} })
+  })
+
+  it('answers empty defaults for a prototype key rather than a function off Object', () => {
+    // The skill name arrives from a filesystem walk. `REGISTRY['constructor']`
+    // on a bare index returns a function, and `.pipeline` on it is undefined —
+    // which then throws two frames down inside a route handler.
+    for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(skillProfile(key), key).toEqual({ pipeline: [], phaseNotes: {} })
+    }
+  })
+})
+
+describe('the server is localhost-only', () => {
+  // `fetch` treats Host as a forbidden header and silently drops it, so a
+  // fetch-based test would assert nothing. Raw http.request actually sets it.
+  const withHost = (host) => new Promise((resolve, reject) => {
+    const request = httpRequest(
+      { host: '127.0.0.1', port: server.address().port, path: '/api/index', method: 'GET', headers: { Host: host } },
+      (response) => {
+        let body = ''
+        response.on('data', (chunk) => { body += chunk })
+        response.on('end', () => resolve({ status: response.statusCode, body }))
+      },
+    )
+    request.on('error', reject)
+    request.end()
+  })
+
+  it('refuses a non-loopback Host header — binding 127.0.0.1 does not stop DNS rebinding', async () => {
+    // Binding loopback stops a remote client CONNECTING. It does not stop a
+    // hostile page resolving its own hostname to 127.0.0.1 and having the
+    // victim's browser fetch run artifacts on its behalf.
+    const response = await withHost('evil.example.com')
+    expect(response.status).toBe(403)
+    expect(JSON.parse(response.body).error).toBe('NON_LOOPBACK_HOST')
+  })
+
+  it('allows the loopback names a real local client sends', async () => {
+    for (const host of ['localhost:4317', '127.0.0.1:9999', 'localhost', '[::1]:4317']) {
+      expect((await withHost(host)).status, `Host ${host}`).toBe(200)
+    }
+  })
+})
+
+describe('unknown routes', () => {
+  it('404s a path that matches nothing, naming the path', async () => {
+    const { status, json } = await get('/api/nope')
+    expect(status).toBe(404)
+    expect(json()).toEqual({ error: 'NO_SUCH_ROUTE', detail: '/api/nope' })
+  })
+
+  it('serves the page for HEAD as well as GET — HEAD is not a mutation', async () => {
+    const response = await fetch(`${base}/api/index`, { method: 'HEAD' })
+    expect(response.status).toBe(200)
   })
 })
 

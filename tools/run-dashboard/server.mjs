@@ -26,7 +26,7 @@
 // outside is 403 — not 404, which would read as "no such file" and hide the
 // attempt.
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -109,9 +109,18 @@ function reportFor({ mainRoot, skill, feature, runId }) {
 
   const reportPath = join(runDir, RUN_REPORT_FILENAME)
   const onDisk = existsSync(reportPath)
-  if (onDisk && !isStale(runDir, reportPath)) {
+  const staleness = onDisk ? stalenessOf(runDir, reportPath) : 'absent'
+
+  if (onDisk && staleness !== 'stale') {
     try {
-      return { report: JSON.parse(readFileSync(reportPath, 'utf8')), source: 'on_disk', run_dir: runDir }
+      return {
+        report: JSON.parse(readFileSync(reportPath, 'utf8')),
+        // `on_disk_staleness_unknown` is its own answer. Reporting it as
+        // `on_disk` would put a cyan "committed report" badge on numbers we
+        // could not confirm are current.
+        source: staleness === 'fresh' ? 'on_disk' : 'on_disk_staleness_unknown',
+        run_dir: runDir,
+      }
     } catch {
       // A corrupt report is not an absent one. Fall through and recompute, but
       // say which happened rather than silently serving different numbers.
@@ -123,20 +132,40 @@ function reportFor({ mainRoot, skill, feature, runId }) {
 
 function computed(runDir, skill) {
   const inputs = collectRunInputs(runDir)
+  const { pipeline } = skillProfile(skill)
   return {
-    report: buildRunReport({
-      ...inputs,
-      pipeline: skillProfile(skill).pipeline,
-      generatedAt: new Date().toISOString(),
-    }),
+    report: buildRunReport({ ...inputs, pipeline, generatedAt: new Date().toISOString() }),
+    // Without a pipeline there is no RESERVED row set, so a phase that never
+    // ran cannot be distinguished from a phase that does not exist — L2 would
+    // show only what ran and look complete. Said out loud rather than rendered
+    // as a short, tidy ledger.
+    notice: pipeline.length === 0
+      ? `no pipeline is registered for skill ${JSON.stringify(skill)} in tools/run-dashboard/skillRegistry.mjs, `
+        + 'so this recomputed report lists only the stages that left a trace — a phase that never ran is absent '
+        + 'rather than shown as not_run'
+      : null,
   }
 }
 
-const mtime = (path) => { try { return statSync(path).mtimeMs } catch { return 0 } }
+const TRACE_FILES = ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl']
 
-const isStale = (runDir, reportPath) => {
+// `null` for "could not look", 0 for "not there". Collapsing them to 0 made a
+// stat failure — a dangling symlink, an EIO — read as "this file is older than
+// the report", so a stale report was served labelled `on_disk` / "committed
+// report". Blindness reported as freshness is the failure this tool exists to
+// remove, and reproducing it inside the tool would be worthless.
+const mtime = (path) => {
+  try { return statSync(path).mtimeMs } catch (error) { return error.code === 'ENOENT' ? 0 : null }
+}
+
+/** `'fresh' | 'stale' | 'unknown'` — never a bare boolean, because they are three answers. */
+function stalenessOf(runDir, reportPath) {
   const stamped = mtime(reportPath)
-  return ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl'].some((name) => mtime(join(runDir, name)) > stamped)
+  if (stamped === null) return 'unknown'
+
+  const times = TRACE_FILES.map((name) => mtime(join(runDir, name)))
+  if (times.some((value) => value === null)) return 'unknown'
+  return times.some((value) => value > stamped) ? 'stale' : 'fresh'
 }
 
 // --- routes ----------------------------------------------------------------
@@ -152,7 +181,21 @@ function routeIndex(res, { mainRoot, floor, query }) {
 function routeFeature(res, { mainRoot, floor, query }, skill, feature) {
   const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), skill, feature })
   const timeline = buildFeatureTimeline(index, { skill, feature })
-  if (!timeline) return sendError(res, 404, 'NO_SUCH_FEATURE', `${skill}/${feature} has no run directory under ${mainRoot}/output`)
+  if (!timeline) {
+    // The walk errors ride along on the 404. "Has no run directory" is a claim
+    // about the disk; if the walk was BLINDED by an EACCES the honest answer is
+    // "could not look", and answering the first when the second is true turns a
+    // permissions problem into "you typed the wrong key".
+    const blinded = walkErrors.length > 0
+    return sendJson(res, 404, {
+      error: blinded ? 'FEATURE_NOT_FOUND_AND_WALK_BLINDED' : 'NO_SUCH_FEATURE',
+      detail: blinded
+        ? `${skill}/${feature} was not found, but ${walkErrors.length} directories could not be read — this may be a `
+          + 'permissions problem rather than a wrong key'
+        : `${skill}/${feature} has no run directory under ${mainRoot}/output`,
+      walk_errors: walkErrors,
+    })
+  }
   return sendJson(res, 200, { timeline, walk_errors: walkErrors })
 }
 
@@ -162,7 +205,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
 
   const detail = buildRunDetail({ report: found.report, phaseNotes: skillProfile(skill).phaseNotes })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
-  return sendJson(res, 200, { detail, source: found.source, run_dir: found.run_dir })
+  return sendJson(res, 200, { detail, source: found.source, run_dir: found.run_dir, notice: found.notice ?? null })
 }
 
 // Resolution and confinement in one place, so no caller can do half of it.
@@ -184,6 +227,13 @@ function confine(runDir, requested) {
 
 const TEXTUAL = /\.(md|json|jsonl|txt|ya?ml|csv|xmindmark|log|prompt|html?|mjs|js)$/i
 
+// The page renders an artifact into ONE text node, and `trace.jsonl` on a long
+// run is unbounded. Past this the browser tab is the thing that dies, so the
+// refusal is explicit and names the size — the path is on screen, so the
+// operator can open the file directly. Truncating instead would serve bytes
+// whose sha does not match the report, which is worse than refusing.
+const MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
+
 function routeArtifact(res, { mainRoot, query }) {
   const [skill, feature, runId, requested] = ['skill', 'feature', 'run', 'path'].map((key) => query.get(key))
   if (!skill || !feature || !runId || !requested) {
@@ -200,9 +250,18 @@ function routeArtifact(res, { mainRoot, query }) {
   if (!target) return sendError(res, 403, 'OUTSIDE_RUN_DIR', `${requested} resolves outside ${runDir}`)
   if (!existsSync(target) || !statSync(target).isFile()) return sendError(res, 404, 'NO_SUCH_ARTIFACT', `${requested} is not a file in the run directory`)
 
+  const { size } = statSync(target)
+  if (size > MAX_ARTIFACT_BYTES) {
+    return sendError(res, 413, 'ARTIFACT_TOO_LARGE',
+      `${requested} is ${size} bytes, over the ${MAX_ARTIFACT_BYTES}-byte viewer cap — open it directly at ${target}`)
+  }
+
   const bytes = readFileSync(target)
   res.writeHead(200, {
     'content-type': TEXTUAL.test(target) ? 'text/plain; charset=utf-8' : 'application/octet-stream',
+    // An artifact is whatever a phase wrote — including `.html` drafts. Without
+    // this a browser sniffs one into an active document on this origin.
+    'x-content-type-options': 'nosniff',
     'content-length': bytes.length,
     // Served so a caller can check the bytes against the report's own hash
     // without a second read — the L3 "serves real bytes" claim, verifiable.
@@ -221,7 +280,37 @@ const decodeSegments = (segments) => segments.map((segment) => {
   try { return decodeURIComponent(segment) } catch { return segment }
 })
 
+// The socket is bound to 127.0.0.1, which stops a remote client CONNECTING —
+// it does not stop a page on a hostile origin from resolving its own hostname
+// to 127.0.0.1 and having the victim's browser make the request for it (DNS
+// rebinding). This server hands back file contents, so the Host header is
+// checked against the loopback names a real local client sends.
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+
+// Hostnames are case-insensitive, and a bare IPv6 literal has colons that are
+// not a port. A naive `.replace(/:\d+$/, '')` turns `::1` into `::` — which is
+// why the `'::1'` entry above was unreachable — and a case-sensitive compare
+// refuses a browser that sent `LOCALHOST`.
+function hostName(header) {
+  const host = String(header).trim().toLowerCase()
+  if (host.startsWith('[')) return host.slice(0, host.indexOf(']') + 1)
+  return host.split(':').length > 2 ? host : host.replace(/:\d+$/, '')
+}
+
+const hostAllowed = (header) => {
+  if (!header) return true // HTTP/1.0 and curl --http1.0 send none; nothing to rebind with.
+  return LOOPBACK_HOSTS.has(hostName(header))
+}
+
 export function handleRequest(req, res, config) {
+  if (!hostAllowed(req.headers?.host)) {
+    res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
+    return res.end(JSON.stringify({
+      error: 'NON_LOOPBACK_HOST',
+      detail: `Host ${req.headers.host} is not a loopback name. This viewer serves run artifacts and is localhost-only.`,
+    }))
+  }
+
   if (MUTATING_METHODS.has(req.method)) {
     res.writeHead(405, { allow: 'GET, HEAD', 'content-type': 'application/json; charset=utf-8' })
     return res.end(JSON.stringify({ error: 'READ_ONLY', detail: 'this dashboard has no write path: no annotations, no re-runs, no gate approvals' }))
@@ -237,8 +326,18 @@ export function handleRequest(req, res, config) {
   const context = { ...config, query: url.searchParams }
 
   if (path === '/' || path === '/index.html') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-    return createReadStream(PAGE).pipe(res)
+    // Read synchronously rather than streamed. A stream error fires AFTER the
+    // 200 header is on the wire and asynchronously, so the try/catch in
+    // startServer cannot see it: the operator gets a blank page and the process
+    // dies on an uncaught 'error'. A ~45 KB page does not need a stream.
+    let page
+    try {
+      page = readFileSync(PAGE)
+    } catch (error) {
+      return sendError(res, 500, 'PAGE_UNREADABLE', `${PAGE}: ${error.code ?? error.message}`)
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': page.length, 'cache-control': 'no-store' })
+    return res.end(page)
   }
   if (path === '/api/index') return routeIndex(res, context)
   if (path === '/api/artifact') return routeArtifact(res, context)
@@ -285,6 +384,19 @@ export function main(argv = process.argv.slice(2), io = console) {
 
   const mainRoot = options.mainRoot || resolveMainRepoRoot()
   const server = startServer({ mainRoot, port: options.port, floor: options.floor || null })
+
+  // The port is fixed at 4317 and .claude/launch.json pins it, so a second
+  // `preview_start` is the COMMON case, not the exotic one. Without this it
+  // exits on an uncaught EADDRINUSE stack that says nothing about what to do.
+  server.on('error', (error) => {
+    io.error(error.code === 'EADDRINUSE'
+      ? `Port ${options.port} is already in use — another run-dashboard is probably running. `
+        + `Open http://127.0.0.1:${options.port}, or start this one with --port 0 for any free port.`
+      : `Could not listen on port ${options.port}: ${error.code ?? error.message}`)
+    process.exitCode = 4
+    server.close()
+  })
+
   server.once('listening', () => {
     io.log(`run-trace dashboard (read-only) on http://127.0.0.1:${server.address().port}`)
     io.log(`  main root: ${mainRoot}`)

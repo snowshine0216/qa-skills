@@ -46,10 +46,14 @@ const REGISTRY = Object.freeze({
 
 const EMPTY = Object.freeze({ pipeline: [], phaseNotes: Object.freeze({}) })
 
-/** The pipeline and phase legend for one skill, or empty defaults. Never throws. */
+/**
+ * The pipeline and phase legend for one skill, or empty defaults. Never throws.
+ *
+ * Reached through `Object.hasOwn` rather than a bare index so a skill directory
+ * literally named `constructor` or `toString` answers EMPTY instead of a
+ * function off Object.prototype — the skill name comes from a filesystem walk,
+ * and `REGISTRY[skill].pipeline` on a prototype hit throws inside a route.
+ */
 export function skillProfile(skill) {
-  return REGISTRY[skill] ?? EMPTY
+  return Object.hasOwn(REGISTRY, String(skill)) ? REGISTRY[skill] : EMPTY
 }
-
-/** The skills that carry a profile — used by the page to say when a label is a stage id. */
-export const PROFILED_SKILLS = Object.freeze(Object.keys(REGISTRY))

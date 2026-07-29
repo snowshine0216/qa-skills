@@ -194,6 +194,7 @@ tbody td{padding:8px 10px;vertical-align:middle}
 
 <nav class="crumbs" id="crumbs"></nav>
 <main>
+  <div id="failure" class="hidden"></div>
   <section id="L0"></section>
   <section id="L1" class="hidden"></section>
   <section id="L2" class="hidden"></section>
@@ -246,12 +247,40 @@ const dur = (ms) => {
 
 const api = async (path) => {
   const response = await fetch(path)
-  if (!response.ok) throw new Error(path + ' → ' + response.status + ' ' + (await response.text()).slice(0, 300))
+  if (!response.ok) throw new Error(path + ' → ' + response.status + ' ' + (await response.text()).slice(0, 400))
   return response.json()
 }
 
+// Every click handler that awaits goes through this. Without it a failed fetch
+// is an unhandled rejection: the row is clicked, nothing happens, and the only
+// evidence is in a console nobody has open — a silent failure inside the tool
+// built to make silent failure loud.
+const loud = (fn) => (...args) => Promise.resolve()
+  .then(() => fn(...args))
+  .catch((error) => showFailure(error))
+
+function showFailure(error) {
+  const box = $('failure')
+  clear(box)
+  box.classList.remove('hidden')
+  box.appendChild(el('div', { cls: 'callout red' }, [
+    el('b', { text: 'That request failed, and nothing on screen changed. ' }),
+    String(error && error.message ? error.message : error),
+  ]))
+}
+
+const clearFailure = () => { const box = $('failure'); clear(box); box.classList.add('hidden') }
+
 // ── state ──
-const state = { l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all' }
+const state = { l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all', nav: 0 }
+
+// Click feature A, then B before A's fetch returns: if A lands last it
+// overwrites B's data AND calls show(), leaving the breadcrumb saying B and the
+// body showing A. Each navigation takes a ticket and a response holding a stale
+// one is discarded. Cheaper than an AbortController here, because the request
+// itself is harmless — only the WRITE has to be dropped.
+const ticket = () => (state.nav += 1)
+const current = (issued) => issued === state.nav
 
 function show(level) {
   state.level = level
@@ -315,7 +344,7 @@ function renderL0() {
     for (const run of feature.runs) statuses[run.status] = (statuses[run.status] || 0) + 1
     const failed = feature.runs.filter((run) => run.gate_verdict === 'fail').length
 
-    body.appendChild(el('tr', { cls: 'clickable', on: { click: () => openFeature(feature.skill, feature.feature) } }, [
+    body.appendChild(el('tr', { cls: 'clickable', on: { click: loud(() => openFeature(feature.skill, feature.feature)) } }, [
       el('td', {}, [dot(feature.needs_attention ? 'bad' : 'ok')]),
       el('td', { cls: 'key', text: feature.feature }),
       el('td', { cls: 'muted', text: feature.skill }),
@@ -367,7 +396,7 @@ function renderL1() {
 
   const body = el('tbody')
   for (const run of view.runs) {
-    body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: () => openRun(view.skill, view.feature, run.run_id) } }, [
+    body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: loud(() => openRun(view.skill, view.feature, run.run_id)) } }, [
       el('td', {}, [dot(run.gate_verdict === 'fail' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
       el('td', { cls: 'key nowrap', text: run.run_id }),
       el('td', { cls: 'muted nowrap', text: stamp(run.started_at) }),
@@ -430,14 +459,23 @@ const styleOf = (phase) => DISPOSITION_STYLE[phase.disposition] || DISPOSITION_S
 function artifactLink(run, artifact) {
   const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: artifact.path })
   return el('li', {}, [
-    el('a', { text: artifact.name, title: artifact.path, on: { click: () => openArtifact(artifact, '/api/artifact?' + query.toString()) } }),
+    el('a', { text: artifact.name, title: artifact.path, on: { click: loud(() => openArtifact(artifact, '/api/artifact?' + query.toString())) } }),
     artifact.missing ? tag('missing', 'red') : null,
     el('span', { cls: 'sz', text: bytes(artifact.bytes) }),
   ])
 }
 
-function fileList(run, artifacts, emptyText) {
-  if (!artifacts.length) return el('p', { cls: 'none', text: emptyText })
+function fileList(run, artifacts, emptyText, declaredCount) {
+  if (!artifacts.length) {
+    // The COUNT comes from the trace's io records; the LIST comes from the
+    // artifact ledger's touched_by. They can disagree — an artifact declared in
+    // the trace whose path the ledger never resolved. "no declared inputs"
+    // beside a count of 3 is the tool contradicting itself on one screen, so
+    // the disagreement is stated instead.
+    return el('p', { cls: 'none' }, [declaredCount > 0
+      ? `the trace declares ${declaredCount}, but none resolved to a file in the artifact ledger — the two halves disagree`
+      : emptyText])
+  }
   const seen = new Set()
   const unique = artifacts.filter((artifact) => (seen.has(artifact.path) ? false : seen.add(artifact.path)))
   return el('ul', { cls: 'flist' }, unique.map((artifact) => artifactLink(run, artifact)))
@@ -458,10 +496,15 @@ function gateFailureBlock(failure) {
   ])
 }
 
-function attemptBlock(phase, attempt) {
+function attemptBlock(phase, attempt, next) {
+  // The successor's OWN number, never `attempt + 1`. Attempt numbers come off
+  // the cost tracker and a hand-edited report can carry a gap or a null, which
+  // arithmetic turns into "re-spawned as attempt 1" (plausible and false) or
+  // "attempt NaN". If there is no successor to name, the badge does not name one.
+  const successor = next && typeof next.attempt === 'number' ? next.attempt : null
   const badge = attempt.standing === 'final'
     ? tag('final attempt — this is the one that stood', 'green')
-    : tag('superseded — re-spawned as attempt ' + (attempt.attempt + 1), 'amber')
+    : tag(successor === null ? 'superseded' : 'superseded — re-spawned as attempt ' + successor, 'amber')
 
   return el('div', { cls: 'att' + (attempt.standing === 'superseded' ? ' superseded' : '') }, [
     el('div', { cls: 'att-hd' }, [
@@ -576,9 +619,14 @@ function phaseRow(run, phase) {
     ])))))
   }
 
+  const declared = phase.attempts.reduce((totals, attempt) => ({
+    in: totals.in + attempt.artifact_counts.declared_in,
+    out: totals.out + attempt.artifact_counts.declared_out,
+  }), { in: 0, out: 0 })
+
   body.appendChild(el('div', { cls: 'blk io' }, [
-    el('div', {}, [el('h4', { text: 'inputs — declared in' }), fileList(run, phase.artifacts.in, 'no declared inputs')]),
-    el('div', {}, [el('h4', { text: 'outputs — declared out' }), fileList(run, phase.artifacts.out, 'no declared outputs')]),
+    el('div', {}, [el('h4', { text: 'inputs — declared in' }), fileList(run, phase.artifacts.in, 'no declared inputs', declared.in)]),
+    el('div', {}, [el('h4', { text: 'outputs — declared out' }), fileList(run, phase.artifacts.out, 'no declared outputs', declared.out)]),
   ]))
 
   if (phase.steps.length) {
@@ -595,7 +643,8 @@ function phaseRow(run, phase) {
   }
 
   if (phase.attempts.length) {
-    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'attempts, oldest first' })].concat(phase.attempts.map((attempt) => attemptBlock(phase, attempt)))))
+    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'attempts, oldest first' })]
+      .concat(phase.attempts.map((attempt, position) => attemptBlock(phase, attempt, phase.attempts[position + 1])))))
   }
 
   if (phase.llm_calls.length) {
@@ -620,6 +669,34 @@ function renderPhases() {
   const phases = state.detail.phases.filter(keep)
   for (const phase of phases) box.appendChild(phaseRow(state.detail.run, phase))
   $('phcount').textContent = phases.length + ' of ' + state.detail.phases.length + ' phases shown'
+}
+
+// Rendered ABOVE the tallies, because it qualifies all of them. If the trace is
+// damaged, every count below is a floor rather than a count, and a page that
+// showed the numbers without saying so would be the silent failure this tool
+// exists to remove — reproduced inside the tool itself.
+function healthBanner(headline, health) {
+  if (headline.trace_trustworthy) return null
+  const parts = []
+  if (headline.trace_unparsable_lines > 0) {
+    parts.push(headline.trace_unparsable_lines + ' of ' + health.lines_total + ' trace lines could not be parsed')
+  }
+  if (headline.trace_write_failures > 0) {
+    const reasons = health.write_failures
+      .map((entry) => (entry && entry.last_reason) || (entry && entry.reason) || String(entry))
+      .join('; ')
+    parts.push('the run recorded ' + headline.trace_write_failures + ' trace-write failure'
+      + (headline.trace_write_failures === 1 ? '' : 's') + ' (' + reasons + ')')
+  }
+  return el('div', { cls: 'callout red' }, [
+    el('b', { text: 'This run’s own record is incomplete. ' }),
+    parts.join(', and ') + '. Every count below is therefore a FLOOR, not a total: work that happened but was never '
+    + 'written down cannot appear here. Read the numbers as "at least this much".',
+  ])
+}
+
+function noticeBanner(notice) {
+  return notice ? el('div', { cls: 'callout amber' }, [el('b', { text: 'Incomplete phase list. ' }), notice]) : null
 }
 
 function headlineCallout(headline) {
@@ -736,6 +813,8 @@ function renderL2() {
       el('span', { cls: 'spacer' }),
       filters,
     ]),
+    healthBanner(view.headline, view.trace_health),
+    noticeBanner(state.detailNotice),
     headlineCallout(view.headline),
     el('div', { cls: 'grid2' }, [
       el('div', {}, [
@@ -763,12 +842,22 @@ function toggleAllPhases() {
 // ══ L3 ══════════════════════════════════════════════════════════════════════
 
 async function openArtifact(artifact, url) {
+  clearFailure()
+  const issued = ticket()
   const response = await fetch(url)
   const text = await response.text()
-  const served = response.headers.get('x-artifact-sha256')
-  const root = $L3(artifact, response.status, served, text)
+  if (!current(issued)) return
+  // A refusal is NOT the artifact. Rendering a 403/413/404 JSON body into the
+  // viewer pane shows a server error where the file's contents belong, and the
+  // reader has to notice the HTTP code to tell the difference.
+  if (!response.ok) {
+    let detail = text
+    try { const parsed = JSON.parse(text); detail = `${parsed.error}: ${parsed.detail}` } catch { /* not JSON; show it raw */ }
+    showFailure(new Error(`${artifact.name} could not be served (HTTP ${response.status}) — ${detail}`))
+    return
+  }
+  $L3(artifact, response.status, response.headers.get('x-artifact-sha256'), text)
   show(3)
-  return root
 }
 
 function $L3(artifact, status, servedSha, text) {
@@ -800,7 +889,10 @@ function $L3(artifact, status, servedSha, text) {
 // ══ navigation ══════════════════════════════════════════════════════════════
 
 async function openFeature(skill, feature) {
+  clearFailure()
+  const issued = ticket()
   const body = await api('/api/feature/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature))
+  if (!current(issued)) return
   state.timeline = body.timeline
   state.detail = null
   renderL1()
@@ -808,9 +900,13 @@ async function openFeature(skill, feature) {
 }
 
 async function openRun(skill, feature, runId) {
+  clearFailure()
+  const issued = ticket()
   const body = await api('/api/run/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature) + '/' + encodeURIComponent(runId))
+  if (!current(issued)) return
   state.detail = body.detail
   state.detailSource = body.source
+  state.detailNotice = body.notice || null
   state.phaseFilter = 'all'
   renderL2()
   show(2)
