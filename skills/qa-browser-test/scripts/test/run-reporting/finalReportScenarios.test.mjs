@@ -75,20 +75,20 @@ describe('synthesizeMissingResults (pure)', () => {
 
 describe('countScenarioStatuses (pure)', () => {
   it('starts every bucket at zero for an empty result set', () => {
-    expect(countScenarioStatuses([])).toEqual({ pass: 0, fail: 0, blocked: 0 })
+    expect(countScenarioStatuses([])).toEqual({ pass: 0, fail: 0, blocked: 0, unsupported: 0, conditional: 0 })
   })
 
   it('tallies pass / fail / blocked', () => {
     const results = [{ status: 'pass' }, { status: 'pass' }, { status: 'fail' }, { status: 'blocked' }]
-    expect(countScenarioStatuses(results)).toEqual({ pass: 2, fail: 1, blocked: 1 })
+    expect(countScenarioStatuses(results)).toEqual({ pass: 2, fail: 1, blocked: 1, unsupported: 0, conditional: 0 })
   })
 
   it('coerces a missing status to blocked, never pass (D3 pass-bias guard)', () => {
-    expect(countScenarioStatuses([{ scenario_id: 'x' }])).toEqual({ pass: 0, fail: 0, blocked: 1 })
+    expect(countScenarioStatuses([{ scenario_id: 'x' }])).toEqual({ pass: 0, fail: 0, blocked: 1, unsupported: 0, conditional: 0 })
   })
 
   it('coerces an off-enum status to blocked, never pass', () => {
-    expect(countScenarioStatuses([{ status: 'error' }])).toEqual({ pass: 0, fail: 0, blocked: 1 })
+    expect(countScenarioStatuses([{ status: 'error' }])).toEqual({ pass: 0, fail: 0, blocked: 1, unsupported: 0, conditional: 0 })
   })
 })
 
@@ -123,7 +123,7 @@ describe('collectScenarioTally (I/O composition)', () => {
     expect(tally.scenarioResults).toEqual([{ scenario_id: 'scenario-01', status: 'pass' }])
     expect(tally.allScenarioResults).toHaveLength(2)
     expect(tally.allScenarioResults[1].scenario_id).toBe('scenario-02')
-    expect(tally.counts).toEqual({ pass: 1, fail: 0, blocked: 1 })
+    expect(tally.counts).toEqual({ pass: 1, fail: 0, blocked: 1, unsupported: 0, conditional: 0 })
   }))
 
   it('appends the synthesized blocked entries AFTER the real results', () => withRunDir(async (runDir) => {
@@ -139,7 +139,7 @@ describe('collectScenarioTally (I/O composition)', () => {
   it('tolerates a task with no scenarios array', () => withRunDir(async (runDir) => {
     const tally = await collectScenarioTally({ runDir, taskScenarios: [], coverageManifest: null })
     expect(tally.allScenarioResults).toEqual([])
-    expect(tally.counts).toEqual({ pass: 0, fail: 0, blocked: 0 })
+    expect(tally.counts).toEqual({ pass: 0, fail: 0, blocked: 0, unsupported: 0, conditional: 0 })
   }))
 })
 
@@ -179,7 +179,7 @@ describe('collectScenarioTally — manifest-driven denominators (fix A1, Task 2)
     writeTwoUnitResults(runDir)
     const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: V2_MANIFEST })
     expect(tally.allScenarioResults).toHaveLength(3)
-    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 1 })
+    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 1, unsupported: 0, conditional: 0 })
   }))
 
   it('synthesizes the dropped unit rather than letting it vanish from the report', () => withRunDir(async (runDir) => {
@@ -195,6 +195,6 @@ describe('collectScenarioTally — manifest-driven denominators (fix A1, Task 2)
     writeTwoUnitResults(runDir)
     const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: null })
     expect(tally.allScenarioResults).toHaveLength(2)
-    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 0 })
+    expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 0, unsupported: 0, conditional: 0 })
   }))
 })
