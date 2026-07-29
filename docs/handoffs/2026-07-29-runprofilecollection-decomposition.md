@@ -16,7 +16,7 @@ worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` was **reused
 
 | PR | What | State |
 | --- | --- | --- |
-| _(pending)_ | **`runProfileCollection`** — 72 → 35 lines across 3 collaborators | open |
+| [#479](https://github.com/xuyin_mstr/qa-skills/pull/479) | **`runProfileCollection`** — 72 → 35 lines across 3 collaborators | open |
 
 ## Done (with evidence)
 
