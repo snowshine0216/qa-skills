@@ -80,7 +80,7 @@ For each phase `0..5`:
 
 ### Phase 5 Review Loop
 
-Phase 5 uses a subagent spawn pattern. The review subagent is spawned using `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })` — the manifest sets `agentName: "qa-reviewer"` so `.github/agents/qa-reviewer.agent.md` is always used. After `phase5.sh --post` returns exit 0, read `task.json`:
+Phase 5 asks one agent to both write the report draft and self-review it — the manifest sets no `agentName`, so it dispatches as an unrestricted general-purpose agent (per step 2 of "Orchestrator Loop" above), never the shared `qa-reviewer` agent. `qa-reviewer` is intentionally report-only (shared with qa-plan-orchestrator's phases 5a/5b and qa-summary's phase 4) and cannot be used here, since this task requires writing the draft it is also evaluating. After `phase5.sh --post` returns exit 0, read `task.json`:
 
 - If `task.return_to_phase === "phase5"`:
   - If `task.phase5_round >= 3`: stop with error "Phase 5 failed to converge after 3 rounds"

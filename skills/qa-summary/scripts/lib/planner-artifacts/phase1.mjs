@@ -260,6 +260,15 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     return 2;
   }
 
+  // Phase 1 already completed once (--post merged feature_design.json into
+  // background_solution_seed.json). Re-entering main mode here — e.g. orchestrate.sh
+  // re-invoked instead of driving phase1.sh --post directly — must be a no-op:
+  // re-deriving the seed from scratch would blindly overwrite the merged content.
+  if (task.phase1_step === 'feature_context_done') {
+    console.log('PHASE1_ALREADY_DONE');
+    return 0;
+  }
+
   const resolved = await resolvePlannerArtifact({
     featureKey,
     plannerRunRoot: task.planner_run_root,
@@ -369,19 +378,32 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     }
   }
 
-  await writeFile(
-    join(runDir, 'context', 'background_solution_seed.md'),
-    bgSeed.raw || '',
-    'utf8'
-  );
+  // Preserve already-persisted seed content (e.g. a prior --post merge that
+  // landed on disk, or a write that survived a crash before phase1_step could
+  // advance) instead of blindly overwriting it with this fresh re-derivation.
+  let existingSeed = null;
+  try {
+    existingSeed = JSON.parse(
+      await readFile(join(runDir, 'context', 'background_solution_seed.json'), 'utf8')
+    );
+  } catch { /* no existing seed on disk, or invalid JSON — fresh derivation wins */ }
+  const mergedSeed = mergeFeatureDesignSeed(bgSeed, existingSeed || {});
+
+  if (!existingSeed?.backgroundText) {
+    await writeFile(
+      join(runDir, 'context', 'background_solution_seed.md'),
+      bgSeed.raw || '',
+      'utf8'
+    );
+  }
   await writeFile(
     join(runDir, 'context', 'background_solution_seed.json'),
     `${JSON.stringify({
-      backgroundText: bgSeed.backgroundText,
-      problemText: bgSeed.problemText,
-      solutionText: bgSeed.solutionText,
-      outOfScopeText: bgSeed.outOfScopeText,
-      outOfScopeLines: bgSeed.outOfScopeText ? bgSeed.outOfScopeText.split('\n').filter(Boolean) : [],
+      backgroundText: mergedSeed.backgroundText,
+      problemText: mergedSeed.problemText,
+      solutionText: mergedSeed.solutionText,
+      outOfScopeText: mergedSeed.outOfScopeText,
+      outOfScopeLines: mergedSeed.outOfScopeLines,
     }, null, 2)}\n`,
     'utf8'
   );

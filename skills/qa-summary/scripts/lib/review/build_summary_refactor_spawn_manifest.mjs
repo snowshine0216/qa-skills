@@ -34,6 +34,10 @@ You are the editor for a QA Summary draft that failed review. Your role is **edi
 5. Write the revised draft back to \`${draftPath}\`.
 6. Write a short \`## Refactor Summary\` (one bullet per applied fix) to \`${refactorSummaryPath}\`. The orchestrator uses this file's existence to confirm the round actually completed before re-entering review — skipping it leaves the round stuck.
 
+## Completion is verified
+
+The orchestrator hashed \`${draftPath}\` before dispatching you and compares it again when you finish. If the file comes back **byte-identical**, the round **BLOCKs** — the marker alone does not count as done, and the run stops until the refactor is re-dispatched. So: if a finding is genuinely already satisfied in the draft, say so in the \`## Refactor Summary\` and still fix the ones that are not; never write the marker over a draft you did not edit.
+
 ## What NOT to do
 
 - Do not edit \`${reviewNotesPath}\` or any \`phase4_review_delta.md\` — those are owned by the reviewer.

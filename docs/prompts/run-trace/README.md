@@ -22,10 +22,19 @@ source.
 | S6 — reducer, metrics, completeness gate | [`s6-reducer-and-gate.md`](s6-reducer-and-gate.md) | **Opus** |
 | S10 — close the workbook findings | [`s10-workbook-findings.md`](s10-workbook-findings.md) | **Opus** |
 | PILOT — instrumented BCIN-8194 re-run | [`pilot-bcin-8194.md`](pilot-bcin-8194.md) | **Opus**, supervised |
+| S9 — read-only dashboard (minimal) | [`s9-minimal-dashboard.md`](s9-minimal-dashboard.md) | **Opus** |
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
-S7/S8/S9 are staged behind the pilot by decision 11 and have no prompt here on purpose — they are
-scoped after reading a real `run_report.json`.
+
+**S7 and S9 are now scoped; S8 is not.** Decision 11 staged S7/S8/S9 behind the pilot, and the pilot
+is complete — `output/qa-plan-orchestrator/BCIN-8194/runs/20260728T034041Z-020d2b9d/run_report.json`
+is the real report the gate asked for. S7 (cross-run index + eligibility floor) shipped in
+[PR #464](https://github.com/xuyin_mstr/qa-skills/pull/464). S9 has a prompt above and is scoped
+**read-only**, deliberately smaller than the parent plan's S9.
+
+**S8 (annotations) still has no prompt, on purpose.** Blind spot 8 is its own gate: annotations are
+only worth building if something consumes them, and no `lib/eval-harness` consumer exists. Until one
+does, the dashboard has no write path and S8 stays unscoped.
 
 ## Why Opus for all four
 
