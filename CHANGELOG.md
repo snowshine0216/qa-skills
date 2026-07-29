@@ -1,3 +1,9 @@
+## [0.15.65.0] - 2026-07-29
+
+### Fixed
+
+- **`qaSkillDocumentationDiagrams.test.mjs` no longer pins `docs/recent-qa-skill-enhancements.html` to a document structure that stopped existing a day after the test was written.** PR #410 intentionally rewrote that report from a metric-dashboard format into a per-PR causal-chain trace, dropping the old section headings (`Executive Summary`, `Capability Timeline`, `Benchmark Health`, etc.) and removing its only `<svg>` diagram — but the test (added in PR #404, the day before) was never updated to match, so two of its assertions failed deterministically on every run. Verified this was a stale test, not a source regression: every claimed old marker is genuinely absent from the current file, the rewrite's rationale is fully documented in its own commit message, and none of the current 15 section headings match the old contract. The marker list now asserts 15 of the document's real section headings — including all five causal chains (`Chain A`–`Chain E`) and the diagnosis section, which are the "evidence" the test's own name promises — each individually verified present via `parseHtml`/jsdom before being written, not just `grep`. The now-inapplicable `.contract svg` responsive-scaling check was dropped from the second test's array (confirmed zero `<svg>` elements remain in that document); the other five documents in that check still have real diagrams and still pass.
+
 ## [0.15.64.0] - 2026-07-29
 
 ### Fixed
