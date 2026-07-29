@@ -77,6 +77,16 @@ const LAZY_VERBS = Object.freeze({
     const { runReingestUnitCli } = await import('../coverage-contract/v3AdminCli.mjs')
     await runReingestUnitCli(opts)
   },
+  // The manual-gate closure verb. `manual_required` blocks completion by design, and once
+  // qa-plan-orchestrator derives routes from the master surface (executionRouteInference.mjs)
+  // every mobile/Workstation/manual campaign lands in that state legitimately — so a run has
+  // to be able to close one with attributed off-browser evidence instead of waiving the
+  // whole run-accounting gate. Same one-artifact, no-attempt, no-stage-reopen shape as its
+  // two siblings above.
+  'record-manual-gate': async (opts) => {
+    const { runRecordManualGateCli } = await import('../coverage-contract/v3AdminCli.mjs')
+    await runRecordManualGateCli(opts)
+  },
   // Operator verb for BCIN-8194 Phase 5 (stale fixture reconcile recovery) — unlike waive-gate
   // and reingest-unit above, this verb DOES touch task.json/run.json: it resets the
   // dependency_classification stage to pending via the standard state helpers. This allows

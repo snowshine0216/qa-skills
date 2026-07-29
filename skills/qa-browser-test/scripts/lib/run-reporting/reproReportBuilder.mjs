@@ -12,6 +12,7 @@ import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
+import { assertScenarioResultShape } from './scenarioResultShape.mjs'
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -322,7 +323,11 @@ export async function runReproReport({ runId, runDir }) {
   const resultsById = new Map()
   const attemptsDirsById = new Map()
   for (const s of selected) {
-    resultsById.set(s.id, await readJsonSafe(join(runDir, 'scenarios', s.id, 'result.json'), null))
+    // Same shape guard the final-report builder applies (issue #473) — this builder reads
+    // the same files and spreads the same array fields, so it hits the identical
+    // undiagnosable TypeError otherwise.
+    const result = await readJsonSafe(join(runDir, 'scenarios', s.id, 'result.json'), null)
+    resultsById.set(s.id, result === null ? null : assertScenarioResultShape(result, s.id))
     attemptsDirsById.set(s.id, await listAttemptsDirs(runDir, s.id))
   }
 

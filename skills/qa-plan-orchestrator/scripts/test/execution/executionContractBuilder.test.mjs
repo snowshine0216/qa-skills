@@ -166,9 +166,13 @@ describe('buildExecutionContract — master selection', () => {
     expect(master.selection_reason).toMatch(/changed behavior/)
   })
 
+  // `Zeta`/`Alpha` are deliberately signal-free surfaces — the point is a tie with nothing
+  // to break it but lexical order. They are also, deliberately, not real platforms, so the
+  // route has to be declared: since BCIN-8194 an undeclared route is inferred from the
+  // master's platform and an unregistered one throws rather than defaulting to browser.
   it('breaks a signal-free tie lexically and says so', () => {
     const contract = buildExecutionContract(baseInputs({
-      scenarios: [scenario({ matrix: [{ surface: 'Zeta', mode: 'authoring' }, { surface: 'Alpha', mode: 'authoring' }] })],
+      scenarios: [scenario({ route: 'browser', matrix: [{ surface: 'Zeta', mode: 'authoring' }, { surface: 'Alpha', mode: 'authoring' }] })],
       riskVectors: [],
       evidenceNamedCoordinates: [],
     }))

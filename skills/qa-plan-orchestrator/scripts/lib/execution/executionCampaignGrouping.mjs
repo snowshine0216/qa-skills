@@ -36,12 +36,17 @@ export function indexRisksById(riskVectors = []) {
   return new Map(rows.map((row) => [row.id ?? riskVectorSemanticId(row), row]))
 }
 
-function resolveRoute(scenario, fixtureRow) {
+// The route a scenario DECLARES, or null when it declares none. Resolving "none" into a
+// concrete route is deliberately not done here: it needs the campaign's master coordinate,
+// which is selected later (executionCampaignBuilder -> resolveCampaignRoute). Until
+// BCIN-8194 this function ended in `|| 'browser'`, which is how a plan with nine
+// mobile-platform masters shipped every campaign browser-executable.
+function declaredRoute(scenario, fixtureRow) {
   const declared = trimmed(scenario?.route)
   if (declared) return declared
   const fromRaw = trimmed((String(scenario?.rawText ?? '').match(ROUTE_LINE_RE) ?? [])[1])
   if (fromRaw) return fromRaw
-  return trimmed(fixtureRow?.execution_route) || 'browser'
+  return trimmed(fixtureRow?.execution_route) || null
 }
 
 // Pure: one scenario's campaign-relevant metadata.
@@ -58,7 +63,7 @@ export function deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScena
     riskRefs,
     priority: highestPriority([scenario?.priority, ...risks.map((r) => r.priority)]),
     fixture: fixtureRow ? trimmed(fixtureRow.name) : null,
-    route: resolveRoute(scenario, fixtureRow),
+    route: declaredRoute(scenario, fixtureRow),
     requiredInitialState: uniqSorted(risks.flatMap((r) => r.preconditions)),
     stateMutations,
     idempotent: stateMutations.length === 0,
@@ -132,6 +137,10 @@ export function partitionJourneys(metas) {
 
 const matrixKey = (matrix) => uniqSorted(matrix.map(coordinateKey)).join(';')
 
+// `meta.route` here is the DECLARED route and may be null. That does not weaken the key:
+// the coordinates are already in it via matrixKey, and a group's inferred route is a pure
+// function of its master, which is a pure function of those same coordinates plus the
+// shared selection evidence. So every member of a group resolves to one route either way.
 const compatibilityKey = (meta) => JSON.stringify([
   meta.fixture, meta.route, meta.requiredInitialState, matrixKey(meta.matrix),
 ])

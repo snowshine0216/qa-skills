@@ -1,10 +1,20 @@
 // Phase 2a (BCIN-8194) — a legitimately gate-failing v3 run must be able to finish honestly.
 //
-// BCIN-8194 ended with 4 irreducible P1 fixture blocks (no Android client exists on the test
-// host), so `p0p1FixtureBlockRate > 0` no matter how good the propagation predicate gets.
-// runStage threw on `!completion.gates.ok` BEFORE finishStageWithEvent, so the execution
-// stage never recorded a terminal `end` event — that missing `end` event is the whole of
-// improvement item 4, and it is a SYMPTOM of this gate, not its own bug.
+// BCIN-8194 ended with irreducible P0/P1 fixture blocks, so `p0p1FixtureBlockRate > 0` no
+// matter how good the propagation predicate gets. runStage threw on `!completion.gates.ok`
+// BEFORE finishStageWithEvent, so the execution stage never recorded a terminal `end`
+// event — that missing `end` event is the whole of improvement item 4, and it is a SYMPTOM
+// of this gate, not its own bug.
+//
+// The fixture below used to be an `Android-Subscription` master carrying `route: browser` —
+// a faithful copy of that run, and of the defect underneath it. It is now a Library master
+// blocked on the run's OTHER irreducible gap, the `USR_NoEmailPriv` persona that exists in
+// the object inventory but was never wired into the run's credential pool. The Android
+// shape is deliberately gone: since the route is derived from the master surface
+// (qa-plan-orchestrator's executionRouteInference.mjs), a mobile master is `route: mobile`,
+// freezes `manual_required`, and is closed by a manual gate — never by a fixture-block
+// waiver. The contract schema now rejects the old shape outright, so keeping it here would
+// only assert that a plan nobody can emit still fails validation.
 //
 // These are real subprocess tests over the same enforce harness enforceDispatchGate uses.
 import { describe, it, expect } from 'vitest'
@@ -25,8 +35,9 @@ const PLAN_TEXT = '# BCIN-8194 — QA Plan (final)\n\nNo Iterates: members — v
 const PLAN_SHA = createHash('sha256').update(PLAN_TEXT).digest('hex')
 const UNIT_ID = 'campaign_00000001:master'
 
-// One P0 campaign on Android-Subscription — the real BCIN-8194 shape that cannot pass:
-// the fixture is genuinely unavailable on the host, so the master blocks on `fixture`.
+// One P0 campaign on Library-Subscription whose required persona was never provisioned —
+// the real BCIN-8194 shape that cannot pass: browser-reachable, correctly routed, and still
+// terminally blocked on `fixture` because the account it needs does not exist in the pool.
 function contractFixture() {
   return {
     execution_contract_schema_version: 1, browser_coverage_contract_version: 3,
@@ -35,18 +46,18 @@ function contractFixture() {
     campaigns: [{
       id: 'campaign_00000001', display_id: 'CMP-1', priority: 'P0',
       risk_refs: [], fixture: 'DSH_SnapshotCapable', fixture_binding: 'bound', setup_ref: null,
-      route: 'browser', status: 'pending', scenario_titles: ['Android subscription snapshot'],
+      route: 'browser', status: 'pending', scenario_titles: ['Subscription snapshot without email privilege'],
       required_initial_state: [], state_mutations: [],
       reset_strategy: { kind: 'none', evidence_ref: null },
       idempotent: true, depends_on: [], must_run_in_order: false,
       master: {
-        surface: 'Android-Subscription', mode: 'consumption',
+        surface: 'Library-Subscription', mode: 'consumption',
         selection_reason: 'evidence-named surface', rejected_coordinates: [],
       },
       canaries: [],
       checks: [{
         id: 'check_00000001', display_id: 'CHK-1', action_kind: 'ui', oracle_kind: 'state',
-        action: 'open the subscription on Android', oracle: 'snapshot renders',
+        action: 'open the subscription as USR_NoEmailPriv', oracle: 'snapshot renders',
         values: [{ dimension: 'format', executed: 'PDF', claims: ['PDF'] }],
       }],
     }],
@@ -100,7 +111,7 @@ function driveToGateFailure(runDir) {
   mkdirSync(unitDir, { recursive: true })
   writeFileSync(join(unitDir, 'result.json'), JSON.stringify({
     scenario_id: UNIT_ID, status: 'blocked', failure_kind: 'fixture',
-    evidence: { observed: 'no Android client is installed on this host' },
+    evidence: { observed: 'USR_NoEmailPriv is not in this run credential pool' },
   }))
 }
 
@@ -167,7 +178,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
       // This one-unit fixture violates BOTH fixture-block gates (its only unit is blocked,
       // so the total rate is 100% too). Waiving both is the honest fixture and doubles as
       // proof that a waiver document accumulates more than one gate.
-      const reason = 'no Android client exists on tec-l-1183620; mobile infra is a separate investment'
+      const reason = 'USR_NoEmailPriv was never provisioned on tec-l-1183620; persona provisioning is a separate investment'
       for (const gate of ['p0p1_fixture_block', 'total_fixture_block']) {
         const waived = runStage(runDir, 'waive-gate', [
           '--gate', gate, '--reason', reason, '--approved-by', 'qa-lead',
@@ -190,7 +201,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
       expect(metrics.gate_waivers.map((w) => w.gate).sort())
         .toEqual(['p0p1_fixture_block', 'total_fixture_block'])
       expect(metrics.gate_waivers[0]).toMatchObject({ approved_by: 'qa-lead' })
-      expect(metrics.gate_waivers[0].reason).toMatch(/no Android client/)
+      expect(metrics.gate_waivers[0].reason).toMatch(/USR_NoEmailPriv/)
       // The underlying metric is still reported truthfully — a waiver excuses a gate, it
       // never rewrites the number.
       expect(metrics.p0p1FixtureBlockRate).toBeGreaterThan(0)

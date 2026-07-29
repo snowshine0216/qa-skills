@@ -7,6 +7,8 @@
 // have empty actions/oracles; deferred_coverage rows need the full approval
 // shape; feedback probes stay inside the sanitized allowlist. Pure — no I/O.
 import { EXECUTION_ROUTES } from './fixtureFeasibilityContract.mjs'
+import { routeForSurface } from './executionRouteInference.mjs'
+import { PLATFORM_ROUTES } from './platformRoutes.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
 export const EXECUTION_CONTRACT_SCHEMA_VERSION = 1
@@ -98,6 +100,26 @@ function masterAndCanaryFailures(campaign, label, fail) {
   }
 }
 
+// A campaign's route must be able to reach the coordinate it is dispatched on. The builder
+// now derives one from the other (executionRouteInference.mjs), but this validator also
+// reads hand-edited and previously-frozen contracts, and BCIN-8194 is what a silent
+// disagreement costs: 20 campaigns declared `route: browser` against mobile-platform
+// masters, raised zero failures here, and surfaced two stages later as nine units that
+// could not be dispatched at all and two gate waivers a human had to sign.
+//
+// Only a KNOWN platform is judged. An unregistered one means the surface registry has grown
+// past the route table — real, but it is the resolver's job to report, and inventing a
+// verdict for it here would be the same guessing this check exists to stop.
+function routeSurfaceFailure(campaign, label, fail) {
+  const surface = trimmed(campaign?.master?.surface)
+  const expected = surface ? routeForSurface(surface, PLATFORM_ROUTES) : null
+  if (!expected || expected === campaign?.route) return
+  fail(
+    `${label}: master surface "${surface}" is a ${expected} coordinate but the campaign declares `
+    + `route "${campaign?.route}" — a campaign cannot be dispatched on a surface its route cannot reach`,
+  )
+}
+
 function campaignFailures(campaign, index, campaignIds, fail) {
   const label = trimmed(campaign?.display_id) || `campaigns[${index}]`
   if (!idOf('campaign').test(trimmed(campaign?.id))) fail(`${label}: id is not a canonical campaign_<8-hex> semantic id`)
@@ -111,6 +133,7 @@ function campaignFailures(campaign, index, campaignIds, fail) {
     fail(`${label}: fixture_binding is "unbound" on a P0/P1 campaign — the fixture must be bound to a real name or declared none_required before promotion (parse-drift/not-yet-classified fixtures fail closed)`)
   }
   stateContractFailures(campaign, label, fail)
+  routeSurfaceFailure(campaign, label, fail)
   masterAndCanaryFailures(campaign, label, fail)
   for (const dep of Array.isArray(campaign?.depends_on) ? campaign.depends_on : []) {
     if (!campaignIds.has(dep)) fail(`${label}: depends_on "${dep}" does not resolve to a campaign in this contract`)
