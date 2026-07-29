@@ -118,6 +118,22 @@ const missingResult = (featureKey) => ({
   v3: null,
 })
 
+// Stand-in for a run's `context/execution_gate_assignments_<KEY>.json`.
+//
+// Since routes are derived from the master surface, a plan with a P0/P1 non-browser
+// coordinate is refused promotion until a human owns its gate — correct for a real run, and
+// meaningless for an offline replay, which measures amplification over frozen bytes and has
+// no human to name. Both committed BCIN-8337 trial snapshots have such coordinates (a P1
+// `Android-Dashboard/consumption` scenario and a `Developer-Report` one), and before the
+// routing fix both were silently `route: browser`.
+//
+// Declared here rather than defaulted inside the builder: a real run must still fail loudly.
+const BENCHMARK_GATE_ASSIGNMENTS = Object.freeze({
+  mobile: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
+  workstation_native_editor: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
+  manual: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
+})
+
 // The per-feature offline evaluation. Async only because the consumer's
 // schema import is lazy — no I/O happens here; the caller reads snapshots.
 export async function evaluateShadowFeature({ featureKey, planText }) {
@@ -130,6 +146,7 @@ export async function evaluateShadowFeature({ featureKey, planText }) {
     scenarios: included,
     fixtures,
     fixturesRequired: true,
+    manualGates: BENCHMARK_GATE_ASSIGNMENTS,
   })
   const { validateExecutionContract } = await import('../../../scripts/lib/execution/executionContractSchema.mjs')
   const { ok, failures } = validateExecutionContract(contract)
@@ -162,6 +179,13 @@ export async function evaluateShadowFeature({ featureKey, planText }) {
     excluded,
     legacy: { units: legacyManifest.execution_units.length, checks: legacyManifest.checks.length },
     v3: { units: view.units.length, checks: v3Manifest.checks.length, campaigns: contract.campaigns.length },
+    // One row per campaign: the coordinate it is dispatched on, the route derived from it,
+    // and whether that route gates the campaign. Cheap to carry and it is the only place an
+    // offline replay can show whether a frozen plan's non-browser coordinates are routed
+    // honestly — the BCIN-8194 defect, which this corpus turned out to share.
+    routes: contract.campaigns.map((c) => ({
+      surface: c.master.surface, route: c.route, status: c.status,
+    })),
   }
 }
 

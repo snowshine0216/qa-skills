@@ -16,7 +16,9 @@
 import { semanticIdFor, classifyOracleKind } from '../risk/semanticId.mjs'
 import { selectMasterCoordinate, classifyActionKind } from './executionMasterSelection.mjs'
 import { uniqSorted, highestPriority } from './executionCampaignGrouping.mjs'
-import { GATED_ROUTES } from './executionContractSchema.mjs'
+import { resolveCampaignRoute } from './executionRouteInference.mjs'
+import { PLATFORM_ROUTES } from './platformRoutes.mjs'
+import { GATED_ROUTES } from './executionRouteGateRules.mjs'
 import { projectObservableIterates } from './executionObservableProjection.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()
@@ -71,11 +73,15 @@ function resetStrategyFor(idempotent, setupRef, metas) {
 export function buildCampaign(metas, ctx, journeyPriority = null) {
   const titles = metas.map((m) => m.title)
   const priority = journeyPriority ?? highestPriority(metas.map((m) => m.priority))
-  const { fixture, route } = metas[0]
+  const { fixture, route: declaredRoute } = metas[0]
   const setupRef = metas.map((m) => m.setupRef).find(Boolean) ?? null
   const stateMutations = uniqSorted(metas.flatMap((m) => m.stateMutations))
   const idempotent = stateMutations.length === 0
   const { master, canaries } = selectMasterCoordinate(metas.flatMap((m) => m.matrix), ctx.selectionEvidence)
+  // AFTER master selection, not before: an undeclared route is inferred from the surface the
+  // campaign is actually dispatched on, and the master is that surface. See
+  // executionRouteInference.mjs for why a fixture row cannot answer this.
+  const route = resolveCampaignRoute(declaredRoute, master, ctx.platformRoutes ?? PLATFORM_ROUTES)
   return {
     id: semanticIdFor('campaign', { feature: ctx.featureId, scenarios: titles, fixture: fixture ?? '', route }),
     display_id: null,

@@ -1,5 +1,5 @@
 **Purpose:** How Personal Views (PVs) appear on the Library Subscriptions grid, their replay semantics, the K53 URL-hash contract, and the per-surface divergences vs BI Web.
-**Related:** [./subscriptions.md](./subscriptions.md), [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [../bi-web/personal-views.md](../bi-web/personal-views.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
+**Related:** [./subscriptions/README.md](./subscriptions/README.md), [./dashboard-authoring/README.md](./dashboard-authoring/README.md), [../bi-web/personal-views.md](../bi-web/personal-views.md), [../../interaction-skills/mstrmojo-events.md](../../interaction-skills/mstrmojo-events.md)
 
 ## Replay & gating findings
 
@@ -132,7 +132,7 @@ playwright-cli --raw eval '() => location.pathname' // ends /K53--K46; reload pr
 
 ## Where they live
 
-Personal Views are listed in the same `grid "Subscriptions"` as scheduled subscriptions on `/MicroStrategyLibrary/app` (see [./subscriptions.md](./subscriptions.md)). They are **not** in the Bookmarks sidebar tab and have **no folder-tree entry**.
+Personal Views are listed in the same `grid "Subscriptions"` as scheduled subscriptions on `/MicroStrategyLibrary/app` (see [./subscriptions/grid-and-row-actions.md](./subscriptions/grid-and-row-actions.md)). They are **not** in the Bookmarks sidebar tab and have **no folder-tree entry**.
 
 ## Row shape
 
@@ -188,7 +188,7 @@ When scripting cross-version, branch on a feature probe rather than the version 
 
 ## Library-native saved view-state
 
-Library's modern equivalent for "save the current view-state and reuse it" is **Bookmarks** — see the Bookmark combobox in [./subscriptions.md](./subscriptions.md) § Edit Subscription dialog. Personal Views remain a parallel concept (the Subscriptions grid lists both); 26.06 just makes PV rows navigable from this surface.
+Library's modern equivalent for "save the current view-state and reuse it" is **Bookmarks** — see the Bookmark combobox in [./subscriptions/README.md](./subscriptions/README.md) § Edit Subscription dialog. Personal Views remain a parallel concept (the Subscriptions grid lists both); 26.06 just makes PV rows navigable from this surface.
 
 ## Gotchas
 

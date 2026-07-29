@@ -54,3 +54,25 @@ The Language control is a custom combobox (`[data-feature-id="account-preference
 ## Evidence
 
 Observed during qa-browser-test runs against Admin Modeling application scenarios. Confirmed across Library 2021+ builds.
+
+## Library 26.08 has NO per-request/URL locale override — `?locale=de`, `?lang=de`, `?language=de` and the mstrWeb-style `?Language=1031` are all silently ignored on `/MicroStrategyLibrary/app` (the app still loads `messages/en.js` with `html lang="en"`). The ONLY route to a non-English Library UI is the profile-level Preferences change plus a full logout/login, which mutates shared state for every other lane on the session. The cheap machine-readable oracle for "did the bundle actually flip" is the loaded locale bundle URL — do NOT gate on translated label text, since some strings (e.g. the subscription type name `Snapshot`) are identity strings in German and read exactly as they do in English.
+
+```text
+# Oracle: has the locale bundle actually flipped? (works for any target language)
+playwright-cli --raw eval '() => ({
+  lang: document.documentElement.lang,
+  bundle: [...new Set(performance.getEntriesByType("resource").map(r=>r.name)
+            .filter(n=>/DossierReact\/dist\/messages\//.test(n)))]
+})'
+# English session -> { lang:"en", bundle:[".../dist/messages/en.js?v=..."] }
+# German  session -> { lang:"de", bundle:[".../dist/messages/de.js?v=..."] }
+#
+# A plain reload after Save does NOT flip it -- logout+login is mandatory:
+#   click [data-feature-id="navbar-account"] -> [data-feature-id="account-logout"]
+#   then #username / #password / #loginButton
+# Restore value for a user that was never explicitly set is data-value "DEFAULT"
+# (displayed "Default"), NOT "English (United States)" -- read the currently
+# aria-selected option BEFORE switching so you can put the exact value back.
+```
+
+Evidence: BCIN-8194 Stage-5 LOC_German, Library 11.6.0800.01207 on tec-l-1183620

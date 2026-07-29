@@ -53,6 +53,26 @@ Migration:
                                    artifacts into the canonical sharded layout (no options;
                                    re-running is already safe, so there is no --force)
 
+coverage-contract v3 operator verbs (each writes ONE artifact; none spends an attempt):
+  waive-gate <runDir> --gate <id> --reason <text> --approved-by <who>
+                                   Excuse a run-accounting gate the run cannot satisfy.
+                                   Gate ids: p0p1_fixture_block | total_fixture_block.
+  record-manual-gate <runDir> --unit-id <id> --verdict <pass|fail|blocked|unsupported>
+                     --reason <text> --approved-by <who>
+                                   Close a manual_required unit with attributed off-browser
+                                   evidence. The unit must be gated in the frozen manifest.
+  reingest-unit <runDir> --unit-id <id>
+                                   Re-read one unit's result.json into the journal, even
+                                   when the unit is already terminal.
+  reset-dependency-classification <runDir>
+                                   Reset Stage 2 to pending (leaves objects_to_create/ in
+                                   place — remove it first or Stage 2 refuses).
+
+  Example:
+    bash run.sh record-manual-gate output/qa-browser-test/BCIN-8194/runs/<id> \
+      --unit-id campaign_61391b8a:master --verdict blocked \
+      --reason "no Android client on tec-l-1183620" --approved-by "Yin, Xue"
+
 Lane auth:
   ensure-lanes-authed <runDir>     Authenticate every Stage-6 lane session as its own
                                    account, serialized, and write <runDir>/lane_auth.json.
@@ -119,9 +139,41 @@ fi
 # shellcheck source=./lib/common.sh
 source "${SCRIPT_DIR}/lib/common.sh"
 
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+# #374, extended to the direct verbs. Sourcing nvm was measured at 10.5s on this
+# host, not the ~0.38s that note assumed, and it sat above every verb below — so a
+# `prep-batch` with no runDir spent ten seconds before printing one line of bash.
+# Test suites spawn those usage errors under a 15s `spawnSync` timeout; a timed-out
+# spawnSync yields `status: null` and an EMPTY stderr, which reads as "the error
+# message vanished" and moves with machine load. Now the runtime is loaded only
+# where a node process is actually about to start. Guarded by
+# tests/bash/run-sh-verb-usage-no-nvm.bats, whose third case pins the complement —
+# every invocation that DOES reach node still gets the runtime.
+#
+# nvm is also only a WAY TO OBTAIN node, never a requirement of its own. When PATH
+# already carries a node that satisfies .nvmrc, sourcing nvm changes nothing and costs
+# ~5s (idle) / ~10s (loaded); the probe that establishes it costs ~0.4s. So the source
+# is the fallback, which is what it always was semantically.
+load_node_runtime() {
+  local required current
+  # Major only: .nvmrc pins '22' as a floor (see CLAUDE.md "Node.js Environment"), and a
+  # newer major satisfies it. Unreadable/odd .nvmrc falls back to the documented minimum
+  # rather than accepting anything.
+  required="$(sed -n '1s/^[^0-9]*\([0-9][0-9]*\).*/\1/p' "${CODE_ROOT}/.nvmrc" 2>/dev/null || true)"
+  [[ -n "${required}" ]] || required=22
+  if command -v node >/dev/null 2>&1; then
+    current="$(node -v 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\).*/\1/p')"
+    if [[ -n "${current}" && "${current}" -ge "${required}" ]]; then
+      return 0
+    fi
+  fi
+  export NVM_DIR="$HOME/.nvm"
+  # shellcheck disable=SC1091
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  # Explicit: a missing nvm.sh makes the guard above the function's last status, which
+  # `set -e` would propagate to the caller. Absent nvm is not an error here — the node
+  # invocation that follows reports a missing runtime far more clearly than this would.
+  return 0
+}
 
 
 # Quick --status check (before full arg parse)
@@ -132,6 +184,9 @@ if [[ "${1:-}" == "--status" ]]; then
     usage >&2
     exit 1
   fi
+  # `latest_run_dir` itself shells out to the run-trace CLI, so the runtime is
+  # needed from here on — but not for the missing-RUN_ID branch above.
+  load_node_runtime
   # READ path: never mints. Resolves the feature's latest run.
   STATUS_DIR="$(latest_run_dir "${STATUS_RUN_ID}")" || {
     log_error "No run found for ${STATUS_RUN_ID}"
@@ -155,6 +210,7 @@ if [[ "${1:-}" == "--repro-report" ]]; then
     usage >&2
     exit 1
   fi
+  load_node_runtime
   # READ path: backfills a report for an existing run, never starts one.
   REPRO_DIR="$(latest_run_dir "${REPRO_RUN_ID}")" || {
     log_error "No run found for ${REPRO_RUN_ID}"
@@ -194,6 +250,7 @@ if [[ "${1:-}" == "migrate-run-artifacts" ]]; then
     log_error "No run found at ${MIGRATE_RUN_DIR}"
     exit 1
   fi
+  load_node_runtime
   node "${SCRIPT_DIR}/lib/run-artifacts/migrateRunArtifacts.mjs" "${MIGRATE_RUN_DIR}"
   exit $?
 fi
@@ -219,6 +276,7 @@ if [[ "${1:-}" == "ensure-lanes-authed" ]]; then
     log_error "No run found at ${LANE_AUTH_RUN_DIR}"
     exit 1
   fi
+  load_node_runtime
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" ensure-lanes-authed "${LANE_AUTH_RUN_DIR}"
   exit $?
 fi
@@ -251,6 +309,7 @@ if [[ "${1:-}" == "prep-batch" ]]; then
     log_error "No run found at ${PREP_BATCH_RUN_DIR}"
     exit 1
   fi
+  load_node_runtime
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" prep-batch "${PREP_BATCH_RUN_DIR}"
   exit $?
 fi
@@ -277,6 +336,7 @@ if [[ "${1:-}" == "dispatch-batch" ]]; then
     log_error "No run found at ${DISPATCH_BATCH_RUN_DIR}"
     exit 1
   fi
+  load_node_runtime
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" dispatch-batch "${DISPATCH_BATCH_RUN_DIR}"
   exit $?
 fi
@@ -302,7 +362,38 @@ if [[ "${1:-}" == "commit-batch" ]]; then
     log_error "No run found at ${COMMIT_BATCH_RUN_DIR}"
     exit 1
   fi
+  load_node_runtime
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" commit-batch "${COMMIT_BATCH_RUN_DIR}"
+  exit $?
+fi
+
+# Past every direct verb: the full pipeline always reaches node, so load the runtime
+# once here rather than at each of its own call sites.
+load_node_runtime
+
+# coverage-contract v3 operator verbs. Unlike the batch verbs above these take FLAGS after
+# the runDir, so the tail is forwarded verbatim and the node CLI owns its validation (each
+# one refuses a missing/blank flag loudly and writes nothing).
+#
+# These exist here because SKILL.md has always documented `run.sh waive-gate <runDir> ...`
+# while run.sh implemented no such verb — BCIN-8194's operator found out mid-run and had to
+# reach past it to `node lib/pipeline/runStage.mjs waive-gate`. Documented-but-absent is
+# worse than absent.
+if [[ "${1:-}" == "waive-gate" || "${1:-}" == "reingest-unit" \
+   || "${1:-}" == "record-manual-gate" || "${1:-}" == "reset-dependency-classification" ]]; then
+  V3_VERB="${1}"
+  V3_RUN_DIR="${2:-}"
+  if [[ -z "${V3_RUN_DIR}" ]]; then
+    printf 'Error: %s requires a runDir\n\n' "${V3_VERB}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${V3_RUN_DIR}" ]]; then
+    log_error "No run found at ${V3_RUN_DIR}"
+    exit 1
+  fi
+  load_node_runtime
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "${V3_VERB}" "${V3_RUN_DIR}" "${@:3}"
   exit $?
 fi
 

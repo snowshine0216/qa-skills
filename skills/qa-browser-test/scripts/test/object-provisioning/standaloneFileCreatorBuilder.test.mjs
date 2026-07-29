@@ -102,7 +102,7 @@ describe('buildStandaloneFileCreatorPrompt', () => {
     const prompt = buildStandaloneFileCreatorPrompt(CSV_FILE_ENTRY, '/run/dir', {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(prompt).toContain('Skill({skill:"strategy-test"})')
+    expect(prompt).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /runs/strategy/abc')
     expect(prompt).not.toContain('USAGE_REPORTING_INSTRUCTION')
   })

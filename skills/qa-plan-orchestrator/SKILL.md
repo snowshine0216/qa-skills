@@ -265,11 +265,27 @@ tests plus module headers under `scripts/lib/risk/`, `scripts/lib/spine/`, and
   `semanticId.mjs`); sequential ordinals (`CMP-n`, `CHK-n`, `FB-n`) are
   display-only and never carry identity. Real semantic change mints a new id plus
   an `id_migrations[]` row; pure reorders mint nothing.
+- **A campaign's route comes from its MASTER SURFACE.** `executionRouteInference.mjs` maps
+  the surface token's platform segment (ADR 0015's rule, the same one qa-browser-test
+  applies downstream): `Library`/`BIWeb`/`Webstation` → `browser`, `iOS`/`Android` →
+  `mobile`, `Workstation` → `workstation_native_editor`, `Developer` → `manual`. An
+  explicitly declared route (`scenario.route`, a `Route:` line, or the fixture row's
+  `execution_route`) still wins; an **unregistered platform throws** rather than
+  defaulting. A fixture row cannot answer this — BCIN-8194's `DSH_SnapshotCapable` backs
+  Library, Android and iOS campaigns at once — and the old `|| 'browser'` fallback is what
+  shipped 9 undispatchable mobile units. The schema also rejects a route that contradicts
+  its master surface, which catches the reverse error (a Library master declared `manual`,
+  found in that feature's second plan run).
 - **Route-independent manual gates.** Routes in `manual`,
   `workstation_native_editor`, and `mobile` are completion-blocking regardless of
   browser progress: each gated campaign carries a `manual_gates[]` entry with
   owner + evidence schema (P0/P1 refuses promotion without one). Required
-  non-browser gates remain completion-blocking in every rollout mode.
+  non-browser gates remain completion-blocking in every rollout mode. **A plan with P0/P1
+  mobile or Workstation scenarios therefore needs
+  `context/execution_gate_assignments_<KEY>.json` before Phase 7 will promote it** — that
+  is the intended loud failure, not an obstacle: it asks who closes the gate up front
+  instead of discovering it after a 16-hour run. Downstream, `qa-browser-test`'s
+  `run.sh record-manual-gate` is what closes one.
 - **Feedback redaction and expiry.** Phase 7 emits typed capture probes only
   (allowlisted evidence fields, never inferred facts). Execution-side feedback
   (`knowledge_feedback_results.json`) uses the sanitized allowlist with relative

@@ -35,3 +35,19 @@ playwright-cli --raw eval '() => [...document.querySelectorAll("*")].filter(e=>e
 ```
 
 Evidence: an earlier run unit BOT_AIBot; Library 26.07 tec-l-1265449
+
+## The Browse-Folders row context menu (an `ant-dropdown` portal) does **not** open from `playwright-cli click "<sel>" right`, and it does not open from a lone dispatched `contextmenu` event on the `[role=row]` either — both are silent no-ops (`.ant-dropdown` count stays 0, no error). What works is resolving the real hit target with `document.elementFromPoint` (it is `a.mstrd-DossierItemRow-linkOverlay`, an overlay anchor that sits above the row) and dispatching the **full right-button pointer sequence** `pointerdown → mousedown → pointerup → mouseup → contextmenu` with `button:2, buttons:2` on it. Also note the opened menu is a **portal outside the row** — query `.ant-dropdown` at document level and filter on `innerText.trim().length > 3`, because several collapsed `.ant-dropdown` shells with empty text exist permanently in the DOM.
+
+```text
+playwright-cli --raw eval '() => { const r=[...document.querySelectorAll("[role=row][aria-selected=true]")][0];
+  const cell=r.querySelector("[col-id=name]")||r; const b=cell.getBoundingClientRect();
+  const x=Math.round(b.x+40), y=Math.round(b.y+b.height/2); const tgt=document.elementFromPoint(x,y);
+  ["pointerdown","mousedown","pointerup","mouseup","contextmenu"].forEach(t=>{
+    const E=t.startsWith("pointer")?PointerEvent:MouseEvent;
+    tgt.dispatchEvent(new E(t,{bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,button:2,buttons:2})); });
+  return {tag:tgt.tagName, cls:tgt.className}; }'   # => A / mstrd-DossierItemRow-linkOverlay
+playwright-cli --raw eval '() => { const m=[...document.querySelectorAll(".ant-dropdown")].filter(e=>e.offsetHeight>0 && e.innerText.trim().length>3)[0];
+  return [...m.querySelectorAll(".ant-dropdown-menu-item")].map(e=>({t:e.innerText.trim(), fid:e.getAttribute("data-feature-id")})); }'
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (SUB_MultiContent), Library 26.08 Browse Folders content grid
