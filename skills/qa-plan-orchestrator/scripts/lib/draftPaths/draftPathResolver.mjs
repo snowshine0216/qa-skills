@@ -20,7 +20,7 @@
 // not part of the runPhase4_5.mjs reverse-dependency this seam exists to
 // fix) import both back from here rather than each keeping a private copy.
 
-import { readdir, mkdir, copyFile } from 'node:fs/promises'
+import { readdir, mkdir, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
@@ -50,6 +50,31 @@ export async function findLatestPhaseDraftPath(runDir, phaseId) {
   return rounds[0]?.path || ''
 }
 
+// An optional phase (phase4c before phase4b, phase4_5 before phase5a) only
+// supplies the baseline when its draft is REAL and CURRENT — present, non-empty,
+// and at least as new as the draft of the phase it interposes on.
+//
+// Adversarial pre-landing review (A1/A2). Existence alone is not enough:
+//   * phase4_5 is not in ROUND_TRACKED_PHASES and shortCircuitXfAudit guarantees
+//     "no draft mutation" when the XF lane is off, so a run that did round 1 with
+//     the audit ON and a later round with it OFF leaves a round-1 4.5 draft beside
+//     a fresh phase4b round-2 draft — and the stale one would win on filename;
+//   * a crashed 4.5 leaves a zero-byte draft that would beat a good phase4b draft
+//     and halt phase 5a on an empty baseline.
+// Returns '' to mean "fall back to the mapped previous phase".
+async function resolveInterposedDraftPath(runDir, interposedPhase, mappedPhase) {
+  const interposed = await findLatestPhaseDraftPath(runDir, interposedPhase)
+  if (!interposed) return ''
+  const interposedStat = await stat(interposed).catch(() => null)
+  if (!interposedStat || interposedStat.size === 0) return ''
+
+  const mapped = mappedPhase ? await findLatestPhaseDraftPath(runDir, mappedPhase) : ''
+  if (!mapped) return interposed
+  const mappedStat = await stat(mapped).catch(() => null)
+  if (!mappedStat) return interposed
+  return interposedStat.mtimeMs >= mappedStat.mtimeMs ? interposed : ''
+}
+
 export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
     const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
@@ -69,8 +94,22 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
   // never via task.compress_groups field presence. A sticky/stale field (e.g. left over from a
   // transient flag-ON round, or a corrupted resume) must never override reality.
-  const phase4cDraftOnDisk = phaseId === 'phase4b' ? await findLatestPhaseDraftPath(runDir, 'phase4c') : ''
-  const previousPhase = phase4cDraftOnDisk ? 'phase4c' : previousMap[phaseId]
+  //
+  // BCIN-8194 backtest fix 2: phase5a's baseline follows the SAME rule for the same
+  // reason. Phase 4.5 (the XF audit) sits between phase4b and phase5a and INJECTS
+  // scenarios, so a phase5a baseline of phase4b already differs before phase 5a has
+  // done anything — postValidatePhase5a's "the draft must differ from its input"
+  // no-diff gate then passes vacuously. In the backtest that let phase 5a close
+  // PHASE_5A_COMPLETE on a byte-identical draft with a `return phase5a` disposition
+  // standing, carrying five blocking findings (including a P0 value misbinding) into
+  // phase 5b — which caught it only because ITS baseline (phase5a) was the identical
+  // file. A disabled/skipped 4.5 writes no draft, so absence correctly means phase4b.
+  const OPTIONAL_INTERPOSED_PHASE = { phase4b: 'phase4c', phase5a: 'phase4_5' }
+  const interposedPhase = OPTIONAL_INTERPOSED_PHASE[phaseId]
+  const interposedDraftOnDisk = interposedPhase
+    ? await resolveInterposedDraftPath(runDir, interposedPhase, previousMap[phaseId])
+    : ''
+  const previousPhase = interposedDraftOnDisk ? interposedPhase : previousMap[phaseId]
   if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
 
   const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)

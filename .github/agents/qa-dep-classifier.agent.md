@@ -46,7 +46,7 @@ arrays:
         "rows": [["2024", "01", "01"]]
       },
       "when_to_use": "One sentence describing which scenarios use this and why.",
-      "scenarios": ["scenario-12", "scenario-14"],
+      "scenarios": ["Import a three-column CSV into a new dataset", "Re-import the CSV after editing a column header"],
       "covers_iterates": [],
       "created": false
     }
@@ -61,7 +61,7 @@ arrays:
       "target_location": "/Shared Reports/ISSUE_KEY/",
       "when_to_use": "One sentence describing which scenarios use this and why.",
       "creation_steps": "Brief description of how to create this object.",
-      "scenarios": ["scenario-08", "scenario-10"],
+      "scenarios": ["Qualify on a Category attribute in the dashboard filter", "Clear the attribute qualification and reapply it"],
       "creation_profile": "admin-shared",
       "env_info": {},
       "feasibility": { "status": "unverified", "evidence_refs": [], "creation_route": "browser", "execution_route": "browser" },
@@ -77,7 +77,7 @@ arrays:
       "name": "USR_LimitedACG",
       "kind": "account",
       "when_to_use": "Non-admin permission scenarios.",
-      "scenarios": ["scenario-21"],
+      "scenarios": ["Open the shared dashboard as a limited-ACG user"],
       "remediation": "Provision before execution; note the exact tool/route needed.",
       "created": false
     }
@@ -102,7 +102,24 @@ arrays:
 ## Rules
 
 - Only include items that scenarios actually reference — do not invent extras
-- Every entry must list the consuming `scenarios` by ID
+- Every entry must list the consuming `scenarios` by their exact scenario TITLE, copied
+  verbatim from the plan. **The title is the join key.** The execution contract resolves a
+  scenario's fixture by looking that scenario's title up in these arrays. There is no
+  scenario-id registry to draw on — NEVER invent ids such as `scenario-01`, `scenario-NN`,
+  or any other synthetic key. Every invented id resolves to nothing and leaves the scenario
+  `fixture_binding: "unbound"`, which refuses promotion of the execution contract.
+- Most scenarios do NOT name a fixture in their own text: they inherit one through a
+  `From Common Setup CS-N` reference (e.g. `From Common Setup CS-2`). Follow that reference
+  to the named Common Setup block, read the fixture it establishes, and list the scenario's
+  title under THAT fixture. A scenario that names no fixture directly is still a consumer of
+  the fixture its Common Setup creates. In the BCIN-8194 run, of 29 scenarios that came back
+  unbound, ZERO named a fixture in their own text — every one of them inherited it this way.
+- Binding reaches the execution contract through `strategy_objects` ONLY. Entries under
+  `environment_prerequisites` are not consulted when a scenario's fixture is resolved, so a
+  P0/P1 scenario whose only listed dependency is an environment prerequisite stays `unbound`.
+  This is not licence to reclassify — an account, environment, or build stays where the
+  typing rule below puts it. It means a P0/P1 scenario that ALSO depends on a real platform
+  object must have that object listed as a fixture with the scenario's title on it.
 - `target_path` is always under `test-data/` (relative to run dir)
 - `env_info` is always `{}` for strategy objects — never populate it
 - `created` is always `false`
@@ -231,8 +248,9 @@ If your task prompt contains a `## Seed` section with inline JSON, you are in
 
 1. Keep every seed entry by `name`. Never drop, rename, merge, or reclassify a seed entry.
 2. For each seed entry whose `source` is `"seed"`, fill in missing planner-required fields:
-   - `scenarios`: only IDs whose plan steps **explicitly** reference the entry's name or
-     unambiguous purpose. Empty array is acceptable.
+   - `scenarios`: only the exact TITLES (never invented ids) of scenarios whose plan steps
+     **explicitly** reference the entry's name or unambiguous purpose, or that inherit it
+     through a `From Common Setup CS-N` reference. Empty array is acceptable.
    - `target_location`: default `/Shared Reports/<ISSUE_KEY>/` for `dashboard`/`document`,
      `/Personal/<owner>/` for `personal_view`, omitted for `user`.
    - `creation_profile`: kebab-case. `admin` for shared content, `<owner>` for personal

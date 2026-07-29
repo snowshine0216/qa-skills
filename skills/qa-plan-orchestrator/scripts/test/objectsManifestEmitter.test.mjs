@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, utimesSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { emitObjectsManifest } from '../lib/objectsManifestEmitter.mjs'
@@ -335,5 +335,124 @@ describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
     const manifest = JSON.parse(readFileSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'), 'utf8'))
     expect(manifest.requests[0].openclaw.args.task).toContain('wiki_knowledge_X-1.md')
+  })
+})
+
+// BCIN-8194 backtest fix 3 — the phase-7 objects-manifest LIVELOCK.
+//
+// At the finalization-companion step the plan handed to emitObjectsManifest is
+// qa_plan_final.md (final/phase7PlanPromotion.mjs), which THIS SAME PASS just
+// rewrote — and normalizeManifestFile rewrites the manifest just before it. So
+// the manifest is older than the plan by construction, isManifestStale is true
+// on every pass, the manifest is deleted, and the classifier re-dispatches
+// forever. Reproduced on three consecutive passes in the backtest.
+//
+// The staleness question the guard actually wants to ask is "was the manifest
+// generated from an older revision of the PLAN CONTENT?" — so it must compare
+// against the phase's own INPUT draft, which the finalization pass does not
+// rewrite, not against the output it just wrote.
+describe('emitObjectsManifest — staleness baselines on the phase input, not the just-rewritten plan (BCIN-8194)', () => {
+  it('reuses the manifest when only the just-rewritten final plan is newer (no livelock)', async () => {
+    const sourcePath = join(tmp, 'qa_plan_phase6_r1.md')
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+
+    const past = new Date(Date.now() - 60_000)
+    writeFileSync(sourcePath, FORM_A_PLAN)
+    utimesSync(sourcePath, past, past)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+    const manifestWritten = new Date(Date.now() - 30_000)
+    utimesSync(outputPath, manifestWritten, manifestWritten)
+    // The finalization pass rewrites qa_plan_final.md LAST — newest file in the run.
+    writeFileSync(planPath, FORM_A_PLAN)
+
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', baselinePath: sourcePath })
+
+    expect(result.written).toBe(true)
+    expect(existsSync(outputPath), 'the manifest must survive the pass, not be deleted').toBe(true)
+    expect(existsSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
+  })
+
+  it('still regenerates when the manifest predates the phase INPUT draft (a genuinely revised plan)', async () => {
+    const sourcePath = join(tmp, 'qa_plan_phase6_r1.md')
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'OLD_FIXTURE' }] }, null, 2))
+    const past = new Date(Date.now() - 60_000)
+    utimesSync(outputPath, past, past)
+    // Input draft revised AFTER the manifest was generated.
+    writeFileSync(sourcePath, FORM_A_PLAN.replace('RPT_X', 'RPT_REVISED'))
+    writeFileSync(planPath, FORM_A_PLAN.replace('RPT_X', 'RPT_REVISED'))
+
+    await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', baselinePath: sourcePath }))
+      .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('also spares the STAGED classifier output from the same false-stale deletion', async () => {
+    const sourcePath = join(tmp, 'qa_plan_phase6_r1.md')
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    const stagedPath = join(tmp, '.staging', 'objects-to-create', 'classifier-output.json')
+
+    const past = new Date(Date.now() - 60_000)
+    writeFileSync(sourcePath, FORM_A_PLAN)
+    utimesSync(sourcePath, past, past)
+    mkdirSync(join(tmp, '.staging', 'objects-to-create'), { recursive: true })
+    writeFileSync(stagedPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+    const staged = new Date(Date.now() - 30_000)
+    utimesSync(stagedPath, staged, staged)
+    writeFileSync(planPath, FORM_A_PLAN)
+
+    // The staged copy is a valid resume artifact: it must be promoted, not deleted.
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', baselinePath: sourcePath })
+
+    expect(result.written).toBe(true)
+    expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
+  })
+
+  it('defaults the baseline to planPath when none is given (every existing caller unchanged)', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'OLD_FIXTURE' }] }, null, 2))
+    const past = new Date(Date.now() - 60_000)
+    utimesSync(outputPath, past, past)
+    writeFileSync(planPath, FORM_A_PLAN)
+
+    await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
+      .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+})
+
+// Pre-landing review (both reviewers, P1). Two ways the baselinePath seam could
+// fail quietly, in a function whose whole purpose is to stop a silent loop.
+describe('emitObjectsManifest — baselinePath cannot fail silently (pre-landing review)', () => {
+  it('does not reuse a manifest when the baseline is missing — it regenerates rather than skipping', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+
+    // A baseline that does not exist must not degrade into `{written:false}` via
+    // a statSync ENOENT caught by the outer handler — that skips the manifest
+    // entirely and phase 7 still reports completed.
+    await expect(emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', baselinePath: join(tmp, 'gone.md'),
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+  })
+
+  it('treats an explicitly-falsy baselinePath as a programming error, not as "use planPath"', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, FORM_A_PLAN)
+    writeFileSync(outputPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X' }] }, null, 2))
+
+    // `baselinePath: ''` silently falling back to planPath is how the livelock
+    // comes back: planPath at the companion step is the file that pass rewrote.
+    const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1', baselinePath: '' })
+    expect(result.written).toBe(false)
+    expect(result.reason).toMatch(/baselinePath/i)
   })
 })
