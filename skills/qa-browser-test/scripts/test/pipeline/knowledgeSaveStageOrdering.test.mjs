@@ -14,6 +14,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runKnowledgeSave } from '../../lib/pipeline/knowledgeSaveStage.mjs'
+import { classifyFinalizeResult } from '../../lib/pipeline/knowledgeFinalizeOutcome.mjs'
 import { defaultTask, saveState } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
@@ -95,5 +96,51 @@ describe('runKnowledgeSave — guard order (characterization)', () => {
 
     expect(savedStage(result).status).toBe('skipped')
     expect(savedStage(result).skipped_reason).toBeTruthy()
+  })
+})
+
+// classifyFinalizeResult is pure, so its two failure shapes are unit-testable directly —
+// which matters because NOTHING exercised them. The suite's only finalize-failure test,
+// runStageKnowledgeSave.test.mjs's "marks stage skipped with reason when finalize fails
+// (non-fatal)", corrupts run_state.json to invalid JSON; that makes
+// assertStrategyTestRunUsable throw, so it takes the Phase 1c binding branch and never
+// reaches this classifier at all. Its NAME says finalize; its FIXTURE discriminates the
+// binding guard. Found by probing: disarming `result.status !== 0` left the suite green.
+describe('classifyFinalizeResult — the two failure shapes', () => {
+  const ctx = { stCli: '/bin/st', strategyTestRunDir: '/st/run', repoRoot: '/repo' }
+
+  it('F1: success is null — nothing to report', () => {
+    expect(classifyFinalizeResult({ status: 0 }, ctx)).toBeNull()
+  })
+
+  // F2: SIGTERM is a TIMEOUT, not a failure. A 30-minute finalize that was killed has not
+  // failed — it has not finished — and the operator is told to check on it, not to read an
+  // error. The distinction is the whole reason this is two branches.
+  it('F2: a SIGTERM is reported as a timeout, and outranks the status check', () => {
+    const out = classifyFinalizeResult({ signal: 'SIGTERM', status: 1 }, ctx)
+    expect(out.reason).toBe('finalize timed out after 30 minutes')
+    expect(out.logLines.join('\n')).toMatch(/timed out after 30 minutes — check status/)
+  })
+
+  // F3: a non-zero exit reports the first line of whatever the subprocess said, capped at
+  // 200 — task.json is an index into the log, not a copy of it — plus a runnable retry.
+  it('F3: a non-zero exit reports the first stderr line and a retry command', () => {
+    const out = classifyFinalizeResult(
+      { status: 2, stderr: 'boom: it broke\nstack frame\nmore stack', stdout: '' }, ctx)
+    expect(out.reason).toBe('boom: it broke')
+    expect(out.logLines[0]).toBe('[knowledge_save] finalize failed: boom: it broke')
+    expect(out.logLines[1]).toContain('/bin/st finalize /st/run --repo-root /repo --json')
+  })
+
+  it('F4: the recorded reason is capped at 200 characters', () => {
+    const out = classifyFinalizeResult({ status: 2, stderr: 'x'.repeat(500) }, ctx)
+    expect(out.reason).toHaveLength(200)
+  })
+
+  // F5: spawnSync surfaces a launch failure (ENOENT) as `error` with a null status, and
+  // that must still be reported rather than read as success.
+  it('F5: a spawn error with null status is still a failure', () => {
+    const out = classifyFinalizeResult({ status: null, error: new Error('spawn ENOENT') }, ctx)
+    expect(out.reason).toBe('spawn ENOENT')
   })
 })
