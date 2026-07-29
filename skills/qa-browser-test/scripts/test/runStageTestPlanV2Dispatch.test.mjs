@@ -165,8 +165,8 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
   })
 
   // Fix A1 (Task 2), step 1(a): the freeze-time seed (generateCoverageExecutionManifest)
-  // writes task.scenarios directly to disk mid-call — but runTestPlan captured `task`
-  // from the in-memory `state` BEFORE that write, and hands that stale reference down to
+  // writes task.scenarios directly to disk mid-call — but testPlanV2Dispatch.mjs captured
+  // `task` from the in-memory `state` BEFORE that write, and hands that stale reference to
   // runProgressPlanningStage, which calls saveState at least once before this process
   // exits (either the base-wave dispatch path, spawn-signal, or the all-shards-promoted
   // completion path). A naive implementation would silently clobber the freeze-time seed

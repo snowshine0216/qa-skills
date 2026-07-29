@@ -9,9 +9,9 @@
 // Increment 3 — "Bind whole-plan user approval to an immutable snapshot"),
 // and corrected here rather than reproduced as-is — see D8 in
 // discovered-defects.md for what was wrong with the original wording.
-// This function delegates rather than reimplements, mirroring
-// runTestPlan's delegation to runProgressPlanningStage and runReview's
-// delegation (via review/reviewDispatch.mjs) to runShardedReviewStage.
+// This function delegates rather than reimplements, mirroring runTestPlan's
+// delegation (via test-plan/testPlanV2Dispatch.mjs) to runProgressPlanningStage
+// and runReview's (via review/reviewDispatch.mjs) to runShardedReviewStage.
 // The delegation is split, not singular: non-v3 plans hand the whole
 // dispatch/resume/digest-binding/feedback-routing state machine to
 // pipeline/progressApprovalStage.mjs, while v3 coverage-contract

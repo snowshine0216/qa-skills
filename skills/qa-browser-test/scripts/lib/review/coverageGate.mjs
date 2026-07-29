@@ -54,9 +54,9 @@ export async function runCoverageGate(runDir) {
 
 // A structural violation is never a matter of reviewer taste and is NEVER waivable —
 // it always resets test_plan + review so the planner regenerates the projection to
-// match the manifest exactly. This is bounded by runTestPlan's own MAX_SPAWN_ATTEMPTS
-// guard, not by review_iteration: a mechanical defect must not consume — or be
-// forgiven by exhausting — the qualitative rewrite-round budget.
+// match the manifest exactly. This is bounded by testPlanSpawnBudget.mjs's own
+// MAX_SPAWN_ATTEMPTS guard, not by review_iteration: a mechanical defect must not
+// consume — or be forgiven by exhausting — the qualitative rewrite-round budget.
 //
 // v1 (no manifest) and the TRANSITIONAL shape (a v2 manifest whose progress has not
 // yet migrated off the legacy monolith — progressRepository.mjs's documented

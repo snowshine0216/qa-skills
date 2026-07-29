@@ -188,7 +188,7 @@ async function stageAllPassing(wave) {
 }
 
 // Persist test_plan/review as 'completed' on disk — mirrors what review/reviewStage.mjs's
-// and test-plan/testPlanStage.mjs's dispatchShardedReview/runProgressPlanningStage
+// and test-plan/testPlanV2Dispatch.mjs's dispatchShardedReview/runProgressPlanningStage
 // CALLERS do in production
 // (runProgressPlanningStage/runShardedReviewStage themselves never call saveState
 // on their own completion path — only the caller commits it).

@@ -13,7 +13,7 @@ import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 
 // Pure: how many spawn attempts this run has already charged to the review stage.
-// Matches the per-stage counting every other stage does (testPlanStage.mjs,
+// Matches the per-stage counting every other stage does (testPlanSpawnBudget.mjs,
 // depClassifierSpawnBudget.mjs, run-reporting/finalReportDispatch.mjs):
 // `kind === 'spawn'` scoped to the stage name.
 //

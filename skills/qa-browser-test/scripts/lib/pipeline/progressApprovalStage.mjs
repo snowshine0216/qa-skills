@@ -264,7 +264,7 @@ async function runLegacyApproval(state, opts) {
       const iteration = (task.user_plan_approval_iteration ?? 0) + 1
       const feedback = result.feedback || ''
       await writeFile(join(opts.runDir, `user_feedback_iteration_${iteration}.md`), feedback, 'utf8')
-      // review_feedback.md is read by buildRewritePrompt in runTestPlan (v1 only).
+      // review_feedback.md is read by buildRewritePrompt in testPlanV1Dispatch.mjs.
       await writeFile(join(opts.runDir, 'review_feedback.md'), feedback, 'utf8')
 
       await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:feedback', {
