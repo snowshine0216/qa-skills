@@ -1,0 +1,18 @@
+{
+  "_comment": [
+    "Dev servers `preview_start` can boot by name.",
+    "run-dashboard is the S9 run-trace viewer: READ-ONLY, localhost, no write path.",
+    "It takes no --main-root: lib/run-trace/paths.mjs resolves the MAIN checkout via",
+    "git --git-common-dir, so a linked worktree reads the same output/ tree the runs",
+    "actually live in rather than its own empty one."
+  ],
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "run-dashboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/run-dashboard/server.mjs", "--port", "4317"],
+      "port": 4317
+    }
+  ]
+}

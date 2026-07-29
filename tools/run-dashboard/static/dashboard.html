@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>run-trace · qa-skills observability</title>
+<!--
+  Self-contained by rule: no external script, no external stylesheet, no font
+  fetch. The visual language is docs/2026-07-26-run-trace-observability/dashboard-mockup.html;
+  the INFORMATION is the plan's, and where the two disagree the plan wins.
+
+  Deliberately absent, and none of it is an oversight:
+    * no run-vs-run subtraction and no miniature time-series graphic anywhere —
+      plans/2026-07-29-s9-minimal-dashboard.md decision 5. At two runs per
+      feature across two different git shas, that subtraction spans unknown
+      generators. Named this way on purpose: the words themselves are what the
+      verification greps for, so a comment using them would be a false positive
+      and the check would stop meaning anything.
+    * no annotate box, no write control, no re-run button — decision 2
+    * no LLM narrative card — every tag, pill and verdict below is computed by
+      lib/run-trace/dashboard/viewModel.mjs
+
+  Every string reaching the DOM goes through textContent or createTextNode.
+  `el()` offers no markup-parsing route at all, so there is no exception for the
+  next field to join — the phase legend's notes, which ARE markup at source, are
+  flattened server-side in skillRegistry.mjs rather than given one here. The
+  test greps for the markup-parsing property names, so this note avoids them.
+-->
+<style>
+:root{
+  --ink:#08090a; --panel:#0e1113; --panel2:#12171a; --panel3:#171d21;
+  --rule:#1d2428; --rule-hi:#2b353a;
+  --text:#d9dee0; --dim:#7d8b91; --dimmer:#4d5a60; --faint:#333e43;
+  --amber:#ffb02e; --red:#ff5f46; --green:#7ee787; --cyan:#5cc6d6; --plum:#c88fd6;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+  --slab:"Superclarendon","Bookman Old Style","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--text);font:12px/1.5 var(--mono);
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:998;
+  background:radial-gradient(ellipse 120% 80% at 50% -10%,rgba(255,176,46,.045),transparent 60%)}
+
+.rig{display:flex;align-items:stretch;justify-content:space-between;border-bottom:1px solid var(--rule-hi);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.brand{padding:14px 20px;border-right:1px solid var(--rule);display:flex;align-items:baseline;gap:12px}
+.brand h1{font:600 15px/1 var(--slab);letter-spacing:.02em}
+.brand h1 em{font-style:normal;color:var(--amber)}
+.brand .sub{color:var(--dimmer);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.gauges{display:flex;flex-wrap:wrap}
+.gauge{padding:11px 20px;border-left:1px solid var(--rule);min-width:118px;display:flex;flex-direction:column;justify-content:center}
+.gauge .k{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--dimmer)}
+.gauge .v{font:500 19px/1.25 var(--slab)}
+.gauge .v small{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.gauge.warn .v{color:var(--amber)} .gauge.bad .v{color:var(--red)} .gauge.good .v{color:var(--green)}
+
+.crumbs{display:flex;align-items:center;gap:8px;padding:9px 20px;border-bottom:1px solid var(--rule);
+  background:var(--panel);font-size:11px;position:sticky;top:57px;z-index:49;flex-wrap:wrap}
+.crumbs button{background:none;border:none;color:var(--dim);font:inherit;cursor:pointer;padding:2px 6px;border-radius:2px}
+.crumbs button:hover{color:var(--text);background:var(--panel3)}
+.crumbs .sep{color:var(--faint)} .crumbs .here{color:var(--amber);padding:2px 6px}
+.crumbs .lvl{color:var(--dimmer);font-size:9px;letter-spacing:.14em;margin-right:4px}
+
+.btn{background:var(--panel3);border:1px solid var(--rule-hi);color:var(--text);font:inherit;
+  padding:5px 12px;cursor:pointer;border-radius:2px;white-space:nowrap;transition:.12s}
+.btn:hover{border-color:var(--amber);color:var(--amber)}
+.btn.ghost{background:none;color:var(--dim)} .btn.ghost:hover{color:var(--text);border-color:var(--rule-hi)}
+
+main{padding:0 20px 80px}
+.sect{margin-top:22px}
+.sect-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:9px;flex-wrap:wrap}
+.sect-hd h2{font:500 13px/1 var(--slab)} .sect-hd .cnt{color:var(--dimmer);font-size:10px}
+.sect-hd .spacer{flex:1}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:10px;padding:3px 9px;border:1px solid var(--rule-hi);border-radius:10px;color:var(--dim);
+  cursor:pointer;background:none;font-family:var(--mono)}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed=true]{background:rgba(255,176,46,.12);border-color:rgba(255,176,46,.45);color:var(--amber)}
+
+table{width:100%;border-collapse:collapse}
+thead th{text-align:left;font-weight:400;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dimmer);padding:7px 10px;border-bottom:1px solid var(--rule-hi);white-space:nowrap}
+thead th.num,td.num{text-align:right}
+tbody tr{border-bottom:1px solid var(--rule)}
+tbody tr.clickable{cursor:pointer} tbody tr.clickable:hover{background:var(--panel2)}
+tbody td{padding:8px 10px;vertical-align:middle}
+.key{font-weight:500;color:var(--text)} .muted{color:var(--dim)} .fainter{color:var(--dimmer)}
+.nowrap{white-space:nowrap}
+
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.ok{background:var(--green);box-shadow:0 0 7px rgba(126,231,135,.55)}
+.dot.warn{background:var(--amber);box-shadow:0 0 7px rgba(255,176,46,.55)}
+.dot.bad{background:var(--red);box-shadow:0 0 7px rgba(255,95,70,.55)}
+.dot.skip{background:transparent;border:1px dashed var(--faint);width:7px;height:7px}
+
+.tag{display:inline-block;font-size:9.5px;padding:1.5px 7px;border-radius:2px;border:1px solid var(--rule-hi);
+  color:var(--dim);letter-spacing:.03em;white-space:nowrap}
+.tag.red{border-color:rgba(255,95,70,.4);color:var(--red);background:rgba(255,95,70,.07)}
+.tag.amber{border-color:rgba(255,176,46,.4);color:var(--amber);background:rgba(255,176,46,.07)}
+.tag.green{border-color:rgba(126,231,135,.35);color:var(--green);background:rgba(126,231,135,.06)}
+.tag.cyan{border-color:rgba(92,198,214,.4);color:var(--cyan);background:rgba(92,198,214,.07)}
+.tag.plum{border-color:rgba(200,143,214,.4);color:var(--plum);background:rgba(200,143,214,.07)}
+
+/* An unstamped run is LISTED, and looks different from an admitted one so the
+   difference is visible without reading the admission column. */
+.unstamped td{color:var(--dimmer)}
+.unstamped td:first-child{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.14) 3px 4px)}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--dimmer);font-size:10px;margin-top:9px}
+.legend i{font-style:normal;display:flex;align-items:center;gap:6px}
+.swatch{width:22px;height:11px;border:1px solid var(--faint);display:inline-block}
+.swatch.uns{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.22) 3px 4px)}
+
+/* ── phase accordion (L2) ── */
+.ph{border-bottom:1px solid var(--rule)}
+.ph-hd{display:grid;grid-template-columns:16px 52px 92px 1fr auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
+.ph-hd:hover{background:var(--panel2)}
+.ph.open .ph-hd{background:var(--panel2)}
+.ph-hd .nm{font-weight:500;color:var(--amber)}
+.ph-hd .stg{color:var(--dim)}
+.ph-hd .caret{color:var(--faint);font-size:9px;transition:transform .15s}
+.ph.open .ph-hd .caret{transform:rotate(90deg);color:var(--amber)}
+.ph-hd .chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* The disposition sentence, not a bare failure count. It carries both sides of
+   a fail -> pass transition in one breath, which is the point of the whole view
+   — so it WRAPS rather than ellipsing. Truncated to "recovered on attempt 2 of
+   2 — 3 gate f…" it loses the 0 that makes it a recovery, and the reader is
+   back to seeing three gate failures on a healthy phase. A clean phase says
+   "closed" and never reaches a second line. */
+.ph-hd .said{color:var(--dim);white-space:normal;line-height:1.45}
+.ph.recovered .ph-hd .said{color:var(--green)}
+.ph.notrun .ph-hd .said{color:var(--dimmer);font-style:italic}
+.ph.errored .ph-hd .said{color:var(--amber)}
+.ph.failed .ph-hd .said{color:var(--red)}
+.ph-bd{display:none;padding:6px 12px 20px 40px;background:linear-gradient(180deg,var(--panel2),transparent 70%)}
+.ph.open .ph-bd{display:block}
+.blk{margin-top:14px}
+.blk h4{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
+  margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.io{grid-template-columns:1fr}}
+.flist{list-style:none}
+.flist li{padding:3px 0;display:flex;gap:8px;align-items:baseline}
+.flist a{color:var(--cyan);text-decoration:none;cursor:pointer;border-bottom:1px dotted rgba(92,198,214,.35)}
+.flist a:hover{color:var(--amber);border-bottom-color:var(--amber)}
+.flist .sz{color:var(--dimmer);font-size:10px;margin-left:auto;white-space:nowrap}
+.none{color:var(--faint);font-style:italic;font-size:11px}
+.note{color:var(--dim);font-size:11px;padding:8px 11px;border-left:2px solid var(--faint);background:rgba(125,139,145,.04);line-height:1.65}
+
+.err{border-left:2px solid var(--amber);background:rgba(255,176,46,.045);padding:8px 11px;margin-bottom:8px;font-size:11px}
+.err.out{border-left-color:var(--red);background:rgba(255,95,70,.05)}
+.err .when{color:var(--dimmer);font-size:10px;display:block;margin-bottom:4px}
+.err pre{white-space:pre-wrap;word-break:break-word;line-height:1.6;color:var(--text);font:inherit}
+.err ul{margin:5px 0 0 14px;color:var(--dim);line-height:1.7}
+.att{border:1px solid var(--rule);margin-bottom:8px;background:var(--panel)}
+.att.superseded{opacity:.72;border-style:dashed}
+.att-hd{display:flex;gap:9px;align-items:center;padding:7px 11px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.att-hd .spacer{flex:1}
+.att-bd{padding:9px 11px}
+
+.card{border:1px solid var(--rule);background:var(--panel)}
+.card-hd{padding:9px 13px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.card-hd h3{font:500 11.5px/1 var(--slab)} .card-hd .spacer{flex:1}
+.card-bd{padding:13px}
+.kv{display:grid;grid-template-columns:136px 1fr;gap:5px 12px;font-size:11px}
+.kv dt{color:var(--dimmer)} .kv dd{color:var(--text);word-break:break-word}
+.kv dd.null{color:var(--faint);font-style:italic}
+.grid2{display:grid;grid-template-columns:1fr 350px;gap:18px;align-items:start}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+
+.callout{border-left:2px solid var(--cyan);background:rgba(92,198,214,.05);padding:9px 12px;margin:10px 0;font-size:11px;line-height:1.7}
+.callout.amber{border-left-color:var(--amber);background:rgba(255,176,46,.05)}
+.callout.red{border-left-color:var(--red);background:rgba(255,95,70,.05)}
+.callout b{font-weight:500;color:var(--text)}
+
+.viewer{border:1px solid var(--rule-hi);background:var(--ink)}
+.viewer-hd{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);
+  background:var(--panel2);flex-wrap:wrap}
+.viewer-hd .path{color:var(--cyan);font-size:11px;word-break:break-all}
+.viewer-hd .meta{color:var(--dimmer);font-size:10px}
+.viewer-bd{max-height:560px;overflow:auto;padding:14px 16px;font-size:11px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.viewer-ft{padding:7px 12px;border-top:1px solid var(--rule);color:var(--dimmer);font-size:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+
+.hidden{display:none!important}
+.foot{color:var(--dimmer);font-size:10px;padding:26px 20px 0;border-top:1px solid var(--rule);margin-top:34px;line-height:1.9}
+.foot b{color:var(--dim);font-weight:400}
+</style>
+</head>
+<body>
+
+<header class="rig">
+  <div class="brand"><h1>run<em>·</em>trace</h1><span class="sub">qa-skills observability</span></div>
+  <div class="gauges" id="gauges"></div>
+</header>
+
+<nav class="crumbs" id="crumbs"></nav>
+<main>
+  <section id="L0"></section>
+  <section id="L1" class="hidden"></section>
+  <section id="L2" class="hidden"></section>
+  <section id="L3" class="hidden"></section>
+</main>
+
+<div class="foot">
+  <b>Read-only.</b> This viewer has no write path — no annotations, no re-runs, no gate approvals — and no LLM anywhere:
+  every label, pill and verdict below is computed by <b>lib/run-trace/dashboard/viewModel.mjs</b> from the run's own report.<br>
+  <b>Listed is not aggregated.</b> A run that predates the provenance stamp is shown carrying the verdict
+  <b>unstamped</b> and is excluded from every population count. Two unstamped runs are never grouped: the sentinel is a
+  shared absence of evidence, not a shared generator.<br>
+  <b>Facts sit side by side.</b> Nothing on this page subtracts one run's number from another's, and no run's history is
+  drawn as a curve. At two runs per feature across two different git shas, that subtraction spans unknown generators.
+</div>
+
+<script>
+'use strict'
+
+// ── tiny DOM helper. Text goes in as text; there is no markup route. ──
+function el(tag, props, children) {
+  const node = document.createElement(tag)
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined) continue
+    if (key === 'text') node.textContent = String(value)
+    else if (key === 'cls') node.className = String(value)
+    else if (key === 'on') for (const [event, fn] of Object.entries(value)) node.addEventListener(event, fn)
+    else node.setAttribute(key, String(value))
+  }
+  for (const child of [].concat(children || [])) {
+    if (child === null || child === undefined || child === false) continue
+    node.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)))
+  }
+  return node
+}
+const $ = (id) => document.getElementById(id)
+const clear = (node) => { while (node.firstChild) node.removeChild(node.firstChild) }
+const tag = (text, cls) => el('span', { cls: 'tag' + (cls ? ' ' + cls : ''), text })
+const dot = (cls) => el('span', { cls: 'dot ' + cls })
+
+const num = (value) => (typeof value === 'number' ? value.toLocaleString('en-US') : '—')
+const bytes = (value) => (typeof value !== 'number' ? '—'
+  : value < 1024 ? value + ' B' : value < 1048576 ? (value / 1024).toFixed(1) + ' KB' : (value / 1048576).toFixed(1) + ' MB')
+const stamp = (iso) => (iso ? String(iso).replace('T', ' ').replace(/\.\d+Z$/, 'Z') : '—')
+const dur = (ms) => {
+  if (typeof ms !== 'number' || ms <= 0) return '—'
+  const s = Math.round(ms / 1000)
+  return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.round((s % 3600) / 60) + 'm'
+}
+
+const api = async (path) => {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error(path + ' → ' + response.status + ' ' + (await response.text()).slice(0, 300))
+  return response.json()
+}
+
+// ── state ──
+const state = { l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all' }
+
+function show(level) {
+  state.level = level
+  for (const id of ['L0', 'L1', 'L2', 'L3']) $(id).classList.toggle('hidden', Number(id[1]) !== level)
+  window.scrollTo(0, 0)
+  renderCrumbs()
+}
+
+function renderCrumbs() {
+  const bar = $('crumbs')
+  clear(bar)
+  bar.appendChild(el('span', { cls: 'lvl', text: 'L' + state.level }))
+  const step = (label, level, active) => active
+    ? el('span', { cls: 'here', text: label })
+    : el('button', { text: label, on: { click: () => show(level) } })
+
+  bar.appendChild(step('all features', 0, state.level === 0))
+  if (state.timeline) {
+    bar.appendChild(el('span', { cls: 'sep', text: '›' }))
+    bar.appendChild(step(state.timeline.skill + ' / ' + state.timeline.feature, 1, state.level === 1))
+  }
+  if (state.detail) {
+    bar.appendChild(el('span', { cls: 'sep', text: '›' }))
+    bar.appendChild(step(state.detail.run.run_id, 2, state.level === 2))
+  }
+  if (state.level === 3) {
+    bar.appendChild(el('span', { cls: 'sep', text: '›' }))
+    bar.appendChild(el('span', { cls: 'here', text: 'artifact' }))
+  }
+}
+
+// ══ L0 ══════════════════════════════════════════════════════════════════════
+
+function renderGauges(totals) {
+  const box = $('gauges')
+  clear(box)
+  const gauge = (k, value, small, cls) => box.appendChild(el('div', { cls: 'gauge' + (cls ? ' ' + cls : '') }, [
+    el('span', { cls: 'k', text: k }),
+    el('span', { cls: 'v' }, [String(value), small ? el('small', { text: ' ' + small }) : null]),
+  ]))
+
+  gauge('Features', totals.features, '/ ' + totals.runs + ' runs')
+  // Population, never a bare run count: an aggregate over 2 runs and one over
+  // 56 are different claims, and the excluded 54 are on screen beside it.
+  gauge('Population', totals.population, '/ ' + totals.runs + ' admitted', totals.population < totals.runs ? 'warn' : 'good')
+  const excluded = Object.entries(totals.excluded_by_verdict || {})
+  gauge('Excluded', excluded.reduce((sum, entry) => sum + entry[1], 0),
+    excluded.map((entry) => entry[1] + ' ' + entry[0]).join(' · ') || 'none')
+  gauge('Needs attention', totals.needs_attention, 'features', totals.needs_attention > 0 ? 'bad' : 'good')
+}
+
+function renderL0() {
+  const view = state.l0
+  const root = $('L0')
+  clear(root)
+  renderGauges(view.totals)
+
+  const body = el('tbody')
+  for (const feature of view.features) {
+    const statuses = {}
+    for (const run of feature.runs) statuses[run.status] = (statuses[run.status] || 0) + 1
+    const failed = feature.runs.filter((run) => run.gate_verdict === 'fail').length
+
+    body.appendChild(el('tr', { cls: 'clickable', on: { click: () => openFeature(feature.skill, feature.feature) } }, [
+      el('td', {}, [dot(feature.needs_attention ? 'bad' : 'ok')]),
+      el('td', { cls: 'key', text: feature.feature }),
+      el('td', { cls: 'muted', text: feature.skill }),
+      el('td', { cls: 'num', text: feature.run_count }),
+      el('td', { cls: 'num' }, [el('span', {
+        cls: feature.population === 0 ? 'fainter' : '',
+        text: feature.population + ' / ' + feature.run_count,
+      })]),
+      el('td', { cls: 'muted nowrap', text: feature.latest_finalized_run_id || '—' }),
+      el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], entry[0] === 'abandoned' ? 'amber' : null))),
+      el('td', {}, failed > 0 ? [tag(failed + ' gate fail', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
+    ]))
+  }
+
+  root.appendChild(el('div', { cls: 'sect' }, [
+    el('div', { cls: 'sect-hd' }, [
+      el('h2', { text: 'All features' }),
+      el('span', { cls: 'cnt', text: view.totals.features + ' features · ' + view.totals.runs + ' runs listed · ' + view.totals.population + ' in the metrics population' }),
+    ]),
+    el('table', {}, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { style: 'width:20px' }), el('th', { text: 'Feature' }), el('th', { text: 'Skill' }),
+        el('th', { cls: 'num', text: 'Runs' }), el('th', { cls: 'num', text: 'Population' }),
+        el('th', { text: 'Latest finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Gate' }),
+      ])]),
+      body,
+    ]),
+    el('div', { cls: 'legend' }, [
+      el('i', {}, [el('span', { cls: 'swatch uns' }), 'unstamped — listed, excluded from every aggregate']),
+      el('i', {}, [dot('bad'), 'needs attention: a failed gate, an abandoned run, or nothing has reduced it']),
+      el('i', {}, [tag('rule-derived'), 'every tag on this page is computed by code — no LLM in any path']),
+    ]),
+  ]))
+}
+
+// ══ L1 ══════════════════════════════════════════════════════════════════════
+
+function admissionCell(run) {
+  if (run.admitted) return el('td', {}, [tag('admitted', 'green')])
+  return el('td', { title: run.admission.reason || '' }, [
+    tag(run.admission.label, run.admission.verdict === 'unstamped' ? null : 'amber'),
+  ])
+}
+
+function renderL1() {
+  const view = state.timeline
+  const root = $('L1')
+  clear(root)
+
+  const body = el('tbody')
+  for (const run of view.runs) {
+    body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: () => openRun(view.skill, view.feature, run.run_id) } }, [
+      el('td', {}, [dot(run.gate_verdict === 'fail' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
+      el('td', { cls: 'key nowrap', text: run.run_id }),
+      el('td', { cls: 'muted nowrap', text: stamp(run.started_at) }),
+      el('td', { cls: 'muted nowrap', text: stamp(run.finalized_at) }),
+      el('td', {}, [tag(run.status, run.status === 'abandoned' ? 'amber' : null)]),
+      el('td', {}, run.indexed
+        ? [tag((run.gate_verdict || '?') + ' · ' + num(run.gate_violations) + 'v', run.gate_verdict === 'fail' ? 'red' : 'green')]
+        : [tag('not indexed', 'amber')]),
+      el('td', { cls: 'nowrap', text: run.version_label }),
+      // The fingerprint column shows the cohort key, and an unstamped run shows
+      // an em dash rather than the word `unknown` — printing `unknown` twice in
+      // a column invites the reader to pair the two rows, which is the exact
+      // claim eligibility.mjs refuses to make.
+      el('td', { cls: 'nowrap fainter', title: run.cohort_reason || '', text: run.cohort_key || '—' }),
+      admissionCell(run),
+    ]))
+  }
+
+  const excluded = view.runs.length - view.population
+  root.appendChild(el('div', { cls: 'sect' }, [
+    el('div', { cls: 'sect-hd' }, [
+      el('h2', { text: view.feature + ' · run timeline' }),
+      el('span', { cls: 'cnt', text: view.run_count + ' runs · ' + view.skill + ' · population ' + view.population + '/' + view.run_count }),
+    ]),
+    excluded > 0 ? el('div', { cls: 'callout' }, [
+      el('b', { text: 'Listed, not aggregated. ' }),
+      excluded + ' of these ' + view.run_count + ' runs predate the provenance stamp, so they carry no VERSION and no git sha. '
+      + 'They are shown in full — status, gate verdict, violation count — and left out of the population above. The floor is '
+      + 'forward-only: VERSION bumps several times a day and non-monotonically, so it cannot be reconstructed from git. '
+      + 'They are also not grouped with each other: a shared absence of evidence is not a shared generator.',
+    ]) : null,
+    el('table', {}, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { style: 'width:20px' }), el('th', { text: 'Run ID' }), el('th', { text: 'Started' }),
+        el('th', { text: 'Finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Completeness gate' }),
+        el('th', { text: 'Version' }), el('th', { text: 'Cohort' }), el('th', { text: 'Metrics' }),
+      ])]),
+      body,
+    ]),
+  ]))
+}
+
+// ══ L2 ══════════════════════════════════════════════════════════════════════
+
+// The one place a disposition becomes a colour. `not_run` and
+// `closed_with_recorded_errors` are deliberately NOT red: neither is a failure,
+// and painting them red is how a healthy run reads as a broken one.
+const DISPOSITION_STYLE = {
+  not_run: { cls: 'notrun', dot: 'skip', pill: 'not run', pillCls: null },
+  closed_clean: { cls: 'clean', dot: 'ok', pill: 'closed', pillCls: 'green' },
+  closed_recovered: { cls: 'recovered', dot: 'ok', pill: 'recovered', pillCls: 'green' },
+  closed_with_recorded_errors: { cls: 'errored', dot: 'warn', pill: 'closed', pillCls: 'amber' },
+  failed: { cls: 'failed', dot: 'bad', pill: 'failed', pillCls: 'red' },
+  paused: { cls: 'errored', dot: 'warn', pill: 'paused', pillCls: 'amber' },
+  untraced: { cls: 'errored', dot: 'warn', pill: 'untraced', pillCls: 'amber' },
+  skipped: { cls: 'notrun', dot: 'skip', pill: 'skipped', pillCls: null },
+}
+const styleOf = (phase) => DISPOSITION_STYLE[phase.disposition] || DISPOSITION_STYLE.closed_clean
+
+function artifactLink(run, artifact) {
+  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: artifact.path })
+  return el('li', {}, [
+    el('a', { text: artifact.name, title: artifact.path, on: { click: () => openArtifact(artifact, '/api/artifact?' + query.toString()) } }),
+    artifact.missing ? tag('missing', 'red') : null,
+    el('span', { cls: 'sz', text: bytes(artifact.bytes) }),
+  ])
+}
+
+function fileList(run, artifacts, emptyText) {
+  if (!artifacts.length) return el('p', { cls: 'none', text: emptyText })
+  const seen = new Set()
+  const unique = artifacts.filter((artifact) => (seen.has(artifact.path) ? false : seen.add(artifact.path)))
+  return el('ul', { cls: 'flist' }, unique.map((artifact) => artifactLink(run, artifact)))
+}
+
+function errorBlock(failure) {
+  return el('div', { cls: 'err' }, [
+    el('span', { cls: 'when', text: stamp(failure.ts) + '  ·  ' + failure.key }),
+    el('pre', { text: failure.error }),
+  ])
+}
+
+function gateFailureBlock(failure) {
+  return el('div', { cls: 'err' }, [
+    el('span', { cls: 'when', text: stamp(failure.ts) + '  ·  ' + failure.key }),
+    el('div', {}, [tag(failure.gate, 'red')]),
+    el('ul', {}, (failure.violations || []).map((violation) => el('li', { text: violation }))),
+  ])
+}
+
+function attemptBlock(phase, attempt) {
+  const badge = attempt.standing === 'final'
+    ? tag('final attempt — this is the one that stood', 'green')
+    : tag('superseded — re-spawned as attempt ' + (attempt.attempt + 1), 'amber')
+
+  return el('div', { cls: 'att' + (attempt.standing === 'superseded' ? ' superseded' : '') }, [
+    el('div', { cls: 'att-hd' }, [
+      el('span', { cls: 'key', text: 'attempt ' + attempt.attempt }),
+      tag(attempt.outcome),
+      badge,
+      el('span', { cls: 'spacer' }),
+      el('span', { cls: 'fainter', text: dur(attempt.duration_ms) + '  ' + stamp(attempt.opened_at) }),
+    ]),
+    el('div', { cls: 'att-bd' }, [
+      el('dl', { cls: 'kv' }, [
+        el('dt', { text: 'gates' }),
+        el('dd', {}, [
+          tag(attempt.gates.pass + ' pass', attempt.gates.pass > 0 ? 'green' : null),
+          ' ',
+          tag(attempt.gates.fail + ' fail', attempt.gates.fail > 0 ? 'red' : null),
+          attempt.gates.not_yet_evaluated > 0 ? el('span', {}, [' ', tag(attempt.gates.not_yet_evaluated + ' not yet evaluated')]) : null,
+        ]),
+        el('dt', { text: 'steps' }),
+        el('dd', { text: attempt.steps.ok + ' ok · ' + attempt.steps.failed + ' failed · ' + attempt.steps.skipped + ' skipped' }),
+        el('dt', { text: 'artifacts' }),
+        el('dd', { text: attempt.artifact_counts.declared_in + ' in · ' + attempt.artifact_counts.declared_out + ' out · ' + attempt.artifact_counts.missing_out + ' missing' }),
+        el('dt', { text: 'llm calls' }),
+        el('dd', { text: attempt.llm_calls.length ? attempt.llm_calls.map((call) => (call.agent_name || 'unnamed') + (call.model ? ' (' + call.model + ')' : '')).join(', ') : '—' }),
+      ]),
+      attempt.gate_failures.length ? el('div', { cls: 'blk' }, [
+        el('h4', { text: 'gate failures on this attempt' }),
+      ].concat(attempt.gate_failures.map(gateFailureBlock))) : null,
+      attempt.failures.length ? el('div', { cls: 'blk' }, [
+        el('h4', { text: 'errors recorded on this attempt' }),
+      ].concat(attempt.failures.map(errorBlock))) : null,
+    ]),
+  ])
+}
+
+function llmBlock(calls) {
+  const body = el('tbody')
+  for (const call of calls) {
+    body.appendChild(el('tr', {}, [
+      el('td', { cls: 'nowrap', text: 'attempt ' + call.attempt }),
+      el('td', { text: call.agent_name || 'unnamed' }),
+      el('td', {}, [call.model ? tag(call.model, 'cyan') : el('span', { cls: 'fainter', title: call.model_reason || '', text: 'unmeasurable' })]),
+      // A token count that could not be measured is not zero. It says so, and
+      // it says why — schema.mjs's whole {value, measurable, reason} shape
+      // exists to stop the collapse to 0.
+      el('td', { cls: 'num' }, [call.tokens_total === null
+        ? el('span', { cls: 'fainter', title: call.tokens_reason || '', text: 'unmeasured' })
+        : el('span', { text: num(call.tokens_total) + (call.token_source ? ' (' + call.token_source + ')' : '') })]),
+      el('td', { cls: 'num nowrap', text: dur(call.duration_ms) }),
+      el('td', {}, [tag(call.lifecycle, call.lifecycle === 'dispatched' ? 'amber' : null)]),
+    ]))
+  }
+  return el('table', {}, [
+    el('thead', {}, [el('tr', {}, [
+      el('th', { text: 'Attempt' }), el('th', { text: 'Agent' }), el('th', { text: 'Model' }),
+      el('th', { cls: 'num', text: 'Tokens' }), el('th', { cls: 'num', text: 'Duration' }), el('th', { text: 'Lifecycle' }),
+    ])]),
+    body,
+  ])
+}
+
+function phaseRow(run, phase) {
+  const style = styleOf(phase)
+  const chips = [el('span', { cls: 'fainter', text: phase.totals.attempts + (phase.totals.attempts === 1 ? ' attempt' : ' attempts') })]
+  if (phase.recovery) chips.push(tag(phase.recovery.first_attempt.fail + ' → ' + phase.recovery.final_attempt.fail + ' gate failures', 'green'))
+  if (phase.totals.errors_recorded > 0) chips.push(tag(phase.totals.errors_recorded + ' recorded', 'amber'))
+  // Outstanding is its own chip and its own colour, because a completeness
+  // violation is still true at finalize while a recorded error is history.
+  if (phase.outstanding_count > 0) chips.push(tag(phase.outstanding_count + ' outstanding', 'red'))
+  chips.push(tag(style.pill, style.pillCls))
+
+  const node = el('div', { cls: 'ph ' + style.cls, 'data-stage': phase.stage, 'data-disposition': phase.disposition })
+  node.appendChild(el('div', { cls: 'ph-hd', on: { click: () => node.classList.toggle('open') } }, [
+    el('span', { cls: 'caret', text: '▶' }),
+    el('span', { cls: 'nm', text: phase.label }),
+    el('span', { cls: 'stg' }, [dot(style.dot), phase.stage]),
+    el('span', { cls: 'said', text: phase.disposition_label }),
+    el('span', { cls: 'chips' }, chips),
+  ]))
+
+  const body = el('div', { cls: 'ph-bd' })
+  if (phase.note) body.appendChild(el('p', { cls: 'note', text: phase.note }))
+
+  if (phase.disposition === 'not_run') {
+    body.appendChild(el('div', { cls: 'callout' }, [
+      el('b', { text: 'Not run is not a failure. ' }), phase.not_run_reason,
+    ]))
+  }
+
+  if (phase.recovery) {
+    const recovery = phase.recovery
+    const firstFailing = phase.attempts.find((attempt) => attempt.had_failures)
+    body.appendChild(el('div', { cls: 'callout' }, [
+      el('b', { text: 'This phase recovered. ' }),
+      // Every number gets its own noun. "Attempt 31/3 (pass/fail)" reads as one
+      // number where there are three, which is the same class of mistake as
+      // showing this phase's headline as "3 gate failures".
+      'Attempt ' + (firstFailing ? firstFailing.attempt : 1) + ' passed ' + recovery.first_attempt.pass
+      + ' gates and failed ' + recovery.first_attempt.fail + '. The validators rejected it and the phase re-spawned; '
+      + 'attempt ' + recovery.resolved_on_attempt + ' passed ' + recovery.final_attempt.pass + ' gates and failed '
+      + recovery.final_attempt.fail + '. The ' + recovery.cleared_gate_failures + ' gate failures below belong to the '
+      + 'superseded round and were cleared — a phase’s outcome is its last attempt’s, not its worst attempt’s.',
+    ]))
+  }
+
+  if (phase.outstanding_count > 0) {
+    body.appendChild(el('div', { cls: 'blk' }, [
+      el('h4', { text: 'still outstanding at finalize — completeness violations' }),
+    ].concat(phase.outstanding.map((violation) => el('div', { cls: 'err out' }, [
+      el('span', { cls: 'when', text: violation.type + '  ·  ' + violation.gate }),
+      el('pre', { text: violation.detail }),
+    ])))))
+  }
+
+  body.appendChild(el('div', { cls: 'blk io' }, [
+    el('div', {}, [el('h4', { text: 'inputs — declared in' }), fileList(run, phase.artifacts.in, 'no declared inputs')]),
+    el('div', {}, [el('h4', { text: 'outputs — declared out' }), fileList(run, phase.artifacts.out, 'no declared outputs')]),
+  ]))
+
+  if (phase.steps.length) {
+    body.appendChild(el('div', { cls: 'blk' }, [
+      el('h4', { text: 'steps that did not run to completion' }),
+      el('ul', { cls: 'flist' }, phase.steps.map((step) => el('li', {}, [
+        el('span', { cls: 'key', text: step.step }),
+        tag(step.status, 'amber'),
+        // A skipped step without its reason is a shrug. This is where the plan's
+        // P0 gap-2b question is answered on screen: confluence credentials absent.
+        el('span', { cls: 'muted', text: step.sample_reason || step.outcome_code || 'no reason recorded' }),
+      ]))),
+    ]))
+  }
+
+  if (phase.attempts.length) {
+    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'attempts, oldest first' })].concat(phase.attempts.map((attempt) => attemptBlock(phase, attempt)))))
+  }
+
+  if (phase.llm_calls.length) {
+    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'llm calls' }), llmBlock(phase.llm_calls)]))
+  }
+
+  node.appendChild(body)
+  return node
+}
+
+const PHASE_FILTERS = {
+  all: () => true,
+  exceptions: (phase) => phase.disposition !== 'closed_clean',
+  errors: (phase) => phase.totals.errors_recorded > 0 || phase.totals.gate_failures > 0 || phase.outstanding_count > 0,
+}
+
+function renderPhases() {
+  const box = $('phases')
+  if (!box) return
+  clear(box)
+  const keep = PHASE_FILTERS[state.phaseFilter] || PHASE_FILTERS.all
+  const phases = state.detail.phases.filter(keep)
+  for (const phase of phases) box.appendChild(phaseRow(state.detail.run, phase))
+  $('phcount').textContent = phases.length + ' of ' + state.detail.phases.length + ' phases shown'
+}
+
+function headlineCallout(headline) {
+  // The sentence that decides whether a reader panics. It states the three
+  // tallies separately and never sums them.
+  const cls = headline.phases_failed > 0 ? 'red' : headline.outstanding > 0 ? 'amber' : ''
+  return el('div', { cls: 'callout ' + cls }, [
+    el('b', { text: 'How to read this run. ' }),
+    headline.phases_total + ' phases were reserved by the pipeline: ' + headline.phases_closed + ' closed, '
+    + headline.phases_not_run + ' never opened, ' + headline.phases_failed + ' ended in failure. ',
+    headline.phases_recovered > 0
+      ? el('b', { text: headline.phases_recovered + ' recovered — failed a round and passed the next one. ' })
+      : null,
+    headline.errors_recorded + ' errors and ' + headline.gate_failures + ' gate failures were recorded along the way; '
+    + 'every phase that recorded one went on to close. Those are history. What is still true at finalize is the '
+    + 'completeness gate: ' + headline.gate_verdict + ', with ' + headline.outstanding + ' violation'
+    + (headline.outstanding === 1 ? '' : 's') + '. The three tallies are separate claims and are never added together.',
+  ])
+}
+
+function runRecordCard(run, source) {
+  const row = (key, value, cls) => [el('dt', { text: key }), el('dd', { cls: cls || (value ? '' : 'null'), text: value || 'not recorded' })]
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Run record' }), el('span', { cls: 'spacer' }),
+      tag(source === 'on_disk' ? 'committed report' : source.replace(/_/g, ' '), source === 'on_disk' ? 'cyan' : 'amber'),
+    ]),
+    el('div', { cls: 'card-bd' }, [el('dl', { cls: 'kv' }, [].concat(
+      row('run_key', run.run_key),
+      row('status', run.status),
+      row('started_at', stamp(run.started_at)),
+      row('finalized_at', stamp(run.finalized_at)),
+      row('feature_type', run.feature_type),
+      row('routing source', run.routing_source),
+      row('legacy reference', run.legacy_reference),
+      row('evidence reused from', run.evidence_reused_from),
+      [el('dt', { text: 'VERSION' }), el('dd', {}, [
+        el('span', { text: run.version || 'unstamped' }),
+        run.version_drifted ? el('span', {}, [' ', tag('drifted → ' + (run.version_at_finalize || '?'), 'amber')]) : null,
+      ])],
+      row('git sha', run.git_sha),
+      [el('dt', { text: 'fingerprint' }), el('dd', {}, [
+        run.fingerprint && run.fingerprint !== 'unknown'
+          ? tag(run.fingerprint, 'cyan')
+          : el('span', { cls: 'null', text: 'unknown — this run is not comparable to any other' }),
+      ])],
+      row('flags', run.flags.join(' ')),
+    ))]),
+  ])
+}
+
+function completenessCard(completeness) {
+  const failed = completeness.verdict === 'fail'
+  const byType = {}
+  for (const violation of completeness.violations) byType[violation.type] = (byType[violation.type] || 0) + 1
+
+  return el('div', { cls: 'card', style: 'margin-top:16px' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Completeness gate' }), el('span', { cls: 'spacer' }),
+      tag(completeness.verdict + ' · ' + completeness.violations.length + ' violation' + (completeness.violations.length === 1 ? '' : 's'), failed ? 'red' : 'green'),
+    ]),
+    el('div', { cls: 'card-bd' }, [
+      completeness.violations.length === 0
+        ? el('p', { cls: 'none', text: completeness.evaluated ? 'no violations' : 'not yet evaluated' })
+        : el('dl', { cls: 'kv' }, Object.entries(byType).flatMap((entry) => [
+          el('dt', { text: entry[0].replace(/_/g, ' ') }),
+          el('dd', {}, [tag(entry[1] + '×', 'red'), ' ', el('span', {
+            cls: 'muted',
+            text: 'on ' + Array.from(new Set(completeness.violations.filter((violation) => violation.type === entry[0]).map((violation) => violation.stage))).join(', '),
+          })]),
+        ])),
+    ]),
+  ])
+}
+
+function metricsCard(metrics, headline) {
+  const body = el('tbody')
+  for (const metric of metrics) {
+    body.appendChild(el('tr', {}, [
+      el('td', { cls: 'muted', text: metric.id }),
+      el('td', { cls: 'num' }, [metric.measurable
+        ? el('span', { text: typeof metric.value === 'object' && metric.value !== null ? JSON.stringify(metric.value) : String(metric.value) })
+        : el('span', { cls: 'fainter', title: metric.reason || '', text: 'unmeasurable' })]),
+    ]))
+  }
+  return el('div', { cls: 'card', style: 'margin-top:16px' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Metrics' }), el('span', { cls: 'spacer' }),
+      tag(headline.metrics_total + ' metrics · ' + headline.metrics_unmeasurable + ' unmeasurable',
+        headline.metrics_unmeasurable === 0 ? 'green' : 'amber'),
+    ]),
+    el('div', { cls: 'card-bd', style: 'max-height:420px;overflow:auto' }, [el('table', {}, [body])]),
+  ])
+}
+
+function renderL2() {
+  const view = state.detail
+  const root = $('L2')
+  clear(root)
+
+  const filters = el('div', { cls: 'filters' })
+  for (const [key, label] of [['all', 'All phases'], ['exceptions', 'Exceptions only'], ['errors', 'With errors']]) {
+    filters.appendChild(el('button', {
+      cls: 'chip', 'aria-pressed': String(state.phaseFilter === key),
+      text: label,
+      on: { click: () => { state.phaseFilter = key; renderL2() } },
+    }))
+  }
+
+  root.appendChild(el('div', { cls: 'sect' }, [
+    el('div', { cls: 'sect-hd' }, [
+      el('h2', { text: view.run.run_id }),
+      el('span', { cls: 'cnt', text: view.run.feature + ' · ' + view.run.skill + ' · ' + view.headline.phases_total + ' phases · ' + view.headline.llm_calls + ' llm calls · ' + view.artifacts.length + ' artifacts' }),
+      el('span', { cls: 'spacer' }),
+      filters,
+    ]),
+    headlineCallout(view.headline),
+    el('div', { cls: 'grid2' }, [
+      el('div', {}, [
+        el('div', { cls: 'card' }, [
+          el('div', { cls: 'card-hd' }, [
+            el('h3', { text: 'Phase ledger' }), el('span', { cls: 'spacer' }),
+            el('span', { cls: 'fainter', id: 'phcount' }),
+            el('button', { cls: 'btn ghost', style: 'font-size:10px;padding:3px 9px', text: 'Expand all', on: { click: toggleAllPhases } }),
+          ]),
+          el('div', { id: 'phases' }),
+        ]),
+      ]),
+      el('div', {}, [runRecordCard(view.run, state.detailSource), completenessCard(view.completeness), metricsCard(view.metrics, view.headline)]),
+    ]),
+  ]))
+  renderPhases()
+}
+
+function toggleAllPhases() {
+  const rows = Array.from(document.querySelectorAll('#phases .ph'))
+  const openAll = rows.some((row) => !row.classList.contains('open'))
+  for (const row of rows) row.classList.toggle('open', openAll)
+}
+
+// ══ L3 ══════════════════════════════════════════════════════════════════════
+
+async function openArtifact(artifact, url) {
+  const response = await fetch(url)
+  const text = await response.text()
+  const served = response.headers.get('x-artifact-sha256')
+  const root = $L3(artifact, response.status, served, text)
+  show(3)
+  return root
+}
+
+function $L3(artifact, status, servedSha, text) {
+  const root = $('L3')
+  clear(root)
+  const matches = servedSha && artifact.sha256 ? servedSha === artifact.sha256 : null
+
+  root.appendChild(el('div', { cls: 'sect' }, [
+    el('div', { cls: 'sect-hd' }, [
+      el('h2', { text: artifact.name }),
+      el('span', { cls: 'cnt', text: bytes(artifact.bytes) + ' · declared by the run report' }),
+    ]),
+    el('div', { cls: 'viewer' }, [
+      el('div', { cls: 'viewer-hd' }, [
+        el('span', { cls: 'path', text: artifact.path }),
+        el('span', { cls: 'meta', text: 'HTTP ' + status }),
+      ]),
+      el('div', { cls: 'viewer-bd', text: status === 200 ? text : 'could not read this artifact: ' + text }),
+      el('div', { cls: 'viewer-ft' }, [
+        el('span', { text: 'sha256 on disk  ' + (servedSha || '—') }),
+        el('span', { text: 'sha256 in report  ' + (artifact.sha256 || '—') }),
+        matches === null ? null : tag(matches ? 'bytes match the report' : 'BYTES DIFFER FROM THE REPORT', matches ? 'green' : 'red'),
+      ]),
+    ]),
+  ]))
+  return root
+}
+
+// ══ navigation ══════════════════════════════════════════════════════════════
+
+async function openFeature(skill, feature) {
+  const body = await api('/api/feature/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature))
+  state.timeline = body.timeline
+  state.detail = null
+  renderL1()
+  show(1)
+}
+
+async function openRun(skill, feature, runId) {
+  const body = await api('/api/run/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature) + '/' + encodeURIComponent(runId))
+  state.detail = body.detail
+  state.detailSource = body.source
+  state.phaseFilter = 'all'
+  renderL2()
+  show(2)
+}
+
+async function boot() {
+  const body = await api('/api/index')
+  state.l0 = body.l0
+  state.index = body.index
+  renderL0()
+  show(0)
+
+  if (body.walk_errors && body.walk_errors.length) {
+    $('L0').insertBefore(el('div', { cls: 'callout red' }, [
+      el('b', { text: 'This index is incomplete. ' }),
+      body.walk_errors.length + ' directories could not be read, so runs under them are missing from every count on '
+      + 'this page: ' + body.walk_errors.join('; '),
+    ]), $('L0').firstChild)
+  }
+
+  // Deep link: #<skill>/<feature>[/<runId>] so a phase row can be shared.
+  const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''))
+  const parts = hash.split('/').filter(Boolean)
+  if (parts.length >= 2) await openFeature(parts[0], parts[1])
+  if (parts.length >= 3) await openRun(parts[0], parts[1], parts[2])
+}
+
+boot().catch((error) => {
+  document.querySelector('main').appendChild(el('div', { cls: 'callout red' }, [
+    el('b', { text: 'The dashboard could not load. ' }), String(error && error.message ? error.message : error),
+  ]))
+})
+</script>
+</body>
+</html>
