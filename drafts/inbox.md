@@ -965,3 +965,52 @@ Consequences worth remembering before planning any CI work in these repos:
   under this policy. Its known weakness stands (`--no-verify` bypasses it silently, and it is absent
   on any machine that never installed it) — but "weakest of three" is a different judgement when the
   other two cannot execute at all.
+
+---
+
+## `core.bare = true` appears in the shared `.git/config` and breaks every worktree at once
+
+*Captured 2026-07-30, while installing the S11 §1 pre-push hook.*
+
+`/Users/xuyin/Documents/Repository/qa-skills/.git/config` acquired `core.bare = true` twice in one
+hour. It is the **common** config, so the main checkout and all ~20 linked worktrees break
+simultaneously and identically:
+
+```bash
+git status          # fatal: this operation must be run in a work tree
+git rev-parse --show-toplevel   # same
+git worktree list   # main checkout listed as "(bare)"
+```
+
+The fix is one command, run from anywhere in the repo:
+
+```bash
+git config --unset core.bare
+```
+
+What is known:
+
+- **Not caused by the test suite.** Bisected: `lib/tests/`, `lib/run-trace/tests/`,
+  `test-support/tests/`, `tools/run-dashboard/tests/` and the whole `tests/bash/*.bats` suite each
+  run clean with `core.bare` staying unset.
+- **Not caused by `git config core.hooksPath`, `git config --worktree --unset-all`, `git add`,
+  `git commit`, or `npm run hooks:install`.** Each was run individually against a checked config.
+  Three sandbox repos rebuilt to match this repo's exact shape (`extensions.worktreeConfig = true`,
+  `repositoryformatversion = 0`, an absolute `core.hooksPath` in `config.worktree`) did not
+  reproduce it.
+- **Correlates with a concurrent session in a sibling worktree.** Both occurrences landed while
+  another Claude Code session was running vitest in
+  `.claude/worktrees/qa-browser-ratchet-runreview-fe0422`. Linked worktrees share one `.git/config`,
+  so a write from any of them lands on all of them.
+- The key is re-appended at the END of the `[core]` block, which is the signature of
+  `git config core.bare true` rather than a hand edit.
+
+Consequences worth remembering:
+
+- **Symptoms point at the wrong thing.** `lib/tests/source-hygiene.test.mjs` and
+  `lib/tests/spawn-timeout-budget.test.mjs` fail first, with
+  `Error: Command failed: git rev-parse --show-toplevel`. Both compute `REPO_ROOT` at import time,
+  so they read as a source-hygiene regression when the repo config is what broke.
+- `.githooks/install.sh` now runs `git rev-parse --is-inside-work-tree` after writing config and
+  refuses to claim success if the tree stopped being usable — cheap, and it catches this in one line.
+- Keep `.git/config.bak-before-bare-fix` in mind: a backup was taken before the first repair.
