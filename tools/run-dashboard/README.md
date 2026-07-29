@@ -4,11 +4,23 @@ A localhost, **read-only** dashboard over the run-trace observability layer. It 
 S6 reduced each run's trace into `run_report.json`, S7 reduced the run tree into the cross-run index,
 and `lib/run-trace/dashboard/viewModel.mjs` decided what a row says. This tool is the I/O edge.
 
+## Running it
+
+Node 22+ (`nvm use`). No build step, no install — it serves one static file and reads `output/`.
+
 ```bash
 node tools/run-dashboard/server.mjs
 ```
 
-Then open <http://127.0.0.1:4317>. There is also a `run-dashboard` entry in `.claude/launch.json`.
+It prints the URL it bound and the main root it resolved:
+
+```
+run-trace dashboard (read-only) on http://127.0.0.1:4317
+  main root: /Users/you/Documents/Repository/qa-skills
+```
+
+Open <http://127.0.0.1:4317>. Stop it with `Ctrl-C`. It is also a `run-dashboard` entry in
+`.claude/launch.json`, so Claude Code can boot it with `preview_start`.
 
 | Flag | Meaning |
 |---|---|
@@ -20,6 +32,25 @@ Then open <http://127.0.0.1:4317>. There is also a `run-dashboard` entry in `.cl
 `git --git-common-dir`, so running this from a linked worktree still reads the `output/` tree the runs
 actually live in rather than the worktree's own empty one.
 
+### If it will not start
+
+`Port 4317 is already in use` means another copy is running — open it, or start this one on any free
+port with `--port 0` and read the URL it prints. Anything else prints the real `errno` rather than a
+stack.
+
+### An empty board
+
+If L0 lists nothing, there are no run directories under `<main-root>/output/*/*/runs/`. Check what the
+CLI sees first — the dashboard and the CLI read the same index, so they always agree:
+
+```bash
+node lib/run-trace/cli/runTrace.mjs index
+```
+
+A red banner at the top of L0 means the walk was **blinded** — some directory could not be read, so runs
+under it are missing from every count on the page. That is not the same as an empty tree, and the page
+says which it is.
+
 ## The four levels
 
 | | Shows |
@@ -29,7 +60,16 @@ actually live in rather than the worktree's own empty one.
 | **L2** | one run's phase ledger — **every reserved phase**, run or not — plus per-phase errors, gates, artifacts and LLM calls |
 | **L3** | one artifact's real bytes, with the served sha checked against the sha the report recorded |
 
-`#<skill>/<feature>/<runId>` in the URL deep-links straight to L2.
+Every level is one click from the last, and the breadcrumb walks back up. To open a run directly, put it
+in the URL fragment as `#<skill>/<feature>/<runId>`:
+
+```
+http://127.0.0.1:4317/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d
+```
+
+L2 has three filters — **All phases**, **Exceptions only** (drops the phases that closed clean), and
+**With errors** — plus **Expand all**. Click any phase row to open its inputs, outputs, attempts, gate
+failures, recorded errors, skipped steps and LLM calls.
 
 ## What it will not do, and why
 

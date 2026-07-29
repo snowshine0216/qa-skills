@@ -14,6 +14,8 @@ lib/teams/                   Teams notification library (adaptive cards, mention
 lib/feishu/                  Feishu notification library
 lib/cost-tracker/            Cost data aggregation, usage parsing, and report rendering
 lib/eval-harness/            Generic parallel eval framework — adapters, metrics, reporter, runCase/runBatch
+lib/run-trace/               Run observability — per-run report reducer, cross-run index, eligibility floor, prune CLI
+tools/run-dashboard/         Read-only browser dashboard over lib/run-trace (see "Run-trace dashboard" below)
 skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
 skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
 skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
@@ -400,6 +402,80 @@ bin/qa-skills link
 bin/qa-skills clean --older-than 30d
 bin/qa-skills clean --older-than 2w --force
 ```
+
+---
+
+## Run-trace dashboard
+
+A localhost, **read-only** viewer over every run under `output/<skill>/<feature>/runs/`. Use it to see what a
+run actually did phase by phase — which stages ran, which recovered, what errors each one recorded, and what is
+still outstanding at finalize.
+
+```bash
+node tools/run-dashboard/server.mjs
+```
+
+Then open **<http://127.0.0.1:4317>**. Stop it with `Ctrl-C`.
+
+It is also a `run-dashboard` entry in `.claude/launch.json`, so Claude Code can boot it with `preview_start`.
+
+| Flag | Meaning |
+|---|---|
+| `--port <n>` | default `4317`. Use `--port 0` for any free port — handy when one is already running. |
+| `--main-root <dir>` | override the resolved main repo root |
+| `--floor <version>` | eligibility floor for the cross-run index, e.g. `--floor 0.15.53.0` |
+
+**You rarely need `--main-root`.** The main checkout is resolved through `git --git-common-dir`, so running this
+from a linked worktree still reads the `output/` tree the runs actually live in, not the worktree's own empty one.
+
+### Getting around
+
+The dashboard is four levels deep, each one click from the last:
+
+| | Shows |
+|---|---|
+| **L0** | every feature, its run count, and how many of those runs are in the metrics population |
+| **L1** | one feature's runs side by side, each carrying its eligibility verdict |
+| **L2** | one run's phase ledger — **every reserved phase, run or not** — plus per-phase errors, gates, artifacts and LLM calls |
+| **L3** | one artifact's real bytes, with the served sha checked against the sha the report recorded |
+
+To jump straight to a run, put it in the URL fragment:
+
+```
+http://127.0.0.1:4317/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d
+```
+
+### Reading a phase row
+
+A phase's headline is never a bare failure count. A phase that failed a validation round and passed the next one
+reads **`recovered on attempt 2 of 2 — 3 gate failures on attempt 1, 0 on attempt 2`**, not "3 gate failures" —
+the outcome of a phase is its *last* attempt's, and the failing round is tagged `superseded`.
+
+Three counts appear and are deliberately **never added together**:
+
+- **recorded errors** — history; an error the run hit and got past
+- **outstanding** — completeness violations, still true at finalize; this is what needs acting on
+- **failures** — a phase whose *last* attempt ended failed
+
+`not_run` is not a failure either. A phase reserved by the pipeline and never opened says so and carries the
+reason it was conditional.
+
+### What it will not do
+
+No write path — no annotations, no re-running a phase, no editing run state, no approving a gate. No LLM in any
+path: every label and verdict is computed by code. It never rewrites the report it is viewing; when one is stale
+or absent it rebuilds it in memory and says so.
+
+The same data as a table, for scripting or for cross-checking the dashboard:
+
+```bash
+node lib/run-trace/cli/runTrace.mjs index
+
+# --feature matches that key under EVERY skill, so pair it with --skill to get one feature
+node lib/run-trace/cli/runTrace.mjs index --skill qa-plan-orchestrator --feature BCIN-8194 --json
+```
+
+Full detail — path confinement, the pure/impure split, tests — in [`tools/run-dashboard/README.md`](tools/run-dashboard/README.md).
 
 ---
 
