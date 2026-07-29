@@ -30,11 +30,13 @@ This run shares ONE playwright-cli browser session across every scenario and obj
 \`\`\`bash
 # 0. Hard-fail if the orchestrator forgot to inject the session name — otherwise an
 #    empty value below would silently bind every playwright-cli call to "" (an empty
-#    grep -w match would also skip the open step), corrupting later commands.
+#    match would also skip the open step), corrupting later commands.
 : "\${QA_BROWSER_PW_SESSION:?QA_BROWSER_PW_SESSION must be set by the orchestrator (or exported manually for standalone runs)}"
 
 # 1. Ensure the shared session is alive (first unit launches it; later units reuse it).
-if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
+#    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so the base name
+#    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
+if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+\${QA_BROWSER_PW_SESSION}:"; then
   playwright-cli -s="$QA_BROWSER_PW_SESSION" open
 fi
 
