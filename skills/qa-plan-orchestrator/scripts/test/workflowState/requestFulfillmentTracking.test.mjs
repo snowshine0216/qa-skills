@@ -125,6 +125,31 @@ describe('assertRequestFulfillmentReady', () => {
     }
   })
 
+  // The phase-7 resume's SECOND call, and the halt BCIN-8194's pilot died on:
+  // `SyntaxError: Unexpected end of JSON input`, 23 ms after the stage
+  // re-opened, naming no file. `fileExists` covers ABSENCE and says so; a
+  // present-but-empty or present-but-truncated artifact fell through it into a
+  // bare JSON.parse. Every other halt in that run named a path.
+  for (const [label, body, expected] of [
+    ['empty', '', /empty/i],
+    ['truncated', '{"feature_id": "BCED-1", "requirements": [{"requirement_id"', /\d+ bytes/],
+  ]) {
+    it(`names the artifact and carries a code when it is ${label}`, async () => {
+      const runDir = makeRunDir()
+      const jsonPath = join(runDir, 'context', 'request_fulfillment_BCED-1.json')
+      try {
+        writeFileSync(jsonPath, body)
+        const failure = await assertRequestFulfillmentReady('BCED-1', runDir, {}).catch((error) => error)
+
+        expect(failure.code).toBe('JSON_PARSE_FAILED')
+        expect(failure.message).toContain(jsonPath)
+        expect(failure.message).toMatch(expected)
+      } finally {
+        rmSync(runDir, { recursive: true, force: true })
+      }
+    })
+  }
+
   it('throws when a satisfied requirement lost its evidence artifact', async () => {
     const runDir = makeRunDir()
     try {
