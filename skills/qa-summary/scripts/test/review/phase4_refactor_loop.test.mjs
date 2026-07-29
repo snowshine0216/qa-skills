@@ -621,6 +621,23 @@ describe('phase 4 refactor pass must actually change the draft', () => {
     expect(`${reentry.stdout}${reentry.stderr}`).toContain('byte-identical');
   });
 
+  it('names the real cause when the draft path is unreadable rather than merely absent', async () => {
+    // ENOENT (never written) and EISDIR (something else occupies the path) are
+    // different operator problems; reporting both as "missing" sends them
+    // looking in the wrong place.
+    const { root, runDir } = await makeReturnPhase4Run({ phase4Round: 0, withDraft: false });
+    cleanupRoots.push(root);
+    await mkdir(join(runDir, 'drafts', DRAFT_BASENAME), { recursive: true });
+
+    const cap = captureConsole();
+    try {
+      expect(await runPhase4('FEAT-1', runDir, '--post')).toBe(2);
+      expect(cap.errors.join('\n')).toContain('EISDIR');
+    } finally {
+      cap.restore();
+    }
+  });
+
   it('BLOCKs when the refactor pass left its marker but deleted the draft', async () => {
     const { root, runDir } = await makeReturnPhase4Run({ phase4Round: 0 });
     cleanupRoots.push(root);

@@ -62,13 +62,19 @@ function draftPathFor(featureKey, runDir) {
   return join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
 }
 
-/** SHA-256 of the draft on disk, or null when it cannot be read. */
+/**
+ * SHA-256 of the draft on disk as `{ digest }`, or `{ error }` carrying the
+ * failure's cause. Both callers BLOCK on failure and print the cause: a draft
+ * that is unreadable (EACCES) or is a directory (EISDIR) is a different
+ * operator problem from one that was never written (ENOENT), and reporting
+ * every one of them as "missing" sends the operator looking in the wrong place.
+ */
 async function draftDigest(draftPath) {
   try {
     const content = await readFile(draftPath, 'utf8');
-    return createHash('sha256').update(content, 'utf8').digest('hex');
-  } catch {
-    return null;
+    return { digest: createHash('sha256').update(content, 'utf8').digest('hex') };
+  } catch (err) {
+    return { error: err?.code || err?.message || 'unknown error' };
   }
 }
 
@@ -92,10 +98,10 @@ async function refactorEditCheck({ featureKey, runDir, task, refactorSummaryPath
         `(Refactor dispatched before this check existed.) Re-entering review unverified; the reviewer remains the backstop.`,
     };
   }
-  const currentDigest = await draftDigest(draftPath);
+  const { digest: currentDigest, error } = await draftDigest(draftPath);
   if (!currentDigest) {
     return {
-      block: `Missing ${draftPath}. qa-summary-refactor left ${refactorSummaryPath} but no draft to review.`,
+      block: `Cannot read ${draftPath} (${error}). qa-summary-refactor left ${refactorSummaryPath} but no readable draft to review.`,
     };
   }
   if (currentDigest !== baselineDigest) return {};
@@ -192,10 +198,10 @@ async function emitRefactorSpawn({ featureKey, runDir, task, taskPath }) {
   // step-1 resume path this re-baselines against whatever is on disk now:
   // if a prior pass already edited the draft, the next pass must change it
   // again rather than satisfy the check for free against a stale digest.
-  const baselineDigest = await draftDigest(draftPath);
+  const { digest: baselineDigest, error } = await draftDigest(draftPath);
   if (!baselineDigest) {
     console.error(
-      `BLOCKED: Missing ${draftPath}. There is no draft for qa-summary-refactor to edit.`
+      `BLOCKED: Cannot read ${draftPath} (${error}). There is no draft for qa-summary-refactor to edit.`
     );
     return 2;
   }
