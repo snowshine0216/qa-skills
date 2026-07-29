@@ -17,7 +17,7 @@ Branch `claude/qbt-ratchet-v3exec-9c4d27`, cut from merged `main` at `7a81e2a8`.
 
 | PR | What | State |
 | --- | --- | --- |
-| _(pending)_ | **`runV3Execution`** — 59 → 35 lines across 3 collaborators | open |
+| [#484](https://github.com/xuyin_mstr/qa-skills/pull/484) | **`runV3Execution`** — 59 → 35 lines across 3 collaborators | open |
 
 ## Done (with evidence)
 
