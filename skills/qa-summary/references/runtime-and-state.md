@@ -29,7 +29,7 @@ Artifact families:
 - `archive/` -> archived prior draft/final artifacts
 - `task.json`, `run.json`
 - `phase2_spawn_manifest.json`, `phase4_spawn_manifest.json`, `phase4_refactor_manifest.json`
-- `context/phase4_refactor_summary.md` -> completion marker written by qa-summary-refactor; gates the refactor_requested re-entry
+- `context/phase4_refactor_summary.md` -> completion marker written by qa-summary-refactor; gates the refactor_requested re-entry (together with `phase4_refactor_draft_digest`, which proves the draft actually changed)
 - `<feature-key>_QA_SUMMARY_REVIEW.md`
 - `<feature-key>_QA_SUMMARY_MERGED.md`
 - `<feature-key>_QA_SUMMARY_FINAL.md`
@@ -80,6 +80,10 @@ Required fields:
 - `notification_status`
 - `updated_at`
 
+Optional fields:
+
+- `phase4_refactor_draft_digest` — present only while a phase 4 refactor pass is pending
+
 Allowed `overall_status` values:
 
 - `not_started`
@@ -92,6 +96,14 @@ Allowed `overall_status` values:
 - `failed`
 
 Derived workflow tags (`context_ready`, `analysis_in_progress`, `draft_ready`) are log-only labels derived from `current_phase` and are not persisted in `overall_status`.
+
+`phase4_refactor_draft_digest` holds the SHA-256 of the draft as it stood when the
+qa-summary-refactor manifest was emitted. The `refactor_requested` re-entry re-hashes the
+draft and BLOCKs on a match — a completion marker over an unedited draft would otherwise
+spend a review round re-flagging findings nobody applied. It is set on every refactor
+dispatch (including the step-1 resume re-emit, which re-baselines against the current
+draft) and cleared when a verified refactor re-enters review. Absent on runs dispatched
+before the check existed: those warn on stderr and proceed rather than blocking.
 
 ## run.json Additive Schema
 

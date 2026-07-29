@@ -42,5 +42,6 @@ Your task prompt names absolute paths for:
 
 - Write the revised draft to the draft path given in the task (UTF-8 markdown), overwriting it in place.
 - Write the `## Refactor Summary` to the completion marker path given in the task — this step is mandatory, not a nice-to-have. Without it the orchestrator cannot tell your pass ran and the round cannot advance.
+- **The draft must actually change.** The orchestrator hashes it before dispatching you and compares it again on re-entry; a byte-identical draft BLOCKs the round even when the marker is present, because a review round spent re-flagging the same findings is a wasted one (only 3 exist). If a finding looks already satisfied, note that in the `## Refactor Summary` and still apply the ones that are not — never write the marker over a draft you did not edit.
 
 The orchestrator re-runs `phase4.sh --post` after you complete, which re-enters review on the fixed draft for a fresh round.

@@ -65,6 +65,20 @@ describe('buildSubagentPrompt', () => {
     expect(prompt).toContain('Do not edit');
   });
 
+  it('warns that a marker written over an unedited draft BLOCKs the round', () => {
+    // The orchestrator hashes the draft at dispatch and refuses to re-enter
+    // review on a byte-identical file, so the editor has to be told that
+    // writing the marker alone is not "done".
+    const prompt = buildSubagentPrompt({
+      draftPath: '/tmp/run/drafts/TEST-1_QA_SUMMARY_DRAFT.md',
+      reviewNotesPath: '/tmp/run/context/phase4_review_notes.md',
+      refactorSummaryPath: '/tmp/run/context/phase4_refactor_summary.md',
+      round: 1,
+    });
+    expect(prompt).toContain('byte-identical');
+    expect(prompt).toContain('BLOCK');
+  });
+
   it('includes the round number', () => {
     const prompt = buildSubagentPrompt({
       draftPath: '/tmp/run/drafts/TEST-1_QA_SUMMARY_DRAFT.md',
