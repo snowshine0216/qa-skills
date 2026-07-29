@@ -1577,3 +1577,26 @@ index declare itself non-promotable via frontmatter.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.
 - [ ] Avoid treating valid non-file evidence IDs as off-topic collapse citations.
+
+# BCIN-8194 pilot follow-ups (filed as issues, 2026-07-29)
+
+All ten `improvement_suggestions.md` findings from run `20260728T100433Z-e4466533` are filed
+with their original file:line evidence. #468/#473/#475/#476 shipped in 0.15.65.0.
+
+- [ ] #469 — `failure_kind` conflates cause with propagation. `unsupported`/`deferred` are terminal
+      and non-propagating but UNREACHABLE: `resolveScenarioStatus` emits only `pass|fail|blocked`.
+      Root of #471 and #472 as well; all three bit the pilot in the same afternoon.
+- [ ] #470 — the final report renders a dormant conditional canary as `MISSING_RESULT` and
+      speculates "executor crash". Zero journal events is the tell.
+- [ ] #471 — `fixtureFailureEvents` fans out by fixture NAME filtered on `notTerminal`, so
+      ingestion ORDER decides whether healthy siblings survive. Nothing warns.
+- [ ] #472 — `v3ExecutionDispatch`'s "nothing runnable + not complete" branch cannot tell a
+      genuine deadlock from a P0/P1 unit still mid-flight; both throw and both read as a stage fail.
+- [ ] #474 — `dependency_classification` and `final_report` write no `usage.json` sidecar, so
+      `cost_report`'s total is a floor, not a total, for the two most expensive LLM calls.
+- [ ] #477 — lane preflight validates credentials and login liveness but never compares the
+      Stage-5 object-creation account against the planned Stage-6 lane accounts.
+- [ ] #478 — drafted checks cite a response-time budget `references/standard-qa-checklist.md`
+      does not contain.
+- [ ] Delete `skills/strategy-test/drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md.consolidated`
+      (gitignored, main checkout only) now that its 48 entries are consolidated.

@@ -134,4 +134,26 @@ describe('committed BCIN-8337 snapshot (real fixture, offline)', () => {
     expect(result.checksMapOnce).toBe(true)
     expect(result.metrics.initialAmplification).toBeLessThanOrEqual(1.5)
   })
+
+  // The BCIN-8194 routing fix, checked against a DIFFERENT feature's frozen plan. This
+  // snapshot carries a P1 `Android-Dashboard/consumption` scenario and a `Developer-Report`
+  // one; before the fix both were silently `route: browser`, so this plan had the same latent
+  // defect that cost BCIN-8194 nine undispatchable units and two gate waivers. The frozen
+  // bytes are unchanged — only what the builder derives from them is.
+  it('gates the non-browser coordinates its frozen bytes have always contained', async () => {
+    const planText = await readFile(
+      join(FIXTURE_ROOT, 'BCIN-8337', 'trials', 'trial-1', 'qa_plan_final.md'),
+      'utf8',
+    )
+    const { routes } = await evaluateShadowFeature({ featureKey: 'BCIN-8337', planText })
+    const routeOf = (platform) => routes
+      .filter((r) => r.surface.startsWith(`${platform}-`))
+      .map((r) => r.route)
+    expect(routeOf('Android')).toEqual(['mobile'])
+    expect(routeOf('Developer')).toEqual(['manual'])
+    expect(routes.filter((r) => r.surface.startsWith('Library-')).every((r) => r.route === 'browser')).toBe(true)
+    for (const row of routes.filter((r) => r.route !== 'browser')) {
+      expect(row.status).toBe('manual_required')
+    }
+  })
 })

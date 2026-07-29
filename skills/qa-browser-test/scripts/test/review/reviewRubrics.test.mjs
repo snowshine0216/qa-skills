@@ -305,9 +305,9 @@ describe('reviewRubrics — formatReviewPrompt', () => {
   })
 
   it('injects preamble content at the top when provided', () => {
-    const preamble = '## Preflight (do this first)\n\n1. Invoke `Skill({skill:"strategy-test"})`.'
+    const preamble = '## Preflight (do this first)\n\n1. Read `skills/strategy-test/SKILL.md`.'
     const prompt = formatReviewPrompt(buildRubrics(), 'plan', null, preamble)
-    expect(prompt).toContain('Skill({skill:"strategy-test"})')
+    expect(prompt).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(prompt).not.toContain('WIKI_INJECTED')
   })
 

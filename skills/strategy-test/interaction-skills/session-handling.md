@@ -45,3 +45,22 @@ Imports, report runs, and other long-running actions are vulnerable to session t
 ## Evidence
 
 BCIN-2681 — 214 lines of operational knowledge; session-expired-dialog selector verified.
+
+## The `X-MSTR-AuthToken` capture hook (see the sibling SUB_SnapshotByFormat entry) is **destroyed by every `playwright-cli goto`** — the page context is replaced, so `window.__hdr` comes back `undefined` and the next mutating `fetch` dies with `TypeError: Cannot read properties of undefined (reading 'X-MSTR-AuthToken')` rather than a 401. Worse, **re-installing the hook is not enough**: the trigger click must be one that actually issues a fresh API request. On a re-navigated Library home, `[data-feature-id="library-sidebar-bookmarks"]` served from the SPA cache fired **no** request and left `window.__hdr` as `{}`; `[data-feature-id="library-sidebar-snapshots"]` did fire and captured the token immediately. On a dossier page, `[data-feature-id="navbar-share"]` fires nothing at all. Sequence the run so that every mutating call happens **before** the next `goto`, or budget a re-harvest (install hook -> click a cache-cold sidebar entry -> read `window.__hdr`) after each one.
+
+```text
+# after ANY goto, re-install the hook then click a CACHE-COLD sidebar entry
+playwright-cli --raw eval '() => { window.__hdr={};
+  const os=XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.setRequestHeader=function(k,v){ if(/authtoken/i.test(k)) window.__hdr[k]=v; return os.apply(this,arguments); };
+  const of=window.fetch;
+  window.fetch=function(i,init){ const hs=(init&&init.headers)||{};
+    if(hs&&hs.forEach) hs.forEach((v,k)=>{ if(/authtoken/i.test(k)) window.__hdr[k]=v; });
+    else Object.keys(hs).forEach(k=>{ if(/authtoken/i.test(k)) window.__hdr[k]=hs[k]; });
+    return of.apply(this,arguments); };
+  return {installed:true}; }'
+playwright-cli click '[data-feature-id="library-sidebar-snapshots"]'   # fires a request; bookmarks may not
+playwright-cli --raw eval '() => window.__hdr'    # must be non-empty BEFORE any PUT/POST/DELETE
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (SUB_SnapshotLegacySendContent), Library 26.08 on tec-l-1183620.

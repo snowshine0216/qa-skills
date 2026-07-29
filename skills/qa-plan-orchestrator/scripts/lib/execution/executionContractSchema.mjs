@@ -7,6 +7,7 @@
 // have empty actions/oracles; deferred_coverage rows need the full approval
 // shape; feedback probes stay inside the sanitized allowlist. Pure — no I/O.
 import { EXECUTION_ROUTES } from './fixtureFeasibilityContract.mjs'
+import { routeSurfaceFailure, manualGateFailures } from './executionRouteGateRules.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
 export const EXECUTION_CONTRACT_SCHEMA_VERSION = 1
@@ -15,7 +16,6 @@ export const CAMPAIGN_STATUSES = Object.freeze(['pending', 'conditional', 'defer
 export const CANARY_KINDS = Object.freeze(['mandatory', 'budget', 'diagnostic'])
 export const CANARY_UNLOCKS = Object.freeze(['master_pass', 'always'])
 export const RESET_KINDS = Object.freeze(['none', 'restore_fixture', 'recreate_fixture', 'fresh_session', 'manual'])
-export const GATED_ROUTES = Object.freeze(['manual', 'workstation_native_editor', 'mobile'])
 export const FIXTURE_BINDINGS = Object.freeze(['bound', 'none_required', 'unbound'])
 export const ID_MIGRATION_KINDS = Object.freeze(['campaign', 'check'])
 export const PROBE_EVIDENCE_ALLOWLIST = Object.freeze(['surface', 'route', 'status', 'result_ref', 'environment_alias', 'build', 'observed_at'])
@@ -111,6 +111,7 @@ function campaignFailures(campaign, index, campaignIds, fail) {
     fail(`${label}: fixture_binding is "unbound" on a P0/P1 campaign — the fixture must be bound to a real name or declared none_required before promotion (parse-drift/not-yet-classified fixtures fail closed)`)
   }
   stateContractFailures(campaign, label, fail)
+  routeSurfaceFailure(campaign, label, fail)
   masterAndCanaryFailures(campaign, label, fail)
   for (const dep of Array.isArray(campaign?.depends_on) ? campaign.depends_on : []) {
     if (!campaignIds.has(dep)) fail(`${label}: depends_on "${dep}" does not resolve to a campaign in this contract`)
@@ -118,25 +119,6 @@ function campaignFailures(campaign, index, campaignIds, fail) {
   const checks = Array.isArray(campaign?.checks) ? campaign.checks : []
   if (checks.length === 0) fail(`${label}: campaign has zero checks — nothing executable to promote`)
   checks.forEach((check, i) => checkFailures(check, `${label} checks[${i}]`, fail))
-}
-
-// `campaigns` is the ALREADY schema-resolved array (see arrayOrFail below) —
-// never re-reads contract.campaigns raw, so a non-array value can't crash
-// this pass after already being reported as its own failure.
-function manualGateFailures(contract, campaigns, fail) {
-  const byId = new Map(campaigns.map((c) => [c?.id, c]))
-  for (const [i, gate] of (Array.isArray(contract.manual_gates) ? contract.manual_gates : []).entries()) {
-    const campaign = byId.get(gate?.campaign_id)
-    if (!campaign) fail(`manual_gates[${i}]: campaign_id "${gate?.campaign_id}" does not resolve`)
-    if (!GATED_ROUTES.includes(gate?.route)) fail(`manual_gates[${i}]: route must be one of ${GATED_ROUTES.join('/')}`)
-    if (campaign && isP01(campaign.priority) && (!nonEmpty(gate?.owner) || !nonEmpty(gate?.evidence_schema))) {
-      fail(`manual_gates[${i}]: P0/P1 campaign ${campaign.display_id ?? campaign.id} requires an explicit gate owner and evidence schema`)
-    }
-  }
-  const gated = new Set((contract.manual_gates ?? []).map((g) => g?.campaign_id))
-  for (const campaign of campaigns.filter((c) => GATED_ROUTES.includes(c?.route) && !gated.has(c?.id))) {
-    fail(`${campaign.display_id ?? campaign.id}: route "${campaign.route}" requires an explicit manual_gates[] entry`)
-  }
 }
 
 // Fail-closed array read: absent is empty (no complaint — callers decide

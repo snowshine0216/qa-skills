@@ -3,6 +3,12 @@
 // Replaces the older wikiPromptHelpers preflight + WIKI_INJECTED marker. There is
 // no machine-readable marker — discipline is enforced by the prompt contract and
 // the orchestrator's existing output_file existence check on each spawn.
+//
+// Step 1 used to be `Skill({skill:"strategy-test"})`, which NO dispatched subagent can run:
+// the Skill tool is absent under both `copilot` and `claude` runtimes. It was in all 31
+// spawn manifests of the BCIN-8194 pilot and failed in every one — each executor then
+// worked it out and read the file directly, which is now simply what the step says. Issue
+// #475; `campaign_ed186046:master`'s own observations record the workaround verbatim.
 
 export function buildPreamble({ runDir } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
@@ -10,7 +16,9 @@ export function buildPreamble({ runDir } = {}) {
   }
   return `## Preflight (do this first)
 
-1. Invoke \`Skill({skill:"strategy-test"})\`. This loads the topic map.
+1. Read \`skills/strategy-test/SKILL.md\`. Its Topic Map is the index into the tree below.
+   Read it directly — dispatched subagents have no \`Skill\` tool, so invoking one only
+   costs a failed call and its error round-trip.
 2. Read only the files your task touches — \`domain-skills/*\`, \`interaction-skills/*\`,
    \`workflows/*\` under \`skills/strategy-test/\`. Do NOT read the whole tree.
 3. STRATEGY_TEST_RUN_DIR = ${runDir}

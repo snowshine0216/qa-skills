@@ -9,14 +9,21 @@ import { readJson } from '../../../../../lib/json-io.mjs'
 import { scenarioContainerDir, unitResultPath, listUnitDirNames } from '../unit-commit/unitContainer.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { isSchedulingBlocked } from '../coverage-contract/unitScheduling.mjs'
+import { assertScenarioResultShape } from './scenarioResultShape.mjs'
 
 // I/O: every unit's committed result.json, in sorted unit-directory order. Per-unit
 // rework: results live under scenarios/<id>/result.json. A unit directory that produced
 // no result.json contributes nothing — the planned-vs-actual reconciliation below is what
 // stops it from silently vanishing from the report.
+//
+// Each result is shape-checked as it is read (issue #473). This is the earliest point that
+// knows BOTH the bytes and the unit they came from, which is exactly what the bare
+// `TypeError: (r.observations || []).map is not a function` that killed Stage 8 could not say.
 export async function readUnitScenarioResults(runDir) {
   const ids = (await listUnitDirNames(runDir)).sort()
-  const results = await Promise.all(ids.map((id) => readJson(unitResultPath(scenarioContainerDir(runDir, id)), null)))
+  const results = await Promise.all(ids.map(async (id) => assertScenarioResultShape(
+    await readJson(unitResultPath(scenarioContainerDir(runDir, id)), null), id,
+  )))
   return results.filter(Boolean)
 }
 

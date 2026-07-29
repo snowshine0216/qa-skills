@@ -52,6 +52,10 @@ const VALUE_FLAGS = {
   // reingest-unit flag (Phase 1b) — the explicit escape hatch that replaces hand-editing
   // coverage_v3_unit_journal.json.
   '--unit-id': { key: 'unitId', coerce: raw },
+  // record-manual-gate flag — the terminal verdict an off-browser gate result carries.
+  // Named `--verdict`, not `--status`: run.sh's own `--status <RUN_ID>` is a different
+  // thing entirely, and two meanings for one flag name across one CLI is a trap.
+  '--verdict': { key: 'verdict', coerce: raw },
 }
 
 // The one flag that takes no value. It must not consume the following token, or

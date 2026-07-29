@@ -84,6 +84,37 @@ describe('validateExecutionContract', () => {
     expect(failuresOf((c) => { c.campaigns[0].idempotent = true; return c })).toMatch(/contradictory state contract/)
   })
 
+  // BCIN-8194: the builder no longer CAN emit `route: browser` on an Android master, but a
+  // contract reaching this validator may be hand-edited, machine-generated, or frozen by an
+  // older builder. The run that motivated this shipped 20 campaigns whose routes and master
+  // surfaces disagreed and raised zero validation failures — the mismatch only surfaced two
+  // stages later, as nine undispatchable units and two human-approved gate waivers.
+  it('rejects a campaign whose route contradicts its master surface', () => {
+    expect(failuresOf((c) => {
+      c.campaigns[0].master.surface = 'Android-Subscription'
+      return c
+    })).toMatch(/Android-Subscription.*mobile coordinate.*route "browser"/s)
+  })
+
+  it('accepts a route that matches its master surface, and stays silent on unregistered platforms', () => {
+    const gated = validContract()
+    gated.campaigns[0].master.surface = 'Android-Subscription'
+    gated.campaigns[0].route = 'mobile'
+    gated.campaigns[0].status = 'manual_required'
+    gated.manual_gates = [{
+      campaign_id: gated.campaigns[0].id,
+      route: 'mobile',
+      owner: 'mobile-qa',
+      evidence_schema: 'screenshot+build',
+      reason: 'no mobile client on the browser host',
+    }]
+    expect(validateExecutionContract(gated).failures.filter((f) => /master surface/.test(f))).toEqual([])
+    // An unregistered platform is the surface registry growing past the route table, which
+    // is the resolver's decision to report, not a contract-shape failure to invent.
+    expect(failuresOf((c) => { c.campaigns[0].master.surface = 'Wearable-Dashboard'; return c }))
+      .not.toMatch(/master surface/)
+  })
+
   it('rejects unknown route/status/canary enums', () => {
     expect(failuresOf((c) => { c.campaigns[0].route = 'teleport'; return c })).toMatch(/route "teleport"/)
     expect(failuresOf((c) => { c.campaigns[0].status = 'running'; return c })).toMatch(/status "running"/)

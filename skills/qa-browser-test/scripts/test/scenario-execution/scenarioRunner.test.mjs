@@ -102,7 +102,7 @@ describe('scenarioRunner', () => {
 
     it('embeds the strategy-test preamble', () => {
       const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, '/out', { strategyTestRunDir: RUN_DIR })
-      expect(prompt).toContain('Skill({skill:"strategy-test"})')
+      expect(prompt).toContain('Read `skills/strategy-test/SKILL.md`')
       expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${RUN_DIR}`)
     })
 
