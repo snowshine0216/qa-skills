@@ -103,6 +103,24 @@ describe('runProfileCollection — guard order (characterization)', () => {
     expect(existsSync(join(tmpDir, SPAWN_MANIFEST))).toBe(true)
   })
 
+  // Q3b: the resume is gated on the STATUS first and the artifact second. A PENDING
+  // stage whose profiles_snapshot.json is left over from an earlier pass must still do
+  // the work — it must not complete off a stale snapshot it never wrote this round.
+  //
+  // Found by probing, not by reading: disarming the status check left the whole suite
+  // green, because every other case either returns earlier in the driver (completed) or
+  // has no snapshot on disk (in_progress, pending). This is the only state that
+  // discriminates it, and nothing built it.
+  it('Q3b: a pending stage does not complete off a leftover snapshot', async () => {
+    const { state, opts } = setupRun({
+      objects: PROMPTING_OBJECT, registryPath: join(tmpDir, 'registry.json'), status: 'pending',
+    })
+    writeFileSync(join(tmpDir, SNAPSHOT), JSON.stringify({ version: 1, default_profile: 'stale', profiles: {} }))
+
+    await expect(runProfileCollection(state, opts)).rejects.toMatchObject({ type: 'SpawnSignal' })
+    expect(existsSync(join(tmpDir, SPAWN_MANIFEST))).toBe(true)
+  })
+
   // Q4: a missing objects_to_create.json is treated as an empty manifest, not an
   // error — readObjectsManifest returns null and the `??` supplies the empty shape.
   // The stage then skips, which is the same outcome as an explicitly empty file.
