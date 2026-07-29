@@ -23,6 +23,7 @@ source.
 | S10 — close the workbook findings | [`s10-workbook-findings.md`](s10-workbook-findings.md) | **Opus** |
 | PILOT — instrumented BCIN-8194 re-run | [`pilot-bcin-8194.md`](pilot-bcin-8194.md) | **Opus**, supervised |
 | S9 — read-only dashboard (minimal) | [`s9-minimal-dashboard.md`](s9-minimal-dashboard.md) | **Opus** |
+| Leftovers after S9 — gate false positive, bare SyntaxError, backtest | [`leftovers-after-s9.md`](leftovers-after-s9.md) | **Opus** for §1, Sonnet for §2–§3 |
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
@@ -35,6 +36,12 @@ is the real report the gate asked for. S7 (cross-run index + eligibility floor) 
 **S8 (annotations) still has no prompt, on purpose.** Blind spot 8 is its own gate: annotations are
 only worth building if something consumes them, and no `lib/eval-harness` consumer exists. Until one
 does, the dashboard has no write path and S8 stays unscoped.
+
+**S9-minimal shipped** in [PR #486](https://github.com/xuyin_mstr/qa-skills/pull/486) (VERSION
+`0.15.67.0`), read-only as scoped. Building it surfaced a false positive in the completeness gate that
+makes the pilot's own verdict wrong — `leftovers-after-s9.md` carries that plus the deferred
+stratified-5 backtest, with root causes located rather than described. **Do its §1 before the
+backtest**, or the zero-point cohort is established against a gate that is known to over-report.
 
 ## Why Opus for all four
 

@@ -596,6 +596,21 @@ a requested artifact's real bytes with a matching sha; POST annotate survives re
 test:** the tag registry is byte-identical across two runs on one input, and no tag/metric/gate code
 path imports an LLM client.
 
+> **BUILT, as S9-minimal.** See [`plans/2026-07-29-s9-minimal-dashboard.md`](2026-07-29-s9-minimal-dashboard.md)
+> and [`tools/run-dashboard/README.md`](../tools/run-dashboard/README.md). Start it with
+> `node tools/run-dashboard/server.mjs` (port 4317, also a `.claude/launch.json` entry).
+>
+> One deviation from the paragraph above, decided in that plan and not a slip: **`POST /api/annotate`
+> is cut.** It was this step's only write endpoint, and blind spot 8 is the plan's own test for it —
+> annotations are worth building once something consumes them, and no `lib/eval-harness` consumer
+> exists across four handoffs. The server is read-only, enforced by a test that greps its source.
+>
+> phase4c's `not_run` reason comes from the committed Phase-Loop Truth Table
+> (`skills/qa-plan-orchestrator/scripts/lib/docs/phaseLegendNotes.mjs`), which already says
+> *"conditional — exhaustive mode only"* and is drift-guarded against `PHASE_ORDER` — rather than the
+> dashboard asserting a causal link between `drafting_mode` and the closed gate that the trace does
+> not record.
+
 ### S11 — Test + eval sweep, and give the ratchet a trigger
 Ratchet: every `dispatchPhase` branch and every spawn site emits a trace record. **Decide where it
 runs** — `run.sh` preflight, a git pre-push hook, or a real CI job — since `release.yml` has no test

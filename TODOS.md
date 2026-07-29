@@ -156,6 +156,42 @@ prototype-key cases). These four are what I deliberately left.
       directories and ~158 KB largest trace; wants a tail-read if the tree grows an order of
       magnitude.
 
+## S9-minimal dashboard — surfaced, deliberately not fixed (v0.15.67.0)
+
+The dashboard's job is to surface upstream defects; fixing them is separate work
+(`plans/2026-07-29-s9-minimal-dashboard.md`, Out of scope). These are what it made visible.
+
+- [ ] **The completeness gate counts a declared output that was LATER written as still missing.** Root
+      cause located: `completenessChecks.mjs:58` pushes onto `declaredOut` for **every** io record with
+      `present === false`, and `:66` filters only relocations. There is no supersession by a later
+      record for the same path. BCIN-8194's `20260728T034041Z-020d2b9d` trace carries **6** io records
+      for `qa_plan_final.md`, all `phase7::1 dir=out declared=true` — four `present:false` during the
+      failed promotion rounds (10:06–10:11), then two `present:true` (10:27, 11:45). The gate reports
+      the four and ignores the two, so the pilot's `completeness.verdict` is **`fail` with 4 violations
+      on a file that is on disk with a matching sha**. The four identical detail strings are four
+      records, not four paths. `traceEvidence`'s own header already argues the fix's shape for the
+      `relocated` set — *"collected across the whole trace rather than checked inline, because the
+      relocation record may be written after the declaration it supersedes"* — and `endedKeys`' header
+      states the principle — *"before a stage ends, 'the declared output is missing' is not yet a fact
+      about the run"*. Both apply within an attempt that retried. Fold `declaredOut` per `(key, path)`
+      and keep the last record's presence. **This changes the flagship traced run's headline verdict**,
+      so re-generate the pilot report after fixing and re-check the dashboard's `outstanding` count.
+- [ ] **phase7 parses a subagent output before it exists and rethrows a bare `SyntaxError`.** The trace
+      shows an llm `dispatched` at 10:25:55.710, the stage re-opening at 10:27:10.267 (a `--resume`),
+      and failing 23 ms later with `SyntaxError: Unexpected end of JSON input` — no path, no code, no
+      `NEXT_ACTION`, unlike every other halt in that run. Every `*.json` in the run dir parses today,
+      so the file was empty or truncated only at that instant: the resume path read the classifier's
+      output before the dispatch had produced it. Same class as the `assertScenarioResultShape` fix
+      already shipped for qa-browser-test's report builders (v0.15.66.0) — name the file, the field and
+      both types, and carry a code. The dashboard now makes the error legible; it cannot say which file.
+- [ ] **A hand-edited `run_report.json` is served verbatim with no schema check.** Raised by the
+      adversarial review: out-of-order or duplicate attempt numbers produce a garbled recovery label
+      ("...on attempt 2, 0 on attempt 2"). Unreachable from any run the pipeline writes, because
+      `attemptsFromCost` sorts and de-dupes — it needs a human editing the file. Validating the report
+      on read is the fix if that ever stops being true.
+- [ ] **`buildL0` throws if handed `{features: <non-array>}`.** Unreachable today: `buildCrossRunIndex`
+      always yields an array. Worth a guard only if the view model ever gains a second caller.
+
 ## Tests
 
 - [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
