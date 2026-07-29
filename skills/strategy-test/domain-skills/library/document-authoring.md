@@ -128,3 +128,53 @@ playwright-cli click e<save-btn-ref>        # button "Save" — confirms save
 ## Evidence
 
 session 2026-04-25 — document `strategy-test prompted revenue document` (ID: 3B4FF153D146DAD5F82037A9680977E2) saved to MicroStrategy Tutorial > Shared Reports > _strategy-test > document.
+
+## In the Library RWD document editor a Grid inserted from the INSERT ribbon renders three drop zones (`Drop objects here to add rows` / `... add columns` / `Drop Metrics here to add data`), but dataset objects **cannot be bound into them by dragging** from the DATASET OBJECTS panel. Both `playwright-cli drag` and the real-pointer mousedown/mousemove/mouseup sequence fail: the first pixel drag lands as a *stray text field* (`{[Category]}`) placed ON TOP of the grid instead of binding, and every later drag silently no-ops (only the panel-tree selection changes). The grid's right-click menu has no object-insertion entry either (Cut/Copy/Duplicate/Delete/Align/Size/Set Control Default/Apply Control Defaults/View Mode/Swap Rows and Columns/Show Totals/Edit View Filter…/Insert New Metric…/ Rename…/Properties and Formatting…). The working path is the **panel toolbar Insert ("+") menu → Report**, which opens the same `Select Dataset` dialog used by *Add a dataset*, plus an `Add with formatting` checkbox, and inserts a **fully bound grid** carrying the source report's attributes and metrics (`Category | Metrics | Gross Revenue` with `<Category>` / `<Gross Revenue>` template cells). Repeat per dataset to get one bound grid per dataset in a multi-dataset document. The ribbon INSERT toolbar's `Report` tool (`generic "Report"`) is the same action in draw-a-rectangle form and opens the identical dialog — use it when the panel toolbar is not showing (the panel toolbar collapses to the grid's own 2-icon toolbar once a control is selected).
+
+```text
+# WORKING - bound grid, no drag needed. Panel toolbar "+" (Insert) at the right end of the
+# floating panel toolbar; menu = Text/Image/Line/Shape/Report/Grid/Graph/Panel Stack/
+# Filter Panel/HTML Container/Selector/Widgets/Button
+playwright-cli mousemove <insert_plus_x> <insert_plus_y>; playwright-cli mousedown; playwright-cli mouseup
+# click "Report" -> Select Dataset dialog (search box ref f<N>e<M> "Search for:")
+playwright-cli fill f2e1949 "DS_DocMulti_A"; playwright-cli press Enter
+playwright-cli click <result-row-ref>; playwright-cli click <ok-button-ref>
+
+# EQUIVALENT via ribbon: click the INSERT tab, then the "Report" tool, then drag-draw a rect
+playwright-cli click f2e1504                      # generic "Report" in the INSERT toolbar
+playwright-cli mousemove 620 480; playwright-cli mousedown
+playwright-cli mousemove 800 560; playwright-cli mousemove 950 640; playwright-cli mouseup
+
+# BROKEN - do not spend attempts here:
+#   playwright-cli drag <dataset-object-ref> <drop-zone-ref>     -> zone text unchanged
+#   pixel drag onto "Drop objects here to add rows"              -> creates a stray {[Category]} text field
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (DOC_MultiDataset), Library 26.07 RWD document editor (iframe title="RWD-edit"), tec-l-1183620, datasets DS_DocMulti_A / DS_DocMulti_B
+
+## The **U+00A0 label trap is not confined to the dashboard-editor DATASETS dock** — the mstrmojo `SaveAsEditor` "Save in:" location control uses it too. Both the `Save in:` dropdown tree (`.mstrmojo-TreeNode-text`) and the folder listing (`.mstrmojo-OBListItemText`) separate words with U+00A0, so `textContent.trim() === "Shared Reports"` returns nothing while a debug print of the very same node shows `"Shared Reports"` looking byte-identical (JSON.stringify does not escape U+00A0). The symptom is a `TypeError: Cannot read properties of undefined (reading 'closest')` from the tag step followed by `Error: "[data-qa-…=\"1\"]" does not match any elements` — i.e. it reads like the dialog never opened, even though a screenshot shows the dropdown wide open. Two further mechanics of this dialog worth pinning: (1) the folder rows are rendered in a tall virtualized container that overflows the visible list box, so a freshly-read rect can be at y≈1005 while the list box is at y≈500–700 — call `scrollIntoView({block:"center"})` and RE-READ the rect before clicking; (2) entering a folder is the two-rapid-mousedown/mouseup real-pointer double-click (bare `playwright-cli dblclick` crashes the CLI), after which `Save in:` flips to the folder name and the listing shows `(Empty)` because the picker filters to same-type objects only — `(Empty)` is NOT evidence of a wrong folder.
+
+```text
+# Normalize U+00A0 for ANY mstrmojo SaveAsEditor label match
+playwright-cli --raw eval '() => { const norm=s=>(s||"").replace(/ /g," ").replace(/\s+/g," ").trim();
+  const el=[...document.querySelectorAll(".mstrmojo-TreeNode-text")]
+    .find(e=>norm(e.textContent)==="Shared Reports" && e.offsetHeight>0);
+  el.setAttribute("data-qa-shared","1"); return {ok:true}; }'
+playwright-cli click '[data-qa-shared="1"]'
+
+# Folder row: scroll into view, RE-READ rect, then real-pointer double-click
+playwright-cli --raw eval '() => { const norm=s=>(s||"").replace(/ /g," ").replace(/\s+/g," ").trim();
+  const el=[...document.querySelectorAll(".mstrmojo-OBListItemText")]
+    .find(e=>norm(e.textContent)==="BCIN-8194" && e.offsetHeight>0);
+  el.scrollIntoView({block:"center"}); const r=el.getBoundingClientRect();
+  return {x:Math.round(r.x+r.width/2), y:Math.round(r.y+r.height/2)}; }'
+playwright-cli mousemove <x> <y>
+playwright-cli mousedown; playwright-cli mouseup
+playwright-cli mousedown; playwright-cli mouseup     # no sleep between the pairs
+
+# Oracle: "Save in:" now reads the folder name
+playwright-cli --raw eval '() => [...document.querySelectorAll("[class*=DropDownButton-iconNode]")]
+  .map(e=>e.textContent)'   # => ["BCIN-8194"]
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (DOC_MultiDataset), Library 26.07 mstrmojo SaveAsEditor ("Save Document" dialog) reached from the RWD document editor File > Save As..., tec-l-1183620

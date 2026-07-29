@@ -35,3 +35,19 @@ Following SKILL.md § "Capture & consolidate (self-owned evolution)", promote a 
 **Keep every file at or under 250 lines** (`.claude/hooks/enforce-line-limit.mjs` is a hard gate). Split by sub-topic, never by concern — no `selectors.md` + `flows.md`.
 
 Run consolidation against `drafts/inbox.md` per the rules in SKILL.md, not mid-session.
+
+## In a shared `playwright-cli` session with concurrent unit activity (multiple scenario dispatches driving the same named session), a search-then-click-Edit navigation from Library home into a report's editor can silently mis-click a stale ref left over from another tab/scenario's earlier `snapshot`, because the accessible name `"Edit"` is reused by multiple unrelated controls across Library surfaces (report-editor toolbar pencil vs. a Subscriptions grid row's inline edit icon). Symptom observed: clicking a ref captured moments earlier from what looked like the report view page instead landed on a Subscriptions row, silently navigating to `Home > Subscriptions` with no error. Also observed a stray `<pre id="rest-evidence">` DOM node (raw JSON payload, ~40 lines) overlaying the top-left of the page — debris from another unit's activity in the same shared browser context. Opening a dedicated tab via `playwright-cli tab-new <url>` for the unit's own work (closed with `tab-close` before exiting) avoided further interference and gave a clean, reproducible editor session; re-snapshotting immediately before every click (never reusing an older snapshot's refs) is the other mitigation.
+
+```text
+# Isolate this unit's work in its own tab rather than reusing tab 0 of a busy shared session
+playwright-cli tab-new "$REPORT_VIEW_URL"
+sleep 3
+playwright-cli tab-list   # confirm the new tab is "(current)" before acting
+# ... do all work in this tab; re-snapshot immediately before each click ...
+playwright-cli tab-close <own-tab-index>   # cleanup before exiting, leaves shared session as found
+
+# Report editor entry: view-mode toolbar pencil is `button "Edit"` (top-right icon strip);
+# clicking it appends /edit to the URL and flips the title bar to "<name> ( Editing)".
+```
+
+Evidence: BCIN-8194 campaign_c22ad905:master (viewport-resize check), tec-l-1183620

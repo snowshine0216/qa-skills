@@ -213,3 +213,20 @@ playwright-cli goto <url>
 
 - [ ] Specific wait recipes per feature (report load, prompt panel render, save confirmation).
 - [ ] Network-idle wait pattern (once we have a case where DOM-level wait isn't enough).
+
+## `playwright-cli type` takes **ONLY text** — `type <text>`, NOT `type <target> <text>` (unlike `fill <target> <text>`). Passing a target crashes the CLI with a bare Node.js stack trace AND types nothing. Worse, the *correct* single-arg form types into **whatever element currently has focus**, and a preceding `playwright-cli click '<input>'` does **not** reliably move focus in `mstrd-CapsuleComboBox` widgets — so the text silently lands in the last-filled field and corrupts it (observed: "webmail" appended to the Subscription Name, producing `SUB_PlainEmailwebmail`, with no error anywhere). Always focus with an explicit JS `.focus()` and assert `document.activeElement` **before** calling `type`, then re-read the previously filled field afterwards.
+
+```text
+# WRONG - crashes (Node stack trace), types nothing
+# playwright-cli type '.mstrd-CapsuleComboBox-input' "webmail"
+
+# WRONG - single-arg form is right, but click did not focus -> text lands in the PREVIOUS field
+# playwright-cli click '.mstrd-CapsuleComboBox-input'; playwright-cli type "webmail"
+
+# RIGHT - focus via JS, assert, then type
+playwright-cli --raw eval '() => { const i=document.querySelector(".mstrd-RecipientComboBox .mstrd-CapsuleComboBox-input"); i.focus(); return {focused: document.activeElement===i}; }'   # must be true
+playwright-cli type "webmail"
+playwright-cli --raw eval '() => document.querySelector(".mstrd-RecipientComboBox .mstrd-CapsuleComboBox-input").value'   # confirm it landed here
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (SUB_PlainEmail), playwright-cli on Node.js v25.8.1
