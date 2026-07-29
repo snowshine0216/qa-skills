@@ -25,10 +25,6 @@
       "lines": 253
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
-      "lines": 230
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ObjectReconcile.mjs",
       "lines": 244
     },
