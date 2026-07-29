@@ -125,6 +125,25 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
 (`plans/2026-07-29-s9-minimal-dashboard.md`, Out of scope). These are what it made visible.
 
 
+## Surfaced by the dashboard-enhancements pass (v0.15.69.0) — recorded, not fixed
+
+Found while adding feature-key aggregation, the operator-prompt capture, the full artifact panel and
+annotations. Neither was caused by that branch and neither is in its scope.
+
+- [ ] **A committed `run_report.json` can disagree with its own trace, and the dashboard serves the
+  committed one without saying they differ.** BCIN-8194's pilot ships `completeness: pass / 0
+  violations` on disk while recomputing from `trace.jsonl` at that branch point produced `fail / 4` —
+  the false positive v0.15.68.0 then fixed. The report's `generated_at` is `null`, so it was not
+  written by `generateRunReport`. `stalenessOf` compares the report's mtime against the trace's and
+  answers `fresh`, so the page badges it "committed report" and shows numbers no reducer would
+  produce today. Freshness by mtime cannot detect a report that was never generated from the trace it
+  sits beside. Options: stamp `generated_at` as a required field and treat its absence as
+  `unknown_provenance`, or recompute-and-diff on load and show both when they disagree. The second is
+  the honest one and the more expensive.
+- [ ] **`package.json` version (`0.15.7.0`) has drifted from `VERSION` (`0.15.69.0`).** Already noted
+  in the v0.15.68.0 entry; repeated here because a release commit touches `VERSION` and never
+  `package.json`, so the gap widens by one every release and `npm test`'s banner prints the stale one.
+
 ## Surfaced by the S9-leftovers pre-landing review — PRE-EXISTING, deliberately not fixed there
 
 Found while reviewing the four items above. Each is older than that branch and none was caused by it;

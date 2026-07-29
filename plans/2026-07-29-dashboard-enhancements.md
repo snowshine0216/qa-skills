@@ -312,7 +312,7 @@ baseline in a **detached worktree at the branch point** before claiming any regr
 **Landmines** (from `docs/prompts/run-trace/leftovers-after-s9.md`, all cost real time already):
 `viewModel.mjs` is inside the purity gate — no `fs`, no clock, no env, transitively · the page has
 no build step, so a syntax error yields a silently empty board; keep the parse test green rather
-than eyeballing · Edit/Write turn a typed ` ` into a real NUL that source-hygiene rejects —
+than eyeballing · Edit/Write turn a typed ``\u0000`` into a real NUL that source-hygiene rejects —
 build such strings programmatically · use `git -C <worktree>` and absolute paths; the shell cwd
 silently resets to the main checkout · a fresh worktree needs
 `ln -s /Users/xuyin/Documents/Repository/qa-skills/node_modules node_modules`.
