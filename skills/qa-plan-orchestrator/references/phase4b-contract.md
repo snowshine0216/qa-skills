@@ -100,6 +100,20 @@ When a canonical layer has no direct evidence in Phase 4a or supplemental source
                    - All matrix cells pass without regression
    ```
 
+   **What the checklist may be cited FOR (#478).** `references/standard-qa-checklist.md`
+   defines **which sections must appear** — Platform, Upgrade, UI Responsive, Pendo. It
+   contains **no thresholds**: no response-time budget, no latency figure, no numeric timing
+   target of any kind. Never write an oracle that cites it as the source of a number.
+
+   BCIN-8194 shipped checks reading "...within the response-time budget documented in
+   `references/standard-qa-checklist.md`". No such budget exists in that file, so the
+   executor had nothing to assert against and fell back to a practical no-stall judgment.
+   A citation that does not back the claim attached to it is worse than no citation: it
+   reads as authority and sends the executor looking for something that was never there.
+
+   For a genuine performance expectation, state it in the scenario with its own evidence, or
+   write the qualitative bar plainly ("no stall, no blank state, Type column populated").
+
 2. **Out-of-Scope rationale** — a row under `Out of Scope / Assumptions` naming the layer and explaining why it is intentionally empty:
 
    ```md
