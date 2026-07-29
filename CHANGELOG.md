@@ -1,4 +1,4 @@
-## [0.15.65.0] - 2026-07-29
+## [0.15.66.0] - 2026-07-29
 
 ### Fixed
 
@@ -16,6 +16,12 @@
 
 - **`domain-skills/library/subscriptions.md` became `subscriptions/`, an index over eleven sub-topics.** The BCIN-8194 inbox held 36 entries bound for a file already at 532 lines against a ~200-line topic ceiling. `TODOS.md` records what promoting into an over-ceiling file does — the BCIN-8337 run rebuilt a 152 KB monolith from 83 findings, three times, because `write-meta` re-runs the findings sync on every unit commit. So the Topic Growth Rule is applied FIRST, in the same change: sections were partitioned verbatim, no section rewritten or dropped, and every inbound link repointed. The 12 non-subscription entries went to their declared destinations; two of those files are new. No consolidated file exceeds 250 lines.
 - **`QA_APP_URL` and the Stage-6 lane variables are in `.env.example`.** `ensure-lanes-authed` exits `Missing required config: QA_APP_URL` before touching a lane, so Stage 6 parallel dispatch cannot start without it, and it is not derived from `QA_LIBRARY_DEFAULT_URL`.
+
+## [0.15.65.0] - 2026-07-29
+
+### Fixed
+
+- **`qaSkillDocumentationDiagrams.test.mjs` no longer pins `docs/recent-qa-skill-enhancements.html` to a document structure that stopped existing a day after the test was written.** PR #410 intentionally rewrote that report from a metric-dashboard format into a per-PR causal-chain trace, dropping the old section headings (`Executive Summary`, `Capability Timeline`, `Benchmark Health`, etc.) and removing its only `<svg>` diagram — but the test (added in PR #404, the day before) was never updated to match, so two of its assertions failed deterministically on every run. Verified this was a stale test, not a source regression: every claimed old marker is genuinely absent from the current file, the rewrite's rationale is fully documented in its own commit message, and none of the current 15 section headings match the old contract. The marker list now asserts 15 of the document's real section headings — including all five causal chains (`Chain A`–`Chain E`) and the diagnosis section, which are the "evidence" the test's own name promises — each individually verified present via `parseHtml`/jsdom before being written, not just `grep`. The now-inapplicable `.contract svg` responsive-scaling check was dropped from the second test's array (confirmed zero `<svg>` elements remain in that document); the other five documents in that check still have real diagrams and still pass.
 
 ## [0.15.64.0] - 2026-07-29
 
