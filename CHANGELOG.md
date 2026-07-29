@@ -1,4 +1,4 @@
-## [0.15.61.0] - 2026-07-29
+## [0.15.62.0] - 2026-07-29
 
 ### Added
 
@@ -16,6 +16,12 @@
   - **A blinded directory walk read as an empty tree.** `chmod 000` on `output/` produced "NO_RUNS_FOUND … matched" and exit 3 — a clean board reported because the tool could not look. ENOENT is now the only error treated as a real answer; anything else is collected into `walkErrors`, printed, and exits 4. Fixed at three levels: the skill directory, the feature directory, and `runs/` itself, where `listRuns`'s bare `catch { return [] }` still swallowed it after the first two were closed.
   - **`prune` deleted the run its `latest` pointer named.** `readLatestPointer` only trims, so a pointer repaired with `>>` instead of `>` reads back as `"r2\nr1"` — a string equal to no run id, so the `latest === target` guard passed and `prune --run-id r2 --yes` removed the pointee, leaving a dangling pointer for `publish.sh`, qa-summary and `parseQaPlan`. Reproduced, then closed with a `LATEST_MALFORMED` refusal on any interior whitespace. Refusing rather than taking the first line, deliberately: guessing right 99 times does not pay for deleting a baseline once. The underlying shared primitive is recorded in TODOS.md rather than changed as a rider.
   - **`--json` exited 0 where the table exited 4** on identical state, handing any CI consumer a clean board; and `partitionByEligibility` crashed on a cohort key named `__proto__` — unreachable from disk today, but it is an exported pure API.
+
+## [0.15.61.0] - 2026-07-29
+
+### Fixed
+
+- **qa-summary phase 1 destroyed already-merged Confluence design content on re-entry** (`skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`). `runPhase1`'s main-mode path unconditionally re-derived and overwrote `context/background_solution_seed.json`/`.md` on every invocation, with no guard for a run that had already completed `--post` (`task.phase1_step === 'feature_context_done'`). Reproduced live on BCIN-8337: `--post` correctly merged the Confluence design doc into the seed, but a second, accidental re-entry into phase 1 main mode (`orchestrate.sh` re-invoked instead of driving `phase1.sh --post` directly) reset the seed to empty and regressed `phase1_step` back to `'feature_context_spawned'` — the published QA Summary shipped with Section 2 ("Background & Solution") stuck at `[PENDING]` even though the source content was sitting unused in `context/feature_design.json`. Main mode now short-circuits (`PHASE1_ALREADY_DONE`, exit 0) once phase 1 has completed, and — closing the narrower window where a crash mid-`--post` leaves `phase1_step` at `'feature_context_spawned'` before the seed can be marked done — any re-derivation now preserves already-persisted non-empty seed content instead of blindly overwriting it, reusing the existing `mergeFeatureDesignSeed` merge semantics.
 
 ## [0.15.60.0] - 2026-07-29
 
@@ -353,6 +359,7 @@ Note: the run-dir-sharding plan pinned this entry's date as 2026-07-22; the rele
 ### Known gaps
 - **31 files across roughly a dozen skills remain symlink-fragile in other spellings**, the bulk of them ``import.meta.url === `file://${process.argv[1]}` `` — a form that additionally breaks on any path containing a space, since it builds a file URL by string concatenation rather than `pathToFileURL`. Recorded here rather than swept into this change.
 - `skills/qa-summary/scripts/lib/phase1.mjs` is fixed separately in the qa-summary pipeline release and should be migrated onto `isMainModule` once both land.
+
 ## [0.15.43.0] - 2026-07-21
 
 ### Fixed
@@ -562,6 +569,7 @@ Note: the run-dir-sharding plan pinned this entry's date as 2026-07-22; the rele
 - **The probe artifact could never be trusted to be single-use, and three review rounds each found a way for that to pass a login wall as authenticated.** All are covered by regression tests that fail on the pre-fix code. (1) `runSingleAgent`'s readiness check short-circuits dispatch on *any* non-empty output file, so a retained "login wall" probe re-halted every later `--resume` — even after the operator logged in — while a retained "authenticated" one passed the gate with no live session; the artifact is now **claimed by an atomic `rename` before it is read**, which is the retirement and the concurrency guard in one step (two runs on one runDir can no longer both consume it; a crash in the read/decide window cannot strand it). (2) It lives at the run-dir root, never `context/` — `buildRefineEvidenceManifest` hashes every file in `context/` (a probe there would break `REFINE_NOOP`) and `context/` is where the `/figma/i` arrival family matches. (3) `parseProbeResult` trusted any `reached:true` object, discarding a co-reported `failure` and coercing absent markers into "not a wall" — so `{"reached":true,"pathname":"/design/x/Y","failure":"eval failed - page never rendered"}` scored **authenticated**; it now requires the full marker set and rejects the self-contradictory `reached:true`+`failure`. (4) Loose JSON recovery anchored every candidate on the text's *last* `}`, hard-selecting the final object — so an agent that correctly reported a wall and then illustrated what an authenticated result would look like had its illustration picked, and the gate passed on the wall; recovery now brace-matches each candidate's own closing brace and, since the contract is "the JSON object alone", **refuses to choose** when more than one probe object is present.
 - **`bodyText` is sent whole.** It had been truncated to 400 chars, silently disabling one of `evaluateAuthMarkers`' three markers — the backstop for a wall that neither bounces the path nor renders an email input (SSO-only / in-page modal), which would then have scored authenticated.
 - **The probe prompt emits its JSON as the response, not a file path.** The orchestrator loop writes a subagent's response over `output_file`, so a prose-or-path response destroyed the artifact the agent had just written and the gate reported "never reached" for a session that was in fact authenticated — the happy path would never have passed in production. `SKILL.md`'s re-emit handshake gains a probe carve-out: a re-emitted probe manifest after a halt means "you logged in, now re-probe", not "you forgot to write the file", and re-writing the old response would resurrect the stale result.
+
 ## [0.15.36.0] - 2026-07-17
 
 ### Fixed

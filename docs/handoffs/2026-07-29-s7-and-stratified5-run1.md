@@ -12,8 +12,8 @@ S7 (cross-run index + eligibility floor), then the stratified-5 backtest, then r
 
 - [x] **S7 — cross-run index + eligibility floor.** PR **#464**, branch
       `claude/run-trace-observability-a8b579`, worktree
-      `.claude/worktrees/run-trace-observability-a8b579`, VERSION `0.15.61.0` — rebumped from
-      `0.15.60.0` at merge time because another session released `0.15.60.0` first, which is the
+      `.claude/worktrees/run-trace-observability-a8b579`, VERSION `0.15.62.0` — rebumped twice from
+      `0.15.60.0` at merge time because other sessions released `0.15.60.0` AND `0.15.61.0` first, which is the
       same "VERSION bumps several times a day, non-monotonically" behaviour the plan's eligibility
       floor exists to cope with, observed live.
       New: `lib/run-trace/{eligibility,crossRunIndex,indexIo,prune}.mjs`,

@@ -249,3 +249,129 @@ describe('phase1 --post — feature context validation', () => {
     }
   });
 });
+
+describe('phase1 main-mode re-entry after completion — data-loss regression (BCIN-8337)', () => {
+  it('does not reset background_solution_seed.json when main mode re-runs after feature_context_done', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase1-reentry-'));
+    const featureKey = 'FEAT-7001';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifacts(root, featureKey);
+    await makeJiraStub(binDir);
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}), 'utf8');
+
+      // Run phase 1 to completion: main mode spawns the feature-context manifest...
+      let code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      // ...the subagent produces a populated design doc...
+      await writeFile(
+        join(runDir, 'context', 'feature_design.json'),
+        JSON.stringify({
+          backgroundText: 'BG from Confluence design doc.',
+          problemText: 'Problem from design doc.',
+          solutionText: 'Solution from design doc.',
+          outOfScopeText: '',
+          source: 'confluence',
+          pageId: '6441893983',
+        }),
+        'utf8'
+      );
+
+      // ...and --post merges it into the seed.
+      code = await runPhase1(featureKey, runDir, '--post');
+      expect(code).toBe(0);
+
+      const mergedSeed = JSON.parse(
+        await readFile(join(runDir, 'context', 'background_solution_seed.json'), 'utf8')
+      );
+      expect(mergedSeed.backgroundText).toBe('BG from Confluence design doc.');
+
+      const doneTask = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(doneTask.phase1_step).toBe('feature_context_done');
+
+      // Accidental re-entry into phase 1 main mode (e.g. orchestrate.sh re-invoked
+      // instead of driving phase1.sh --post directly) must not destroy the merged seed.
+      code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      const seedAfterReentry = JSON.parse(
+        await readFile(join(runDir, 'context', 'background_solution_seed.json'), 'utf8')
+      );
+      expect(seedAfterReentry.backgroundText).toBe('BG from Confluence design doc.');
+
+      const taskAfterReentry = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(taskAfterReentry.phase1_step).toBe('feature_context_done');
+
+      // Idempotent no-op: the re-entry call must not emit a second spawn manifest.
+      // Only the original (pre-completion) main-mode run should have logged one.
+      const spawnCount = cap.logs.filter((l) => l.includes('SPAWN_MANIFEST') && l.includes('feature_context')).length;
+      expect(spawnCount).toBe(1);
+    } finally {
+      process.env.PATH = originalPath;
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves an already-merged seed on re-entry even mid-flight, before phase1_step reaches feature_context_done', async () => {
+    // Covers the narrower window the phase1_step guard alone doesn't close: --post
+    // writes background_solution_seed.json (line ~195) before it writes task.json's
+    // phase1_step: 'feature_context_done' (line ~228). A crash/retry in between —
+    // or any other re-entry while phase1_step is still 'feature_context_spawned' —
+    // must not blow away seed content that's already non-empty on disk.
+    const root = await mkdtemp(join(tmpdir(), 'phase1-midflight-'));
+    const featureKey = 'FEAT-7002';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifacts(root, featureKey);
+    await makeJiraStub(binDir);
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        // Still 'feature_context_spawned' — simulates --post having written the
+        // seed but crashing before it could advance phase1_step.
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator', phase1_step: 'feature_context_spawned' }),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}), 'utf8');
+      await writeFile(
+        join(runDir, 'context', 'background_solution_seed.json'),
+        JSON.stringify({
+          backgroundText: 'BG from Confluence design doc.',
+          problemText: 'Problem from design doc.',
+          solutionText: 'Solution from design doc.',
+          outOfScopeText: '',
+          outOfScopeLines: [],
+        }),
+        'utf8'
+      );
+
+      const code = await runPhase1(featureKey, runDir);
+      expect(code).toBe(0);
+
+      const seedAfterReentry = JSON.parse(
+        await readFile(join(runDir, 'context', 'background_solution_seed.json'), 'utf8')
+      );
+      expect(seedAfterReentry.backgroundText).toBe('BG from Confluence design doc.');
+    } finally {
+      process.env.PATH = originalPath;
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
