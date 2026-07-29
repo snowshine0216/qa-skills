@@ -219,7 +219,7 @@ they are recorded rather than fixed because the prompt's own instruction was not
 All three are the same shape as the defect the `parseJsonNamed` work removed: an error that reaches an
 operator with its cause deleted.
 
-- [ ] **The sticky trace-write flag is read through `readJson(...).catch(() => null)`**
+- [x] **The sticky trace-write flag is read through `readJson(...).catch(() => null)`**
       (`lib/run-trace/stickyFlag.mjs`), so a truncated `run.json` becomes "no sticky flag". The
       completeness gate then emits no `trace_write_loss` and reports **clean on a run whose trace
       writer died** — the gate under-reporting, which is the one failure mode it exists to prevent. The
@@ -227,22 +227,51 @@ operator with its cause deleted.
       module "precisely so a dead trace channel can still report its own death". The catch discards
       that. Note the branch's `describeReadFailure` now makes the refusal legible ONE layer up, so the
       fix is to stop swallowing, not to add a message.
-- [ ] **`relocated` is keyed by path alone** (`lib/run-trace/completenessChecks.mjs`), so a relocation
+      *Landed (v0.15.69.0):* the catch is gone from `readTraceWriteFailures`, and the LIVE path — a
+      second, unlisted copy of the same shape in `reportIo.mjs`, which is what the reducer actually
+      reads — was the larger half. That copy also fed `run.status`, where a missing `finalized_at`
+      resolved to `in_progress`, the one status that makes `checkCompleteness` suppress **every**
+      violation type. `readRunJson` now separates ABSENT (ENOENT) from UNREADABLE (parse failure,
+      `EACCES`, `EISDIR`, parses-to-non-object); an unreadable one classifies `unknown` rather than
+      `in_progress`, `unknown` is gate-evaluable, and the new `run_state_unreadable` violation carries
+      the path and the reason. Measured before the fix: a truncated `run.json` and an absent one
+      produced byte-identical reports.
+- [x] **`relocated` is keyed by path alone** (`lib/run-trace/completenessChecks.mjs`), so a relocation
       recorded by ANY attempt suppresses `missing_declared_artifact` for that path in EVERY attempt of
       every stage. An attempt-1 archival therefore hides an attempt-2 loss of the same path. Raised
       independently by two reviewers, and it now sits directly beside a supersession rule that IS
       correctly scoped to `(key, path)` — the inconsistency is the tell. Not folded into that fix
       because the prompt scoped it to retry semantics and this is a different claim.
-- [ ] **Eight more `readJson(...).catch(() => null)` sites discard the new attribution** —
+      *Landed (v0.15.69.0):* keyed by `(key, path)`, the same key `declaredOut` already used.
+      `recordRelocation` stamps the relocation and the declaration it supersedes from one
+      `resolveTraceAttempt`, so the archival case the flat set existed for still clears.
+- [x] **Eight more `readJson(...).catch(() => null)` sites discard the new attribution** —
       `executionStage.mjs`, `executionStatePreparation.mjs`, `reconciler.mjs`, `runV2Guard.mjs` (×2),
       `progressReconciler.mjs` (×2). They also swallow `EACCES`/`EISDIR`, rendering "no manifest" for a
       permissions problem. `lib/run-trace/runRegistry.mjs` is the same shape: a bare catch turns a
       mangled `run.json` into `{readable: false}`, so the operator sees `unreadable_provenance` and
       never learns why — the natural next `parseJsonNamed` call site.
-- [ ] **`package.json` `"version"` is `0.15.7.0` while `VERSION` is two orders of releases ahead.**
+      *Landed (v0.15.69.0):* judged per site, not swept. `lib/json-io.mjs` gained `readJsonOrFailure`
+      — the honest form of the same intent, returning `{value, failure}` and treating ENOENT as
+      absence rather than damage. The four GUARD sites (`executionStatePreparation`, `runV2Guard` ×2,
+      `progressReconciler` ×2) now carry the reason into the typed `V2_MANIFEST_REQUIRED` message,
+      which previously named three possible causes and distinguished none. `runV2Guard`'s
+      `task.json` read additionally treats present-but-unreadable as a v2 SIGNAL: fail-closed is the
+      module's contract, and "could not parse" is not evidence of a v1 run. The two sites that render
+      no message (`executionStage`'s v3 detection, `reconciler`'s manifest read) stay bare catches on
+      purpose — the reason is deferred, not lost, because every path out of them re-reads the same
+      file where a message IS rendered; each now says so in a comment. `runRegistry` and `indexIo`
+      both parse through `parseJsonNamed` and carry `provenance_read_failure` to the eligibility
+      verdict, so `unreadable_provenance` finally distinguishes a chmod from a truncated write.
+- [x] **`package.json` `"version"` is `0.15.7.0` while `VERSION` is two orders of releases ahead.**
       Release commits touch `VERSION`, `CHANGELOG.md` and `TODOS.md` only, so the manifest has drifted
       and now reads as an older release than the repo has cut. Left alone here because correcting it is
       a release-convention decision, not part of this branch.
+      *Landed (v0.15.69.0):* the field was **deleted**, not bumped, and `private: true` added in its
+      place. Nothing in the repo reads `package.json.version` — `bin/qa-skills` and
+      `bin/qa-skills-update-check` both `cat VERSION` — and the package is not published, which is why
+      sixty-one releases of drift went unnoticed. Syncing would have left two facts that must agree;
+      `lib/tests/versionSingleSource.test.mjs` pins the deletion so it cannot be helpfully restored.
 
 ## Tests
 
