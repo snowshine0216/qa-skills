@@ -1,30 +1,37 @@
 // skills/qa-browser-test/scripts/lib/environment/profileCollectionStage.mjs
 // Slice 8 (Task 13) of the runStage.mjs decomposition (see
-// docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
-// from runStage.mjs: the profile_collection stage driver,
-// runProfileCollection.
+// docs/2026-07-27-qa-browser-test-runstage-decomposition/) relocated the
+// profile_collection stage driver here verbatim from runStage.mjs.
+// runProfileCollection has since been decomposed on its own terms under the
+// qa-browser-test size ratchet, across three collaborators: profileCollectionResume
+// (the resume check), profilePromptGuard (whether an operator is needed) and
+// profileSnapshot (the two outcomes that do not dispatch a subagent). What is left
+// here is the order those are tried in, characterized by
+// test/environment/profileCollectionStageOrdering.test.mjs.
+//
+// Still exported for in-process regression coverage, and imported by BOTH
+// pipeline/stageDispatch.mjs (STAGE_HANDLERS, the production caller) and
+// pipeline/runStage.mjs's `run-stage profile_collection` subprocess-testing
+// subcommand — two call sites, so the exported name is load-bearing.
 
 import { join } from 'node:path'
-import { fileExists, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
-import { beginStageWithEvent, finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
+import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { beginStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 import { loadRegistry } from './profileRegistry.mjs'
 import { buildProfilesManifest } from './profilesStageBuilder.mjs'
 import { appendSpawnEvent } from '../unit-commit/eventsLogger.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
+import { resolveProfileCollectionResume } from './profileCollectionResume.mjs'
+import { assertPromptAllowed, needsProfilePrompt } from './profilePromptGuard.mjs'
+import { skipProfileCollection, autoCompleteProfileCollection } from './profileSnapshot.mjs'
 
 export async function runProfileCollection(state, opts) {
   const { task, run } = state
   if (task.stages.profile_collection?.status === 'completed') return state
 
-  // Resume check: if in_progress and profiles_snapshot.json exists → complete
-  if (task.stages.profile_collection?.status === 'in_progress') {
-    const snapshotExists = await fileExists(join(opts.runDir, 'profiles_snapshot.json'))
-    if (snapshotExists) {
-      const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
-      return { ...state, task: completedTask, run: completedRun }
-    }
-  }
+  const resumed = await resolveProfileCollectionResume(state, opts)
+  if (resumed) return resumed
 
   const objectsToCreate = await readObjectsManifest(opts.runDir) ?? { strategy_objects: [], standalone_files: [] }
   const registry = await loadRegistry(opts.registryPath)
@@ -41,42 +48,11 @@ export async function runProfileCollection(state, opts) {
     supportingOverrides: opts.supportingOverrides || {},
   })
 
-  const needsPrompt = manifest.profiles.some((p) => p.missing.length > 0 || p.conflicts.length > 0)
-
-  if (manifest.profiles.length === 0) {
-    const { task: t, run: r } = await finishStageWithEvent(task, run, 'profile_collection', {
-      runDir: opts.runDir,
-      status: 'skipped',
-      skipped_reason: 'no strategy objects require profiles',
-    })
-    await saveState({ ...state, task: t, run: r })
-    return { ...state, task: t, run: r }
-  }
-
-  if (needsPrompt && task.flags?.skip_confirm) {
-    const missingByProfile = manifest.profiles
-      .filter((p) => p.missing.length > 0 || p.conflicts.length > 0)
-      .map((p) => `${p.name}: missing [${p.missing.join(', ')}]${p.conflicts.length ? `, conflicts on [${p.conflicts.map((c) => c.field).join(', ')}]` : ''}`)
-      .join('; ')
-    throw new Error(
-      `profile_collection: cannot prompt under --skip-confirm. Missing fields — ${missingByProfile}. Populate the registry or pass --profile-* flags.`,
-    )
-  }
-  if (!needsPrompt && manifest.profiles.length > 0) {
-    // Auto-complete: write snapshot directly and advance
-    const runDefault = opts.cliDefault
-      || registry.default_profile
-      || (manifest.profiles[0]?.name ?? null)
-    const snapshot = {
-      version: 1,
-      default_profile: runDefault,
-      profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, p.known])),
-    }
-    await writeJson(join(opts.runDir, 'profiles_snapshot.json'), snapshot)
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
-    await saveState({ ...state, task: completedTask, run: completedRun })
-    return { ...state, task: completedTask, run: completedRun }
-  }
+  // Nothing to collect wins over "cannot prompt": an unattended run with no profiles
+  // skips cleanly rather than failing on a prompt it never needed.
+  if (manifest.profiles.length === 0) return skipProfileCollection(state, opts)
+  assertPromptAllowed(manifest, task)
+  if (!needsProfilePrompt(manifest)) return autoCompleteProfileCollection(state, opts, manifest, registry)
 
   const manifestPath = join(opts.runDir, 'spawn_manifest_profiles.json')
   await writeJson(manifestPath, manifest)
