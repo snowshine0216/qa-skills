@@ -4,7 +4,7 @@
 // a failure_kind declares. Closure is STRUCTURE — a unit whose campaign-dependency chain can
 // no longer reach `pass` has a determined outcome, not a pending one, whatever kind caused it.
 //
-// Before this module only `product_assertion` closed dependents (productFailureEvents). A
+// Before this module only `product_assertion` closed dependents (productFailureCandidates). A
 // `fixture`- or `reset`-failed master left its dependents `pending` forever: depsSatisfied
 // requires the master to be `pass`, so they were never runnable, and `pending` IS a completion
 // blocker (statusAggregate.mjs's V3_COMPLETION_BLOCKERS). That is the latent deadlock behind

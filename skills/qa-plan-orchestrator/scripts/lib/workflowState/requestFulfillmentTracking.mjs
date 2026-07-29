@@ -4,7 +4,7 @@
 // Moved verbatim, no behavior change.
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { fileExists, writeJson } from '../../../../../lib/json-io.mjs'
+import { fileExists, parseJsonNamed, writeJson } from '../../../../../lib/json-io.mjs'
 import { buildRequestFulfillmentModel } from './requestModel.mjs'
 import { validateRequestFulfillmentStatus } from '../context/contextRequestFulfillmentContract.mjs'
 
@@ -23,7 +23,7 @@ ${rows}
 export async function loadRequestFulfillment(featureId, runDir) {
   const jsonPath = join(runDir, 'context', `request_fulfillment_${featureId}.json`)
   if (!(await fileExists(jsonPath))) return null
-  return JSON.parse(await readFile(jsonPath, 'utf8'))
+  return parseJsonNamed(await readFile(jsonPath, 'utf8'), jsonPath)
 }
 
 export function collectUnsatisfiedBlockingRequirements(document) {
@@ -40,7 +40,7 @@ export async function updateRequestFulfillmentForPhase(state, phaseId, execution
   const jsonPath = join(runDir, 'context', `request_fulfillment_${featureId}.json`)
   const markdownPath = join(runDir, 'context', `request_fulfillment_${featureId}.md`)
   const document = (await fileExists(jsonPath))
-    ? JSON.parse(await readFile(jsonPath, 'utf8'))
+    ? parseJsonNamed(await readFile(jsonPath, 'utf8'), jsonPath)
     : buildRequestFulfillmentModel(state.task, featureId)
   const requirements = Array.isArray(document.requirements) ? document.requirements : []
   for (const requirement of requirements) {
@@ -99,7 +99,9 @@ export function mergeRequestFulfillment(nextDocument, existingDocument) {
 export async function assertRequestFulfillmentReady(featureId, runDir, run) {
   const jsonPath = join(runDir, 'context', `request_fulfillment_${featureId}.json`)
   if (!(await fileExists(jsonPath))) throw new Error(`Missing request fulfillment artifact: ${jsonPath}`)
-  const document = JSON.parse(await readFile(jsonPath, 'utf8'))
+  // Present-but-unreadable is its own halt, and phase 7 is where it bit: the
+  // absence branch above names the path, so the parse branch has to as well.
+  const document = parseJsonNamed(await readFile(jsonPath, 'utf8'), jsonPath)
   const requirements = Array.isArray(document.requirements) ? document.requirements : []
   for (const requirement of requirements) {
     if (String(requirement.status || '').trim().toLowerCase() !== 'satisfied') continue

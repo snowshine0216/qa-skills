@@ -12,7 +12,7 @@
 // and folded at the same place (runStateIO.saveState).
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { describeReadFailure, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 export const VALIDATION_HISTORY_KEY = 'validation_history'
 
@@ -81,7 +81,7 @@ export async function recordValidationHistory(runDir, entry) {
   try {
     run = await readJson(runJsonPath(runDir), {})
   } catch (error) {
-    return refused(`run.json is unreadable (${error.code || error.message}); left untouched`)
+    return refused(`run.json is unreadable (${describeReadFailure(error)}); left untouched`)
   }
 
   try {
