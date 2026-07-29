@@ -151,7 +151,7 @@ annotations. Neither was caused by that branch and neither is in its scope.
 Found by running the full suite against the merged state and then against a clean detached worktree at
 `origin/main` to classify. Neither was caused by that branch.
 
-- [ ] **Two qa-plan-orchestrator tests are RED on `main` and nothing noticed.** Verified failing at
+- [x] **Two qa-plan-orchestrator tests are RED on `main` and nothing noticed.** Verified failing at
   `origin/main` 26a8e395 with no local changes, so they merged red — the same shape as the qbt-ratchet
   drift recorded under v0.15.71.0, and for the same reason: no trigger ran them. Neither is inside the
   CI scope `.github/workflows/tests.yml` runs (`lib/tests/`, `lib/run-trace/tests/`,
@@ -165,6 +165,16 @@ Found by running the full suite against the merged state and then against a clea
   `spawnAgents.runSingleAgent` throws `OrchestratorSpawnSignal`, so on a MATCHING digest the gate
   re-dispatches. Decide per case whether the reuse path regressed or the fixture no longer produces a
   matching digest — the first is a real bug in spine reuse, the second a stale test.
+  *Landed (#501):* both were STALE FIXTURES, but only after the product bug each looked like was
+  ruled out. (a) was a knowledge-base CONSOLIDATION, not a loss — `06ff25c3` merged the BCIN-8337
+  article into the BCIN-8729 one, which declares both keys in `source_history` and carries the
+  backlink forward; the test now resolves by provenance rather than filename, since `.archived-*`
+  files are also purged wholesale. (b) was NOT the reuse path: instrumented, the digest gate returns
+  `reuse` on matching digests: what re-dispatches is `finalizePhase`'s SIBLING_EVIDENCE_NOT_CITED
+  feedback round re-entering `runPhase2_5` with `siblingFeedbackRedispatch: true`, which bypasses the
+  gate by design; the fixture now cites the artifact its manifest selects. Both repairs re-broken to
+  prove they still fail on a real regression. **Both files remain OUTSIDE the CI scope and can rot
+  the same way** — see `docs/prompts/run-trace/after-gate-blindness-leftovers.md`.
 
 ## Surfaced by the gate-blindness pass (v0.15.70.0) — all four landed in v0.15.72.0
 
