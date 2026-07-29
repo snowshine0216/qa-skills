@@ -156,6 +156,31 @@ prototype-key cases). These four are what I deliberately left.
       directories and ~158 KB largest trace; wants a tail-read if the tree grows an order of
       magnitude.
 
+## S9-minimal dashboard — surfaced, deliberately not fixed (v0.15.67.0)
+
+The dashboard's job is to surface upstream defects; fixing them is separate work
+(`plans/2026-07-29-s9-minimal-dashboard.md`, Out of scope). These are what it made visible.
+
+- [ ] **BCIN-8194 `20260728T034041Z-020d2b9d`: the report contradicts itself about `qa_plan_final.md`.**
+      `completeness.violations` carries 4x `missing_declared_artifact` saying phase7 "declared the output
+      .../qa_plan_final.md and it is not on disk", while the same report's artifact ledger lists that
+      file `present: true` with `sha256 d337af98...` — and the file IS on disk, with bytes whose sha
+      matches, verified by serving it through `/api/artifact`. So either the completeness check ran
+      before the artifact existed and the verdict was never re-evaluated, or the two halves resolve the
+      path differently. Also note the 4 violations are four copies of ONE identical detail string, which
+      suggests the check runs per-attempt-record rather than per-declared-path.
+- [ ] **phase7's bare `SyntaxError: Unexpected end of JSON input`** (2026-07-28T10:27:10Z) has no
+      `NEXT_ACTION`, no path and no code, unlike every other halt in that run. Something parsed a
+      truncated or empty JSON file and rethrew the raw error. The dashboard now makes it legible; it
+      does not say which file.
+- [ ] **A hand-edited `run_report.json` is served verbatim with no schema check.** Raised by the
+      adversarial review: out-of-order or duplicate attempt numbers produce a garbled recovery label
+      ("...on attempt 2, 0 on attempt 2"). Unreachable from any run the pipeline writes, because
+      `attemptsFromCost` sorts and de-dupes — it needs a human editing the file. Validating the report
+      on read is the fix if that ever stops being true.
+- [ ] **`buildL0` throws if handed `{features: <non-array>}`.** Unreachable today: `buildCrossRunIndex`
+      always yields an array. Worth a guard only if the view model ever gains a second caller.
+
 ## Tests
 
 - [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
