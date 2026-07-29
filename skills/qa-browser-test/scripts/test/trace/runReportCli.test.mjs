@@ -9,7 +9,7 @@
 // run directory rather than against the reducer in isolation.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -170,6 +170,29 @@ describe('runReportCli — durability and determinism', () => {
     // on finalize, so following it would make every mid-flight run invisible.
     expect(logged).toHaveLength(2)
     expect(logged.join('\n')).toContain('run-b')
+  })
+})
+
+// A runs/ directory that could not be listed is not a feature with no runs.
+// Both exit 3; only one of them sends the operator to re-run a pipeline that
+// already ran.
+describe('runReportCli — a runs root that cannot be listed', () => {
+  it.skipIf(process.getuid?.() === 0)('does not report an unreadable runs root as a feature with no runs', () => {
+    completeRun(runDir)
+    const runsRoot = join(mainRoot, 'output', 'qa-browser-test', 'BCIN-1', 'runs')
+    const errors = []
+    chmodSync(runsRoot, 0o000)
+    try {
+      const code = runReportCli(['--feature', 'BCIN-1', '--main-root', mainRoot], {
+        log: () => {}, error: (line) => errors.push(String(line)),
+      })
+      expect(code).toBe(3)
+      expect(errors.join('\n')).toMatch(/RUNS_ROOT_UNREADABLE/)
+      expect(errors.join('\n')).toMatch(/EACCES/)
+      expect(errors.join('\n')).not.toMatch(/NO_RUNS_FOUND/)
+    } finally {
+      chmodSync(runsRoot, 0o755)
+    }
   })
 })
 
