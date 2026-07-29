@@ -230,6 +230,66 @@ describe('GET /api/run/:skill/:feature/:runId', () => {
   })
 })
 
+// The consolidated view. Until this route existed, an annotation was only
+// reachable from the run it was written against — the board could not say
+// which runs carried one, so the single human-written thing in the whole tool
+// was invisible until you had already clicked into the right run.
+describe('GET /api/annotations', () => {
+  const annotate = (payload) => fetch(`${base}/api/annotate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  it('returns every annotation in the store, newest first, with its run coordinates', async () => {
+    await annotate({ target: { skill: SKILL, feature: FEATURE, run_id: RUN_ID, kind: 'run', ref: null }, severity: 'blocker', body: 'the consolidated panel case' })
+
+    const { status, json } = await get('/api/annotations')
+    expect(status).toBe(200)
+    const { digest } = json()
+
+    expect(digest.total).toBeGreaterThanOrEqual(1)
+    const mine = digest.entries.find((row) => row.body === 'the consolidated panel case')
+    expect(mine).toMatchObject({ skill: SKILL, feature: FEATURE, run_id: RUN_ID, severity: 'blocker' })
+
+    const timestamps = digest.entries.map((row) => row.created_at)
+    expect(timestamps).toEqual([...timestamps].sort().reverse())
+  })
+
+  it('indexes the counts a row is tagged with, keyed by all three coordinates', async () => {
+    const { digest } = await get('/api/annotations').then((r) => r.json())
+    const tally = digest.counts_by_run[`${SKILL}|${FEATURE}|${RUN_ID}`]
+    expect(tally.total).toBeGreaterThanOrEqual(1)
+    expect(['note', 'error', 'blocker']).toContain(tally.max_severity)
+    expect(digest.counts_by_feature[FEATURE].total).toBe(tally.total)
+  })
+
+  it('is a GET — the write surface is still exactly one route', async () => {
+    const response = await fetch(`${base}/api/annotations`, { method: 'POST' })
+    expect(response.status).toBe(405)
+  })
+})
+
+// The board could not previously show that a run had been annotated. The tags
+// ride along on the index the page already fetches, rather than costing a
+// second request the page could forget to make.
+describe('GET /api/index — annotation tags', () => {
+  it('tags the annotated run and its feature row', async () => {
+    await fetch(`${base}/api/annotate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ target: { skill: SKILL, feature: FEATURE, run_id: RUN_ID, kind: 'run', ref: null }, severity: 'error', body: 'tagged on the board' }),
+    })
+
+    const { l0 } = await get('/api/index').then((r) => r.json())
+    const feature = l0.features.find((row) => row.feature === FEATURE)
+    expect(feature.annotations.total).toBeGreaterThanOrEqual(1)
+
+    const run = feature.runs.find((row) => row.run_id === RUN_ID)
+    expect(run.annotations.total).toBeGreaterThanOrEqual(1)
+  })
+})
+
 describe('GET /api/artifact', () => {
   const query = (path) => `/api/artifact?skill=${SKILL}&feature=${FEATURE}&run=${RUN_ID}&path=${encodeURIComponent(path)}`
 
