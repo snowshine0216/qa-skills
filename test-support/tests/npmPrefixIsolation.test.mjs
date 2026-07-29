@@ -26,42 +26,59 @@ import { repoRoot } from '../testRoots.mjs'
 const REPO_ROOT = repoRoot()
 const RUN_SH = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'run.sh')
 
+// This file is the most expensive subprocess suite in the repo, by design: three
+// of its probes must REACH the nvm source to mean anything, and sourcing nvm was
+// measured at 4.2s / 5.4s / 8.2s on an IDLE host. Five such spawns against the
+// 30000ms default budget is already an inversion before any load is applied, and
+// lib/spawnTimeoutBudget.mjs cannot see it — a spawn with no `timeout` at all is
+// unbounded, which is that gate's documented limit #4.
+//
+// So the spawns are bounded and the budgets are declared explicitly. Bounding is
+// the point, not a side effect: an unbounded slow child surfaces as a vitest
+// testTimeout naming the TEST, while a bound surfaces as ETIMEDOUT naming the
+// SPAWN — and spawnResilient then gives the transient one retry.
+const SPAWN_TIMEOUT_MS = 45000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 90000
+
 describe('npm_config_prefix isolation', () => {
   it('is absent from the test process env, whichever npm invocation started the run', () => {
     expect(process.env.npm_config_prefix).toBeUndefined()
   })
 
-  it('run.sh --help succeeds with the inherited (scrubbed) env', () => {
-    const r = spawnResilient('bash', [RUN_SH, '--help'], { cwd: REPO_ROOT, encoding: 'utf8' })
+  it('run.sh --help succeeds with the inherited (scrubbed) env', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+    const r = spawnResilient('bash', [RUN_SH, '--help'], { cwd: REPO_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('Usage:')
   })
 
-  it('non-vacuous: an nvm-sourcing path still fails when npm_config_prefix is reintroduced', () => {
+  it('non-vacuous: an nvm-sourcing path still fails when npm_config_prefix is reintroduced', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     // A non-help argument: rejected by the arg parser, which lives BELOW the nvm
     // source — so nvm is reached, and dies, before the rejection is ever printed.
     const r = spawnResilient('bash', [RUN_SH, '--not-a-real-flag'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       env: { ...process.env, npm_config_prefix: REPO_ROOT },
+      timeout: SPAWN_TIMEOUT_MS,
     })
     // nvm's incompatibility exit code, propagated by `set -Eeuo pipefail`.
     expect(r.status).toBe(11)
     expect(`${r.stderr}${r.stdout}`).toMatch(/npm_config_prefix/)
   })
 
-  it('the same path exits non-11 once npm_config_prefix is absent (isolates the cause)', () => {
+  it('the same path exits non-11 once npm_config_prefix is absent (isolates the cause)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     // Without the variable the script gets past nvm and reaches the arg parser,
     // so exit 11 above is attributable to npm_config_prefix and nothing else.
-    const r = spawnResilient('bash', [RUN_SH, '--not-a-real-flag'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    const r = spawnResilient('bash', [RUN_SH, '--not-a-real-flag'], { cwd: REPO_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(11)
   })
 
-  it('#374: --help is immune to npm_config_prefix because it never sources nvm', () => {
+  it('#374: --help is immune to npm_config_prefix because it never sources nvm', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const r = spawnResilient('bash', [RUN_SH, '--help'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       env: { ...process.env, npm_config_prefix: REPO_ROOT },
+      timeout: SPAWN_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('Usage:')
