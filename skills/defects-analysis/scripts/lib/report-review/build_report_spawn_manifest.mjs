@@ -151,6 +151,10 @@ Do not mark as \`accept\` if any criterion fails. Be strict.
 `;
 }
 
+// No agentName: this prompt asks the dispatched agent to both write the report
+// draft AND self-review it, which is incompatible with qa-reviewer's report-only
+// contract (shared with qa-plan-orchestrator 5a/5b and qa-summary phase 4). Leaving
+// agentName unset dispatches an unrestricted general-purpose agent instead.
 export function buildManifest(prompt) {
   return {
     version: 1,
@@ -159,7 +163,6 @@ export function buildManifest(prompt) {
     requests: [
       {
         openclaw: {
-          agentName: 'qa-reviewer',
           args: {
             task: prompt,
             mode: 'run',

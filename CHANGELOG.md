@@ -1,3 +1,9 @@
+## [0.15.63.0] - 2026-07-29
+
+### Fixed
+
+- **defects-analysis Phase 5 no longer routes a combined generate+self-review task through the report-only `qa-reviewer` agent.** `build_report_spawn_manifest.mjs` hardcoded `agentName: 'qa-reviewer'` on a prompt titled "Report Generation + Self-Review Task" that asks the dispatched agent to both write `<runKey>_REPORT_DRAFT.md` and self-review it — but `qa-reviewer`'s contract is report-only ("Write findings only — do NOT edit the draft file"), shared with qa-plan-orchestrator's phases 5a/5b and qa-summary's phase 4. Git archaeology traced this to a one-line regression (`3938c037`): `agentName: 'qa-reviewer'` was bolted onto a combined-task prompt that predates `qa-reviewer`'s existence and was never rewritten to be report-only. Reverted by dropping the field so Phase 5 dispatches as an unrestricted general-purpose agent, matching how it worked before the regression and how qa-summary's phase 3 already does the same combined generate+self-review shape. Regression-tested in `build_report_spawn_manifest.test.mjs`: asserts the manifest never names a report-only-contracted agent while its prompt still asks for the draft, cross-checked against the real `.claude/agents/qa-reviewer.agent.md` contract text (plus a byte-identity check against its `.github/agents/` mirror, since the default `SUBAGENT_RUNTIME=copilot` dispatches from there).
+
 ## [0.15.62.0] - 2026-07-29
 
 ### Added
