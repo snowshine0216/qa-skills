@@ -38,6 +38,7 @@ import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/repor
 import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
 import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
+import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -203,7 +204,13 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   const found = reportFor({ mainRoot, skill, feature, runId })
   if (!found) return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk`)
 
-  const detail = buildRunDetail({ report: found.report, phaseNotes: skillProfile(skill).phaseNotes })
+  // The walk happens HERE, at the edge, and is handed to the reducer as data.
+  // buildRunDetail is pinned pure, so it cannot look at the disk itself — which
+  // is the property that lets it run against a half-written run directory. The
+  // ledger alone shows only what a phase declared: 26 files on BCIN-8194's
+  // pilot against 190 actually there.
+  const scanned = scanRunDir(found.run_dir)
+  const detail = buildRunDetail({ report: found.report, phaseNotes: skillProfile(skill).phaseNotes, scanned })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
   return sendJson(res, 200, { detail, source: found.source, run_dir: found.run_dir, notice: found.notice ?? null })
 }
