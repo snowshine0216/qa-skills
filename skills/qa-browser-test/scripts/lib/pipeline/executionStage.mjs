@@ -40,6 +40,14 @@ import {
  * explicitly defers the corrupt case to runExecution). Unreadable bytes are not a v3
  * manifest, so failing to detect v3 and falling through to the v2 guard is the correct,
  * fail-closed reading.
+ *
+ * DELIBERATELY still a bare catch, unlike the guard sites, which were converted to
+ * readJsonOrFailure. Nothing here renders a message, so there is nothing for a
+ * reason to reach — and the reason is not lost, it is only deferred: every path
+ * out of this null re-reads the same file where a message IS rendered. A v2
+ * signal reaches assertV2ManifestForRun, which names the failure; anything else
+ * reaches readExecutionInputs' unguarded readJson, which throws the attributed
+ * JsonParseError. Adding an unread reason here would be ceremony.
  */
 async function readFrozenV3Manifest(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)

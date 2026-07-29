@@ -17,7 +17,7 @@
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson } from '../../../../../lib/json-io.mjs'
+import { readJson, readJsonOrFailure } from '../../../../../lib/json-io.mjs'
 import {
   updateScenarioStepBoxes, updateScenarioStatus, updateStatusSummary, hasNonPendingStepBox,
   updateCheckBoxById,
@@ -101,8 +101,11 @@ export async function reconcileProgress(runDir) {
   const declaredScenarioIds = (parsed?.scenarios || []).map((s) => s.id)
   const declaredSignal = hasDeclaredV2Signal({ progressText: md, scenarioIds: declaredScenarioIds })
   if (declaredSignal) {
-    const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertManifestReadable({ signal: declaredSignal, manifest, hint: `runDir=${runDir}` })
+    // Still normalized to "unreadable" — the typed decision is unchanged. What
+    // changed is that the reason now reaches the message instead of being
+    // dropped by a bare catch (see readJsonOrFailure).
+    const { value: manifest, failure } = await readJsonOrFailure(join(runDir, 'coverage_execution_manifest.json'), null)
+    assertManifestReadable({ signal: declaredSignal, manifest, hint: `runDir=${runDir}`, readFailure: failure })
   }
 
   if (format === 'sharded') return reconcileSharded(runDir, parsed)
@@ -127,8 +130,8 @@ export async function reconcileProgress(runDir) {
   // header, so this never fires for the v1 path proper.
   const headerDriftSignal = hasV2ShapedHeaders(md)
   if (headerDriftSignal) {
-    const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
-    assertManifestReadable({ signal: headerDriftSignal, manifest, hint: `runDir=${runDir}` })
+    const { value: manifest, failure } = await readJsonOrFailure(join(runDir, 'coverage_execution_manifest.json'), null)
+    assertManifestReadable({ signal: headerDriftSignal, manifest, hint: `runDir=${runDir}`, readFailure: failure })
   }
 
   // Fail-loud guard: if task.json declares N>0 scenarios but the md matches 0 anchors,

@@ -101,9 +101,16 @@ export function isReadableManifest(manifest) {
  * signal(s) relevant to where it sits (see hasDeclaredV2Signal/
  * hasV2ShapedHeaders/hasV2Signal above).
  */
-export function assertManifestReadable({ signal, manifest, hint = '' } = {}) {
+export function assertManifestReadable({ signal, manifest, hint = '', readFailure = null } = {}) {
   if (!signal) return
   if (isReadableManifest(manifest)) return
+  // "missing, unreadable, or not a valid frozen manifest" is three findings with
+  // three different remediations, and the caller's reader knows which one it hit
+  // — it is the last frame that still has the path, the byte count and
+  // empty-vs-truncated. `readFailure` is the caller's describeReadFailure
+  // string; it is null for a merely ABSENT file, where there is nothing to
+  // report beyond the absence the sentence already covers.
+  const because = readFailure ? ` The file is present and could not be read: ${readFailure}` : ''
   const err = new Error(
     'V2_MANIFEST_REQUIRED: this run carries a coverage-contract v2 identity '
     + '(a coverage_contract_version: 2 marker or a v2-shaped scenario id '
@@ -111,7 +118,7 @@ export function assertManifestReadable({ signal, manifest, hint = '' } = {}) {
     + 'missing, unreadable, or not a valid frozen v2 manifest. Regenerate it '
     + 'by re-running the test_plan stage, or restore the frozen '
     + 'coverage_execution_manifest.json for this run before resuming '
-    + `execution/reconcile.${hint ? ` (${hint})` : ''}`,
+    + `execution/reconcile.${because}${hint ? ` (${hint})` : ''}`,
   )
   err.code = V2_MANIFEST_REQUIRED
   throw err
@@ -123,6 +130,8 @@ export function assertManifestReadable({ signal, manifest, hint = '' } = {}) {
  * progressText + scenarioIds in one call — this is what
  * pipeline/executionStage.mjs's runExecution guard uses.
  */
-export function assertV2ManifestPresence({ progressText = null, scenarioIds = [], manifest, hint = '' } = {}) {
-  assertManifestReadable({ signal: hasV2Signal({ progressText, scenarioIds }), manifest, hint })
+export function assertV2ManifestPresence({
+  progressText = null, scenarioIds = [], manifest, hint = '', readFailure = null,
+} = {}) {
+  assertManifestReadable({ signal: hasV2Signal({ progressText, scenarioIds }), manifest, hint, readFailure })
 }

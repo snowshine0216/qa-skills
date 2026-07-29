@@ -5,7 +5,7 @@
 // reconciling the progress document, and rebuilding the dispatchable + persisted
 // scenario views from it.
 import { join } from 'node:path'
-import { readJson } from '../../../../../lib/json-io.mjs'
+import { readJson, readJsonOrFailure } from '../../../../../lib/json-io.mjs'
 import { readProgressTextOrNull } from '../progress-tracking/progressRead.mjs'
 import { assertV2ManifestPresence, hasV2Signal } from '../coverage-contract/v2ManifestGuard.mjs'
 import { hasAnyScenarioResult } from '../unit-commit/findingsSummary.mjs'
@@ -32,8 +32,12 @@ export async function assertV2ManifestForRun({ runDir, task, progressText }) {
   const scenarioIds = (task.scenarios || []).map((s) => s.id)
   if (!hasV2Signal({ progressText, scenarioIds })) return
 
-  const manifest = await readJson(join(runDir, COVERAGE_MANIFEST), null).catch(() => null)
-  assertV2ManifestPresence({ progressText, scenarioIds, manifest, hint: `runDir=${runDir}` })
+  // Corrupt still normalizes to "absent" for the DECISION — that is deliberate
+  // and unchanged. The reason is carried alongside so the typed error can say
+  // which of "missing, unreadable, or invalid" it actually hit; a bare catch
+  // threw away the path, the byte count and empty-vs-truncated.
+  const { value: manifest, failure } = await readJsonOrFailure(join(runDir, COVERAGE_MANIFEST), null)
+  assertV2ManifestPresence({ progressText, scenarioIds, manifest, hint: `runDir=${runDir}`, readFailure: failure })
 }
 
 /**
