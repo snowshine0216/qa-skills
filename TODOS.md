@@ -146,13 +146,13 @@ annotations. Neither was caused by that branch and neither is in its scope.
   *Landed (v0.15.70.0):* the field is **deleted**, not synced, with `private: true` in its place —
   see the S9-leftovers item below for why one fact beats two that must agree.
 
-## Surfaced by the gate-blindness pass (v0.15.70.0) — recorded, not fixed
+## Surfaced by the gate-blindness pass (v0.15.70.0) — all four landed in v0.15.72.0
 
 Found while separating an absent `run.json` from an unreadable one. None was caused by that branch and
-none is in its scope. Full brief:
+none was in its scope. Full brief:
 [`docs/prompts/run-trace/leftovers-after-gate-blindness.md`](docs/prompts/run-trace/leftovers-after-gate-blindness.md).
 
-- [ ] **`indexIo.readDurable` is the same defect one file over, on the record the L0 board reads.** Its
+- [x] **`indexIo.readDurable` is the same defect one file over, on the record the L0 board reads.** Its
   first bare catch collapses `EACCES`/`EISDIR` into `NO_DURABLE_RECORD`, whose text is *"no durable
   record exists for this run; run the report CLI"* — false for a permissions problem, and it sends the
   operator to regenerate a record that is sitting right there. Its second catch answers
@@ -160,22 +160,51 @@ none is in its scope. Full brief:
   sentence. The module's own header three lines above states the rule the code breaks. Fix is already
   written one file over (`reportIo.mjs`'s `readRunJson`): `parseJsonNamed` + `describeReadFailure`,
   ENOENT split from the rest, reason carried into `index_reason`.
-- [ ] **Two raw `JSON.parse(readFileSync(...))` run.json reads throw unattributed** —
+  *Landed (v0.15.72.0):* exactly that. Absent / truncated / empty / `chmod 000` / parses-to-non-object
+  now produce five distinct `index_reason` strings, and the `chmod` one no longer says "no durable
+  record". `describeJsonShape` moved to `lib/json-io.mjs` so `reportIo` and `indexIo` reject a
+  non-object document in one wording rather than two. End-to-end: the reason survives
+  `buildCrossRunIndex`, `viewModel`'s `admissionOf` and the `run-trace index` CLI listing.
+- [x] **Two raw `JSON.parse(readFileSync(...))` run.json reads throw unattributed** —
   `lib/run-trace/migrate.mjs:25` and `skills/qa-plan-gap-miner/scripts/lib/runManifestState.mjs:23`.
   The LESSER half of the defect: they throw rather than swallow, so nothing goes silent; what is lost
   is the path, the byte count and empty-vs-truncated. A migration walking a tree of run dirs dies
   saying `Unexpected end of JSON input` without naming which one.
-- [ ] **`listRuns` swallows its `readdir` error and only one of three callers compensates.**
+  *Landed (v0.15.72.0), and the "lesser half" framing was WRONG for one of the two.* `migrate.mjs`'s
+  parse sat inside `catch { return null }`, so a truncated or `chmod 000` run.json became
+  `hasRunJson: false` and the plan reported `no_run_json` — the exact blanket message
+  `migrationPlan.mjs`'s own header warns "sends the next reader to a file that is present and
+  healthy". It now returns `runRegistry.listRuns`'s `{ data, present, readFailure }` shape and a new
+  `unreadable_run_json` fallback reason, checked ahead of the missing-field ladder. The gap-miner read
+  was the genuinely mechanical half: still throws, now with the path attached, and it gained its first
+  test file.
+- [x] **`listRuns` swallows its `readdir` error and only one of three callers compensates.**
   `collectIndexRows` probes `runsRoot` first and pushes to `walkErrors`, with a comment saying the
   bare catch cannot be changed as a rider because it is on `resolveDefaultRunDir`'s hot path.
   `listFeatureRuns` and `resolveDefaultRunDir` get the bare `[]`, which reads as "this feature has no
   runs" for a directory that could not be opened. A design decision — `{runs, error}` and update three
   callers, or document the probe as mandatory — not a drive-by throw.
-- [ ] **`REPORT_SCHEMA_VERSION` is still 1 after gaining `run.state_read_failure`.** Deliberate and
+  *Landed (v0.15.72.0) as `{runs, error}`.* Documenting a mandatory probe was rejected because four of
+  the five call sites had already forgotten it. ENOENT stays a real answer with `error: null`.
+  `collectIndexRows` dropped its duplicate probe; both `runReportCli`s and `run-trace prune` report
+  `RUNS_ROOT_UNREADABLE` instead of `NO_RUNS_FOUND` / `RUN_NOT_FOUND`; the WRITE path refuses with a
+  new `REFUSAL.RUNS_ROOT_UNREADABLE` rather than minting beside a run it could not see. Not the throw
+  the item warned against — `mintRunDir` cannot create a directory inside an unreadable `runs/`
+  either, so the run was already dead, it just died of an anonymous `EACCES`. The two
+  `resolveLatestRunDir*` read helpers drop the error deliberately, documented at both definitions:
+  their contract with `publish.sh` and `qa-summary` is one path on stdout.
+- [x] **`REPORT_SCHEMA_VERSION` is still 1 after gaining `run.state_read_failure`.** Deliberate and
   defensible (additive; consumers read through `orNull`/`isObject`; a test pins "absent is not
   damaged"), but the version now means "1" for two shapes and the next additive field faces the same
   question with no recorded answer. Decide the rule — breaking-only, or additive bumps too — and write
   it into `report.mjs`'s header.
+  *Landed (v0.15.72.0): BREAKING-ONLY, version stays 1.* `report.mjs`'s header now defines additive (a
+  field every consumer safely ignores, whose absence in an older record is not damage; a new member of
+  an open set) against breaking (removal, rename, type change, a change in what a value MEANS, a new
+  member of a set consumers branch on exhaustively), and states that a bump must arrive WITH a
+  compatibility read. The other six `*_SCHEMA_VERSION` constants in the layer point at it — a rule
+  written into one of seven sibling files is half a rule. Two tests make it operative: the literal `1`
+  is pinned, and the additive field is asserted to be emitted as `null` rather than omitted.
 
 ## Surfaced by the S9-leftovers pre-landing review — PRE-EXISTING, deliberately not fixed there
 
