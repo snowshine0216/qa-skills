@@ -9,6 +9,30 @@ import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// A HOOK carries its own budget (vitest.config.mjs hookTimeout, 30000) and
+// lib/spawnTimeoutBudget.mjs models `it()` bodies ONLY, so no gate can see this.
+// The beforeEach below is the most expensive hook in the repo: createStrategyTestRepoFixture
+// issues 8 unbounded execs (git init/config x3, cp -R of bin + lib, git add, git
+// commit) and this file adds 4 more (cp -R of two scripts trees, git add, git
+// commit) before one bounded CLI spawn — 13 children per TEST, not per file.
+//
+// Measured, not guessed: the 12 mustSpawn execs totalled 7.6s max across three
+// concurrent full-suite runs (3.6s idle), with no single exec above 1.4s — these
+// are cp/git, which amplify ~2x under load, unlike a node startup. 20000 covers
+// that with ~2.6x headroom; the bounded spawn adds 1 x MAX_ATTEMPTS x 30000.
+const FIXTURE_HOOK_BUDGET_MS = 80000
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
@@ -48,11 +72,11 @@ describe('runStage knowledge_save — finalize integration', () => {
     mustSpawn('git', ['add', '.'], { cwd: repoRoot })
     mustSpawn('git', ['commit', '-q', '-m', 'setup'], { cwd: repoRoot })
     // Begin a strategy-test run so finalize has something to consolidate.
-    const begin = spawnResilient(process.execPath, [ST_CLI, 'begin', 'TEST-KS-1', '--runs-root', runsRoot, '--repo-root', repoRoot, '--json'], { encoding: 'utf8' })
+    const begin = spawnResilient(process.execPath, [ST_CLI, 'begin', 'TEST-KS-1', '--runs-root', runsRoot, '--repo-root', repoRoot, '--json'], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(begin.status).toBe(0)
     stRunDir = JSON.parse(begin.stdout).run_dir
     seedRunDir(runDir, stRunDir)
-  })
+  }, FIXTURE_HOOK_BUDGET_MS)
   afterEach(() => {
     rmSync(repoRoot, { recursive: true, force: true })
     rmSync(runDir, { recursive: true, force: true })

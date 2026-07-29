@@ -12,6 +12,17 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
+// Both tests below call createStrategyTestRepoFixture() INSIDE the it() body, and that
+// fixture issues 8 unbounded execs (git init, 3x git config, cp -R of bin AND lib, git add,
+// git commit) before this file's own spawns. No gate models that: lib/spawnTimeoutBudget.mjs
+// credits only spawns written lexically in the body (its limit #1).
+//
+// Measured across 12 runs at 6x concurrency: 19.2s max for the first test, 32.6s for the
+// end-to-end one. The end-to-end test already carried a hand-set 50000 and STILL failed
+// twice at 44.5s, so that number was tight rather than wrong-in-kind.
+const FIXTURE_TEST_BUDGET_MS = 90000
+const FIXTURE_E2E_BUDGET_MS = 120000
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -28,7 +39,7 @@ function cleanEnv(extra = {}) {
 
 
 describe('Stage 1 init — multi-env environment.json', () => {
-  it('writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided', () => {
+  it('writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided', { timeout: FIXTURE_TEST_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-envs-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n- Core\n  - Basic\n    - Scenario A <P1>\n      - Step\n        - Verify\n')
@@ -78,7 +89,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
     }
   })
 
-  it('end-to-end: envParserCli → runStage init produces the BCIN-2681 shape', { timeout: 50000 }, () => {
+  it('end-to-end: envParserCli → runStage init produces the BCIN-2681 shape', { timeout: FIXTURE_E2E_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-e2e-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n- Core\n  - Basic\n    - Scenario A <P1>\n      - Step\n        - Verify\n')
