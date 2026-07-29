@@ -12,7 +12,7 @@ decomposition in the project.
 | 11 | [#461](https://github.com/xuyin_mstr/qa-skills/pull/461) | `parseArgs` | 77 → 28 | merged |
 | 12 | [#479](https://github.com/xuyin_mstr/qa-skills/pull/479) | `runProfileCollection` | 72 → 35 | merged |
 | 13 | [#484](https://github.com/xuyin_mstr/qa-skills/pull/484) | `runV3Execution` | 59 → 35 | merged |
-| 14 | _(pending)_ | `runKnowledgeSave` | 52 → 38 | open |
+| 14 | [#485](https://github.com/xuyin_mstr/qa-skills/pull/485) | `runKnowledgeSave` | 52 → 38 | open |
 
 Across the batch: `oversizedFunctions` **40 → 35**, `oversizedModules` unchanged at **44**, cycles
 still **2**, `reverseDeps` and `unresolvableDynamic` empty throughout. Every baseline prune was
