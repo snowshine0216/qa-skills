@@ -23,8 +23,11 @@ Branch `claude/qbt-ratchet-runtestplan-5b71c3`. The worktree at
 | --- | --- | --- |
 | _(pending — see "Status" below)_ | **`runTestPlan`** — 119 → 26 lines across 5 collaborators | open |
 
-`origin/main` was `c764bc6f` at branch time and must be re-checked immediately before the PR is
-opened — see the #455 register entry, which still applies in full.
+`origin/main` was `c764bc6f` at branch time and **had moved to `6d4d983d` by the time the PR was
+opened** — #456 (Stage 6 lane-dispatch fixes, which touch qa-browser-test production code) and
+#457. It was merged and the whole 22-probe post-split round was **re-run against the merged tree**
+rather than shipping pre-merge evidence. The re-check also surfaced a 13th broken citation. #455's
+register entry holds exactly: this session did not fetch between branch time and that check.
 
 ## Environment
 
@@ -58,12 +61,21 @@ npm run ratchet:qbt
 - [x] **`stageDispatch.mjs` is byte-unchanged** — `git diff` against it is empty, so the #446
       `Object.hasOwn` STAGE_HANDLERS table is untouched and `test_plan: runTestPlan` still wires
       the same exported name.
-- [x] **13 new tests**, all proven to bite. **Twelve comment citations repointed** across 12
-      files, every one line-neutral (`+N -N` equal per file) and comment-only (proven by
-      filtering the diff to lines not starting with `//` or `*` — the result was empty).
-- [x] **Suite**: **6,878 → 6,891 total** (exactly the 13 new cases), same 2 failures in the same
-      1 file (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing),
-      `numFailedTestSuites` 1 before and after. `ratchet:qbt` and `ratchet:qpo` both exit 0.
+- [x] **13 new tests**, all proven to bite. **69 probes across five rounds** — 19 pre-split
+      (round 1, discarded — see finding 1), 19 re-run with the corrected rule, 4 confirming the
+      gap tests flip `NO_BITE → BIT`, 22 post-split, and 22 re-run post-merge. Every probe
+      re-read its file after `git checkout --` and confirmed byte-identity against
+      `git show HEAD:<path>`. **Both equivalence probes correctly `NO_BITE`**; the comment-only
+      **CONTROL** silent in every round.
+- [x] **13 comment citations repointed** across 13 files, every one line-neutral (`+N -N` equal
+      per file) and comment-only (proven by filtering the diff to lines not starting with `//`
+      or `*` — the result was empty).
+- [x] **Suite**: **6,878 → 6,891** pre-merge (exactly the 13 new cases), then **6,896** after
+      merging `origin/main`. Same 2 failures in the same 1 file
+      (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing), `numFailedTestSuites` 1
+      — confirmed stable across two consecutive full runs, because a third failure on the first
+      post-merge run was the known-flaky `runStageEnsureLanesAuthed` bash test. `ratchet:qbt` and
+      `ratchet:qpo` both exit 0.
 
 ## The findings this pass produced
 
@@ -170,7 +182,9 @@ three keys and no `test_plan` entry. Both verified on the shipped tree by runnin
 **Twelve claims broke; two were checked and survived.** Applying #448's rule per claim, grepping
 the verb rather than the symbol:
 
-- **BROKE** — `reviewSpawnBudget.mjs:16`, `finalReportDispatch.mjs:5`,
+- **BROKE** — `progressApprovalStage.test.mjs:191` (found only on the post-merge re-check — it
+  pairs `testPlanStage.mjs` with `runProgressPlanningStage`, whose caller is now
+  `testPlanV2Dispatch.mjs`), `reviewSpawnBudget.mjs:16`, `finalReportDispatch.mjs:5`,
   `depClassifierSpawnBudget.mjs:18`, `reviewDispatch.mjs:25` and `:33`,
   `shardedGateRouting.mjs:36`, `coverageGate.mjs:57`, `progressPlanningStage.mjs:9` and `:78`,
   `progressApprovalStage.mjs:267`, `userPlanApprovalStage.mjs:13`,
@@ -246,14 +260,14 @@ npx vitest run skills/qa-browser-test lib test-support
 
 Expect **2 failed tests across 1 failing file**
 (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`, pre-existing — do not fix it), out of
-**6,891 total**. Establish it with `--reporter=json --outputFile=<path>` and gate on
+**6,896 total**. Establish it with `--reporter=json --outputFile=<path>` and gate on
 **`numTotalTests` and `numFailedTestSuites`**, NOT `numPassedTests`, which drifts with a variable
 pending count.
 
 Total-count progression across the last eight passes, for scale only: 6,409 → 6,433 → 6,486 →
-6,579 → 6,813 → 6,847 → 6,878 → 6,891, rising because unrelated PRs land between decompositions —
+6,579 → 6,813 → 6,847 → 6,878 → 6,896, rising because unrelated PRs land between decompositions —
 always re-measure rather than trusting any of these numbers. The qa-browser-test-only count is
-**4,465**.
+**4,470**.
 
 **Five** failing files means you are in the main checkout hitting `LEFTOVER_INBOX`
 (`skills/strategy-test/drafts/inbox.md`, the user's untracked drafts). Use a worktree; do not
