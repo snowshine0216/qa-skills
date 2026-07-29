@@ -46,43 +46,6 @@ five more times. Full detail in `docs/handoffs/2026-07-28-bcin-8194-backtest.md`
 S7 (cross-run index + eligibility floor) still comes first per
 `plans/2026-07-26-run-trace-observability.md` revision 3.
 
-- [x] **Traceability rows must carry exactly one `change_id`.** A cell holding `PR-16224 + PR-16279`
-      made BOTH ids unresolvable against the frozen evidence inventory, and the spine's citation then
-      failed the phase-5a fixture-feasibility gate three phases downstream, naming the spine value
-      rather than the traceability row. Teach the phase-1 GitHub prompt one id per row, and reject a
-      multi-id cell at phase-1 post-validation where the cause is still visible.
-      *Landed:* `lib/context/traceabilityRowContract.mjs` (new, pure — also now the single home of
-      the change_id column parser `phase3RiskGate.mjs` used to own), wired into
-      `postValidatePhase1` as a code-2 halt, plus the one-row-per-change rule in
-      `phase1ArtifactRequirements.mjs`.
-- [x] **Phase 5a's no-diff baseline is the wrong file.** `draftPathResolver.mjs:63` maps
-      `phase5a: 'phase4b'`, so once phase 4.5 injects a scenario the draft already differs and the
-      gate passes vacuously — phase 5a closed `PHASE_5A_COMPLETE` on a byte-identical draft with a
-      `return phase5a` disposition standing, carrying five blocking findings (including a P0 value
-      misbinding) past. Resolve the baseline to the phase's own input: `phase4_5` when the XF audit
-      ran, `phase4b` when it did not.
-      *Landed:* `resolvePreviousDraftPath` now resolves an optional interposed phase from the ACTUAL
-      artifact on disk for phase5a (`phase4_5`) exactly as it already did for phase4b (`phase4c`).
-- [x] **Phase-7 objects-manifest livelock.** `emitObjectsManifest` deletes `objects_to_create.json`
-      whenever it is older than the plan, and at the finalization-companion step that plan is
-      `qa_plan_final.md` (`phase7PlanPromotion.mjs:137`), rewritten on every pass — so the manifest is
-      stale by construction and the classifier re-dispatches forever. Compare against the phase's own
-      input draft instead.
-      *Landed:* `emitObjectsManifest` takes a `baselinePath` (default `planPath`, so every other
-      caller is unchanged); `writeFinalizationCompanions` passes the phase's input draft. Both the
-      root manifest and the staged classifier output are judged against it.
-- [x] **The dep-classifier must key `scenarios[]` by scenario title.**
-      `executionCampaignGrouping.mjs:52` joins on title first, then id; the classifier invented
-      `scenario-NN` ids, so nothing resolved and 9 P0/P1 campaigns came back `fixture_binding:
-      "unbound"`. State the join key in `buildDepClassifierPrompt`, note that most scenarios inherit
-      their fixture via `From Common Setup CS-N` (of 29 unbound scenarios, zero named one directly),
-      and that `executionContractEmission.mjs:161` passes `strategy_objects` alone — so a P0/P1
-      scenario listed only under `environment_prerequisites` stays unbound.
-      *Landed:* all three facts in `buildDepClassifierPrompt` AND in
-      `.github|.claude/agents/qa-dep-classifier.agent.md` — the agent definition said "by ID" and its
-      schema examples literally showed `["scenario-08", "scenario-10"]`, which is where the invented
-      ids came from. `source_scenario_id` on the two `*_fixture_bindings[]` arrays was left alone:
-      it is consumed by qa-browser-test, not by this join, and changing it would be a guess.
 
 ## PR #458 — raised during review, deliberately not fixed (v0.15.59.0)
 
@@ -161,56 +124,6 @@ prototype-key cases). These four are what I deliberately left.
 The dashboard's job is to surface upstream defects; fixing them is separate work
 (`plans/2026-07-29-s9-minimal-dashboard.md`, Out of scope). These are what it made visible.
 
-- [x] **The completeness gate counts a declared output that was LATER written as still missing.** Root
-      cause located: `completenessChecks.mjs:58` pushes onto `declaredOut` for **every** io record with
-      `present === false`, and `:66` filters only relocations. There is no supersession by a later
-      record for the same path. BCIN-8194's `20260728T034041Z-020d2b9d` trace carries **6** io records
-      for `qa_plan_final.md`, all `phase7::1 dir=out declared=true` — four `present:false` during the
-      failed promotion rounds (10:06–10:11), then two `present:true` (10:27, 11:45). The gate reports
-      the four and ignores the two, so the pilot's `completeness.verdict` is **`fail` with 4 violations
-      on a file that is on disk with a matching sha**. The four identical detail strings are four
-      records, not four paths. `traceEvidence`'s own header already argues the fix's shape for the
-      `relocated` set — *"collected across the whole trace rather than checked inline, because the
-      relocation record may be written after the declaration it supersedes"* — and `endedKeys`' header
-      states the principle — *"before a stage ends, 'the declared output is missing' is not yet a fact
-      about the run"*. Both apply within an attempt that retried. Fold `declaredOut` per `(key, path)`
-      and keep the last record's presence. **This changes the flagship traced run's headline verdict**,
-      so re-generate the pilot report after fixing and re-check the dashboard's `outstanding` count.
-      *Landed:* `traceEvidence` folds `declaredOut` per `(key, path)`, last record wins; a non-boolean
-      `present` is "not recorded" and supersedes nothing. Four cases in `completeness.test.mjs` cover
-      supersession, a trailing `present:false` (ONE violation, not three), two paths staying two, and
-      one attempt's success not clearing another's. Pilot re-generated: `fail`/4 → `pass`/0, and the
-      dashboard's phase7 row lost its `4 outstanding` chip.
-- [x] **phase7 parses a subagent output before it exists and rethrows a bare `SyntaxError`.** The trace
-      shows an llm `dispatched` at 10:25:55.710, the stage re-opening at 10:27:10.267 (a `--resume`),
-      and failing 23 ms later with `SyntaxError: Unexpected end of JSON input` — no path, no code, no
-      `NEXT_ACTION`, unlike every other halt in that run. Every `*.json` in the run dir parses today,
-      so the file was empty or truncated only at that instant: the resume path read the classifier's
-      output before the dispatch had produced it. Same class as the `assertScenarioResultShape` fix
-      already shipped for qa-browser-test's report builders (v0.15.66.0) — name the file, the field and
-      both types, and carry a code. The dashboard now makes the error legible; it cannot say which file.
-      *Landed:* `lib/json-io.mjs` gained `parseJsonNamed`, which names the path and byte count,
-      separates EMPTY (a dispatched step has not written it yet) from TRUNCATED (a cut-off write),
-      quotes the parser's own reason, and carries `JSON_PARSE_FAILED`. It EXTENDS `SyntaxError`, because
-      `xfReservoirCategorize`'s `isParseError` classifies on `instanceof SyntaxError`. `readJson` routes
-      through it, so all 203 call sites gained attribution; `requestFulfillmentTracking`'s three raw
-      parses did too — `assertRequestFulfillmentReady` is the phase-7 resume's second call, and its
-      absence branch already named the path while its parse branch did not. Note for the record: the
-      trace does NOT support "read the classifier's output" as the site. The failure precedes the
-      `prompt_sidecar` step that the classifier dispatch emits, so it happened before the prompt was
-      built. Which file it was is exactly what the bare error destroyed.
-- [x] **A hand-edited `run_report.json` is served verbatim with no schema check.** Raised by the
-      adversarial review: out-of-order or duplicate attempt numbers produce a garbled recovery label
-      ("...on attempt 2, 0 on attempt 2"). Unreachable from any run the pipeline writes, because
-      `attemptsFromCost` sorts and de-dupes — it needs a human editing the file. Validating the report
-      on read is the fix if that ever stops being true. *Landed:* not as validation-on-read. `phaseRow`
-      normalizes at the point of consumption — folds by attempt number (last wins) and sorts ascending,
-      exactly as `attemptsFromCost` does — because `standing` and the recovery sentence are both decided
-      by POSITION in that list. A pipeline-written report passes through unchanged.
-- [x] **`buildL0` throws if handed `{features: <non-array>}`.** Unreachable today: `buildCrossRunIndex`
-      always yields an array. Worth a guard only if the view model ever gains a second caller.
-      *Landed:* reads `list(index?.features)`, the same guard every other list in the module goes
-      through. Still unreachable; the render layer is just the worst place to discover the exception.
 
 ## Surfaced by the S9-leftovers pre-landing review — PRE-EXISTING, deliberately not fixed there
 
@@ -246,11 +159,6 @@ operator with its cause deleted.
 
 ## Tests
 
-- [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
-      The predicate and the prompt block are covered; this call site is exercised only end to end.
-      *Landed:* four cases in `test/spine/finalizeSpineContract.test.mjs` covering flag-on, flag-off,
-      falsy-value, and the invariant that nulling affects only the consumption check's view and never
-      `source_accounting`. Mutation-checked (dropping the predicate turns the flag-on case red).
 - [ ] **A `lib/eval-harness` case for the combined-`change_id` cell.** PR #458's fix 1 is two
       surfaces, and only one of them is tested. The phase-1 halt is covered by 13 contract cases and
       3 wiring cases, so a `PR-16224 + PR-16279` cell that reaches post-validation is caught. Nothing
@@ -266,29 +174,6 @@ Full sequencing lives in `plans/2026-07-28-run-trace-qa-browser-test.md`; the ne
 starting point is `docs/handoffs/2026-07-28-run-trace-qa-browser-test-b0.md`. These two are
 *shipping known-open*, not merely unstarted:
 
-- [x] **strategy-test data stranding is closed — by the fold-in, not by a resolver change**
-      (v0.15.55.0, plan decision 5). `run.json.strategy_test_run_dir` is now absolute under
-      `<run-dir>/strategy-test/<FEATURE_KEY>/`, so it inherits the already-main-root-resolved run
-      dir instead of needing a second resolver.
-      **`repoRoot.mjs` was deliberately left module-location-derived**, correcting the prior
-      entry here: its result is *not* a data root. It is passed as `--repo-root`, which
-      `lib/strategy-test/sessionRunner.mjs:225` hands to `stageFile({ cwd: repoRoot })` →
-      `git add`. Repointing it at the main worktree would make a worktree's `knowledge_save`
-      stage stage git-tracked knowledge articles into the MAIN checkout's working tree, onto
-      whatever branch it has out. It is correctly worktree-local at 11 of its 13 call sites, and
-      the approved plan's B0 file list never included it.
-- [x] **The 20 qa-browser-test output directories are migrated** (v0.15.55.0, operator-approved).
-      20 moved, 6 skipped as `already_migrated`, all six variants grouped under their base feature.
-      **All 13,251 files byte-identical** — a sha1 manifest of the whole tree was diffed before and
-      after — and the staging directory cleaned up.
-      **`latest` pointers had to be written by hand for four features.** No legacy run carries
-      `finalized_at`, so the migration wrote zero pointers, and `resolveLatestRunDirIn` falls back
-      to the *lexicographically last* run — which is not recency. `BCIN-8194` resolved to a 37-file
-      backup instead of the 444-file run, `BCIN-8211` to a 20-file "descoped-discarded" variant
-      instead of 981 files, and `BCDA-9359` to an **empty** directory. Pointers were written via
-      `writeLatestPointer` for `BCIN-8194`, `BCIN-8211`, `BCDA-9359` and `BCED-4819`, and all 20
-      features verified to resolve to a non-empty run. **Migrating any other skill will hit this**
-      whenever its runs predate `finalized_at`.
 - [ ] **6 pre-sandboxing test-debris directories sit in the operator's real output tree** —
       `BCFR-1785220663727`, `BCFR-1785220709933`, `qabt-GF2lnv`, `qabt-a7fwDd`,
       `test-dry-run-1785220659960`, `test-dry-run-1785220699967` under
@@ -303,7 +188,6 @@ starting point is `docs/handoffs/2026-07-28-run-trace-qa-browser-test-b0.md`. Th
 The canonical register is `skills/qa-plan-orchestrator/benchmarks/defect-recall/MILESTONES.md`
 (Required Approvals A1/A2/B1/C1/C2 + Named Follow-Ups). Pointers:
 
-- [x] **Pre-replay (blocks Milestone-A holdout replay):** make the benchmark contamination scan case-insensitive; exclude the 3 active knowledge articles naming BCED-4819 from replay inputs.
 - [ ] **Milestone-A exit:** frozen-digest replays and 12/12 semantic calibration are recorded; independent QA-architect adjudication of the sealed BCED-4819 holdout and authority signatures remain. `eval:execution-contract-shadow` is green; `eval:defect-recall` remains red until the holdout is independently adjudicated.
 - [ ] **Enforce approval (browser-test maintainer):** live v3 Stage-6 dispatch, observable substitution, probe vocabulary, and P2/P3 budgeting are implemented and the offline shadow gate is 40/40; live shadow canary evidence and the maintainer signature remain.
 - [ ] **Phase-7 promotion has no run-dir interlock** — two concurrent promotions on one runDir can interleave archive/write of `qa_plan_final.md` and the sidecar (pre-existing single-writer assumption; found by v0.15.48.0 adversarial review). Revisit only if concurrent promotion becomes a real pattern.
@@ -338,7 +222,6 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
 
 ## Followups
 
-- [x] **qa-summary phase4 refactor loop has no proactive verification that the draft actually changed.** Fixed 2026-07-29 (PR #463): `return phase4` dispatches a `qa-summary-refactor` subagent that must write a completion marker (`context/phase4_refactor_summary.md`) before the loop re-enters review. **Closed 2026-07-29 (follow-up):** the marker only proved the pass *ran*, so a no-op refactor still bought a review round that re-flagged the identical findings — three of those exhausted `MAX_ROUNDS` with the draft never fixed. `emitRefactorSpawn` now records the draft's SHA-256 in `task.phase4_refactor_draft_digest` before persisting any round state (a missing draft BLOCKs without burning the round), and the `refactor_requested` re-entry re-hashes: byte-identical → BLOCK (exit 2) with `review_status`/round left intact so re-running step 1 re-dispatches the refactor. The step-1 resume re-emit re-baselines against the current draft, so a second pass cannot satisfy the check for free against a stale digest. Runs dispatched before the guard existed carry no digest — they warn on stderr and proceed rather than blocking. The subagent prompt and `qa-summary-refactor.agent.md` now state the draft must actually change. **Residual by design:** "changed but still wrong" is a judgement, so it stays the reviewer's call on round N+1 — this closes the mechanical no-op only. `skills/qa-summary/scripts/lib/review/phase4.mjs`; regression coverage in `skills/qa-summary/scripts/test/review/phase4_refactor_loop.test.mjs` (`phase 4 refactor pass must actually change the draft`).
 - [ ] **qa-summary phase1 `--post` is not idempotent on retry (found during pre-landing review of the BCIN-8337 phase1 data-loss fix, v0.15.60.0).** `runPhase1Post` rejects `task.phase1_step === 'feature_context_done'` with `BLOCKED: Expected phase1_step 'feature_context_spawned'…` and exit 2 (`phase1.mjs:165-168`), and `orchestrate.sh` hard-aborts the whole run on any `BLOCKED:` line. So retrying `phase1.sh --post` after it already succeeded once — a network retry, or an agent re-reading SKILL.md and re-running the step — kills the run with a message implying corruption rather than "already done." Same class of bug as the main-mode re-entry fix that just landed; the fix is symmetric (`--post` should also short-circuit to `PHASE1_ALREADY_DONE` / exit 0 when already done). Not fixed in v0.15.60.0 to keep that PR scoped to the reported data-loss path. `skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`.
 - [ ] **qa-summary phase1 main mode still fully re-derives (Jira re-fetch, planner re-resolve, duplicate spawn manifest) on re-entry while `phase1_step === 'feature_context_spawned'`, i.e. before `--post` has run (found during the same review, v0.15.60.0).** The v0.15.60.0 fix guards against re-entry AFTER `feature_context_done` (the destructive case) and, as defense in depth, now preserves already-persisted non-empty seed content on ANY re-entry — so this no longer causes data loss. What's still open: it does redundant work (Jira CLI call, planner artifact re-resolution) and emits a second `phase1_feature_context_manifest.json` spawn manifest, which could confuse a subagent dispatch already in flight. This is the direct symptom of the separately-tracked bug where `task.current_phase` never advances past `'phase1'` even after phase 1 fully completes (so `resolveResumePhase.mjs` keeps resuming into phase1 main mode on every `orchestrate.sh` re-invocation) — closing that bug at the resume-phase level would likely eliminate the trigger for this re-entry entirely; a local guard here would need to also decide what "already spawned, not yet posted" should safely no-op to. Deferred as out of scope for the v0.15.60.0 data-loss fix. `skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`, `skills/qa-summary/scripts/lib/run-lifecycle/resolveResumePhase.mjs`.
 - [ ] **strategy-test — two unpromoted ACL findings are sitting in gitignored scratch and will be lost on worktree cleanup (found 2026-07-21 during the BCIN-8171 re-test).** `skills/strategy-test/drafts/inbox.md` holds two captures from the original 2026-07-17 BCIN-8171 run, both marked `proposed_destination: domain-skills/library/object-acl-rights.md` — a file that was never written. They are genuinely useful and non-obvious: (1) the canonical `DssAccessRight` bit enum with the fact that bit 2 (`U/E`) is a **derived** flag — the server sets it only when both Use(64) and Execute(128) are present and strips it otherwise, so granting "Browse + Use/Execute" means PUTting `rights=193` and reading back `195`; and (2) that reading a partial-rights user's *effective* acg needs a Browse-only endpoint (`GET /api/folders/{parentId}` or `GET /api/searches/results?...&pattern=4`) because `GET /api/objects/{id}` requires the Read right and 403s — with `api/searchObjects` 405ing and `api/objects/search` 400ing on this build. The path is gitignored (`.gitignore:88`), so nothing preserves this. Promote both into `skills/strategy-test/domain-skills/library/object-acl-rights.md`, then clear the scratch file. Note the same non-empty scratch file is also the trigger for the known pre-existing `seedIngestion` / `runShDryRun` test-isolation flake, so promoting it turns 12 red tests green as a side effect.
@@ -514,7 +397,6 @@ The v2 coverage contract (ADR 0024) landed with its authoritative data path (man
 - [ ] **Wire v2 `test_progress.md` checkbox reconciliation into the live execution loop.** `updateCheckBoxById` (`progressMdWriter.mjs`) and `reconcileChecksById` (`progressReconciler.mjs`) are built + tested but no production caller ticks v2 check/setup boxes — the v1-only `updateScenarioStepBoxesInFile` no-ops on v2's dash-bulleted `- [ ] \`check_id\`` lines. Effect: the human-readable markdown projection stays `[ ]` after a passing v2 run while the JSON source of truth is correct. `skills/qa-browser-test/scripts/lib/runStage.mjs::runExecution`.
 - [ ] **Wire fingerprint-gated resume + carry-forward into the live loop.** `planCheckResume`, `firstIncompleteCheck`, `canCarryForwardCheck`, `carryForwardResults` are implemented + tested but have no live caller. Once wired, the stale-manifest resume guard (currently fail-loud) can become regenerate-a-new-revision + carry-forward compatible results per ADR 0024 decision 12. NOTE: `canCarryForwardCheck`'s identity intentionally excludes assertion text — verify no false-pass carry-forward before enabling.
 - [ ] **Wire secondary parity-canary batching.** `batchSecondaryCanaries` (`scheduler.mjs`) and `planCheckExecutionOrder`/`planScratchCleanup` (`scratchLifecycle.mjs`) are built + tested but `buildScenarioBatchManifest` never passes `canaryWaves` — batching is dormant. Effect: less lane-optimization, never wrong coverage.
-- [x] **Minor hardening (P1s from ship adversarial review): DONE (2026-07-20).** `handleReviewExhausted`'s `unlink(resultPath).catch(()=>{})` swallows errors silently (could replay a stale operator choice); a v2→v1 mid-run source-plan downgrade wedges the run (generator re-derives v1, disk consumers read the stale v2 manifest → gate loop → hard throw). Both fixed in `9346a5f2`: the `resultPath` unlink now rethrows every non-`ENOENT` error instead of swallowing it, and a frozen v2 coverage manifest is rejected outright when the source plan has downgraded to v1 rather than being silently honoured. Guarded by `reviewExhaustion.test.mjs`, `reviewExhaustionCleanup.test.mjs` (added in `aeae7559`, covers the ENOENT-tolerance half so the rethrow cannot regress into a hard failure on a genuinely-absent file), and `coverage-contract/manifestWiring.test.mjs`. NOTE: this fixed the `resultPath` site **only** — two sibling blanket unlink catches remain open, tracked separately below.
 - [ ] **Emitting a Stage-6 spawn manifest burns a dispatch attempt even when nothing is dispatched — 3 idle `--resume`s strand a unit permanently, silently.** `generation` is not stored; it is derived as `attemptCount + 1` where `attemptCount` counts `scenario_start` events in `events.jsonl` (`runStage.mjs:1783-1785`, `:1936`), and **`run.sh --resume` writes a `scenario_start` for every unit in the batch at emit time** — before any executor runs. Eligibility requires `attemptCount < MAX_SPAWN_ATTEMPTS` (=3, `runStage.mjs:69`, `:1786`, `:1832`), so three emit-without-dispatch cycles make a unit permanently ineligible for the batch loop with **no warning anywhere**. Hit live on the BCIN-8337 run 2026-07-17: two exploratory `--resume` calls (no dispatch) silently took scenarios 14/17/18 to 2/3 before it was noticed; 11 units now sit at 2/3 with one attempt left each. A session that emits a manifest and then dies (context exhaustion, crash) burns an attempt per unit for free. **Fix options:** only write `scenario_start` when a dispatch actually occurs; or add an emit-only/dry-run mode; or warn at emit time when a unit's `attemptCount` is about to reach the cap, and when a burned attempt has no matching result. At minimum, surface the burn count in the emitted manifest so the operator can see it. **Effort:** S–M. **Priority:** ~~P1~~ DONE (2026-07-20). **Fixed in `5356ed11`** — took the first option: emitting a Stage-6 manifest no longer writes `scenario_start`. The attempt is charged only when the orchestrator calls the `mark-scenario-dispatched` sub-command after a real dispatch, so an exploratory or died-mid-session `--resume` costs nothing. A `mark-scenario-dispatched` carrying a malformed or missing `--attempt` now exits 2 loudly rather than recording `NaN`. Guarded by `runStageRetry.test.mjs`, `runStageMarkDispatched.test.mjs`, `runStageExecutionInterimEnd.test.mjs`, and `skillMdV2.test.mjs` (the SKILL.md contract). **Trade-off introduced:** Stage 6 emission is no longer self-bounding against a non-compliant orchestrator — see the new follow-up below.
 - [ ] **No diagnostic when a dispatched check is never journaled (v0.15.34.4 review residual).** `checkResult.mjs:15-16,34` defaults an un-journaled check to `pending`, `atomicUnitCommit.mjs:104-112` folds it in without comment, and `statusAggregate.mjs:125` maps it to `partial` — while `commitUnit` still returns exit 0. So a check the executor genuinely evaluated as `fail` can surface as `partial` ("not fully covered") with nothing anywhere warning. The v0.15.34.4 fix closed the *emission* half of this (the taught `mark-check` command now carries `--evidence`, and an evidence-less terminal status is rejected at the usage boundary), but the *detection* half is still open: if a verdict never lands for any other reason, the run degrades quietly rather than loudly. **Fix:** emit a `console.warn` (or a run-dir failure marker) in `commitUnitLocked` naming every required check still `pending` at commit, so the signal survives a piped executor that never sees an exit code. **Effort:** S. **Priority:** ~~P1~~ DONE (2026-07-20). **Fixed in `9346a5f2`** — the incomplete-coverage path now names the specific pending required check IDs instead of degrading anonymously, so a check that was never journaled is identifiable from the output alone. Result semantics are deliberately unchanged (`partial` is still `partial`); this closes the *detection* half only, as the entry scoped it. Guarded by `atomicUnitCommitCheck.test.mjs` and `coverage-contract/checkResult.test.mjs`.
 
@@ -1320,58 +1202,9 @@ style regression rather than a correctness risk.
 Landed the C-Iso + C-Fence parallel-safety primitives
 (`docs/2026-06-10-qa-browser-parallel-safety/`), back-compatible with the serial executor:
 
-- [x] **C1 — per-scenario `attempts/<gen>/` ownership + fenced promote** (`unitContainer.mjs`
-      helpers + `selectPromotableAttempt`; `commitUnit` promotes only the current generation;
-      no-`attempts`/gen=1 falls back to canonical unchanged).
-- [x] **C2 — `finding_id` identity re-key** (`<unit_id>:<gen>:<seq>`) across
-      `findingSchema`/`consolidator`/`findingsSync`/`sessionRunner.finalizeRun` in lockstep,
-      `captured_at` kept as the `groupAndSort` sort key, + namespaced back-fill; `findings_captured`
-      counted per-scenario.
-- [x] **C3 — fenced recovery** (`laneRecovery.closeAndVerifyGone`: `close`+`list` oracle, never
-      `kill-all`; generation + fenced promote).
-- [x] **C4 — `flock` single-writer commit** (zero-dep O_EXCL `commitLock.withCommitLock` around the
-      whole `commitUnit` + the `events.jsonl` append; lock `maxAge` ≥ the 30-min in-lock
-      `runFindingsSync` ceiling).
 
 Remaining (sibling plans, NOT in Plan B):
-- [x] **Plan C** — DONE (v0.15.16.0; run dir `docs/2026-06-10-qa-browser-sessions-scheduler/`). Live capability
-      adapter (`captureAdapter.mjs`: `normalizeCapture`/`parseStructuredCapture`/`decideCaptureCapability`,
-      Amendment A cross-channel collapse, real-fixture golden), Amendment B (`authToken` query-param redaction)
-      + nits #3/#4/#5 resolved, per-lane session names + round-robin scheduler (sliding-semaphore reuse, drop
-      chapter-asc / keep prereq gate), per-lane manifest (`attempts/<gen>/` + screenshot pin), Stage-5.5
-      preflight command builders + fallback, screenshot-sweep parallel guard, C3/C2 executor-prompt wiring,
-      SKILL.md contract update. All flag-gated; full vitest suite green. **Deferred (Non-goals):** live-golden
-      T2 / 5-lane==1-lane equivalence (blocked on a pinned defective MSTR build — Plan D / live-env session).
-- [x] **Phase 2 (oracle + persistence + issue-filing)** — DONE (v0.15.17.0; run dir
-      `docs/2026-06-11-qa-browser-phase2-oracle/`; PRs #265/#266/#267 → feature branch). C1 invariant oracle
-      (QPO `operation_class` + `invariants.json` + minted `inv_id` + two-stage `operation_class`/runtime-predicate
-      binding + lone-selector control; `relocation.md` reframe), in-place persistence probe (scratch
-      Save-As → direct-Save + scratch naming + GC builder), report-only defect surface + env-gated/precision-guarded
-      Stage-9 filing (`defectTriage.mjs`). All additive, flag-/env-gated, unit-tested; full repo vitest 5049/5049.
-      **Deferred to Plan D / live-env** (see run dir `ISSUE-REPORT.md`): live `runStage.runExecution`
-      opts-population + eval-protocol (T1/T2/T3) + precision measurement.
 - [~] **Plan D** — eval harness. **Buildable subset LANDED** (branch `plan-d/eval-harness-t1-wiring`):
-      - [x] **T1 trace-replay formalized** — `benchmarks/t1Replay.mjs` (pure replay of the real C1/C2/C3
-            modules) + `benchmarks/fixtures/t1-corpus.mjs` (state-sequenced BCED-4819: 6 High positives +
-            controls incl. the lone-selector firewall + intermittency) + `benchmarks/t1.mjs` CLI +
-            `benchmarks/test/t1Replay.test.mjs` (CI-green). `benchmarks/adapter.mjs` **de-stubbed**: surfaces
-            the T1 harness (`runT1()`) and replaces `runStage→{ok:true}` with a real subprocess path
-            (`QA_BROWSER_EVAL_LIVE=1`) + an EXPLICIT deferral marker by default (no silent ok:true).
-      - [x] **Phase-2 opts wired at `runStage.mjs:1385`** — `derivePhase2PromptOpts` (pure, `phase2Wiring.mjs`)
-            populates `persistenceProbeEnabled` / `c3Enabled` (from `run.preflight`/`run.capture`) +
-            `boundInvariants` (from `bindInvariants(invariants.json)`); default-OFF → byte-identical prompt.
-            `buildScratchGcCommands` now CALLED at end-of-run (persists `scratch_gc.json` when the probe ran).
-            `commitUnit({ parallel, generation })` threaded through the `write-meta` subcommand (`--parallel`/
-            `--generation`).
-      - [x] **`laneScheduler.mjs` call-site validation** (2 nits): `assignLanes` throws on non-array
-            `scenarioIds`; `buildDispatchTasks` throws when `laneSessions` is short of the max assigned lane.
-      - [x] **Live Stage 6 parallel dispatch wired + default-5 (v0.15.19.0).** `runExecution` now branches on
-            `envParser.resolveLaneCount(process.env)` (default 5, `QA_BROWSER_LANES`/`QA_BROWSER_PARALLEL`):
-            new pure `scenarioRunner.selectUnblockedBatch` + `buildScenarioBatchManifest` emit one
-            `spawn_manifest_exec_batch.json` per resume (≤N lane-pinned, fenced `attempts/<gen>/` requests,
-            round-robined via `assignLanes`; partial batch provisions only its scenario count). Serial path
-            (`QA_BROWSER_LANES=1`) byte-identical. SKILL.md gains the Stage 6 Parallel Dispatch protocol.
-            Unit/integration green; live 5-lane==1-lane equivalence still the T2 item below.
       - [ ] **Still BLOCKED on a pinned defective MSTR build (T2 territory):** live-golden T2 recall, T3 holdout,
             the actual **precision measurement** (item-003 auto-file gate), and live EXECUTION of the persisted
             scratch-GC commands. See `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`.
@@ -1508,16 +1341,6 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
 
 ## fix-tracker terminal correlation follow-ups (v0.15.31.2 review notes)
 
-- [x] **`parseDockerTag` assumes `entries[0]` is the x86/web-dossier image (P1, pre-existing) —
-      DONE (2026-07-20).** In `skills/fix-tracker/scripts/lib/discovery.mjs`, both the JSON-parse and
-      the new regex paths took the first `METRICS_DOCKER` `DOCKER_BUILD_TAG`. Live data has the
-      web-dossier image first, but if `mstr_internal` ever emits `arm64`/`cgr` first, the wrong tag
-      ships. **Fixed in `cfee549f`** — both paths now select on `DOCKER_BUILD_REPOSITORY` matching
-      `web-dossier` rather than on position, so entry order no longer determines the tag; a
-      multi-repository fixture (`fixtures/docker-build-multi-repository.json`) pins the behaviour.
-      Follow-up `f7f46b26` closed a review finding on the same function: a `METRICS_DOCKER` value that
-      parses as valid JSON but is *not* an array now falls through to the regex path instead of being
-      treated as an empty entry list. Guarded by `skills/fix-tracker/scripts/test/discovery.test.mjs`.
 - [ ] **Overloaded `null` from image/war correlation hides why (P2, observability).** `findWarBuild`
       / `findImageBuildByVersion` return `null` for "not built yet", "outside the 60-build window",
       and "correlation bug" alike, so `model.mjs` shows Building→Stalled without distinguishing them.
@@ -1530,22 +1353,6 @@ merge; see `docs/2026-06-29-qa-reverification-report/items/001-review.md`):
 
 ## eks-env migrate-nfs.sh — adversarial review follow-up (v0.15.31.12)
 
-- [x] **No timeout on the `kubectl exec` calls used for state capture (P1, pre-existing pattern) —
-      DONE (2026-07-20).** Neither the ODBCINI-resolution exec (`pgrep -x MSTRSvr` +
-      `/proc/<pid>/environ` parse) nor any of the sibling capture execs (configOverride, plugin
-      tarballs) in `migrate-nfs.sh` set a `--request-timeout` or wrapped the call in a shell timeout.
-      A degraded API server or a hung container exec blocked the whole pre-flight capture phase
-      indefinitely. **Fixed in `7e8d0449`** — every capture-only exec is now bounded by a
-      `capture_watchdog` helper governed by `MIGRATE_CAPTURE_TIMEOUT_SECONDS`, and a timed-out capture
-      is treated exactly like any other capture failure (WARN + skip the artifact, no false-success
-      marker, migration continues). The scope is deliberately **capture-only**: the destructive
-      delete+recreate execs are left unbounded, since killing those mid-flight is worse than waiting.
-      `kubectl` is inlined rather than routed through `kc()` because backgrounding a shell function
-      makes `$!` the subshell's pid, which would orphan the real `kubectl`; `--request-timeout` is not
-      a substitute because it bounds a single server request, not an established streaming exec.
-      Guarded by `migrate_nfs_odbcini_resolve_test.sh` (10 assertions) and
-      `migrate_nfs_plugins_capture_test.sh` (7 assertions), both of which assert a wedged probe
-      finishes inside an 8s deadline and that no watchdog processes leak.
 
 **Effort:** S
 **Priority:** ~~P1~~ DONE (2026-07-20)
@@ -1672,26 +1479,6 @@ All ten `improvement_suggestions.md` findings from run `20260728T100433Z-e446653
 with their original file:line evidence. #468/#473/#475/#476 shipped in 0.15.65.0.
 **All remaining items are now closed** — #469/#471/#472 together, then #470/#474/#477/#478.
 
-- [x] #469 — `failure_kind` conflated cause with propagation. Split: propagation is POLICY
-      (per-kind blast radius), closure is STRUCTURE (`unitReachability`, kind-independent).
-      New `unavailable` kind fans out to nothing; `unsupported` is now a legal `result.status`.
-      `deferred` stays operator-only — an executor must not trim its own work.
-- [x] #470 — a dormant conditional canary is rendered `CONDITIONAL (never unlocked — master
-      <id> did not pass)`, not `MISSING_RESULT` with an executor-crash guess. Zero journal
-      events is the tell; the generic synthesis keeps its speculation, where it is correct.
-- [x] #471 — `propagationEventsForFailure` returns `orderSensitive` and the journal records
-      `order_sensitivity`, so a fan-out that depended on ingestion order is never silent.
-- [x] #472 — `classifyIdleDispatch` separates a benign wait (units in flight → return, no
-      stage `fail`) from a real deadlock (throws, naming the stuck units). `selectRunnableUnits`
-      withholds P2/P3 only for P0/P1 that are running or dispatchable.
-- [x] #474 — usage backfill covers every orchestrator-level call, not just the dep-classifier,
-      and `readMarkdownUsage` falls back to the sidecar. A real self-reported block always wins.
-- [x] #477 — `laneFixtureVisibility` compares the Stage-5 creation account against the planned
-      Stage-6 lane accounts and downgrades to serial when per-user fixtures would be invisible.
-- [x] #478 — `standard-qa-checklist.md` states what it is NOT a source of, `phase4b-contract.md`
-      forbids citing it for a number, and a governance test enforces both directions.
-- [x] Deleted `skills/strategy-test/drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md.consolidated`
-      after verifying all 48 entries landed (47 in the knowledge tree, the 48th is issue #478).
 
 ## Known pre-existing failures on `main` (unrelated to the above)
 
