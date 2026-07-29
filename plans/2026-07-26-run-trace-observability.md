@@ -619,9 +619,16 @@ step. Subprocess smoke tests per CLAUDE.md. One `lib/eval-harness` case for retr
 **Verify:** `npm test` green; ratchet **demonstrably fails** when a trace call is removed; the chosen
 trigger demonstrably invokes it.
 
-> **§1 is done — the trigger is a CI job, and it is narrow on purpose.**
-> [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) runs on every `pull_request`, on
-> `push` to `main`, and on manual dispatch. The two rejected options are rejected for stated reasons:
+> **§1 is decided — the trigger is a CI job, narrow on purpose, and BLOCKED from actually running.**
+> [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) is configured for every
+> `pull_request`, `push` to `main`, and manual dispatch. It does not execute: **Actions is disabled
+> by MicroStrategy enterprise policy** on this EMU account — `PUT /actions/permissions
+> {enabled:true}` returns `204` and reads back `false`, and repo-admin cannot override it. The same
+> probe found `git tag --list 'v*'` is empty, so `release.yml` has never run either. Enabling Actions
+> needs a GitHub Enterprise admin. Until then the file is correct and dormant, and **the repo still
+> has nothing running its tests** — if that stays blocked, the pre-push hook below becomes the least
+> bad option rather than the worst one, and that is the next session's call.
+> The two rejected options are rejected for stated reasons:
 > a `run.sh` preflight pays on every skill invocation and still lets a library change ship unchecked,
 > and a pre-push hook is bypassed silently by `--no-verify` and does not exist at all on a machine
 > that never installed it.
