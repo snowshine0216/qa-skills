@@ -619,6 +619,30 @@ step. Subprocess smoke tests per CLAUDE.md. One `lib/eval-harness` case for retr
 **Verify:** `npm test` green; ratchet **demonstrably fails** when a trace call is removed; the chosen
 trigger demonstrably invokes it.
 
+> **§1 is done — the trigger is a CI job, and it is narrow on purpose.**
+> [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) runs on every `pull_request`, on
+> `push` to `main`, and on manual dispatch. The two rejected options are rejected for stated reasons:
+> a `run.sh` preflight pays on every skill invocation and still lets a library change ship unchecked,
+> and a pre-push hook is bypassed silently by `--no-verify` and does not exist at all on a machine
+> that never installed it.
+>
+> The scope is `lib/tests/ lib/run-trace/tests/ test-support/tests/ tools/run-dashboard/tests/` —
+> 99 files, 1610 tests, ~30 s locally, green on 3 consecutive runs. It is **not** the whole suite and
+> must not become it by default: a measured full `npm test` on a loaded host failed 25 files with 2
+> real breakages, because these suites spawn subprocesses and a saturated host kills the child. A job
+> that is red for reasons nobody caused is worse than no job.
+>
+> **A correction to the earlier framing, which said the safe selector is "suites that do not shell
+> out":** that is not what this scope is. Six files in it *do* shell out —
+> `lib/run-trace/tests/{repoFacts,stampProvenance,paths,tracePurity,resolveRunDirCli}` and
+> `tools/run-dashboard/tests/server` — including `resolveRunDirCli`, which was itself recorded as one
+> of the two flakes seen in the wider `lib/ tools/` scope. What makes the scope stable is not the
+> absence of subprocesses but their number: ~30 s of work does not saturate an otherwise-idle runner,
+> and `test-support/spawnResilient.mjs` retries a child that was signal-killed or timed out. Widen
+> this list only against a measurement, never against a directory name.
+>
+> `test-support/tests/` is in scope so that §2's trace ratchet gate lands somewhere that runs.
+
 ### BACKTEST — stratified 5, after S10
 Re-run five features chosen for variance across feature type (parity-port / new-surface /
 enhancement) and size (37–190 scenarios) — candidates: `BCIN-8171`, `BCIN-8038`, `BCVE-8234`,
