@@ -4,13 +4,15 @@
  *
  * Pre-spawn: builds phase4_spawn_manifest.json with internal review subagent.
  * --post: validates verdict; on "return phase4" dispatches the qa-summary-refactor
- * subagent to fix the draft before the next review round; retries up to MAX_ROUNDS;
- * advances to awaiting_approval on accept.
+ * subagent to fix the draft before the next review round — re-entering review only
+ * once that pass left its completion marker AND actually changed the draft (see
+ * refactorEditCheck); retries up to MAX_ROUNDS; advances to awaiting_approval on accept.
  * Awaiting approval: reads APPROVE / revision feedback and handles both.
  */
 
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import {
   buildSubagentPrompt,
   buildManifest,
@@ -26,6 +28,12 @@ import {
 } from '../draft-generation/build_summary_draft_spawn_manifest.mjs';
 
 const MAX_ROUNDS = 3;
+
+// task.json field holding the SHA-256 of the draft as it stood when the
+// qa-summary-refactor manifest was emitted. The refactor re-entry compares
+// against it to tell a real fix from a pass that wrote its completion marker
+// and changed nothing.
+const DRAFT_DIGEST_KEY = 'phase4_refactor_draft_digest';
 
 async function readJson(path, fallback = null) {
   try {
@@ -50,8 +58,58 @@ function approvalInput() {
   };
 }
 
+function draftPathFor(featureKey, runDir) {
+  return join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
+}
+
+/** SHA-256 of the draft on disk, or null when it cannot be read. */
+async function draftDigest(draftPath) {
+  try {
+    const content = await readFile(draftPath, 'utf8');
+    return createHash('sha256').update(content, 'utf8').digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Decide whether a completed qa-summary-refactor pass may re-enter review.
+ *
+ * A pass that reports completion over an untouched draft otherwise buys a full
+ * review round that re-flags the identical findings, and three of those exhaust
+ * MAX_ROUNDS with the draft never fixed. Whether the new content is *correct*
+ * stays the reviewer's call on round N+1; this only catches the no-op.
+ *
+ * Returns `{}` to proceed, `{ warn }` to proceed unverified, `{ block }` to stop.
+ */
+async function refactorEditCheck({ featureKey, runDir, task, refactorSummaryPath }) {
+  const draftPath = draftPathFor(featureKey, runDir);
+  const baselineDigest = task[DRAFT_DIGEST_KEY];
+  if (!baselineDigest) {
+    return {
+      warn:
+        `No ${DRAFT_DIGEST_KEY} in task.json — cannot verify qa-summary-refactor changed ${draftPath}. ` +
+        `(Refactor dispatched before this check existed.) Re-entering review unverified; the reviewer remains the backstop.`,
+    };
+  }
+  const currentDigest = await draftDigest(draftPath);
+  if (!currentDigest) {
+    return {
+      block: `Missing ${draftPath}. qa-summary-refactor left ${refactorSummaryPath} but no draft to review.`,
+    };
+  }
+  if (currentDigest !== baselineDigest) return {};
+  return {
+    block:
+      `qa-summary-refactor wrote ${refactorSummaryPath} but ${draftPath} is byte-identical to the draft it was dispatched against — ` +
+      `round ${task.phase4_round ?? 1}'s blocking findings were not applied. ` +
+      `Re-run phase4.sh <feature-key> <run-dir> (no --post) to re-dispatch the refactor, then spawn it again. ` +
+      `Re-entering review here would burn a MAX_ROUNDS slot re-flagging the same criteria.`,
+  };
+}
+
 async function renderDraft(featureKey, runDir) {
-  const draftPath = join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
+  const draftPath = draftPathFor(featureKey, runDir);
   try {
     const content = await readFile(draftPath, 'utf8');
     console.log(content);
@@ -120,20 +178,36 @@ async function emitReviewSpawn({ featureKey, runDir, task, taskPath }) {
   return 0;
 }
 
-async function emitRefactorSpawn({ featureKey, runDir, task }) {
+async function emitRefactorSpawn({ featureKey, runDir, task, taskPath }) {
   // task.phase4_round has already been advanced by the caller to the round
   // whose findings this refactor pass is fixing (round N's review produced
   // these findings; this dispatches the fix before round N+1 reviews it).
   const round = task.phase4_round ?? 1;
-  const draftPath = join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
+  const draftPath = draftPathFor(featureKey, runDir);
   const reviewNotesPath = join(runDir, 'context', 'phase4_review_notes.md');
   const refactorSummaryPath = join(runDir, 'context', 'phase4_refactor_summary.md');
+
+  // Baseline the draft the editor is about to rewrite, BEFORE any state is
+  // persisted, so a missing draft BLOCKs without burning the round. On the
+  // step-1 resume path this re-baselines against whatever is on disk now:
+  // if a prior pass already edited the draft, the next pass must change it
+  // again rather than satisfy the check for free against a stale digest.
+  const baselineDigest = await draftDigest(draftPath);
+  if (!baselineDigest) {
+    console.error(
+      `BLOCKED: Missing ${draftPath}. There is no draft for qa-summary-refactor to edit.`
+    );
+    return 2;
+  }
 
   // Invalidate a stale marker from a prior round. Without this, a marker
   // left over from a PREVIOUS successful refactor could make a duplicated or
   // retried --post believe THIS round's (not-yet-run) subagent already
   // finished — see the refactor_requested re-entry check below.
   await rm(refactorSummaryPath, { force: true });
+
+  const dispatchedTask = { ...task, [DRAFT_DIGEST_KEY]: baselineDigest };
+  await writeFile(taskPath, `${JSON.stringify(dispatchedTask, null, 2)}\n`, 'utf8');
 
   const prompt = buildRefactorPrompt({ draftPath, reviewNotesPath, refactorSummaryPath, round });
   const manifest = buildRefactorManifest(prompt);
@@ -296,7 +370,7 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     // refactor manifest rather than silently dropping it and reviewing the
     // still-unfixed draft as though it were a fresh round.
     if (task.review_status === 'refactor_requested') {
-      return emitRefactorSpawn({ featureKey, runDir, task });
+      return emitRefactorSpawn({ featureKey, runDir, task, taskPath });
     }
     // Reset phase4_round when entering fresh (not a retry)
     if (!task.phase4_round) {
@@ -338,9 +412,18 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
       );
       return 2;
     }
-    task.review_status = null;
-    await writeFile(taskPath, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
-    return emitReviewSpawn({ featureKey, runDir, task, taskPath });
+
+    // The marker only proves the pass RAN — this proves it also EDITED.
+    const applied = await refactorEditCheck({ featureKey, runDir, task, refactorSummaryPath });
+    if (applied.warn) console.error(`WARNING: ${applied.warn}`);
+    if (applied.block) {
+      console.error(`BLOCKED: ${applied.block}`);
+      return 2;
+    }
+
+    const reviewingTask = { ...task, review_status: null, [DRAFT_DIGEST_KEY]: null };
+    await writeFile(taskPath, `${JSON.stringify(reviewingTask, null, 2)}\n`, 'utf8');
+    return emitReviewSpawn({ featureKey, runDir, task: reviewingTask, taskPath });
   }
 
   // --post: validate review verdict
@@ -408,9 +491,11 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     ...updateTaskForRerun(task, 'phase4', newRound),
     review_status: 'refactor_requested',
   };
-  await writeFile(taskPath, `${JSON.stringify(updatedTask, null, 2)}\n`, 'utf8');
 
-  return emitRefactorSpawn({ featureKey, runDir, task: updatedTask });
+  // emitRefactorSpawn persists this — it is the step that knows the draft
+  // baseline, and it must not leave the round advanced on disk if the draft
+  // it is supposed to hand the editor turns out to be missing.
+  return emitRefactorSpawn({ featureKey, runDir, task: updatedTask, taskPath });
 }
 
 async function main() {
