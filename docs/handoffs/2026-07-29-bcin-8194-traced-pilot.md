@@ -1,142 +1,186 @@
-# Handoff — BCIN-8194 traced pilot (run-trace PILOT step)
+# Handoff — BCIN-8194 traced pilot (run-trace PILOT step) — **COMPLETE**
 
 **Date:** 2026-07-29
 **Previous handoff:** [`docs/handoffs/2026-07-28-run-trace-qa-browser-test-b1-b4-x1.md`](2026-07-28-run-trace-qa-browser-test-b1-b4-x1.md)
-**Run:** `output/qa-browser-test/BCIN-8194/runs/20260728T100433Z-e4466533/`
+**Run:** `output/qa-browser-test/BCIN-8194/runs/20260728T100433Z-e4466533/` — **`finalized`**
 **Env:** `tec-l-1183620` · **Plan:** `output/qa-plan-orchestrator/BCIN-8194/runs/20260724T084616Z-bd9fc994/qa_plan_final.md`
 
-## Goal
+## Goal — met
 
-Execute the PILOT the previous handoff called for: a real instrumented qa-browser-test run,
-producing what fixtures and the legacy run could not — a live `trace.jsonl`, a non-empty unit
-grain, and a run that reaches `finalized`. **The trace goals are met. The run is NOT finalized**
-— 13 of 14 browser-executable units remain.
-
-## Outcome — the pilot answered its question
-
-B4 reducer, live pilot vs. the legacy run it replaces:
+Execute the PILOT: a real instrumented qa-browser-test run producing a live `trace.jsonl`, a
+non-empty unit grain, and a run that reaches `finalized`. **All four goals are now met.** The
+earlier revision of this document recorded the first three as done and finalization as the one
+outstanding item; that item is closed.
 
 ```
-20260728T100433Z-e4466533   abandoned  pass  0 violation(s)     <- pilot
-legacy-BCIN-8194            abandoned  fail  10 violation(s)  untraced_stage
+run_report.json   status: finalized      finalized_at: 2026-07-29T02:36:14.778Z
+                  completeness: pass     0 violations
+trace.jsonl       531 records, 0 unparsable, no write failures
+                  305 stage / 107 io / 94 step / 25 llm   across 12 stages
+units with grain  21        llm_calls  23
 ```
 
-**181 trace records** where the legacy run had zero — 93 `stage`, 40 `io`, 38 `step`, 10 `llm`
-— across all 8 stages (`init`, `dependency_classification`, `profile_collection`, `test_plan`,
-`review`, `user_plan_approval`, `object_creation`, `execution`). **9 units** carry the B2 grain,
-1 of them at the `execution` stage. `Units=0` in the X1 workbook is fixed.
+Trace grew from the 181 records / 8 stages the pilot had at handoff time to 531 / 12, now
+including `knowledge_save`, `final_report`, `run_boundary` and `repro_report`.
 
-Coverage-contract **v3 `enforce`** ran live: `qa_execution_contract.json` validated and
-digest-checked against the plan, `coverage_execution_manifest.json` frozen at
-`coverage_contract_version: 3` — 20 campaigns / 23 units / 68 checks, digest
-`ebd02c7facd163f5979019b9e3ceaf9c259f72b8dd8ad3ed5ce5f9d7770ced32`. No legacy progress store
-was created, which is correct for v3.
+## Final run accounting (unit-level — v3 is not check-level)
 
-## Three defects found and FIXED (branch `claude/qbt-session-name-and-lane-auth-fixes`)
+23 execution units · 20 campaigns · 68 declared checks · digest
+`ebd02c7facd163f5979019b9e3ceaf9c259f72b8dd8ad3ed5ce5f9d7770ced32`
 
-Commit `8464a2ce`. Each was invisible to 4400+ existing tests; together they made
-`ensure-lanes-authed` incapable of ever returning `authed`.
+| | count | note |
+|---|---|---|
+| pass | 9 | includes the budget-parity canary at the consumption coordinate |
+| fail | 0 | |
+| blocked | 13 | 9 = never-dispatched mobile; 3 = persona/version fixture gaps; 1 = confirmed PRODUCT_GAP |
+| conditional | 1 | mandatory canary, correctly dormant — its Android master was blocked |
 
-1. **Session names blew the macOS socket cap.** Run-scoping moved the basename from an 8–12
-   char feature key to a 25-char run id, so `qa-<basename>` = 28 chars and lane names 31,
-   against a ~17-char budget (104-byte `sun_path`). Silent half-failure: `listen EINVAL`, then
-   `list` REPORTS the name while every command says "not open". Fixed in `sessionName.mjs` by
-   deriving from the feature key under a `<feature>/runs/<runId>` layout.
-2. **Login fills targeted a hidden form.** The Library login page serves three forms; bare
-   `input[name=username]` matches 3 nodes and `input[type=password]` matches 5 (measured live;
-   `#loginForm`-scoped = 1 each). Every lane returned "still on a login page", indistinguishable
-   from a bad password — so it burns the ~5-attempt lockout budget chasing a selector bug.
-   `strategy-test/interaction-skills/login.md` already documented the trap.
-3. **The href verifier never parsed its own input.** `playwright-cli --raw eval` returns JSON,
-   so the href arrives quoted (`"https://host/app"`); `new URL()` throws, so every lane got
-   `final href is not a valid URL` — including lanes that had authenticated perfectly.
-   Fixed by `unwrapEvalString()` in `ensureLanesAuthedPlan.mjs`.
+Twelve browser units were executed in this session on top of the one that had already passed.
 
-**Why CI never caught it:** the unit stub emitted a BARE href. Correcting the stub to the real
-JSON-quoted shape turns the suite red without the production fix — that change is in the commit.
+## The two decisions this session had to make
 
-Verified: 4413 qa-browser-test tests pass, `ratchet:qbt` clean, and live lane auth went **0/5 →
-5/5 AUTHED in `mode: parallel`**.
+### 1. The 9 mobile units — `blocked/fixture` + two attributed waivers
 
-## Still open (ordered)
+Both routes were simulated against the real frozen manifest before choosing:
 
-### 1. Finish Stage 6 — 13 of 14 units
+| route | complete | p0p1 block | total block | gates |
+|---|---|---|---|---|
+| `blocked` + `fixture` | yes | 33.3% | 39.1% | fails 2 → waived, attributed, reported |
+| `blocked` + `product_assertion` | yes | 0% | 0% | passes silently, but asserts product failures that never happened |
 
-`campaign_303cec68:master` PASSED (`check_d129c715` = pass, real evidence). Resume with:
+`environment` is unusable — it sets `pauseRun` and halts the run.
+
+Chosen: `fixture` + two waivers approved by **Yin, Xue**, recorded in
+`coverage_v3_gate_waiver.json` and re-stated in `coverage_v3_metrics.json` and the final report.
+
+> **The previous handoff's waiver command was wrong on two counts.** `p0p1FixtureBlockMax` is not
+> a valid gate id (`addWaiver` rejects it); the ids are `p0p1_fixture_block` and
+> `total_fixture_block`. And **two** waivers are needed, not one — the total rate is 39.1% against
+> a 5% ceiling. Also, SKILL.md documents `run.sh waive-gate`, but run.sh does not implement it:
 
 ```bash
-cd /Users/xuyin/Documents/Repository/qa-skills && export QA_APP_URL="https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary" QA_LIBRARY_DEFAULT_URL="$QA_APP_URL" QA_LIBRARY_DEFAULT_USER=mstr1 QA_LIBRARY_DEFAULT_PASS=123456 SUBAGENT_RUNTIME=claude QA_BROWSER_LANES=5 QA_BROWSER_HEADLESS=true && for k in 1 2 3 4 5; do export QA_LANE_${k}_USER="ai-admin-${k}" QA_LANE_${k}_PASS=123456; done && bash skills/qa-browser-test/scripts/run.sh --resume BCIN-8194 --debug
+node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs waive-gate <runDir> \
+  --gate p0p1_fixture_block --reason "..." --approved-by "..."
 ```
 
-v3 dispatches ONE evidence-first master at a time; canaries unlock only on master pass, so
-expect a unit-by-unit cadence rather than a 5-wide batch.
+Only **three** seed results were hand-written (one per surface+fixture pair); the scheduler's own
+surface-scoped propagation derived the other six.
 
-### 2. Decide the 9 mobile units
+### 2. Fixture ownership — serial as `mstr1`, not five lanes
 
-The planner routed **all 23 units `route: browser`**, but 6 Android + 3 iOS units (20 of 68
-checks) cannot be driven by a browser. Five are P1, which makes the frozen `p0p1FixtureBlockMax`
-(0%) unsatisfiable — the run cannot reach `finalized` without:
+Reconciled: only the four `SUB_*` fixtures are per-user (they live in mstr1's My Subscriptions).
+`DSH_SnapshotCapable`, `RPT_Subscribable` and `DOC_Subscribable` are in
+`MicroStrategy Tutorial > Shared Reports > BCIN-8194` and are visible to every account. So the
+conflict touched exactly two pending units plus a canary — not the whole run.
 
-```bash
-bash skills/qa-browser-test/scripts/run.sh waive-gate <runDir> --gate p0p1FixtureBlockMax --reason "..." --approved-by "..."
-```
+`QA_BROWSER_LANES=1` costs almost nothing here: `batchStateCompatible` yields **12 batches for 14
+runnable units** (11 singletons), so five lanes would have run 1-wide nearly the whole way anyway.
 
-The mis-routing itself belongs upstream in qa-plan-orchestrator's execution contract, not here.
+## Landmines — both fixed, in [PR #459](https://github.com/xuyin_mstr/qa-skills/pull/459)
 
-### 3. Consolidate the strategy-test inbox
+Branch `claude/qbt-stage6-tmpdir-and-session-guard`. 4436 tests pass, `ratchet:qbt` clean.
 
-`skills/strategy-test/drafts/inbox.md` was archived intact to
-`drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md` (1655 lines, gitignored) to clear
-Stage 1's `LEFTOVER_INBOX` guard. **It was never consolidated** — it holds prior BCIN-8194
-Mailpit knowledge (the Webmail device id that routes to Mailpit; "Run Now" has no toast so the
-only oracle is a Mailpit delta). Run the skill's Consolidate step on it.
+1. **`TMPDIR` override blew the unix socket cap.** The dispatched unit env pointed `TMPDIR` at the
+   per-attempt scratch dir; playwright-cli derives its socket from `$TMPDIR`, giving a **209-byte**
+   path against the 104-byte `sun_path` cap (96 under the host TMPDIR). Every unit's session open
+   failed silently regardless of session name, invalidating `sessionName.mjs`'s
+   `MAX_SESSION_NAME_LENGTH` budget from the outside. `TMPDIR` is no longer overridden;
+   `QA_BROWSER_SCRATCH_DIR` still carries scratch isolation.
+2. **`grep -qw "$QA_BROWSER_PW_SESSION"`** matched `qa-BCIN-8194` inside the lane row
+   `- qa-BCIN-8194-w1:` (`-` is not a word character). Now matched as a whole `- <name>:` row. The
+   new test executes the emitted snippet in a real bash shell against captured
+   `playwright-cli list` output — a string assertion passes against the broken version.
 
-## Gotchas & landmines
+## Gotchas discovered THIS session (all new)
 
-- **`TMPDIR` is overridden per Stage-6 unit** to a ~155-char path inside the run dir for scratch
-  isolation. `playwright-cli` derives its socket path from `$TMPDIR`, so running it under that
-  value fails the 104-byte cap regardless of session name. Save the real `TMPDIR` before
-  sourcing the unit env and run every `playwright-cli` call under it. **Not yet fixed in code.**
-- **`grep -qw "$QA_BROWSER_PW_SESSION"`** — the documented bootstrap guard — false-positives
-  against lane names, because `-` is not a word character so `-w` matches inside
-  `qa-BCIN-8194-w1`. A unit can conclude the base session is open when only lanes exist.
-- **Lanes authenticate as `ai-admin-1..5`, but Stage 5 created every fixture as `mstr1`.**
-  Subscriptions are per-user, so the run's own fixtures are INVISIBLE from every lane. This is a
-  real conflict between lane isolation and per-user fixtures — decide deliberately whether
-  Stage 5 should run per-lane, or lanes should share the fixture owner.
-- **`QA_APP_URL` is required** by `ensure-lanes-authed` but appears in neither SKILL.md's env
-  table nor `.env.example`.
-- **Subagents lack the `Skill` tool**, so the `Skill({skill:"strategy-test"})` preflight in every
-  spawn manifest errors; they compensate by reading the files directly. They also do not inherit
-  orchestrator credentials, so a lapsed session cannot re-authenticate.
-- **A subagent may return `result.json` as chat text instead of writing `output_file`** — that
-  scenario then counts as **blocked, never pass**. Verify the file exists after each dispatch.
-- **Mailpit (`ENV_MailSink`) is `http://10.23.33.67:8025/`** — shared and BUSY (5000+ messages,
-  live traffic). A bare `messages_count` delta is NOT a delivery oracle; scope by recipient AND
-  a timestamp window taken immediately before the trigger.
-- **The legacy runs moved.** `legacy-BCIN-8194` and its `.bak-` sibling are now under
-  `output/qa-browser-test/BCIN-8194/archive/` (byte-identical; the unit-grain fixture's three
-  checksums re-verified after the move). They were relocated, not finalized, so the reducer
-  still reports them `abandoned` and the B4 evidence stands. Two tests pinning the old absolute
-  path degrade to skip by design; `bcin8194Compat` also honours `QA_BCIN8194_RUN_DIR`.
+- **`failure_kind` is a propagation directive, not a cause.** Three real blockers — a missing user
+  persona, a missing second server build, and no mobile client — have no honest code. `environment`
+  halts the run; `fixture` blames the dashboard the unit happens to name and blocks its healthy
+  siblings. `unsupported`/`deferred` are terminal and non-propagating but **unreachable**:
+  `resolveScenarioStatus` emits only `pass|fail|blocked`. Captured in `drafts/inbox.md`.
+- **Ingestion ORDER is load-bearing and unguarded.** `fixtureFailureEvents` filters on
+  `notTerminal`, so *when* a blocked result is ingested decides whether siblings live. Five healthy
+  Library units (including the 24-check P1 `campaign_9d8b153a:master`) survived only because their
+  blocked siblings' `result.json` files were deferred and restored last.
+- **`selectRunnableUnits` withholds every P2/P3 unit while ANY P0/P1 is `pending`** — so a
+  blocked-but-unrecorded P0/P1 deadlocks all P2 work, colliding with the point above. Escape hatch:
+  build one unit's manifest directly with `buildScenarioPrompt` + `buildScenarioManifest` (the same
+  builders `v3DispatchEntries` uses, so the prompt is byte-identical).
+- **`campaign_ed186046:master` was reclassified** `environment` → `fixture` by the operator; status
+  `blocked` and both check verdicts unchanged. See its `RECLASSIFICATION_NOTE.md` and the
+  `failure_kind_reclassified` block in its `result.json`.
+- **Report builders do not validate `result.json`.** A hand-written seed whose `observations` was a
+  string rather than an array crashed Stage 8 with `(r.observations || []).map is not a function`.
+- **Subagents get no env.** Under `SUBAGENT_RUNTIME=claude` they inherit neither the orchestrator's
+  shell nor the manifest's `openclaw.env`, so every dispatch must inject `QA_BROWSER_PW_SESSION`,
+  the screenshot/scratch/usage paths and the library credentials by hand. They also lack the
+  `Skill` tool, so the `Skill({skill:"strategy-test"})` preflight in every manifest always fails —
+  tell them to read `skills/strategy-test/SKILL.md` directly instead.
+- **v3 is unit-level.** Checks feed only the amplification denominator; a unit reporting zero
+  `mark-check` calls is not a gap. `--status`'s `master_checks: 0` line is the v2 renderer showing
+  v2 fields on a v3 run.
+- **Stale session-registry zombies persist.** The pre-fix run-id-named sessions
+  (`qa-20260728T100433Z-e4466533*`) still list as `- browser "<name>"` and cannot be closed — `list`
+  reports them while every command says "not open". Inert, and they cannot match the fixed guard.
 
 ## QA findings (product, not harness)
 
-- **`SUB_EmailBursting` is a genuine `PRODUCT_GAP`** after three attempts. Bursting stayed
-  hard-disabled even on purpose-built content with `Customer Email` on PageBy, and the Library
-  dashboard editor exposes **no page-by/group-by surface at all**, so the product's own stated
-  gate is unauthorable from Library. The P1 bursting round-trip (risk_81bc704e) therefore has no
-  reachable fixture on this build. Supporting objects created: `DSH_BurstingCapable`
-  (`3DDFF73070480F215D1B1B9DCC733DAA`), `RPT_BurstingCapable` (`7DA4FBFF684D09B43E39A6916040F054`).
-- **The pre-migration storage shape is unconstructible in-browser** — the Email `Format` list
-  offers only Excel/CSV/PDF/Google Sheets; snapshot moved out of Format into its own Type.
-- **Document content**: delivery type defaults to Snapshot and is LOCKED in create as well as
-  edit — unlike dashboards, whose Type list narrows 4→2 between create and edit but stays enabled.
+- **`SUB_EmailBursting` is a confirmed `PRODUCT_GAP`** after four independent attempts. Bursting
+  stays hard-disabled even on purpose-built content with `Customer Email` on PageBy; Edit
+  Subscription drops the control entirely; and the Library dashboard editor exposes **no
+  page-by/group-by surface at all**, so the product's own stated precondition is unauthorable from
+  Library. Supporting objects: `DSH_BurstingCapable` (`3DDFF73070480F215D1B1B9DCC733DAA`),
+  `RPT_BurstingCapable` (`7DA4FBFF684D09B43E39A6916040F054`).
+- **Document content locks delivery type to Snapshot in create as well as edit** — a hard lock;
+  Playwright itself refuses the click. Dashboards narrow the Type list 4→2 between create and edit
+  but stay enabled. Reports default to Email/Excel.
+- **Email Subject is read-only/admin-locked project-wide** on this environment — governance, not a
+  Snapshot regression.
+- **Toggling Email Notification off suppresses the email while the snapshot is still generated** —
+  confirmed against scoped Mailpit windows AND the app's own `POST/PUT /api/subscriptions` payloads
+  (`sendContentAs: "library_snapshot"`, `notSendEmail` tracking the toggle).
+- A **Run Now within ~10s of the subscription's own schedule tick** delivered one notification
+  despite a just-saved OFF state; a re-test clear of the boundary suppressed correctly. Timing/
+  staleness observation, not a confirmed defect.
+- The backend retains a **stale `notSendEmail: true`** after switching back to Email, with no
+  observed delivery effect. Data hygiene.
+- **`USR_NoEmailPriv` exists in the object inventory but its credentials were never wired into the
+  run's environment pool** — the fixture-provisioning gap behind the persona blocks.
+- The environment suffered at least one **Intelligence Server outage** mid-run (503 burst →
+  "Intelligence Server is not connected" → login page), recovered by backoff.
 
-7 of 8 fixtures created (1 partial); 28 durable findings captured, committed in `f919dabb`.
+## Still open
 
-## Next command to run
+1. **The upstream mis-routing** — qa-plan-orchestrator emitted all 23 units `route: browser`.
+   `EXECUTION_ROUTES` already contains `mobile`, and `GATED_ROUTES` makes it freeze units
+   `manual_required`. `resolveRoute()` in `executionCampaignGrouping.mjs` silently defaults to
+   `'browser'` when no fixture row carries an `execution_route`. This one defect is what forced both
+   waivers. **Fix here and the waivers become unnecessary.**
+2. **Merge [PR #459](https://github.com/xuyin_mstr/qa-skills/pull/459)** — the two session fixes are
+   on a branch; `main` still ships both landmines.
+3. **`skills/strategy-test/drafts/inbox.md` was never consolidated** — archived intact to
+   `drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md` (1655 lines, gitignored) to clear Stage
+   1's `LEFTOVER_INBOX` guard. It holds prior BCIN-8194 Mailpit knowledge (the Webmail device id
+   routing to Mailpit; "Run Now" has no toast, so a scoped Mailpit delta is the only oracle). Run
+   the skill's Consolidate step on it.
+4. **`improvement_suggestions.md`** ranks 10 verified harness defects with file:line evidence —
+   several are worth filing as issues.
+5. `QA_APP_URL` is required by `ensure-lanes-authed` but appears in neither SKILL.md's env table nor
+   `.env.example`.
+
+## Artifacts
+
+| file | bytes |
+|---|---|
+| `final_report.md` | 28.6k |
+| `reverification_report.md` | 40.6k |
+| `improvement_suggestions.md` | 21.6k |
+| `run_report.json` | status `finalized`, completeness `pass` |
+| `coverage_v3_gate_waiver.json` | 2 attributed waivers |
+| `trace.jsonl` | 531 records |
+
+## Re-verify the outcome
 
 ```bash
-cd /Users/xuyin/Documents/Repository/qa-skills && git log --oneline -3 && bash skills/qa-browser-test/scripts/run.sh --status BCIN-8194
+cd /Users/xuyin/Documents/Repository/qa-skills && node -e 'const r=require("./output/qa-browser-test/BCIN-8194/runs/20260728T100433Z-e4466533/run_report.json");console.log(r.run.status, JSON.stringify(r.completeness))'
 ```

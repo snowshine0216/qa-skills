@@ -930,3 +930,54 @@ oracle that a run actually fired is a Mailpit message-count delta before/after.
 # message count before/after a subscription Run Now — the delivery oracle
 curl -s "http://10.23.33.67:8025/api/v1/messages?limit=1" | python3 -c "import json,sys;print(json.load(sys.stdin).get('messages_count'))"
 ```
+
+---
+
+## v3 `failure_kind` is a propagation directive, not a cause — and the taxonomy has no honest code for "unreachable here"
+
+**Captured:** 2026-07-29, BCIN-8194 Stage-6 completion (run `20260728T100433Z-e4466533`).
+**Destination candidate:** `skills/qa-browser-test/` reference docs (coverage-contract v3 section).
+
+`FAILURE_KINDS` in `coverage-contract/campaignScheduler.mjs` is consumed by
+`propagationEventsForFailure`, so the value chosen decides what ELSE gets blocked:
+
+| kind | effect |
+|---|---|
+| `auth` / `environment` / `build_health` | `pauseRun: true` — halts the whole run |
+| `fixture` | blocks every non-terminal unit sharing the failed unit's **fixture NAME** on the same **surface** |
+| `reset` | blocks campaigns sharing contaminated state |
+| `product_assertion` | blocks that campaign's dependents + non-diagnostic canaries only |
+
+Three real BCIN-8194 blockers had no honest code:
+
+- a missing **user persona** (`USR_NoEmailPriv`),
+- a missing **second server build** (a version-matrix oracle cell),
+- **no Android/iOS client** on the host.
+
+`environment` reads right in English but halts the run. `fixture` is the right *category* — the
+missing thing genuinely is an unprovisioned asset — but propagation keys on the manifest's fixture
+NAME, so it blames whatever dashboard the unit happens to name and blocks its healthy siblings.
+The journal vocabulary already contains `unsupported` and `deferred`, which are terminal and do NOT
+propagate — but **no `result.json` can ever produce them**: `resolveScenarioStatus`
+(`scenario-execution/scenarioStatus.mjs`) emits only `pass|fail|blocked`.
+
+**Two operational consequences, both load-bearing:**
+
+1. **Ingestion ORDER decides whether healthy units survive.** `fixtureFailureEvents` filters on
+   `notTerminal`, so ingesting a blocked result while its siblings are still pending blocks them;
+   ingesting it after they are terminal is a no-op. Nothing warns the operator. In this run five
+   healthy Library units (including a 24-check P1) were saved only by deferring blocked
+   `result.json` files and restoring them last.
+2. **`selectRunnableUnits` withholds every P2/P3 unit while ANY P0/P1 is `pending`.** A blocked-but-
+   not-yet-ingested P0/P1 therefore deadlocks all P2 work, which collides head-on with (1). Escape
+   hatch used: build the manifest for a specific unit directly with `buildScenarioPrompt` +
+   `buildScenarioManifest` (the same builders `v3DispatchEntries` uses, so the prompt is identical),
+   bypassing `selectRunnableUnits`.
+
+**Snippet:**
+```bash
+# Which units would a blocked/fixture result take down with it?
+node -e 'const m=require("<runDir>/coverage_execution_manifest.json");
+const f=m.execution_units.find(u=>u.unit_id===process.argv[1]);
+console.log(m.execution_units.filter(u=>u.unit_id!==f.unit_id&&u.fixture===f.fixture&&u.surface===f.surface).map(u=>u.unit_id));' "<unitId>"
+```

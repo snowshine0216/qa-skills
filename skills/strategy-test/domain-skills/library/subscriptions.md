@@ -326,6 +326,123 @@ sleep 10   # => .mstrd-SubscriptionDialog, header 'Edit Subscription'
 ```
 
 Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master, Library 26.08 tec-l-1183620. After cancelling one Edit Subscription dialog, three consecutive attempts to open Edit on another row failed: `playwright-cli click` printed 'retrying click action / waiting 500ms' and the dialog never appeared. An elementFromPoint probe at the button centre returned class 'ant-tooltip-inner'. `playwright-cli mousemove` to a far point did NOT retract the tooltip. Hiding .ant-tooltip and firing a JS .click() opened the dialog immediately (header 'Edit Subscription').
+## Email Subject is project-wide admin-locked (read-only) for every subscription Type on this lab env, not just Snapshot - do not read this as a Snapshot-feature regression. A sr-only disclaimer text is invisibly present in innerText scans and must not be mistaken for rendered UI copy.
+
+```text
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-SubscriptionDialog"); return [...d.querySelectorAll(".mstrd-MacroTextBox")].map(e=>({cls:e.className, editable:(e.querySelector(".mstrd-TextAssistant-textbox")||{}).contentEditable})); }'
+# => Email Subject box: cls contains "--readonly", editable "false" (BOTH Email and Snapshot types)
+#    Note box: cls "...--multiline...", editable "plaintext-only" (both types)
+# Distinguish real vs sr-only text: filter out `.mstrd-ScreenReaderText` before trusting innerText
+```
+
+Evidence: Create Subscription dialog on tec-l-1183620, DSH_SnapshotCapable. `.mstrd-SubscriptionEmailSubjectInput` DELIVERY field for BOTH Type=Email and Type=Snapshot renders `.mstrd-MacroTextBox--readonly` with the inner `.mstrd-TextAssistant-textbox` carrying contentEditable="false" - confirmed by switching Email<->Snapshot in the same open dialog and re-reading the class both times. A hidden `.mstrd-ScreenReaderText` sibling (position off-screen, 1x1px, NOT visually rendered) carries the string 'The administrator has defined a subject for this application.' - an unscoped `.innerText` read on the dialog picks this sr-only text up as if it were visible copy, which reads exactly like a real on-screen admin-lock disclaimer even though nothing renders it. The Note field (sibling `.mstrd-TextAssistant--multiline`, div[contenteditable=plaintext-only]) IS genuinely editable in both types.
+## An Email-Notification toggle saved within ~10s of that subscription's own scheduled nextDelivery tick can still result in one notification email going out for that tick, even though the just-saved config has notSendEmail:true - suggests the imminent/in-flight scheduled delivery job may use a pre-edit snapshot of the subscription rather than re-reading the just-committed config. A Run Now click issued in the same narrow window is confounded with the schedule tick and cannot be used alone to prove the toggle is honoured; a clean re-test away from any schedule boundary is required to isolate the manual-trigger behavior.
+
+```text
+# Isolate manual Run Now from schedule-boundary collisions:
+# 1) note the subscriptions schedules[0].nextDelivery from the last save's PUT payload (playwright-cli network --filter 'api/subscriptions' --request-body)
+# 2) do not trust a Run Now click made within ~30s of nextDelivery as clean evidence either way
+# 3) re-run Run Now well clear of nextDelivery (e.g. +90s) and re-check Mailpit to:<addr> scoped to that later window
+```
+
+Evidence: SUB_Snapshot_Steps1416 on DSH_SnapshotCapable (tec-l-1183620): edited Email Notification OFF and Saved at ~00:09:50Z (PUT confirmed notSendEmail:true, notificationEnabled:false, schedules[0].nextDelivery=2026-07-29T00:10:00Z - i.e. the every-5min schedule's own tick was due 10 seconds later). Clicked Run Now at 00:10:09Z. Mailpit delivered an email at 00:10:09.886Z with Snippet 'Subscription: SUB_Snapshot_Steps1416' despite the just-saved OFF state. A second, unambiguous re-test - Run Now at 00:11:47Z, >90s clear of any 5-minute schedule boundary - generated a fresh Ready snapshot with ZERO Mailpit messages, proving the manual Run Now path itself correctly honours the OFF flag once isolated from schedule-boundary timing.
+## Re-confirms (this run's own earlier finding): a freshly created dashboard Snapshot subscription defaults Email Notification ON, with Email Subject + Note visible while it is on.
+
+```text
+playwright-cli click '[data-feature-id="library-subscription-type-select"]'; then click the Snapshot option node; then read button[role=switch] under the 'Email Notification' label's parent for aria-checked
+```
+
+Evidence: Create Subscription on DSH_SnapshotCapable dashboard, switched Type to Snapshot: Email Notification switch rendered checked (aria-checked=true, class ant-switch ant-switch-checked), Email Subject field visible with default text 'Your Latest Updates on {&ContentName}', Note field visible with placeholder 'Add a note (optional)'. Screenshot 003-dashboard-snapshot-email-notification-on.png. Dialog was Cancelled (not committed) to avoid an extra fixture.
+## For a fresh (not-yet-saved) Document Create Subscription: Type is hard-locked to Snapshot (click physically refused by Playwright, not just a no-op), and Email Notification defaults ON with Subject/Note visible - matching the dashboard toggle-default contract despite the different (no dropdown interaction) path to Snapshot.
+
+```text
+playwright-cli click '[data-feature-id="library-subscription-type-select"]' on a document Create Subscription throws TimeoutError 'element is not enabled' instead of silently no-op'ing - a stronger disabled-lock signal than aria-disabled alone
+```
+
+Evidence: Create Subscription (Subscribe to Document) on DOC_Subscribable 3C5825571B40942EDF5E1CA344B12CBE: Type control rendered 'Snapshot' with aria-disabled=true, class '...mstrd-DropDownButton--disabled...'; a real playwright-cli click was REFUSED by Playwright itself ('element is not enabled', 12 retries over ~5s) and aria-expanded stayed 'false' / dropdown content class stayed '--collapsed' throughout - proving the lock is enforced at the framework level, not just visually. In the SAME dialog, Email Notification switch read aria-checked=true / class ant-switch ant-switch-checked, and the DELIVERY section text included both 'Email Subject' (default 'Your Latest Updates on {&ContentName}') and 'Note' ('Add a note (optional)'). Screenshot 004-document-snapshot-notification-on-type-locked.png. Dialog was Cancelled (not committed).
+## Re-confirms this run's earlier FTP-subscription finding: Playwright's own 'element is not enabled' click refusal is a stronger, load-bearing proof of the Type lock than aria-disabled alone, for a non-Email (FTP) subscription in Edit mode.
+
+```text
+playwright-cli click '[data-feature-id="library-subscription-type-select"]' on an Edit-mode FTP subscription throws TimeoutError 'element is not enabled'
+```
+
+Evidence: Edit Subscription on SUB_FTPFileDelivery (FTP type, dashboard DSH_SnapshotCapable content): Type control read label 'FTP', aria-disabled='true', class 'mstrd-DropDownButton mstrd-DropDownButton--disabled mstrd-Select-selected', parent class 'mstrd-DropDown mstrd-Select mstrd-Select--disabled'. A real playwright-cli click was REFUSED by Playwright ('element is not enabled', ~5s of retries) and aria-expanded stayed 'false' / dropdown content stayed '--collapsed'. Screenshot 008-ftp-edit-type-locked.png. Dialog Cancelled after inspection; the Type-filter dialog used to locate the row (filtered to FTP-only) was cleared back via Clear All Filters + Apply before exiting, restoring the grid to its unfiltered state (filter button aria-label back to 'Subscription Filters' with no count).
+## Confirms (does not change) the existing subscriptions.md contract: a fresh Create Subscription defaults to Type=Email/Format=Excel for both REPORT and DASHBOARD content, and to a hard-locked Type=Snapshot for DOCUMENT content - consistent across content kinds in a single verification pass.
+
+```text
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-SubscriptionDialog"); const typeBtn=d.querySelector("[data-feature-id=library-subscription-type-select]"); const fmtLeaf=[...d.querySelectorAll("*")].find(e=>e.children.length===0 && /^format$/i.test((e.textContent||"").trim())); const fmtBtn=fmtLeaf ? fmtLeaf.parentElement.querySelector("[role=combobox],button,[aria-haspopup]") : null; return { typeLabel: (typeBtn.innerText||"").trim(), fmtLabel: fmtBtn ? (fmtBtn.innerText||"").trim() : null }; }'
+```
+
+Evidence: Live-verified Create Subscription defaults across all three content kinds in one session on tec-l-1183620 Library: RPT_Subscribable (83C38ADC3C4E364A295C0BA08651F135) via Share > Subscribe to Report => header 'Create Subscription', Type='Email', Format='Excel'. DOC_Subscribable (3C5825571B40942EDF5E1CA344B12CBE) via Share > Subscribe to Document => Type='Snapshot', aria-disabled='true', locked. DSH_SnapshotCapable (8B00C5A16F49008BAFFC13B917D0E1AC) via Share > Subscribe to Dashboard => Type='Email', Format='Excel'. All three dialogs Cancelled (not committed) to avoid creating extra fixtures. Screenshots 004/006/008 in this run's scenario screenshots dir.
+## Switching subscription Type in the Edit dialog clears the Schedule field (Save stays disabled until Schedule is re-picked); Escape closes the WHOLE Edit Subscription dialog (not just an open sub-list), unlike the Type dropdown's Escape-only-closes-itself behavior documented for Create.
+
+```text
+playwright-cli --raw eval '() => document.querySelector("input[role=combobox]").value' // => "" right after switching Type, even though Schedule was previously set
+# Escape while ANY part of Edit Subscription is open risks closing the whole dialog - avoid Escape here; use explicit clicks/other dismissals instead.
+```
+
+Evidence: Edit Subscription dialog on DSH_SnapshotCapable, subscription SUB_CMP11_TypeSwitch: switched Type Email->Snapshot, the Schedule combobox value was silently cleared to empty (verified via input.value===''), which kept the Save button disabled until the schedule was re-picked. A subsequent `playwright-cli press Escape` (intended to close only the schedule/type sub-list) instead closed the ENTIRE .mstrd-SubscriptionDialog, discarding all unsaved edits (Type/Email-Notification changes lost).
+## The backend delivery.mode field stays "EMAIL" for BOTH the UI's Email and Snapshot subscription types on a dashboard - the UI's Type is really encoded by delivery.email.sendContentAs (absent/other for Email, "library_snapshot" for Snapshot) plus delivery.email.notSendEmail (the Email-Notification-off suppression flag, only meaningful/present when sendContentAs=library_snapshot). Reading the PUT/POST request body via `playwright-cli network --filter 'api/subscriptions' --request-body` (browser-observed traffic, not a self-issued REST call) is a precise, low-risk oracle for 'read back the saved subscription delivery record' that avoids all the DOM leaf-scan traps documented elsewhere in this file.
+
+```text
+playwright-cli network --clear >/dev/null 2>&1
+# ...trigger Save via UI...
+playwright-cli network --filter 'api/subscriptions' --request-body
+# => delivery.mode:"EMAIL", delivery.email.sendContentAs:"library_snapshot"|undefined, delivery.email.notSendEmail:true|false
+```
+
+Evidence: playwright-cli network --filter 'api/subscriptions' --request-body captured the PUT https://.../api/subscriptions/A156B811964DA913CF0F508125B08B11 issued by Save on SUB_CMP11_TypeSwitch after switching Type Email->Snapshot and toggling Email Notification off: delivery block was {"mode":"EMAIL",...,"email":{"subject":...,"sendContentAs":"library_snapshot","overwriteOlderVersion":false,"notSendEmail":true}}.
+## Although the saved subscription record keeps delivery.email.notSendEmail:true as a stale leftover after switching Type from Snapshot(suppressed) back to Email (see finding :3), that stale flag has NO observed effect on actual delivery: Mailpit confirms the email sends normally and unsuppressed once Type=Email. notSendEmail therefore appears to be interpreted only when sendContentAs="library_snapshot" and is silently ignored/inert once the type is Email - a data-hygiene quirk (the field isn't reset to false), not a functional suppression bug.
+
+```text
+playwright-cli tab-new 'http://10.23.33.67:8025/'
+playwright-cli fill 'input[placeholder="Search mailbox"]' '<subscription-name>' --submit
+# 1-of-1 result, timestamp within the same minute as the Run Now click => delivery succeeded despite stale notSendEmail:true in the saved JSON
+```
+
+Evidence: SUB_CMP11_TypeSwitch on DSH_SnapshotCapable: switched Type Snapshot(Email Notification OFF, i.e. delivery.email.notSendEmail:true persisted server-side)->Email via the Edit dialog's Type dropdown, Saved (PUT still showed notSendEmail:true, sendContentAs:"data"), then Run Now (POST /api/v2/subscriptions/<id>/send => 202). Mailpit search for the subscription name returned 1 message delivered within the same minute, subject 'Your Latest Updates on DSH_SnapshotCapable', body 'Subscription: SUB_CMP11_TypeSwitch', Attachment (1) present, recipient mstr1's configured address - i.e. a normal, unsuppressed email was delivered.
+## 4th independent confirmation this run: the Bursting control is completely absent (not just disabled) from Edit Subscription for dashboard Email content, matching the already-documented PRODUCT_GAP. A subscription literally named SUB_EmailBursting has zero Bursting UI to inspect in Edit mode, so any scenario premised on comparing/restoring a stored bursting config round-trip is unexecutable as written.
+
+```text
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-SubscriptionDialog"); return {burstNodes:[...d.querySelectorAll("*")].filter(e=>/Burst/i.test(e.textContent||"")).length, switches:d.querySelectorAll("button[role=switch]").length}; }'
+```
+
+Evidence: Edit Subscription dialog opened on the actual SUB_EmailBursting fixture (Type=Email, content DSH_SnapshotCapable): DOM probe returned {typeLabel:'Email', typeAriaDisabled:'false', burstNodes:0, switches:0, hasBurstingLabel:false}. RECIPIENTS section rendered exactly 'Deliver | To | mstr1 | Allow recipients to unsubscribe | Send preview now to all recipients' with no Bursting field anywhere. Screenshot 002-edit-subscription-no-bursting.png.
+## The 'Email Subject' field label in the subscription dialog is NOT a DOM leaf (same trap already documented for 'Bursting') - it wraps a nested info-icon element, so a children.length===0 leaf-text-equality scan for 'Email Subject' always returns false-negative even when the field is present and Email Notification is ON. Match the label's first text-node child instead, or fall back to a DELIVERY-section substring match.
+
+```text
+[...d.querySelectorAll('label')].find(e=>e.firstChild && e.firstChild.nodeType===3 && e.firstChild.textContent.trim()==="Email Subject")
+```
+
+Evidence: In Edit Subscription for SUB_MigratedSnapshot (Snapshot type, dashboard DSH_SnapshotCapable), a leaf-scan for e.children.length===0 && e.textContent.trim()==="Email Subject" returned zero matches even though the field was visibly rendered (screenshot 006) and the DELIVERY section innerText plainly contained 'Email Subject'. Walking document.querySelectorAll('label') showed the label's firstChild (text node) reads 'Email Subject' but the label itself has a nested .mstrd-InfoIcon child, so textContent for the whole label is 'Email SubjectThe administrator has defined a subject...' and it is not children.length===0.
+## A synthetic JS .click() on an inline row action button in the Subscriptions ReactVirtualized grid does not actuate when the row is DOM-present but outside the visible viewport rect - scroll the row's rect.y into [0, window.innerHeight] first, then use a real playwright-cli click (not eval .click()) on a tagged selector.
+
+```text
+const r=[...document.querySelectorAll('.ReactVirtualized__Table__row')].find(x=>/NAME/.test(x.innerText)); const rect=r.getBoundingClientRect(); if(rect.y<0||rect.y>window.innerHeight){/* adjust grid.scrollTop and retry */}
+```
+
+Evidence: A JS `.click()` dispatched via --raw eval on a virtualized Subscriptions grid row's Unsubscribe button (after hiding .ant-tooltip) silently no-opped THREE consecutive times when the target row was rendered outside the actual viewport (row.getBoundingClientRect().y=1082 with window.innerHeight=1050) even though the row existed in the DOM and the eval call reported clicked:true. Re-reading the row text after each attempt showed the unchanged 5-field row (no 'Unsubscribe?' confirmation). Only after scrolling the '.ReactVirtualized__Table__Grid' container so the row's rect.y fell inside [0, innerHeight] (tagging the button with a data attribute and using a REAL `playwright-cli click` selector, not a synthetic .click()) did the row swap to the inline 'Unsubscribe?/Yes/No' confirmation on the first attempt.
+## The Snapshot delivery type and its DELIVERY-section field labels (Email Notification, Email Subject, Schedule, Note) render as clean localized English strings in both the Subscriptions grid Type column, the Type filter checkbox list, and the Edit Subscription dialog - no raw i18n key (e.g. STR_xxx) or untranslated placeholder was observed anywhere in the dialog's innerText dump.
+
+```text
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-SubscriptionDialog"); const b=d.querySelector("[data-feature-id=library-subscription-type-select]"); return { typeLabel: (b.innerText||"").trim(), fullText: d.innerText.replace(/\s*\n\s*/g,"|") }; }'
+```
+
+Evidence: Library 26.08 (11.6.0800.01359), Subscriptions grid + Edit Subscription dialog for SUB_SnapshotNotifyOn_master on DSH_SnapshotCapable. Type filter dialog innerText included 'Snapshot' as a plain checkbox label alongside Personal View/History List/Cache/Alert/Mobile/Email/File/FTP/Print. Grid Type column showed 'Snapshot' text for 5 rows. Edit Subscription dialog full innerText: 'Type|Snapshot|...DELIVERY|Email Notification|Email Subject|...Schedule|every 5min|...Note|Date: {&Date}|Time: {&Time}|...'.
+## A privilege-gated scenario (AC5: 'user without Subscribe to email privilege') can be dispatched to an execution unit whose Environment Pool/credential env vars provision only the single default (fully-privileged) account, with no restricted-persona slot at all - the scenario is then structurally unexecutable without either switching accounts (forbidden by the run's 'do not switch accounts' / one-login-attempt-cap rules) or guessing credentials (also forbidden). This is a fixture/dependency gap, not a product defect: the account (USR_NoEmailPriv) exists in inventory but its credentials were never wired into this unit's Environment Pool.
+
+```text
+env | grep '^QA_' | sort   # => only QA_LIBRARY_DEFAULT_USER=mstr1 and QA_LIBRARY_DEFAULT_PASS; no QA_LIBRARY_<RESTRICTED-SLOT>_* vars present for USR_NoEmailPriv
+```
+
+Evidence: Task's Environment Pool section listed only one role/slot row (library.default -> mstr1), and env scan (env | grep ^QA_) found only QA_LIBRARY_DEFAULT_USER/PASS. Scenario CMP-3/[AC5] requires 'a user without the Subscribe to email privilege' (USR_NoEmailPriv, object_id 2BF6C9548E422B030BB7B083D0077874 per objects_to_create/metadata.json) to inspect the subscription Type selector. mstr1 was independently confirmed to HOLD the Subscribe to email privilege in this same run (campaign_4ba7a04b:master observed Type defaulted to Email with options Email(selected)/File/FTP/Snapshot for mstr1 on DSH_SnapshotCapable), so mstr1 cannot stand in for the restricted persona, and the run gave this unit no credentials for any other account.
+## A transient .mstrd-LibraryViewCurtain--transparent overlay can persist visible after closing the Subscription Filters dialog via Escape and blocks the next grid row action; hide it and JS-click through, same recovery pattern as the already-documented stale ant-tooltip trap.
+
+```text
+playwright-cli --raw eval '() => { document.querySelectorAll(".mstrd-LibraryViewCurtain").forEach(c=>c.style.display="none"); document.querySelectorAll(".ant-tooltip").forEach(t=>t.style.display="none"); document.querySelector("[data-qa-edit=\"1\"]").click(); }'
+```
+
+Evidence: After closing the Subscription Filters dialog with Escape, a full-viewport .mstrd-LibraryViewCurtain.mstrd-LibraryViewCurtain--transparent element remained in the DOM with visible size (1680x1050) and intercepted a Playwright click on a row's inline Edit button, producing 10x 'element is not visible, enabled and stable' / 'intercepts pointer events' retries with the dialog never opening. Hiding the curtain (style.display='none') and firing a JS .click() on the tagged Edit button opened the Edit Subscription dialog immediately; the curtain node itself reverted to display:none/0x0 size afterward with no further effect.
 ## URL and entry
 
 The Subscriptions page renders at the plain Library root:
