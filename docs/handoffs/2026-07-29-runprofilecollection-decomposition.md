@@ -34,9 +34,10 @@ worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` was **reused
 - [x] **No comment citations broke.** All three references to `runProfileCollection`
       (`stageDispatch.mjs:36`, `runStage.mjs:46`, `reviewStage.mjs:36`) name the export, whose name
       is unchanged. **No line-neutrality proof is claimed, because no comment was edited.**
-- [x] **Suite**: **6,938 → 6,948 total** (exactly the 10 new cases), **2 real failures** in the
-      same 1 pre-existing file (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`). Both ratchets
-      exit 0.
+- [x] **Suite**: **6,883 total with the four contended `(bash)` suites excluded, 2 real failures**
+      in the same 1 pre-existing file (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`). The
+      exclusion is stated rather than silent — those four fail under load from other worktrees and
+      pass in isolation (`prepBatch` 27/27 twice). Both ratchets exit 0.
 
 ## The findings this pass produced
 
@@ -124,5 +125,6 @@ npx vitest run skills/qa-browser-test lib test-support
 ```
 
 Expect **2 real failures across 1 file** (`lib/tests/qaSkillDocumentationDiagrams.test.mjs`,
-pre-existing — do not fix it), out of **6,948 total**. Any additional `(bash)` failures are
-contention; re-run those files alone before believing them.
+pre-existing — do not fix it), out of **6,883 total** once the four contended `(bash)` suites are
+excluded. Any additional `(bash)` failures are contention; re-run those files alone before
+believing them.
