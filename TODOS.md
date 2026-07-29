@@ -146,6 +146,37 @@ annotations. Neither was caused by that branch and neither is in its scope.
   *Landed (v0.15.70.0):* the field is **deleted**, not synced, with `private: true` in its place —
   see the S9-leftovers item below for why one fact beats two that must agree.
 
+## Surfaced by the gate-blindness pass (v0.15.70.0) — recorded, not fixed
+
+Found while separating an absent `run.json` from an unreadable one. None was caused by that branch and
+none is in its scope. Full brief:
+[`docs/prompts/run-trace/leftovers-after-gate-blindness.md`](docs/prompts/run-trace/leftovers-after-gate-blindness.md).
+
+- [ ] **`indexIo.readDurable` is the same defect one file over, on the record the L0 board reads.** Its
+  first bare catch collapses `EACCES`/`EISDIR` into `NO_DURABLE_RECORD`, whose text is *"no durable
+  record exists for this run; run the report CLI"* — false for a permissions problem, and it sends the
+  operator to regenerate a record that is sitting right there. Its second catch answers
+  `UNREADABLE_DURABLE_RECORD` with no reason, so a truncated write and a hand-edited array are one
+  sentence. The module's own header three lines above states the rule the code breaks. Fix is already
+  written one file over (`reportIo.mjs`'s `readRunJson`): `parseJsonNamed` + `describeReadFailure`,
+  ENOENT split from the rest, reason carried into `index_reason`.
+- [ ] **Two raw `JSON.parse(readFileSync(...))` run.json reads throw unattributed** —
+  `lib/run-trace/migrate.mjs:25` and `skills/qa-plan-gap-miner/scripts/lib/runManifestState.mjs:23`.
+  The LESSER half of the defect: they throw rather than swallow, so nothing goes silent; what is lost
+  is the path, the byte count and empty-vs-truncated. A migration walking a tree of run dirs dies
+  saying `Unexpected end of JSON input` without naming which one.
+- [ ] **`listRuns` swallows its `readdir` error and only one of three callers compensates.**
+  `collectIndexRows` probes `runsRoot` first and pushes to `walkErrors`, with a comment saying the
+  bare catch cannot be changed as a rider because it is on `resolveDefaultRunDir`'s hot path.
+  `listFeatureRuns` and `resolveDefaultRunDir` get the bare `[]`, which reads as "this feature has no
+  runs" for a directory that could not be opened. A design decision — `{runs, error}` and update three
+  callers, or document the probe as mandatory — not a drive-by throw.
+- [ ] **`REPORT_SCHEMA_VERSION` is still 1 after gaining `run.state_read_failure`.** Deliberate and
+  defensible (additive; consumers read through `orNull`/`isObject`; a test pins "absent is not
+  damaged"), but the version now means "1" for two shapes and the next additive field faces the same
+  question with no recorded answer. Decide the rule — breaking-only, or additive bumps too — and write
+  it into `report.mjs`'s header.
+
 ## Surfaced by the S9-leftovers pre-landing review — PRE-EXISTING, deliberately not fixed there
 
 Found while reviewing the four items above. Each is older than that branch and none was caused by it;

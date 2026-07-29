@@ -25,6 +25,7 @@ source.
 | S9 — read-only dashboard (minimal) | [`s9-minimal-dashboard.md`](s9-minimal-dashboard.md) | **Opus** |
 | Leftovers after S9 — gate false positive, bare SyntaxError, backtest | [`leftovers-after-s9.md`](leftovers-after-s9.md) | **Opus** for §1, Sonnet for §2–§3 |
 | Leftovers after dashboard-enhancements — qa-browser-test's inputs, report provenance, annotation reach | [`leftovers-after-dashboard-enhancements.md`](leftovers-after-dashboard-enhancements.md) | **Opus** for §1–§2, Sonnet for §3–§4 |
+| Leftovers after gate-blindness — the durable-record read, two raw parses, a schema-version rule | [`leftovers-after-gate-blindness.md`](leftovers-after-gate-blindness.md) | **Opus** for §1, Sonnet for §2–§3 |
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
@@ -45,9 +46,18 @@ makes the pilot's own verdict wrong — `leftovers-after-s9.md` carries that plu
 stratified-5 backtest, with root causes located rather than described. **Do its §1 before the
 backtest**, or the zero-point cohort is established against a gate that is known to over-report.
 
-**`leftovers-after-s9.md` §1 and §2 are now done** ([PR #491](https://github.com/xuyin_mstr/qa-skills/pull/491),
+**`leftovers-after-s9.md` §1 and §2 are now done** ([PR #489](https://github.com/xuyin_mstr/qa-skills/pull/489),
 VERSION `0.15.68.0`), so the backtest's blocker is gone. Its §4 and S11 remain open and are carried
 forward in `leftovers-after-dashboard-enhancements.md`.
+
+**The four items that pass recorded but did not fix are now done too**
+([PR #491](https://github.com/xuyin_mstr/qa-skills/pull/491), VERSION `0.15.70.0`). The headline was
+the mirror image of the gate bug #489 fixed: a truncated `run.json` resolved to `in_progress`, the one
+status that suppresses **every** violation type, so a run whose trace writer died and whose state file
+was then corrupted reduced to a report byte-identical to a run that never started. It is now
+`run.status: unknown` — a fourth, deliberately gate-EVALUABLE status — carrying a
+`run_state_unreadable` violation. What that pass in turn recorded and did not fix is
+`leftovers-after-gate-blindness.md`.
 
 **S8 is built, and the gate it was held behind was answered rather than waived.**
 [PR #493](https://github.com/xuyin_mstr/qa-skills/pull/493) (VERSION `0.15.69.0`) added operator
