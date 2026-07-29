@@ -1,3 +1,9 @@
+## [0.15.61.0] - 2026-07-29
+
+### Fixed
+
+- **qa-summary phase 1 destroyed already-merged Confluence design content on re-entry** (`skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`). `runPhase1`'s main-mode path unconditionally re-derived and overwrote `context/background_solution_seed.json`/`.md` on every invocation, with no guard for a run that had already completed `--post` (`task.phase1_step === 'feature_context_done'`). Reproduced live on BCIN-8337: `--post` correctly merged the Confluence design doc into the seed, but a second, accidental re-entry into phase 1 main mode (`orchestrate.sh` re-invoked instead of driving `phase1.sh --post` directly) reset the seed to empty and regressed `phase1_step` back to `'feature_context_spawned'` — the published QA Summary shipped with Section 2 ("Background & Solution") stuck at `[PENDING]` even though the source content was sitting unused in `context/feature_design.json`. Main mode now short-circuits (`PHASE1_ALREADY_DONE`, exit 0) once phase 1 has completed, and — closing the narrower window where a crash mid-`--post` leaves `phase1_step` at `'feature_context_spawned'` before the seed can be marked done — any re-derivation now preserves already-persisted non-empty seed content instead of blindly overwriting it, reusing the existing `mergeFeatureDesignSeed` merge semantics.
+
 ## [0.15.60.0] - 2026-07-29
 
 ### Fixed
