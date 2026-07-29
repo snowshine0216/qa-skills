@@ -27,6 +27,23 @@ import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
+// Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
+// full-suite run recorded the spawns each test actually makes, which is the only
+// way to count children reached through a helper or inside a loop. Each is
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
+// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+//
+// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+// 3 spawn(s) x MAX_ATTEMPTS x their timeout
+const THREE_SPAWN_BUDGET_MS = 120000
+// 4 spawn(s) x MAX_ATTEMPTS x their timeout
+const FOUR_SPAWN_BUDGET_MS = 160000
+// 6 spawn(s) x MAX_ATTEMPTS x their timeout
+const SIX_SPAWN_BUDGET_MS = 240000
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
 const NODE = process.execPath
@@ -120,7 +137,7 @@ const executionEndEvents = (runDir) => readFileSync(join(runDir, 'events.jsonl')
   .filter((e) => e.kind === 'end' && e.stage === 'execution')
 
 describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
-  it('without a waiver: the P0/P1 fixture-block gate still fails the run, as today', { timeout: 40000 }, () => {
+  it('without a waiver: the P0/P1 fixture-block gate still fails the run, as today', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRunDir('CC-GATE-NO-WAIVER')
     try {
       driveToGateFailure(runDir)
@@ -169,7 +186,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('with a waiver: the run completes, the waiver is recorded in metrics, and execution gets its terminal end event', { timeout: 120000 }, () => {
+  it('with a waiver: the run completes, the waiver is recorded in metrics, and execution gets its terminal end event', { timeout: SIX_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRunDir('CC-GATE-WAIVED')
     try {
       driveToGateFailure(runDir)
@@ -213,7 +230,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('a waiver for one gate never suppresses a different failing gate', { timeout: 80000 }, () => {
+  it('a waiver for one gate never suppresses a different failing gate', { timeout: FOUR_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRunDir('CC-GATE-PARTIAL')
     try {
       driveToGateFailure(runDir)

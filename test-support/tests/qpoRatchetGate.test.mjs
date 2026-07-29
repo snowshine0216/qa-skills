@@ -24,6 +24,20 @@ import { buildImportGraph } from '../qpo-ratchet/importGraph.mjs'
 import { compareToBaseline, deriveFindings, computeViolationPaths, validateAssignments } from '../qpo-ratchet/ratchet.mjs'
 import { runCli } from '../qpo-ratchet/cli.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 const REPO_ROOT = repoRoot()
 const BASELINE_PATH = join(REPO_ROOT, 'test-support/qpo-ratchet/baseline.json')
 const ASSIGNMENTS_PATH = join(REPO_ROOT, 'test-support/qpo-ratchet/assignments.json')
@@ -273,16 +287,18 @@ describe('cli.mjs — default check path reports concrete regression + assignmen
 })
 
 describe('cli.mjs — subprocess smoke test (main guard + real execution path)', () => {
-  it('exits 0 when run as a real subprocess against the committed tree', () => {
+  it('exits 0 when run as a real subprocess against the committed tree', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const result = spawnResilient(process.execPath, ['test-support/qpo-ratchet/cli.mjs'], {
+      timeout: SPAWN_TIMEOUT_MS,
       cwd: REPO_ROOT,
       encoding: 'utf8',
     })
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
   })
 
-  it('--help as a real subprocess exits 0 and prints usage', () => {
+  it('--help as a real subprocess exits 0 and prints usage', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const result = spawnResilient(process.execPath, ['test-support/qpo-ratchet/cli.mjs', '--help'], {
+      timeout: SPAWN_TIMEOUT_MS,
       cwd: REPO_ROOT,
       encoding: 'utf8',
     })

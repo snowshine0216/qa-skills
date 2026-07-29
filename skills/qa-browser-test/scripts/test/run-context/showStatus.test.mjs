@@ -58,6 +58,20 @@ function makeMetas() {
 
 import { formatStageTable, formatScenarioTable, buildStatusJson, buildCoverageSummary, buildSetupStepsCounts } from '../../lib/run-context/showStatus.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 // ---------------------------------------------------------------------------
 // formatStageTable
 // ---------------------------------------------------------------------------
@@ -323,9 +337,9 @@ describe('showStatus (per-unit rework)', () => {
     }))
   }
 
-  it('prints an Objects table with error counts', () => {
+  it('prints an Objects table with error counts', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     seed()
-    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Objects:/)
     expect(r.stdout).toMatch(/QA-Foo/)
@@ -333,14 +347,14 @@ describe('showStatus (per-unit rework)', () => {
     expect(r.stdout).toMatch(/errors:1/)
   })
 
-  it('prints run_usage totals', () => {
+  it('prints run_usage totals', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     seed()
-    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.stdout).toMatch(/Tokens:\s*1234/)
     expect(r.stdout).toMatch(/Tool uses:\s*7/)
   })
 
-  it('re-aggregates usage from unit sidecars when run_usage.json is absent', () => {
+  it('re-aggregates usage from unit sidecars when run_usage.json is absent', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
       run_id: 'R', status: 'in_progress',
       stages: { object_creation: { status: 'in_progress' } },
@@ -355,7 +369,7 @@ describe('showStatus (per-unit rework)', () => {
     writeFileSync(join(runDir, 'objects/QA-Foo/usage.json'), JSON.stringify({
       input_tokens: 400, output_tokens: 200, tool_uses: 12, duration_ms: 3000,
     }))
-    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Tokens:\s*600/)
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))

@@ -22,6 +22,20 @@ import { buildImportGraph } from '../qpo-ratchet/importGraph.mjs'
 import { compareToBaseline, deriveFindings, computeViolationPaths, validateAssignments } from '../qpo-ratchet/ratchet.mjs'
 import { QBT_SCOPE } from '../qpo-ratchet/scopes.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 const REPO_ROOT = repoRoot()
 const BASELINE_PATH = join(REPO_ROOT, QBT_SCOPE.baselinePath)
 const ASSIGNMENTS_PATH = join(REPO_ROOT, QBT_SCOPE.assignmentsPath)
@@ -62,10 +76,10 @@ describe('the committed qa-browser-test baseline is enforcing against the real t
     ).toEqual([])
   })
 
-  it('exits 0 as a real subprocess against the committed tree', () => {
+  it('exits 0 as a real subprocess against the committed tree', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const result = spawnResilient(process.execPath,
       ['test-support/qpo-ratchet/cli.mjs', '--scope', 'qbt'],
-      { cwd: REPO_ROOT, encoding: 'utf8' })
+      { timeout: SPAWN_TIMEOUT_MS, cwd: REPO_ROOT, encoding: 'utf8' })
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
   })
 })
