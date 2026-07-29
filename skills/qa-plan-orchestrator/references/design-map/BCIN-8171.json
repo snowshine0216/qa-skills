@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-8171",
+  "entry": {
+    "design_ingestion": "ingest",
+    "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/~kawang/pages/6479872057/BCIN-8171+Add+Ability+to+display+the+objects+information+in+Library+Report+object+browser",
+    "decided_by": "xuyin",
+    "decided_at": "2026-07-29T03:21:33.526Z"
+  }
+}
