@@ -79,9 +79,24 @@ This is not a blocker for any individual run; it is a blocker for the cohort bei
 | Sequencing | **One run per session**, starting with BCIN-8171. |
 
 Do NOT choose `--feature-type` on the operator's behalf. It has no inference, halts exit 5, is
-attributed to a person, and is persisted to `references/parity-map/<KEY>.json` forever. BCIN-8337's
-two prior runs **contradict each other** (`parity-port` vs `enhancement`), so it especially needs a
-human answer. Parity-port/enhancement also need a `legacy_reference` surface.
+attributed to a person, and is persisted forever. Parity-port/enhancement also need a
+`legacy_reference` surface.
+
+**The maps live at `skills/qa-plan-orchestrator/references/{design-map,parity-map}/`, NOT at the
+repo root.** Checking the root path is what produced the earlier, wrong claim that all five features
+needed an answer. The real state:
+
+| Feature | parity-map | design-map | Needs from the operator |
+|---|---|---|---|
+| BCIN-8171 | have — `parity-port`, legacy `Strategy Developer object browser (Report Editor)` | have (written by run 1) | **nothing** |
+| BCIN-8337 | have — `parity-port`, legacy `Developer / Workstation Report Editor > Data > Sorting`, capability matrix `capability-matrix-advanced-sort` | needs | `--confluence-url` only (URL below) |
+| BCIN-8038 | **needs** | needs | `--feature-type` + `--confluence-url` |
+| BCVE-8234 | **needs** | needs | `--feature-type` + `--confluence-url` |
+| BCED-4819 | **needs** | needs | `--feature-type` + `--confluence-url` |
+
+So **three** features need a `--feature-type` answer, not five. And BCIN-8337 does **not** contradict
+itself after all: the parity-map is authoritative and says `parity-port`; the lone `enhancement` in
+one prior `task.json` was a transient value that the map supersedes.
 
 ## Gotcha that cost time — the spawn bridge under Claude Code
 
