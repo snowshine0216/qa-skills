@@ -17,7 +17,7 @@ Branch `claude/qbt-ratchet-cliargs-7d3a91`, cut from merged `main` at `05c482c7`
 
 | PR | What | State |
 | --- | --- | --- |
-| _(pending)_ | **`parseArgs`** — 77 → 28 lines across 3 collaborators | open |
+| [#461](https://github.com/xuyin_mstr/qa-skills/pull/461) | **`parseArgs`** — 77 → 28 lines across 3 collaborators | open |
 
 `origin/main` moved **twice** during this batch — to `6d4d983d` during #460 and to `b1e2b602`
 (#458) during this one. Both were merged and the post-split round re-run against the merged tree.
