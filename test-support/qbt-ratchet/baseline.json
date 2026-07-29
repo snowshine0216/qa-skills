@@ -244,11 +244,6 @@
       "lines": 76
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs",
-      "name": "runKnowledgeSave",
-      "lines": 52
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
       "name": "consumeApprovalResult",
       "lines": 55

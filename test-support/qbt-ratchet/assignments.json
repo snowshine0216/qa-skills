@@ -34,7 +34,6 @@
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectsStore.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/seedNormalizer.mjs": "deferred",
-    "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/pipeline/progressPlanningStage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs": "deferred",
