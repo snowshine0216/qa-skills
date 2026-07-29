@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -48,7 +48,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
         },
       }
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
         env: cleanEnv({
           RUN_ID: 'BCIN-2681-mock',
           QA_BROWSER_ENVS_JSON: JSON.stringify(envs),
@@ -78,7 +78,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
     }
   })
 
-  it('end-to-end: envParserCli → runStage init produces the BCIN-2681 shape', () => {
+  it('end-to-end: envParserCli → runStage init produces the BCIN-2681 shape', { timeout: 50000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'init-e2e-'))
     const qaPlanPath = join(runDir, 'qa_plan.md')
     writeFileSync(qaPlanPath, '# QA Plan\n- Core\n  - Basic\n    - Scenario A <P1>\n      - Step\n        - Verify\n')
@@ -86,7 +86,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
     try {
       // Step 1: run envParserCli to produce exports file
       const exportsPath = join(runDir, 'env.sh')
-      const cliResult = spawnSync(NODE, [
+      const cliResult = spawnResilient(NODE, [
         ENVPARSER_CLI,
         '--library-url', 'https://tec.labs/MicroStrategyLibrary',
         '--library-user', 'admin=mstr1:libpass',
@@ -97,7 +97,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
       ], { env: cleanEnv(), timeout: 10000 })
       expect(cliResult.status).toBe(0)
 
-      // Step 2: parse the exports file to reconstruct an env map for the next spawnSync
+      // Step 2: parse the exports file to reconstruct an env map for the next spawnResilient
       const exportsText = readFileSync(exportsPath, 'utf8')
       const envAdd = {}
       for (const line of exportsText.split('\n')) {
@@ -110,7 +110,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
       expect(envAdd.QA_WEBSTATION_ADMIN_PASS).toBe('sharedpass')
 
       // Step 3: run init with the parsed env
-      const initResult = spawnSync(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
+      const initResult = spawnResilient(NODE, [RUNSTAGE_PATH, 'init', runDir, '--qa-plan', qaPlanPath], {
         env: cleanEnv({
           ...envAdd,
           RUN_ID: 'BCIN-2681',

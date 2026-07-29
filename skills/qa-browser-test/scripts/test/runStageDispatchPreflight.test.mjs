@@ -6,7 +6,7 @@
 // (standing in for run.sh), so this file deletes them explicitly — otherwise the setup
 // file would hide whether the gate is wired in at all.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -58,7 +58,7 @@ function envWithout(...names) {
 }
 
 function runExec(runDir, env) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+  return spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
     env, encoding: 'utf8', timeout: 15000,
   })
 }

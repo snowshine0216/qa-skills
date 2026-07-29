@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -38,7 +38,7 @@ describe('runStage — final_report', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-emit-'))
     try {
       setupReadyForFinalReport(runDir)
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       expect(r.status).toBe(0)
@@ -59,7 +59,7 @@ describe('runStage — final_report', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
       writeFileSync(join(runDir, 'final_report.md'), '# QA Run Report — FR-1\n\n## Summary\n- Total: 2')
 
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       expect(r.status).toBe(0)
@@ -91,7 +91,7 @@ describe('runStage — final_report — D3 total + status coercion', () => {
       t.scenarios.push({ id: 'scenario-03', title: 'C', priority: 'P3', status: 'pending', steps_total: 4, steps_pass: 0 })
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
 
-      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       const prompt = readFinalReportPrompt(runDir)
@@ -117,7 +117,7 @@ describe('runStage — final_report — D3 total + status coercion', () => {
       // Overwrite scenario-02 result with an off-enum status.
       writeFileSync(join(runDir, 'scenarios', 'scenario-02', 'result.json'),
         JSON.stringify({ scenario_id: 'scenario-02', status: 'error', steps_total: 3, steps_pass: 1 }))
-      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       const prompt = readFinalReportPrompt(runDir)
@@ -151,7 +151,7 @@ describe('runStage — final_report — D4-a aggregator', () => {
       writeFileSync(join(runDir, 'agent_a.md'),
         '## Usage\n<usage>\ntotal_tokens: 1234\ntool_uses: 7\nduration_ms: 9000\n</usage>\n')
 
-      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
 
@@ -183,7 +183,7 @@ describe('runStage — final_report — D4-a aggregator', () => {
       writeFileSync(join(runDir, 'agent_a.md'),
         '## Usage\n<usage>\ntotal_tokens: 1234\ntool_uses: 7\nduration_ms: 9000\n</usage>\n')
 
-      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1', QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE: '1' },
         encoding: 'utf8', timeout: 15000,
       })
@@ -243,7 +243,7 @@ describe('runStage — final_report — manifest-driven denominators (fix A1, Ta
       writeFileSync(join(runDir, 'scenarios', 'unit-B', 'result.json'),
         JSON.stringify({ scenario_id: 'unit-B', status: 'fail', steps_total: 3, steps_pass: 1 }))
 
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-A1' }, encoding: 'utf8', timeout: 15000,
       })
       expect(r.status).toBe(0)
@@ -273,7 +273,7 @@ describe('runStageFinalReport — 3A findings table', () => {
       mkdirSync(join(runDir, 'objects', 'MyDash'), { recursive: true })
       writeFileSync(join(runDir, 'objects', 'MyDash', 'meta.json'),
         JSON.stringify({ object_name: 'MyDash', findings_captured: 0 }))
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
@@ -292,7 +292,7 @@ describe('runStageFinalReport — 3A findings table', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-nofind-'))
     try {
       setupReadyForFinalReport(runDir)
-      spawnSync(process.execPath, [RUNSTAGE, 'final_report', runDir], {
+      spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
       const manifestPath = join(runDir, 'spawn_manifest_final_report.json')

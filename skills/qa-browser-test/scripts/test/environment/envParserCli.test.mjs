@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -22,7 +22,7 @@ function runCli(args, env = {}) {
   const cleaned = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('QA_')),
   )
-  const result = spawnSync(NODE, [CLI_PATH, ...args, '--write-exports', exportPath], {
+  const result = spawnResilient(NODE, [CLI_PATH, ...args, '--write-exports', exportPath], {
     env: { ...cleaned, ...env },
     encoding: 'utf8',
     timeout: 10000,

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
@@ -18,6 +18,25 @@ import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
+
+// Every subprocess below goes through spawnResilient rather than raw spawnSync.
+//
+// WHY. These suites failed only under load from CONCURRENT worktrees, never in
+// isolation. The cause is not this repo: on a saturated host every external
+// `exec` costs ~0.25s (measured under two concurrent full-suite runs), and a
+// `bash run.sh <verb>` invocation execs several processes, so a spawn that takes
+// 50ms idle can take seconds. spawnSync then returns `status: null` with EMPTY
+// stderr, which reads as "the error message vanished" rather than "the host was
+// busy". run.sh's prologue was cut from five execs to two, and spawnResilient
+// covers the remaining tail by retrying ONLY when the child produced no exit
+// status at all — a child that ran and exited non-zero is never retried, so a
+// genuine failure can never be retried into a pass.
+//
+// BUDGETS. A retry multiplies the worst case, so every test's vitest budget is
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
+// that arithmetic and fails the build when it does not hold; the explicit
+// per-test timeouts below exist to satisfy it, not because the tests are slow.
+const SPAWN_TIMEOUT_MS = 15000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -652,8 +671,8 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
     delete childEnv.QA_BROWSER_LANES
     delete childEnv.QA_BROWSER_PARALLEL
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
-      cwd: envHome, env: childEnv, encoding: 'utf8', timeout: 15000,
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
+      cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
     })
 
     expect(r.status).toBe(0)
@@ -670,8 +689,8 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
 
   it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
     setup(runDir)
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
-      env: { ...process.env, RUN_ID: 'PB-1', ...parallelLaneEnv(2) }, encoding: 'utf8', timeout: 15000,
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
+      env: { ...process.env, RUN_ID: 'PB-1', ...parallelLaneEnv(2) }, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'batches', 'prepared_batch.json'))).toBe(true)
@@ -682,7 +701,7 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   })
 
   it('exits 1 with a usage message when runDir is omitted', () => {
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })
@@ -699,20 +718,20 @@ describe('run.sh prep-batch dispatch (bash)', () => {
 
   it('dispatches to the node CLI and writes prepared_batch.json', () => {
     setup(runDir)
-    const r = spawnSync('bash', [RUN_SH, 'prep-batch', runDir], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'prep-batch', runDir], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'batches', 'prepared_batch.json'))).toBe(true)
   })
 
   it('requires a runDir argument', () => {
-    const r = spawnSync('bash', [RUN_SH, 'prep-batch'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'prep-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/requires a runDir/)
   })
 
   it('errors on a nonexistent runDir rather than creating one', () => {
     const ghostDir = join(tmpdir(), `prep-batch-ghost-${Date.now()}`)
-    const r = spawnSync('bash', [RUN_SH, 'prep-batch', ghostDir], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'prep-batch', ghostDir], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/No run found/)
     expect(existsSync(ghostDir)).toBe(false)
@@ -720,7 +739,7 @@ describe('run.sh prep-batch dispatch (bash)', () => {
 
   it('takes no options — an extra positional argument is a usage error, never reaching the node CLI', () => {
     setup(runDir)
-    const r = spawnSync('bash', [RUN_SH, 'prep-batch', runDir, '--force'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'prep-batch', runDir, '--force'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/takes no options/)
     expect(existsSync(join(runDir, 'batches', 'prepared_batch.json'))).toBe(false)

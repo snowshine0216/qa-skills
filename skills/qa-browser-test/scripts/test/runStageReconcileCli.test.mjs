@@ -3,14 +3,14 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { installObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 function run(args) {
-  return spawnSync(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
+  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
 }
 
 // Task 8b: seed through the canonical objects_to_create/ directory store

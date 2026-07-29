@@ -1,7 +1,7 @@
 /**
  * Coverage-contract v2 — live Stage-3 planner dispatch (Task 13, Increment 3).
  *
- * Drives the ACTUAL `runStage.mjs test_plan` stage (subprocess spawnSync) against a
+ * Drives the ACTUAL `runStage.mjs test_plan` stage (subprocess spawnResilient) against a
  * real temp run dir seeded with a v2-shaped source plan (`Iterates:` declarations)
  * and valid Stage-2 fixture bindings — NOT a direct call to buildShardContext, NOT a
  * pre-seeded test_progress.md. Task 13 replaced the old single-monolith v2 dispatch
@@ -18,7 +18,7 @@
  * v1-scoped allowlist entry).
  *
  * Isolation strategy: same as runStageReviewLoop.test.mjs / coverageContractE2E.test.mjs
- * — mkdtempSync real temp run dir, spawnSync subprocess (mocks don't cross process
+ * — mkdtempSync real temp run dir, spawnResilient subprocess (mocks don't cross process
  * boundaries), fixture reused verbatim from fixtures/coverage-contract-v2/.
  */
 
@@ -27,7 +27,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -70,7 +70,7 @@ function seedV2RunDir(runId, { reviewFeedback = null } = {}) {
 }
 
 function runTestPlanStage(runDir) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
 }
 
 // The wave manifest the real qa-test-planner subagent(s) would be dispatched

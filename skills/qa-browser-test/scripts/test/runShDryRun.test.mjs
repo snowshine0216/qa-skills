@@ -1,6 +1,6 @@
 // skills/qa-browser-test/scripts/test/runShDryRun.test.mjs
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename, dirname, resolve } from 'node:path'
@@ -36,7 +36,7 @@ function soleRunDir(root, feature) {
 // answered before nvm sourcing — cheap to assert via a real subprocess).
 describe('run.sh --help', () => {
   it('lists the migrate-run-artifacts verb with its no-options contract', () => {
-    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('migrate-run-artifacts <runDir>')
     expect(result.stdout).toMatch(/no --force/)
@@ -44,14 +44,14 @@ describe('run.sh --help', () => {
 
   // Checklist 3 Task 5 (A6): direct serialized lane-auth verb.
   it('lists the ensure-lanes-authed verb', () => {
-    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('ensure-lanes-authed <runDir>')
   })
 
   // Checklist 3 Task 6 (A5/A8): deterministic batch-preparation verb.
   it('lists the prep-batch verb with its no-options contract', () => {
-    const result = spawnSync('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('prep-batch <runDir>')
   })
@@ -75,8 +75,8 @@ describe('run.sh --dry-run', () => {
     if (extraTmpDir) try { rmSync(extraTmpDir, { recursive: true, force: true }) } catch (_) {}
   })
 
-  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 90_000 }, () => {
-    const result = spawnSync('bash', [RUN_SH,
+  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 120000 }, () => {
+    const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', qaPlan,
       '--run-id', runId,
       '--library-url', 'https://lib',
@@ -102,15 +102,15 @@ describe('run.sh --dry-run', () => {
   // The run-scoped layout's whole point: a second run of the same feature is a
   // NEW directory, and the first survives. Before this it was the same
   // directory, which is why six hand-made backup dirs exist on disk.
-  it('refuses a second run over an unfinalized one instead of overwriting it', { timeout: 120_000 }, () => {
+  it('refuses a second run over an unfinalized one instead of overwriting it', { timeout: 240000 }, () => {
     const args = [RUN_SH, '--qa-plan', qaPlan, '--run-id', runId,
       '--library-url', 'https://lib', '--library-user', 'u:p', '--dry-run', '--skip-confirm']
     const opts = { env: sandboxEnv(mainRoot), timeout: 60000, encoding: 'utf8' }
 
-    expect(spawnSync('bash', args, opts).status).toBe(0)
+    expect(spawnResilient('bash', args, opts).status).toBe(0)
     const first = soleRunDir(mainRoot, runId)
 
-    const second = spawnSync('bash', args, opts)
+    const second = spawnResilient('bash', args, opts)
     expect(second.status).not.toBe(0)
     expect(second.stderr).toContain('--resume')
     // Still exactly one run, and it is the original.
@@ -123,8 +123,8 @@ describe('run.sh --dry-run', () => {
   // trace must show one CLOSED stage, one PAUSED stage, and nothing at all for
   // the stages that were never dispatched — which is what distinguishes
   // instrumentation from a hard-coded list of stage names.
-  it('writes a stage record per dispatched stage and a per-stage log', { timeout: 120_000 }, () => {
-    const result = spawnSync('bash', [RUN_SH,
+  it('writes a stage record per dispatched stage and a per-stage log', { timeout: 180000 }, () => {
+    const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', qaPlan, '--run-id', runId,
       '--library-url', 'https://lib', '--library-user', 'u:p',
       '--dry-run', '--skip-confirm',
@@ -170,12 +170,12 @@ describe('run.sh --dry-run', () => {
     expect(readFileSync(join(runDir, 'logs', 'init-r1.log'), 'utf8').length).toBeGreaterThan(0)
   })
 
-  it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 90_000 }, () => {
+  it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 120000 }, () => {
     runId = `BCFR-${Date.now()}`
     const planFile = join(tmpPlanDir, `${runId}-qa-plan.md`)
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
 
-    const result = spawnSync('bash', [RUN_SH,
+    const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', planFile,
       '--library-url', 'https://lib',
       '--library-user', 'u:p',
@@ -191,7 +191,7 @@ describe('run.sh --dry-run', () => {
     expect(result.stdout).toContain(`qa-browser-test: ${runId}`)
   })
 
-  it('falls back to parent directory name when filename has no Jira key', { timeout: 90_000 }, () => {
+  it('falls back to parent directory name when filename has no Jira key', { timeout: 120000 }, () => {
     // qa_plan_final.md has no Jira key in its name → parent dir name used
     // mkdtempSync gives an atomic, unique dir; qabt- prefix guarantees no Jira-key match
     extraTmpDir = mkdtempSync(join(tmpdir(), 'qabt-'))
@@ -199,7 +199,7 @@ describe('run.sh --dry-run', () => {
     const planFile = join(extraTmpDir, 'qa_plan_final.md')
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
 
-    const result = spawnSync('bash', [RUN_SH,
+    const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', planFile,
       '--library-url', 'https://lib',
       '--library-user', 'u:p',

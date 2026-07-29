@@ -1,7 +1,26 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `dirname` is an EXEC, and on a saturated host it is process CREATION that
+# amplifies, not the work done: measured under two concurrent full-suite vitest
+# runs, every external exec costs ~0.25s while a `$(cd X && pwd)` FORK is free.
+# This prologue exec'd three of them to do string surgery bash does natively, so
+# a usage error that costs 50ms idle cost ~1.5s loaded. Guarded by
+# tests/bash/run-sh-usage-exec-budget.bats, whose third case pins the
+# invocation spellings where `${x%/*}` and `dirname` actually differ.
+#
+# `if`, never `x && y`: a false `&&` list is the whole statement's status, which
+# `set -e` (already on above) would propagate — the same trap load_node_runtime
+# documents below.
+_qbt_src="${BASH_SOURCE[0]}"
+_qbt_dir="${_qbt_src%/*}"
+if [[ "${_qbt_dir}" == "${_qbt_src}" ]]; then
+  _qbt_dir='.' # no '/' at all ('run.sh') — dirname answers '.'
+elif [[ -z "${_qbt_dir}" ]]; then
+  _qbt_dir='/' # a root child ('/run.sh') — dirname answers '/'
+fi
+SCRIPT_DIR="$(cd "${_qbt_dir}" && pwd)"
+unset _qbt_src _qbt_dir
 
 # #374: --help must not pay for the environment it never uses. Sourcing nvm costs
 # ~0.38s (≈100% of a --help invocation) and the helpers below can abort under

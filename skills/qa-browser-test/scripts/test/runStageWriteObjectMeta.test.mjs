@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -18,7 +18,7 @@ function makeFakeSyncFindings(dir, payload = { ok: true, applied_files: [], alre
 }
 
 function run(args, env = {}) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'write-object-meta', ...args], {
+  return spawnResilient(process.execPath, [RUNSTAGE, 'write-object-meta', ...args], {
     encoding: 'utf8', timeout: 15000, env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }
@@ -140,7 +140,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(moved.length).toBe(1)
   })
 
-  it('is idempotent: a second invocation leaves disk unchanged', async () => {
+  it('is idempotent: a second invocation leaves disk unchanged', { timeout: 60000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })

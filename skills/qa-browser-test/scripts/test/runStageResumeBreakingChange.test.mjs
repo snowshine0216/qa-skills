@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
@@ -18,7 +18,7 @@ describe('runStage resume guard — breaking change', () => {
       }))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'OLD', strategy_test_run_dir: null }))
 
-      const result = spawnSync(process.execPath, [RUNSTAGE, 'dependency_classification', runDir], { encoding: 'utf8', timeout: 10000 })
+      const result = spawnResilient(process.execPath, [RUNSTAGE, 'dependency_classification', runDir], { encoding: 'utf8', timeout: 10000 })
       expect(result.status).not.toBe(0)
       expect(result.stderr || result.stdout).toMatch(/strategy_test_run_dir/)
       expect(result.stderr || result.stdout).toMatch(/Start a fresh run/i)

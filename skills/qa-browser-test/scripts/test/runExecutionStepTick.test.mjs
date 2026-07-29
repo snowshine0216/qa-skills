@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
@@ -40,7 +40,7 @@ describe('runExecution — step tick + status summary', () => {
       writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'),
         JSON.stringify({ scenario_id: 'scenario-01', wiki_articles: 0, lessons_in: 0, lessons_out: 0, agent_name: 'qa-scenario-executor', agent_runtime: 'claude', fallback_used: false }))
 
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
         env: { ...process.env, RUN_ID: 'TICK-1', QA_BROWSER_HEADLESS: 'true' },
         encoding: 'utf8', timeout: 15000,
       })
@@ -104,7 +104,7 @@ describe('runExecution — sharded (v2) unit status + Setup glyph tick (Task 17)
       writeFileSync(join(runDir, 'scenarios', V2_UNIT_ID, 'meta.json'),
         JSON.stringify({ scenario_id: V2_UNIT_ID, wiki_articles: 0, lessons_in: 0, lessons_out: 0, agent_name: 'qa-scenario-executor', agent_runtime: 'claude', fallback_used: false }))
 
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
         env: { ...process.env, RUN_ID: 'TICK-SHARD-1', QA_BROWSER_HEADLESS: 'true' },
         encoding: 'utf8', timeout: 15000,
       })

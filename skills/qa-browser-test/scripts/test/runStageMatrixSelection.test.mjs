@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -89,7 +89,7 @@ function setupMatrixRunDir(runDir, runId, ch1Status) {
 }
 
 function runExecutionSerial(runDir) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
     env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
   })
 }

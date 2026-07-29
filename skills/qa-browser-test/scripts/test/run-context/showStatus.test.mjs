@@ -13,7 +13,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
@@ -180,7 +180,7 @@ describe('showStatus CLI', () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
-    const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], {
+    const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], {
       env: { ...process.env },
       timeout: 10000,
     })
@@ -193,7 +193,7 @@ describe('showStatus CLI', () => {
   it('exits 1 with error message when run dir has no task.json', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-empty-'))
 
-    const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], {
+    const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], {
       env: { ...process.env },
       timeout: 10000,
     })
@@ -210,7 +210,7 @@ describe('showStatus CLI', () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
 
-    const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
+    const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
       env: { ...process.env },
       timeout: 10000,
     })
@@ -236,7 +236,7 @@ describe('showStatus CLI', () => {
       JSON.stringify({ scenario_id: 'scenario-01', wiki_articles: 5, lessons_in: 2, fallback_used: false }),
     )
 
-    const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
+    const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
       env: { ...process.env },
       timeout: 10000,
     })
@@ -271,7 +271,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
     // Deliberately: no coverage_execution_manifest.json — reconcileFromDisk (called
     // ambiently at showStatus's entry) fails closed with V2_MANIFEST_REQUIRED.
 
-    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
 
     expect(r.stderr).toMatch(/⚠ reconcile skipped: V2_MANIFEST_REQUIRED/)
     expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED: this run carries a coverage-contract v2 identity/)
@@ -288,7 +288,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'R', status: 'in_progress', stages: {}, scenarios: [] }))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', started_at: '2026-05-04T00:00:00Z' }))
 
-    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
 
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/LEGACY_LAYOUT/)
@@ -325,7 +325,7 @@ describe('showStatus (per-unit rework)', () => {
 
   it('prints an Objects table with error counts', () => {
     seed()
-    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Objects:/)
     expect(r.stdout).toMatch(/QA-Foo/)
@@ -335,7 +335,7 @@ describe('showStatus (per-unit rework)', () => {
 
   it('prints run_usage totals', () => {
     seed()
-    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
     expect(r.stdout).toMatch(/Tokens:\s*1234/)
     expect(r.stdout).toMatch(/Tool uses:\s*7/)
   })
@@ -355,7 +355,7 @@ describe('showStatus (per-unit rework)', () => {
     writeFileSync(join(runDir, 'objects/QA-Foo/usage.json'), JSON.stringify({
       input_tokens: 400, output_tokens: 200, tool_uses: 12, duration_ms: 3000,
     }))
-    const r = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Tokens:\s*600/)
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
@@ -522,7 +522,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage.status).toBe('pass_with_parity')
@@ -566,7 +566,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage.review_waived).toBe(true)
@@ -581,7 +581,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).toBeNull()
@@ -616,7 +616,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const out = result.stdout.toString()
       expect(out).toMatch(/Coverage:\s*pass_with_parity/)
@@ -637,7 +637,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       // Deliberately truncated/invalid JSON — simulates a crash mid-write or disk corruption.
       writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).not.toBeNull()
@@ -654,7 +654,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
       writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const combined = result.stdout.toString() + result.stderr.toString()
       expect(combined).toMatch(/Coverage:\s*ERROR/)
@@ -668,7 +668,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnSync(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).toBeNull()

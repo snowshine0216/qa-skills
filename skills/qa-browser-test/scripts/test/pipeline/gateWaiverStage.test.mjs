@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
@@ -95,7 +95,7 @@ function seedStrategyRun(runDir) {
 }
 
 function runStage(runDir, stage, extraArgs = []) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, stage, runDir, ...extraArgs], {
+  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir, ...extraArgs], {
     env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: 'enforce' },
     encoding: 'utf8', timeout: 20000,
   })
@@ -120,7 +120,7 @@ const executionEndEvents = (runDir) => readFileSync(join(runDir, 'events.jsonl')
   .filter((e) => e.kind === 'end' && e.stage === 'execution')
 
 describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
-  it('without a waiver: the P0/P1 fixture-block gate still fails the run, as today', () => {
+  it('without a waiver: the P0/P1 fixture-block gate still fails the run, as today', { timeout: 40000 }, () => {
     const runDir = seedRunDir('CC-GATE-NO-WAIVER')
     try {
       driveToGateFailure(runDir)
@@ -139,7 +139,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('waive-gate refuses an unknown gate name and writes nothing', () => {
+  it('waive-gate refuses an unknown gate name and writes nothing', { timeout: 40000 }, () => {
     const runDir = seedRunDir('CC-GATE-UNKNOWN')
     try {
       const bad = runStage(runDir, 'waive-gate', [
@@ -153,7 +153,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('waive-gate requires both --reason and --approved-by', () => {
+  it('waive-gate requires both --reason and --approved-by', { timeout: 80000 }, () => {
     const runDir = seedRunDir('CC-GATE-UNATTRIBUTED')
     try {
       const noReason = runStage(runDir, 'waive-gate', ['--gate', 'p0p1_fixture_block', '--approved-by', 'qa-lead'])
@@ -169,7 +169,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('with a waiver: the run completes, the waiver is recorded in metrics, and execution gets its terminal end event', () => {
+  it('with a waiver: the run completes, the waiver is recorded in metrics, and execution gets its terminal end event', { timeout: 120000 }, () => {
     const runDir = seedRunDir('CC-GATE-WAIVED')
     try {
       driveToGateFailure(runDir)
@@ -213,7 +213,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('a waiver for one gate never suppresses a different failing gate', () => {
+  it('a waiver for one gate never suppresses a different failing gate', { timeout: 80000 }, () => {
     const runDir = seedRunDir('CC-GATE-PARTIAL')
     try {
       driveToGateFailure(runDir)

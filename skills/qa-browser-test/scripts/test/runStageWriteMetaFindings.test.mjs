@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -17,7 +17,7 @@ function makeFakeSyncFindings(dir, payload = { ok: true, applied_files: [], alre
 }
 
 function run(args, env = {}) {
-  return spawnSync(process.execPath, [RUNSTAGE, 'write-meta', ...args], {
+  return spawnResilient(process.execPath, [RUNSTAGE, 'write-meta', ...args], {
     encoding: 'utf8', timeout: 15000, env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }

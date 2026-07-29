@@ -19,7 +19,7 @@
 // immunity is itself asserted below so the two properties cannot be confused.
 
 import { describe, it, expect } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../spawnResilient.mjs'
 import { join } from 'node:path'
 import { repoRoot } from '../testRoots.mjs'
 
@@ -32,7 +32,7 @@ describe('npm_config_prefix isolation', () => {
   })
 
   it('run.sh --help succeeds with the inherited (scrubbed) env', () => {
-    const r = spawnSync('bash', [RUN_SH, '--help'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    const r = spawnResilient('bash', [RUN_SH, '--help'], { cwd: REPO_ROOT, encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('Usage:')
   })
@@ -40,7 +40,7 @@ describe('npm_config_prefix isolation', () => {
   it('non-vacuous: an nvm-sourcing path still fails when npm_config_prefix is reintroduced', () => {
     // A non-help argument: rejected by the arg parser, which lives BELOW the nvm
     // source — so nvm is reached, and dies, before the rejection is ever printed.
-    const r = spawnSync('bash', [RUN_SH, '--not-a-real-flag'], {
+    const r = spawnResilient('bash', [RUN_SH, '--not-a-real-flag'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       env: { ...process.env, npm_config_prefix: REPO_ROOT },
@@ -53,12 +53,12 @@ describe('npm_config_prefix isolation', () => {
   it('the same path exits non-11 once npm_config_prefix is absent (isolates the cause)', () => {
     // Without the variable the script gets past nvm and reaches the arg parser,
     // so exit 11 above is attributable to npm_config_prefix and nothing else.
-    const r = spawnSync('bash', [RUN_SH, '--not-a-real-flag'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    const r = spawnResilient('bash', [RUN_SH, '--not-a-real-flag'], { cwd: REPO_ROOT, encoding: 'utf8' })
     expect(r.status).not.toBe(11)
   })
 
   it('#374: --help is immune to npm_config_prefix because it never sources nvm', () => {
-    const r = spawnSync('bash', [RUN_SH, '--help'], {
+    const r = spawnResilient('bash', [RUN_SH, '--help'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       env: { ...process.env, npm_config_prefix: REPO_ROOT },

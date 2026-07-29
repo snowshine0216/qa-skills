@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -49,17 +49,17 @@ describe('runExecution — D3 events', () => {
   }
 
   function markDispatched(runDir, scenarioId, attempt = 1) {
-    return spawnSync(process.execPath, [
+    return spawnResilient(process.execPath, [
       RUNSTAGE, 'mark-scenario-dispatched', runDir, scenarioId,
       '--subagent', 'qa-scenario-executor', '--manifest-path', '/tmp/m.json',
       '--attempt', String(attempt),
     ], { env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000 })
   }
 
-  it('emits scenario_start on dispatch (not on emission), scenario_end when consuming the result', () => {
+  it('emits scenario_start on dispatch (not on emission), scenario_end when consuming the result', { timeout: 60000 }, () => {
     setupExecutionRun(runDir)
     // First call: emit the manifest for scenario-01
-    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -81,7 +81,7 @@ describe('runExecution — D3 events', () => {
 
     // Provide a scenario result (per-unit container) and re-resume — scenario_end should fire
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
-    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
@@ -92,9 +92,9 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: runExecution must NOT default a missing result.status to 'pass'.
-  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', () => {
+  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', { timeout: 60000 }, () => {
     setupExecutionRun(runDir)
-    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -102,7 +102,7 @@ describe('runExecution — D3 events', () => {
 
     // result.json with NO status field — the pass-bias bug would mark this 'pass'.
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, steps_total: 1, steps_pass: 0 })
-    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -122,14 +122,14 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: an off-enum result.status (e.g. 'error') must resolve to blocked, not pass through.
-  it('D2: off-enum result.status=error resolves to blocked', () => {
+  it('D2: off-enum result.status=error resolves to blocked', { timeout: 60000 }, () => {
     setupExecutionRun(runDir)
-    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     const scenarioId = dispatchedScenarioId(r1.stdout)
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'error', steps_total: 1, steps_pass: 0 })
-    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
@@ -140,9 +140,9 @@ describe('runExecution — D3 events', () => {
     expect(task.scenarios.find(s => s.id === scenarioId).status).toBe('blocked')
   })
 
-  it('emits a progress event on each resume that has at least one completed scenario', () => {
+  it('emits a progress event on each resume that has at least one completed scenario', { timeout: 60000 }, () => {
     setupExecutionRun(runDir)
-    const r1 = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     const scenarioId = dispatchedScenarioId(r1.stdout)
@@ -151,7 +151,7 @@ describe('runExecution — D3 events', () => {
     // a run that only rebuilt manifests genuinely has resumed zero times.
     expect(markDispatched(runDir, scenarioId).status).toBe(0)
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
-    spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
@@ -177,7 +177,7 @@ describe('runExecution — D3 events', () => {
     }))
     writeFileSync(join(runDir, 'events.jsonl'), startEvents.join('\n') + '\n')
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)

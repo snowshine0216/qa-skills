@@ -5,7 +5,7 @@
 // own numbering would report every stage as untraced while the pipeline was
 // working perfectly.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -74,15 +74,15 @@ describe('resolveStageAttempt (I/O)', () => {
     expect(await resolveStageAttempt(runDir, 'execution')).toBe(1)
   })
 
-  it('is callable as a CLI, which is how run.sh names its log file', () => {
+  it('is callable as a CLI, which is how run.sh names its log file', { timeout: 40000 }, () => {
     writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({ kind: 'start', stage: 'review', attempt: 3 }) + '\n')
-    const result = spawnSync(process.execPath, [CLI, runDir, 'review'], { encoding: 'utf8', timeout: 20000 })
+    const result = spawnResilient(process.execPath, [CLI, runDir, 'review'], { encoding: 'utf8', timeout: 20000 })
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe('3')
   })
 
-  it('the CLI still prints an attempt for a run directory that does not exist', () => {
-    const result = spawnSync(process.execPath, [CLI, join(runDir, 'nope'), 'review'], { encoding: 'utf8', timeout: 20000 })
+  it('the CLI still prints an attempt for a run directory that does not exist', { timeout: 40000 }, () => {
+    const result = spawnResilient(process.execPath, [CLI, join(runDir, 'nope'), 'review'], { encoding: 'utf8', timeout: 20000 })
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe('1')
   })

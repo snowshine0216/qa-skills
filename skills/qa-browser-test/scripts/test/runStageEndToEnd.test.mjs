@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -58,7 +58,7 @@ async function seed(runDir) {
 }
 
 function runCli(args, env) {
-  return spawnSync(process.execPath, [RUNSTAGE, ...args], {
+  return spawnResilient(process.execPath, [RUNSTAGE, ...args], {
     encoding: 'utf8', timeout: 15000,
     env: { ...process.env, RUN_ID: 'R', ...env },
   })
