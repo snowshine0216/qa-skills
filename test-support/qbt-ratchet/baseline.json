@@ -82,7 +82,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressReconciler.mjs",
-      "lines": 243
+      "lines": 246
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressStore.mjs",
@@ -162,7 +162,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
-      "lines": 406
+      "lines": 411
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs",
@@ -262,7 +262,7 @@
     {
       "path": "skills/qa-browser-test/scripts/lib/progress-tracking/progressReconciler.mjs",
       "name": "reconcileProgress",
-      "lines": 114
+      "lines": 117
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
@@ -342,7 +342,7 @@
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
       "name": "reconcileFromDisk",
-      "lines": 195
+      "lines": 200
     },
     {
       "path": "skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs",
