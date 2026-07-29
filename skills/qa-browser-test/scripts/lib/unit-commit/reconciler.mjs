@@ -362,6 +362,11 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // uncaught JSON.parse SyntaxError — the caller (executionStage.mjs's runExecution),
     // which DOES see test_progress.md's marker, owns the typed V2_MANIFEST_REQUIRED
     // decision for that case.
+    //
+    // Left as a bare catch on purpose, where the four GUARD sites were converted
+    // to readJsonOrFailure: this read renders no message, so a reason collected
+    // here would go nowhere. It is deferred, not dropped — runExecution re-reads
+    // the same file and names the failure in the typed error it owns.
     const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
     const baseScenarios = coverageManifest
       ? await materializeAndQuarantine({ runDir, manifest: coverageManifest, scenarios: task.scenarios || [] })

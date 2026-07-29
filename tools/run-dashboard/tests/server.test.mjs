@@ -508,6 +508,32 @@ describe('which report you are looking at', () => {
     expect((await detailFor(RUN_ID)).source).toBe('on_disk')
   })
 
+  // End to end over a REAL directory, because this is the failure the whole
+  // layer exists to remove and it was invisible at exactly this level: before
+  // the fix, a truncated run.json recomputed to `in_progress` /
+  // `not_yet_evaluated` / no violations, which is byte-identical to what a run
+  // that never started produces — and the page painted it as unremarkably
+  // mid-flight.
+  it('serves a damaged run.json as unknown-and-judged, not as a quiet mid-flight run', async () => {
+    writeFileSync(join(runDir2(), 'run.json'), '{"run_id": "20260728T050000Z-bee', 'utf8')
+    const { detail } = await detailFor(RUN2)
+
+    expect(detail.run.status).toBe('unknown')
+    expect(detail.run.state_read_failure.reason).toContain('not parsable JSON')
+    expect(detail.headline.run_state_readable).toBe(false)
+    expect(detail.completeness.verdict).toBe('fail')
+    expect(detail.completeness.violations.map((row) => row.type)).toContain('run_state_unreadable')
+  })
+
+  it('leaves an absent run.json on the ordinary scale, so the two stay distinguishable', async () => {
+    rmSync(join(runDir2(), 'run.json'))
+    const { detail } = await detailFor(RUN2)
+
+    expect(detail.run.status).not.toBe('unknown')
+    expect(detail.run.state_read_failure).toBeNull()
+    expect(detail.headline.run_state_readable).toBe(true)
+  })
+
   it('warns when no pipeline is registered, because reserved phases then vanish silently', async () => {
     // qa-browser-test has no registry entry, so a recomputed report has no
     // oracle for "which phases should exist" — L2 would show only what ran and

@@ -324,7 +324,7 @@ const state = {
 // only because the page has no import; a status the reducer can emit and this
 // list omits would be silently unfilterable, so the render below checks what is
 // actually present against it and says when the two disagree.
-const RUN_STATUSES = ['finalized', 'in_progress', 'abandoned']
+const RUN_STATUSES = ['finalized', 'in_progress', 'abandoned', 'unknown']
 
 function readFiltersFromUrl() {
   const params = new URLSearchParams(window.location.search)
@@ -495,6 +495,15 @@ function filterBar() {
   ])
 }
 
+// `unknown` is not a quieter `abandoned` — it is a run whose run.json could not
+// be read, so nothing on its row was measured. It is called out at least as
+// loudly as an abandoned one, because the previous behaviour was to render such
+// a run as `in_progress` and let it pass for unremarkably mid-flight.
+function statusTone(status) {
+  if (status === 'unknown') return 'red'
+  return status === 'abandoned' ? 'amber' : null
+}
+
 function featureRow(feature) {
   const statuses = {}
   for (const run of feature.runs) statuses[run.status] = (statuses[run.status] || 0) + 1
@@ -515,7 +524,7 @@ function featureRow(feature) {
       cls: feature.population === 0 ? 'fainter' : '',
       text: feature.population + ' / ' + feature.run_count,
     })]),
-    el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], entry[0] === 'abandoned' ? 'amber' : null))),
+    el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], statusTone(entry[0])))),
     el('td', {}, failed > 0 ? [tag(failed + ' gate fail', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
   ])
 }
@@ -594,12 +603,12 @@ function renderL1() {
     // the coordinate from the view would open every row against whichever skill
     // happened to be first — a link that silently points at a different run.
     body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: loud(() => openRun(run.skill, run.feature, run.run_id)) } }, [
-      el('td', {}, [dot(run.gate_verdict === 'fail' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
+      el('td', {}, [dot(run.gate_verdict === 'fail' || run.status === 'unknown' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
       el('td', {}, [el('span', { cls: 'skill-badge', text: run.skill })]),
       el('td', { cls: 'key nowrap', text: run.run_id }),
       el('td', { cls: 'muted nowrap', text: stamp(run.started_at) }),
       el('td', { cls: 'muted nowrap', text: stamp(run.finalized_at) }),
-      el('td', {}, [tag(run.status, run.status === 'abandoned' ? 'amber' : null)]),
+      el('td', {}, [tag(run.status, statusTone(run.status))]),
       el('td', {}, run.indexed
         ? [tag((run.gate_verdict || '?') + ' · ' + num(run.gate_violations) + 'v', run.gate_verdict === 'fail' ? 'red' : 'green')]
         : [tag('not indexed', 'amber')]),
@@ -970,9 +979,17 @@ function renderPhases() {
 // damaged, every count below is a floor rather than a count, and a page that
 // showed the numbers without saying so would be the silent failure this tool
 // exists to remove — reproduced inside the tool itself.
-function healthBanner(headline, health) {
-  if (headline.trace_trustworthy) return null
+function healthBanner(headline, health, run) {
+  if (headline.trace_trustworthy && headline.run_state_readable !== false) return null
   const parts = []
+  // First, because it qualifies the other two: the sticky write-failure flag
+  // lives in run.json, so when that file is the unreadable one a zero beside it
+  // means "nothing could look", not "the trace wrote cleanly".
+  if (headline.run_state_readable === false) {
+    const failure = run && run.state_read_failure
+    parts.push('run.json exists and could not be read (' + ((failure && failure.reason) || 'no reason recorded')
+      + '), so this run has no status of its own and its trace-write flag could not be consulted')
+  }
   if (headline.trace_unparsable_lines > 0) {
     parts.push(headline.trace_unparsable_lines + ' of ' + health.lines_total + ' trace lines could not be parsed')
   }
@@ -1014,12 +1031,23 @@ function headlineCallout(headline) {
 
 function runRecordCard(run, source) {
   const row = (key, value, cls) => [el('dt', { text: key }), el('dd', { cls: cls || (value ? '' : 'null'), text: value || 'not recorded' })]
+  // Every row below is read out of run.json. When that file could not be read
+  // they are ALL "not recorded", which reads as a run that wrote nothing —
+  // so the card leads with why, and the rows below it mean "could not look".
+  const unreadable = run.state_read_failure
+    ? [el('dt', { text: 'run.json' }), el('dd', {}, [
+      tag('unreadable', 'red'), ' ', run.state_read_failure.reason || 'no reason recorded',
+      el('div', { cls: 'none', text: 'every field below is read out of this file, so “not recorded” '
+        + 'here means “could not look”, not “nothing was written”' }),
+    ])]
+    : []
   return el('div', { cls: 'card' }, [
     el('div', { cls: 'card-hd' }, [
       el('h3', { text: 'Run record' }), el('span', { cls: 'spacer' }),
       tag(source === 'on_disk' ? 'committed report' : source.replace(/_/g, ' '), source === 'on_disk' ? 'cyan' : 'amber'),
     ]),
     el('div', { cls: 'card-bd' }, [el('dl', { cls: 'kv' }, [].concat(
+      unreadable,
       row('run_key', run.run_key),
       row('status', run.status),
       row('started_at', stamp(run.started_at)),
@@ -1041,6 +1069,17 @@ function runRecordCard(run, source) {
       row('flags', run.flags.join(' ')),
     ))]),
   ])
+}
+
+// The phases a violation type landed on, or — for the types that have no phase
+// — what the claim is about instead. `run_state_unreadable`, `trace_write_loss`
+// and `unparsable_trace_line` are facts about the run's own record; they carry
+// `stage: null` by construction, and rendering them as "on " with nothing after
+// it reads as a truncated sentence rather than as a deliberate scope.
+function violationScope(violations, type) {
+  const stages = Array.from(new Set(violations.filter((violation) => violation.type === type)
+    .map((violation) => violation.stage).filter(Boolean)))
+  return stages.length > 0 ? 'on ' + stages.join(', ') : 'about the run’s own record, not any one phase'
 }
 
 // The run's own reason for existing, and until now the one thing no artifact
@@ -1245,7 +1284,11 @@ function completenessCard(completeness) {
           el('dt', { text: entry[0].replace(/_/g, ' ') }),
           el('dd', {}, [tag(entry[1] + '×', 'red'), ' ', el('span', {
             cls: 'muted',
-            text: 'on ' + Array.from(new Set(completeness.violations.filter((violation) => violation.type === entry[0]).map((violation) => violation.stage))).join(', '),
+            // The instrumentation-health violations carry no stage — they are
+            // facts about the run's record, not about a phase — so the stage
+            // list is empty and "on " alone was left dangling. Say which claim
+            // it is instead of trailing off.
+            text: violationScope(completeness.violations, entry[0]),
           })]),
         ])),
     ]),
@@ -1293,7 +1336,7 @@ function renderL2() {
       el('span', { cls: 'spacer' }),
       filters,
     ]),
-    healthBanner(view.headline, view.trace_health),
+    healthBanner(view.headline, view.trace_health, view.run),
     noticeBanner(state.detailNotice),
     headlineCallout(view.headline),
     el('div', { cls: 'grid2' }, [

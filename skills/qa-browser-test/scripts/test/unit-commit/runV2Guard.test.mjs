@@ -97,6 +97,40 @@ describe('assertRunV2Manifest', () => {
     await expect(assertRunV2Manifest(runDir, { unitId: V2_ID })).rejects.toMatchObject({ code: 'V2_MANIFEST_REQUIRED' })
   })
 
+  // "missing, unreadable, or not a valid frozen v2 manifest" names three very
+  // different remediations and the error used to pick none of them. The reader
+  // knows which one it hit, and it is the last frame that does.
+  it('says WHICH of the three it was — the read failure, named, in the message', async () => {
+    writeManifest(runDir, '{ not json')
+    const err = await assertRunV2Manifest(runDir, { unitId: V2_ID }).catch((e) => e)
+
+    expect(err.message).toContain('not parsable JSON')
+    expect(err.message).toContain('coverage_execution_manifest.json')
+  })
+
+  it('does not claim a read failure when the manifest is merely absent', async () => {
+    const err = await assertRunV2Manifest(runDir, { unitId: V2_ID }).catch((e) => e)
+
+    expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    expect(err.message).not.toContain('could not be read')
+  })
+
+  // FAIL-CLOSED, which is the module's whole contract. A task.json that exists
+  // and cannot be parsed is not evidence of a v1 run — it is the absence of
+  // evidence either way, and reading it as "no v2 signal" waves the run past
+  // the guard on exactly the runs whose state is already damaged.
+  it('treats a present-but-unreadable task.json as a v2 signal rather than concluding v1', async () => {
+    writeFileSync(join(runDir, 'task.json'), '{"scenarios": [{"id": "scen')
+    const err = await assertRunV2Manifest(runDir, { unitId: 'QA-Report-A' }).catch((e) => e)
+
+    expect(err.code).toBe('V2_MANIFEST_REQUIRED')
+    expect(err.message).toContain('task.json')
+  })
+
+  it('still concludes v1 when task.json is simply absent', async () => {
+    await expect(assertRunV2Manifest(runDir, { unitId: 'QA-Report-A' })).resolves.toBeUndefined()
+  })
+
   it('throws when the manifest is structurally invalid (empty execution_units)', async () => {
     writeManifest(runDir, { coverage_contract_version: 2, execution_units: [] })
     await expect(assertRunV2Manifest(runDir, { unitId: V2_ID })).rejects.toMatchObject({ code: 'V2_MANIFEST_REQUIRED' })
