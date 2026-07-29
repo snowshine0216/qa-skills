@@ -1,0 +1,69 @@
+name: Tests
+
+# The repo's first automated test trigger (plan S11 §1). Before this, ~15,000
+# tests existed and NOTHING ran any of them: the only workflow was release.yml
+# on `v*` tags, with no test step, and there were no git hooks.
+#
+# SCOPE IS DELIBERATELY NARROW, and the reason is not "these are the important
+# tests" — it is flakiness. Many suites in this repo spawn subprocesses, and
+# under load a saturated host kills the child, which surfaces as a failure that
+# is not a regression. A measured full `npm test` on a busy host had 25 files
+# fail with only 2 real breakages. A job that is red for reasons nobody caused
+# trains people to ignore it, which is worse than having no job at all.
+#
+# Measured on the tree that added this file (unloaded, 3 consecutive runs, all
+# green, 1610 tests across 99 files in ~30 s wall clock):
+#
+#   lib/tests/                    31 files   389 tests   ~3 s   hygiene, purity, isolation gates
+#   lib/run-trace/tests/          ~40 files            }
+#   tools/run-dashboard/tests/    ~6 files             }  898 tests  ~15 s   run-trace + dashboard
+#   test-support/tests/           22 files   323 tests  ~34 s  the ratchet gates
+#
+# `test-support/tests/` is in scope on purpose: it is where the ratchet gate
+# tests live, so the trace ratchet of S11 §2 lands somewhere that actually runs.
+#
+# Widening this is a real decision, not a cleanup. Add a directory only after
+# measuring it green across repeated runs — do NOT assume a path is stable
+# because it sounds like library code. `lib/ tools/` as a whole is NOT stable:
+# `lib/strategy-test/tests/findingsSync` flakes there under load.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A force-push supersedes the run it interrupted; don't burn a runner on it.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vitest:
+    name: vitest (core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run core suites
+        run: |
+          npx vitest run \
+            lib/tests/ \
+            lib/run-trace/tests/ \
+            test-support/tests/ \
+            tools/run-dashboard/tests/

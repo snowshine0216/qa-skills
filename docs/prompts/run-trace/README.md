@@ -27,6 +27,13 @@ source.
 | Leftovers after dashboard-enhancements — qa-browser-test's inputs, report provenance, annotation reach | [`leftovers-after-dashboard-enhancements.md`](leftovers-after-dashboard-enhancements.md) | **Opus** for §1–§2, Sonnet for §3–§4 |
 | Leftovers after gate-blindness — the durable-record read, two raw parses, a schema-version rule | [`leftovers-after-gate-blindness.md`](leftovers-after-gate-blindness.md) | **Opus** for §1, Sonnet for §2–§3 |
 | S11 + BACKTEST — where tests run, the trace ratchet, one eval case, the stratified 5 | [`s11-and-backtest.md`](s11-and-backtest.md) | **Opus** for S11 §1, Sonnet for §2–§3; BACKTEST supervised |
+| After S11 §1 — the trigger that cannot fire, the ratchet, the eval case, the backtest | [`after-s11-part1.md`](after-s11-part1.md) | **Opus** for §1, Sonnet for §3–§4; BACKTEST supervised |
+
+**Start from [`after-s11-part1.md`](after-s11-part1.md), not `s11-and-backtest.md`.** S11 §1 merged as
+[#496](https://github.com/xuyin_mstr/qa-skills/pull/496) and found that GitHub Actions is disabled by
+enterprise policy, so the CI job it added is correct and **dormant** — the repo still has nothing
+running its ~15,000 tests. The newer file carries that finding, corrects two claims in the older
+file's §1 table, and folds the remaining S11 §2/§3 and BACKTEST work in behind it.
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
