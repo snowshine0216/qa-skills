@@ -145,6 +145,20 @@ describe('parseArgs — value coercion', () => {
     })
   })
 
+  // C13b: the same permissiveness must hold for tokens that name inherited
+  // Object.prototype members. This is the #446 hazard on the FLAG table rather than the
+  // stage table: argv is raw operator input, and a bare `constructor` looked up without
+  // Object.hasOwn answers with an inherited function, whose `.coerce` is undefined — so
+  // the parser throws `TypeError: spec.coerce is not a function` on a token the
+  // pre-decomposition if/else chain simply ignored. Verified against the real table:
+  // every one of these four crashes an unguarded lookup.
+  it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty'])(
+    'C13b: a bare `%s` token is ignored, not dereferenced as a flag spec', (token) => {
+      expect(parseArgs(['execution', '/run', token, 'x'])).toEqual({
+        stage: 'execution', runDir: '/run',
+      })
+    })
+
   // C14: --object-result-path is parsed into opts.objectResultPath, which NOTHING in
   // the repo reads — not production, not tests, not run.sh. Pinned as-is rather than
   // removed: dropping a CLI option changes the tool's contract, which is a behavior
