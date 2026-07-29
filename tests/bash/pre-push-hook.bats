@@ -100,3 +100,13 @@ workflow_suites() { suites_in "$(WORKFLOW)" '/npx vitest run/,$p'; }
     assert_success
     [ "$output" -ge 1 ]
 }
+
+# A config write once left the shared .git/config carrying core.bare = true,
+# which breaks `git status` in the main checkout and in every linked worktree at
+# once. Never attributed and never reproduced — so the installer checks rather
+# than assumes the repo is still usable when it is done.
+@test "the installer checks the repo is still a work tree after writing config" {
+    run grep -c -- 'rev-parse --is-inside-work-tree' "$QA_SKILLS_ROOT/.githooks/install.sh"
+    assert_success
+    [ "$output" -ge 1 ]
+}

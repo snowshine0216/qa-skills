@@ -25,6 +25,19 @@ fi
 
 git config core.hooksPath .githooks || exit 1
 
+# Checked because a config write went wrong once during this hook's own
+# development: the shared .git/config came back carrying `core.bare = true`,
+# which breaks `git status` in the main checkout AND in every linked worktree at
+# once. The cause was never attributed — it did not reproduce against three
+# sandbox repos built to match this repo's config shape — so this is a guard,
+# not a fix for a named bug. It costs one command and turns a repo-wide outage
+# into a line of output.
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "hooks: REFUSED — this is no longer a usable work tree after the config write." >&2
+  echo "hooks: check core.bare (must not be true) in $(git rev-parse --git-common-dir 2>/dev/null)/config." >&2
+  exit 1
+fi
+
 effective="$(git rev-parse --git-path hooks)"
 echo "hooks: core.hooksPath = $(git config --get core.hooksPath)"
 echo "hooks: effective hooks directory = ${effective}"
