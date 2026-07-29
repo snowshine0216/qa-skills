@@ -817,8 +817,19 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     const featureId = 'BCIN-GATE-A'
     const runDir = makeRunDir(base, featureId)
     const { digest } = await seedRealManifest(featureId, runDir)
+    // The fixture must CITE the one artifact seedRealManifest selects. Without a
+    // citation the spine is reused correctly by the digest gate and then trips a
+    // different, later mechanism: finalizePhase's SIBLING_EVIDENCE_NOT_CITED
+    // feedback round, which sets phase2_5_sibling_feedback_pending and re-enters
+    // runPhase2_5 — and that re-entry passes siblingFeedbackRedispatch: true,
+    // which bypasses the digest gate entirely and dispatches. The dispatch this
+    // test asserts against was therefore never the gate's doing, and an uncited
+    // spine is not the shape a resolver that consumed its evidence produces.
+    // The feedback round itself is owned by the "(g)"/"(h)" cases below and by
+    // spine/finalizeSpineContract.test.mjs; this case is about the gate alone.
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({
       ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: `sha256:${digest}`,
+      platform_matrix: [{ ...BASELINE_SPINE.platform_matrix[0], provenance: 'sibling:111#page' }],
     }))
 
     await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
