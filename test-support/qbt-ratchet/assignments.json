@@ -26,7 +26,6 @@
     "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/environment/envParser.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/environment/envParserCli.mjs": "deferred",
-    "skills/qa-browser-test/scripts/lib/environment/profileCollectionStage.mjs": "relocated",
     "skills/qa-browser-test/scripts/lib/object-provisioning/auditReportBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs": "deferred",
     "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs": "deferred",

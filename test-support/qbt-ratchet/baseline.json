@@ -219,11 +219,6 @@
       "lines": 64
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/environment/profileCollectionStage.mjs",
-      "name": "runProfileCollection",
-      "lines": 72
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/object-provisioning/auditReportBuilder.mjs",
       "name": "buildAuditReport",
       "lines": 66
