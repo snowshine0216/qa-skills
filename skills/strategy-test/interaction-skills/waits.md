@@ -145,6 +145,13 @@ playwright-cli --raw eval '() => [...document.querySelectorAll("body *")]
 ```
 
 Evidence: run 20260728T100433Z-e4466533, unit SUB_SnapshotNotificationSuppressed, Library 26.08 tec-l-1183620; a post-Subscribe confirmation probe returned 453.7KB and had to be spilled to a tool-results file
+## The env's periodic namespace-wide 503 outage (already documented) can escalate past the in-dialog transient-error-banner stage into a full-page 'Configuration Error / Intelligence Server is not connected' interstitial that tears down the open Subscription dialog entirely, losing all in-progress edits - this is a stronger/later symptom than the already-documented Access-Denied-then-no-healthy-upstream Workstation sequence, seen here on Library instead.
+
+```text
+playwright-cli --raw eval '() => document.body.innerText.includes("Intelligence Server is not connected")'  // true => same-class outage as the documented no-healthy-upstream event; poll with backoff (10s,15s,20s,30s...) rather than reload/re-login immediately
+```
+
+Evidence: While editing SUB_CMP11_TypeSwitch (switching Type Email->Snapshot, toggling Email Notification off, re-picking Schedule), network log showed a burst of 503s on api/objects/.../properties, api/subscriptions/recipients/results, api/v2/applications/..., api/schedules/results, api/v2/dossiers/.../definition. The Edit Subscription dialog then closed itself and the whole app rendered a full-page 'Configuration Error: The Intelligence Server is not connected. To connect, go to Library Admin page.' interstitial (button 'Library Admin page'), replacing the SPA entirely.
 ## Session setup — viewport resize
 
 On a headless or minimised display, the shared session's viewport height may be as low as 44 px. Every `click` will fail with "element intercepts pointer events" from the navbar because all elements cluster at y < 50. Run this immediately after the [named-session](./named-session.md) bootstrap:
