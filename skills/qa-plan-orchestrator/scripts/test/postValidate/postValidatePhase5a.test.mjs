@@ -318,3 +318,64 @@ describe('postValidatePhase5a — fixture capability compatibility (Task 4, C4)'
     expect(entry, 'a zero-annotation plan must append zero fixture-capability checks').toBeUndefined()
   })
 })
+
+// BCIN-8194 backtest fix 2 — the no-diff gate against the phase's REAL input.
+// Phase 4.5 (the XF audit) injects scenarios between phase4b and phase5a. While
+// phase5a's baseline was phase4b, a phase5a draft byte-identical to its own
+// input still "differed" from phase4b (by the injected scenario), so the gate
+// passed vacuously: the backtest closed PHASE_5A_COMPLETE on an unedited draft
+// with a `return phase5a` disposition standing, carrying five blocking findings
+// — including a P0 value misbinding — into phase 5b.
+const XF_INJECTED = [
+  TWO_SCENARIOS.trimEnd(),
+  '        - <P1> scenario gamma (XF-injected)',
+  '            - Applies to: Library-Report/grid',
+  '            - step gamma',
+  '',
+].join('\n')
+
+describe('postValidatePhase5a — no-diff gate baselines on the phase\'s own input (BCIN-8194)', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  async function buildXfFixture(featureId, { afterDraft, disposition = REVIEW_DELTA_RETURN }) {
+    runDir = mkdtempSync(join(tmpdir(), 'phase5a-xf-nodiff-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), TWO_SCENARIOS)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), XF_INJECTED)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), afterDraft)
+    writeFileSync(join(runDir, 'context', `review_notes_${featureId}.md`), REVIEW_NOTES_NO_AUDIT_ROW)
+    writeFileSync(join(runDir, 'context', `review_delta_${featureId}.md`), disposition)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
+    return loadState(featureId, runDir)
+  }
+
+  it('halts phase5a-no-diff when the draft is byte-identical to the phase4_5 draft it was given', async () => {
+    const state = await buildXfFixture('TEST-5A-XF-NODIFF', { afterDraft: XF_INJECTED })
+
+    let caught = null
+    try { await postValidatePhase5a('TEST-5A-XF-NODIFF', runDir, state) } catch (err) { caught = err }
+
+    expect(caught, 'an unedited phase5a draft must halt even when phase 4.5 injected scenarios').not.toBeNull()
+    expect(caught.message).toContain('HALT_REASON: phase5a-no-diff')
+    // The halt must name the phase4_5 draft as EXPECTED_INPUT — naming phase4b
+    // is what made the gate vacuous in the first place.
+    expect(caught.message).toContain('qa_plan_phase4_5_r1.md')
+    expect(caught.message).not.toContain('EXPECTED_INPUT: ' + join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'))
+  })
+
+  it('does not halt when phase5a actually revised the phase4_5 draft', async () => {
+    const revised = XF_INJECTED.replace('step gamma', 'step gamma, revised by the 5a reviewer')
+    const state = await buildXfFixture('TEST-5A-XF-REVISED', { afterDraft: revised })
+
+    let caught = null
+    try { await postValidatePhase5a('TEST-5A-XF-REVISED', runDir, state) } catch (err) { caught = err }
+
+    // Downstream validations still fail this minimal fixture; what matters is
+    // that the no-diff gate is NOT the thing that stopped it.
+    expect(String(caught?.message ?? '')).not.toContain('phase5a-no-diff')
+  })
+})

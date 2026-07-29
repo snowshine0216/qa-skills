@@ -2,9 +2,10 @@
 // domain seam step 8). Self-contained: postValidatePhase1 and its sole helper
 // validateSupportingContextArtifacts have no dependency on the coverage-ledger/
 // spine-mapping cluster (step 7) or any other postValidatePhaseN function.
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
+import { validateTraceabilityChangeIdCells } from '../context/traceabilityRowContract.mjs'
 import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from '../context/contextEvidenceCompletenessContract.mjs'
 import { evaluateSpawnPolicy } from '../context/contextSpawnPolicyContract.mjs'
 import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
@@ -60,6 +61,34 @@ async function reconcileEvidenceStateArtifacts(runDir, featureId, requestedSourc
   }
 }
 
+// BCIN-8194 backtest fix 1: a `change_id` cell naming more than one change
+// (the run's literal `PR-16224 + PR-16279`) leaves EVERY id in it unresolvable
+// against the frozen evidence inventory — and the run only notices three phases
+// later, at the phase-5a fixture-feasibility gate, which names the spine value
+// rather than the row that broke it. Checked HERE, at the artifact's own write
+// boundary, where the cause is still visible. Absent artifact -> silent: a run
+// that never requested github evidence has nothing to validate.
+//
+// Pre-landing review (P0): a PRESENT-but-unreadable artifact fails CLOSED.
+// fileExists is access(F_OK), so it answers "is there a name here", not "can I
+// read it" — EACCES, EISDIR, or a delete racing between the two calls would
+// otherwise degrade to '' and report zero failures. That would reproduce the
+// very defect this gate exists to kill: readArtifactContents in
+// fixtureFeasibilityGate.mjs degrades the SAME unreadable artifact to an empty
+// change-id set, so every spine citation goes unresolvable and the run dies
+// three phases downstream naming the spine value rather than the artifact.
+async function validateGithubTraceabilityRows(runDir, featureId) {
+  const traceabilityPath = join(runDir, 'context', `github_traceability_${featureId}.md`)
+  if (!(await fileExists(traceabilityPath))) return []
+  let text
+  try {
+    text = await readFile(traceabilityPath, 'utf8')
+  } catch (err) {
+    return [`GitHub traceability artifact ${traceabilityPath} exists but could not be read (${err.code || err.message}) — refusing to report it clean, because an unreadable artifact resolves to zero change ids downstream and the failure would resurface phases later against whatever cited them.`]
+  }
+  return validateTraceabilityChangeIdCells(text).failures
+}
+
 export async function postValidatePhase1(state) {
   const requestedSourceFamilies = normalizeRequestedSourceFamilies(state.task.requested_source_families)
   const spawnHistory = Array.isArray(state.run.spawn_history) ? state.run.spawn_history : []
@@ -74,8 +103,9 @@ export async function postValidatePhase1(state) {
     contextArtifactPaths,
   })
   const supportingContext = await validateSupportingContextArtifacts(state.task, runDir)
+  const traceabilityFailures = await validateGithubTraceabilityRows(runDir, state.task.feature_id)
 
-  const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures]
+  const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures, ...traceabilityFailures]
   if (failures.length > 0) {
     const families = new Set()
     requestedSourceFamilies.forEach((sourceFamily) => {

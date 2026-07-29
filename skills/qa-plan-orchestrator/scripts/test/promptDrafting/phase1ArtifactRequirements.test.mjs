@@ -58,3 +58,27 @@ describe('phase1ArtifactRequirements.mjs — github change-impact contract (Task
     expect(text).toMatch(/Evidence-Status: <status>/)
   })
 })
+
+// BCIN-8194 backtest fix 1. The run's traceability artifact held one cell reading
+// `PR-16224 + PR-16279`. The old rule ("`change_id` is the PR number/commit SHA
+// exactly as it appears in GitHub") did not say a cell holds only ONE, so the
+// agent combined two changes into one row and both ids went unresolvable against
+// the frozen evidence inventory. postValidatePhase1 now rejects such a cell; the
+// prompt must tell the agent not to write one in the first place.
+describe('phase1ArtifactRequirements.mjs — one change_id per traceability row (BCIN-8194)', () => {
+  const text = buildPhase1ArtifactRequirements('github', 'BCIN-8194', '/run', false)
+
+  it('states that a change_id cell carries exactly one id', () => {
+    expect(text).toMatch(/`change_id` (?:cell )?(?:holds|carries|is) exactly ONE/i)
+  })
+
+  it('names the combined-cell shape as forbidden and says to split the row', () => {
+    expect(text).toContain('PR-16224 + PR-16279')
+    expect(text).toMatch(/NEVER combine/)
+    expect(text).toMatch(/its own row/i)
+  })
+
+  it('says why: a combined cell resolves to neither id downstream', () => {
+    expect(text).toMatch(/unresolvable/i)
+  })
+})

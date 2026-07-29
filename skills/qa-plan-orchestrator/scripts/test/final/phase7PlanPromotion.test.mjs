@@ -443,3 +443,52 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
   })
 })
+
+// BCIN-8194 backtest fix 3 — the phase-7 objects-manifest livelock, reproduced
+// at the level it actually bit. writeFinalizationCompanions handed
+// qa_plan_final.md to emitObjectsManifest as the staleness comparand, but
+// promoteAndWriteFinalPlan had just rewritten that file (and normalizeManifestFile
+// rewrites the manifest just before it) — so an already-correct manifest read as
+// stale on EVERY pass, was deleted, and the classifier re-dispatched forever.
+// Reproduced on three consecutive passes in the backtest; three passes here.
+const FORM_A_PLAN_BODY = [
+  '# LLM-generated title (must be stripped)',
+  '',
+  'Feature QA Plan',
+  '- EndToEnd',
+  '    * <P1> scenario one',
+  '',
+  '## Pre-Requisites',
+  '',
+  '### Test Reports',
+  '| Fixture Name | Shape Description | Purpose |',
+  '| --- | --- | --- |',
+  '| RPT_X | grid | baseline |',
+  '',
+].join('\n')
+
+describe('writeFinalizationCompanions — objects manifest survives repeated passes (BCIN-8194)', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  async function onePass() {
+    const state = baseState()
+    const promoted = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    return writeFinalizationCompanions({ featureId: FEATURE_ID, runDir, pendingReview: null, ...promoted })
+  }
+
+  it('reuses an existing manifest across three consecutive passes instead of re-dispatching the classifier', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), FORM_A_PLAN_BODY)
+    const objectsPath = join(runDir, 'objects_to_create.json')
+    writeFileSync(objectsPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X', kind: 'strategy_object', created: false, env_info: {}, scenarios: [] }] }, null, 2))
+
+    for (const pass of [1, 2, 3]) {
+      await expect(onePass(), `pass ${pass} must not re-dispatch the classifier`).resolves.toBeTruthy()
+      expect(existsSync(objectsPath), `pass ${pass} must leave objects_to_create.json on disk`).toBe(true)
+      expect(JSON.parse(readFileSync(objectsPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
+    }
+  })
+})

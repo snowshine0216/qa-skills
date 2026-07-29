@@ -131,10 +131,18 @@ export async function writeFinalizationCompanions({ featureId, runDir, pendingRe
 
   await generateFinalPlanSummaryFromRunDir(featureId, runDir, pendingReview)
 
-  // Emit objects_to_create.json companion manifest
+  // Emit objects_to_create.json companion manifest.
+  //
+  // BCIN-8194 backtest fix 3: `baselinePath` is the phase's own INPUT draft, not
+  // `finalPath`. The manifest's freshness is judged against it because
+  // promoteAndWriteFinalPlan just rewrote qa_plan_final.md on THIS pass (and
+  // normalizeManifestFile rewrote the manifest just before that) — comparing
+  // against the output made the manifest stale by construction, so it was deleted
+  // and the classifier re-dispatched on every pass. `sourcePath` is not written by
+  // this pass and carries the plan content the manifest was derived from.
   const { emitObjectsManifest } = await import('../objectsManifestEmitter.mjs')
   const objectsPath = join(runDir, 'objects_to_create.json')
-  const objResult = await emitObjectsManifest({ planPath: finalPath, outputPath: objectsPath, featureId })
+  const objResult = await emitObjectsManifest({ planPath: finalPath, outputPath: objectsPath, featureId, baselinePath: sourcePath })
   if (objResult.written) {
     console.log(`PHASE_7_COMPLETE_OBJECTS: ${objectsPath}`)
   } else {

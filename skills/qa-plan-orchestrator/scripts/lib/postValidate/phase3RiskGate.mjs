@@ -8,6 +8,7 @@
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson, writeJson } from '../../../../../lib/json-io.mjs'
+import { parseFirstTableCells, parseTraceabilityChangeIds } from '../context/traceabilityRowContract.mjs'
 import { parseRiskLedgerJson, validateRiskVectors } from '../risk/riskVectorContract.mjs'
 import { reconcileRiskVectorIds } from '../risk/semanticId.mjs'
 import { validateRiskLedgerAlignment } from '../risk/riskLedgerValidation.mjs'
@@ -19,25 +20,12 @@ import {
   renderUnsatisfiableFailure,
 } from '../risk/unsatisfiableCoordinates.mjs'
 
-const TABLE_ROW_RE = /^\|(.+)\|\s*$/
-const SEPARATOR_CELL_RE = /^:?-{3,}:?$/
-
-// Pure: first-cell values of a Markdown table, skipping header + separator rows.
-function parseFirstTableCells(text, headerCell) {
-  const cells = []
-  for (const line of String(text || '').split('\n')) {
-    const match = line.match(TABLE_ROW_RE)
-    if (!match) continue
-    const first = match[1].split('|')[0].trim()
-    if (!first || first === headerCell || SEPARATOR_CELL_RE.test(first) || first === '—') continue
-    cells.push(first)
-  }
-  return cells
-}
-
-export function parseTraceabilityChangeIds(text) {
-  return parseFirstTableCells(text, 'change_id')
-}
+// parseFirstTableCells + parseTraceabilityChangeIds moved to
+// context/traceabilityRowContract.mjs (BCIN-8194 backtest fix 1) so the phase-1
+// one-id-per-row validator and this gate read the change_id column with ONE
+// parser rather than two that can drift. No re-export facade here — every
+// consumer (this module, fixtureFeasibilityGate.mjs) imports the physical home
+// directly, which is what the qpo-ratchet requires.
 
 export function parseDesignContractIds(text) {
   return parseFirstTableCells(text, 'contract_id').filter((cell) => /^CT\d+$/.test(cell))

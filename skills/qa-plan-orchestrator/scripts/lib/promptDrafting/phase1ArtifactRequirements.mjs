@@ -131,6 +131,7 @@ function buildGithubPhase1ArtifactRequirements(featureId, runDir) {
 
        Rules:
        - \`change_id\` is the PR number/commit SHA (short form) exactly as it appears in GitHub.
+       - One row per change: the \`change_id\` cell holds exactly ONE id. NEVER combine two changes into one cell — a cell reading \`PR-16224 + PR-16279\` is read downstream as a single literal id, which makes BOTH real ids unresolvable against this run's frozen evidence inventory, and the failure surfaces phases later against whatever cited them. Two PRs touching the same component each get its own row; repeat the other cells if they are identical.
        - \`source\` is exactly one of \`pull_request\` or \`commit\`.
        - \`changed_condition\`, \`state_transition\`, and \`boundary\` are only populated when the diff itself shows that shape — leave the cell empty (\`—\`) rather than inventing one.
        - \`shared_consumers\` lists every other package/module that imports the changed code, from the diff or from a grep of the repo; \`—\` when the change is fully local.
