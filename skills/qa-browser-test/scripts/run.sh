@@ -438,6 +438,24 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    # Checked for readability HERE rather than in the init stage. A typo in the
+    # path is an operator mistake worth a message now; once the run has started,
+    # a missing capture degrades to "the prompt was not recorded" and must never
+    # halt a pipeline whose actual job is unrelated.
+    --request-file)
+      shift
+      REQUEST_FILE="${1:-}"
+      if [[ -z "${REQUEST_FILE}" ]]; then
+        printf 'Error: --request-file requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      if [[ ! -r "${REQUEST_FILE}" ]]; then
+        printf 'Error: --request-file %s is not readable\n\n' "${REQUEST_FILE}" >&2
+        exit 1
+      fi
+      export QA_BROWSER_REQUEST_FILE="${REQUEST_FILE}"
+      ;;
     --objects-to-create)
       shift
       OBJECTS_TO_CREATE="${1:-}"
