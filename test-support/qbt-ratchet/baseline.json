@@ -254,11 +254,6 @@
       "lines": 76
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/cliArgs.mjs",
-      "name": "parseArgs",
-      "lines": 77
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs",
       "name": "runKnowledgeSave",
       "lines": 52
