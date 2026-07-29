@@ -126,10 +126,28 @@ Revert the instrumentation before committing.
   `qa-plan-orchestrator` inversions are unchanged
 - 77 gate tests (9 new fixtures: 4 for the promisified alias, 2 for local shadowing)
 - 93 bats; isolation gate green
-- `qa-plan-gap-miner` narrow run: the same 2 pre-existing failures as the baseline.
+- `qa-plan-gap-miner` narrow run: **1** failure, down from the 2-failure baseline.
   **Run it with nothing else running** — with bats and the isolation gate immediately
-  before, it showed 4, and the two extras are the load-sensitive gap-miner cluster
+  before it showed 4, and the extras are the load-sensitive gap-miner cluster
   (prompt 4's contention class), not a regression. That trap caught me once here.
+
+`origin/main` moved to **#503** mid-session, the third session in a row it has moved;
+merged and re-verified (it brought 15 changed test files, 10 of them new in
+`lib/run-trace/tests/` — the gate stayed at 0 findings in scope and none of them
+arrived unbounded). **Check it again before merging.**
+
+Two things that merge settled, both previously listed as open:
+
+- **The two pre-existing hard failures are FIXED upstream** by `8b6cfffa test(qa-plan-orchestrator):
+  fix two tests that merged RED, neither of which was a product bug` — `runPhase2_5`
+  "(a) matching digest" and `featureKeyedBacklink` "links to
+  [[capability-matrix-advanced-sort]]". Nothing left to diagnose there.
+- **`run.help` "zero args exits 1 with stderr error" is the one real residue**, and it
+  is characterized now rather than guessed: it passes **3/3 in isolation** and fails at
+  **10006ms** under load, i.e. `bash run.sh` with no arguments occasionally exceeds the
+  **10000ms bound the spawn itself declares**. That is a too-tight bound in a `skills/`
+  file, not contention alone — and it is a live example of why the 256 remaining sites
+  need measuring rather than a number picked by eye.
 
 ## Remaining
 
@@ -141,5 +159,6 @@ Revert the instrumentation before committing.
 - [ ] Let the gate resolve an IMPORTED numeric const, so a measured bound can live in
       one shared module instead of being restated per file.
 - [ ] The 51 `deferred` ratchet paths, the 2 baselined cycles, BCIN-8194 Phases 5-7.
-- [ ] **Two pre-existing hard failures** on a clean tree: `runPhase2_5` "(a) matching
-      digest" and `featureKeyedBacklink` "links to [[capability-matrix-advanced-sort]]".
+- [ ] **`skills/qa-plan-gap-miner/scripts/test/run.help.test.mjs`'s 10000ms spawn bound**
+      is too tight for `run.sh` with no arguments under load. Measure it and raise it;
+      it is the smallest instance of the 256-site problem.
