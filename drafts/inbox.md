@@ -931,3 +931,37 @@ oracle that a run actually fired is a Mailpit message-count delta before/after.
 curl -s "http://10.23.33.67:8025/api/v1/messages?limit=1" | python3 -c "import json,sys;print(json.load(sys.stdin).get('messages_count'))"
 ```
 
+
+---
+
+## GitHub Actions is disabled by enterprise policy on this account — CI cannot run here
+
+*Captured 2026-07-29, while doing plan S11 §1 (PR #496).*
+
+`xuyin_mstr` is a GitHub **Enterprise Managed User** (`_mstr` suffix, `gh api user` returns
+`plan: null`, every org is `mstr-*`). MicroStrategy's enterprise has GitHub Actions turned **off**,
+and this is invisible in the obvious ways:
+
+- `gh workflow list` shows `Release` as **`active`**, which reads as "this runs".
+- `gh api -X PUT repos/xuyin_mstr/qa-skills/actions/permissions -F enabled=true` returns
+  **`204 No Content`** — a success — and the setting reads straight back as `false`.
+- Repo `permissions.admin` is `true`, so nothing warns you that you lack the authority.
+- The only honest probe is the GET, and the only fix is a **GitHub Enterprise admin**.
+
+```bash
+# the one call that tells the truth
+gh api repos/<owner>/<repo>/actions/permissions      # -> {"enabled":false,...}
+```
+
+Consequences worth remembering before planning any CI work in these repos:
+
+- **Do not plan a session around "add a workflow and watch it go green."** Budget for it landing
+  dormant, and say so in the PR rather than implying a working trigger.
+- `qa-skills` has **zero `v*` tags** (`git tag --list 'v*' | wc -l` → 0), so `release.yml` has never
+  executed for two independent reasons, not one.
+- The ~114 workflow runs visible in `gh run list` are all **Copilot dynamic agents**
+  (`dynamic/copilot-*`), which run on a different path and are not evidence that Actions works.
+- A **git pre-push hook** is the only mechanism that can run tests automatically on a dev machine
+  under this policy. Its known weakness stands (`--no-verify` bypasses it silently, and it is absent
+  on any machine that never installed it) — but "weakest of three" is a different judgement when the
+  other two cannot execute at all.
