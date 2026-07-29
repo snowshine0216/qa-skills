@@ -28,8 +28,9 @@ worktree at `.claude/worktrees/qa-browser-ratchet-runreview-fe0422` was **reused
       `profilePromptGuard` (34), `profileSnapshot` (60). **No function exceeds 10 lines.**
       `oversizedFunctions` 38 → 37; `oversizedModules` unchanged at 44; cycles still 2;
       `reverseDeps` and `unresolvableDynamic` both empty.
-- [x] **10 new tests.** Pre-split round: 14 probes, 13 matching. Post-split round re-probed the
-      new layout. Every revert re-read and confirmed byte-identical against `git show HEAD:<path>`.
+- [x] **11 new tests.** Five probe rounds — 14 pre-split, 15 post-split, 15 re-run post-merge,
+      then 2+2 isolated re-probes to settle a contradiction (see finding 4). Every revert re-read
+      and confirmed byte-identical against `git show HEAD:<path>`.
 - [x] **No comment citations broke.** All three references to `runProfileCollection`
       (`stageDispatch.mjs:36`, `runStage.mjs:46`, `reviewStage.mjs:36`) name the export, whose name
       is unchanged. **No line-neutrality proof is claimed, because no comment was edited.**
@@ -66,7 +67,16 @@ removing it is a behaviour decision rather than a refactor's. Recorded as equiva
 This is the same shape as #461's `startIdx` finding: a mutation that does not bite is sometimes an
 equivalence, not a hole, and the two are only distinguishable by going and checking.
 
-### 3. `runProfileCollection` has TWO production call sites
+### 3. The resume check's status-before-artifact order was unpinned
+
+Disarming the status test in `resolveProfileCollectionResume` left the whole suite green. Every
+other case either returns earlier in the driver (`completed`) or has no snapshot on disk
+(`in_progress` without one, `pending`). The only discriminating state is a **PENDING stage with a
+leftover `profiles_snapshot.json`** — plausible on a reset or re-run — where the guard is what
+stops the stage completing off a snapshot it never wrote this round. Nothing built it. Pinned by
+Q3b, then confirmed to flip `NO_BITE -> BIT`.
+
+### 4. `runProfileCollection` has TWO production call sites
 
 `STAGE_HANDLERS` in `stageDispatch.mjs`, **and** `runStage.mjs:46`'s own
 `run-stage profile_collection` subcommand, which calls it directly for subprocess testing and
@@ -74,6 +84,15 @@ bypasses the handler table entirely. The exported name is therefore load-bearing
 `STAGE_HANDLERS`-only grep would miss. Noted in the module header.
 
 ## Gotchas & landmines
+
+### Contention corrupts NON-bash files too, and a probe round is only trustworthy at flake=0
+
+Rounds Q and R disagreed on two probes in OPPOSITE directions. Round R ran while I had separately
+invoked the suite (my error), and round Q carried flake counts up to 14. Re-probing both alone,
+with `flake=0`, settled it: one was a real gap and the other a real equivalence, and BOTH earlier
+verdicts were wrong. The `(bash)` allowlist only filters the files that fail *most* readily —
+under enough load, ordinary test files time out as well and are counted as real. **Treat any probe
+with a nonzero flake count as provisional, and never run a suite while a round is in flight.**
 
 ### The contended-`(bash)` set is worse than #460/#461 recorded
 
