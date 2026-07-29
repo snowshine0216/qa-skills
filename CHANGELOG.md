@@ -1,3 +1,9 @@
+## [0.15.64.0] - 2026-07-29
+
+### Fixed
+
+- **qa-summary phase 4 no longer spends a review round on a refactor pass that changed nothing.** PR #463 made a `return phase4` verdict dispatch a `qa-summary-refactor` subagent gated on a completion marker (`context/phase4_refactor_summary.md`), but that marker only proves the pass *ran*. A pass that wrote the marker over an untouched draft still bought a full review round, which re-flagged the identical findings — three of those exhaust `MAX_ROUNDS` with the draft never fixed. This was the residual PR #463 consciously deferred and tracked in `TODOS.md`. `emitRefactorSpawn` now hashes the draft (SHA-256) and records `task.phase4_refactor_draft_digest` *before* persisting any round state; the `refactor_requested` re-entry re-hashes and BLOCKs (exit 2) on a byte-identical draft, leaving `review_status` and the round counter intact so re-running `phase4.sh <key> <run-dir>` (no `--post`) re-dispatches the refactor. Hashing before the state write also turns a missing draft into a clean BLOCK instead of a burned round, which is why `emitRefactorSpawn` now owns the dispatch's single `task.json` write. The step-1 resume re-emit re-baselines against the current draft, so a second pass cannot satisfy the check for free against a stale digest; runs dispatched before this guard carry no digest and warn on stderr rather than blocking, keeping in-flight runs moving. An unreadable draft path now reports its actual cause (`EISDIR`/`EACCES`) instead of claiming the file is missing. Whether the refactored content is *correct* remains the reviewer's judgement on round N+1 — this closes the mechanical no-op only. The subagent prompt and both `qa-summary-refactor.agent.md` mirrors now state that the draft must actually change.
+
 ## [0.15.63.0] - 2026-07-29
 
 ### Fixed
