@@ -1,4 +1,4 @@
-## [0.15.60.0] - 2026-07-29
+## [0.15.61.0] - 2026-07-29
 
 ### Added
 
@@ -16,6 +16,12 @@
   - **A blinded directory walk read as an empty tree.** `chmod 000` on `output/` produced "NO_RUNS_FOUND … matched" and exit 3 — a clean board reported because the tool could not look. ENOENT is now the only error treated as a real answer; anything else is collected into `walkErrors`, printed, and exits 4. Fixed at three levels: the skill directory, the feature directory, and `runs/` itself, where `listRuns`'s bare `catch { return [] }` still swallowed it after the first two were closed.
   - **`prune` deleted the run its `latest` pointer named.** `readLatestPointer` only trims, so a pointer repaired with `>>` instead of `>` reads back as `"r2\nr1"` — a string equal to no run id, so the `latest === target` guard passed and `prune --run-id r2 --yes` removed the pointee, leaving a dangling pointer for `publish.sh`, qa-summary and `parseQaPlan`. Reproduced, then closed with a `LATEST_MALFORMED` refusal on any interior whitespace. Refusing rather than taking the first line, deliberately: guessing right 99 times does not pay for deleting a baseline once. The underlying shared primitive is recorded in TODOS.md rather than changed as a rider.
   - **`--json` exited 0 where the table exited 4** on identical state, handing any CI consumer a clean board; and `partitionByEligibility` crashed on a cohort key named `__proto__` — unreachable from disk today, but it is an exported pure API.
+
+## [0.15.60.0] - 2026-07-29
+
+### Fixed
+
+- **`qa-summary` phase 6: a relative `run_dir` argument to `phase6.sh`/`phase6.mjs` crashed the Feishu notification with a doubled-path ENOENT.** `phase6.mjs` spawns `notify_feishu.mjs` with `spawnOptions.cwd = runDir` and the *same* (possibly-relative) string as `argv[1]`; when `run_dir` was relative, the child's `process.cwd()` was already the run directory by the time `main()` ran, so `updateRunJson`'s `` `${runDir}/run.json` `` re-joined it a second time (`<run-dir>/<run-dir>/run.json`) and the write threw `ENOENT`, silently swapping a real Feishu send failure for a confusing path error in `run.json`'s `notification_pending.last_error`. `phase6.mjs` now resolves `runDir`/`finalPath` to absolute once, before spawning, so the child never has to guess; `notify_feishu.mjs` additionally exports `resolveNotifyFeishuRunDir`/`resolveNotifyFeishuFinalPath` as defense-in-depth for standalone invocation, normalizing `./`-prefixes and trailing separators before the cwd-suffix match. This also transitively fixed a latent instance of the same double-join in `resolveNotifyFeishuDotenvPath`'s repo-root marker walk, previously masked because its regression test only ever exercised an already-absolute `run_dir`. `orchestrate.sh`'s default `run_dir` is always absolute, so the normal end-to-end flow never hit this — only a manual/resume `phaseN.sh <key> <run_dir>` invocation with an explicit relative path did.
 
 ## [0.15.59.0] - 2026-07-29
 

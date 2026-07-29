@@ -12,7 +12,10 @@ S7 (cross-run index + eligibility floor), then the stratified-5 backtest, then r
 
 - [x] **S7 — cross-run index + eligibility floor.** PR **#464**, branch
       `claude/run-trace-observability-a8b579`, worktree
-      `.claude/worktrees/run-trace-observability-a8b579`, VERSION `0.15.60.0`.
+      `.claude/worktrees/run-trace-observability-a8b579`, VERSION `0.15.61.0` — rebumped from
+      `0.15.60.0` at merge time because another session released `0.15.60.0` first, which is the
+      same "VERSION bumps several times a day, non-monotonically" behaviour the plan's eligibility
+      floor exists to cope with, observed live.
       New: `lib/run-trace/{eligibility,crossRunIndex,indexIo,prune}.mjs`,
       `lib/run-trace/cli/runTrace.mjs`, `isSafeSegment` on `layout.mjs`.
       **677 tests green** in `lib/run-trace/` (40 files).
@@ -139,7 +142,7 @@ Full URLs are in each feature's prior run `task.json` under `seed_confluence_url
   `vitest` run reported `Shell cwd was reset to …`.
 - **`git commit --amend` amends HEAD**, which after a merge is the MERGE commit, not your feature
   commit. Recovered via reflog this session; check `git log --oneline -2` before amending.
-- **The Edit/Write tools turn a typed ` ` into a literal NUL byte**, which
+- **The Edit/Write tools turn a typed `\u0000` into a literal NUL byte**, which
   `lib/tests/source-hygiene.test.mjs` rejects. Build such escapes programmatically
   (`String.fromCharCode(92) + "u0000"`) via a node one-liner instead.
 - **`knowledge/raw/.gitignore` is `*`** — everything phase 7 collects is untracked and dies with a

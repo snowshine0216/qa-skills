@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { resolve, basename, join } from 'node:path'
+import { resolve, basename, join, isAbsolute, sep, normalize } from 'node:path'
 import { createFeishuClient, sendInteractiveCard } from '../../../lib/feishu/client.mjs'
 import { buildFeishuQaSummaryPublishedCard } from '../../../lib/feishu/templates/qa-summary.mjs'
 import { getFeishuConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
@@ -23,8 +23,45 @@ export function resolveNotifyFeishuDotenvPath(runDir) {
   return repoRoot ? join(repoRoot, '.env') : '.env'
 }
 
-async function updateRunJson(runDir, update) {
-  const runJsonPath = `${runDir}/run.json`
+// Collapses `./`, `//`, and a trailing separator so a relative arg compares cleanly
+// against an already-normalized (resolve()'d) cwd — a bare trailing-sep strip would
+// still miss a `./`-prefixed or doubled-separator arg.
+function normalizeArgPath(pathStr) {
+  const normalized = normalize(pathStr)
+  return normalized.endsWith(sep) ? normalized.slice(0, -1) : normalized
+}
+
+// Bug fix (run.json double-join): phase6.mjs spawns this script with
+// spawnOptions.cwd = runDir (the same, possibly-relative string it also passes as
+// argv[2]). When runDir is relative, process.cwd() is *already* the run directory by
+// the time main() runs, so re-joining runDir onto cwd doubles the path
+// (`<run-dir>/<run-dir>/run.json`) and the write throws ENOENT. Detect that case by
+// checking whether cwd already ends with the run_dir argument and use cwd directly;
+// a standalone invocation (cwd not already inside run_dir) still resolves run_dir
+// against cwd as before, so this also mirrors the dotenv-path fix pattern above for
+// resolveNotifyFeishuDotenvPath/resolveQaSummaryRepoRoot's marker walk. (phase6.mjs
+// itself now resolves runDir to absolute before spawning, so this heuristic only
+// matters for a standalone/manual invocation with a relative run-dir arg.)
+export function resolveNotifyFeishuRunDir(runDirArg, cwd) {
+  if (isAbsolute(runDirArg)) return resolve(runDirArg)
+  const normalizedArg = normalizeArgPath(runDirArg)
+  const normalizedCwd = resolve(cwd)
+  const alreadyInsideRunDir = normalizedCwd.endsWith(`${sep}${normalizedArg}`)
+  return alreadyInsideRunDir ? normalizedCwd : resolve(cwd, runDirArg)
+}
+
+// Same double-join risk applies to final_path: phase6.mjs always builds it as
+// `<run-dir>/<file>`, so it shares run_dir's (possibly now-stale, relative) prefix.
+export function resolveNotifyFeishuFinalPath(finalPathArg, runDirArg, resolvedRunDir, cwd) {
+  if (isAbsolute(finalPathArg)) return resolve(finalPathArg)
+  const prefix = `${normalizeArgPath(runDirArg)}${sep}`
+  return finalPathArg.startsWith(prefix)
+    ? join(resolvedRunDir, finalPathArg.slice(prefix.length))
+    : resolve(cwd, finalPathArg)
+}
+
+export async function updateRunJson(runDir, update) {
+  const runJsonPath = join(runDir, 'run.json')
   let current = {}
   try {
     current = JSON.parse(await readFile(runJsonPath, 'utf8'))
@@ -36,11 +73,13 @@ async function updateRunJson(runDir, update) {
 }
 
 async function main() {
-  const [runDir, finalPath, pageUrl = ''] = process.argv.slice(2)
-  if (!runDir || !finalPath) {
+  const [runDirArg, finalPathArg, pageUrl = ''] = process.argv.slice(2)
+  if (!runDirArg || !finalPathArg) {
     console.error('Usage: notify_feishu.mjs <run-dir> <final-path> [page-url]')
     process.exit(1)
   }
+  const cwd = process.cwd()
+  const runDir = resolveNotifyFeishuRunDir(runDirArg, cwd)
   const config = mergeConfig(process.env, loadDotenv(resolveNotifyFeishuDotenvPath(runDir)))
   const { appId, appSecret, defaultChatId } = getFeishuConfig(config)
   // Bug fix (NOTIFICATION_TARGET ignored): phase6.mjs resolves NOTIFICATION_TARGET /
@@ -48,7 +87,7 @@ async function main() {
   // Prefer it over the FEISHU_CHAT_ID default so a per-run target actually takes effect.
   const chatId = process.env.NOTIFICATION_TARGET_CHAT_ID || defaultChatId
   const featureKey = basename(runDir)
-  const absPath = resolve(finalPath)
+  const absPath = resolveNotifyFeishuFinalPath(finalPathArg, runDirArg, runDir, cwd)
   const client = createFeishuClient(appId, appSecret)
   const card = buildNotificationPayload(featureKey, pageUrl, absPath)
   try {

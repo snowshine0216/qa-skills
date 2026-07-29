@@ -214,36 +214,37 @@ describe('buildScenarioPrompt — exec-briefing splice (Task 2, A8)', () => {
   })
 })
 
-// ── Task 3 (checklist 3, A8) — manifest requests carry env.QA_BROWSER_SCRATCH_DIR AND
-// env.TMPDIR, both pointing at the SAME attempt scratch dir buildScenarioPrompt's
-// briefing splice teaches the executor about. attemptScratchDir is unit-generic (keys on
-// kind/unitId/generation only) so this applies identically to the serial default-container
-// request and to a lane-parallel fenced request — both computed here via the real
-// attemptScratchDir helper rather than a hand-built path, so this test would fail if the
-// two computations (manifest builder vs. this assertion) ever drifted apart.
+// ── Task 3 (checklist 3, A8) — manifest requests carry env.QA_BROWSER_SCRATCH_DIR,
+// pointing at the attempt scratch dir buildScenarioPrompt's briefing splice teaches the
+// executor about. attemptScratchDir is unit-generic (keys on kind/unitId/generation only)
+// so this applies identically to the serial default-container request and to a
+// lane-parallel fenced request — both computed here via the real attemptScratchDir helper
+// rather than a hand-built path, so this test would fail if the two computations (manifest
+// builder vs. this assertion) ever drifted apart.
+//
+// TMPDIR used to be published alongside it, pointing at the same dir. It no longer is:
+// that broke playwright-cli's socket path against the 104-byte `sun_path` cap. The
+// no-override contract lives in scenarioRunnerTmpdirSocketCap.test.mjs.
 describe('buildScenarioManifest — attempt scratch dir wired into env (Task 3, A8)', () => {
   const scenario = { id: 'scenario-01', title: 'one', priority: 'P1', steps: [] }
 
-  it('serial (no lane opts, default generation 1): env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing into attempts/1/scratch', () => {
+  it('serial (no lane opts, default generation 1): env carries QA_BROWSER_SCRATCH_DIR pointing into attempts/1/scratch', () => {
     const m = buildScenarioManifest('/runs/r', scenario, 'prompt text')
     const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 1)
     expect(expected).toBe('/runs/r/scenarios/scenario-01/attempts/1/scratch')
     expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
-    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
   })
 
   it('serial with an explicit generation: scratch dir keys off that generation, not the default', () => {
     const m = buildScenarioManifest('/runs/r', scenario, 'prompt text', { generation: 4 })
     const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 4)
     expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
-    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
   })
 
   it('parallel (laneSession + generation set): scratch dir still keys on unitId/generation, independent of the lane session', () => {
     const m = buildScenarioManifest('/runs/r', scenario, 'prompt text', { laneSession: 'qa-r-w2', generation: 3 })
     const expected = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 3)
     expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
-    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected)
     // Sanity: this really is the fenced-attempt request shape, not the canonical fallback.
     expect(m.requests[0].openclaw.args.output_file).toContain('/attempts/3/')
   })
@@ -262,10 +263,11 @@ describe('buildScenarioBatchManifest — per-entry scratch dirs, never merged (T
     const expected1 = attemptScratchDir('/runs/r', 'scenario', 'scenario-01', 1)
     const expected2 = attemptScratchDir('/runs/r', 'scenario', 'scenario-02', 2)
     expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
-    expect(m.requests[0].openclaw.env.TMPDIR).toBe(expected1)
     expect(m.requests[1].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected2)
-    expect(m.requests[1].openclaw.env.TMPDIR).toBe(expected2)
     expect(expected1).not.toBe(expected2)
+    // TMPDIR stays the host's — see scenarioRunnerTmpdirSocketCap.test.mjs.
+    expect(m.requests[0].openclaw.env).not.toHaveProperty('TMPDIR')
+    expect(m.requests[1].openclaw.env).not.toHaveProperty('TMPDIR')
   })
 })
 

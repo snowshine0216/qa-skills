@@ -28,7 +28,8 @@ Artifact families:
 - `drafts/` -> working QA summary draft
 - `archive/` -> archived prior draft/final artifacts
 - `task.json`, `run.json`
-- `phase2_spawn_manifest.json`, `phase4_spawn_manifest.json`
+- `phase2_spawn_manifest.json`, `phase4_spawn_manifest.json`, `phase4_refactor_manifest.json`
+- `context/phase4_refactor_summary.md` -> completion marker written by qa-summary-refactor; gates the refactor_requested re-entry
 - `<feature-key>_QA_SUMMARY_REVIEW.md`
 - `<feature-key>_QA_SUMMARY_MERGED.md`
 - `<feature-key>_QA_SUMMARY_FINAL.md`

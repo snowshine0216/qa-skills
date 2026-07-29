@@ -333,7 +333,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     }
   })
 
-  it('each request\'s env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing at its own attempt scratch dir', () => {
+  it('each request\'s env carries QA_BROWSER_SCRATCH_DIR pointing at its own attempt scratch dir, and never overrides TMPDIR', () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     const req0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01')
@@ -341,10 +341,11 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     const expected0 = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
     const expected1 = attemptScratchDir(runDir, 'scenario', 'scenario-02', 1)
     expect(req0.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected0)
-    expect(req0.openclaw.env.TMPDIR).toBe(expected0)
     expect(req1.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
-    expect(req1.openclaw.env.TMPDIR).toBe(expected1)
     expect(expected0).not.toBe(expected1)
+    // TMPDIR stays the host's — see scenarioRunnerTmpdirSocketCap.test.mjs.
+    expect(req0.openclaw.env).not.toHaveProperty('TMPDIR')
+    expect(req1.openclaw.env).not.toHaveProperty('TMPDIR')
   })
 
   it('each request\'s prompt body carries the substituted briefing for its OWN scratch dir, and never the shared /tmp/finding.json path', () => {
@@ -390,12 +391,12 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     expect(statSync(expectedScratch).isDirectory()).toBe(true)
   })
 
-  it('the request\'s env carries QA_BROWSER_SCRATCH_DIR and TMPDIR pointing at the same attempt scratch dir', () => {
+  it('the request\'s env carries QA_BROWSER_SCRATCH_DIR for this attempt, and never overrides TMPDIR', () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
     expect(manifest.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expectedScratch)
-    expect(manifest.requests[0].openclaw.env.TMPDIR).toBe(expectedScratch)
+    expect(manifest.requests[0].openclaw.env).not.toHaveProperty('TMPDIR')
   })
 
   it('the prompt body carries the substituted briefing and never the shared /tmp/finding.json path', () => {

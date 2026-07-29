@@ -3,18 +3,22 @@
  * Phase 4: LLM-driven QA Summary review with structural refactor and approval gate.
  *
  * Pre-spawn: builds phase4_spawn_manifest.json with internal review subagent.
- * --post: validates verdict; retries up to MAX_ROUNDS; advances to awaiting_approval on accept.
+ * --post: validates verdict; on "return phase4" dispatches the qa-summary-refactor
+ * subagent to fix the draft before the next review round; retries up to MAX_ROUNDS;
+ * advances to awaiting_approval on accept.
  * Awaiting approval: reads APPROVE / revision feedback and handles both.
- *
- * Removed dependencies: qa-summary-review skill, applyReviewRefactor.mjs
  */
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   buildSubagentPrompt,
   buildManifest,
 } from './build_summary_review_spawn_manifest.mjs';
+import {
+  buildSubagentPrompt as buildRefactorPrompt,
+  buildManifest as buildRefactorManifest,
+} from './build_summary_refactor_spawn_manifest.mjs';
 import { parseVerdict, updateTaskForRerun } from './validate_summary_review.mjs';
 import {
   buildSubagentPrompt as buildDraftPrompt,
@@ -73,6 +77,14 @@ async function markApproved(taskPath, runPath, task) {
 async function emitReviewSpawn({ featureKey, runDir, task, taskPath }) {
   const round = (task.phase4_round ?? 0) + 1;
 
+  // Invalidate the prior round's verdict. Without this, a --post that lands
+  // before the reviewer subagent writes a fresh delta (a retry, a crash, a
+  // reviewer that never ran) falls through to the verdict-validation block
+  // below and silently re-consumes the STALE verdict instead of BLOCKing on
+  // the missing-delta check there — resurrecting an already-handled "return
+  // phase4" and burning another round against unreviewed findings.
+  await rm(join(runDir, 'context', 'phase4_review_delta.md'), { force: true });
+
   const { join: pathJoin, dirname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const SKILL_ROOT = pathJoin(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -103,6 +115,30 @@ async function emitReviewSpawn({ featureKey, runDir, task, taskPath }) {
   const manifest = buildManifest(prompt);
 
   const manifestPath = join(runDir, 'phase4_spawn_manifest.json');
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  console.log(`SPAWN_MANIFEST: ${manifestPath}`);
+  return 0;
+}
+
+async function emitRefactorSpawn({ featureKey, runDir, task }) {
+  // task.phase4_round has already been advanced by the caller to the round
+  // whose findings this refactor pass is fixing (round N's review produced
+  // these findings; this dispatches the fix before round N+1 reviews it).
+  const round = task.phase4_round ?? 1;
+  const draftPath = join(runDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`);
+  const reviewNotesPath = join(runDir, 'context', 'phase4_review_notes.md');
+  const refactorSummaryPath = join(runDir, 'context', 'phase4_refactor_summary.md');
+
+  // Invalidate a stale marker from a prior round. Without this, a marker
+  // left over from a PREVIOUS successful refactor could make a duplicated or
+  // retried --post believe THIS round's (not-yet-run) subagent already
+  // finished — see the refactor_requested re-entry check below.
+  await rm(refactorSummaryPath, { force: true });
+
+  const prompt = buildRefactorPrompt({ draftPath, reviewNotesPath, refactorSummaryPath, round });
+  const manifest = buildRefactorManifest(prompt);
+
+  const manifestPath = join(runDir, 'phase4_refactor_manifest.json');
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log(`SPAWN_MANIFEST: ${manifestPath}`);
   return 0;
@@ -254,6 +290,14 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
 
   // Pre-spawn: emit review manifest
   if (mode !== '--post') {
+    // A refactor spawn is still pending (e.g. the orchestrator crashed after
+    // emitting it but before dispatching, and the run was resumed via this
+    // documented step-1 entry point instead of --post). Re-emit the SAME
+    // refactor manifest rather than silently dropping it and reviewing the
+    // still-unfixed draft as though it were a fresh round.
+    if (task.review_status === 'refactor_requested') {
+      return emitRefactorSpawn({ featureKey, runDir, task });
+    }
     // Reset phase4_round when entering fresh (not a retry)
     if (!task.phase4_round) {
       task.phase4_round = 0;
@@ -267,6 +311,34 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     // Clear approval-feedback state and start Phase 4 review fresh
     task.review_status = null;
     task.phase4_round = 0;
+    await writeFile(taskPath, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+    return emitReviewSpawn({ featureKey, runDir, task, taskPath });
+  }
+
+  // --post after the qa-summary-refactor subagent completed: the draft has
+  // just been rewritten to address the prior round's findings, so re-enter
+  // review fresh. Without this branch, --post would fall through to the
+  // verdict check below and re-read the still-unchanged phase4_review_delta.md
+  // left on disk from the round that triggered the refactor — the exact
+  // BCIN-8337 failure, where round 2 reviewed the identical unedited draft.
+  //
+  // The subagent's completion marker gates this: `refactor_requested` is set
+  // the instant the manifest is emitted, before the subagent has run, so a
+  // duplicated or retried --post landing in that window must NOT be read as
+  // "the refactor finished" — it isn't, the draft is still unfixed, and
+  // treating it as reviewable risks a non-deterministic verdict `accept`ing
+  // content nobody actually corrected.
+  if (task.review_status === 'refactor_requested') {
+    const refactorSummaryPath = join(runDir, 'context', 'phase4_refactor_summary.md');
+    try {
+      await readFile(refactorSummaryPath, 'utf8');
+    } catch {
+      console.error(
+        `BLOCKED: Missing ${refactorSummaryPath}. The qa-summary-refactor subagent hasn't completed yet — dispatch it before re-running --post.`
+      );
+      return 2;
+    }
+    task.review_status = null;
     await writeFile(taskPath, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
     return emitReviewSpawn({ featureKey, runDir, task, taskPath });
   }
@@ -320,11 +392,25 @@ export async function runPhase4(featureKey, runDir, mode = 'main') {
     return 2;
   }
 
+  // The refactor subagent needs the reviewer's findings to act on. Check
+  // before mutating any state so a missing file BLOCKs cleanly and a retry
+  // (once the reviewer has actually written its notes) starts clean.
+  const reviewNotesPath = join(runDir, 'context', 'phase4_review_notes.md');
+  try {
+    await readFile(reviewNotesPath, 'utf8');
+  } catch {
+    console.error(`BLOCKED: Missing ${reviewNotesPath}. Run review subagent first.`);
+    return 2;
+  }
+
   const newRound = currentRound + 1;
-  const updatedTask = updateTaskForRerun(task, 'phase4', newRound);
+  const updatedTask = {
+    ...updateTaskForRerun(task, 'phase4', newRound),
+    review_status: 'refactor_requested',
+  };
   await writeFile(taskPath, `${JSON.stringify(updatedTask, null, 2)}\n`, 'utf8');
 
-  return emitReviewSpawn({ featureKey, runDir, task: updatedTask, taskPath });
+  return emitRefactorSpawn({ featureKey, runDir, task: updatedTask });
 }
 
 async function main() {

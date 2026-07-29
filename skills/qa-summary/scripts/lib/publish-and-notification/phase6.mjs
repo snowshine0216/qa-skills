@@ -4,7 +4,7 @@
  */
 
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const _dir = dirname(fileURLToPath(import.meta.url));
@@ -98,13 +98,22 @@ async function sendFeishuNotification({ chatId, finalPath, pageUrl, runDir, noti
   }
 
   const mjs = join(_dir, '..', '..', 'notify_feishu.mjs');
-  const args = [mjs, runDir, finalPath, pageUrl ?? ''];
+  // Bug fix (run.json double-join): notify_feishu.mjs is spawned with
+  // spawnOptions.cwd = runDir AND the same runDir string as argv[1]. If runDir is
+  // relative, the child's cwd is already inside it by the time its main() runs, so
+  // any path built by re-joining a still-relative runDir/finalPath against that
+  // already-shifted cwd doubles up (`<run-dir>/<run-dir>/run.json`). Resolve both to
+  // absolute here, once, against phase6.mjs's own (untouched) cwd, so the child
+  // never has to guess whether cwd is already inside the run dir.
+  const absoluteRunDir = resolve(runDir);
+  const absoluteFinalPath = join(absoluteRunDir, basename(finalPath));
+  const args = [mjs, absoluteRunDir, absoluteFinalPath, pageUrl ?? ''];
   // Bug fix (NOTIFICATION_TARGET ignored): the resolved chat id must reach the child.
   // Passed as an env var (never argv) — consistent with keeping webhook/secret-shaped
   // values out of process argv. Not a secret itself, but this keeps one consistent seam.
   const spawnOptions = {
     encoding: 'utf8',
-    cwd: runDir,
+    cwd: absoluteRunDir,
     timeout: 30_000,
     env: { ...process.env, NOTIFICATION_TARGET_CHAT_ID: chatId || '' },
   };
