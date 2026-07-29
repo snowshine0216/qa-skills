@@ -32,7 +32,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildCrossRunIndex } from '../../lib/run-trace/crossRunIndex.mjs'
 import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
-import { buildL0, buildFeatureTimeline, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
+import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
@@ -177,6 +177,29 @@ function routeIndex(res, { mainRoot, floor, query }) {
   // against `runTrace.mjs index --json` field for field. A viewer whose numbers
   // cannot be checked against the CLI is a second source of truth.
   sendJson(res, 200, { index, l0: buildL0(index), walk_errors: walkErrors, main_root: mainRoot })
+}
+
+// The cross-skill view of one feature key. `skill` is deliberately NOT passed to
+// collectIndexRows here: the whole point is to see qa-plan-orchestrator's plan
+// run and qa-browser-test's execution of it side by side, which is the question
+// an operator actually asks about a Jira key.
+function routeFeatureAggregate(res, { mainRoot, floor, query }, feature) {
+  const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), feature })
+  const aggregate = buildFeatureAggregate(index, { feature })
+  if (!aggregate) {
+    // Same honesty as the per-skill route: "has no run directory" is a claim
+    // about the disk, and a walk BLINDED by an EACCES cannot make it.
+    const blinded = walkErrors.length > 0
+    return sendJson(res, 404, {
+      error: blinded ? 'FEATURE_NOT_FOUND_AND_WALK_BLINDED' : 'NO_SUCH_FEATURE',
+      detail: blinded
+        ? `${feature} was not found, but ${walkErrors.length} directories could not be read — this may be a `
+          + 'permissions problem rather than a wrong key'
+        : `${feature} has no run directory under any skill in ${mainRoot}/output`,
+      walk_errors: walkErrors,
+    })
+  }
+  return sendJson(res, 200, { aggregate, walk_errors: walkErrors })
 }
 
 function routeFeature(res, { mainRoot, floor, query }, skill, feature) {
@@ -354,6 +377,16 @@ export function handleRequest(req, res, config) {
     const [skill, key] = decodeSegments(feature.slice(1))
     if (!SEGMENTS_OK([skill, key])) return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${skill}/${key} is not a safe directory name`)
     return routeFeature(res, context, skill, key)
+  }
+
+  // One segment: the feature key across every skill. Matched AFTER the
+  // two-segment route, so `/api/feature/<skill>/<key>` keeps its meaning and
+  // existing links do not silently change what they answer.
+  const aggregate = path.match(/^\/api\/feature\/([^/]+)$/)
+  if (aggregate) {
+    const [key] = decodeSegments(aggregate.slice(1))
+    if (!SEGMENTS_OK([key])) return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${key} is not a safe directory name`)
+    return routeFeatureAggregate(res, context, key)
   }
 
   const run = path.match(/^\/api\/run\/([^/]+)\/([^/]+)\/([^/]+)$/)

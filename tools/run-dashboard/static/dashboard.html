@@ -76,6 +76,15 @@ main{padding:0 20px 80px}
   cursor:pointer;background:none;font-family:var(--mono)}
 .chip:hover{color:var(--text)}
 .chip[aria-pressed=true]{background:rgba(255,176,46,.12);border-color:rgba(255,176,46,.45);color:var(--amber)}
+.chip.reset{border-style:dashed}
+.filt-in{font:10px/1 var(--mono);padding:4px 9px;border:1px solid var(--rule-hi);border-radius:10px;
+  background:var(--panel2);color:var(--text);min-width:160px}
+.filt-in:focus{outline:none;border-color:rgba(255,176,46,.45)}
+.filt-in::placeholder{color:var(--dimmer)}
+.filt-grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.filt-grp .lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer)}
+.filt-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 0 4px}
+.skill-badge{font-size:9px;padding:2px 7px;border-radius:9px;border:1px solid var(--rule-hi);color:var(--dim);white-space:nowrap}
 
 table{width:100%;border-collapse:collapse}
 thead th{text-align:left;font-weight:400;font-size:9px;letter-spacing:.14em;text-transform:uppercase;
@@ -272,7 +281,56 @@ function showFailure(error) {
 const clearFailure = () => { const box = $('failure'); clear(box); box.classList.add('hidden') }
 
 // ── state ──
-const state = { l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all', nav: 0 }
+// `filters` is L0's own. Kept in the QUERY STRING rather than the hash, because
+// the hash is already the deep link (#<feature>[/<run>] or #<skill>/<feature>/<run>)
+// and a filtered board has to stay shareable alongside one.
+const state = {
+  l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all', nav: 0,
+  filters: { feature: '', skills: [], statuses: [] },
+}
+
+// The CLOSED vocabulary from lib/run-trace/status.mjs. Typed here as a literal
+// only because the page has no import; a status the reducer can emit and this
+// list omits would be silently unfilterable, so the render below checks what is
+// actually present against it and says when the two disagree.
+const RUN_STATUSES = ['finalized', 'in_progress', 'abandoned']
+
+function readFiltersFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const many = (key) => (params.get(key) || '').split(',').map((value) => value.trim()).filter(Boolean)
+  state.filters = { feature: (params.get('feature') || '').trim(), skills: many('skill'), statuses: many('status') }
+}
+
+// replaceState, not pushState: a filter is not a navigation, and stacking one
+// history entry per keystroke would make the back button walk the search box.
+function writeFiltersToUrl() {
+  const params = new URLSearchParams()
+  if (state.filters.feature) params.set('feature', state.filters.feature)
+  if (state.filters.skills.length) params.set('skill', state.filters.skills.join(','))
+  if (state.filters.statuses.length) params.set('status', state.filters.statuses.join(','))
+  const query = params.toString()
+  window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
+}
+
+const filtersActive = () => Boolean(state.filters.feature || state.filters.skills.length || state.filters.statuses.length)
+
+// A feature survives if its KEY matches and it still has a run after the run
+// filters are applied. Filtering the runs too — rather than only the feature
+// row — is what makes "abandoned" mean "show me the abandoned runs" instead of
+// "show me features that happen to contain one".
+function filteredFeatures() {
+  const { feature, skills, statuses } = state.filters
+  const needle = feature.toLowerCase()
+  return state.l0.features
+    .filter((row) => !needle || row.feature.toLowerCase().includes(needle))
+    .map((row) => {
+      const runs = row.runs
+        .filter((run) => skills.length === 0 || skills.includes(run.skill))
+        .filter((run) => statuses.length === 0 || statuses.includes(run.status))
+      return { ...row, runs, matched_runs: runs.length }
+    })
+    .filter((row) => row.matched_runs > 0)
+}
 
 // Click feature A, then B before A's fetch returns: if A lands last it
 // overwrites B's data AND calls show(), leaving the breadcrumb saying B and the
@@ -299,8 +357,13 @@ function renderCrumbs() {
 
   bar.appendChild(step('all features', 0, state.level === 0))
   if (state.timeline) {
+    // The aggregate view has no single `skill`, so the crumb is the feature key
+    // alone. A per-skill track keeps its `skill / feature` label, because there
+    // the skill is the thing that narrowed the view and hiding it would make
+    // the two views indistinguishable in the breadcrumb.
+    const label = state.timeline.skill ? state.timeline.skill + ' / ' + state.timeline.feature : state.timeline.feature
     bar.appendChild(el('span', { cls: 'sep', text: '›' }))
-    bar.appendChild(step(state.timeline.skill + ' / ' + state.timeline.feature, 1, state.level === 1))
+    bar.appendChild(step(label, 1, state.level === 1))
   }
   if (state.detail) {
     bar.appendChild(el('span', { cls: 'sep', text: '›' }))
@@ -322,7 +385,11 @@ function renderGauges(totals) {
     el('span', { cls: 'v' }, [String(value), small ? el('small', { text: ' ' + small }) : null]),
   ]))
 
-  gauge('Features', totals.features, '/ ' + totals.runs + ' runs')
+  // Feature KEYS, with the index's own skill×feature tally beside it. The two
+  // are different numbers and both are printed, because `runTrace.mjs index`
+  // prints the second and a dashboard that quietly redefined it would disagree
+  // with the CLI about a number they both report.
+  gauge('Feature keys', totals.feature_keys, '/ ' + totals.features + ' tracks · ' + totals.runs + ' runs')
   // Population, never a bare run count: an aggregate over 2 runs and one over
   // 56 are different claims, and the excluded 54 are on screen beside it.
   gauge('Population', totals.population, '/ ' + totals.runs + ' admitted', totals.population < totals.runs ? 'warn' : 'good')
@@ -332,43 +399,133 @@ function renderGauges(totals) {
   gauge('Needs attention', totals.needs_attention, 'features', totals.needs_attention > 0 ? 'bad' : 'good')
 }
 
+// Every skill present anywhere in the board, so the chip row offers what the
+// data actually contains rather than a hardcoded pair that would silently omit
+// a third skill the moment one starts writing runs.
+const skillsPresent = () =>
+  [...new Set(state.l0.features.flatMap((feature) => feature.skills.map((track) => track.skill)))].sort()
+
+// Statuses actually present, ordered by the closed vocabulary. Anything the
+// reducer emitted that RUN_STATUSES does not know is appended rather than
+// dropped — an unfilterable status is worse than an unfamiliar chip.
+function statusesPresent() {
+  const seen = new Set(state.l0.features.flatMap((feature) => feature.runs.map((run) => run.status)).filter(Boolean))
+  return [...RUN_STATUSES.filter((status) => seen.has(status)), ...[...seen].filter((status) => !RUN_STATUSES.includes(status))]
+}
+
+function toggleChip(key, value) {
+  const chosen = state.filters[key]
+  state.filters[key] = chosen.includes(value) ? chosen.filter((entry) => entry !== value) : [...chosen, value]
+  writeFiltersToUrl()
+  renderL0()
+}
+
+function chipRow(label, key, values) {
+  if (values.length === 0) return null
+  return el('div', { cls: 'filt-grp' }, [
+    el('span', { cls: 'lbl', text: label }),
+    ...values.map((value) => el('button', {
+      cls: 'chip',
+      type: 'button',
+      'aria-pressed': String(state.filters[key].includes(value)),
+      text: value,
+      on: { click: loud(() => toggleChip(key, value)) },
+    })),
+  ])
+}
+
+function filterBar() {
+  const search = el('input', {
+    cls: 'filt-in',
+    type: 'search',
+    placeholder: 'feature key contains…',
+    value: state.filters.feature,
+    'aria-label': 'Filter by feature key',
+  })
+  // `input`, not `change`: the board filters as you type. renderL0 replaces the
+  // section, so focus and caret are restored below — without that, the box
+  // loses focus on the first keystroke and only one character ever lands.
+  search.addEventListener('input', loud(() => {
+    state.filters.feature = search.value.trim()
+    writeFiltersToUrl()
+    renderL0()
+  }))
+
+  return el('div', { cls: 'filt-bar' }, [
+    search,
+    chipRow('skill', 'skills', skillsPresent()),
+    chipRow('status', 'statuses', statusesPresent()),
+    filtersActive() ? el('button', {
+      cls: 'chip reset',
+      type: 'button',
+      text: 'clear filters',
+      on: { click: loud(() => { state.filters = { feature: '', skills: [], statuses: [] }; writeFiltersToUrl(); renderL0() }) },
+    }) : null,
+  ])
+}
+
+function featureRow(feature) {
+  const statuses = {}
+  for (const run of feature.runs) statuses[run.status] = (statuses[run.status] || 0) + 1
+  const failed = feature.runs.filter((run) => run.gate_verdict === 'fail').length
+  // The population shown is the feature's WHOLE population, not the filtered
+  // subset's: it is an eligibility fact about the feature, and recomputing it
+  // per filter would make a metrics claim vary with a search box.
+  return el('tr', { cls: 'clickable', on: { click: loud(() => openFeature(feature.feature)) } }, [
+    el('td', {}, [dot(feature.needs_attention ? 'bad' : 'ok')]),
+    el('td', { cls: 'key', text: feature.feature }),
+    el('td', {}, feature.skills.map((track) => el('span', {
+      cls: 'skill-badge',
+      title: track.run_count + ' run' + (track.run_count === 1 ? '' : 's'),
+      text: track.skill + ' ×' + track.run_count,
+    }))),
+    el('td', { cls: 'num', text: feature.matched_runs === feature.run_count ? feature.run_count : feature.matched_runs + ' / ' + feature.run_count }),
+    el('td', { cls: 'num' }, [el('span', {
+      cls: feature.population === 0 ? 'fainter' : '',
+      text: feature.population + ' / ' + feature.run_count,
+    })]),
+    el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], entry[0] === 'abandoned' ? 'amber' : null))),
+    el('td', {}, failed > 0 ? [tag(failed + ' gate fail', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
+  ])
+}
+
 function renderL0() {
   const view = state.l0
   const root = $('L0')
+  const focused = document.activeElement && document.activeElement.classList.contains('filt-in')
+  const caret = focused ? document.activeElement.selectionStart : null
   clear(root)
   renderGauges(view.totals)
 
+  const shown = filteredFeatures()
+  const runsShown = shown.reduce((sum, feature) => sum + feature.matched_runs, 0)
   const body = el('tbody')
-  for (const feature of view.features) {
-    const statuses = {}
-    for (const run of feature.runs) statuses[run.status] = (statuses[run.status] || 0) + 1
-    const failed = feature.runs.filter((run) => run.gate_verdict === 'fail').length
+  for (const feature of shown) body.appendChild(featureRow(feature))
 
-    body.appendChild(el('tr', { cls: 'clickable', on: { click: loud(() => openFeature(feature.skill, feature.feature)) } }, [
-      el('td', {}, [dot(feature.needs_attention ? 'bad' : 'ok')]),
-      el('td', { cls: 'key', text: feature.feature }),
-      el('td', { cls: 'muted', text: feature.skill }),
-      el('td', { cls: 'num', text: feature.run_count }),
-      el('td', { cls: 'num' }, [el('span', {
-        cls: feature.population === 0 ? 'fainter' : '',
-        text: feature.population + ' / ' + feature.run_count,
-      })]),
-      el('td', { cls: 'muted nowrap', text: feature.latest_finalized_run_id || '—' }),
-      el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], entry[0] === 'abandoned' ? 'amber' : null))),
-      el('td', {}, failed > 0 ? [tag(failed + ' gate fail', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
-    ]))
-  }
+  // A filtered board that did not say it was filtered would read as an empty
+  // tree — the same failure the walk-error banner exists to prevent, produced
+  // by the page itself.
+  const counted = filtersActive()
+    ? 'showing ' + shown.length + ' of ' + view.totals.feature_keys + ' feature keys · '
+      + runsShown + ' of ' + view.totals.runs + ' runs match the filters'
+    : view.totals.feature_keys + ' feature keys · ' + view.totals.features + ' skill×feature tracks · '
+      + view.totals.runs + ' runs listed · ' + view.totals.population + ' in the metrics population'
 
   root.appendChild(el('div', { cls: 'sect' }, [
     el('div', { cls: 'sect-hd' }, [
       el('h2', { text: 'All features' }),
-      el('span', { cls: 'cnt', text: view.totals.features + ' features · ' + view.totals.runs + ' runs listed · ' + view.totals.population + ' in the metrics population' }),
+      el('span', { cls: 'cnt', text: counted }),
     ]),
-    el('table', {}, [
+    filterBar(),
+    shown.length === 0 ? el('div', { cls: 'callout amber' }, [
+      el('b', { text: 'No feature matches these filters. ' }),
+      'The board holds ' + view.totals.feature_keys + ' feature keys and ' + view.totals.runs
+      + ' runs — this is a filtered view, not an empty tree.',
+    ]) : el('table', {}, [
       el('thead', {}, [el('tr', {}, [
-        el('th', { style: 'width:20px' }), el('th', { text: 'Feature' }), el('th', { text: 'Skill' }),
+        el('th', { style: 'width:20px' }), el('th', { text: 'Feature' }), el('th', { text: 'Skills' }),
         el('th', { cls: 'num', text: 'Runs' }), el('th', { cls: 'num', text: 'Population' }),
-        el('th', { text: 'Latest finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Gate' }),
+        el('th', { text: 'Status' }), el('th', { text: 'Gate' }),
       ])]),
       body,
     ]),
@@ -376,8 +533,14 @@ function renderL0() {
       el('i', {}, [el('span', { cls: 'swatch uns' }), 'unstamped — listed, excluded from every aggregate']),
       el('i', {}, [dot('bad'), 'needs attention: a failed gate, an abandoned run, or nothing has reduced it']),
       el('i', {}, [tag('rule-derived'), 'every tag on this page is computed by code — no LLM in any path']),
+      el('i', {}, ['one row per FEATURE KEY: a key worked by two skills is one row, and its runs read as one story']),
     ]),
   ]))
+
+  if (focused) {
+    const box = root.querySelector('.filt-in')
+    if (box) { box.focus(); box.setSelectionRange(caret, caret) }
+  }
 }
 
 // ══ L1 ══════════════════════════════════════════════════════════════════════
@@ -396,8 +559,12 @@ function renderL1() {
 
   const body = el('tbody')
   for (const run of view.runs) {
-    body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: loud(() => openRun(view.skill, view.feature, run.run_id)) } }, [
+    // `run.skill`, never `view.skill`: this timeline spans skills, and taking
+    // the coordinate from the view would open every row against whichever skill
+    // happened to be first — a link that silently points at a different run.
+    body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: loud(() => openRun(run.skill, run.feature, run.run_id)) } }, [
       el('td', {}, [dot(run.gate_verdict === 'fail' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
+      el('td', {}, [el('span', { cls: 'skill-badge', text: run.skill })]),
       el('td', { cls: 'key nowrap', text: run.run_id }),
       el('td', { cls: 'muted nowrap', text: stamp(run.started_at) }),
       el('td', { cls: 'muted nowrap', text: stamp(run.finalized_at) }),
@@ -416,10 +583,19 @@ function renderL1() {
   }
 
   const excluded = view.runs.length - view.population
+  // The per-skill populations are shown SEPARATELY and never summed into one
+  // claim: a plan run and a browser run executing that plan are not two samples
+  // of one thing, so adding their populations would print a number nothing on
+  // disk supports.
+  const tracks = (view.skills || [{ skill: view.skill, run_count: view.run_count, population: view.population }])
+    .map((track) => track.skill + ' ' + track.population + '/' + track.run_count)
+    .join(' · ')
+
   root.appendChild(el('div', { cls: 'sect' }, [
     el('div', { cls: 'sect-hd' }, [
       el('h2', { text: view.feature + ' · run timeline' }),
-      el('span', { cls: 'cnt', text: view.run_count + ' runs · ' + view.skill + ' · population ' + view.population + '/' + view.run_count }),
+      el('span', { cls: 'cnt', text: view.run_count + ' runs across ' + (view.skills ? view.skills.length : 1) + ' skill'
+        + (view.skills && view.skills.length !== 1 ? 's' : '') + ' · population by skill: ' + tracks }),
     ]),
     excluded > 0 ? el('div', { cls: 'callout' }, [
       el('b', { text: 'Listed, not aggregated. ' }),
@@ -430,7 +606,7 @@ function renderL1() {
     ]) : null,
     el('table', {}, [
       el('thead', {}, [el('tr', {}, [
-        el('th', { style: 'width:20px' }), el('th', { text: 'Run ID' }), el('th', { text: 'Started' }),
+        el('th', { style: 'width:20px' }), el('th', { text: 'Skill' }), el('th', { text: 'Run ID' }), el('th', { text: 'Started' }),
         el('th', { text: 'Finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Completeness gate' }),
         el('th', { text: 'Version' }), el('th', { text: 'Cohort' }), el('th', { text: 'Metrics' }),
       ])]),
@@ -888,7 +1064,22 @@ function $L3(artifact, status, servedSha, text) {
 
 // ══ navigation ══════════════════════════════════════════════════════════════
 
-async function openFeature(skill, feature) {
+// One feature KEY, across every skill that worked it. The per-skill route is
+// still served and still reachable — openFeatureTrack below — but the default
+// answer to "open BCIN-8194" is now all of BCIN-8194.
+async function openFeature(feature) {
+  clearFailure()
+  const issued = ticket()
+  const body = await api('/api/feature/' + encodeURIComponent(feature))
+  if (!current(issued)) return
+  state.timeline = body.aggregate
+  state.detail = null
+  renderL1()
+  show(1)
+}
+
+/** One (skill, feature) track — what a two-segment deep link asks for. */
+async function openFeatureTrack(skill, feature) {
   clearFailure()
   const issued = ticket()
   const body = await api('/api/feature/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature))
@@ -916,6 +1107,7 @@ async function boot() {
   const body = await api('/api/index')
   state.l0 = body.l0
   state.index = body.index
+  readFiltersFromUrl()
   renderL0()
   show(0)
 
@@ -927,11 +1119,24 @@ async function boot() {
     ]), $('L0').firstChild)
   }
 
-  // Deep link: #<skill>/<feature>[/<runId>] so a phase row can be shared.
+  // Deep links, all three still meaning exactly what they meant:
+  //   #<feature>                      the feature key across every skill (new)
+  //   #<skill>/<feature>              one skill's track
+  //   #<skill>/<feature>/<runId>      one run — every link ever shared
+  //
+  // The three-segment form is checked FIRST and opens the track it names rather
+  // than the aggregate, so a shared run link lands on exactly the run it always
+  // did instead of on a differently-scoped page that happens to contain it.
   const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''))
   const parts = hash.split('/').filter(Boolean)
-  if (parts.length >= 2) await openFeature(parts[0], parts[1])
-  if (parts.length >= 3) await openRun(parts[0], parts[1], parts[2])
+  if (parts.length >= 3) {
+    await openFeatureTrack(parts[0], parts[1])
+    await openRun(parts[0], parts[1], parts[2])
+  } else if (parts.length === 2) {
+    await openFeatureTrack(parts[0], parts[1])
+  } else if (parts.length === 1) {
+    await openFeature(parts[0])
+  }
 }
 
 boot().catch((error) => {
