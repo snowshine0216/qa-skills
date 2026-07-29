@@ -156,12 +156,12 @@ prototype-key cases). These four are what I deliberately left.
       directories and ~158 KB largest trace; wants a tail-read if the tree grows an order of
       magnitude.
 
-## S9-minimal dashboard — surfaced, deliberately not fixed (v0.15.67.0)
+## S9-minimal dashboard — surfaced by S9-minimal, fixed in the S9-leftovers pass
 
 The dashboard's job is to surface upstream defects; fixing them is separate work
 (`plans/2026-07-29-s9-minimal-dashboard.md`, Out of scope). These are what it made visible.
 
-- [ ] **The completeness gate counts a declared output that was LATER written as still missing.** Root
+- [x] **The completeness gate counts a declared output that was LATER written as still missing.** Root
       cause located: `completenessChecks.mjs:58` pushes onto `declaredOut` for **every** io record with
       `present === false`, and `:66` filters only relocations. There is no supersession by a later
       record for the same path. BCIN-8194's `20260728T034041Z-020d2b9d` trace carries **6** io records
@@ -176,7 +176,12 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
       about the run"*. Both apply within an attempt that retried. Fold `declaredOut` per `(key, path)`
       and keep the last record's presence. **This changes the flagship traced run's headline verdict**,
       so re-generate the pilot report after fixing and re-check the dashboard's `outstanding` count.
-- [ ] **phase7 parses a subagent output before it exists and rethrows a bare `SyntaxError`.** The trace
+      *Landed:* `traceEvidence` folds `declaredOut` per `(key, path)`, last record wins; a non-boolean
+      `present` is "not recorded" and supersedes nothing. Four cases in `completeness.test.mjs` cover
+      supersession, a trailing `present:false` (ONE violation, not three), two paths staying two, and
+      one attempt's success not clearing another's. Pilot re-generated: `fail`/4 → `pass`/0, and the
+      dashboard's phase7 row lost its `4 outstanding` chip.
+- [x] **phase7 parses a subagent output before it exists and rethrows a bare `SyntaxError`.** The trace
       shows an llm `dispatched` at 10:25:55.710, the stage re-opening at 10:27:10.267 (a `--resume`),
       and failing 23 ms later with `SyntaxError: Unexpected end of JSON input` — no path, no code, no
       `NEXT_ACTION`, unlike every other halt in that run. Every `*.json` in the run dir parses today,
@@ -184,13 +189,28 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
       output before the dispatch had produced it. Same class as the `assertScenarioResultShape` fix
       already shipped for qa-browser-test's report builders (v0.15.66.0) — name the file, the field and
       both types, and carry a code. The dashboard now makes the error legible; it cannot say which file.
-- [ ] **A hand-edited `run_report.json` is served verbatim with no schema check.** Raised by the
+      *Landed:* `lib/json-io.mjs` gained `parseJsonNamed`, which names the path and byte count,
+      separates EMPTY (a dispatched step has not written it yet) from TRUNCATED (a cut-off write),
+      quotes the parser's own reason, and carries `JSON_PARSE_FAILED`. It EXTENDS `SyntaxError`, because
+      `xfReservoirCategorize`'s `isParseError` classifies on `instanceof SyntaxError`. `readJson` routes
+      through it, so all 203 call sites gained attribution; `requestFulfillmentTracking`'s three raw
+      parses did too — `assertRequestFulfillmentReady` is the phase-7 resume's second call, and its
+      absence branch already named the path while its parse branch did not. Note for the record: the
+      trace does NOT support "read the classifier's output" as the site. The failure precedes the
+      `prompt_sidecar` step that the classifier dispatch emits, so it happened before the prompt was
+      built. Which file it was is exactly what the bare error destroyed.
+- [x] **A hand-edited `run_report.json` is served verbatim with no schema check.** Raised by the
       adversarial review: out-of-order or duplicate attempt numbers produce a garbled recovery label
       ("...on attempt 2, 0 on attempt 2"). Unreachable from any run the pipeline writes, because
       `attemptsFromCost` sorts and de-dupes — it needs a human editing the file. Validating the report
-      on read is the fix if that ever stops being true.
-- [ ] **`buildL0` throws if handed `{features: <non-array>}`.** Unreachable today: `buildCrossRunIndex`
+      on read is the fix if that ever stops being true. *Landed:* not as validation-on-read. `phaseRow`
+      normalizes at the point of consumption — folds by attempt number (last wins) and sorts ascending,
+      exactly as `attemptsFromCost` does — because `standing` and the recovery sentence are both decided
+      by POSITION in that list. A pipeline-written report passes through unchanged.
+- [x] **`buildL0` throws if handed `{features: <non-array>}`.** Unreachable today: `buildCrossRunIndex`
       always yields an array. Worth a guard only if the view model ever gains a second caller.
+      *Landed:* reads `list(index?.features)`, the same guard every other list in the module goes
+      through. Still unreachable; the render layer is just the worst place to discover the exception.
 
 ## Tests
 
