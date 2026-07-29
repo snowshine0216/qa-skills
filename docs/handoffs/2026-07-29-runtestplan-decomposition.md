@@ -21,7 +21,7 @@ Branch `claude/qbt-ratchet-runtestplan-5b71c3`. The worktree at
 
 | PR | What | State |
 | --- | --- | --- |
-| _(pending — see "Status" below)_ | **`runTestPlan`** — 119 → 26 lines across 5 collaborators | open |
+| [#460](https://github.com/xuyin_mstr/qa-skills/pull/460) | **`runTestPlan`** — 119 → 26 lines across 5 collaborators | open |
 
 `origin/main` was `c764bc6f` at branch time and **had moved to `6d4d983d` by the time the PR was
 opened** — #456 (Stage 6 lane-dispatch fixes, which touch qa-browser-test production code) and
