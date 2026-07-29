@@ -33,7 +33,24 @@ describe('runUsageAggregator', () => {
     expect(result.canonical.coverage_status).toBe('complete')
   })
 
-  it('marks output files without a usage block as missing_keys, partial coverage', async () => {
+  // Since #474 an output file that EXISTS but carries no usage block is backfilled from its
+  // own text rather than dropped, so it lands in captured_keys with an estimate. The
+  // missing/partial path is now reserved for a request whose output cannot be read at all —
+  // which is the only case where there is genuinely no number to be had.
+  it('marks an UNREADABLE output file as missing_keys, partial coverage', async () => {
+    writeFileSync(join(runDir, 'agent_a_out.md'), usageBlock(100, 5, 1000))
+    writeManifest(runDir, 'objects', [
+      { openclaw: { args: { output_file: join(runDir, 'agent_a_out.md'), label: 'agent-a' } } },
+      { openclaw: { args: { output_file: join(runDir, 'never_written.md'), label: 'agent-c' } } },
+    ])
+    const result = await aggregateRunUsage({ runDir })
+    expect(result.canonical.captured_keys).toEqual(['agent-a'])
+    expect(result.canonical.missing_keys).toEqual(['agent-c'])
+    expect(result.canonical.coverage_status).toBe('partial')
+    expect(result.canonical.totals.total_tokens).toBe(100)
+  })
+
+  it('backfills an output file that exists but carries no usage block, and says it is an estimate', async () => {
     writeFileSync(join(runDir, 'agent_a_out.md'), usageBlock(100, 5, 1000))
     writeFileSync(join(runDir, 'agent_b_out.md'), 'no usage block here\n')
     writeManifest(runDir, 'objects', [
@@ -41,10 +58,12 @@ describe('runUsageAggregator', () => {
       { openclaw: { args: { output_file: join(runDir, 'agent_b_out.md'), label: 'agent-b' } } },
     ])
     const result = await aggregateRunUsage({ runDir })
-    expect(result.canonical.captured_keys).toEqual(['agent-a'])
-    expect(result.canonical.missing_keys).toEqual(['agent-b'])
-    expect(result.canonical.coverage_status).toBe('partial')
-    expect(result.canonical.totals.total_tokens).toBe(100)
+    expect(result.canonical.captured_keys.sort()).toEqual(['agent-a', 'agent-b'])
+    expect(result.canonical.missing_keys).toEqual([])
+    // agent-b's tokens are now IN the total (that is #474), and the run-level label refuses
+    // to present the mixture as if every number were agent-reported.
+    expect(result.canonical.totals.total_tokens).toBeGreaterThan(100)
+    expect(result.canonical.totals.tokens_source).toBe('mixed')
   })
 
   it('returns zero totals + not_reported when no spawn manifests exist', async () => {
@@ -136,9 +155,13 @@ describe('runUsageAggregator — non-markdown output_file usage sidecar (Phase 4
       { openclaw: { args: { output_file: join(runDir, 'objects_to_create.json'), label: 'dep-classifier' } } },
     ])
     const result = await aggregateRunUsage({ runDir })
+    // The invariant under test: the embedded tag is NEVER read as a usage block.
     expect(result.canonical.totals.total_tokens).not.toBe(999999)
-    expect(result.canonical.missing_keys).toEqual(['dep-classifier'])
-    expect(result.canonical.captured_keys).toEqual([])
+    // Since #474 the call is captured from a backfilled estimate rather than dropped, so
+    // its cost reaches the total — but never at the fabricated 999999.
+    expect(result.canonical.captured_keys).toEqual(['dep-classifier'])
+    expect(result.canonical.missing_keys).toEqual([])
+    expect(result.canonical.totals.tokens_source).toBe('estimated_backfill')
   })
 
   it('reads a sibling <label>.usage.json sidecar for a JSON output_file instead', async () => {

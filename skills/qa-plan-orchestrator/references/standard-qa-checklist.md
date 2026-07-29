@@ -53,3 +53,18 @@ evidence-derived version takes precedence and no stub is appended.
 
 Phase 5b Checkpoint 17 verifies that all required standard checklist sections are
 present. Missing sections for `user_facing` features are treated as release blockers.
+
+<!-- #478-scope-disclaimer -->
+## What this file is NOT
+
+This checklist defines **which sections must appear**. It defines no thresholds — no
+response-time budget, no latency figure, no timing target of any kind — and never has.
+
+A drafted check must not cite this file as the source of a number. BCIN-8194 shipped checks
+whose oracle read "...within the response-time budget documented in
+`references/standard-qa-checklist.md`"; executors went looking for a budget that does not
+exist here and fell back to a practical no-stall/no-blank-state judgment instead.
+
+When a scenario genuinely needs a performance oracle, state the expectation in the scenario
+itself with its own evidence, or write the qualitative bar plainly ("no stall, no blank
+state") — do not attach a citation that does not back the claim.

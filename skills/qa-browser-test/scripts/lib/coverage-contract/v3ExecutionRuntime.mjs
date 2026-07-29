@@ -3,12 +3,11 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { unitResultPath, unitMetaPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { buildV3ExecutionView } from './executionContractV3.mjs'
 import { assertV3ManifestIntegrity } from './v3ManifestIntegrity.mjs'
-import { appendUnitEvent, journaledAttempt } from './checkJournal.mjs'
+import { appendUnitEvent, journaledAttempt, V3_SCHEDULING_TERMINAL } from './checkJournal.mjs'
 import { deriveUnitStatuses, aggregateV3Run } from './statusAggregate.mjs'
 import {
   activationEventsAfterMasterPass,
   batchStateCompatible,
-  propagationEventsForFailure,
   selectRunnableUnits,
 } from './campaignScheduler.mjs'
 import {
@@ -16,12 +15,10 @@ import {
   computeAmplificationMetrics,
   checkAmplificationGates,
 } from './amplificationMetrics.mjs'
-import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
+import { normalizedResult, applyFailurePropagation } from './failureConsequences.mjs'
 import { waivedGateIds } from './gateWaiver.mjs'
 
 export const V3_JOURNAL_FILENAME = 'coverage_v3_unit_journal.json'
-const TERMINAL = new Set(['pass', 'fail', 'blocked', 'unsupported', 'cancelled', 'deferred'])
-const FAILURE_KINDS = new Set(['product_assertion', 'fixture', 'reset', 'auth', 'environment', 'build_health'])
 
 function isSubstantive(value) {
   if (typeof value === 'string') return value.trim() !== ''
@@ -35,38 +32,6 @@ const evidenceOf = (result) => (
     ? result.evidence
     : (isSubstantive(result.observations) ? { observations: result.observations } : null)
 )
-
-function normalizedResult(result) {
-  const { status, reason } = resolveScenarioStatus(result.status)
-  if (status === 'pass') return { status, failureKind: null }
-  if (status === 'fail') {
-    const failureKind = result.failure_kind
-    if (!FAILURE_KINDS.has(failureKind)) {
-      throw new Error('coverage-contract v3 fail result requires a typed failure_kind')
-    }
-    return { status, failureKind }
-  }
-  const failureKind = result.failure_kind
-  if (!FAILURE_KINDS.has(failureKind)) {
-    const detail = reason ? ` (${reason})` : ''
-    throw new Error(`coverage-contract v3 blocked result requires a typed failure_kind${detail}`)
-  }
-  return { status, failureKind }
-}
-
-// A derived event is recorded at attempt 0 — it is not an execution attempt of the
-// unit it lands on, so the unit's own later result (attempt >= 1) supersedes it and
-// ingestV3Results will re-ingest. That is what makes a falsely-propagated block
-// self-correcting instead of permanent.
-function appendDerived(events, event, sourceUnitId) {
-  return appendUnitEvent(events, {
-    ...event,
-    attempt: 0,
-    ...(TERMINAL.has(event.status) && event.evidence == null
-      ? { evidence: { derived_from: sourceUnitId, reason: event.reason } }
-      : {}),
-  })
-}
 
 function activateCanariesWithinBudget(view, events, masterId) {
   const unitById = new Map(view.units.map((unit) => [unit.unit_id, unit]))
@@ -94,27 +59,6 @@ function appendOwnResult(view, document, unit, result, attempt) {
     events = activateCanariesWithinBudget(view, events, unit.unit_id)
   }
   return { ...document, events }
-}
-
-function applyFailurePropagation(view, document, unit, result) {
-  const { status, failureKind } = normalizedResult(result)
-  if (status === 'fail' || status === 'blocked') {
-    const statuses = deriveUnitStatuses(view, document.events)
-    const propagated = propagationEventsForFailure(view, statuses, {
-      unit_id: unit.unit_id,
-      failure_kind: failureKind,
-      // Opt-in escape hatch: a result may declare `fixture_block_scope: "global"` to
-      // fan a fixture failure out across every surface, as the scheduler did
-      // unconditionally before Phase 1a. Absent means surface-scoped.
-      fixture_block_scope: result.fixture_block_scope,
-    })
-    const events = propagated.events.reduce(
-      (all, event) => appendDerived(all, event, unit.unit_id),
-      document.events,
-    )
-    return { ...document, events, paused: document.paused || propagated.pauseRun }
-  }
-  return document
 }
 
 export async function loadV3Runtime(runDir, manifest) {
@@ -153,7 +97,7 @@ export async function ingestV3Results(runDir, runtime, { reingestUnitIds = [] } 
   }))
   const initialStatuses = deriveUnitStatuses(runtime.view, runtime.document.events)
   const fresh = rows.filter(({ unit, result, attempt }) => result && (
-    !TERMINAL.has(initialStatuses.get(unit.unit_id))
+    !V3_SCHEDULING_TERMINAL.has(initialStatuses.get(unit.unit_id))
     || forced.has(unit.unit_id)
     || supersedes(runtime.document, unit.unit_id, attempt)
   ))

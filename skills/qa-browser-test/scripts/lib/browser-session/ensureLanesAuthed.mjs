@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { classifyLaneOrigin, buildAuthPlan, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
 import { resolveLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
+import { applyFixtureVisibility, formatFixtureVisibilityWarning } from './laneFixtureVisibility.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
 import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
@@ -148,9 +149,11 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
 
   const appUrl = requireConfig(envInfo, 'QA_APP_URL')
   const headless = envInfo.QA_BROWSER_HEADLESS !== 'false'
-  const decision = resolveLaneAccounts(envInfo, lanes)
+  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(envInfo, lanes), envInfo)
   if (decision.mode === 'serial-fallback') {
-    console.warn(formatLaneFallbackWarning(decision.reason))
+    console.warn(decision.reason?.code === 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES'
+      ? formatFixtureVisibilityWarning(decision.reason)
+      : formatLaneFallbackWarning(decision.reason))
   }
 
   const plan = buildAuthPlan(runDir, decision, envInfo, onlyLanes)

@@ -145,4 +145,29 @@ describe('runV3Execution — guard order (characterization)', () => {
 
     expect(error?.message ?? '').not.toMatch(/none are runnable/)
   })
+
+  // V6 (#472): a unit mid-flight in its subagent is not a stuck run. Before this the stage
+  // THREW here, and trace.jsonl recorded a `lifecycle: "fail"` for what the orchestrator
+  // then resolved by simply re-entering 89 seconds later.
+  it('V6: a running unit returns a benign wait instead of throwing', async () => {
+    writeJournal({
+      events: [{ unit_id: UNIT_ID, status: 'running', reason: null, attempt: 1, evidence: null, ts: '2026-01-01T00:00:00Z' }],
+      paused: false,
+    })
+
+    const result = await runV3Execution(makeState(), { runDir }, manifest)
+
+    // The stage is left OPEN (never finished), which is what makes the orchestrator
+    // re-enter — the same recovery as before, minus the false failure.
+    expect(result.task.stages?.execution?.status).not.toBe('complete')
+  })
+
+  // V7: the deadlock diagnosis survives, and now NAMES the stuck units. V6 and V7 are the
+  // two halves of the split; without V7, V6 could pass by swallowing real deadlocks too.
+  it('V7: outstanding work with nothing in flight still throws, naming the stuck units', async () => {
+    writeJournal({ events: [], paused: false })
+
+    await expect(runV3Execution(makeState(), { runDir, scenarioFilter: ['no-such-unit'] }, manifest))
+      .rejects.toThrow(new RegExp(`none are runnable and none are in flight.*${UNIT_ID}`))
+  })
 })

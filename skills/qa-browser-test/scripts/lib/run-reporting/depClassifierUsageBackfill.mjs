@@ -17,7 +17,7 @@
 // produced a run whose reported cost omitted a call that really happened, and
 // the aggregate looked identical either way: "the agent's output could not be
 // read" and "the sidecar could not be written" were both just a missing number.
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
@@ -60,4 +60,13 @@ export async function writeEstimatedSidecar({ runDir, req, writeSidecar }) {
       detail: `${sidecarPath}: ${describeCause(error)}`,
     })
   }
+}
+
+/** I/O: the default sidecar writer, shared by both backfill paths (per-unit containers in
+ * runUsageAggregator.mjs and orchestrator-level spawn requests in orchestratorUsage.mjs).
+ * It lived in the aggregator, but orchestratorUsage needs it too and importing it back would
+ * make the dependency circular. */
+export async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
+  await mkdir(dir, { recursive: true })
+  await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
 }

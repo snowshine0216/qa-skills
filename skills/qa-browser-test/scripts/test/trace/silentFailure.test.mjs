@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { closeSharedSession, closeOnceIfNeeded } from '../../lib/browser-session/sharedSession.mjs'
 import { listUnitDirNames } from '../../lib/unit-commit/unitContainer.mjs'
-import { backfillDepClassifierUsageSidecar } from '../../lib/run-reporting/runUsageAggregator.mjs'
+import { backfillOrchestratorUsageSidecars } from '../../lib/run-reporting/runUsageAggregator.mjs'
 import { traceSilentFailure, RUN_BOUNDARY_STAGE } from '../../lib/trace/silentFailure.mjs'
 import { analyzeErrors } from '../../../../../lib/run-trace/errorAnalysis.mjs'
 
@@ -218,7 +218,7 @@ describe('runUsageAggregator — the dep-classifier sidecar backfill', () => {
   it('records an unreadable agent output instead of returning quietly', async () => {
     seedDepClassifierRequest()
 
-    await expect(backfillDepClassifierUsageSidecar({ runDir })).resolves.toBeUndefined()
+    await expect(backfillOrchestratorUsageSidecars({ runDir })).resolves.toBeUndefined()
 
     const [record] = failures(runDir)
     expect(record.name).toBe('read_agent_output_for_usage')
@@ -229,7 +229,7 @@ describe('runUsageAggregator — the dep-classifier sidecar backfill', () => {
     const outputFile = seedDepClassifierRequest()
     writeFileSync(outputFile, '{"dashboards":[]}')
 
-    await expect(backfillDepClassifierUsageSidecar({
+    await expect(backfillOrchestratorUsageSidecars({
       runDir,
       writeSidecar: async () => { throw new Error('ENOSPC') },
     })).resolves.toBeUndefined()
@@ -244,7 +244,7 @@ describe('runUsageAggregator — the dep-classifier sidecar backfill', () => {
     const outputFile = seedDepClassifierRequest()
     writeFileSync(outputFile, '{"dashboards":[]}')
 
-    await backfillDepClassifierUsageSidecar({ runDir, writeSidecar: async () => {} })
+    await backfillOrchestratorUsageSidecars({ runDir, writeSidecar: async () => {} })
     expect(failures(runDir)).toEqual([])
   })
 })

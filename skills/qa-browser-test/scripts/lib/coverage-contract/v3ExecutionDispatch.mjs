@@ -33,6 +33,8 @@ import {
 import { scenarioAttemptCounter } from './v3AttemptCounter.mjs'
 import { selectV3Runnable, exhaustedUnitMessage } from './v3RunnableSelection.mjs'
 import { assertV3RunMayComplete, formatAppliedWaiver } from './v3CompletionGates.mjs'
+import { classifyIdleDispatch, deadlockMessage, awaitingInflightMessage } from './v3IdleDispatch.mjs'
+import { deriveUnitStatuses } from './statusAggregate.mjs'
 import { readGateWaiver } from './gateWaiver.mjs'
 import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from './feedbackRecorder.mjs'
@@ -96,6 +98,17 @@ export async function runV3Execution(state, opts, frozenManifest) {
     return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
   }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
+
+  // #472: nothing runnable is TWO different situations. Units still in flight in their
+  // subagents means "wait" — return with the stage left open so the orchestrator re-enters,
+  // exactly the recovery it already performed, minus the `lifecycle: "fail"` that made a
+  // normal poll tick indistinguishable from a stuck dependency graph in trace.jsonl.
+  const idle = classifyIdleDispatch(runtime.view, deriveUnitStatuses(runtime.view, runtime.document.events))
+  if (idle.kind === 'awaiting-inflight') {
+    console.log(awaitingInflightMessage(idle.units))
+    return { ...state, task: stagedTask, run: stagedRun }
+  }
+  if (idle.kind === 'deadlock') throw new Error(deadlockMessage(idle.units))
 
   // Phase 2a: an explicitly recorded, attributed waiver (coverage_v3_gate_waiver.json,
   // written only by the `waive-gate` verb) may excuse a gate the run cannot satisfy —
