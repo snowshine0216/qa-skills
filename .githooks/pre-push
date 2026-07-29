@@ -63,7 +63,33 @@ if [ "$refs" -eq 0 ]; then
 fi
 
 REPO_ROOT="$(git rev-parse --show-toplevel)" || exit 1
+
+# THIS UNSET IS LOAD-BEARING AND IT COST AN HOUR TO FIND.
+#
+# Git exports GIT_DIR (plus GIT_WORK_TREE, GIT_INDEX_FILE, GIT_PREFIX and the
+# rest) into every hook's environment, and a child process inherits them. Six
+# suites in scope build throwaway repositories with `git init` in a temp
+# directory — repoFacts, stampProvenance, paths, resolveRunDirCli among them.
+# With GIT_DIR still set, `git init` ignores its cwd and RE-INITIALISES THE REAL
+# REPOSITORY, which, having no work tree from git's point of view, is written
+# back as `core.bare = true`.
+#
+# The blast radius is the whole checkout: core.bare lives in the common config,
+# so the main checkout and every linked worktree start answering
+# `fatal: this operation must be run in a work tree` at the same instant. The
+# symptom points somewhere else entirely — source-hygiene.test.mjs and
+# spawn-timeout-budget.test.mjs compute REPO_ROOT at import time and so are the
+# first to fail, which reads as a source-hygiene regression.
+#
+# `--local-env-vars` is git's own list of the repo-local variables it sets, so
+# this stays correct as that list changes. Captured before the unset, and after
+# REPO_ROOT, because both need the variables still present.
+GIT_LOCAL_ENV_VARS="$(git rev-parse --local-env-vars 2>/dev/null || true)"
+
 cd "$REPO_ROOT" || exit 1
+
+# shellcheck disable=SC2086
+[ -n "$GIT_LOCAL_ENV_VARS" ] && unset $GIT_LOCAL_ENV_VARS
 
 # Hooks run under a non-login shell, so a machine whose node lives in nvm has no
 # node on PATH here. Sourced the way CLAUDE.md specifies, and guarded: nvm.sh

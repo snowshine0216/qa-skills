@@ -968,49 +968,39 @@ Consequences worth remembering before planning any CI work in these repos:
 
 ---
 
-## `core.bare = true` appears in the shared `.git/config` and breaks every worktree at once
+## A git hook that runs tests must clear `GIT_DIR`, or `git init` in a test rewrites the real repo
 
-*Captured 2026-07-30, while installing the S11 §1 pre-push hook.*
+*Captured 2026-07-30, while installing the S11 §1 pre-push hook. Cost about an hour.*
 
-`/Users/xuyin/Documents/Repository/qa-skills/.git/config` acquired `core.bare = true` twice in one
-hour. It is the **common** config, so the main checkout and all ~20 linked worktrees break
-simultaneously and identically:
-
-```bash
-git status          # fatal: this operation must be run in a work tree
-git rev-parse --show-toplevel   # same
-git worktree list   # main checkout listed as "(bare)"
-```
-
-The fix is one command, run from anywhere in the repo:
+Git exports its repo-local variables — `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`
+and friends — into every hook's environment, and every child the hook spawns inherits them. Six
+suites in this repo build throwaway repositories with `git init` in a temp directory
+(`repoFacts`, `stampProvenance`, `paths`, `resolveRunDirCli` among them). With `GIT_DIR` inherited,
+**`git init` ignores its `cwd` and re-initialises the repository `GIT_DIR` points at** — which, having
+no work tree from git's point of view, is written back as `core.bare = true`.
 
 ```bash
-git config --unset core.bare
+# the fix, in any hook that spawns anything
+GIT_LOCAL_ENV_VARS="$(git rev-parse --local-env-vars)"   # git's own list, stays correct as it grows
+unset $GIT_LOCAL_ENV_VARS
 ```
 
-What is known:
+Why it is worth remembering:
 
-- **Not caused by the test suite.** Bisected: `lib/tests/`, `lib/run-trace/tests/`,
-  `test-support/tests/`, `tools/run-dashboard/tests/` and the whole `tests/bash/*.bats` suite each
-  run clean with `core.bare` staying unset.
-- **Not caused by `git config core.hooksPath`, `git config --worktree --unset-all`, `git add`,
-  `git commit`, or `npm run hooks:install`.** Each was run individually against a checked config.
-  Three sandbox repos rebuilt to match this repo's exact shape (`extensions.worktreeConfig = true`,
-  `repositoryformatversion = 0`, an absolute `core.hooksPath` in `config.worktree`) did not
-  reproduce it.
-- **Correlates with a concurrent session in a sibling worktree.** Both occurrences landed while
-  another Claude Code session was running vitest in
-  `.claude/worktrees/qa-browser-ratchet-runreview-fe0422`. Linked worktrees share one `.git/config`,
-  so a write from any of them lands on all of them.
-- The key is re-appended at the END of the `[core]` block, which is the signature of
-  `git config core.bare true` rather than a hand edit.
-
-Consequences worth remembering:
-
-- **Symptoms point at the wrong thing.** `lib/tests/source-hygiene.test.mjs` and
-  `lib/tests/spawn-timeout-budget.test.mjs` fail first, with
-  `Error: Command failed: git rev-parse --show-toplevel`. Both compute `REPO_ROOT` at import time,
-  so they read as a source-hygiene regression when the repo config is what broke.
-- `.githooks/install.sh` now runs `git rev-parse --is-inside-work-tree` after writing config and
-  refuses to claim success if the tree stopped being usable — cheap, and it catches this in one line.
-- Keep `.git/config.bak-before-bare-fix` in mind: a backup was taken before the first repair.
+- **The blast radius is the entire checkout.** `core.bare` lives in the COMMON config, so the main
+  checkout and all ~20 linked worktrees start answering
+  `fatal: this operation must be run in a work tree` at the same instant. Repair:
+  `git config --unset core.bare`.
+- **The symptom names the wrong file.** `lib/tests/source-hygiene.test.mjs` and
+  `lib/tests/spawn-timeout-budget.test.mjs` fail first with
+  `Error: Command failed: git rev-parse --show-toplevel`, because both compute `REPO_ROOT` at import
+  time. It reads as a source-hygiene regression. The tell is
+  `warning: re-init: ignored --initial-branch=main` in the output — that is `git init` saying it
+  found an existing repository where the test expected an empty temp directory.
+- **It does not reproduce outside a hook.** `npx vitest` run by hand is clean; bisecting the four
+  suites individually is clean; three sandbox repos built to match this repo's config shape
+  (`extensions.worktreeConfig = true`, `repositoryformatversion = 0`, an absolute `core.hooksPath`
+  in `config.worktree`) are clean. The variable only exists inside the hook, so the bisect that
+  matters is *hook vs no hook*, not *suite vs suite*.
+- A concurrent session in a sibling worktree looks like a plausible culprit and is a red herring —
+  worktrees do share one `.git/config`, which makes the coincidence convincing.

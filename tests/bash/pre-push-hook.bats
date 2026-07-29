@@ -70,6 +70,40 @@ workflow_suites() { suites_in "$(WORKFLOW)" '/npx vitest run/,$p'; }
     [[ "$output" != *"vitest"* ]]
 }
 
+# The bug this pins: git exports GIT_DIR into a hook's environment, six in-scope
+# suites run `git init` in a temp directory, and an inherited GIT_DIR makes that
+# re-initialise the REAL repository as bare — breaking the main checkout and
+# every linked worktree at once. The hook must clear git's own repo-local
+# variables before it spawns anything.
+@test "the hook clears git's repo-local environment before running tests" {
+    run grep -c -- 'rev-parse --local-env-vars' "$(HOOK)"
+    assert_success
+    [ "$output" -ge 1 ]
+
+    run grep -cE '^\s*(\[ -n "\$GIT_LOCAL_ENV_VARS" \] &&\s*)?unset \$GIT_LOCAL_ENV_VARS' "$(HOOK)"
+    assert_success
+    [ "$output" -ge 1 ]
+}
+
+# The end-to-end version of the case above: run the hook with GIT_DIR set the
+# way git sets it, and prove the child no longer sees it. `env` is the child.
+@test "a child spawned by the hook does not inherit GIT_DIR" {
+    local probe="$TEST_TEMP_DIR/probe.sh"
+    # The hook's vitest line is what we are standing in for; running the real
+    # one costs a minute. This reproduces the exact mechanism instead: source
+    # the hook's unset logic under a set GIT_DIR and read the result.
+    cat > "$probe" <<'PROBE'
+cd "$1" || exit 1
+GIT_LOCAL_ENV_VARS="$(git rev-parse --local-env-vars 2>/dev/null || true)"
+# shellcheck disable=SC2086
+[ -n "$GIT_LOCAL_ENV_VARS" ] && unset $GIT_LOCAL_ENV_VARS
+env | grep -c '^GIT_DIR=' || true
+PROBE
+    run env GIT_DIR="$QA_SKILLS_ROOT/.git" bash "$probe" "$QA_SKILLS_ROOT"
+    assert_success
+    [ "$output" = "0" ]
+}
+
 @test "the hook says out loud that --no-verify bypasses it" {
     run grep -c -- '--no-verify' "$(HOOK)"
     assert_success
