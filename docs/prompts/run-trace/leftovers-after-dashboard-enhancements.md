@@ -203,11 +203,20 @@ in-flight click cannot land the older response. Fix it only if you are already i
   ~10 h supervised; the pipeline halts at every `SPAWN_MANIFEST`.
 - **S11** — test + eval sweep, and giving the trace ratchet a trigger. Independent of everything
   above.
-- **The `lib/eval-harness` consumer.** S8's original gate was "annotations are only worth building
-  once something consumes them". #493 answered it with two consumers — the page and the CLI — which
-  is enough to justify the store and is *not* the eval consumer the gate had in mind. If that
-  harness is ever built, the annotation log is the labelled data it wants, and `severity` was made a
-  closed vocabulary for exactly that.
+- **The `lib/eval-harness` consumer — and a correction to how it has been described.** S8's original
+  gate was "annotations are only worth building once something consumes them", and four handoffs
+  plus the first draft of this file recorded that as *"no `lib/eval-harness` consumer exists"*. That
+  phrasing is wrong and it matters, because it sends the next session to build something that is
+  already there. **`lib/eval-harness/` exists and is substantial** — `judge.mjs` (decomposed
+  per-dimension LLM-as-judge), `metrics.mjs`, `gates.mjs`, `guardrails.mjs`, `runCase.mjs`,
+  `runBatch.mjs`, `reporter.mjs`, `cost.mjs`, `adapter.mjs`, `schema.mjs`, with a test file each.
+  What does not exist is any **wiring**: `grep -rl 'annotation\|run-trace\|run_report\|trace.jsonl'
+  lib/eval-harness/` returns nothing, and outside its own directory the only files mentioning it are
+  docs, plans and the CHANGELOG — no production code imports it. So the accurate statement is that
+  the harness is built and unconnected, not absent. #493 answered the gate with two other consumers
+  (the page and the CLI); connecting this one is a separate, and now much smaller, piece of work.
+  `severity` was made a closed `note | error | blocker` vocabulary so the annotation log can be the
+  labelled data it scores against.
 - **No retro-fill, ever.** Invocation parameters and operator prompts for the runs already on disk
   were never written and will not be invented. Every pre-`0.15.69.0` run says so on screen, carrying
   its reason. Do not "improve" that into a blank or a zero.

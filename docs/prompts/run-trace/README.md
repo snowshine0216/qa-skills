@@ -25,6 +25,7 @@ source.
 | S9 — read-only dashboard (minimal) | [`s9-minimal-dashboard.md`](s9-minimal-dashboard.md) | **Opus** |
 | Leftovers after S9 — gate false positive, bare SyntaxError, backtest | [`leftovers-after-s9.md`](leftovers-after-s9.md) | **Opus** for §1, Sonnet for §2–§3 |
 | Leftovers after dashboard-enhancements — qa-browser-test's inputs, report provenance, annotation reach | [`leftovers-after-dashboard-enhancements.md`](leftovers-after-dashboard-enhancements.md) | **Opus** for §1–§2, Sonnet for §3–§4 |
+| S11 + BACKTEST — where tests run, the trace ratchet, one eval case, the stratified 5 | [`s11-and-backtest.md`](s11-and-backtest.md) | **Opus** for S11 §1, Sonnet for §2–§3; BACKTEST supervised |
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
@@ -46,8 +47,9 @@ stratified-5 backtest, with root causes located rather than described. **Do its 
 backtest**, or the zero-point cohort is established against a gate that is known to over-report.
 
 **`leftovers-after-s9.md` §1 and §2 are now done** ([PR #491](https://github.com/xuyin_mstr/qa-skills/pull/491),
-VERSION `0.15.68.0`), so the backtest's blocker is gone. Its §4 and S11 remain open and are carried
-forward in `leftovers-after-dashboard-enhancements.md`.
+VERSION `0.15.68.0`), so the backtest's blocker is gone. Its §4 and S11 remain open; they are listed
+in `leftovers-after-dashboard-enhancements.md` §5 and **scoped** in `s11-and-backtest.md`, which is
+the last item of the parent plan to get a prompt.
 
 **S8 is built, and the gate it was held behind was answered rather than waived.**
 [PR #493](https://github.com/xuyin_mstr/qa-skills/pull/493) (VERSION `0.15.69.0`) added operator
