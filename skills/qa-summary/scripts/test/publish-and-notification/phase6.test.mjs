@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promises';
+import { join, isAbsolute, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const { runPhase6 } = await import('../../lib/publish-and-notification/phase6.mjs');
@@ -213,6 +213,73 @@ describe('phase6 — resolved chat id reaches the notification child (bug 3: NOT
       expect(capturedArgs.some((a) => String(a).includes('oc_spawn_target'))).toBe(false);
       // it must be reachable via env var instead
       expect(capturedEnv.NOTIFICATION_TARGET_CHAT_ID).toBe('oc_spawn_target');
+    } finally {
+      cap.restore();
+    }
+  });
+});
+
+// bug 4: notify_feishu.mjs used to be spawned with spawnOptions.cwd = runDir and the
+// SAME (possibly-relative) runDir string as argv[1]/finalPath as argv[2] — the child's
+// cwd is already inside the run dir when runDir is relative, so re-joining a still
+// relative argv against it doubled the path and threw ENOENT on run.json writes.
+// runPhase6 now resolves runDir/finalPath to absolute once, before spawning, so the
+// child never has to guess.
+describe('phase6 — resolves runDir/finalPath to absolute before spawning notify_feishu.mjs (bug 4)', () => {
+  const dirs = [];
+  const originalCwd = process.cwd();
+
+  afterEach(async () => {
+    process.chdir(originalCwd);
+    while (dirs.length) {
+      const dir = dirs.pop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('passes an absolute cwd and argv run dir/final path to the spawned child even when runDir is relative', async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), 'phase6-relative-rundir-'));
+    dirs.push(tmpRoot);
+    // process.cwd() returns the realpath (macOS resolves /tmp -> /private/tmp on
+    // chdir), so compare against the realpath, not mkdtemp's raw path.
+    const fakeRepoRoot = await realpath(tmpRoot);
+    const featureKey = 'FEAT-620';
+    const relRunDir = join('output', 'qa-summary', featureKey);
+    const absRunDir = join(fakeRepoRoot, relRunDir);
+    await mkdir(join(absRunDir, 'context'), { recursive: true });
+    await mkdir(join(absRunDir, 'drafts'), { recursive: true });
+    await writeFile(join(absRunDir, 'drafts', `${featureKey}_QA_SUMMARY_DRAFT.md`), '# Draft content', 'utf8');
+    await writeFile(join(absRunDir, 'task.json'), JSON.stringify({ notification_target: 'oc_abc' }), 'utf8');
+
+    // simulate `phase6.sh <key> <relative-run-dir>` invoked from a repo-root cwd:
+    // phase6.mjs itself runs with an ordinary (untouched) cwd here — only the
+    // *spawned child's* cwd is expected to shift.
+    process.chdir(fakeRepoRoot);
+
+    let capturedArgs;
+    let capturedCwd;
+    const deps = {
+      spawnNotifyFeishu: (args, options) => {
+        capturedArgs = args;
+        capturedCwd = options.cwd;
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    };
+
+    const cap = captureConsole();
+    try {
+      const code = await runPhase6(featureKey, relRunDir, {}, deps);
+      expect(code).toBe(0);
+
+      const [, spawnedRunDir, spawnedFinalPath] = capturedArgs;
+      expect(isAbsolute(spawnedRunDir)).toBe(true);
+      expect(spawnedRunDir).toBe(absRunDir);
+      expect(isAbsolute(capturedCwd)).toBe(true);
+      expect(capturedCwd).toBe(absRunDir);
+      expect(isAbsolute(spawnedFinalPath)).toBe(true);
+      expect(spawnedFinalPath).toBe(join(absRunDir, `${featureKey}_QA_SUMMARY_FINAL.md`));
+      // never the doubled shape a regression would produce
+      expect(relative(absRunDir, spawnedRunDir)).toBe('');
     } finally {
       cap.restore();
     }

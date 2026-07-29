@@ -1,3 +1,9 @@
+## [0.15.60.0] - 2026-07-29
+
+### Fixed
+
+- **`qa-summary` phase 6: a relative `run_dir` argument to `phase6.sh`/`phase6.mjs` crashed the Feishu notification with a doubled-path ENOENT.** `phase6.mjs` spawns `notify_feishu.mjs` with `spawnOptions.cwd = runDir` and the *same* (possibly-relative) string as `argv[1]`; when `run_dir` was relative, the child's `process.cwd()` was already the run directory by the time `main()` ran, so `updateRunJson`'s `` `${runDir}/run.json` `` re-joined it a second time (`<run-dir>/<run-dir>/run.json`) and the write threw `ENOENT`, silently swapping a real Feishu send failure for a confusing path error in `run.json`'s `notification_pending.last_error`. `phase6.mjs` now resolves `runDir`/`finalPath` to absolute once, before spawning, so the child never has to guess; `notify_feishu.mjs` additionally exports `resolveNotifyFeishuRunDir`/`resolveNotifyFeishuFinalPath` as defense-in-depth for standalone invocation, normalizing `./`-prefixes and trailing separators before the cwd-suffix match. This also transitively fixed a latent instance of the same double-join in `resolveNotifyFeishuDotenvPath`'s repo-root marker walk, previously masked because its regression test only ever exercised an already-absolute `run_dir`. `orchestrate.sh`'s default `run_dir` is always absolute, so the normal end-to-end flow never hit this — only a manual/resume `phaseN.sh <key> <run_dir>` invocation with an explicit relative path did.
+
 ## [0.15.59.0] - 2026-07-29
 
 ### Fixed
