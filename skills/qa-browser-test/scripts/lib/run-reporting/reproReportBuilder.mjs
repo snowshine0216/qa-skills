@@ -12,6 +12,7 @@ import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
+import { assertScenarioResultShape } from './scenarioResultShape.mjs' // #473: same guard the final report uses
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -319,10 +320,9 @@ export async function runReproReport({ runId, runDir }) {
   const objects = (await readObjectsManifest(runDir)) ?? { strategy_objects: [], standalone_files: [] }
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
 
-  const resultsById = new Map()
-  const attemptsDirsById = new Map()
+  const resultsById = new Map(), attemptsDirsById = new Map()
   for (const s of selected) {
-    resultsById.set(s.id, await readJsonSafe(join(runDir, 'scenarios', s.id, 'result.json'), null))
+    resultsById.set(s.id, assertScenarioResultShape(await readJsonSafe(join(runDir, 'scenarios', s.id, 'result.json'), null), s.id))
     attemptsDirsById.set(s.id, await listAttemptsDirs(runDir, s.id))
   }
 

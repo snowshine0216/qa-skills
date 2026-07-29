@@ -52,3 +52,20 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrmojo
 - **`dblclick` with a `:text-is(...)` selector is NOT supported** by this playwright-cli build (errors "does not match any elements"). Tag the row with a temp attribute and dblclick that, or use coordinates.
 - **Dataset rows sit at the left edge** (x≈155 on a 1280px window) — not where a Contents/TOC page list renders. Confirm `document.elementFromPoint(x,y).closest(".item.unit").textContent` before trusting a coordinate; stale post-reload coordinates that land in dead space between grids no-op silently.
 - **Nested panel stacks overlap**; the same screen point can belong to two grids. Always confirm the selected id after the click.
+
+## Dataset-object rows in the Library dashboard editor DATASETS dock separate words with a NON-BREAKING SPACE (U+00A0, charCode 160), not U+0020. The bind recipe in `panel-grid-bind.md` matches with `x.textContent.trim() === "Gross Revenue"`, which therefore silently returns `undefined` for every multi-word attribute/metric. The failure is invisible in debug output: `JSON.stringify` does NOT escape U+00A0, so a probe that prints the same rows shows `"Gross Revenue"` looking byte-identical to the expected string. The visible symptom is an eval TypeError (`Cannot read properties of undefined (reading 'setAttribute')`) or a bare `NOT FOUND` from the tag step — never a wrong-element click — which reads exactly like the documented async DATASETS-dock swap race and sends agents into pointless dock re-toggling. Single-word rows (`Category`) match fine, so the first bind succeeds and only the second one fails, reinforcing the false "race" diagnosis. Always normalize U+00A0 before comparing.
+
+```text
+# Normalize NBSP before any dataset-row match
+playwright-cli --raw eval '() => { const norm=s=>(s||"").replace(/ /g," ").trim();
+  const row=[...document.querySelectorAll(".mstrmojo-VIUnitList .item.unit")]
+    .filter(x=>x.offsetHeight>0).find(x=>norm(x.textContent)==="Gross Revenue");
+  row.setAttribute("data-qa-metric","1"); return "tagged"; }'
+playwright-cli dblclick '[data-qa-metric="1"]'
+
+# Diagnose a suspected NBSP label (look for 160 between words):
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrmojo-VIUnitList .item.unit")]
+  .filter(x=>x.offsetHeight>0).map(x=>[...x.textContent].map(c=>c.charCodeAt(0)))'
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (DSH_GrossRevenue), Library 26.07 dashboard editor, tec-l-1183620, dataset RPT_GrossRevenue

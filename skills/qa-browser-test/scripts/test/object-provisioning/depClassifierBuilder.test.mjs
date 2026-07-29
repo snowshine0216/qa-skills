@@ -22,7 +22,7 @@ describe('buildDepClassifierPrompt — strategy-test preamble', () => {
       { strategyTestRunDir: '/runs/strategy/abc-123' },
     )
     expect(prompt).toContain('## Preflight')
-    expect(prompt).toContain('Skill({skill:"strategy-test"})')
+    expect(prompt).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(prompt).toContain('STRATEGY_TEST_RUN_DIR = /runs/strategy/abc-123')
   })
 

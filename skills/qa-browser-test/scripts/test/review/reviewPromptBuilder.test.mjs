@@ -9,7 +9,7 @@ describe('buildReviewPrompt — strategy-test preamble', () => {
       objectsToCreate: { standalone_files: [], strategy_objects: [] },
       strategyTestRunDir: '/runs/abc',
     })
-    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(out).toContain('STRATEGY_TEST_RUN_DIR = /runs/abc')
     expect(out).not.toContain('WIKI_INJECTED')
   })

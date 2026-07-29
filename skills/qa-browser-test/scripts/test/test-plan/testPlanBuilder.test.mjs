@@ -76,14 +76,14 @@ describe('buildTestPlanPrompt / buildRewritePrompt — strategy-test preamble', 
 
   it('buildTestPlanPrompt embeds the strategy-test preamble', () => {
     const out = buildTestPlanPrompt(PARSED, ENV, { strategyTestRunDir: '/runs/abc' }, null, '/run/x')
-    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(out).toContain('STRATEGY_TEST_RUN_DIR = /runs/abc')
     expect(out).not.toContain('WIKI_INJECTED')
   })
 
   it('buildRewritePrompt embeds the strategy-test preamble', () => {
     const out = buildRewritePrompt(PARSED, ENV, 'feedback text', { strategyTestRunDir: '/runs/abc' }, null, '/run/x')
-    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('Read `skills/strategy-test/SKILL.md`')
     expect(out).toContain('STRATEGY_TEST_RUN_DIR = /runs/abc')
     expect(out).not.toContain('WIKI_INJECTED')
   })

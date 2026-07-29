@@ -170,3 +170,17 @@ playwright-cli --raw eval '() => {
 ## Evidence
 
 BCIN-2681 sc-07, sc-20, sc-22. BCIN-7624 scenario-56 (ant-select-tree real-mouse requirement on the schema picker).
+
+## Two traps in the `mstrd-Select` / `mstrd-CapsuleComboBox` family used by the Create/Edit Subscription dialog. (1) A **collapsed** `.mstrd-Select-dropdown` listbox stays in the DOM with a non-zero `offsetHeight`, and its `.mstrd-Option` children are enumerable even while closed — so a `offsetHeight > 0` probe reports every dropdown's options at once and reads as "the menu is open". Gate on the combobox's own `aria-expanded`, never on the listbox rect. (2) The Schedule picker (`.mstrd-ScheduleComboBox`) does **not** open when you click its inner `input[role=combobox]` (`aria-expanded` stays `false` with no error) — you must click the wrapper `.mstrd-CapsuleComboBox-host`.
+
+```text
+# open the Schedule picker (host, NOT the input)
+playwright-cli click ".mstrd-ScheduleComboBox .mstrd-CapsuleComboBox-host"
+playwright-cli --raw eval '() => document.querySelector(".mstrd-ScheduleComboBox .mstrd-CapsuleComboBox-input").getAttribute("aria-expanded")'   # must be "true"
+playwright-cli click ".mstrd-ScheduleComboBox-list .mstrd-ScheduleComboBox-item-label:has-text('"'"'First of Month'"'"')"
+
+# reliable open/closed test for any mstrd-Select
+playwright-cli --raw eval '() => [...document.querySelectorAll("[role=combobox]")].filter(e=>e.offsetHeight>0).map(e=>({v:e.textContent.trim(), open:e.getAttribute("aria-expanded")}))'
+```
+
+Evidence: BCIN-8194 Stage-5 object creation (SUB_SnapshotByFormat), Library 26.08 Create Subscription dialog

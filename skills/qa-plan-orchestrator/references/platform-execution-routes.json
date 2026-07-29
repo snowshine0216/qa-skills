@@ -1,0 +1,37 @@
+{
+  "_doc": [
+    "Platform -> execution route. The platform is a Surface coordinate token's FIRST '-' segment,",
+    "per references/surface-coordinates.md, which stays the source of truth for the tokens themselves.",
+    "",
+    "This lives under references/ for the same two reasons that file does. It is registry DATA, not",
+    "logic: a new delivery client should get a route without a code change, exactly as a new surface",
+    "token gets an entry without one. And references/ is out of scope for the noFeatureCoupling guard",
+    "(scripts/test/skillGovernance/), which forbids product vocabulary — the platform names below",
+    "included — inside scripts/lib/.",
+    "",
+    "Consumed by lib/execution/executionRouteInference.mjs, which is pure and takes this map as an",
+    "argument; lib/execution/platformRoutes.mjs is the loader at the I/O boundary.",
+    "",
+    "Routes must be members of EXECUTION_ROUTES (lib/execution/fixtureFeasibilityContract.mjs).",
+    "GATED_ROUTES ('manual', 'workstation_native_editor', 'mobile') freeze a campaign",
+    "manual_required and require a manual_gates[] entry with an owner + evidence schema.",
+    "",
+    "An unlisted platform is a LOUD failure at contract build, never a silent 'browser' default —",
+    "that default is what shipped BCIN-8194's 9 undispatchable mobile units. Adding a platform here",
+    "is the intended fix.",
+    "",
+    "'Webstation' is the browser SPA at /MicroStrategyLibrary/apps/workstation and is genuinely",
+    "browser-drivable; 'Workstation' is the desktop client and is not. One letter apart, opposite",
+    "routes. See ADR 0015 and qa-browser-test's lib/test-plan/matrixExpansion.mjs, which applies the",
+    "same first-segment rule downstream."
+  ],
+  "routes": {
+    "Library": "browser",
+    "BIWeb": "browser",
+    "Webstation": "browser",
+    "iOS": "mobile",
+    "Android": "mobile",
+    "Workstation": "workstation_native_editor",
+    "Developer": "manual"
+  }
+}

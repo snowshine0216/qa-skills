@@ -15,9 +15,17 @@ describe('strategyTestPreamble.buildPreamble', () => {
     expect(out.trimStart().startsWith('## Preflight')).toBe(true)
   })
 
-  it('instructs the subagent to invoke Skill({skill:"strategy-test"})', () => {
+  // Issue #475: this used to instruct `Skill({skill:"strategy-test"})`, which no dispatched
+  // subagent can run under either runtime. It was in all 31 spawn manifests of the BCIN-8194
+  // pilot and failed in every one; each executor then read the file directly anyway.
+  it('points the subagent at the topic map by direct read', () => {
     const out = buildPreamble({ runDir: RUN_DIR })
-    expect(out).toContain('Skill({skill:"strategy-test"})')
+    expect(out).toContain('Read `skills/strategy-test/SKILL.md`')
+    expect(out).toMatch(/Topic Map/i)
+  })
+
+  it('never instructs a Skill() invocation — subagents have no Skill tool', () => {
+    expect(buildPreamble({ runDir: RUN_DIR })).not.toMatch(/Invoke `Skill\(/)
   })
 
   it('warns against reading the whole strategy-test tree (lazy contract)', () => {
