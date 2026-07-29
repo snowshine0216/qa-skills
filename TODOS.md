@@ -84,6 +84,78 @@ S7 (cross-run index + eligibility floor) still comes first per
       ids came from. `source_scenario_id` on the two `*_fixture_bindings[]` arrays was left alone:
       it is consumed by qa-browser-test, not by this join, and changing it would be a guess.
 
+## PR #458 — raised during review, deliberately not fixed (v0.15.59.0)
+
+Three findings surfaced while landing the four fixes above. Each was left alone on purpose, and
+each reason is a real trade-off rather than a deferral — read the reason before "just fixing" one.
+They lived only in the PR #458 body until now.
+
+- [ ] **`findLatestPhaseDraftPath`'s `readdir().catch(() => [])` swallows non-ENOENT errors.**
+      `draftPaths/draftPathResolver.mjs:41`. The catch exists to make an absent `drafts/` read as an
+      empty listing, which is correct. But it also absorbs `EACCES`, `ENOTDIR` and `EMFILE`: the
+      resolver then finds no `phase4_5` draft, concludes the XF audit did not run, and silently
+      reverts phase 5a's baseline to `phase4b` — **the exact vacuous no-diff pass fix 2 exists to
+      prevent**, reintroduced by a permissions problem instead of a mapping bug, and with no message
+      anywhere. *Not fixed because:* this is a pre-existing shared primitive with eight call sites
+      across phase4a/4b/5a/5b/7 draft resolution. Narrowing the catch to ENOENT changes error
+      handling for every phase at once, and a phase that currently degrades quietly would begin to
+      throw. That is probably the right change; it is not a change to make as a rider on a fix whose
+      evidence is about something else. Do it with its own test matrix over all eight sites.
+- [ ] **A zero-token `change_id` cell is as unresolvable as a multi-id one, and is ungated.**
+      `context/traceabilityRowContract.mjs:47` — `CHANGE_ID_TOKEN_RE` matches `PR-1234`, `#1234` and
+      hex SHAs. Real cells like `pull/16224` or `see linked PRs` yield **zero** tokens, so
+      `validateTraceabilityChangeIdCells` has nothing to call ambiguous and the row passes. Downstream
+      that is identical to the multi-id case the fix now halts on: the evidence inventory has no
+      resolvable id, and phase 5a fails three phases later naming the spine value. *Not fixed
+      because:* widening the gate to "zero tokens is also a violation" adds false-positive surface on
+      a check that **halts the run at phase 1**. A legitimately empty or `—` cell is already skipped
+      by `parseFirstTableCells`, but the space of near-empty spellings is not enumerated, and the cost
+      asymmetry is severe — a missed detection costs one late failure; a false positive stops a
+      healthy run at the first phase. Needs a corpus of real phase-1 artifacts before widening.
+- [ ] **`parseFirstTableCells` reads every `|...|` line in the artifact, not the first table.**
+      Same module, `:21`. The name says "first table"; the loop does not stop at the first blank line,
+      so a second table, an appendix, or an echoed example row in the agent's output is parsed as
+      traceability rows and gated. This was **read-only at phase 3** before fix 1 — a spurious row
+      widened a risk-gate set and nobody noticed. It is now **run-halting at phase 1**, so the same
+      spurious row aborts the run. *Not fixed because:* bounding the parse to one table changes what
+      the phase-3 risk gate sees as well (the parser is now shared, which is the point of moving it),
+      and no fixture in the corpus currently exercises a two-table artifact. Fixing it blind risks
+      trading a false halt for a silent under-read, which is worse.
+
+## S7 cross-run index — review residuals (v0.15.60.0)
+
+Raised by the pre-landing and adversarial reviews. The five P0s they found are FIXED and
+regression-tested (`lib/run-trace/tests/indexHonesty.test.mjs`, plus the malformed-pointer and
+prototype-key cases). These four are what I deliberately left.
+
+- [ ] **`readLatestPointer` accepts a multi-line pointer.** `lib/run-trace/runRegistry.mjs:99`
+      only `.trim()`s, so a pointer repaired with `>>` instead of `>` reads back as `"r2\nr1"` —
+      a string equal to no run id. `prune` now refuses on it (`PRUNE_REFUSAL.LATEST_MALFORMED`),
+      which closes the data-loss path, but every OTHER consumer — `resolveRunDir`,
+      `runResolution`, `--resume` — still silently resolves that garbage. *Not fixed because:*
+      it is a shared primitive on `resolveDefaultRunDir`'s hot path, and the 2026-07-29 session
+      already has one finding of exactly this shape
+      (`findLatestPhaseDraftPath`'s `readdir().catch(() => [])`). Changing a shared resolver as a
+      rider on a feature PR is how the phase-5a baseline bug shipped. Fix it with its own test
+      matrix over all consumers.
+- [ ] **A crashed `prune` leaves permanently unprunable debris.** `rmSync(recursive)` is not
+      atomic. If it removes `run.json` before the directory, the remnant re-reads as
+      `finalizedAt: null` and `prune` refuses it as `unfinalized` forever; only a manual `rm`
+      clears it. *Not fixed because:* the remedy is either a two-phase rename-then-delete or a
+      resume path, and both add machinery to the one destructive verb in a tool whose stated
+      design is "never a reaper". The failure is loud, rare, and has a one-line manual fix.
+- [ ] **`prune` is three unsynchronized reads.** `listFeatureRuns` → `readLatestPointer` →
+      `rmSync`. A resume that finalizes the target and rewrites `latest` between the pointer read
+      and the unlink deletes what has just become the latest run. *Not fixed because:* locking a
+      local operator CLI against a supervised pipeline that pauses at every `SPAWN_MANIFEST` is
+      not obviously worth it — but note run directories ARE shared across worktrees (plan
+      assumption 3), so this is not purely theoretical.
+- [ ] **`index` re-reads every `trace.jsonl` in full to take one max timestamp.** `liveStatus` in
+      `lib/run-trace/indexIo.mjs` parses every line of every run's trace and cost channels only to
+      derive `last_activity_at`. O(all trace bytes) per invocation. Fine at today's 55 run
+      directories and ~158 KB largest trace; wants a tail-read if the tree grows an order of
+      magnitude.
+
 ## Tests
 
 - [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
@@ -91,6 +163,14 @@ S7 (cross-run index + eligibility floor) still comes first per
       *Landed:* four cases in `test/spine/finalizeSpineContract.test.mjs` covering flag-on, flag-off,
       falsy-value, and the invariant that nulling affects only the consumption check's view and never
       `source_accounting`. Mutation-checked (dropping the predicate turns the flag-on case red).
+- [ ] **A `lib/eval-harness` case for the combined-`change_id` cell.** PR #458's fix 1 is two
+      surfaces, and only one of them is tested. The phase-1 halt is covered by 13 contract cases and
+      3 wiring cases, so a `PR-16224 + PR-16279` cell that reaches post-validation is caught. Nothing
+      covers the other half: whether the **agent** complies with the new one-row-per-change rule in
+      `phase1ArtifactRequirements.mjs` and stops emitting the combined cell in the first place. That
+      is a semantic-quality question about a prompt, so per the plan's blind spot 7 it belongs in
+      `lib/eval-harness`, not vitest — a snapshot test would only pin the prompt's bytes, not its
+      effect. Carried since the 2026-07-28 backtest handoff.
 
 ## run-trace B0 for qa-browser-test — deferred residuals (v0.15.54.0)
 
@@ -171,6 +251,8 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
 ## Followups
 
 - [x] **qa-summary phase4 refactor loop has no proactive verification that the draft actually changed.** Fixed 2026-07-29 (PR #463): `return phase4` dispatches a `qa-summary-refactor` subagent that must write a completion marker (`context/phase4_refactor_summary.md`) before the loop re-enters review. **Closed 2026-07-29 (follow-up):** the marker only proved the pass *ran*, so a no-op refactor still bought a review round that re-flagged the identical findings — three of those exhausted `MAX_ROUNDS` with the draft never fixed. `emitRefactorSpawn` now records the draft's SHA-256 in `task.phase4_refactor_draft_digest` before persisting any round state (a missing draft BLOCKs without burning the round), and the `refactor_requested` re-entry re-hashes: byte-identical → BLOCK (exit 2) with `review_status`/round left intact so re-running step 1 re-dispatches the refactor. The step-1 resume re-emit re-baselines against the current draft, so a second pass cannot satisfy the check for free against a stale digest. Runs dispatched before the guard existed carry no digest — they warn on stderr and proceed rather than blocking. The subagent prompt and `qa-summary-refactor.agent.md` now state the draft must actually change. **Residual by design:** "changed but still wrong" is a judgement, so it stays the reviewer's call on round N+1 — this closes the mechanical no-op only. `skills/qa-summary/scripts/lib/review/phase4.mjs`; regression coverage in `skills/qa-summary/scripts/test/review/phase4_refactor_loop.test.mjs` (`phase 4 refactor pass must actually change the draft`).
+- [ ] **qa-summary phase1 `--post` is not idempotent on retry (found during pre-landing review of the BCIN-8337 phase1 data-loss fix, v0.15.60.0).** `runPhase1Post` rejects `task.phase1_step === 'feature_context_done'` with `BLOCKED: Expected phase1_step 'feature_context_spawned'…` and exit 2 (`phase1.mjs:165-168`), and `orchestrate.sh` hard-aborts the whole run on any `BLOCKED:` line. So retrying `phase1.sh --post` after it already succeeded once — a network retry, or an agent re-reading SKILL.md and re-running the step — kills the run with a message implying corruption rather than "already done." Same class of bug as the main-mode re-entry fix that just landed; the fix is symmetric (`--post` should also short-circuit to `PHASE1_ALREADY_DONE` / exit 0 when already done). Not fixed in v0.15.60.0 to keep that PR scoped to the reported data-loss path. `skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`.
+- [ ] **qa-summary phase1 main mode still fully re-derives (Jira re-fetch, planner re-resolve, duplicate spawn manifest) on re-entry while `phase1_step === 'feature_context_spawned'`, i.e. before `--post` has run (found during the same review, v0.15.60.0).** The v0.15.60.0 fix guards against re-entry AFTER `feature_context_done` (the destructive case) and, as defense in depth, now preserves already-persisted non-empty seed content on ANY re-entry — so this no longer causes data loss. What's still open: it does redundant work (Jira CLI call, planner artifact re-resolution) and emits a second `phase1_feature_context_manifest.json` spawn manifest, which could confuse a subagent dispatch already in flight. This is the direct symptom of the separately-tracked bug where `task.current_phase` never advances past `'phase1'` even after phase 1 fully completes (so `resolveResumePhase.mjs` keeps resuming into phase1 main mode on every `orchestrate.sh` re-invocation) — closing that bug at the resume-phase level would likely eliminate the trigger for this re-entry entirely; a local guard here would need to also decide what "already spawned, not yet posted" should safely no-op to. Deferred as out of scope for the v0.15.60.0 data-loss fix. `skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`, `skills/qa-summary/scripts/lib/run-lifecycle/resolveResumePhase.mjs`.
 - [ ] **strategy-test — two unpromoted ACL findings are sitting in gitignored scratch and will be lost on worktree cleanup (found 2026-07-21 during the BCIN-8171 re-test).** `skills/strategy-test/drafts/inbox.md` holds two captures from the original 2026-07-17 BCIN-8171 run, both marked `proposed_destination: domain-skills/library/object-acl-rights.md` — a file that was never written. They are genuinely useful and non-obvious: (1) the canonical `DssAccessRight` bit enum with the fact that bit 2 (`U/E`) is a **derived** flag — the server sets it only when both Use(64) and Execute(128) are present and strips it otherwise, so granting "Browse + Use/Execute" means PUTting `rights=193` and reading back `195`; and (2) that reading a partial-rights user's *effective* acg needs a Browse-only endpoint (`GET /api/folders/{parentId}` or `GET /api/searches/results?...&pattern=4`) because `GET /api/objects/{id}` requires the Read right and 403s — with `api/searchObjects` 405ing and `api/objects/search` 400ing on this build. The path is gitignored (`.gitignore:88`), so nothing preserves this. Promote both into `skills/strategy-test/domain-skills/library/object-acl-rights.md`, then clear the scratch file. Note the same non-empty scratch file is also the trigger for the known pre-existing `seedIngestion` / `runShDryRun` test-isolation flake, so promoting it turns 12 red tests green as a side effect.
 - [ ] **BCIN-8171 — open product question on the object-browser out-of-box default (needs a dev/PO decision, not more testing).** The default "Strategy" application ships with no `reportSettings` key at all (absent, not `null` — assert presence, not equality), so the object browser falls back to a hardcoded set with Owner **hidden** / Description **visible**, while the design contract states Owner visible / Description hidden. The mechanism itself is verified working (setting `objectInfoVisibility` on the app the editor is actually scoped to honors all six columns exactly). Decide whether the default app should ship with `objectInfoVisibility` populated to the contract values, or whether the hardcoded fallback should match the contract. Evidence: `output/qa-browser-test/BCIN-8171/retest-20260721/RETEST_REPORT.md` (gitignored — copy out before cleanup); background in `knowledge/operational/admin-modeling-application-url.md`.
 - [ ] **qa-plan-orchestrator**

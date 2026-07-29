@@ -328,14 +328,62 @@ it('buildManifest produces valid JSON with count=1 and one request', () => {
 });
 
 describe('buildManifest — agentName contract', () => {
-  it('returns agentName qa-reviewer', () => {
+  it('does not set agentName (dispatches as an unrestricted general-purpose agent)', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer');
+    expect(manifest.requests[0].openclaw.agentName).toBeUndefined();
   });
 
   it('has no model field', () => {
     const manifest = buildManifest('test prompt');
     expect(manifest.requests[0].openclaw).not.toHaveProperty('model');
+  });
+
+  it('never targets a report-only-contracted agent while the prompt asks it to write the report draft', async () => {
+    // Regression test for the BCIN-8337 bug: agentName: 'qa-reviewer' was once
+    // bolted onto this combined generate+self-review prompt without ever making
+    // the prompt report-only, so the dispatched agent refused to write the draft
+    // it was also being asked to produce. qa-reviewer's contract is report-only
+    // by design (shared with qa-plan-orchestrator 5a/5b and qa-summary phase 4),
+    // so this manifest must never name it.
+    const reviewerAgentPath = join(
+      resolveRepoRoot(),
+      '.claude',
+      'agents',
+      'qa-reviewer.agent.md',
+    );
+    const reviewerGithubMirrorPath = join(
+      resolveRepoRoot(),
+      '.github',
+      'agents',
+      'qa-reviewer.agent.md',
+    );
+    const reviewerContract = await readFile(reviewerAgentPath, 'utf8');
+    // SUBAGENT_RUNTIME=copilot (the repo default) dispatches from .github/agents/,
+    // not .claude/agents/ — both must carry the same report-only contract checked below.
+    const reviewerGithubMirror = await readFile(reviewerGithubMirrorPath, 'utf8');
+    expect(reviewerGithubMirror).toBe(reviewerContract);
+    expect(reviewerContract).toMatch(/do not edit the draft file/i);
+
+    const reviewerNameMatch = reviewerContract.match(/^name:\s*(\S+)/m);
+    expect(reviewerNameMatch).toBeTruthy();
+    const reviewerAgentName = reviewerNameMatch[1];
+
+    const prompt = buildSubagentPrompt(
+      {
+        defects: [],
+        prs: [],
+        routeKind: 'issue_class',
+        runKey: 'BCIN-0000',
+        runDir: '/tmp/run',
+      },
+      { generationRubric: '/tmp/gen.md', reviewRubric: '/tmp/review.md' },
+      null,
+      1,
+    );
+    expect(prompt).toMatch(/_REPORT_DRAFT\.md/);
+
+    const manifest = buildManifest(prompt);
+    expect(manifest.requests[0].openclaw.agentName).not.toBe(reviewerAgentName);
   });
 });
 
