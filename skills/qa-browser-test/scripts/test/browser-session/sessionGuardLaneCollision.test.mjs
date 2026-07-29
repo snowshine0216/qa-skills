@@ -17,6 +17,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildSessionBootstrapBlock, buildSessionPreflightBlock } from '../../lib/browser-session/sessionBootstrap.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 // Verbatim shape of `playwright-cli list` when five lane sessions are open and the base
 // session is NOT. This is the exact state a resumed Stage 6 finds after a parallel batch.
 const LANES_ONLY_LIST = `### Browsers
@@ -52,6 +66,7 @@ function runGuard(snippet, listOutput) {
   chmodSync(stub, 0o755)
   const script = `set -u\nQA_BROWSER_PW_SESSION="qa-BCIN-8194"\n${snippet}\n`
   return spawnResilient('bash', ['-c', script], {
+    timeout: SPAWN_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${binDir}:${process.env.PATH}`, LIST_FIXTURE: listOutput },
   })
@@ -71,13 +86,13 @@ describe('session-liveness guard vs. lane session names', () => {
     ['preflight', () => buildSessionPreflightBlock({ headless: true, dashboardUrl: 'https://example/app/x/edit' })],
   ]) {
     describe(label, () => {
-      it('opens the base session when ONLY lane sessions are listed', () => {
+      it('opens the base session when ONLY lane sessions are listed', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
         const result = runGuard(extractGuard(build()), LANES_ONLY_LIST)
         expect(result.status).toBe(0)
         expect(result.stdout).toContain('OPEN_CALLED')
       })
 
-      it('reuses the base session when it is genuinely listed', () => {
+      it('reuses the base session when it is genuinely listed', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
         const result = runGuard(extractGuard(build()), BASE_OPEN_LIST)
         expect(result.status).toBe(0)
         expect(result.stdout).not.toContain('OPEN_CALLED')

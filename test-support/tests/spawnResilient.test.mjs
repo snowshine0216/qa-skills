@@ -1,6 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { spawnResilient, spawnFailureCause, describeSpawn, MAX_ATTEMPTS } from '../spawnResilient.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 describe('spawnFailureCause — distinguishes the two null-status events (#374)', () => {
   it('returns null when the child actually exited, even non-zero', () => {
     expect(spawnFailureCause({ status: 0 })).toBeNull()
@@ -39,14 +53,14 @@ describe('describeSpawn', () => {
 })
 
 describe('spawnResilient — real subprocesses', () => {
-  it('returns a successful run on the first attempt', () => {
-    const r = spawnResilient('bash', ['-c', 'exit 0'], { encoding: 'utf8' })
+  it('returns a successful run on the first attempt', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+    const r = spawnResilient('bash', ['-c', 'exit 0'], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(r.attempts).toBe(1)
   })
 
-  it('does NOT retry a genuine non-zero exit — that would mask real failures', () => {
-    const r = spawnResilient('bash', ['-c', 'exit 3'], { encoding: 'utf8' })
+  it('does NOT retry a genuine non-zero exit — that would mask real failures', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+    const r = spawnResilient('bash', ['-c', 'exit 3'], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.status).toBe(3)
     expect(r.attempts).toBe(1)
   })

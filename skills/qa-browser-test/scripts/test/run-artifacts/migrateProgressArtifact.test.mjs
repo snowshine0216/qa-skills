@@ -26,6 +26,22 @@ import { buildProgressHeader, renderUnitScaffold } from '../../lib/test-plan/pro
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
 import { validateCanonicalProgress, mutateProgressUnit, initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const TWO_SPAWN_BUDGET_MS = 120000
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(HERE, '..', '..', '..')
 const PROGRESS_CLI = join('scripts', 'lib', 'run-artifacts', 'migrateProgressArtifact.mjs')
@@ -40,11 +56,11 @@ const evidencePathOf = (runDir) => join(runDir, 'archive', 'run-artifact-migrati
 const objectsLegacyPathOf = (runDir) => join(runDir, 'objects_to_create.json')
 
 function runProgressCli(runDir) {
-  return spawnResilient(process.execPath, [PROGRESS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [PROGRESS_CLI, runDir], { timeout: SPAWN_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
 }
 
 function runMigrateCli(runDir) {
-  return spawnResilient(process.execPath, [RUN_ARTIFACTS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [RUN_ARTIFACTS_CLI, runDir], { timeout: SPAWN_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
 }
 
 // ── Fixture manifest / context ──────────────────────────────────────────────
@@ -129,7 +145,7 @@ afterEach(() => {
 // ── Successful migration ────────────────────────────────────────────────────
 
 describe('migrateProgressArtifact CLI — successful migration', () => {
-  it('migrates a v2 legacy monolith into the canonical test_progress/ directory with full verification', async () => {
+  it('migrates a v2 legacy monolith into the canonical test_progress/ directory with full verification', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedRun()
     const bytes = readFileSync(legacyPathOf(runDir))
 
@@ -163,7 +179,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(canonicalLeanJson(validation.parsed)).toBe(canonicalLeanJson(parseTestProgress(bytes.toString('utf8'))))
   })
 
-  it('preserves planner Setup text and runtime statuses/glyphs through migration', async () => {
+  it('preserves planner Setup text and runtime statuses/glyphs through migration', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
     const legacyText = legacyDocument({
       mutateBlock: (id, text) => {
         if (id !== U_LIB_1) return text
@@ -189,7 +205,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     })
   })
 
-  it('normalizes a STALE persisted Status Summary deterministically instead of refusing (summaries are derived)', async () => {
+  it('normalizes a STALE persisted Status Summary deterministically instead of refusing (summaries are derived)', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedRun({
       legacyText: legacyDocument({ summary: '## Status Summary\n- Total: 999\n- Completed: 999\n- Pending: 0\n' }),
     })
@@ -206,7 +222,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(validation.assembledText).not.toContain('- Total: 999')
   })
 
-  it('tolerates pure header formatting drift (extra blank lines, trailing spaces) when semantics are equal', () => {
+  it('tolerates pure header formatting drift (extra blank lines, trailing spaces) when semantics are equal', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const base = legacyDocument()
     const reformatted = base
       .replace('## Status Summary', '\n## Status Summary')
@@ -220,7 +236,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(JSON.parse(res.stdout).status).toBe('migrated')
   })
 
-  it('archives a CRLF source byte-exactly while every canonical file uses LF', () => {
+  it('archives a CRLF source byte-exactly while every canonical file uses LF', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const crlfText = legacyDocument().replace(/\n/g, '\r\n')
     const bytes = Buffer.from(crlfText, 'utf8')
     const runDir = seedRun({ legacyText: null })
@@ -244,7 +260,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(readFileSync(join(canonicalDirOf(runDir), 'header.md'), 'utf8')).not.toContain('\r')
   })
 
-  it('a canonical-from-birth run (no legacy source ever existed) reports already_migrated with source_sha256 null', async () => {
+  it('a canonical-from-birth run (no legacy source ever existed) reports already_migrated with source_sha256 null', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedRun({ legacyText: null })
     const store = await initializeProgressStore(runDir, {})
 
@@ -259,7 +275,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
     expect(result.snapshot_sha256).toBe(sha256Bytes(store.assembledText))
   })
 
-  it('is idempotent — a second run reports already_migrated with the same snapshot hash', () => {
+  it('is idempotent — a second run reports already_migrated with the same snapshot hash', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun()
     const first = JSON.parse(runProgressCli(runDir).stdout)
 
@@ -276,7 +292,7 @@ describe('migrateProgressArtifact CLI — successful migration', () => {
 // ── Header semantic gate ────────────────────────────────────────────────────
 
 describe('migrateProgressArtifact CLI — semantic header gate', () => {
-  it('refuses with PROGRESS_HEADER_MISMATCH when a header table row differs semantically, leaving everything untouched', () => {
+  it('refuses with PROGRESS_HEADER_MISMATCH when a header table row differs semantically, leaving everything untouched', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const tampered = legacyDocument().replace(
       '| library | default | admin |',
       '| library | default | admin, extra_slot |',
@@ -293,7 +309,7 @@ describe('migrateProgressArtifact CLI — semantic header gate', () => {
     expect(existsSync(archivePathOf(runDir))).toBe(false)
   })
 
-  it('refuses an unmappable legacy header section (unknown ## heading with content)', () => {
+  it('refuses an unmappable legacy header section (unknown ## heading with content)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const tampered = legacyDocument().replace(
       '## Scenarios',
       '## Operator Annotations\n\nfree-hand notes the canonical header cannot represent\n\n## Scenarios',
@@ -311,7 +327,7 @@ describe('migrateProgressArtifact CLI — semantic header gate', () => {
 // ── Refusals and non-goals ──────────────────────────────────────────────────
 
 describe('migrateProgressArtifact CLI — refusal and absence', () => {
-  it('malformed input (duplicate unit anchor) refuses and leaves the on-disk state untouched', () => {
+  it('malformed input (duplicate unit anchor) refuses and leaves the on-disk state untouched', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const doubled = `${legacyDocument()}\n${renderUnitScaffold(manifest().execution_units[0], manifest())}`
     const runDir = seedRun({ legacyText: doubled })
     const bytes = readFileSync(legacyPathOf(runDir))
@@ -324,7 +340,7 @@ describe('migrateProgressArtifact CLI — refusal and absence', () => {
     expect(existsSync(canonicalDirOf(runDir))).toBe(false)
   })
 
-  it('a legacy monolith whose unit set does not match the manifest refuses with a verification error', () => {
+  it('a legacy monolith whose unit set does not match the manifest refuses with a verification error', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const m = manifest()
     const missingOne = legacyDocument().replace(renderUnitScaffold(m.execution_units[2], m), '')
     const runDir = seedRun({ legacyText: missingOne })
@@ -336,7 +352,7 @@ describe('migrateProgressArtifact CLI — refusal and absence', () => {
     expect(existsSync(canonicalDirOf(runDir))).toBe(false)
   })
 
-  it('absent: a run with no test_progress artifact at all reports absent with null hashes', () => {
+  it('absent: a run with no test_progress artifact at all reports absent with null hashes', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun({ legacyText: null })
 
     const res = runProgressCli(runDir)
@@ -348,7 +364,7 @@ describe('migrateProgressArtifact CLI — refusal and absence', () => {
     expect(existsSync(canonicalDirOf(runDir))).toBe(false)
   })
 
-  it('a v1 monolith reports absent and stays untouched — v1 progress remains monolithic (explicit non-goal)', () => {
+  it('a v1 monolith reports absent and stays untouched — v1 progress remains monolithic (explicit non-goal)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const v1Text = '# Test Progress — V1\n\n### scenario-01 — Login (P1)\n**Status:** ⏳ Pending\n**Steps:**\n1. [ ] open\n'
     const runDir = seedRun({ legacyText: v1Text })
 
@@ -365,7 +381,7 @@ describe('migrateProgressArtifact CLI — refusal and absence', () => {
 // ── Coexistence and archive handling ────────────────────────────────────────
 
 describe('migrateProgressArtifact CLI — coexistence recovery and refusal', () => {
-  it('interruption recovery (equal coexistence): completes by verifying equality then archiving', () => {
+  it('interruption recovery (equal coexistence): completes by verifying equality then archiving', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun()
     const bytes = readFileSync(legacyPathOf(runDir))
     expect(runProgressCli(runDir).status).toBe(0)
@@ -380,7 +396,7 @@ describe('migrateProgressArtifact CLI — coexistence recovery and refusal', () 
     expect(readFileSync(archivePathOf(runDir)).equals(bytes)).toBe(true)
   })
 
-  it('unequal coexistence: refuses and touches neither the legacy monolith nor the canonical directory', async () => {
+  it('unequal coexistence: refuses and touches neither the legacy monolith nor the canonical directory', { timeout: TWO_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedRun()
     expect(runProgressCli(runDir).status).toBe(0)
     // Runtime moves the canonical store forward, THEN the legacy monolith reappears.
@@ -399,7 +415,7 @@ describe('migrateProgressArtifact CLI — coexistence recovery and refusal', () 
     expect(shardTexts).toContain('**Status:** ✅ Pass')
   })
 
-  it('accepts a same-byte pre-existing archive and proceeds to migrate', () => {
+  it('accepts a same-byte pre-existing archive and proceeds to migrate', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun()
     const bytes = readFileSync(legacyPathOf(runDir))
     mkdirSync(join(runDir, 'archive'), { recursive: true })
@@ -413,7 +429,7 @@ describe('migrateProgressArtifact CLI — coexistence recovery and refusal', () 
     expect(readFileSync(archivePathOf(runDir)).equals(bytes)).toBe(true)
   })
 
-  it('refuses a conflicting pre-existing archive BEFORE any canonical mutation', () => {
+  it('refuses a conflicting pre-existing archive BEFORE any canonical mutation', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun()
     const bytes = readFileSync(legacyPathOf(runDir))
     mkdirSync(join(runDir, 'archive'), { recursive: true })
@@ -433,7 +449,7 @@ describe('migrateProgressArtifact CLI — coexistence recovery and refusal', () 
 // ── Combined orchestration (migrateRunArtifacts) ────────────────────────────
 
 describe('migrateRunArtifacts CLI — combined objects + progress evidence', () => {
-  it('migrates both artifacts and records both entries in one lean evidence file', () => {
+  it('migrates both artifacts and records both entries in one lean evidence file', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun()
 
     const res = runMigrateCli(runDir)
@@ -449,7 +465,7 @@ describe('migrateRunArtifacts CLI — combined objects + progress evidence', () 
     expect(existsSync(objectsLegacyPathOf(runDir))).toBe(false)
   })
 
-  it('progress-only run: objects reports absent, progress migrates (evidence merge keeps both)', () => {
+  it('progress-only run: objects reports absent, progress migrates (evidence merge keeps both)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     // No objects artifact at all -> the legacy header was rendered with no
     // Prerequisites content either (objects: null), matching the canonical
     // re-render for this run.
@@ -463,7 +479,7 @@ describe('migrateRunArtifacts CLI — combined objects + progress evidence', () 
     expect(evidence.artifacts.progress.status).toBe('migrated')
   })
 
-  it('objects-only run: progress reports absent alongside the migrated objects entry', () => {
+  it('objects-only run: progress reports absent alongside the migrated objects entry', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = seedRun({ legacyText: null })
 
     const res = runMigrateCli(runDir)
@@ -476,7 +492,7 @@ describe('migrateRunArtifacts CLI — combined objects + progress evidence', () 
     })
   })
 
-  it('object success + progress failure: exits non-zero but keeps the verified objects evidence intact', () => {
+  it('object success + progress failure: exits non-zero but keeps the verified objects evidence intact', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     const tampered = legacyDocument().replace('| library | default | admin |', '| library | default | admin, ghost |')
     const runDir = seedRun({ legacyText: tampered })
 

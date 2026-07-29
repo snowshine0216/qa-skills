@@ -7,6 +7,20 @@ import { runProfileCollection } from '../lib/environment/profileCollectionStage.
 import { defaultTask, saveState } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
+// Measured, not guessed: these children were timed across a full idle run and
+// three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
+// none of 417 exceeded 15s, so 30000 leaves >2x headroom over the measured tail —
+// only a genuinely wedged child trips it. Bounding is the point: an unbounded slow
+// child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
+// ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
+//
+// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+const SPAWN_TIMEOUT_MS = 30000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const ONE_SPAWN_BUDGET_MS = 60000
+
 let tmpDir
 beforeEach(() => {
   tmpDir = mkdtempSync(join(tmpdir(), 'runStageProf-'))
@@ -129,7 +143,7 @@ describe('runProfileCollection — empty objects', () => {
 
 
 describe('runStage subprocess — profile_collection', () => {
-  it('emits SPAWN_MANIFEST on stdout and exits 0 when prompting is needed', () => {
+  it('emits SPAWN_MANIFEST on stdout and exits 0 when prompting is needed', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const registryPath = join(tmpDir, 'registry.json')
     writeFileSync(join(tmpDir, 'objects_to_create.json'), JSON.stringify({
       strategy_objects: [{ name: 'A', creation_profile: 'p1', scenarios: ['s1'] }],
@@ -145,7 +159,7 @@ describe('runStage subprocess — profile_collection', () => {
         '--run-dir', tmpDir,
         '--registry', registryPath,
       ],
-      { cwd: process.cwd(), encoding: 'utf8' },
+      { timeout: SPAWN_TIMEOUT_MS, cwd: process.cwd(), encoding: 'utf8' },
     )
     expect(result.status).toBe(0)
     expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)

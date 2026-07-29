@@ -1,4 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+
+// This file uses the ASYNC `spawn()`, which the spawnSync-family sweep that bounded the
+// rest of this suite never looked at — its file filter matched only
+// spawnSync/spawnResilient/execFileSync/execSync, so this file was never scanned at all.
+// It is the only bare-`spawn()` call site in the tree.
+//
+// The two children are deliberately started before either is awaited, so they genuinely
+// contend on the lockfile; that contention IS the property under test and it makes the
+// pair slow under load. Measured at 25.0s max across 12 runs at 6x concurrency (0.1s idle),
+// against the 30000 default it was failing on. 90000 is ~3.6x the measured worst case.
+//
+// The spawns are left UNBOUNDED on purpose: there is no retry wrapper here, so a spawn
+// timeout would surface as the same failed assertion the test budget already produces,
+// while inventing a bound for a child whose real distribution was never measured per-child.
+const CONCURRENT_SPAWN_BUDGET_MS = 90000
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +58,7 @@ describe('commitUnit — inter-process concurrency (C4)', () => {
   })
 
   // F6: launch both processes truly concurrently (async spawn, not spawnSync back-to-back)
-  it('two SEPARATE Node processes committing concurrently do not lose events.jsonl updates', async () => {
+  it('two SEPARATE Node processes committing concurrently do not lose events.jsonl updates', { timeout: CONCURRENT_SPAWN_BUDGET_MS }, async () => {
     seedScenario(runDir, 'scenario-c')
     seedScenario(runDir, 'scenario-d')
     const runner = (id) => `import { commitUnit } from ${JSON.stringify(join(SKILL_ROOT, 'scripts/lib/unit-commit/atomicUnitCommit.mjs'))}; await commitUnit({ runDir: ${JSON.stringify(runDir)}, kind: 'scenario', unitId: ${JSON.stringify(id)} });`

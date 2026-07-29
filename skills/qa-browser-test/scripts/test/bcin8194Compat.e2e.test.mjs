@@ -150,6 +150,14 @@ const TASK_NAME = 'task.json'
 const EVENTS_NAME = 'events.jsonl'
 const QUARANTINE_NAME = 'quarantined_scenarios.json'
 const SUBPROCESS_TIMEOUT_MS = 30000
+// A HOOK has its own budget (vitest.config.mjs hookTimeout, 30000) and
+// lib/spawnTimeoutBudget.mjs cannot see it — the gate models `it()` bodies only,
+// so a hook is a structural blind spot on top of its four documented limits.
+// The shared-temp-copy beforeAll below issues FOUR spawns, and spawnResilient
+// retries each once, so its true worst case is 4 x MAX_ATTEMPTS x 30000 = 240000
+// against a 30000 default: an inversion that predates the bounding work and is
+// exactly the shape #374 was filed for, one scope down.
+const FOUR_SPAWN_HOOK_BUDGET_MS = 240000
 
 // ---------------------------------------------------------------------------
 // Read-only I/O helpers — no writes, ever. Kept at the I/O boundary per repo
@@ -323,7 +331,7 @@ describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 r
         encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS,
       })
       reconcilePass2Stdout = reconcile2.stdout
-    })
+    }, FOUR_SPAWN_HOOK_BUDGET_MS)
 
     afterAll(() => {
       rmSync(runDir, { recursive: true, force: true })

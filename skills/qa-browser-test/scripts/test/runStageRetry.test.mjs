@@ -8,6 +8,21 @@ import { defaultTask, updateStageStatus, saveState, loadState } from '../lib/run
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
+// Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
+// full-suite run recorded the spawns each test actually makes, which is the only
+// way to count children reached through a helper or inside a loop. Each is
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
+// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+//
+// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+// 7 spawn(s) x MAX_ATTEMPTS x their timeout
+const SEVEN_SPAWN_BUDGET_MS = 210000
+// 3 spawn(s) x MAX_ATTEMPTS x their timeout
+const THREE_SPAWN_BUDGET_MS = 90000
+
 // We test the retry guard logic by directly invoking runStage via subprocess.
 // For pure-function tests, we import the helpers.
 
@@ -544,7 +559,7 @@ describe('spawn retry guard', () => {
       ], { encoding: 'utf8', env: SERIAL_ENV, timeout: 15000 })
     }
 
-    it('emitting the execution manifest 3x without dispatching charges zero attempts', () => {
+    it('emitting the execution manifest 3x without dispatching charges zero attempts', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'exec-emit-no-charge-'))
       try {
         seedExecutionRun(runDir, 'EXEC-EMIT-NO-CHARGE')
@@ -565,7 +580,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('three real dispatches charge attempts 1,2,3 and the fourth build is capped', () => {
+    it('three real dispatches charge attempts 1,2,3 and the fourth build is capped', { timeout: SEVEN_SPAWN_BUDGET_MS }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'exec-dispatch-charge-'))
       try {
         seedExecutionRun(runDir, 'EXEC-DISPATCH-CHARGE')

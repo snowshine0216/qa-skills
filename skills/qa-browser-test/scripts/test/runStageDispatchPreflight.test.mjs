@@ -57,6 +57,16 @@ function envWithout(...names) {
   return env
 }
 
+// Every test here makes exactly one runExec call: 1 x MAX_ATTEMPTS x 15000 = 30000, against
+// the 30000 default. That SATISFIES lib/spawnTimeoutBudget.mjs, whose rule is
+// `sum(spawn budgets) <= test budget` — and it is still wrong, because it leaves the test
+// ZERO budget for its own work. `setup()` writes several fixture files before the spawn even
+// starts. Two of these four tests failed at 30006ms under 6x concurrency for exactly that
+// reason: not over budget by the gate's arithmetic, just with nothing left over.
+//
+// Measured across 12 runs at 6x: 27.3s / 16.0s / 14.1s / 13.2s. 90000 is ~3.3x the worst.
+const ONE_SPAWN_TEST_BUDGET_MS = 90000
+
 function runExec(runDir, env) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
     env, encoding: 'utf8', timeout: 15000,
@@ -68,13 +78,13 @@ describe('runExecution — dispatch preflight (item 6)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-pre-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('dispatches normally when the credentials are present (control)', () => {
+  it('dispatches normally when the credentials are present (control)', { timeout: ONE_SPAWN_TEST_BUDGET_MS }, () => {
     setup(runDir)
     const r = runExec(runDir, { ...process.env, RUN_ID: 'PRE-1' })
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
   })
 
-  it('refuses to dispatch when a prompt-referenced credential is missing', () => {
+  it('refuses to dispatch when a prompt-referenced credential is missing', { timeout: ONE_SPAWN_TEST_BUDGET_MS }, () => {
     setup(runDir)
     const r = runExec(runDir, envWithout('QA_LIBRARY_DEFAULT_PASS'))
     expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
@@ -82,7 +92,7 @@ describe('runExecution — dispatch preflight (item 6)', () => {
     expect(r.status).not.toBe(0)
   })
 
-  it('names every missing credential, not just the first', () => {
+  it('names every missing credential, not just the first', { timeout: ONE_SPAWN_TEST_BUDGET_MS }, () => {
     setup(runDir)
     const r = runExec(runDir, envWithout('QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS'))
     const out = `${r.stdout}${r.stderr}`
@@ -90,7 +100,7 @@ describe('runExecution — dispatch preflight (item 6)', () => {
     expect(out).toMatch(/QA_LIBRARY_DEFAULT_PASS/)
   })
 
-  it('fails before writing the manifest — no lane is ever spawned', () => {
+  it('fails before writing the manifest — no lane is ever spawned', { timeout: ONE_SPAWN_TEST_BUDGET_MS }, () => {
     setup(runDir)
     runExec(runDir, envWithout('QA_LIBRARY_DEFAULT_PASS'))
     expect(existsSync(join(runDir, 'spawn_manifest_exec_batch.json'))).toBe(false)

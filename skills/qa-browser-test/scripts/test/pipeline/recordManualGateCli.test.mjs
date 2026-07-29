@@ -18,6 +18,19 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
+// Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
+// full-suite run recorded the spawns each test actually makes, which is the only
+// way to count children reached through a helper or inside a loop. Each is
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
+// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+//
+// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
+// trailing `// why` makes the value unresolvable and the gate silently falls back
+// to its 30000 default.
+// 5 spawn(s) x MAX_ATTEMPTS x their timeout
+const FIVE_SPAWN_BUDGET_MS = 200000
+
 const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
 const GATED_UNIT = 'campaign_00000001:master'
 const OPEN_UNIT = 'campaign_00000002:master'
@@ -91,7 +104,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('accepts every terminal verdict and rejects a non-terminal one', { timeout: 80000 }, () => {
+  it('accepts every terminal verdict and rejects a non-terminal one', { timeout: FIVE_SPAWN_BUDGET_MS }, () => {
     for (const verdict of ['pass', 'fail', 'blocked', 'unsupported']) {
       withRun((runDir) => {
         const r = run(runDir, '--unit-id', GATED_UNIT, '--verdict', verdict,
