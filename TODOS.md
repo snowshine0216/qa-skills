@@ -146,6 +146,26 @@ annotations. Neither was caused by that branch and neither is in its scope.
   *Landed (v0.15.70.0):* the field is **deleted**, not synced, with `private: true` in its place —
   see the S9-leftovers item below for why one fact beats two that must agree.
 
+## Surfaced by the gate-blindness leftovers pass (v0.15.72.0) — recorded, not fixed
+
+Found by running the full suite against the merged state and then against a clean detached worktree at
+`origin/main` to classify. Neither was caused by that branch.
+
+- [ ] **Two qa-plan-orchestrator tests are RED on `main` and nothing noticed.** Verified failing at
+  `origin/main` 26a8e395 with no local changes, so they merged red — the same shape as the qbt-ratchet
+  drift recorded under v0.15.71.0, and for the same reason: no trigger ran them. Neither is inside the
+  CI scope `.github/workflows/tests.yml` runs (`lib/tests/`, `lib/run-trace/tests/`,
+  `tools/run-dashboard/tests/`, `test-support/tests/`), so the new job will not catch them either —
+  which is the more interesting half of this item.
+  (a) `skillGovernance/featureKeyedBacklink.test.mjs:11` dies `ENOENT` on
+  `knowledge/domain/advanced-sort-editor-column-axis-metric-sort-library-report-BCIN-8337.md`, which
+  exists on disk as `…md.archived-20260724` — the article was archived and the test pinned to it was
+  not. (b) `runPhase2_5.test.mjs` case *"(a) matching digest -> spine reused, no re-dispatch"* expects
+  no dispatch but `resolveOrDispatchSpine` → `siblingSpineGate.dispatchAttempt` →
+  `spawnAgents.runSingleAgent` throws `OrchestratorSpawnSignal`, so on a MATCHING digest the gate
+  re-dispatches. Decide per case whether the reuse path regressed or the fixture no longer produces a
+  matching digest — the first is a real bug in spine reuse, the second a stale test.
+
 ## Surfaced by the gate-blindness pass (v0.15.70.0) — all four landed in v0.15.72.0
 
 Found while separating an absent `run.json` from an unreadable one. None was caused by that branch and
