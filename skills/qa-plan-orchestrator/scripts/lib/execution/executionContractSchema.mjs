@@ -7,8 +7,7 @@
 // have empty actions/oracles; deferred_coverage rows need the full approval
 // shape; feedback probes stay inside the sanitized allowlist. Pure — no I/O.
 import { EXECUTION_ROUTES } from './fixtureFeasibilityContract.mjs'
-import { routeForSurface } from './executionRouteInference.mjs'
-import { PLATFORM_ROUTES } from './platformRoutes.mjs'
+import { routeSurfaceFailure, manualGateFailures } from './executionRouteGateRules.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
 export const EXECUTION_CONTRACT_SCHEMA_VERSION = 1
@@ -17,7 +16,6 @@ export const CAMPAIGN_STATUSES = Object.freeze(['pending', 'conditional', 'defer
 export const CANARY_KINDS = Object.freeze(['mandatory', 'budget', 'diagnostic'])
 export const CANARY_UNLOCKS = Object.freeze(['master_pass', 'always'])
 export const RESET_KINDS = Object.freeze(['none', 'restore_fixture', 'recreate_fixture', 'fresh_session', 'manual'])
-export const GATED_ROUTES = Object.freeze(['manual', 'workstation_native_editor', 'mobile'])
 export const FIXTURE_BINDINGS = Object.freeze(['bound', 'none_required', 'unbound'])
 export const ID_MIGRATION_KINDS = Object.freeze(['campaign', 'check'])
 export const PROBE_EVIDENCE_ALLOWLIST = Object.freeze(['surface', 'route', 'status', 'result_ref', 'environment_alias', 'build', 'observed_at'])
@@ -100,26 +98,6 @@ function masterAndCanaryFailures(campaign, label, fail) {
   }
 }
 
-// A campaign's route must be able to reach the coordinate it is dispatched on. The builder
-// now derives one from the other (executionRouteInference.mjs), but this validator also
-// reads hand-edited and previously-frozen contracts, and BCIN-8194 is what a silent
-// disagreement costs: 20 campaigns declared `route: browser` against mobile-platform
-// masters, raised zero failures here, and surfaced two stages later as nine units that
-// could not be dispatched at all and two gate waivers a human had to sign.
-//
-// Only a KNOWN platform is judged. An unregistered one means the surface registry has grown
-// past the route table — real, but it is the resolver's job to report, and inventing a
-// verdict for it here would be the same guessing this check exists to stop.
-function routeSurfaceFailure(campaign, label, fail) {
-  const surface = trimmed(campaign?.master?.surface)
-  const expected = surface ? routeForSurface(surface, PLATFORM_ROUTES) : null
-  if (!expected || expected === campaign?.route) return
-  fail(
-    `${label}: master surface "${surface}" is a ${expected} coordinate but the campaign declares `
-    + `route "${campaign?.route}" — a campaign cannot be dispatched on a surface its route cannot reach`,
-  )
-}
-
 function campaignFailures(campaign, index, campaignIds, fail) {
   const label = trimmed(campaign?.display_id) || `campaigns[${index}]`
   if (!idOf('campaign').test(trimmed(campaign?.id))) fail(`${label}: id is not a canonical campaign_<8-hex> semantic id`)
@@ -141,25 +119,6 @@ function campaignFailures(campaign, index, campaignIds, fail) {
   const checks = Array.isArray(campaign?.checks) ? campaign.checks : []
   if (checks.length === 0) fail(`${label}: campaign has zero checks — nothing executable to promote`)
   checks.forEach((check, i) => checkFailures(check, `${label} checks[${i}]`, fail))
-}
-
-// `campaigns` is the ALREADY schema-resolved array (see arrayOrFail below) —
-// never re-reads contract.campaigns raw, so a non-array value can't crash
-// this pass after already being reported as its own failure.
-function manualGateFailures(contract, campaigns, fail) {
-  const byId = new Map(campaigns.map((c) => [c?.id, c]))
-  for (const [i, gate] of (Array.isArray(contract.manual_gates) ? contract.manual_gates : []).entries()) {
-    const campaign = byId.get(gate?.campaign_id)
-    if (!campaign) fail(`manual_gates[${i}]: campaign_id "${gate?.campaign_id}" does not resolve`)
-    if (!GATED_ROUTES.includes(gate?.route)) fail(`manual_gates[${i}]: route must be one of ${GATED_ROUTES.join('/')}`)
-    if (campaign && isP01(campaign.priority) && (!nonEmpty(gate?.owner) || !nonEmpty(gate?.evidence_schema))) {
-      fail(`manual_gates[${i}]: P0/P1 campaign ${campaign.display_id ?? campaign.id} requires an explicit gate owner and evidence schema`)
-    }
-  }
-  const gated = new Set((contract.manual_gates ?? []).map((g) => g?.campaign_id))
-  for (const campaign of campaigns.filter((c) => GATED_ROUTES.includes(c?.route) && !gated.has(c?.id))) {
-    fail(`${campaign.display_id ?? campaign.id}: route "${campaign.route}" requires an explicit manual_gates[] entry`)
-  }
 }
 
 // Fail-closed array read: absent is empty (no complaint — callers decide

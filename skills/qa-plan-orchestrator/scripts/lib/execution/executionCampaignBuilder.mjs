@@ -18,7 +18,7 @@ import { selectMasterCoordinate, classifyActionKind } from './executionMasterSel
 import { uniqSorted, highestPriority } from './executionCampaignGrouping.mjs'
 import { resolveCampaignRoute } from './executionRouteInference.mjs'
 import { PLATFORM_ROUTES } from './platformRoutes.mjs'
-import { GATED_ROUTES } from './executionContractSchema.mjs'
+import { GATED_ROUTES } from './executionRouteGateRules.mjs'
 import { projectObservableIterates } from './executionObservableProjection.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()

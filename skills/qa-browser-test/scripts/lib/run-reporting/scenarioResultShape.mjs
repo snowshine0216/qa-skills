@@ -30,11 +30,16 @@ export function scenarioResultProblems(result) {
 /**
  * Throws a named, attributable error when `result` is malformed; returns it otherwise.
  *
+ * An ABSENT result (null/undefined) passes through untouched — "this unit produced no
+ * result.json" is a normal, separately-handled state, not a malformed one. Only a present
+ * value is judged.
+ *
  * Fail-closed on purpose. A report built from a result whose fields are the wrong type is a
  * report that silently omits that unit's evidence — worse than a stage that stops and says
  * which file to fix.
  */
 export function assertScenarioResultShape(result, unitId) {
+  if (result === null || result === undefined) return result
   const problems = scenarioResultProblems(result)
   if (problems.length === 0) return result
   const error = new Error(

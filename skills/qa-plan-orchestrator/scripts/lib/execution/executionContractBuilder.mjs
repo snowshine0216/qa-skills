@@ -18,8 +18,9 @@ import {
   deriveScenarioMeta, partitionJourneys, groupStateCompatible,
 } from './executionCampaignGrouping.mjs'
 import {
-  EXECUTION_CONTRACT_SCHEMA_VERSION, BROWSER_COVERAGE_CONTRACT_VERSION, GATED_ROUTES,
+  EXECUTION_CONTRACT_SCHEMA_VERSION, BROWSER_COVERAGE_CONTRACT_VERSION,
 } from './executionContractSchema.mjs'
+import { GATED_ROUTES } from './executionRouteGateRules.mjs'
 import { buildProbes, buildIdMigrations, normalizeDeferred } from './executionContractFeedback.mjs'
 import { applyObservableEscalations } from './executionObservableProjection.mjs'
 import { buildCampaign } from './executionCampaignBuilder.mjs'

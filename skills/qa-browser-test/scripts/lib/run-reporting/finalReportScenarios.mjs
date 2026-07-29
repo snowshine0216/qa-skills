@@ -21,10 +21,9 @@ import { assertScenarioResultShape } from './scenarioResultShape.mjs'
 // `TypeError: (r.observations || []).map is not a function` that killed Stage 8 could not say.
 export async function readUnitScenarioResults(runDir) {
   const ids = (await listUnitDirNames(runDir)).sort()
-  const results = await Promise.all(ids.map(async (id) => {
-    const result = await readJson(unitResultPath(scenarioContainerDir(runDir, id)), null)
-    return result === null ? null : assertScenarioResultShape(result, id)
-  }))
+  const results = await Promise.all(ids.map(async (id) => assertScenarioResultShape(
+    await readJson(unitResultPath(scenarioContainerDir(runDir, id)), null), id,
+  )))
   return results.filter(Boolean)
 }
 
