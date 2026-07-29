@@ -384,9 +384,10 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   // keys purely on kind/unitId/generation) and applies identically whether this request is
   // serial or lane-parallel — a serial dispatch still lands under a real generation (the
   // `?? 1` default above), so it gets its own scratch container too, not just a shared one.
-  // Both QA_BROWSER_SCRATCH_DIR and TMPDIR point at it: TMPDIR redirects any tool that
-  // shells out to the OS temp dir by convention, QA_BROWSER_SCRATCH_DIR is the explicit
-  // name the prompt/briefing teaches the executor to read.
+  // It is published ONLY as QA_BROWSER_SCRATCH_DIR. TMPDIR is deliberately NOT overridden
+  // (BCIN-8194): playwright-cli derives its socket from $TMPDIR, ~209 bytes under a
+  // run-scoped scratch path against the 104-byte `sun_path` cap — so every unit's session
+  // open failed silently, whatever the session name. See scenarioRunnerTmpdirSocketCap.test.mjs.
   const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, gen)
   return {
     requests: [
@@ -405,7 +406,6 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_UNIT_ID: scenario.id,
             QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
             QA_BROWSER_SCRATCH_DIR: scratchDir,
-            TMPDIR: scratchDir,
           },
           requires_env: BROWSER_UNIT_REQUIRED_ENV,
         },

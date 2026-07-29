@@ -61,11 +61,14 @@ For phases `0..3` and `5..6`:
 
 **Phase 2 defect-analysis artifact gate:** When no prior defects-analysis run exists, phase 2 auto-invokes the `defects-analysis` skill. That child exits at its first `SPAWN_MANIFEST` without producing artifacts, so phase 2 verifies the consumable artifacts (`<KEY>_REPORT_FINAL.md`/`_REPORT_DRAFT.md`, or `context/defect_index.json`/`jira_raw.json`) exist before continuing. If they are missing it BLOCKs (exit 2) — run the `defects-analysis` skill separately to completion, or point `DEFECTS_RUN_ROOT` at an existing run, then re-run phase 2 (this prevents a false "no defects found" summary).
 
-**Phase 4 review + approval gate (automated review max 3 rounds, then a mandatory human approval handshake):**
-1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>`.
-2. Spawn review subagent via `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`. Subagent is **report-only** — it writes findings but does NOT edit the draft.
+**Phase 4 review + refactor + approval gate (automated review max 3 rounds, then a mandatory human approval handshake):**
+
+Phase 4 uses the same split review pattern as qa-plan-orchestrator's phase 5a/5b: qa-reviewer writes findings only, a dedicated `qa-summary-refactor` subagent applies fixes.
+
+1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`.
+2. Spawn review subagent via `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`. Subagent is **report-only** — it writes findings (`context/phase4_review_notes.md`, `context/phase4_review_delta.md`) but does NOT edit the draft.
 3. Re-run `scripts/phase4.sh <feature_key> <run_dir> --post`, which reads `context/phase4_review_delta.md` for the verdict.
-4. If verdict is `return phase4`: phase 4 advances a review round (`MAX_ROUNDS=3`) and re-emits the review manifest. Loop back to step 2. After 3 rounds without `accept`, phase 4 BLOCKs (exit 2).
+4. If verdict is `return phase4`: phase 4 advances the round counter (`MAX_ROUNDS=3`) and emits `phase4_refactor_manifest.json` with `agentName: "qa-summary-refactor"` instead of re-emitting the review manifest. Spawn it the same way; it reads `context/phase4_review_notes.md`'s `## Blocking Findings` and rewrites the draft in place — **edit-only**, does not re-judge findings. Re-run `--post` again: phase 4 detects the completed refactor pass and emits a **fresh** review manifest (round N+1) rather than re-validating the stale delta left on disk. Loop back to step 2. After 3 rounds without `accept`, phase 4 BLOCKs (exit 2).
 5. If verdict is `accept`: phase 4 sets `overall_status=awaiting_approval`, prints the draft plus `Awaiting APPROVE or revision feedback`, and **exits 2** — it does NOT proceed automatically.
 6. **Human approval handshake (required before publish):**
    a. The operator reviews the rendered draft.
