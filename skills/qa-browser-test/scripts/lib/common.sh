@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 
-COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Parameter expansion, not `dirname`: see run.sh's prologue for the measurement.
+# Sourcing this file cost ~1.05s under two concurrent suite runs against ~0.25s
+# for a bare bash, almost all of it external execs. `if` rather than `x && y`
+# because callers source this under `set -e`.
+_qbt_src="${BASH_SOURCE[0]}"
+_qbt_dir="${_qbt_src%/*}"
+if [[ "${_qbt_dir}" == "${_qbt_src}" ]]; then
+  _qbt_dir='.'
+elif [[ -z "${_qbt_dir}" ]]; then
+  _qbt_dir='/'
+fi
+COMMON_DIR="$(cd "${_qbt_dir}" && pwd)"
+unset _qbt_src _qbt_dir
 SKILL_ROOT="$(cd "${COMMON_DIR}/../.." && pwd)"
 
 # CODE root vs DATA root — the same directory in the main checkout and DIFFERENT

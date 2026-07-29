@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
@@ -43,13 +43,13 @@ function writeUnit(runDir, result, attempt) {
 }
 
 const run = (runDir, ...args) =>
-  spawnSync(process.execPath, [RUNSTAGE, 'reingest-unit', runDir, ...args], { encoding: 'utf8', timeout: 20000 })
+  spawnResilient(process.execPath, [RUNSTAGE, 'reingest-unit', runDir, ...args], { encoding: 'utf8', timeout: 20000 })
 
 const journalEvents = (runDir) =>
   JSON.parse(readFileSync(join(runDir, 'coverage_v3_unit_journal.json'), 'utf8')).events
 
 describe('runStage reingest-unit (subprocess)', () => {
-  it('lands a corrective event for an already-terminal unit without hand-editing the journal', () => {
+  it('lands a corrective event for an already-terminal unit without hand-editing the journal', { timeout: 80000 }, () => {
     const runDir = seedRun()
     try {
       writeUnit(runDir, {
@@ -77,7 +77,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('refuses a unit that is not in the frozen manifest', () => {
+  it('refuses a unit that is not in the frozen manifest', { timeout: 40000 }, () => {
     const runDir = seedRun()
     try {
       const r = run(runDir, '--unit-id', 'campaign_deadbeef:master')
@@ -88,7 +88,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('requires --unit-id', () => {
+  it('requires --unit-id', { timeout: 40000 }, () => {
     const runDir = seedRun()
     try {
       expect(run(runDir).status).not.toBe(0)
@@ -97,7 +97,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('refuses a run with no frozen v3 manifest', () => {
+  it('refuses a run with no frozen v3 manifest', { timeout: 40000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reingest-cli-nov3-'))
     try {
       const r = run(runDir, '--unit-id', UNIT_ID)

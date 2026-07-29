@@ -8,7 +8,7 @@
 // verdict is the whole point of the step, so it is asserted end to end against a
 // run directory rather than against the reducer in isolation.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -197,13 +197,13 @@ describe('runReportCli — exit codes', () => {
 
   // The main guard is never exercised by the calls above, per this repo's
   // "never mock the module under test" rule.
-  it('runs as a subprocess and exits with the code it returned', () => {
+  it('runs as a subprocess and exits with the code it returned', { timeout: 40000 }, () => {
     completeRun(runDir)
-    const ok = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 10000 })
+    const ok = spawnResilient(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 10000 })
     expect(ok.status).toBe(0)
     expect(ok.stdout).toContain('finalized')
 
-    const usage = spawnSync(process.execPath, [CLI], { encoding: 'utf8', timeout: 10000 })
+    const usage = spawnResilient(process.execPath, [CLI], { encoding: 'utf8', timeout: 10000 })
     expect(usage.status).toBe(2)
     expect(usage.stderr).toContain('Usage:')
   })

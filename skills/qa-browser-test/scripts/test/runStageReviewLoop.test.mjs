@@ -9,9 +9,9 @@
  *
  * Isolation strategy:
  *   - Each test uses a real mkdtempSync temp dir (cleaned up in finally blocks)
- *   - Tests drive runStage.mjs via spawnSync (subprocess tests)
+ *   - Tests drive runStage.mjs via spawnResilient (subprocess tests)
  *   - Pre-writes review_result.md with fixture content (simulates reviewer subagent output)
- *   - vi.mock is NOT used — mocks do not cross process boundaries in spawnSync tests
+ *   - vi.mock is NOT used — mocks do not cross process boundaries in spawnResilient tests
  */
 
 import { describe, it, expect } from 'vitest'
@@ -19,7 +19,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/reviewRubrics.mjs'
@@ -109,7 +109,7 @@ function makeReviewInProgressTask(runId, iteration = 0) {
 // ── Task 14: coverage-contract v2 delegates to the sharded review stage ─────
 //
 // Drives the ACTUAL runStage.mjs `test_plan` then `review` stages via subprocess
-// (spawnSync — mocks don't cross process boundaries), reusing the SAME v2 fixture
+// (spawnResilient — mocks don't cross process boundaries), reusing the SAME v2 fixture
 // runStageTestPlanV2Dispatch.test.mjs / coverageContractE2E.test.mjs already
 // validated end-to-end (a hand-authored manifest disconnected from its own source
 // plan text would fail the deterministic coverage gate before review is ever
@@ -132,7 +132,7 @@ function seedV2ReviewRunDir(runId) {
 }
 
 function runStage(runDir, stage) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
 }
 
 // Fill every unit's Setup placeholder in a staged shard file, exactly as the
@@ -228,7 +228,7 @@ function findReviewRequest(manifest, targetId) {
 }
 
 describe('runStage — v2 rewriteRequests reconstruct from events.jsonl (no side file)', () => {
-  it('a FAILing shard drives a real rewrite dispatch, then a SECOND rewrite attempt after an unresolved staged edit — review_rewrite_requests.json is never created', () => {
+  it('a FAILing shard drives a real rewrite dispatch, then a SECOND rewrite attempt after an unresolved staged edit — review_rewrite_requests.json is never created', { timeout: 120000 }, () => {
     const runDir = seedV2ReviewRunDir('CC-V2-REWRITE-EVENTS')
     try {
       completeV2TestPlan(runDir)
@@ -317,7 +317,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-01'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })
@@ -360,7 +360,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-02'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'false' },
         timeout: 15000,
       })
@@ -398,7 +398,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('REVIEW-LOOP-03'), strategy_test_run_dir: '/tmp/test-st-run-dir' }))
 
-      const result = spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+      const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
         timeout: 15000,
       })

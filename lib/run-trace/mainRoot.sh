@@ -33,7 +33,13 @@ qa_skills_main_repo_root() {
 
   common_dir="$(git -C "${start}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
   if [[ -n "${common_dir}" && "${common_dir}" == /* ]]; then
-    (cd "$(dirname "${common_dir}")" && pwd -P)
+    # `${x%/*}` rather than `dirname`: this runs on EVERY invocation of every
+    # skill entrypoint that sources a common.sh, and on a loaded host an
+    # external exec costs ~0.25s (see run.sh's prologue for the measurement).
+    # `common_dir` is guaranteed absolute by the guard above, so the only shape
+    # needing care is a root child ('/.git'), where stripping leaves ''.
+    local parent="${common_dir%/*}"
+    (cd "${parent:-/}" && pwd -P)
     return 0
   fi
 

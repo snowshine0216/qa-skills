@@ -1,7 +1,7 @@
 /**
  * Subprocess smoke tests for the v2 review loop's fail-closed + `review_exhausted`
  * behavior (Task 5, ADR 0024 decision 10 / plan D9). These exercise the REAL
- * runStage.mjs main-guard code path via spawnSync, on a synthetic but exact-shaped
+ * runStage.mjs main-guard code path via spawnResilient, on a synthetic but exact-shaped
  * v2 fixture set (coverage_execution_manifest.json + matching test_progress.md +
  * qa_plan_input.md) — vi.mock is not used (mocks do not cross process boundaries).
  *
@@ -19,7 +19,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask, loadState, saveState } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
@@ -162,7 +162,7 @@ function writeV2RunDir(runId, { iteration, skipConfirm = false, reviewResultMd, 
 }
 
 function runReviewStage(runDir, envOverrides = {}) {
-  return spawnSync(NODE, [RUNSTAGE_PATH, 'review', runDir], {
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
     env: { ...process.env, ...envOverrides },
     timeout: 15000,
   })

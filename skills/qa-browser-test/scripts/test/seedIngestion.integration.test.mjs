@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 const RUN_STAGE = new URL('../lib/pipeline/runStage.mjs', import.meta.url).pathname
 const MATRIX_FIXTURE = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
@@ -38,7 +38,7 @@ function writeSeed(runDir, obj = MINIMAL_SEED) {
 }
 
 function runInitStage(runDir, args) {
-  return spawnSync(process.execPath, [RUN_STAGE, 'init', runDir, ...args], {
+  return spawnResilient(process.execPath, [RUN_STAGE, 'init', runDir, ...args], {
     encoding: 'utf8',
     env: {
       ...process.env,

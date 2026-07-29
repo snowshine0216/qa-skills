@@ -1,23 +1,31 @@
-// The run-dashboard server — a READ-ONLY viewer over the S6/S7 reducers.
+// The run-dashboard server — a viewer over the S6/S7 reducers with exactly ONE
+// write surface.
 //
-// Two properties are load-bearing and both are tested here rather than asserted
-// in a comment:
+// Three properties are load-bearing and all three are tested here rather than
+// asserted in a comment:
 //
-//   READ-ONLY   the parent plan's S9 included `POST /api/annotate`; it is cut
-//               (plan decision 2), so no mutating method may reach a handler.
-//               A grep of the source for POST/PUT/DELETE is part of the test,
-//               because a route added later would pass every other test here.
-//   CONFINED    `/api/artifact` serves bytes off disk. Every path it accepts is
-//               resolved and checked against the run directory, so `../` and an
-//               absolute path pointing elsewhere are both refused with 403 —
-//               not 404, which would read as "no such file" and hide the
-//               attempt.
+//   BOUNDED     the server was read-only; S9-minimal's decision 2 cut
+//               `POST /api/annotate` on the gate "annotations are only worth
+//               building once something consumes them". That is reversed, and
+//               what replaces read-only is not "writable" but bounded: one
+//               route, declared in one constant, everything else still 405. A
+//               grep of the source is part of the test, because a second write
+//               route added tomorrow would pass every runtime assertion here by
+//               simply not being requested.
+//   CONFINED    `/api/artifact` serves bytes off disk and `/api/annotate` puts
+//               bytes on it. Both derive their path from validated coordinates
+//               and refuse anything landing outside with 403 — not 404, which
+//               would read as "no such file" and hide the attempt.
+//   UNCHANGED   annotating a run writes NOTHING into that run's directory. The
+//               completeness gate, the report's staleness check and the
+//               artifact walk all measure it, so a viewer that wrote there
+//               would change their answers by being used.
 //
 // The subprocess test is the one that proves the main guard fires and the
 // process actually listens; the in-process tests exercise the routes.
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -37,6 +45,7 @@ const RUN_ID = '20260728T034041Z-abcdef12'
 const ARTIFACT_BODY = '# a real artifact\nwith bytes\n'
 
 let mainRoot
+let runDir
 let server
 let base
 
@@ -97,7 +106,11 @@ const get = async (path) => {
 }
 
 beforeAll(async () => {
-  ({ mainRoot } = { mainRoot: seedRun().root })
+  const seeded = seedRun()
+  mainRoot = seeded.root
+  // Captured so the annotation tests can assert the run directory is UNTOUCHED
+  // by a write — the property that justifies storing annotations elsewhere.
+  runDir = seeded.runDir
   server = startServer({ mainRoot, port: 0, floor: null })
   await new Promise((resolve) => server.once('listening', resolve))
   base = `http://127.0.0.1:${server.address().port}`
@@ -278,21 +291,171 @@ describe('GET /api/artifact', () => {
   })
 })
 
-describe('the server is read-only', () => {
-  it('refuses every mutating method with 405', async () => {
+// The server was read-only, and S9-minimal's decision 2 said annotations were
+// worth building only once something consumed them. That decision is reversed:
+// the page renders them inline and `runTrace.mjs annotations` reads them from
+// the CLI, so the store is not write-only.
+//
+// What replaces "read-only" is not "writable" — it is BOUNDED. There is exactly
+// one write route, it is declared in one constant, and everything else that
+// could mutate is still refused. The source grep below is the part that matters:
+// a second write route added tomorrow would satisfy every runtime assertion
+// here by simply not being requested.
+describe('the server has exactly one write surface', () => {
+  it('refuses every mutating method on every other path with 405', async () => {
     for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
       const response = await fetch(`${base}/api/index`, { method })
-      expect(response.status, `${method} must be refused`).toBe(405)
+      expect(response.status, `${method} /api/index must be refused`).toBe(405)
+      expect((await response.json()).error).toBe('NOT_THE_WRITE_SURFACE')
     }
   })
 
-  it('has no write route in its source at all', () => {
-    // Not a runtime check: a POST handler added tomorrow would satisfy every
-    // assertion above by simply not being requested. This reads the file.
+  it('refuses PUT, DELETE and PATCH even on the annotate path — the store is append-only', async () => {
+    for (const method of ['PUT', 'DELETE', 'PATCH']) {
+      const response = await fetch(`${base}/api/annotate`, { method })
+      expect(response.status, `${method} /api/annotate must be refused`).toBe(405)
+    }
+  })
+
+  it('names the one permitted write in its Allow header rather than claiming GET only', async () => {
+    const response = await fetch(`${base}/api/index`, { method: 'DELETE' })
+    expect(response.headers.get('allow')).toContain('POST /api/annotate')
+  })
+
+  it('declares its whole write surface in ONE constant, so a second route cannot slip in', () => {
     const source = readFileSync(join(TOOL_ROOT, 'server.mjs'), 'utf8')
     const handlers = source.match(/^(?!\s*\/\/).*['"`](POST|PUT|DELETE|PATCH)['"`]/gm) ?? []
-    // The only permitted mentions are inside the 405 refusal list.
-    for (const line of handlers) expect(line).toMatch(/MUTATING_METHODS/)
+    // Every mention must be inside the refusal list or the write-surface
+    // declaration. A third place naming a mutating method fails here.
+    for (const line of handlers) expect(line).toMatch(/MUTATING_METHODS|WRITE_SURFACE/)
+  })
+
+  it('still re-runs nothing, edits no run state and approves no gate', () => {
+    // CODE lines only. The comments name generateRunReport precisely to explain
+    // why the in-memory buildRunReport is used instead, and a grep that fails on
+    // its own explanation teaches the next person to delete the explanation.
+    const code = readFileSync(join(TOOL_ROOT, 'server.mjs'), 'utf8')
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join('\n')
+    expect(code).not.toMatch(/generateRunReport|saveState|writeJsonAtomic|runPhase/)
+  })
+})
+
+describe('POST /api/annotate', () => {
+  const annotate = (payload) => fetch(`${base}/api/annotate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  const target = (over = {}) => ({ skill: SKILL, feature: FEATURE, run_id: RUN_ID, kind: 'phase', ref: 'phase5a', ...over })
+
+  it('accepts an annotation and returns the stored record', async () => {
+    const response = await annotate({ target: target(), severity: 'error', body: 'the 3 gate failures here are round 1, not the verdict' })
+    expect(response.status).toBe(201)
+    const { annotation } = await response.json()
+    expect(annotation).toMatchObject({ severity: 'error', target: { kind: 'phase', ref: 'phase5a' } })
+    expect(annotation.annotation_id).toBeTruthy()
+  })
+
+  it('reads it back on the run route, filed under the row it was written against', async () => {
+    await annotate({ target: target({ kind: 'artifact', ref: '/x/evidence.md', label: 'evidence.md' }), severity: 'blocker', body: 'this is the evidence' })
+    const { annotations } = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
+    expect(annotations.by_target['artifact:/x/evidence.md']).toHaveLength(1)
+    expect(annotations.totals.blocker).toBeGreaterThanOrEqual(1)
+  })
+
+  it('survives a restart, because the store is a file and not memory', async () => {
+    await annotate({ target: target({ kind: 'run', ref: null }), severity: 'note', body: 'this run is the pilot' })
+    const before = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
+
+    server.close()
+    server = startServer({ mainRoot, port: 0 })
+    await new Promise((resolve) => server.once('listening', resolve))
+    base = `http://127.0.0.1:${server.address().port}`
+
+    const after = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
+    expect(after.annotations.totals.total).toBe(before.annotations.totals.total)
+  })
+
+  // The whole reason the store lives outside the run tree: the completeness
+  // gate, the report's staleness check and the artifact walk all measure that
+  // directory, and a viewer that wrote into it would change their answers by
+  // being used.
+  it('writes nothing into the run directory', async () => {
+    const before = readdirSync(runDir)
+    await annotate({ target: target(), severity: 'note', body: 'a note' })
+    expect(readdirSync(runDir)).toEqual(before)
+  })
+
+  it('files the record under output/.annotations, outside every run', async () => {
+    await annotate({ target: target(), severity: 'note', body: 'a note' })
+    const stored = join(mainRoot, 'output', '.annotations', SKILL, FEATURE, `${RUN_ID}.jsonl`)
+    expect(readFileSync(stored, 'utf8')).toMatch(/a note/)
+  })
+
+  // 403 and not 404: a 404 would read as "no such run" and hide the attempt
+  // behind what looks like a typo.
+  it('refuses a traversal in the coordinates with 403, before it looks at the disk', async () => {
+    for (const bad of ['../../etc', '..', 'a/b']) {
+      const response = await annotate({ target: target({ skill: bad }), severity: 'note', body: 'x' })
+      expect(response.status, bad).toBe(403)
+      expect((await response.json()).error).toBe('INVALID_LAYOUT_SEGMENT')
+    }
+  })
+
+  it('404s for a run that is not on disk — annotations attach to real runs', async () => {
+    const response = await annotate({ target: target({ run_id: '20260101T000000Z-nosuchrun' }), severity: 'note', body: 'x' })
+    expect(response.status).toBe(404)
+  })
+
+  it('400s an annotation with an empty body rather than storing a row that says a row exists', async () => {
+    const response = await annotate({ target: target(), severity: 'note', body: '   ' })
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toBe('INVALID_ANNOTATION')
+  })
+
+  it('400s a body that is not JSON', async () => {
+    const response = await fetch(`${base}/api/annotate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not json' })
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toBe('BODY_NOT_JSON')
+  })
+
+  it('413s a body over the cap instead of buffering whatever is sent', async () => {
+    const response = await annotate({ target: target(), severity: 'note', body: 'x'.repeat(100 * 1024) })
+    expect(response.status).toBe(413)
+  })
+
+  // Append-only: a correction is a new record with the same id, and the fold
+  // resolves them. Both are in the file.
+  it('supersedes an earlier annotation when the same id is sent again', async () => {
+    const { annotation } = await annotate({ target: target(), severity: 'note', body: 'first thought' }).then((r) => r.json())
+    await annotate({ annotation_id: annotation.annotation_id, target: target(), severity: 'error', body: 'actually a resume race' })
+
+    const { annotations } = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
+    const current = annotations.by_target['phase:phase5a'].find((row) => row.annotation_id === annotation.annotation_id)
+    expect(current).toMatchObject({ body: 'actually a resume race', severity: 'error', revisions: 2 })
+
+    const stored = readFileSync(join(mainRoot, 'output', '.annotations', SKILL, FEATURE, `${RUN_ID}.jsonl`), 'utf8')
+    expect(stored).toMatch(/first thought/)
+  })
+
+  it('retracts by superseding, leaving the original in the log', async () => {
+    const { annotation } = await annotate({ target: target(), severity: 'note', body: 'never mind this' }).then((r) => r.json())
+    await annotate({ annotation_id: annotation.annotation_id, target: target(), retracted: true, body: '' })
+
+    const { annotations } = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
+    const surviving = (annotations.by_target['phase:phase5a'] ?? []).map((row) => row.annotation_id)
+    expect(surviving).not.toContain(annotation.annotation_id)
+    expect(readFileSync(join(mainRoot, 'output', '.annotations', SKILL, FEATURE, `${RUN_ID}.jsonl`), 'utf8')).toMatch(/never mind this/)
+  })
+
+  // A client-supplied author on a localhost tool with no auth says whatever the
+  // client typed, which is worse than "unknown" — it looks like attribution.
+  it('takes the author from git config, never from the request', async () => {
+    const { annotation } = await annotate({ target: target(), severity: 'note', body: 'x', author: 'someone-else@example.com' }).then((r) => r.json())
+    expect(annotation.author).not.toBe('someone-else@example.com')
   })
 
   it('imports no LLM client anywhere under tools/run-dashboard', () => {

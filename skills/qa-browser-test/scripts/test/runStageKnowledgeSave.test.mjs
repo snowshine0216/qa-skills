@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
@@ -48,7 +48,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     mustSpawn('git', ['add', '.'], { cwd: repoRoot })
     mustSpawn('git', ['commit', '-q', '-m', 'setup'], { cwd: repoRoot })
     // Begin a strategy-test run so finalize has something to consolidate.
-    const begin = spawnSync(process.execPath, [ST_CLI, 'begin', 'TEST-KS-1', '--runs-root', runsRoot, '--repo-root', repoRoot, '--json'], { encoding: 'utf8' })
+    const begin = spawnResilient(process.execPath, [ST_CLI, 'begin', 'TEST-KS-1', '--runs-root', runsRoot, '--repo-root', repoRoot, '--json'], { encoding: 'utf8' })
     expect(begin.status).toBe(0)
     stRunDir = JSON.parse(begin.stdout).run_dir
     seedRunDir(runDir, stRunDir)
@@ -59,8 +59,8 @@ describe('runStage knowledge_save — finalize integration', () => {
     rmSync(runsRoot, { recursive: true, force: true })
   })
 
-  it('marks knowledge_save completed and writes cost_report.json into the strategy-test run dir', () => {
-    const result = spawnSync(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
+  it('marks knowledge_save completed and writes cost_report.json into the strategy-test run dir', { timeout: 40000 }, () => {
+    const result = spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot },
       timeout: 20000,
       encoding: 'utf8',
@@ -72,9 +72,9 @@ describe('runStage knowledge_save — finalize integration', () => {
     expect(existsSync(join(stRunDir, 'cost_report.md'))).toBe(true)
   })
 
-  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', { timeout: 60_000 }, async () => {
+  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', { timeout: 80000 }, async () => {
     // First run.
-    spawnSync(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
+    spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot }, timeout: 20000, encoding: 'utf8',
     })
     const firstMtime = statSync(join(stRunDir, 'cost_report.json')).mtimeMs
@@ -84,7 +84,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     task.stages.knowledge_save = { status: 'pending', started_at: null, completed_at: null }
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
 
-    const second = spawnSync(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
+    const second = spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot }, timeout: 20000, encoding: 'utf8',
     })
     expect(second.status).toBe(0)
@@ -95,10 +95,10 @@ describe('runStage knowledge_save — finalize integration', () => {
     expect(updatedTask.stages.knowledge_save.status).toBe('completed')
   })
 
-  it('marks stage skipped with reason when finalize fails (non-fatal)', () => {
+  it('marks stage skipped with reason when finalize fails (non-fatal)', { timeout: 40000 }, () => {
     // Tamper: corrupt run_state.json so finalizeRun throws RUN_NOT_ACTIVE.
     writeFileSync(join(stRunDir, 'run_state.json'), 'not-valid-json', 'utf8')
-    const result = spawnSync(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
+    const result = spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot }, timeout: 20000, encoding: 'utf8',
     })
     expect(result.status).toBe(0)

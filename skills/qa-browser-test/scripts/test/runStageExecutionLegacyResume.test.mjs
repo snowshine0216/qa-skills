@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -39,7 +39,7 @@ describe('runExecution — legacy resume without test_progress.md', () => {
 
   it('continues from task.scenarios state, emits LEGACY_RESUME warning, dispatches the next pending scenario', () => {
     setupLegacyRun(runDir)
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'LR-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.stderr).toMatch(/LEGACY_RESUME_NO_TEST_PROGRESS/)
@@ -119,7 +119,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     const taskBefore = readFileSync(join(runDir, 'task.json'), 'utf8')
     const progressBefore = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -145,7 +145,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
 
     const taskBefore = readFileSync(join(runDir, 'task.json'), 'utf8')
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -193,7 +193,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     writeFileSync(join(runDir, 'test_progress.md'), progressMd)
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -234,7 +234,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
       coverage_contract_version: 2, source_scenarios: [], execution_units: [], checks: [], dependencies: [],
     }))
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
     })
 
@@ -247,7 +247,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     // hasV2Signal must be false for the exact fixture setupLegacyRun builds, so
     // buildTypedDependencies/the v2 guard are never reached for a v1 run.
     setupLegacyRun(runDir, 'V2G-3')
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'V2G-3' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.stderr).not.toMatch(/V2_MANIFEST_REQUIRED/)

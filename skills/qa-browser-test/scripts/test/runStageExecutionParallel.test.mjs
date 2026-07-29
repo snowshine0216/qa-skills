@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
@@ -86,7 +86,7 @@ function setupN(runDir, n, runId = 'PAR-1') {
 }
 
 function runExec(runDir, env) {
-  const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+  const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
     env: { ...process.env, RUN_ID: 'PAR-1', ...env }, encoding: 'utf8', timeout: 15000,
   })
   expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -221,7 +221,7 @@ describe('runExecution — parallel batch selection skips a dependency-blocked c
 
   it('fills a 2-lane batch with scenario-01 and scenario-03, in order, never dispatching the blocked scenario-02', () => {
     setupMixedDependsOn(runDir)
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, QA_BROWSER_LANES: '2' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)
@@ -291,7 +291,7 @@ describe('runExecution — sharded (v2) parallel result ingestion loses no updat
     writeShardedResult(runDir, U_LIB, { scenario_id: U_LIB, status: 'pass', steps_total: 1, steps_pass: 1 })
     writeShardedResult(runDir, U_WS, { scenario_id: U_WS, status: 'fail', steps_total: 1, steps_pass: 0 })
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'PAR-SHARD-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)

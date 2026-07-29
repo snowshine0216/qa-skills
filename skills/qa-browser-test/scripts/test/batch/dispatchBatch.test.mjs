@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
@@ -18,6 +18,29 @@ import { dispatchBatch } from '../../lib/batch/dispatchBatch.mjs'
 import { computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
+
+// Every subprocess below goes through spawnResilient rather than raw spawnSync.
+//
+// WHY. These suites failed only under load from CONCURRENT worktrees, never in
+// isolation. The cause is not this repo: on a saturated host every external
+// `exec` costs ~0.25s (measured under two concurrent full-suite runs), and a
+// `bash run.sh <verb>` invocation execs several processes, so a spawn that takes
+// 50ms idle can take seconds. spawnSync then returns `status: null` with EMPTY
+// stderr, which reads as "the error message vanished" rather than "the host was
+// busy". run.sh's prologue was cut from five execs to two, and spawnResilient
+// covers the remaining tail by retrying ONLY when the child produced no exit
+// status at all — a child that ran and exited non-zero is never retried, so a
+// genuine failure can never be retried into a pass.
+//
+// BUDGETS. A retry multiplies the worst case, so every test's vitest budget is
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
+// that arithmetic and fails the build when it does not hold; the explicit
+// per-test timeouts below exist to satisfy it, not because the tests are slow.
+const SPAWN_TIMEOUT_MS = 15000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const TWO_SPAWN_BUDGET_MS = 60000
+// 3 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
+const THREE_SPAWN_BUDGET_MS = 90000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -810,19 +833,22 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
     rmSync(envHome, { recursive: true, force: true })
   })
 
-  it('a .env asking for serial dispatches exactly one unit, with no lane auth and no staleness', () => {
+  // Budget set by hand: these two spawns share a HOISTED options object, which
+  // lib/spawnTimeoutBudget.mjs documents (limit #2) that it does not follow — so
+  // the gate cannot check this test and silently reads it as unbudgeted.
+  it('a .env asking for serial dispatches exactly one unit, with no lane auth and no staleness', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)
     writeFileSync(join(envHome, '.env'), 'QA_BROWSER_PARALLEL=false\nQA_BROWSER_LANES=1\n')
     const childEnv = { ...process.env, RUN_ID: 'DB-DOTENV' }
     delete childEnv.QA_BROWSER_LANES
     delete childEnv.QA_BROWSER_PARALLEL
-    const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: 15000 }
+    const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }
 
-    const prep = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
+    const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
     expect(prep.status).toBe(0)
     expect(JSON.parse(prep.stdout).lane_mode).toBe('serial')
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], opts)
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], opts)
     expect(r.stderr).not.toMatch(/PREPARED_BATCH_STALE/)
     expect(r.status).toBe(0)
     expect(JSON.parse(r.stdout).dispatched).toEqual(['scenario-01'])
@@ -835,13 +861,13 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', () => {
+  it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)
     const env = { ...process.env, RUN_ID: 'DB-CLI', QA_BROWSER_LANES: '1' }
-    const prep = spawnSync(process.execPath, [RUNSTAGE, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: 15000 })
+    const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(prep.status).toBe(0)
 
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(0)
     const printed = JSON.parse(r.stdout)
     expect(printed.dispatched).toEqual(['scenario-01'])
@@ -854,15 +880,15 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
 
   it('exits nonzero with NO_PREPARED_BATCH when prep-batch never ran', () => {
     setup(runDir)
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], {
-      env: { ...process.env, RUN_ID: 'DB-CLI2' }, encoding: 'utf8', timeout: 15000,
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], {
+      env: { ...process.env, RUN_ID: 'DB-CLI2' }, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
     })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/NO_PREPARED_BATCH/)
   })
 
   it('exits 1 with a usage message when runDir is omitted', () => {
-    const r = spawnSync(process.execPath, [RUNSTAGE, 'dispatch-batch'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })
@@ -873,25 +899,25 @@ describe('run.sh dispatch-batch dispatch (bash)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-runsh-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('dispatches to the node CLI and books events', () => {
+  it('dispatches to the node CLI and books events', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)
     const env = { ...process.env, QA_BROWSER_LANES: '1' }
-    const prep = spawnSync('bash', [RUN_SH, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: 15000 })
+    const prep = spawnResilient('bash', [RUN_SH, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(prep.status).toBe(0)
-    const r = spawnSync('bash', [RUN_SH, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(true)
   })
 
   it('requires a runDir argument', () => {
-    const r = spawnSync('bash', [RUN_SH, 'dispatch-batch'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'dispatch-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/requires a runDir/)
   })
 
   it('errors on a nonexistent runDir rather than creating one', () => {
     const ghostDir = join(tmpdir(), `dispatch-batch-ghost-${Date.now()}`)
-    const r = spawnSync('bash', [RUN_SH, 'dispatch-batch', ghostDir], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'dispatch-batch', ghostDir], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/No run found/)
     expect(existsSync(ghostDir)).toBe(false)
@@ -899,7 +925,7 @@ describe('run.sh dispatch-batch dispatch (bash)', () => {
 
   it('takes no options — an extra positional argument is a usage error, never reaching the node CLI', () => {
     setup(runDir)
-    const r = spawnSync('bash', [RUN_SH, 'dispatch-batch', runDir, '--force'], { encoding: 'utf8', timeout: 15000 })
+    const r = spawnResilient('bash', [RUN_SH, 'dispatch-batch', runDir, '--force'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/takes no options/)
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)

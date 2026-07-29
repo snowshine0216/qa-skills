@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const MARK_CHECK_CLI_PATH = resolve(SCRIPT_DIR, '../lib/scenario-execution/markCheckCli.mjs')
@@ -34,7 +34,7 @@ function makeRunDir() {
 }
 
 function runMarkCheck(args, opts = {}) {
-  return spawnSync(NODE, [MARK_CHECK_CLI_PATH, 'mark-check', ...args], {
+  return spawnResilient(NODE, [MARK_CHECK_CLI_PATH, 'mark-check', ...args], {
     env: { ...process.env },
     timeout: 10000,
     ...opts,
@@ -76,7 +76,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits non-zero on a stale-generation append', () => {
+  it('exits non-zero on a stale-generation append', { timeout: 40000 }, () => {
     const runDir = makeRunDir()
     try {
       const first = runMarkCheck([runDir, UNIT_ID, 'check-date', '--status', 'pending', '--generation', '3'])

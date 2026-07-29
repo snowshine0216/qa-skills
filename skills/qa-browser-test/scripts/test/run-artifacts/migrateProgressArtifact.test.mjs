@@ -2,7 +2,7 @@
 // sub-migrator (migrateProgressArtifact.mjs) and its wiring into the combined
 // run-artifact orchestrator (migrateRunArtifacts.mjs). Mirrors Task 9's
 // migrateObjectsArtifact.test.mjs shape — every CLI contract is exercised
-// across a real process boundary (spawnSync), with direct store imports used
+// across a real process boundary (spawnResilient), with direct store imports used
 // only to CONSTRUCT preconditions (coexistence, runtime mutation) and to
 // verify canonical state, never to drive the migration under test.
 //
@@ -13,7 +13,7 @@
 // bytes and re-assembles) cannot pass the exact-byte archive assertions.
 
 import { describe, it, expect, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { createHash } from 'node:crypto'
 import {
   mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync,
@@ -40,11 +40,11 @@ const evidencePathOf = (runDir) => join(runDir, 'archive', 'run-artifact-migrati
 const objectsLegacyPathOf = (runDir) => join(runDir, 'objects_to_create.json')
 
 function runProgressCli(runDir) {
-  return spawnSync(process.execPath, [PROGRESS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [PROGRESS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
 }
 
 function runMigrateCli(runDir) {
-  return spawnSync(process.execPath, [RUN_ARTIFACTS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+  return spawnResilient(process.execPath, [RUN_ARTIFACTS_CLI, runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
 }
 
 // ── Fixture manifest / context ──────────────────────────────────────────────

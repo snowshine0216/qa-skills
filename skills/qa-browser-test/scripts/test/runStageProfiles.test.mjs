@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { runProfileCollection } from '../lib/environment/profileCollectionStage.mjs'
 import { defaultTask, saveState } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
@@ -137,7 +137,7 @@ describe('runStage subprocess — profile_collection', () => {
     }))
     writeFileSync(join(tmpDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
 
-    const result = spawnSync(
+    const result = spawnResilient(
       process.execPath,
       [
         'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs',

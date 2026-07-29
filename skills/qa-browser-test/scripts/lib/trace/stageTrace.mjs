@@ -23,9 +23,10 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
+import { buildInvocationRecord, buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { runStageHandler } from '../pipeline/stageHandlerRun.mjs'
 import { declaredStageIo } from './stageDeclaredIo.mjs'
+import { stageInvocationParams } from './stageInvocationParams.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
@@ -87,10 +88,44 @@ const pauseRecord = (ctx, manifestPath) => buildStepRecord({
   reason: `${PAUSE_REASON} ${manifestPath}`,
 })
 
-/** Open a stage and declare its inputs. Never throws. */
-export async function beginStageTrace(runDir, stage) {
+// A stage's inputs are its ARGUMENTS as much as its reads, and only the reads
+// were ever recorded. Emitted between the `open` and the io rows, so the trace
+// reads in the order the stage experienced it.
+//
+// Wrapped, because a params builder that threw would take the stage's `open`
+// with it and turn an instrumentation defect into a dead stage — the negative
+// contract in this module's header forbids exactly that.
+async function appendInvocation(ctx, task) {
+  let resolved
+  try {
+    resolved = stageInvocationParams({ stage: ctx.stage, runDir: ctx.runDir, task, env: process.env })
+  } catch (error) {
+    resolved = {
+      entry: `stageDispatch.mjs ${ctx.stage}`,
+      params: { unresolved: `the parameter builder threw, so this stage's arguments were not recorded: ${describeError(error)}` },
+    }
+  }
+  await appendTrace(ctx.runDir, buildInvocationRecord({
+    stage: ctx.stage,
+    attempt: ctx.attempt,
+    timestamp: nowIso(),
+    entry: resolved.entry,
+    params: resolved.params,
+  }))
+}
+
+/**
+ * Open a stage, record what it was called with, and declare its inputs.
+ * Never throws.
+ *
+ * `task` is optional so the two existing direct callers keep working; without
+ * it the invocation row still carries the stage, the run dir and the env flags,
+ * which is strictly more than the nothing recorded before.
+ */
+export async function beginStageTrace(runDir, stage, task = null) {
   const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage) }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
+  await appendInvocation(ctx, task)
   await appendDeclaredIo(ctx, 'in')
   return ctx
 }
@@ -115,7 +150,10 @@ export async function endStageTrace(ctx, { paused = false, manifestPath = null, 
  * returned, and rethrows whatever it threw.
  */
 export async function runStageTraced({ handler, state, stageOpts, opts }) {
-  const ctx = await beginStageTrace(opts.runDir, opts.stage)
+  // `state.task` is passed rather than re-read from disk: the dispatcher already
+  // holds the loaded state, and a second read here could observe a task.json
+  // half-written by the previous stage's save.
+  const ctx = await beginStageTrace(opts.runDir, opts.stage, state?.task ?? null)
   try {
     const result = await runStageHandler(handler, state, stageOpts, opts)
     await endStageTrace(ctx, { paused: result?.outcome === 'paused', manifestPath: result?.manifestPath ?? null })

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { commitUnit } from '../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../lib/unit-commit/eventsLogger.mjs'
 

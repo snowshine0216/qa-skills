@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'no
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
@@ -56,7 +56,7 @@ function seedRun() {
   return runDir
 }
 
-const run = (runDir, ...args) => spawnSync(
+const run = (runDir, ...args) => spawnResilient(
   process.execPath, [RUNSTAGE, 'record-manual-gate', runDir, ...args], { encoding: 'utf8', timeout: 20000 },
 )
 
@@ -70,7 +70,7 @@ const withRun = (fn) => {
 }
 
 describe('runStage record-manual-gate (subprocess)', () => {
-  it('closes a manual_required unit with an attributed terminal verdict', () => {
+  it('closes a manual_required unit with an attributed terminal verdict', { timeout: 40000 }, () => {
     withRun((runDir) => {
       const r = run(runDir,
         '--unit-id', GATED_UNIT, '--verdict', 'pass',
@@ -91,7 +91,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('accepts every terminal verdict and rejects a non-terminal one', () => {
+  it('accepts every terminal verdict and rejects a non-terminal one', { timeout: 80000 }, () => {
     for (const verdict of ['pass', 'fail', 'blocked', 'unsupported']) {
       withRun((runDir) => {
         const r = run(runDir, '--unit-id', GATED_UNIT, '--verdict', verdict,
@@ -109,7 +109,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('refuses a unit that is not behind a manual gate', () => {
+  it('refuses a unit that is not behind a manual gate', { timeout: 40000 }, () => {
     // A pending browser unit is executed, not attested. Closing it here would let any unit
     // be marked pass by hand while looking like a legitimate gate record.
     withRun((runDir) => {
@@ -122,7 +122,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('refuses a unit that is not in the frozen manifest', () => {
+  it('refuses a unit that is not in the frozen manifest', { timeout: 40000 }, () => {
     withRun((runDir) => {
       const r = run(runDir, '--unit-id', 'campaign_deadbeef:master', '--verdict', 'pass',
         '--reason', 'x', '--approved-by', 'qa-lead')
@@ -131,7 +131,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('requires attribution — a gate result with no human and no reason is not evidence', () => {
+  it('requires attribution — a gate result with no human and no reason is not evidence', { timeout: 80000 }, () => {
     withRun((runDir) => {
       const noReason = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--approved-by', 'qa-lead')
       expect(noReason.status).not.toBe(0)
@@ -145,7 +145,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('is idempotent-safe: a second record supersedes rather than duplicating silently', () => {
+  it('is idempotent-safe: a second record supersedes rather than duplicating silently', { timeout: 80000 }, () => {
     withRun((runDir) => {
       run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'blocked',
         '--reason', 'no device available', '--approved-by', 'qa-lead')

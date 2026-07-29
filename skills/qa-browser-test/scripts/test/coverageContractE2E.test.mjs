@@ -20,7 +20,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 
 import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from '../lib/progress-tracking/parseTestProgress.mjs'
@@ -644,7 +644,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
   })
 
   function runExecutionStage() {
-    return spawnSync(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+    return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
   }
 
   function spawnManifestFromStdout(stdout) {

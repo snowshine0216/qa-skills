@@ -24,6 +24,7 @@ source.
 | PILOT — instrumented BCIN-8194 re-run | [`pilot-bcin-8194.md`](pilot-bcin-8194.md) | **Opus**, supervised |
 | S9 — read-only dashboard (minimal) | [`s9-minimal-dashboard.md`](s9-minimal-dashboard.md) | **Opus** |
 | Leftovers after S9 — gate false positive, bare SyntaxError, backtest | [`leftovers-after-s9.md`](leftovers-after-s9.md) | **Opus** for §1, Sonnet for §2–§3 |
+| Leftovers after dashboard-enhancements — qa-browser-test's inputs, report provenance, annotation reach | [`leftovers-after-dashboard-enhancements.md`](leftovers-after-dashboard-enhancements.md) | **Opus** for §1–§2, Sonnet for §3–§4 |
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
@@ -33,15 +34,30 @@ is the real report the gate asked for. S7 (cross-run index + eligibility floor) 
 [PR #464](https://github.com/xuyin_mstr/qa-skills/pull/464). S9 has a prompt above and is scoped
 **read-only**, deliberately smaller than the parent plan's S9.
 
-**S8 (annotations) still has no prompt, on purpose.** Blind spot 8 is its own gate: annotations are
-only worth building if something consumes them, and no `lib/eval-harness` consumer exists. Until one
-does, the dashboard has no write path and S8 stays unscoped.
+**S8 (annotations) had no prompt on purpose, and was built anyway on explicit instruction** — see the
+S8 paragraph below. Blind spot 8 was its own gate: annotations are only worth building if something
+consumes them, and no `lib/eval-harness` consumer existed. That gate was answered with two other
+consumers rather than waived.
 
 **S9-minimal shipped** in [PR #486](https://github.com/xuyin_mstr/qa-skills/pull/486) (VERSION
 `0.15.67.0`), read-only as scoped. Building it surfaced a false positive in the completeness gate that
 makes the pilot's own verdict wrong — `leftovers-after-s9.md` carries that plus the deferred
 stratified-5 backtest, with root causes located rather than described. **Do its §1 before the
 backtest**, or the zero-point cohort is established against a gate that is known to over-report.
+
+**`leftovers-after-s9.md` §1 and §2 are now done** ([PR #491](https://github.com/xuyin_mstr/qa-skills/pull/491),
+VERSION `0.15.68.0`), so the backtest's blocker is gone. Its §4 and S11 remain open and are carried
+forward in `leftovers-after-dashboard-enhancements.md`.
+
+**S8 is built, and the gate it was held behind was answered rather than waived.**
+[PR #493](https://github.com/xuyin_mstr/qa-skills/pull/493) (VERSION `0.15.69.0`) added operator
+annotations on explicit instruction, reversing `plans/2026-07-29-s9-minimal-dashboard.md` decision 2.
+The reversal ships two consumers in the same change — the page renders annotations inline and
+`runTrace.mjs annotations` reads them from the CLI — so the store is not write-only. That is **not**
+the `lib/eval-harness` consumer blind spot 8 had in mind, which still does not exist; if it is ever
+built, the annotation log with its closed `note | error | blocker` vocabulary is the labelled data it
+wants. The write surface is bounded rather than open: one route, one constant, every other mutating
+method still 405, and a source grep in the test suite so a second route fails the build.
 
 ## Why Opus for all four
 

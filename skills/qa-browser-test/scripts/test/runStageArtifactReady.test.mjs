@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { isUnitEligibleInRun } from '../lib/coverage-contract/v2SchedulerSideEffects.mjs'
@@ -98,7 +98,7 @@ function writeProducerResult(runDir, status) {
 }
 
 function runExecutionStage(runDir) {
-  return spawnSync(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
 }
 
 function spawnManifestFromStdout(runDir, stdout) {
@@ -338,7 +338,7 @@ describe('runExecution (subprocess, temp dir) — serial refuses unit with unmet
 
   it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — before this fix, serial\'s bare .find() ignored typed dependencies entirely and dispatched it', () => {
     setupSerialParityRunDir(runDir)
-    const r = spawnSync(NODE, [RUNSTAGE, 'execution', runDir], {
+    const r = spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r.status).toBe(0)

@@ -73,15 +73,91 @@ describe('declaredPhaseIo — inputs are the phase\'s real prerequisite contract
   it('phase5b declares the four context files assertPhasePrerequisites enforces', () => {
     const task = { latest_draft_path: join(RUN_DIR, 'drafts', 'qa_plan_phase5a_r1.md') }
     expect(ins(declaredPhaseIo('phase5b', FEATURE, RUN_DIR, task))).toEqual([
+      join(RUN_DIR, 'task.json'),
+      join(RUN_DIR, 'run.json'),
       join(RUN_DIR, 'context', `artifact_lookup_${FEATURE}.md`),
       join(RUN_DIR, 'context', `review_notes_${FEATURE}.md`),
       join(RUN_DIR, 'context', `review_delta_${FEATURE}.md`),
       join(RUN_DIR, 'drafts', 'qa_plan_phase5a_r1.md'),
     ])
   })
+})
 
-  it('phase0 has no prerequisites — it is the phase that creates them', () => {
-    expect(ins(declaredPhaseIo('phase0', FEATURE, RUN_DIR, {}))).toEqual([])
+// The bug this section exists to prevent from returning: inputs used to be
+// sourced from resolvePhasePrerequisiteFiles ALONE, which is a prerequisite
+// GATE ("refuse to start unless these exist") and has entries for six phases
+// only. Every other phase therefore declared no inputs at all, and BCIN-8194's
+// pilot rendered seven phases — phase0, phase0_5, phase1, phase2, phase2_5,
+// phase4_5, phase7 — with "no declared inputs" on a run where all seven had
+// read files. The gate table is still used; it is no longer the only source.
+describe('declaredPhaseIo — every phase declares the state it reads', () => {
+  const PIPELINE = [
+    'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a',
+    'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7',
+  ]
+
+  it.each(PIPELINE)('%s declares the two state files loadState reads', (phaseId) => {
+    const declared = ins(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, {}))
+    expect(declared).toContain(join(RUN_DIR, 'task.json'))
+    expect(declared).toContain(join(RUN_DIR, 'run.json'))
+  })
+
+  it('leaves no phase in the pipeline with an empty input set', () => {
+    const empty = PIPELINE.filter((phaseId) => ins(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, {})).length === 0)
+    expect(empty).toEqual([])
+  })
+
+  // phase0 CREATES task.json and run.json. On a fresh run they do not exist
+  // when it opens, so it reads them optionally — `declared: false` keeps them
+  // out of the required-input count instead of reporting the normal first-run
+  // shape as a missing input.
+  it('phase0 reads the state files optionally, because it is the phase that creates them', () => {
+    const state = declaredPhaseIo('phase0', FEATURE, RUN_DIR, {})
+      .filter((entry) => entry.direction === 'in' && entry.path.endsWith('.json'))
+    expect(state.every((entry) => entry.declared === false)).toBe(true)
+  })
+
+  it('phase5b requires the state files it resumes from', () => {
+    const state = declaredPhaseIo('phase5b', FEATURE, RUN_DIR, {})
+      .find((entry) => entry.path === join(RUN_DIR, 'task.json'))
+    expect(state.declared).toBe(true)
+  })
+})
+
+describe('declaredPhaseIo — the per-phase reads, each grounded in its read site', () => {
+  // runPhase0_5.mjs:25 — readCarriedForwardUxEvidence stats this exact path,
+  // and a missing file reads as 0 bytes because its absence IS the answer.
+  it('phase0_5 declares the figma metadata it weighs, optionally', () => {
+    const entry = declaredPhaseIo('phase0_5', FEATURE, RUN_DIR, {})
+      .find((row) => row.path === join(RUN_DIR, 'context', `figma_metadata_${FEATURE}.md`))
+    expect(entry).toMatchObject({ direction: 'in', declared: false })
+  })
+
+  // phase7PlanPromotion.mjs:23 normalizes task.latest_draft_path and :66 reads
+  // it — the draft it promotes to qa_plan_final.md.
+  it('phase7 declares the draft it promotes', () => {
+    const task = { latest_draft_path: join(RUN_DIR, 'drafts', 'qa_plan_phase6_r1.md') }
+    expect(ins(declaredPhaseIo('phase7', FEATURE, RUN_DIR, task)))
+      .toContain(join(RUN_DIR, 'drafts', 'qa_plan_phase6_r1.md'))
+  })
+
+  // :55 reads it only `if` it is there, to lift the Jira summary into the
+  // finalization record.
+  it('phase7 declares the jira issue artifact optionally', () => {
+    const entry = declaredPhaseIo('phase7', FEATURE, RUN_DIR, {})
+      .find((row) => row.path === join(RUN_DIR, 'context', `jira_issue_${FEATURE}.md`))
+    expect(entry).toMatchObject({ direction: 'in', declared: false })
+  })
+
+  // A phase must not declare the same file twice — the artifact ledger keys on
+  // path, so a duplicate inflates declared_in and makes the count disagree with
+  // the list the dashboard renders beside it.
+  it('never declares the same path twice', () => {
+    const task = { latest_draft_path: join(RUN_DIR, 'drafts', 'qa_plan_phase5a_r1.md') }
+    for (const phaseId of ['phase0', 'phase5b', 'phase6', 'phase7']) {
+      const paths = ins(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, task))
+      expect(new Set(paths).size, phaseId).toBe(paths.length)
+    }
   })
 })
 

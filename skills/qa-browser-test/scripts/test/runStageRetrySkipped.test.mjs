@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { createStrategyTestRepoFixture } from './testHelpers.mjs'
@@ -25,7 +25,7 @@ describe('runStage — RECONCILE_PROGRESS lifts skipped → pending', () => {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(t))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('LIFT-1'), strategy_test_run_dir: '/tmp/st-stub' }))
 
-      const r = spawnSync(process.execPath, [RUNSTAGE, 'knowledge_save', runDir], {
+      const r = spawnResilient(process.execPath, [RUNSTAGE, 'knowledge_save', runDir], {
         env: {
           ...process.env,
           RUN_ID: 'LIFT-1',
