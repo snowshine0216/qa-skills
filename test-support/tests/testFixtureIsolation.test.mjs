@@ -52,7 +52,16 @@ const OUTPUT_RE = /output\/qa-plan-orchestrator|['"]output['"]\s*,\s*['"]qa-plan
 const SELF = 'test-support/tests/testFixtureIsolation.test.mjs'
 
 function trackedTestFiles() {
-  const out = execFileSync('git', ['ls-files', '*.test.mjs'], { cwd: REPO_ROOT, encoding: 'utf8' })
+// MEASURED, not guessed. An instrumented probe timed every `git` child these tests
+// start: 901ms max IDLE and 1494ms max under SIX concurrent full-suite runs across
+// 382 samples (p99 1266ms) — about 2x amplification, NOT the 13.4x a node startup
+// took in the same run. 4000 is 2.7x that worst case, so it catches a WEDGED git
+// and never a merely slow one. Derivation:
+// docs/handoffs/2026-07-30-unbounded-exec-bounds.md.
+const GIT_TIMEOUT_MS = 4000
+
+  const out = execFileSync('git', ['ls-files', '*.test.mjs'],
+    { cwd: REPO_ROOT, encoding: 'utf8', timeout: GIT_TIMEOUT_MS })
   return out.split('\n').filter((f) => f.trim() !== '' && f !== SELF)
 }
 

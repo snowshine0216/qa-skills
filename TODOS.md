@@ -340,9 +340,22 @@ blamed. Closed in that pass:
 **Still open, by name** (see the KNOWN LIMITS block in `lib/spawnTimeoutBudget.mjs`):
 `IMPORTED-HELPER`, `TAGGED-TEMPLATE-EACH`, `UNBOUNDED-SPAWN`, `ARRAY-METHOD-ITERATION`,
 `HELPER-RECURSION`, `CONSTANT-SCOPE`. `UNBOUNDED-SPAWN` is the load-bearing one: a spawn with
-no `timeout` is not modelled, which is why the gate reports nothing for
-`fix-script-failure/phase4.test.mjs` despite a runtime probe measuring ten children there.
-Bounding those sites is prompt 3 of `docs/handoffs/2026-07-30-next-prompts.md`.
+no `timeout` is not modelled at all.
+
+**2026-07-30 — `lib/` and `test-support/` are now fully bounded** (prompt 3). All 52 unbounded
+exec sites there carry a measured bound, so **0 remain in the verify scope**. Two bounds, because
+one number provably does not fit both: `git` children measured 901ms idle / **1494ms** under six
+concurrent full-suite runs (~2x, 382 samples) and are bounded at 4000; the single node startup
+measured 720ms idle / **9634ms** loaded (**13.4x**) and is bounded at 30000. Method and per-file
+numbers: `docs/handoffs/2026-07-30-unbounded-exec-bounds.md`.
+
+**256 unbounded exec calls remain, every one under `skills/` or `bin/`** — worst are
+`fix-script-failure/phase4.test.mjs` (24), `bin/qa-skills.test.mjs` (22), and
+`defects-analysis/phase1.test.mjs` (17). These are the sites that actually gate prompt 2: its
+39 inversions were measured by assuming a 30000ms bound on children that declare none, so the
+static gate cannot see them until they are bounded. Correcting an earlier claim — prompt 3's own
+site list was entirely inside `lib/`/`test-support/` and never overlapped prompt 2's files, so
+finishing it does **not** on its own unblock prompt 2.
 
 **Also open:** the nine pre-existing over-budget inversions in `qa-plan-orchestrator` listed in
 `test-support/spawnBudgetExemptions.json`. They need a runtime spawn count per skill before a
