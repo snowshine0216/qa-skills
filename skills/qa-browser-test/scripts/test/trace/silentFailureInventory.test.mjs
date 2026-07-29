@@ -50,10 +50,12 @@ const ACCEPTED = Object.freeze({
   // null into an explicit `{ ok: false, reason: 'missing' }` its caller reports.
   'run-reporting/usageEstimator.mjs:RETURN_NULL': 1,
 
-  // runUsageAggregator's readMarkdownUsage: an agent output with no usage block
-  // is the NORMAL case for most agents, and the run-level `tokens_source` label
-  // already reports the resulting coverage as `not_reported`/`mixed`.
-  'run-reporting/runUsageAggregator.mjs:RETURN_NULL': 1,
+  // orchestratorUsage's readMarkdownUsage: an agent output with no usage block is
+  // the NORMAL case for most agents, and the run-level `tokens_source` label
+  // already reports the resulting coverage as `estimated_backfill`/`mixed`.
+  // (Moved here from runUsageAggregator.mjs with the code, under #474 — same
+  // single swallow, same reason, new file.)
+  'run-reporting/orchestratorUsage.mjs:RETURN_NULL': 1,
 })
 
 function walk(dir, out = []) {

@@ -1,14 +1,19 @@
-import { readFile, readdir, writeFile, mkdir, access } from 'node:fs/promises'
-import { join, dirname, extname } from 'node:path'
-import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
+import { readFile, readdir, access } from 'node:fs/promises'
+import { join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
-import { sidecarPathFor, writeEstimatedSidecar } from './depClassifierUsageBackfill.mjs'
+import { defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
+import {
+  readJsonFile,
+  totalsFromUsageJson,
+  captureOrchestratorUsage,
+  backfillOrchestratorUsageSidecars,
+} from './orchestratorUsage.mjs'
 
-const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
+export { backfillOrchestratorUsageSidecars }
+
 const SCOPE_SUBAGENT_AGGREGATE = 'subagent_aggregate'
 const SCOPE_NOT_REPORTED = 'not_reported'
-const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
 
 function emptyTotals() {
   return {
@@ -31,67 +36,11 @@ export function runLevelTokensSource(sources) {
   return 'mixed'
 }
 
-async function readJsonFile(path, fallback) {
-  try { return JSON.parse(await readFile(path, 'utf8')) } catch { return fallback }
-}
 
-async function listSpawnManifestPaths(runDir) {
-  const entries = await readdir(runDir).catch(() => [])
-  return entries.filter(f => SPAWN_MANIFEST_GLOB.test(f)).map(f => join(runDir, f))
-}
 
-async function collectMarkdownRequests(runDir) {
-  const manifests = await listSpawnManifestPaths(runDir)
-  const requests = []
-  for (const path of manifests) {
-    const manifest = await readJsonFile(path, null)
-    for (const r of manifest?.requests || []) {
-      const args = r?.openclaw?.args
-      if (!args?.output_file || !args?.label) continue
-      requests.push({ label: args.label, outputFile: args.output_file, agentName: r.openclaw?.agentName ?? null })
-    }
-  }
-  return requests
-}
 
-// A JSON output_file can never carry a markdown `## Usage`/`<usage>` block — some
-// agent contracts (dep-classifier: "Write ONLY valid JSON to the output file. No
-// markdown wrapping, no commentary") forbid it outright, and even where they
-// don't, parseAgentUsageBlock would spuriously match if the JSON payload's own
-// content happened to contain that literal text. Read the sibling
-// `<label>.usage.json` sidecar instead — the JSON-output equivalent of the
-// markdown block, written next to the same output file.
-async function readJsonSidecarUsage(req) {
-  const sidecarPath = join(dirname(req.outputFile), `${req.label}.usage.json`)
-  const json = await readJsonFile(sidecarPath, null)
-  if (!json) return null
-  const totals = totalsFromUsageJson(json)
-  return { total_tokens: totals.total_tokens, tool_uses: totals.tool_uses, duration_ms: totals.duration_ms }
-}
 
-async function readMarkdownUsage(req) {
-  if (PER_UNIT_AGENTS.has(req.agentName)) return null
-  if (extname(req.outputFile) === '.json') return readJsonSidecarUsage(req)
-  let raw
-  try { raw = await readFile(req.outputFile, 'utf8') } catch { return null }
-  return parseAgentUsageBlock(raw)
-}
 
-function totalsFromUsageJson(json) {
-  const input = Number(json.input_tokens ?? 0)
-  const output = Number(json.output_tokens ?? 0)
-  const cacheRead = Number(json.cache_read_tokens ?? 0)
-  const cacheCreate = Number(json.cache_creation_tokens ?? 0)
-  return {
-    total_tokens: input + output + cacheRead + cacheCreate,
-    input_tokens: input,
-    output_tokens: output,
-    tool_uses: Number(json.tool_uses ?? 0),
-    duration_ms: Number(json.duration_ms ?? 0),
-    usd_estimate: Number(json.usd_estimate ?? 0),
-    tokens_source: typeof json.tokens_source === 'string' ? json.tokens_source : 'not_reported',
-  }
-}
 
 async function collectJsonSidecars(runDir) {
   const out = []
@@ -223,28 +172,13 @@ export async function backfillMissingUsageSidecars({ runDir, writeSidecar = defa
   return expectedKeys
 }
 
-async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
-  await mkdir(dir, { recursive: true })
-  await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
-}
 
-// Idempotent — never overwrites an existing sidecar. Discovery lives here (this
-// module owns the request list); producing the sidecar itself lives in
-// depClassifierUsageBackfill.mjs, which also owns its two recorded failure paths.
-export async function backfillDepClassifierUsageSidecar({ runDir, writeSidecar = defaultWriteSidecar }) {
-  const requests = await collectMarkdownRequests(runDir)
-  const req = requests.find((r) => r.agentName === 'qa-dep-classifier')
-  if (!req) return
-  if (await fileExists(sidecarPathFor(req))) return
-
-  await writeEstimatedSidecar({ runDir, req, writeSidecar })
-}
 
 export async function aggregateRunUsage({ runDir }) {
   // Backfill missing per-unit sidecars before aggregating (idempotent — never overwrites existing).
   // Reuse the expected keys it computed so we don't re-read task.json/objects_to_create.json.
   const expectedKeys = await backfillMissingUsageSidecars({ runDir })
-  await backfillDepClassifierUsageSidecar({ runDir })
+  await backfillOrchestratorUsageSidecars({ runDir })
 
   const totals = emptyTotals()
   const capturedKeys = []
@@ -270,24 +204,21 @@ export async function aggregateRunUsage({ runDir }) {
     if (!seen.has(key)) missingKeys.push(key)
   }
 
-  const requests = await collectMarkdownRequests(runDir)
-  let markdownTokensAdded = false
-  for (const req of requests) {
-    const tokens = await readMarkdownUsage(req)
-    if (!tokens) {
-      if (!PER_UNIT_AGENTS.has(req.agentName)) missingKeys.push(req.label)
-      continue
-    }
-    capturedKeys.push(req.label)
-    totals.total_tokens += Number(tokens.total_tokens ?? 0)
-    totals.tool_uses += Number(tokens.tool_uses ?? 0)
-    totals.duration_ms += Number(tokens.duration_ms ?? 0)
-    markdownTokensAdded = true
-  }
+  const orchestrator = await captureOrchestratorUsage(runDir)
+  capturedKeys.push(...orchestrator.capturedKeys)
+  missingKeys.push(...orchestrator.missingKeys)
+  totals.total_tokens += orchestrator.total_tokens
+  totals.tool_uses += orchestrator.tool_uses
+  totals.duration_ms += orchestrator.duration_ms
+  for (const source of orchestrator.sources) sidecarSources.add(source)
 
-  // If markdown captures added tokens but are not reflected in input/output/usd, the run-level
-  // source is no longer a single pure estimator label ('estimated' or 'estimated_backfill') — mark it 'mixed'.
-  if (markdownTokensAdded && (totals.tokens_source === 'estimated' || totals.tokens_source === 'estimated_backfill')) {
+  // Recomputed AFTER the orchestrator captures contribute their provenance. Folding only the
+  // per-unit container sidecars in left a run whose only numbers came from backfilled
+  // orchestrator estimates while the total still called itself 'not_reported' (#474).
+  totals.tokens_source = runLevelTokensSource(sidecarSources)
+  // Orchestrator tokens land in total_tokens but not input/output/usd, so a pure estimator
+  // label no longer describes the whole picture.
+  if (orchestrator.addedTokens && totals.tokens_source === 'estimated') {
     totals.tokens_source = 'mixed'
   }
 

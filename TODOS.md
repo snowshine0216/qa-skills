@@ -1618,21 +1618,38 @@ index declare itself non-promotable via frontmatter.
 
 All ten `improvement_suggestions.md` findings from run `20260728T100433Z-e4466533` are filed
 with their original file:line evidence. #468/#473/#475/#476 shipped in 0.15.65.0.
+**All remaining items are now closed** — #469/#471/#472 together, then #470/#474/#477/#478.
 
-- [ ] #469 — `failure_kind` conflates cause with propagation. `unsupported`/`deferred` are terminal
-      and non-propagating but UNREACHABLE: `resolveScenarioStatus` emits only `pass|fail|blocked`.
-      Root of #471 and #472 as well; all three bit the pilot in the same afternoon.
-- [ ] #470 — the final report renders a dormant conditional canary as `MISSING_RESULT` and
-      speculates "executor crash". Zero journal events is the tell.
-- [ ] #471 — `fixtureFailureEvents` fans out by fixture NAME filtered on `notTerminal`, so
-      ingestion ORDER decides whether healthy siblings survive. Nothing warns.
-- [ ] #472 — `v3ExecutionDispatch`'s "nothing runnable + not complete" branch cannot tell a
-      genuine deadlock from a P0/P1 unit still mid-flight; both throw and both read as a stage fail.
-- [ ] #474 — `dependency_classification` and `final_report` write no `usage.json` sidecar, so
-      `cost_report`'s total is a floor, not a total, for the two most expensive LLM calls.
-- [ ] #477 — lane preflight validates credentials and login liveness but never compares the
-      Stage-5 object-creation account against the planned Stage-6 lane accounts.
-- [ ] #478 — drafted checks cite a response-time budget `references/standard-qa-checklist.md`
-      does not contain.
-- [ ] Delete `skills/strategy-test/drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md.consolidated`
-      (gitignored, main checkout only) now that its 48 entries are consolidated.
+- [x] #469 — `failure_kind` conflated cause with propagation. Split: propagation is POLICY
+      (per-kind blast radius), closure is STRUCTURE (`unitReachability`, kind-independent).
+      New `unavailable` kind fans out to nothing; `unsupported` is now a legal `result.status`.
+      `deferred` stays operator-only — an executor must not trim its own work.
+- [x] #470 — a dormant conditional canary is rendered `CONDITIONAL (never unlocked — master
+      <id> did not pass)`, not `MISSING_RESULT` with an executor-crash guess. Zero journal
+      events is the tell; the generic synthesis keeps its speculation, where it is correct.
+- [x] #471 — `propagationEventsForFailure` returns `orderSensitive` and the journal records
+      `order_sensitivity`, so a fan-out that depended on ingestion order is never silent.
+- [x] #472 — `classifyIdleDispatch` separates a benign wait (units in flight → return, no
+      stage `fail`) from a real deadlock (throws, naming the stuck units). `selectRunnableUnits`
+      withholds P2/P3 only for P0/P1 that are running or dispatchable.
+- [x] #474 — usage backfill covers every orchestrator-level call, not just the dep-classifier,
+      and `readMarkdownUsage` falls back to the sidecar. A real self-reported block always wins.
+- [x] #477 — `laneFixtureVisibility` compares the Stage-5 creation account against the planned
+      Stage-6 lane accounts and downgrades to serial when per-user fixtures would be invisible.
+- [x] #478 — `standard-qa-checklist.md` states what it is NOT a source of, `phase4b-contract.md`
+      forbids citing it for a number, and a governance test enforces both directions.
+- [x] Deleted `skills/strategy-test/drafts/inbox-archive-2026-07-28-pre-BCIN-8194-pilot.md.consolidated`
+      after verifying all 48 entries landed (47 in the knowledge tree, the 48th is issue #478).
+
+## Known pre-existing failures on `main` (unrelated to the above)
+
+Baseline captured 2026-07-29 at `cef7bc88`: **5 files / 10 tests**. Two more fail only under
+full-suite load and pass in isolation (`defects-analysis/orchestrate.integration`,
+`qa-plan-orchestrator/fixtureGeneration/generateFixture`), so always compare a failure set
+against a full run on `main` rather than trusting one run.
+
+- [ ] `qa-plan-gap-miner` — `run.help` (1), `run.boundaryProposals` (4), `run.missingFindings` (3)
+- [ ] `qa-plan-orchestrator/runPhase2_5` — sibling digest gate (1)
+- [ ] `skillGovernance/featureKeyedBacklink` — ENOENT, not a missing backlink: the article
+      `knowledge/domain/advanced-sort-editor-column-axis-metric-sort-library-report-BCIN-8337.md`
+      does not exist at all. A fix has to CREATE it, not edit a Related section.

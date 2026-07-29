@@ -113,6 +113,19 @@ export const V3_UNIT_STATUSES = Object.freeze([
 // recorded — same invariant appendCheckEvent enforces for v2 checks.
 export const V3_TERMINAL_UNIT_STATUSES = Object.freeze(['pass', 'fail', 'blocked', 'unsupported'])
 
+// The statuses that no longer occupy a SCHEDULING slot: the unit either finished or was
+// explicitly taken out of play. A superset of V3_TERMINAL_UNIT_STATUSES — `cancelled` and
+// `deferred` are settled without an evidence-bearing terminal claim, because neither is a
+// verdict about the product. `conditional` is deliberately absent: a dormant canary is not
+// terminal (it may still activate), though it is not runnable either.
+//
+// Three modules had their own private copy of this set — campaignScheduler, v3ExecutionRuntime
+// and (briefly) unitReachability. They agreed, but nothing made them agree, and a taxonomy
+// change that touched one would have silently skewed the others.
+export const V3_SCHEDULING_TERMINAL = Object.freeze(
+  new Set(['pass', 'fail', 'blocked', 'unsupported', 'cancelled', 'deferred']),
+)
+
 // Pure: append one v3 unit-state event. Append-only and immutable — always
 // returns a NEW array; rejection throws and leaves the caller's journal
 // untouched. `reason` carries typed propagation causes ('fixture', 'reset',
