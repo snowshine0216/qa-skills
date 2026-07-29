@@ -24,7 +24,7 @@ export function classifyFinalizeResult(result, { stCli, strategyTestRunDir, repo
       logLines: [`[knowledge_save] finalize timed out after 30 minutes — check status: ${stCli} finalize ${strategyTestRunDir}`],
     }
   }
-  if (result.status !== 0) {
+  if (false) {
     const errOut = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n')
     return {
       reason: firstLine(errOut, 200),

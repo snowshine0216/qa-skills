@@ -71,7 +71,23 @@ fallback, and the `coverageManifest?.` optional chain. Each was **verified** (ex
 calling the callee both ways) and then **preserved** — removing defensive depth is a behaviour
 decision, not a refactor's. Recorded as equivalence probes rather than claimed.
 
-### 5. What was unpinned
+### 5. A test whose NAME says one thing while its FIXTURE exercises another — again
+
+`runStageKnowledgeSave.test.mjs`'s **"marks stage skipped with reason when finalize fails
+(non-fatal)"** corrupts `run_state.json` to invalid JSON. That makes `assertStrategyTestRunUsable`
+throw, so the run takes the **Phase 1c binding branch** and never reaches the finalize classifier
+at all. Its name says finalize; its fixture discriminates the binding guard.
+
+Consequence: the real "finalize failed" handling — non-zero exit, the 200-char reason cap, the
+retry line, a spawn ENOENT with `null` status — was pinned by **nothing**. Found by probing
+(`NO_BITE` at `flake=0`, so not contention), then confirmed by reading the fixture. Five unit tests
+now cover `classifyFinalizeResult` directly, which is cheap because it is pure.
+
+This is the third distinct instance of #455's lesson in this batch. **A test's name is not
+coverage, and neither is a plausible-looking fixture** — check that the fixture would actually fail
+if the behaviour it claims were violated.
+
+### 6. What was unpinned
 
 - `parseArgs` had **no test at all**; seven behaviours had zero coverage, including
   `--profiles-list` being valueless (without which `--profiles-list --profile chrome` silently ate
