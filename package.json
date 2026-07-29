@@ -31,7 +31,8 @@
     "ratchet:qpo:close": "node test-support/qpo-ratchet/cli.mjs --close-batch",
     "ratchet:qbt": "node test-support/qpo-ratchet/cli.mjs --scope qbt",
     "ratchet:qbt:close": "node test-support/qpo-ratchet/cli.mjs --scope qbt --close-batch",
-    "hooks:install": "bash .githooks/install.sh"
+    "hooks:install": "bash .githooks/install.sh",
+    "ratchet:trace": "node test-support/trace-ratchet/cli.mjs"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",
