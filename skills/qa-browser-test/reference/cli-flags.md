@@ -63,6 +63,7 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 |------|-------------|----------|
 | `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume`) |
 | `--objects-to-create <path>` | Pre-existing `objects_to_create.json` to seed Stage 2 (accepts the rich qa-plan-orchestrator schema). Env-var equivalent: `QA_BROWSER_OBJECTS_TO_CREATE`. Flag wins on conflict. | No |
+| `--request-file <path>` | A file holding the operator's **verbatim** request. Captured at Stage 1 into `run.json`'s `operator_request` beside its `sha256`, where `run_report.json` and the run-trace dashboard read it. A file, not an inline argument, because a real request is multi-line and full of quotes and URLs. Captured once — a resume skips Stage 1, and a later differing request is recorded as an amendment rather than replacing the original. Env-var equivalent: `QA_BROWSER_REQUEST_FILE`. | No, but pass it — without it the run records no reason for existing |
 | `--run-id <id>` | Run identifier (default: Jira key in filename, or parent dir name) | No |
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |

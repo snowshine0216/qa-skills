@@ -6,6 +6,7 @@
 // initSeedValidation, initSeedIngestion, initScaffold, strategyTestBegin. What is left
 // here is the wiring and the order.
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { captureOperatorRequest } from '../run-context/operatorRequestCapture.mjs'
 import { debugInit } from '../run-context/debugLog.mjs'
 import { bindStrategyTestRun } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { enforceSeedLock } from './initSeedLock.mjs'
@@ -47,6 +48,12 @@ export async function runInit(state, opts) {
   // bindStrategyTestRun's resolve() is a no-op for new runs — it still carries legacy ones.
   const runWithPath = bindStrategyTestRun(updatedRun, { runDir: stRun.runDir, repoRoot: stRun.repoRoot })
 
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithPath, 'init', { runDir: opts.runDir })
+  // The operator's verbatim request, captured once. This runs BELOW the
+  // already-completed short-circuit above, so a resume never re-captures — which
+  // is the behaviour the shared model wants anyway: the first capture is the
+  // authoritative one and a later differing text becomes an amendment.
+  const { run: runWithRequest } = await captureOperatorRequest(runWithPath)
+
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(taskWithSeedInputs, runWithRequest, 'init', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }
 }

@@ -1,8 +1,10 @@
 # run-dashboard — the run-trace viewer
 
-A localhost, **read-only** dashboard over the run-trace observability layer. It computes nothing:
-S6 reduced each run's trace into `run_report.json`, S7 reduced the run tree into the cross-run index,
-and `lib/run-trace/dashboard/viewModel.mjs` decided what a row says. This tool is the I/O edge.
+A localhost dashboard over the run-trace observability layer with **exactly one write surface**
+(operator annotations). It computes nothing: S6 reduced each run's trace into `run_report.json`, S7
+reduced the run tree into the cross-run index, and `lib/run-trace/dashboard/viewModel.mjs` decided
+what a row says. This tool is the I/O edge — plus the filesystem walk behind the artifact panel,
+which lives here because the view model is pinned pure.
 
 ## Running it
 
@@ -55,35 +57,94 @@ says which it is.
 
 | | Shows |
 |---|---|
-| **L0** | every feature, its run count, and how many of those runs are in the metrics population |
-| **L1** | one feature's runs as facts side by side, each carrying its eligibility verdict |
-| **L2** | one run's phase ledger — **every reserved phase**, run or not — plus per-phase errors, gates, artifacts and LLM calls |
+| **L0** | every **feature key**, its per-skill tracks, run count, and how many runs are in the metrics population |
+| **L1** | one feature key's runs **across every skill**, oldest first, each carrying its eligibility verdict |
+| **L2** | one run's phase ledger — **every reserved phase**, run or not — plus per-phase inputs, outputs, errors, gates, artifacts, LLM calls and annotations |
 | **L3** | one artifact's real bytes, with the served sha checked against the sha the report recorded |
 
-Every level is one click from the last, and the breadcrumb walks back up. To open a run directly, put it
-in the URL fragment as `#<skill>/<feature>/<runId>`:
+Every level is one click from the last, and the breadcrumb walks back up. Three fragment forms, and
+all three mean what they always meant:
 
 ```
-http://127.0.0.1:4317/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d
+#BCIN-8194                                              the feature key across every skill
+#qa-plan-orchestrator/BCIN-8194                         one skill's track
+#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-…      one run
 ```
 
-L2 has three filters — **All phases**, **Exceptions only** (drops the phases that closed clean), and
-**With errors** — plus **Expand all**. Click any phase row to open its inputs, outputs, attempts, gate
-failures, recorded errors, skipped steps and LLM calls.
+**L0 filters** — feature key (substring, filters as you type), skill, and status (`finalized` /
+`in_progress` / `abandoned`). They compose, and they live in the query string so a filtered board is
+shareable alongside a fragment: `?skill=qa-browser-test&status=abandoned`. The count line always says
+`showing N of M`, because a filtered board that did not say so reads as an empty tree.
+
+**L2 filters** — **All phases**, **Exceptions only** (drops the phases that closed clean), **With
+errors**, plus **Expand all**; and on the artifact panel, the three origins below.
+
+### A phase's inputs are three things
+
+The panel used to show declared input FILES only, and only six phases had a prerequisite table — so
+seven of BCIN-8194's fourteen phases read *"no declared inputs"* on a run where every one of them had
+read files. Inputs now means:
+
+| | Where it comes from |
+|---|---|
+| **parameters it was called with** | the `invocation` trace record — entry point plus the resolved arguments, allowlisted per skill |
+| **files declared in** | `io` records, from a table grounded in each phase's own read site |
+| **agent prompts dispatched** | `prompt_path` / `output_path` on the `llm` records, recorded since S5 and previously visible only under "llm calls" |
+
+A run written before invocation capture says **why** its parameters are absent rather than showing an
+empty table.
+
+### The artifact panel shows the whole run directory
+
+The ledger is built from `io` records, so it only ever showed what a phase declared — 26 files on
+BCIN-8194's pilot against **190** actually on disk. Each row is labelled by how it is known:
+
+| | Means |
+|---|---|
+| **declared** | an `io` record names it |
+| **referenced** | an `llm` record names it — an agent prompt, a spawn manifest, a subagent output |
+| **undeclared** | on disk, and nothing in the trace names it |
+
+A declared artifact the walk did *not* find is still listed and still says `missing` — that is the
+completeness gate's whole subject. Caps and unreadable directories are reported, never silent.
+
+## Annotations — the one thing here a human writes
+
+`POST /api/annotate` is the **only** mutating route, and the `✎` buttons on a run, a phase, an
+artifact or a recorded error open the editor. Everything else that could mutate is still refused with
+405, and a test greps the server source so a *second* write route fails the build.
+
+- **Stored outside every run directory**, at `output/.annotations/<skill>/<feature>/<runId>.jsonl`.
+  The completeness gate reads a run directory, the report's staleness is measured from its mtimes,
+  and the artifact panel now walks it and counts what it finds — a viewer that wrote into the thing
+  it observes would change all three answers by being used. They also outlive `prune`.
+- **Append-only.** No edit, no delete. A correction is a new record with the same `annotation_id`
+  (the row then says "revised 1×"); a retraction is a new record marking it retracted. The log keeps
+  every version.
+- **Read from the CLI too**, so the store is never write-only:
+
+```bash
+node lib/run-trace/cli/runTrace.mjs annotations --skill qa-plan-orchestrator --feature BCIN-8194 --run-id <id>
+```
+
+This reverses `plans/2026-07-29-s9-minimal-dashboard.md` decision 2, which cut annotations on the
+gate *"they are only worth building once something consumes them"*. The consumer ships in the same
+change.
 
 ## What it will not do, and why
 
-- **No write path.** No annotations, no re-running a phase, no editing run state, no approving a gate.
-  The parent plan's S9 included `POST /api/annotate`; `plans/2026-07-29-s9-minimal-dashboard.md`
-  decision 2 cut it — annotations are worth building once something consumes them, and no
-  `lib/eval-harness` consumer exists. A test greps the server source, so a route added later fails
-  the build rather than passing unnoticed.
+- **No control plane.** No re-running a phase, no editing run state, no approving a gate. An
+  annotation records what an operator **observed**; it does not act on the run.
 - **No run-vs-run subtraction, and no run's history drawn as a curve.** Decision 5. At two runs per
   feature across two different git shas, that subtraction spans unknown generators.
 - **No LLM in any path.** Every label, pill and verdict is computed by code.
+- **No cross-skill metrics.** L0 groups by feature key for presentation only; populations and cohorts
+  stay per skill, because a plan run and a browser run executing that plan are not two samples of one
+  thing. `totals.features` still means the index's skill×feature tally so the page and
+  `runTrace.mjs index` never disagree; `totals.feature_keys` is the new number.
 - **It never rewrites what it is viewing.** A stale or absent `run_report.json` is rebuilt *in memory*
-  through `buildRunReport`, never through `generateRunReport` (which writes two files). The Run record
-  card says which of the two you are looking at.
+  through `buildRunReport`, never through the writing variant. The Run record card says which of the
+  two you are looking at.
 
 ## The one judgement this tool exists to get right
 
@@ -109,16 +170,21 @@ never opened says so, and carries the phase legend's own reason for being condit
 
 ## Path confinement
 
-`/api/artifact` is the only route that reads arbitrary bytes. The run directory is derived from
-validated path segments, the requested path is resolved against it, both sides are `realpath`'d, and
-anything landing outside is **403** — not 404, which would read as "no such file" and hide the
-attempt. It answers with an `x-artifact-sha256` header so a caller can check the bytes against the
-report's own hash without a second read.
+Two routes touch arbitrary paths, and both derive them from validated coordinates.
+
+`/api/artifact` reads bytes: the run directory comes from validated path segments, the requested path
+is resolved against it, both sides are `realpath`'d, and anything landing outside is **403** — not
+404, which would read as "no such file" and hide the attempt. It answers with an `x-artifact-sha256`
+header so a caller can check the bytes against the report's own hash without a second read.
+
+`/api/annotate` writes them: `skill`, `feature` and `run_id` are checked with `isSafeSegment` **before**
+the run is looked up, so a traversal answers 403 rather than a 404 that would read as a typo, and the
+resolved file is checked again against the annotations root before the append.
 
 ## Tests
 
 ```bash
-npx vitest run lib/run-trace/tests/dashboardViewModel.test.mjs tools/run-dashboard/tests/
+npx vitest run lib/run-trace/tests/ tools/run-dashboard/tests/
 ```
 
 `lib/run-trace/tests/tracePurity.test.mjs` also pins `dashboard/viewModel.mjs` as pure — no `node:fs`,

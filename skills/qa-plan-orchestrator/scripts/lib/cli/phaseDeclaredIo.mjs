@@ -8,13 +8,34 @@
 // the same trap for phase4c's zero-groups branch, where the generic fallback
 // names a file NEITHER 4c path writes.
 //
-// Which is also why the non-spawn table below is short, and why phase0_5 and
-// phase4_5 appear nowhere in it: phase0_5 authenticates a Figma session and
-// phase4_5 delegates to the xf-audit gate, so neither has a run-dir artifact of
-// its own. A phase with no io rows is not a violation; a phase with a WRONG io
-// row is.
+// INPUTS HAVE THREE SOURCES, and for a long time they had only one.
+//
+//   1. the state files EVERY phase reads through loadState
+//   2. resolvePhasePrerequisiteFiles — the prerequisite GATE
+//   3. DECLARED_INPUTS below — per-phase reads, each grounded in its read site
+//
+// Source 2 alone was the bug. It answers "which files must exist before this
+// phase may start", which is a different question from "which files does this
+// phase read", and its table covers six phases. So BCIN-8194's instrumented
+// pilot rendered SEVEN phases — phase0, phase0_5, phase1, phase2, phase2_5,
+// phase4_5, phase7 — as "no declared inputs" on a run where every one of them
+// had read files. The gate table is still the second source; it is no longer
+// the only one.
+//
+// `declared: false` is the other half of staying honest. A required input and an
+// optional read are different claims: phase0_5 stats the figma metadata and
+// treats its absence AS the answer, so declaring it required would report the
+// normal no-figma shape as a missing input. Only `declared: true` counts toward
+// a phase's required-input tally.
+//
+// Which is also why phase4_5 and phase1 get no per-phase file rows: phase4_5
+// delegates to the xf-audit gate and phase1's real inputs are the manifest and
+// the wiki reservoir, neither of which is a run-dir path knowable here. The
+// `invocation` record carries what they were called with instead. A phase with
+// no io row is not a violation; a phase with a WRONG io row is.
 import { join } from 'node:path'
 import { resolvePhaseSpawnOutputFiles, resolvePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
+import { PHASE_TO_GATE } from '../workflowState/phasePipeline.mjs'
 
 /** The branches whose outputs resolvePhaseSpawnOutputFiles already owns. */
 export const SPAWN_OUTPUT_PHASES = Object.freeze([
@@ -35,6 +56,53 @@ const NON_SPAWN_OUTPUTS = {
   phase7: (featureId, runDir) => [join(runDir, 'qa_plan_final.md')],
 }
 
+// workflowState/runStateIO.mjs loadState: `readJson(join(runDir, 'task.json'))`
+// and the same for run.json, on every phase without exception. This is the one
+// input every phase genuinely shares, and the reason no phase should ever again
+// render with an empty input set.
+const STATE_FILES = ['task.json', 'run.json']
+
+// Scoped to the phases the pipeline actually dispatches. `loadState` is a claim
+// about the fourteen branches in PHASE_TO_GATE; asserting it for an unrecognised
+// phase id would declare a read on behalf of code that does not exist, which is
+// the guessed path this module refuses to produce. Derived from the pipeline
+// table rather than listed again here, so a phase added there cannot be
+// silently missed by this one.
+const PIPELINE_PHASES = new Set(Object.keys(PHASE_TO_GATE))
+
+// phase0 CREATES the state files. On a fresh run they are absent when it opens,
+// which is the normal shape rather than a missing input.
+const OPTIONAL_STATE_PHASES = new Set(['phase0'])
+
+const normalizeDraftPath = (runDir, draftPath) => {
+  const text = String(draftPath || '').trim()
+  if (!text) return null
+  return text.startsWith(runDir) ? text : join(runDir, text)
+}
+
+// Per-phase reads that neither the state files nor the prerequisite gate cover.
+const DECLARED_INPUTS = {
+  // runPhase0_5.mjs readCarriedForwardUxEvidence: `stat(metadataPath)` with a
+  // `() => 0` fallback — the absence is the answer, hence optional.
+  phase0_5: (featureId, runDir) => [
+    { path: join(runDir, 'context', `figma_metadata_${featureId}.md`), declared: false },
+  ],
+  // runPhase2_5 resolveOrDispatchSpine is load-or-dispatch: on a resume it
+  // reads the spine it wrote on the first pass, on a first pass there is none.
+  phase2_5: (featureId, runDir) => [
+    { path: join(runDir, 'coverage_spine.json'), declared: false },
+  ],
+  // phase7PlanPromotion.mjs:23 normalizes task.latest_draft_path and :66 reads
+  // it — the draft it promotes. :55 reads the jira artifact only `if` present.
+  phase7: (featureId, runDir, task) => {
+    const draft = normalizeDraftPath(runDir, task?.latest_draft_path)
+    return [
+      ...(draft ? [{ path: draft, declared: true }] : []),
+      { path: join(runDir, 'context', `jira_issue_${featureId}.md`), declared: false },
+    ]
+  },
+}
+
 function declaredOutputs(phaseId, featureId, runDir, task) {
   if (SPAWN_OUTPUT_PHASE_SET.has(phaseId)) {
     return resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
@@ -43,16 +111,44 @@ function declaredOutputs(phaseId, featureId, runDir, task) {
   return resolve ? resolve(featureId, runDir) : []
 }
 
+function declaredInputs(phaseId, featureId, runDir, task) {
+  if (!PIPELINE_PHASES.has(phaseId)) return []
+  const optionalState = OPTIONAL_STATE_PHASES.has(phaseId)
+  const state = STATE_FILES.map((name) => ({ path: join(runDir, name), declared: !optionalState }))
+  const prerequisites = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
+    .map((path) => ({ path, declared: true }))
+  const perPhase = DECLARED_INPUTS[phaseId]?.(featureId, runDir, task) ?? []
+  return [...state, ...prerequisites, ...perPhase]
+}
+
+// The artifact ledger keys on path, so declaring one file twice inflates
+// `declared_in` and makes the count disagree with the list the dashboard
+// renders next to it. First declaration wins, and a later OPTIONAL row never
+// downgrades an earlier required one.
+function dedupeByPath(entries) {
+  const byPath = new Map()
+  for (const entry of entries) {
+    const seen = byPath.get(entry.path)
+    if (!seen) byPath.set(entry.path, entry)
+    else if (entry.declared && !seen.declared) byPath.set(entry.path, entry)
+  }
+  return [...byPath.values()]
+}
+
 /**
- * Pure: `[{ direction, path }]` for one phase — inputs first, in the order the
- * prerequisite check enforces them, then outputs.
+ * Pure: `[{ direction, path, declared }]` for one phase — inputs first, in the
+ * order the prerequisite check enforces them, then outputs.
+ *
+ * `declared` distinguishes a REQUIRED input from an optional read. Only the
+ * required ones count toward the phase's input tally; both are traced, because
+ * "this phase looked and found nothing" is a fact worth having.
  */
 export function declaredPhaseIo(phaseId, featureId, runDir, task = {}) {
   const safeTask = task || {}
-  const inputs = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, safeTask)
+  const inputs = dedupeByPath(declaredInputs(phaseId, featureId, runDir, safeTask))
   const outputs = declaredOutputs(phaseId, featureId, runDir, safeTask)
   return [
-    ...inputs.map((path) => ({ direction: 'in', path })),
-    ...outputs.map((path) => ({ direction: 'out', path })),
+    ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
+    ...outputs.map((path) => ({ direction: 'out', path, declared: true })),
   ]
 }

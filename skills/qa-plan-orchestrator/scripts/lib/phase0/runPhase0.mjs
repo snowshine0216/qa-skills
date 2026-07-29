@@ -20,6 +20,7 @@ import { buildRuntimeSetup, resolveRequestedSources } from '../runtimeSetup/runt
 import { copyFixtures, loadManifest, validateManifest } from '../eval/evalFixtures.mjs'
 import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
+import { captureOperatorRequest } from './operatorRequestCapture.mjs'
 import { applyDesignSeedDecision } from './designSeedGate.mjs'
 import { applyEvidenceReuse } from '../evidence/applyEvidenceReuse.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
@@ -39,6 +40,12 @@ export async function runPhase0(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applyRunProvenance(run)
+  // BEFORE prepareTaskForPhase0, which calls applyRequestModel — the function
+  // that has always mined task.raw_user_request_text for the seed Confluence
+  // URL, the supporting issue keys and the research topics from a field nothing
+  // ever wrote. Capturing after it would leave the derivation running on empty
+  // for one more phase.
+  await captureOperatorRequest(task, run)
   prepareTaskForPhase0(task, featureId)
 
   // The design-link gate runs HERE — before the knowledge refresh and before wiki

@@ -28,11 +28,12 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace, appendTraceSync } from '../../../../../lib/run-trace/writer.mjs'
-import { buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
+import { buildInvocationRecord, buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
 import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
 import { closeOpenLlmCalls } from '../trace/llmSweep.mjs'
 import { declaredPhaseIo } from './phaseDeclaredIo.mjs'
+import { phaseInvocationParams } from './phaseInvocationParams.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
 
@@ -87,6 +88,11 @@ function pauseRecord(ctx, manifestPath) {
   })
 }
 
+// `entry.declared` is carried through rather than hardcoded true. A required
+// input and an optional read are different claims, and flattening the second
+// into the first reports the normal shape of a run without figma evidence as a
+// missing input. An entry with no explicit flag stays required, so an older
+// table row keeps the behaviour it had.
 async function appendDeclaredIo(ctx, direction) {
   const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, ctx.task)
   for (const entry of declared) {
@@ -98,7 +104,7 @@ async function appendDeclaredIo(ctx, direction) {
       timestamp: nowIso(),
       direction,
       path: entry.path,
-      declared: true,
+      declared: entry.declared !== false,
       present,
       bytes,
       sha256,
@@ -106,7 +112,42 @@ async function appendDeclaredIo(ctx, direction) {
   }
 }
 
-/** Open a stage and declare its inputs. Never throws. */
+// A phase's inputs are its ARGUMENTS as much as its reads, and only the reads
+// were ever recorded. Emitted between the `open` and the io rows so the trace
+// reads in the order the phase experienced: it opened, it was called with this,
+// it then touched these files.
+//
+// Wrapped, because a params builder that threw would take the stage's `open`
+// with it and turn an instrumentation defect into a dead phase — the one thing
+// this module's negative contract forbids. A throw degrades to an invocation
+// row that says it could not resolve, which is still more than the blank the
+// dashboard showed before.
+async function appendInvocation(ctx) {
+  let resolved
+  try {
+    resolved = phaseInvocationParams({
+      phaseId: ctx.stage,
+      featureId: ctx.featureId,
+      runDir: ctx.runDir,
+      task: ctx.task,
+      env: process.env,
+    })
+  } catch (error) {
+    resolved = {
+      entry: `runPhase.mjs ${ctx.stage}`,
+      params: { unresolved: `the parameter builder threw, so this stage's arguments were not recorded: ${describeError(error)}` },
+    }
+  }
+  await appendTrace(ctx.runDir, buildInvocationRecord({
+    stage: ctx.stage,
+    attempt: ctx.attempt,
+    timestamp: nowIso(),
+    entry: resolved.entry,
+    params: resolved.params,
+  }))
+}
+
+/** Open a stage, record what it was called with, and declare its inputs. Never throws. */
 export async function beginPhaseTrace(phaseId, featureId, runDir) {
   const ctx = {
     runDir,
@@ -116,6 +157,7 @@ export async function beginPhaseTrace(phaseId, featureId, runDir) {
     task: readTask(runDir),
   }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
+  await appendInvocation(ctx)
   await appendDeclaredIo(ctx, 'in')
   return ctx
 }

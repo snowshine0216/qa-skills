@@ -31,6 +31,16 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          (FQPO_DESIGN_DECIDED_BY, else JIRA_EMAIL/USER). Use it when you know
                          there is no design doc — not merely when you lack the link.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
+  --request-file <path>  A file holding the operator's VERBATIM request. Captured into
+                         task.raw_user_request_text — the field requestModel.mjs has always mined
+                         for the seed Confluence URL, supporting issue keys and research topics,
+                         and which nothing previously wrote — and into run.json's operator_request
+                         beside its sha256, where the run-trace dashboard reads it. A file rather
+                         than an inline argument because a real request is multi-line and full of
+                         quotes and URLs. First capture wins: a later, DIFFERENT request is
+                         recorded as an amendment and does not re-route a run already in flight.
+                         Omitting it is not an error; the run simply records that the prompt was
+                         not captured.
   --reuse-evidence-from <run-id|latest>
                          Carry this feature's jira, confluence and figma evidence forward from a
                          previous run instead of re-fetching it. For the stratified backtest,
@@ -225,6 +235,24 @@ while [[ $# -gt 0 ]]; do
         usage >&2
         exit 1
       fi
+      ;;
+    # Checked for readability HERE rather than in phase 0. A typo in the path is
+    # an operator mistake worth a message now; once the run has started, a
+    # missing capture degrades to "the prompt was not recorded" and must never
+    # halt a pipeline whose actual job is unrelated.
+    --request-file)
+      shift
+      REQUEST_FILE="${1:-}"
+      if [[ -z "${REQUEST_FILE}" ]]; then
+        printf 'Error: --request-file requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      if [[ ! -r "${REQUEST_FILE}" ]]; then
+        printf 'Error: --request-file %s is not readable\n\n' "${REQUEST_FILE}" >&2
+        exit 1
+      fi
+      export FQPO_REQUEST_FILE="${REQUEST_FILE}"
       ;;
     --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
     --force-wiki-compile) export FQPO_FORCE_WIKI_COMPILE="true" ;;
