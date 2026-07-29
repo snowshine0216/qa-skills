@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -119,6 +119,24 @@ describe('runReportCli — feature mode enumerates by DIRECTORY', () => {
 
     expect(runReportCli(['--feature', 'BCIN-8194', '--generated-at', T1, '--main-root', root], io)).toBe(0)
     expect(lines.join('\n')).toMatch(/in_progress\s+not_yet_evaluated/)
+  })
+
+  // A runs/ directory that could not be listed is not a feature with no runs.
+  // Both answers exit non-zero, but only one of them tells the operator to run
+  // the pipeline that already ran.
+  it.skipIf(process.getuid?.() === 0)('does not report an unreadable runs root as a feature with no runs', () => {
+    const { io, lines } = collect()
+    seedRun('BCIN-8194', '20260724T084616Z-bd9fc994')
+    const runsRoot = join(root, 'output', 'qa-plan-orchestrator', 'BCIN-8194', 'runs')
+    chmodSync(runsRoot, 0o000)
+    try {
+      expect(runReportCli(['--feature', 'BCIN-8194', '--main-root', root], io)).toBe(3)
+      expect(lines.join('\n')).toMatch(/RUNS_ROOT_UNREADABLE/)
+      expect(lines.join('\n')).toMatch(/EACCES/)
+      expect(lines.join('\n')).not.toMatch(/NO_RUNS_FOUND/)
+    } finally {
+      chmodSync(runsRoot, 0o755)
+    }
   })
 
   it('exits 3 when the feature has no runs at all', () => {

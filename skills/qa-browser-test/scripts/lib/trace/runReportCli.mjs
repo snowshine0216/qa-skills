@@ -82,7 +82,15 @@ function resolveTargets(options) {
   }
 
   const mainRoot = options.mainRoot || resolveMainRepoRoot()
-  const dirs = listFeatureRuns({ mainRoot, skill: SKILL, feature: options.feature }).map((entry) => entry.runDir)
+  const { runs, error } = listFeatureRuns({ mainRoot, skill: SKILL, feature: options.feature })
+  // A runs/ directory that could not be LISTED is not a feature with no runs.
+  // Both used to answer NO_RUNS_FOUND and exit 3 — a chmod reported as an empty
+  // history, which is the failure the run-trace layer exists to remove.
+  if (error) {
+    return { error: `RUNS_ROOT_UNREADABLE: could not list ${SKILL}/${options.feature}'s runs — ${error}` }
+  }
+
+  const dirs = runs.map((entry) => entry.runDir)
   return dirs.length > 0
     ? { dirs }
     : { error: `NO_RUNS_FOUND: ${SKILL}/${options.feature} has no run directory on disk.` }
