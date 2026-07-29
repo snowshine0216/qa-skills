@@ -8,13 +8,11 @@
 // batching is state-compatible only. The sibling v2 scheduler (scheduler.mjs)
 // is untouched — v1/v2 runs never enter this module. No I/O, no mutation.
 
+import { V3_SCHEDULING_TERMINAL as TERMINAL } from './checkJournal.mjs'
+
 const isP01 = (priority) => priority === 'P0' || priority === 'P1'
 const masterUnitId = (campaignId) => `${campaignId}:master`
 
-// Statuses that no longer occupy a scheduling slot: the unit either finished
-// or was explicitly taken out of play. `conditional` is NOT terminal — it is a
-// dormant canary that may still activate — but it is not runnable either.
-const TERMINAL = new Set(['pass', 'fail', 'blocked', 'unsupported', 'cancelled', 'deferred'])
 const RUN_PAUSING_FAILURES = new Set(['auth', 'environment', 'build_health'])
 
 function depsSatisfied(unit, statuses) {
@@ -24,12 +22,24 @@ function depsSatisfied(unit, statuses) {
 // Pure: the units dispatchable RIGHT NOW. Only `pending` units with every
 // campaign dependency's master passed are candidates (masters start pending,
 // canaries start conditional — master-first by construction). P2/P3 units are
-// withheld while ANY P0/P1 unit is still pending/running.
+// withheld while any P0/P1 unit is still competing for a lane.
+//
+// "Competing" means RUNNING, or pending AND dispatchable — which is what this
+// module's header has always claimed ("P2/P3 starts only when every runnable
+// P0/P1 unit is terminal"). The code used to say `pending` alone, and the two
+// are not the same thing (#472): a P0/P1 parked on a dependency that can no
+// longer be satisfied is not queued behind a lane, it is stuck, and withholding
+// every P2/P3 unit behind it buys nothing. BCIN-8194 measured ~2h13m of withheld
+// P2 work; most of that window had a P0/P1 genuinely running, so this recovers
+// the parked case rather than the whole figure.
 export function selectRunnableUnits(view, statuses, { paused = false } = {}) {
   if (paused) return []
   const units = view?.units ?? []
   const candidates = units.filter((u) => statuses.get(u.unit_id) === 'pending' && depsSatisfied(u, statuses))
-  const p01Open = units.some((u) => isP01(u.priority) && ['pending', 'running'].includes(statuses.get(u.unit_id)))
+  const dispatchable = new Set(candidates.map((u) => u.unit_id))
+  const p01Open = units.some((u) => isP01(u.priority) && (
+    statuses.get(u.unit_id) === 'running' || dispatchable.has(u.unit_id)
+  ))
   return candidates.filter((u) => isP01(u.priority) || !p01Open)
 }
 
@@ -63,17 +73,18 @@ function dependentsOf(view, campaignId) {
 const blockEvent = (unitId, reason) => ({ unit_id: unitId, status: 'blocked', reason })
 const notTerminal = (statuses) => (u) => !TERMINAL.has(statuses.get(u.unit_id))
 
-function fixtureFailureEvents(view, statuses, failed, fixtureBlockScope) {
+// Each *Candidates fn returns the units a kind WOULD block ignoring their current status.
+// Applying `notTerminal` is deferred to propagationEventsForFailure so the same list can be
+// filtered twice — once for real, once counterfactually — which is what makes the ordering
+// dependency in #471 measurable instead of invisible.
+function fixtureFailureCandidates(view, failed, fixtureBlockScope) {
   const sameFixture = (u) => u.unit_id !== failed.unit_id && u.fixture != null && u.fixture === failed.fixture
   const isGlobal = fixtureBlockScope === 'global'
   const matchesScope = (u) => isGlobal || u.surface === failed.surface
-  return (view.units ?? [])
-    .filter((u) => sameFixture(u) && matchesScope(u))
-    .filter(notTerminal(statuses))
-    .map((u) => blockEvent(u.unit_id, 'fixture'))
+  return (view.units ?? []).filter((u) => sameFixture(u) && matchesScope(u)).map((u) => [u, 'fixture'])
 }
 
-function resetFailureEvents(view, statuses, failed) {
+function resetFailureCandidates(view, failed) {
   const campaign = (view.campaigns ?? []).find((c) => c.id === failed.campaign_id)
   const contaminated = new Set(campaign?.state_mutations ?? [])
   const shares = (c) => [...(c.required_initial_state ?? []), ...(c.state_mutations ?? [])]
@@ -81,43 +92,77 @@ function resetFailureEvents(view, statuses, failed) {
   return (view.units ?? [])
     .filter((u) => u.campaign_id !== failed.campaign_id)
     .filter((u) => { const c = (view.campaigns ?? []).find((x) => x.id === u.campaign_id); return c != null && shares(c) })
-    .filter(notTerminal(statuses))
-    .map((u) => blockEvent(u.unit_id, 'reset'))
+    .map((u) => [u, 'reset'])
 }
 
-function productFailureEvents(view, statuses, failed) {
+function productFailureCandidates(view, failed) {
   const dependents = dependentsOf(view, failed.campaign_id)
   return (view.units ?? []).flatMap((u) => {
     if (u.unit_id === failed.unit_id) return []
-    if (dependents.has(u.campaign_id)) {
-      return TERMINAL.has(statuses.get(u.unit_id)) ? [] : [blockEvent(u.unit_id, 'master-failed')]
-    }
+    if (dependents.has(u.campaign_id)) return [[u, 'master-failed']]
     if (u.campaign_id !== failed.campaign_id || u.role !== 'canary') return []
-    if (u.canary_kind === 'diagnostic') return [{ unit_id: u.unit_id, status: 'pending', reason: 'diagnostic-activated' }]
-    return TERMINAL.has(statuses.get(u.unit_id)) ? [] : [blockEvent(u.unit_id, 'master-failed')]
+    if (u.canary_kind === 'diagnostic') return []
+    return [[u, 'master-failed']]
   })
 }
 
-// Pure: typed failure propagation. Product assertion failure stops that
-// campaign's dependents and non-diagnostic canaries — declared diagnostics
-// activate instead — and never touches independent P0/P1 work. Fixture failure
-// blocks every non-terminal consumer of that fixture ON THE SAME SURFACE as the
-// failed unit (read from the unit itself, never its campaign — a canary's
-// surface may legitimately differ from its campaign master's). Passing
-// `fixture_block_scope: 'global'` on the failure opts back into the old
-// fixture-name-only fan-out across every surface; any other value (including
-// absent) is surface-scoped. Reset failure blocks every campaign sharing the
-// contaminated state. Auth / environment / build-health failures pause the
-// WHOLE run (no per-unit events).
+// Diagnostic canaries ACTIVATE on a product-assertion failure rather than block — they exist
+// for exactly this moment. Never order-sensitive (activation does not consult TERMINAL), so
+// they bypass the candidate/counterfactual split entirely.
+function diagnosticActivations(view, failed, failureKind) {
+  if (failureKind === 'fixture' || failureKind === 'reset' || failureKind === 'unavailable') return []
+  return (view.units ?? [])
+    .filter((u) => u.campaign_id === failed.campaign_id && u.role === 'canary' && u.canary_kind === 'diagnostic')
+    .map((u) => ({ unit_id: u.unit_id, status: 'pending', reason: 'diagnostic-activated' }))
+}
+
+function candidatesForKind(view, failed, failureKind, fixtureBlockScope) {
+  if (failureKind === 'unavailable') return []
+  if (failureKind === 'fixture') return fixtureFailureCandidates(view, failed, fixtureBlockScope)
+  if (failureKind === 'reset') return resetFailureCandidates(view, failed)
+  return productFailureCandidates(view, failed)
+}
+
+// Pure: typed failure propagation — the POLICY half of the #469 split. What a kind says to
+// block; NOT what is structurally determined by it (unitReachability.mjs owns that, and runs
+// for every kind).
+//
+//   product_assertion  that campaign's dependents and non-diagnostic canaries; declared
+//                      diagnostics activate instead. Independent P0/P1 work is never touched.
+//   fixture            every non-terminal consumer of that fixture ON THE SAME SURFACE as the
+//                      failed unit (read from the unit itself, never its campaign — a
+//                      canary's surface may legitimately differ from its master's). Passing
+//                      `fixture_block_scope: 'global'` opts back into the old
+//                      fixture-name-only fan-out across every surface.
+//   reset              every campaign sharing the contaminated state.
+//   auth / environment / build_health   pause the WHOLE run (no per-unit events).
+//   unavailable        NOTHING. The ONE unit/persona/build this unit needed does not exist
+//                      here; no other unit learns anything from that. BCIN-8194 needed this
+//                      three times and had to fake it with a hand-written reclassification
+//                      note, because `environment` halts a healthy run and `fixture` blames
+//                      whatever dashboard the unit happens to name (#469).
+//
+// Returns `orderSensitive`: the units this failure WOULD have blocked had it been ingested
+// while they were still open. Non-empty means the run's outcome depended on dispatch order
+// (#471) — in the pilot, five healthy Library units including a 24-check P1 survived only
+// because the blocked result.json files were restored last, and nothing said so.
 export function propagationEventsForFailure(view, statuses, { unit_id, failure_kind, fixture_block_scope }) {
-  if (RUN_PAUSING_FAILURES.has(failure_kind)) return { pauseRun: true, events: [] }
+  if (RUN_PAUSING_FAILURES.has(failure_kind)) return { pauseRun: true, events: [], orderSensitive: [] }
   const failed = (view?.units ?? []).find((u) => u.unit_id === unit_id)
-  if (!failed) return { pauseRun: false, events: [] }
-  if (failure_kind === 'fixture') {
-    return { pauseRun: false, events: fixtureFailureEvents(view, statuses, failed, fixture_block_scope) }
+  if (!failed) return { pauseRun: false, events: [], orderSensitive: [] }
+
+  const candidates = candidatesForKind(view, failed, failure_kind, fixture_block_scope)
+  const open = candidates.filter(([u]) => notTerminal(statuses)(u))
+  return {
+    pauseRun: false,
+    events: [
+      ...open.map(([u, reason]) => blockEvent(u.unit_id, reason)),
+      ...diagnosticActivations(view, failed, failure_kind),
+    ],
+    orderSensitive: candidates
+      .filter(([u]) => !notTerminal(statuses)(u))
+      .map(([u]) => u.unit_id),
   }
-  if (failure_kind === 'reset') return { pauseRun: false, events: resetFailureEvents(view, statuses, failed) }
-  return { pauseRun: false, events: productFailureEvents(view, statuses, failed) }
 }
 
 // Pure: group campaigns into dispatch batches. Only state-COMPATIBLE campaigns
