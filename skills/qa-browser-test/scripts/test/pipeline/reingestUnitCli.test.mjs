@@ -49,7 +49,7 @@ const journalEvents = (runDir) =>
   JSON.parse(readFileSync(join(runDir, 'coverage_v3_unit_journal.json'), 'utf8')).events
 
 describe('runStage reingest-unit (subprocess)', () => {
-  it('lands a corrective event for an already-terminal unit without hand-editing the journal', { timeout: 80000 }, () => {
+  it('lands a corrective event for an already-terminal unit without hand-editing the journal', { timeout: 85000 }, () => {
     const runDir = seedRun()
     try {
       writeUnit(runDir, {
@@ -77,7 +77,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('refuses a unit that is not in the frozen manifest', { timeout: 40000 }, () => {
+  it('refuses a unit that is not in the frozen manifest', { timeout: 45000 }, () => {
     const runDir = seedRun()
     try {
       const r = run(runDir, '--unit-id', 'campaign_deadbeef:master')
@@ -88,7 +88,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('requires --unit-id', { timeout: 40000 }, () => {
+  it('requires --unit-id', { timeout: 45000 }, () => {
     const runDir = seedRun()
     try {
       expect(run(runDir).status).not.toBe(0)
@@ -97,7 +97,7 @@ describe('runStage reingest-unit (subprocess)', () => {
     }
   })
 
-  it('refuses a run with no frozen v3 manifest', { timeout: 40000 }, () => {
+  it('refuses a run with no frozen v3 manifest', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reingest-cli-nov3-'))
     try {
       const r = run(runDir, '--unit-id', UNIT_ID)

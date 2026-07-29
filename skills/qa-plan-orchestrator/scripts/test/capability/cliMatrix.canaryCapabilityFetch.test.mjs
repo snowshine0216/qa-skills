@@ -43,6 +43,11 @@ import { loadDotenv } from '../../../../../lib/env.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCRIPT = join(SKILL_ROOT, 'scripts', 'canary-capability-fetch.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 // A cwd confirmed (see file banner) to sit outside any git working tree, so
 // the real main-worktree `.env`'s live TAVILY_API_KEY can never be found by
@@ -101,7 +106,7 @@ describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (high
       rmSync(cwd, { recursive: true, force: true })
       rmSync(qaSkillsHome, { recursive: true, force: true })
     }
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // Sanity check for the hazard note above: confirms the git-free cwd trick
   // actually neutralizes the main-worktree .env lookup, rather than merely
@@ -118,7 +123,7 @@ describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (high
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('canary-capability-fetch.mjs — process.exitCode vs process.exit (deferred-drain idiom)', () => {
@@ -142,5 +147,5 @@ describe('canary-capability-fetch.mjs — process.exitCode vs process.exit (defe
       rmSync(cwd, { recursive: true, force: true })
       rmSync(qaSkillsHome, { recursive: true, force: true })
     }
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

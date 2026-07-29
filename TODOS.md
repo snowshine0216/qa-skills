@@ -310,44 +310,46 @@ cost accounting) remain scoped in `plans/2026-07-17-bcin-8324-improvement-fixes.
 - [ ] **qa-plan-orchestrator**
   - [ ] **`object-type` per-axis dimension-id split (RD-1 G6 lever, not yet applied).** `object-type` is not split into `-rows`/`-columns` the way `metric-data-type` already is (item 001 precedent), so column-axis object-type scenarios (metric OP, derived metric, multi-form) never get drafted — the 2026-07-13/14 recall judge confirmed the plan's object-type coverage is row-axis only. Applying the same per-axis split used for `metric-data-type` would recover an estimated ~4-6 golden leaves (~4-6 recall points) on a future acceptance re-run. Identified but NOT applied in item 005 (would have required burning the one allowed Q1 adjustment round on a fix too small to close the 21-point gap to 0.70; operator confirmed ship-honest instead). `docs/2026-07-13-parity-recall-fix/ACCEPTANCE-RUN-2026-07-13.md`. **2026-07-14 update:** the deterministic judge-trust + firewall machinery (three-trial all-pass calibration, live-judge execution-identity binding, bundle v3, per-leaf diagnostic, golden-information firewall, review-only 96-row scope audit) landed via **PR #334** (branch `autodev/parity-recall-residual-followup`, ADR 0023). This `object-type` per-axis split is plan Task 9 and is now **BLOCKED** by active concurrent ownership of `knowledge/domain/capability-matrix-advanced-sort.md` (owner removed the machine-liftable `## Capability matrix` stanza block). The **live acceptance (Tasks 8/10/11) is deferred** to an operator-run judge-dispatch cycle; **trusted recall <0.70 remains OPEN/uncertified**. See `docs/2026-07-14-parity-recall-residual-autodev/CLOSE-OUT.md`. **2026-07-15 update:** the removed stanza block was a **regression** the consolidation merge (PR #335) shipped to `main` — it dropped the whole `## Capability matrix`/`## Unconfirmed` block AND deleted the per-feature article, hard-crashing phase 2.5 for BCIN-8337 (`SPINE_PARITY_EVIDENCE_MISSING`) and reddening 10 tests. **Repaired via PR #336** (block byte-recovered from `32498601`; `metric-data-type` per-axis expansion verified; suite 6805/0). The **live acceptance then ran 2026-07-15** (`docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15.md`): six real opus calibration dispatches → **judge UNTRUSTED** (trials 0.792/0.75/0.833, min 0.75 < 0.90; `contract_valid: true`, non-mechanical/model-semantic branch → judge certification blocked); deterministic recall **2/96 = 0.021** on the old-format plan (zero `Iterates:` lines). **Residual STILL OPEN.** Two open paths: (1) regenerate an exhaustive-draft plan for deterministic ≥0.70 (full orchestrator run — not yet done); (2) recalibrate the judge under a new ADR for the trusted-combined gate. **2026-07-15 regen update (path 1 DONE):** ran the full exhaustive-draft pipeline fresh on branch `feat/bcin8337-fresh-recall-regen` (Phases 2.5→7 live; capability-matrix block restored so 2.5 routes T0 parity-port). Plan now emits **48 `Iterates:` lines covering all 54 spine values** (78 scen), promoted to `qa_plan_final.md`. Deterministic recall **20/96 = 0.208** — a **10× lift over the committed 2/96 = 0.021**, all `declaration-expansion` credit. **Still below the 0.70 gate; residual OPEN.** Root cause (see `docs/2026-07-14-parity-recall-residual-follow-up/ACCEPTANCE-RUN-2026-07-15-regen.md`): `declarationCredits` needs the plan `Iterates:` `(base,value)` to normalize-equal the golden leaf's `(penultimate-segment, last-segment)`. Only `metric data type` aligns (20 leaves) because the golden exposes it as a flat penultimate segment; the 76 residual leaves nest their dimension (`grid structure > … > metric on top [S]`, `objects type > attribute > multi-form`, `using different subtotal > avg`, `Platform > library > authoring`), so a faithful source-driven spine (flat dims: `grid-metric-position`, `object-type`, `hierarchical-variant`, `platform-leg`) produces no textual match. Closing it would require renaming spine dims/values to the oracle's exact nested strings = **overfitting to the answer key** — declined; the HANDOFF step-4 "regen + re-score once" lever was intentionally not pulled. Confirms the `object-type` per-axis split lever above is too small (object-type residual is nested under `attribute` dimSeg, not `object-type`, so even the split wouldn't credit). Genuine remediation is upstream: recalibrate the judge (path 2) OR evolve `declarationCredits` to credit nested-taxonomy leaves from flat declarations (a scorer change, not a plan change).
 
-## spawn-timeout-budget gate — widen coverage beyond the lexical floor
+## spawn-timeout-budget gate — what it now sees, and what it still cannot
 
-The gate added for [#374](https://github.com/xuyin_mstr/qa-skills/issues/374)
-(`lib/spawnTimeoutBudget.mjs`) only counts spawns written lexically inside an `it(...)` body.
-Four shapes are invisible to it, each a false negative:
+**2026-07-30 — the lexical floor is GONE.** `lib/spawnTimeoutBudget.mjs` was rebuilt on an
+acorn AST (`lib/spawnBudget/*`). It had been GREEN for the entire time sixteen real budget
+inversions lived in its own verify scope, one of which was caught timing out at 30877ms; the
+mechanism was spawns reached through a HELPER, not the unbounded spawns the handoff of the day
+blamed. Closed in that pass:
 
-1. **Module-level spawn helpers** — the dominant pattern in this repo
-   (`costTrackerHook.runUsage.test.mjs`, `checkFixtureStaleness`, `evalBypass`,
-   `poisonCacheRepair` and others wrap `spawnSync` in a helper). A test calling such a
-   helper three times gets no credit at all.
-2. **Options objects hoisted to a variable** — `spawnSync(cmd, args, OPTS)` never exposes
-   its `timeout`.
-3. **`it.each` tagged-template tables** — ``it.each`...` `` is not matched; the call form
-   `it.each([...])(...)` is.
-4. **Spawns with no `timeout`** — unbounded, and not modelled at all; the gate only compares
-   declared budgets against each other.
+1. **Helper-reached spawns** — module-level AND `describe`-scoped, following helper-to-helper
+   chains with a cycle guard. This was the dominant miss: `runStageRetry.test.mjs` reaches
+   **seven** spawns through two describe-scoped helpers inside a literal-bound loop, and the
+   gate now resolves exactly seven where it previously reported nothing at all.
+2. **Hoisted options objects** — resolved whether declared at module level or inside the
+   test body.
+3. **`it.each([...])(name, fn)`** — the old list claimed this form worked. It did not: the
+   block ended at the close of the TABLE, so the spec body was never scanned. Three specs in
+   `markCheckCli.test.mjs` sat at 60000-against-30000 and only a 6x load run found them.
+4. **Hooks** — `beforeEach`/`beforeAll`/`afterEach`/`afterAll` are checked against
+   `hookTimeout`. They were outside the model entirely, not merely a documented limit.
+5. **Loop trip counts** — `for` and `for-of` over a literal or resolvable bound. An
+   uncountable loop around a spawn is REPORTED, never counted once.
+6. **The rule itself** — `sum <= budget` accepted `sum == budget`, which leaves a test zero
+   time for its own setup; two such tests failed at 30006ms. It is now
+   `sum + SETUP_HEADROOM_MS <= budget`.
+7. **Derived and commented constants** — `const X = 60000 // why` and
+   `const B = PER_SPAWN * 2 + HEADROOM` both resolve.
 
-Closing (1) needs the parser to resolve helper identifiers to their definitions and credit
-call sites — real work, and the reason this is a follow-up rather than part of #374.
+**Still open, by name** (see the KNOWN LIMITS block in `lib/spawnTimeoutBudget.mjs`):
+`IMPORTED-HELPER`, `TAGGED-TEMPLATE-EACH`, `UNBOUNDED-SPAWN`, `ARRAY-METHOD-ITERATION`,
+`HELPER-RECURSION`, `CONSTANT-SCOPE`. `UNBOUNDED-SPAWN` is the load-bearing one: a spawn with
+no `timeout` is not modelled, which is why the gate reports nothing for
+`fix-script-failure/phase4.test.mjs` despite a runtime probe measuring ten children there.
+Bounding those sites is prompt 3 of `docs/handoffs/2026-07-30-next-prompts.md`.
 
-**2026-07-20 — explicitly DEFERRED to a later plan.** The 2026-07-20 high-priority pass closed #374
-itself and pinned vitest, but deliberately did **not** widen this parser. The one exception is the
-strategy-knowledge run-sh case, which was fixed *at the fixture* (a hermetic `TEST_HOME` plus a
-30s→10s per-spawn timeout) rather than by teaching the gate to see module-level helpers — so the
-lexical floor described above is unchanged and all four false-negative shapes remain open.
+**Also open:** the nine pre-existing over-budget inversions in `qa-plan-orchestrator` listed in
+`test-support/spawnBudgetExemptions.json`. They need a runtime spawn count per skill before a
+number can be set (prompt 2). The gate fails on a STALE exemption, so that list cannot rot.
 
-**Effort:** M
-**Priority:** P2 — deferred, not scheduled
-**Depends on:** none
-
-## `DEFAULT_TEST_TIMEOUT_MS` duplicates `vitest.config.js` `testTimeout`
-
-`lib/spawnTimeoutBudget.mjs` hardcodes `30000` to mirror `vitest.config.js`'s `testTimeout: 30000`,
-with nothing pinning them together. Lowering the config would silently leave every default-budget
-test unchecked. Either read the config or add a test asserting the two agree.
-
-**Effort:** XS
-**Priority:** P3
+**Effort:** S (what remains)
+**Priority:** P2
 **Depends on:** none
 
 ## `daily-update` bash env resolution has no main-worktree-root fallback

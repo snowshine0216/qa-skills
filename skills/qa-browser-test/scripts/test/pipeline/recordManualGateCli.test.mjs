@@ -21,15 +21,12 @@ import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
 // full-suite run recorded the spawns each test actually makes, which is the only
 // way to count children reached through a helper or inside a loop. Each is
-// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
-// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
-// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) + SETUP_HEADROOM_MS — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces,
+// now including spawns reached through a helper and repeated by a loop.
 //
-// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
-// 5 spawn(s) x MAX_ATTEMPTS x their timeout
-const FIVE_SPAWN_BUDGET_MS = 200000
+// 5 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const FIVE_SPAWN_BUDGET_MS = 205000
 
 const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
 const GATED_UNIT = 'campaign_00000001:master'
@@ -83,7 +80,7 @@ const withRun = (fn) => {
 }
 
 describe('runStage record-manual-gate (subprocess)', () => {
-  it('closes a manual_required unit with an attributed terminal verdict', { timeout: 40000 }, () => {
+  it('closes a manual_required unit with an attributed terminal verdict', { timeout: 45000 }, () => {
     withRun((runDir) => {
       const r = run(runDir,
         '--unit-id', GATED_UNIT, '--verdict', 'pass',
@@ -122,7 +119,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('refuses a unit that is not behind a manual gate', { timeout: 40000 }, () => {
+  it('refuses a unit that is not behind a manual gate', { timeout: 45000 }, () => {
     // A pending browser unit is executed, not attested. Closing it here would let any unit
     // be marked pass by hand while looking like a legitimate gate record.
     withRun((runDir) => {
@@ -135,7 +132,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('refuses a unit that is not in the frozen manifest', { timeout: 40000 }, () => {
+  it('refuses a unit that is not in the frozen manifest', { timeout: 45000 }, () => {
     withRun((runDir) => {
       const r = run(runDir, '--unit-id', 'campaign_deadbeef:master', '--verdict', 'pass',
         '--reason', 'x', '--approved-by', 'qa-lead')
@@ -144,7 +141,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('requires attribution — a gate result with no human and no reason is not evidence', { timeout: 80000 }, () => {
+  it('requires attribution — a gate result with no human and no reason is not evidence', { timeout: 85000 }, () => {
     withRun((runDir) => {
       const noReason = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--approved-by', 'qa-lead')
       expect(noReason.status).not.toBe(0)
@@ -158,7 +155,7 @@ describe('runStage record-manual-gate (subprocess)', () => {
     })
   })
 
-  it('is idempotent-safe: a second record supersedes rather than duplicating silently', { timeout: 80000 }, () => {
+  it('is idempotent-safe: a second record supersedes rather than duplicating silently', { timeout: 85000 }, () => {
     withRun((runDir) => {
       run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'blocked',
         '--reason', 'no device available', '--approved-by', 'qa-lead')

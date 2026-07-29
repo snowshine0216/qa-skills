@@ -14,8 +14,9 @@ import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
 // Both tests below call createStrategyTestRepoFixture() INSIDE the it() body, and that
 // fixture issues 8 unbounded execs (git init, 3x git config, cp -R of bin AND lib, git add,
-// git commit) before this file's own spawns. No gate models that: lib/spawnTimeoutBudget.mjs
-// credits only spawns written lexically in the body (its limit #1).
+// git commit) before this file's own spawns. No gate models that: the fixture is imported
+// from another module (lib/spawnTimeoutBudget.mjs's IMPORTED-HELPER limit) and its execs
+// declare no timeout at all (UNBOUNDED-SPAWN), so both budgets below stay hand-derived.
 //
 // Measured across 12 runs at 6x concurrency: 19.2s max for the first test, 32.6s for the
 // end-to-end one. The end-to-end test already carried a hand-set 50000 and STILL failed

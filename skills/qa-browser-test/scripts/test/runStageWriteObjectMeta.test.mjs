@@ -140,7 +140,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(moved.length).toBe(1)
   })
 
-  it('is idempotent: a second invocation leaves disk unchanged', { timeout: 60000 }, async () => {
+  it('is idempotent: a second invocation leaves disk unchanged', { timeout: 65000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })

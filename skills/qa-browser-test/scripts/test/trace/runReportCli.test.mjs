@@ -197,7 +197,7 @@ describe('runReportCli — exit codes', () => {
 
   // The main guard is never exercised by the calls above, per this repo's
   // "never mock the module under test" rule.
-  it('runs as a subprocess and exits with the code it returned', { timeout: 40000 }, () => {
+  it('runs as a subprocess and exits with the code it returned', { timeout: 45000 }, () => {
     completeRun(runDir)
     const ok = spawnResilient(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 10000 })
     expect(ok.status).toBe(0)

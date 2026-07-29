@@ -118,7 +118,7 @@ describe('runStage init — strategy-test-run begin integration', () => {
   // The bug the fold-in fixes: `begin` is keyed on task.run_id — the FEATURE key — so every
   // run of one feature resolved to the same output/strategy-test/runs/<KEY>. The second run
   // then either shared the first's knowledge or died on RUN_DIR_EXISTS.
-  it('gives two runs of the SAME feature two distinct strategy-test run dirs', { timeout: 60000 }, () => {
+  it('gives two runs of the SAME feature two distinct strategy-test run dirs', { timeout: 65000 }, () => {
     const secondRunDir = mkdtempSync(join(tmpdir(), 'qabt-init-rundir2-'))
     try {
       const task = defaultTask('TEST-INIT-1', qaPlanPath, { library: { urls: { default: 'https://x' }, users: { default: { user: 'u', pass_env: 'P' } } } }, { headless: true })

@@ -83,7 +83,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     rmSync(runsRoot, { recursive: true, force: true })
   })
 
-  it('marks knowledge_save completed and writes cost_report.json into the strategy-test run dir', { timeout: 40000 }, () => {
+  it('marks knowledge_save completed and writes cost_report.json into the strategy-test run dir', { timeout: 45000 }, () => {
     const result = spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot },
       timeout: 20000,
@@ -96,7 +96,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     expect(existsSync(join(stRunDir, 'cost_report.md'))).toBe(true)
   })
 
-  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', { timeout: 80000 }, async () => {
+  it('is idempotent on resume — does not re-run finalize when cost_report.json already exists', { timeout: 85000 }, async () => {
     // First run.
     spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {
       env: { ...process.env, QA_STRATEGY_TEST_REPO_ROOT: repoRoot }, timeout: 20000, encoding: 'utf8',
@@ -119,7 +119,7 @@ describe('runStage knowledge_save — finalize integration', () => {
     expect(updatedTask.stages.knowledge_save.status).toBe('completed')
   })
 
-  it('marks stage skipped with reason when finalize fails (non-fatal)', { timeout: 40000 }, () => {
+  it('marks stage skipped with reason when finalize fails (non-fatal)', { timeout: 45000 }, () => {
     // Tamper: corrupt run_state.json so finalizeRun throws RUN_NOT_ACTIVE.
     writeFileSync(join(stRunDir, 'run_state.json'), 'not-valid-json', 'utf8')
     const result = spawnResilient(process.execPath, [join(repoRoot, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs'), 'knowledge_save', runDir], {

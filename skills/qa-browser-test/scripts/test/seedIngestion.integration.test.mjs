@@ -37,9 +37,10 @@ function writeSeed(runDir, obj = MINIMAL_SEED) {
   return seedPath
 }
 
-// Every spawn here reaches the child through runInitStage, a module-level helper
-// — lib/spawnTimeoutBudget.mjs's documented limit #1, so the gate credits none of
-// them and the budgets below are hand-derived rather than gate-enforced.
+// Every spawn here reaches the child through runInitStage, a module-level helper.
+// That used to make all of them invisible to lib/spawnTimeoutBudget.mjs, so these
+// budgets were hand-derived; the gate follows module-level helpers now and
+// enforces them.
 //
 // Measured, not guessed: this child ran 0.7s median / 1.4s max IDLE, and
 // 1.9s median / 6.5s p90 / 13.6s max under three concurrent full-suite runs — the
@@ -49,14 +50,11 @@ function writeSeed(runDir, obj = MINIMAL_SEED) {
 // testTimeout naming the TEST, while a bound surfaces as ETIMEDOUT naming the
 // SPAWN — and spawnResilient then gives the transient one a retry.
 //
-// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
 const SPAWN_TIMEOUT_MS = 30000
-// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 60000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const TWO_SPAWN_BUDGET_MS = 120000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const ONE_SPAWN_BUDGET_MS = 65000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 125000
 
 function runInitStage(runDir, args) {
   return spawnResilient(process.execPath, [RUN_STAGE, 'init', runDir, ...args], {

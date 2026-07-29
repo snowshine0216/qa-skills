@@ -36,6 +36,11 @@ import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCRIPT_ABS = join(SKILL_ROOT, 'scripts', 'lib', 'fixtureGeneration', 'generateFixture.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -56,7 +61,7 @@ describe('generateFixture.mjs — main-guard asymmetry, absolute vs. "relative f
     const res = runNode(SCRIPT_ABS, ['--help'])
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('Usage: node scripts/lib/generateFixture.mjs --source-run <path> <ISSUE_KEY>')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('MEASURED (not the brief\'s hypothesis): relative argv[1] from an UNRELATED cwd still fires the guard — exit 0, usage on stdout, because Node itself normalizes process.argv[1] before user code runs', () => {
     // realpathSync matters here: os.tmpdir() (via mkdtempSync) returns a
@@ -71,7 +76,7 @@ describe('generateFixture.mjs — main-guard asymmetry, absolute vs. "relative f
     const res = runNode(relPath, ['--help'], { cwd })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('Usage: node scripts/lib/generateFixture.mjs --source-run <path> <ISSUE_KEY>')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 // These were characterization tests: they PINNED the defect as expected
@@ -91,7 +96,7 @@ describe('a symlinked invocation runs instead of silently no-opping', () => {
     const res = runNode(linkPath, ['--help'])
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('Usage: node scripts/lib/generateFixture.mjs')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('runPhase.mjs\'s resolve()-wrapped guard had the IDENTICAL blind spot, and is fixed the same way', () => {
     const dir = tempDir('runphase-symlink-')
@@ -106,7 +111,7 @@ describe('a symlinked invocation runs instead of silently no-opping', () => {
     const res = runNode(linkPath, [])
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
     expect(`${res.stdout}${res.stderr}`).toContain('Usage: runPhase.mjs')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // WS0-4b finding 4: the DIRECTORY-symlink shape, not just a file symlink —
   // and the realistic one. run.sh:4 computes
@@ -133,7 +138,7 @@ describe('a symlinked invocation runs instead of silently no-opping', () => {
     const res = runNode(join(linkedLibDir, 'runPhase.mjs'), [])
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
     expect(`${res.stdout}${res.stderr}`).toContain('Usage: runPhase.mjs')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('generateFixture.mjs — rejection branch ignores error.code (unconditional process.exit(1))', () => {
@@ -167,11 +172,11 @@ describe('generateFixture.mjs — rejection branch ignores error.code (unconditi
     expect(res.status).toBe(1)
     expect(res.stderr).toContain('ENOENT')
     expect(res.stdout).toBe('')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('a plain validation Error with NO .code at all also exits exactly 1 (missing required args)', () => {
     const res = runNode(SCRIPT_ABS, [])
     expect(res.status).toBe(1)
     expect(res.stderr).toContain('--source-run and ISSUE_KEY are required')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

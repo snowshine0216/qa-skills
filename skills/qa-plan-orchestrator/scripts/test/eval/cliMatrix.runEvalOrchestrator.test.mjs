@@ -18,6 +18,11 @@ import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCRIPT = join(SKILL_ROOT, 'scripts', 'run-eval-orchestrator.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -74,13 +79,13 @@ describe('run-eval-orchestrator.mjs — --help / -h', () => {
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('Usage: node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs')
     expect(res.stderr).toBe('')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('-h form behaves identically', () => {
     const res = run(['-h'], { SUBAGENT_RUNTIME: 'copilot' })
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('Usage: node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('run-eval-orchestrator.mjs — unknown option (guard satisfied)', () => {
@@ -91,7 +96,7 @@ describe('run-eval-orchestrator.mjs — unknown option (guard satisfied)', () =>
     // parseArgs's throw happens BEFORE any stdout write, so stdout is empty.
     expect(res.stdout).toBe('')
     expect(res.stderr.trim()).toBe('Unknown option: --bogus-flag')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('run-eval-orchestrator.mjs — normal completion: report.aggregate.unexpected_count > 0 ? 1 : 0', () => {
@@ -101,7 +106,7 @@ describe('run-eval-orchestrator.mjs — normal completion: report.aggregate.unex
     const res = run(['--cases', casesPath, '--out', out, '--run-id', runId], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('eval_report.json:')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('expected_verdict mismatch (declared "fail", actual payload.ok=true -> "pass"): unexpected_count is 1 -> exits 1', () => {
     const runRoot = tempDir('reo-run-mismatch-')
@@ -109,7 +114,7 @@ describe('run-eval-orchestrator.mjs — normal completion: report.aggregate.unex
     const res = run(['--cases', casesPath, '--out', out, '--run-id', runId], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
     expect(res.stdout).toContain('eval_report.json:')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('run-eval-orchestrator.mjs — legacy fallback: "returns the child code verbatim"', () => {
@@ -142,5 +147,5 @@ describe('run-eval-orchestrator.mjs — legacy fallback: "returns the child code
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(1)
     expect(res.stderr).toContain('using legacy eval')
     expect(res.stderr).toContain('No cases found')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

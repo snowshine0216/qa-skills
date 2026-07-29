@@ -202,7 +202,6 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
 // the manifest boundary, and Step 3: the classifier consumes Phase 0's
 // retrieved strategy-knowledge context.
 import { buildDepClassifierPrompt } from '../lib/objectsManifestEmitter.mjs'
-import { mkdirSync } from 'node:fs'
 
 describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
   const ALIASED_MANIFEST = {

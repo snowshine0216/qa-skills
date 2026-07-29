@@ -75,7 +75,7 @@ describe('run.sh --dry-run', () => {
     if (extraTmpDir) try { rmSync(extraTmpDir, { recursive: true, force: true }) } catch (_) {}
   })
 
-  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 120000 }, () => {
+  it('exits 0 and produces no spawn manifest containing WIKI_INJECTED', { timeout: 125000 }, () => {
     const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', qaPlan,
       '--run-id', runId,
@@ -102,7 +102,7 @@ describe('run.sh --dry-run', () => {
   // The run-scoped layout's whole point: a second run of the same feature is a
   // NEW directory, and the first survives. Before this it was the same
   // directory, which is why six hand-made backup dirs exist on disk.
-  it('refuses a second run over an unfinalized one instead of overwriting it', { timeout: 240000 }, () => {
+  it('refuses a second run over an unfinalized one instead of overwriting it', { timeout: 245000 }, () => {
     const args = [RUN_SH, '--qa-plan', qaPlan, '--run-id', runId,
       '--library-url', 'https://lib', '--library-user', 'u:p', '--dry-run', '--skip-confirm']
     const opts = { env: sandboxEnv(mainRoot), timeout: 60000, encoding: 'utf8' }
@@ -123,7 +123,7 @@ describe('run.sh --dry-run', () => {
   // trace must show one CLOSED stage, one PAUSED stage, and nothing at all for
   // the stages that were never dispatched — which is what distinguishes
   // instrumentation from a hard-coded list of stage names.
-  it('writes a stage record per dispatched stage and a per-stage log', { timeout: 180000 }, () => {
+  it('writes a stage record per dispatched stage and a per-stage log', { timeout: 185000 }, () => {
     const result = spawnResilient('bash', [RUN_SH,
       '--qa-plan', qaPlan, '--run-id', runId,
       '--library-url', 'https://lib', '--library-user', 'u:p',
@@ -170,7 +170,7 @@ describe('run.sh --dry-run', () => {
     expect(readFileSync(join(runDir, 'logs', 'init-r1.log'), 'utf8').length).toBeGreaterThan(0)
   })
 
-  it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 120000 }, () => {
+  it('derives run ID from Jira key in filename when parent dir has no key', { timeout: 125000 }, () => {
     runId = `BCFR-${Date.now()}`
     const planFile = join(tmpPlanDir, `${runId}-qa-plan.md`)
     writeFileSync(planFile, '# QA Plan\n\n## scenario-01: Login (P1)\nCategory: Auth > Login\nSteps:\n1. open\n', 'utf8')
@@ -191,7 +191,7 @@ describe('run.sh --dry-run', () => {
     expect(result.stdout).toContain(`qa-browser-test: ${runId}`)
   })
 
-  it('falls back to parent directory name when filename has no Jira key', { timeout: 120000 }, () => {
+  it('falls back to parent directory name when filename has no Jira key', { timeout: 125000 }, () => {
     // qa_plan_final.md has no Jira key in its name → parent dir name used
     // mkdtempSync gives an atomic, unique dir; qabt- prefix guarantees no Jira-key match
     extraTmpDir = mkdtempSync(join(tmpdir(), 'qabt-'))

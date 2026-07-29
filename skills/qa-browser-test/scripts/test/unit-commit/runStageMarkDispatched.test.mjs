@@ -62,7 +62,7 @@ describe('runStage mark-object-dispatched', () => {
     rmSync(stRunDir, { recursive: true, force: true })
   })
 
-  it('is idempotent: a second call at the same attempt adds no new events', { timeout: 40000 }, () => {
+  it('is idempotent: a second call at the same attempt adds no new events', { timeout: 45000 }, () => {
     seedRun(runDir)
     run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
     run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
@@ -114,7 +114,7 @@ describe('runStage mark-object-dispatched', () => {
   })
 
   describe('per-generation idempotency (strategy objects)', () => {
-    it('generation 2 books a NEW object_start (not deduped against attempt 1)', { timeout: 40000 }, () => {
+    it('generation 2 books a NEW object_start (not deduped against attempt 1)', { timeout: 45000 }, () => {
       seedRun(runDir)
       const at = (n) => ['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', String(n)]
       expect(run(at(1)).status).toBe(0)
@@ -192,7 +192,7 @@ describe('runStage mark-scenario-dispatched', () => {
   })
 
   describe('per-generation idempotency', () => {
-    it('same scenario at the same generation twice yields ONE scenario_start', { timeout: 40000 }, () => {
+    it('same scenario at the same generation twice yields ONE scenario_start', { timeout: 45000 }, () => {
       seedRun(runDir)
       const args = ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1']
       expect(run(args).status).toBe(0)
@@ -202,7 +202,7 @@ describe('runStage mark-scenario-dispatched', () => {
       expect(events.filter(e => e.kind === 'spawn').length).toBe(1)
     })
 
-    it('generation 2 produces a SECOND scenario_start event', { timeout: 40000 }, () => {
+    it('generation 2 produces a SECOND scenario_start event', { timeout: 45000 }, () => {
       seedRun(runDir)
       const at = (n) => ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', String(n)]
       expect(run(at(1)).status).toBe(0)

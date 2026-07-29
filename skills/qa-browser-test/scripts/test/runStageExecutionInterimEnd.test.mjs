@@ -10,15 +10,12 @@ import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
 // full-suite run recorded the spawns each test actually makes, which is the only
 // way to count children reached through a helper or inside a loop. Each is
-// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
-// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
-// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) + SETUP_HEADROOM_MS — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces,
+// now including spawns reached through a helper and repeated by a loop.
 //
-// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
-// 3 spawn(s) x MAX_ATTEMPTS x their timeout
-const THREE_SPAWN_BUDGET_MS = 90000
+// 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const THREE_SPAWN_BUDGET_MS = 95000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -105,7 +102,7 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: runExecution must NOT default a missing result.status to 'pass'.
-  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', { timeout: 60000 }, () => {
+  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', { timeout: 65000 }, () => {
     setupExecutionRun(runDir)
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
@@ -135,7 +132,7 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: an off-enum result.status (e.g. 'error') must resolve to blocked, not pass through.
-  it('D2: off-enum result.status=error resolves to blocked', { timeout: 60000 }, () => {
+  it('D2: off-enum result.status=error resolves to blocked', { timeout: 65000 }, () => {
     setupExecutionRun(runDir)
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,

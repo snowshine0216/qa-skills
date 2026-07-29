@@ -30,19 +30,16 @@ import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
 // full-suite run recorded the spawns each test actually makes, which is the only
 // way to count children reached through a helper or inside a loop. Each is
-// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
-// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
-// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) + SETUP_HEADROOM_MS — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces,
+// now including spawns reached through a helper and repeated by a loop.
 //
-// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
-// 3 spawn(s) x MAX_ATTEMPTS x their timeout
-const THREE_SPAWN_BUDGET_MS = 120000
-// 4 spawn(s) x MAX_ATTEMPTS x their timeout
-const FOUR_SPAWN_BUDGET_MS = 160000
-// 6 spawn(s) x MAX_ATTEMPTS x their timeout
-const SIX_SPAWN_BUDGET_MS = 240000
+// 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const THREE_SPAWN_BUDGET_MS = 125000
+// 4 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const FOUR_SPAWN_BUDGET_MS = 165000
+// 6 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const SIX_SPAWN_BUDGET_MS = 245000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
@@ -156,7 +153,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('waive-gate refuses an unknown gate name and writes nothing', { timeout: 40000 }, () => {
+  it('waive-gate refuses an unknown gate name and writes nothing', { timeout: 45000 }, () => {
     const runDir = seedRunDir('CC-GATE-UNKNOWN')
     try {
       const bad = runStage(runDir, 'waive-gate', [
@@ -170,7 +167,7 @@ describe('runStage execution — run-accounting gate waiver (Phase 2a)', () => {
     }
   })
 
-  it('waive-gate requires both --reason and --approved-by', { timeout: 80000 }, () => {
+  it('waive-gate requires both --reason and --approved-by', { timeout: 85000 }, () => {
     const runDir = seedRunDir('CC-GATE-UNATTRIBUTED')
     try {
       const noReason = runStage(runDir, 'waive-gate', ['--gate', 'p0p1_fixture_block', '--approved-by', 'qa-lead'])

@@ -11,12 +11,9 @@ import { join, resolve } from 'node:path'
 // child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
 // ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
 //
-// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
 const SPAWN_TIMEOUT_MS = 30000
-// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 60000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const ONE_SPAWN_BUDGET_MS = 65000
 
 // Subprocess tests for the mark-check entry point: the Stage-6 task template teaches
 // executors this exact command, so the contract that matters is the one a real process
