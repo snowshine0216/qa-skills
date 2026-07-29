@@ -174,11 +174,9 @@ untruncatable; only the promoted canonical object store is.
 ## Usage
 
 ```bash
-# Basic. --request-file should always be present: write the operator's VERBATIM
-# request to a file and pass it, so run.json records why this run exists.
+# Basic. Always pass --request-file: the operator's VERBATIM request, so run.json records why this run exists.
 bash skills/qa-browser-test/scripts/run.sh \
-  --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md \
-  --request-file /tmp/operator-request.txt \
+  --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md --request-file /tmp/operator-request.txt \
   --library-url https://tec.labs/MicroStrategyLibrary \
   --library-user mstr1:123456
 

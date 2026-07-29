@@ -189,6 +189,31 @@ tbody td{padding:8px 10px;vertical-align:middle}
 .viewer-bd{max-height:560px;overflow:auto;padding:14px 16px;font-size:11px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
 .viewer-ft{padding:7px 12px;border-top:1px solid var(--rule);color:var(--dimmer);font-size:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 
+/* inputs: the parameter table, the agent prompts, and the operator's request */
+.sub-h{font:400 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
+  margin:12px 0 6px}
+.entry{font-size:10px;color:var(--cyan);margin:0 0 6px}
+dl.params{grid-template-columns:minmax(120px,auto) 1fr}
+dl.params dd.val{color:var(--text);word-break:break-all}
+pre.prompt{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.7;color:var(--text);
+  background:var(--panel2);border:1px solid var(--rule);border-radius:5px;padding:10px 12px;margin:0}
+.amendment{margin-top:10px;border-left:2px solid var(--amber);padding-left:10px}
+.amendment b{color:var(--amber);font-weight:400;font-size:10px}
+
+/* annotations — the one thing on this page a human writes */
+.chip.annotate{padding:2px 7px;line-height:1.2;border-style:solid}
+.chip.save{border-color:rgba(120,200,140,.5);color:var(--green)}
+.err-hd{display:flex;align-items:center;gap:8px}
+.ann{border-left:2px solid var(--rule-hi);padding:8px 0 8px 10px;margin:8px 0}
+.ann.sev-error{border-left-color:var(--amber)} .ann.sev-blocker{border-left-color:var(--red)}
+.ann-hd{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.ann-body-text{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.7;color:var(--text);margin:0 0 5px}
+.ann-editor{border:1px solid var(--rule-hi);border-radius:6px;padding:11px;margin-bottom:12px;background:var(--panel2)}
+.ann-target{font-size:10px;color:var(--cyan);margin-bottom:7px;word-break:break-all}
+.ann-body{width:100%;box-sizing:border-box;font:11px/1.6 var(--mono);padding:8px;margin-bottom:8px;
+  background:var(--bg);color:var(--text);border:1px solid var(--rule-hi);border-radius:4px;resize:vertical}
+.ann-body:focus{outline:none;border-color:rgba(255,176,46,.45)}
+
 .hidden{display:none!important}
 .foot{color:var(--dimmer);font-size:10px;padding:26px 20px 0;border-top:1px solid var(--rule);margin-top:34px;line-height:1.9}
 .foot b{color:var(--dim);font-weight:400}
@@ -211,8 +236,11 @@ tbody td{padding:8px 10px;vertical-align:middle}
 </main>
 
 <div class="foot">
-  <b>Read-only.</b> This viewer has no write path — no annotations, no re-runs, no gate approvals — and no LLM anywhere:
-  every label, pill and verdict below is computed by <b>lib/run-trace/dashboard/viewModel.mjs</b> from the run's own report.<br>
+  <b>One write surface.</b> Annotations, and nothing else — no re-runs, no run-state edits, no gate approvals. They are
+  stored <b>outside every run directory</b>, under <b>output/.annotations</b>, so annotating a run never changes the
+  evidence this page measures; and they are append-only, so a correction is a new record and nothing is erased. No LLM
+  anywhere: every label, pill and verdict below is computed by <b>lib/run-trace/dashboard/viewModel.mjs</b> from the
+  run's own report.<br>
   <b>Listed is not aggregated.</b> A run that predates the provenance stamp is shown carrying the verdict
   <b>unstamped</b> and is excluded from every population count. Two unstamped runs are never grouped: the sentinel is a
   shared absence of evidence, not a shared generator.<br>
@@ -287,6 +315,9 @@ const clearFailure = () => { const box = $('failure'); clear(box); box.classList
 const state = {
   l0: null, index: null, timeline: null, detail: null, level: 0, phaseFilter: 'all', nav: 0,
   filters: { feature: '', skills: [], statuses: [] },
+  artifactFilter: [],
+  annotations: null,
+  editing: null,
 }
 
 // The CLOSED vocabulary from lib/run-trace/status.mjs. Typed here as a literal
@@ -632,10 +663,20 @@ const DISPOSITION_STYLE = {
 }
 const styleOf = (phase) => DISPOSITION_STYLE[phase.disposition] || DISPOSITION_STYLE.closed_clean
 
+// One anchor into L3 for any path inside the run, so the prompt list and the
+// artifact panel open a file exactly the way the declared-file list always has.
+function artifactAnchor(run, path, label) {
+  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path })
+  return el('a', {
+    text: label,
+    title: path,
+    on: { click: loud(() => openArtifact({ name: label, path }, '/api/artifact?' + query.toString())) },
+  })
+}
+
 function artifactLink(run, artifact) {
-  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: artifact.path })
   return el('li', {}, [
-    el('a', { text: artifact.name, title: artifact.path, on: { click: loud(() => openArtifact(artifact, '/api/artifact?' + query.toString())) } }),
+    artifactAnchor(run, artifact.path, artifact.name),
     artifact.missing ? tag('missing', 'red') : null,
     el('span', { cls: 'sz', text: bytes(artifact.bytes) }),
   ])
@@ -657,10 +698,68 @@ function fileList(run, artifacts, emptyText, declaredCount) {
   return el('ul', { cls: 'flist' }, unique.map((artifact) => artifactLink(run, artifact)))
 }
 
-function errorBlock(failure) {
+// What the phase was CALLED with. Absent is not empty: every run written before
+// invocation capture has no record, and rendering that as an empty parameter
+// table would state as measured fact the very thing nobody measured.
+function paramsBlock(invocation) {
+  if (!invocation || !invocation.measurable) {
+    return el('div', {}, [
+      el('h5', { cls: 'sub-h', text: 'parameters it was called with' }),
+      el('p', { cls: 'none', text: (invocation && invocation.reason) || 'not recorded' }),
+    ])
+  }
+  return el('div', {}, [
+    el('h5', { cls: 'sub-h', text: 'parameters it was called with' }),
+    el('p', { cls: 'entry', text: invocation.entry || '' }),
+    el('dl', { cls: 'kv params' }, invocation.params.flatMap((param) => [
+      el('dt', { text: param.key }),
+      el('dd', { cls: 'val', text: param.value }),
+    ])),
+  ])
+}
+
+// The agent prompt has been on the llm record since S5 and was rendered only
+// under "llm calls" — where a reader looking for what the phase was GIVEN would
+// never think to look. It is an input; it belongs here.
+function promptsBlock(run, prompts) {
+  if (!prompts || !prompts.length) return null
+  const link = (path, label) => (path
+    ? el('li', {}, [artifactAnchor(run, path, label), el('span', { cls: 'sz fainter', text: path })])
+    : null)
+  return el('div', {}, [
+    el('h5', { cls: 'sub-h', text: 'agent prompts dispatched from this phase' }),
+    el('ul', { cls: 'flist' }, prompts.flatMap((prompt) => [
+      link(prompt.prompt_path, (prompt.agent_name || 'unnamed') + ' · attempt ' + prompt.attempt + ' · prompt'),
+      link(prompt.output_path, (prompt.agent_name || 'unnamed') + ' · attempt ' + prompt.attempt + ' · output'),
+    ]).filter(Boolean)),
+  ])
+}
+
+// The annotations already recorded against one target, from the store the run
+// route returned. Empty when nothing is recorded — and empty is the honest
+// answer here, unlike an absent measurement, because "no operator has said
+// anything about this" is a complete fact.
+function annotationsAt(kind, ref) {
+  const store = state.annotations
+  if (!store || !store.by_target) return []
+  return store.by_target[kind + ':' + (ref === null || ref === undefined ? '' : ref)] || []
+}
+
+// A recorded error is the thing an operator most wants to annotate — "this one
+// is the real failure, the other four are noise" is exactly the judgement no
+// reducer can make. The ref is the attempt key plus the timestamp, because one
+// attempt can record several.
+function errorBlock(run, failure) {
+  const ref = failure.key + '@' + failure.ts
+  const notes = annotationsAt('error', ref)
   return el('div', { cls: 'err' }, [
-    el('span', { cls: 'when', text: stamp(failure.ts) + '  ·  ' + failure.key }),
+    el('div', { cls: 'err-hd' }, [
+      el('span', { cls: 'when', text: stamp(failure.ts) + '  ·  ' + failure.key }),
+      el('span', { cls: 'spacer' }),
+      annotateButton(run, { kind: 'error', ref, label: String(failure.error || '').slice(0, 60) }),
+    ]),
     el('pre', { text: failure.error }),
+    ...notes.map((note) => annotationRow(run, note)),
   ])
 }
 
@@ -672,7 +771,7 @@ function gateFailureBlock(failure) {
   ])
 }
 
-function attemptBlock(phase, attempt, next) {
+function attemptBlock(run, phase, attempt, next) {
   // The successor's OWN number, never `attempt + 1`. Attempt numbers come off
   // the cost tracker and a hand-edited report can carry a gap or a null, which
   // arithmetic turns into "re-spawned as attempt 1" (plausible and false) or
@@ -711,7 +810,7 @@ function attemptBlock(phase, attempt, next) {
       ].concat(attempt.gate_failures.map(gateFailureBlock))) : null,
       attempt.failures.length ? el('div', { cls: 'blk' }, [
         el('h4', { text: 'errors recorded on this attempt' }),
-      ].concat(attempt.failures.map(errorBlock))) : null,
+      ].concat(attempt.failures.map((failure) => errorBlock(run, failure)))) : null,
     ]),
   ])
 }
@@ -752,6 +851,11 @@ function phaseRow(run, phase) {
   if (phase.outstanding_count > 0) chips.push(tag(phase.outstanding_count + ' outstanding', 'red'))
   chips.push(tag(style.pill, style.pillCls))
 
+  // Notes already recorded against this phase, so a row carries its own
+  // annotation count in the header rather than only in the side card.
+  const notes = annotationsAt('phase', phase.stage)
+  if (notes.length > 0) chips.unshift(tag('✎ ' + notes.length, notes.some((note) => note.severity !== 'note') ? 'red' : 'cyan'))
+
   const node = el('div', { cls: 'ph ' + style.cls, 'data-stage': phase.stage, 'data-disposition': phase.disposition })
   node.appendChild(el('div', { cls: 'ph-hd', on: { click: () => node.classList.toggle('open') } }, [
     el('span', { cls: 'caret', text: '▶' }),
@@ -759,10 +863,12 @@ function phaseRow(run, phase) {
     el('span', { cls: 'stg' }, [dot(style.dot), phase.stage]),
     el('span', { cls: 'said', text: phase.disposition_label }),
     el('span', { cls: 'chips' }, chips),
+    annotateButton(run, { kind: 'phase', ref: phase.stage, label: phase.label }),
   ]))
 
   const body = el('div', { cls: 'ph-bd' })
   if (phase.note) body.appendChild(el('p', { cls: 'note', text: phase.note }))
+  for (const note of notes) body.appendChild(annotationRow(run, note))
 
   if (phase.disposition === 'not_run') {
     body.appendChild(el('div', { cls: 'callout' }, [
@@ -801,8 +907,21 @@ function phaseRow(run, phase) {
   }), { in: 0, out: 0 })
 
   body.appendChild(el('div', { cls: 'blk io' }, [
-    el('div', {}, [el('h4', { text: 'inputs — declared in' }), fileList(run, phase.artifacts.in, 'no declared inputs', declared.in)]),
-    el('div', {}, [el('h4', { text: 'outputs — declared out' }), fileList(run, phase.artifacts.out, 'no declared outputs', declared.out)]),
+    el('div', {}, [
+      el('h4', { text: 'inputs' }),
+      // THREE sources under one heading, because a phase's inputs are all three
+      // and the page used to show only the first. The declared files were also
+      // the only thing the trace recorded, which is why seven phases read "no
+      // declared inputs" on a run where every one of them had read files.
+      paramsBlock(phase.invocation),
+      el('h5', { cls: 'sub-h', text: 'files declared in' }),
+      fileList(run, phase.artifacts.in, 'no input files declared', declared.in),
+      promptsBlock(run, phase.prompts),
+    ]),
+    el('div', {}, [
+      el('h4', { text: 'outputs — declared out' }),
+      fileList(run, phase.artifacts.out, 'no declared outputs', declared.out),
+    ]),
   ]))
 
   if (phase.steps.length) {
@@ -820,7 +939,7 @@ function phaseRow(run, phase) {
 
   if (phase.attempts.length) {
     body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'attempts, oldest first' })]
-      .concat(phase.attempts.map((attempt, position) => attemptBlock(phase, attempt, phase.attempts[position + 1])))))
+      .concat(phase.attempts.map((attempt, position) => attemptBlock(run, phase, attempt, phase.attempts[position + 1])))))
   }
 
   if (phase.llm_calls.length) {
@@ -924,6 +1043,191 @@ function runRecordCard(run, source) {
   ])
 }
 
+// The run's own reason for existing, and until now the one thing no artifact
+// recorded. Every derived field on the run record — feature type, requested
+// families, research topics — is downstream of what the operator actually
+// asked for, and a reader could see every derivation but never the request.
+function operatorRequestCard(request) {
+  if (!request) return null
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Operator request' }),
+      el('span', { cls: 'spacer' }),
+      request.measurable
+        ? el('span', { cls: 'fainter nowrap', text: String(request.sha256 || '').slice(0, 12) })
+        : tag('not captured', 'amber'),
+    ]),
+    request.measurable
+      ? el('div', { cls: 'card-bd' }, [
+        el('pre', { cls: 'prompt', text: request.text }),
+        el('p', { cls: 'fainter', text: 'captured ' + stamp(request.captured_at) + (request.bytes ? ' · ' + bytes(request.bytes) : '') }),
+        // An amended request is a change of ask mid-run. It never re-routes the
+        // run — the first capture stays authoritative — so it renders BESIDE
+        // the original rather than replacing it.
+        ...(request.amendments || []).map((amendment) => el('div', { cls: 'amendment' }, [
+          el('b', { text: 'amended ' + stamp(amendment.captured_at) + ' — recorded, and NOT used for routing: ' }),
+          el('pre', { cls: 'prompt', text: amendment.text }),
+        ])),
+      ])
+      : el('div', { cls: 'card-bd' }, [el('p', { cls: 'none', text: request.reason })]),
+  ])
+}
+
+// ── annotations: the one thing on this page a human writes ──
+
+function annotateButton(run, target) {
+  return el('button', {
+    cls: 'chip annotate',
+    type: 'button',
+    title: 'record what you found here',
+    text: '✎',
+    on: { click: loud((event) => { event.stopPropagation(); openAnnotationEditor(run, target) }) },
+  })
+}
+
+function annotationEditor(run, target, existing) {
+  const bodyBox = el('textarea', { cls: 'ann-body', rows: '4', placeholder: 'what did you find here?' })
+  if (existing) bodyBox.value = existing.body
+  let severity = existing ? existing.severity : 'note'
+
+  const chips = ['note', 'error', 'blocker'].map((value) => el('button', {
+    cls: 'chip', type: 'button', 'aria-pressed': String(severity === value), text: value,
+    on: { click: loud((event) => {
+      severity = value
+      for (const chip of event.currentTarget.parentNode.children) chip.setAttribute('aria-pressed', String(chip.textContent === value))
+    }) },
+  }))
+
+  const save = el('button', {
+    cls: 'chip save', type: 'button', text: existing ? 'save correction' : 'record',
+    on: { click: loud(async () => {
+      save.disabled = true
+      await postAnnotation(run, {
+        annotation_id: existing ? existing.annotation_id : undefined,
+        target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
+        severity,
+        body: bodyBox.value,
+      })
+    }) },
+  })
+
+  return el('div', { cls: 'ann-editor' }, [
+    el('div', { cls: 'ann-target', text: target.kind + (target.label ? ' · ' + target.label : target.ref ? ' · ' + target.ref : '') }),
+    bodyBox,
+    el('div', { cls: 'filt-grp' }, [
+      el('span', { cls: 'lbl', text: 'severity' }),
+      ...chips,
+      el('span', { cls: 'spacer' }),
+      // Append-only: retracting writes a NEW record, it does not erase one.
+      existing ? el('button', {
+        cls: 'chip', type: 'button', text: 'retract',
+        on: { click: loud(() => postAnnotation(run, {
+          annotation_id: existing.annotation_id,
+          target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
+          retracted: true,
+          body: '',
+        })) },
+      }) : null,
+      save,
+      el('button', { cls: 'chip', type: 'button', text: 'cancel', on: { click: loud(() => { state.editing = null; renderAnnotations() }) } }),
+    ]),
+    el('p', { cls: 'fainter', text: 'Stored outside the run directory, under output/.annotations, so annotating a run '
+      + 'never changes the evidence this page measures. Append-only: a correction is a new record, and nothing is erased.' }),
+  ])
+}
+
+function openAnnotationEditor(run, target, existing) {
+  state.editing = { target, existing: existing || null }
+  renderAnnotations()
+  const box = document.querySelector('.ann-body')
+  if (box) box.focus()
+}
+
+function annotationRow(run, record) {
+  return el('div', { cls: 'ann sev-' + record.severity }, [
+    el('div', { cls: 'ann-hd' }, [
+      tag(record.severity, record.severity === 'blocker' ? 'red' : record.severity === 'error' ? 'amber' : null),
+      el('span', { cls: 'fainter', text: record.target.kind + (record.target.label || record.target.ref ? ' · ' + (record.target.label || record.target.ref) : '') }),
+      el('span', { cls: 'spacer' }),
+      el('button', {
+        cls: 'chip', type: 'button', text: 'edit',
+        on: { click: loud(() => openAnnotationEditor(run, { kind: record.target.kind, ref: record.target.ref, label: record.target.label }, record)) },
+      }),
+    ]),
+    el('pre', { cls: 'ann-body-text', text: record.body }),
+    el('div', { cls: 'fainter' }, [
+      stamp(record.first_created_at) + ' · ' + record.author
+      + (record.revisions > 1 ? ' · revised ' + (record.revisions - 1) + '×' : ''),
+    ]),
+  ])
+}
+
+function annotationCard(run) {
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Annotations' }),
+      el('span', { cls: 'spacer' }),
+      el('span', { cls: 'fainter', id: 'anncount' }),
+      el('button', {
+        cls: 'chip', type: 'button', text: '✎ annotate run',
+        on: { click: loud(() => openAnnotationEditor(run, { kind: 'run', ref: null })) },
+      }),
+    ]),
+    el('div', { cls: 'card-bd', id: 'annotations' }),
+  ])
+}
+
+function renderAnnotations() {
+  const box = $('annotations')
+  if (!box) return
+  clear(box)
+  const run = state.detail.run
+  const store = state.annotations || { by_target: {}, totals: { total: 0 }, unparsable_lines: 0 }
+  const all = Object.values(store.by_target).flat()
+
+  if (state.editing) box.appendChild(annotationEditor(run, state.editing.target, state.editing.existing))
+
+  // Counted, not swallowed. A store whose reader quietly drops what it cannot
+  // parse reports fewer annotations than were written and gives no hint.
+  if (store.unparsable_lines > 0) {
+    box.appendChild(el('div', { cls: 'callout red' }, [
+      el('b', { text: 'The annotation log is damaged. ' }),
+      store.unparsable_lines + ' line(s) could not be parsed and are NOT shown below.',
+    ]))
+  }
+
+  if (all.length === 0 && !state.editing) {
+    box.appendChild(el('p', { cls: 'none', text: 'nothing recorded against this run yet — the ✎ buttons on a phase, an artifact or a recorded error open an editor' }))
+  }
+  for (const record of all) box.appendChild(annotationRow(run, record))
+  $('anncount').textContent = store.totals.total + (store.totals.total === 1 ? ' note' : ' notes')
+}
+
+async function postAnnotation(run, payload) {
+  clearFailure()
+  const response = await fetch('/api/annotate', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}))
+    return showFailure(new Error('could not record the annotation: ' + (detail.detail || detail.error || response.status)))
+  }
+  state.editing = null
+  // Re-fetched rather than patched locally: the server's fold is the authority
+  // on what the log now says, and a page that patched its own copy would drift
+  // from the file the moment two tabs were open.
+  await refreshAnnotations(run)
+}
+
+async function refreshAnnotations(run) {
+  const body = await api('/api/run/' + encodeURIComponent(run.skill) + '/' + encodeURIComponent(run.feature) + '/' + encodeURIComponent(run.run_id))
+  state.annotations = body.annotations
+  renderAnnotations()
+  renderPhases()
+}
+
 function completenessCard(completeness) {
   const failed = completeness.verdict === 'fail'
   const byType = {}
@@ -1002,11 +1306,104 @@ function renderL2() {
           ]),
           el('div', { id: 'phases' }),
         ]),
+        artifactCard(view),
       ]),
-      el('div', {}, [runRecordCard(view.run, state.detailSource), completenessCard(view.completeness), metricsCard(view.metrics, view.headline)]),
+      el('div', {}, [
+        runRecordCard(view.run, state.detailSource),
+        operatorRequestCard(view.run.operator_request),
+        annotationCard(view.run),
+        completenessCard(view.completeness),
+        metricsCard(view.metrics, view.headline),
+      ]),
     ]),
   ]))
   renderPhases()
+  renderArtifacts()
+  renderAnnotations()
+}
+
+// ── the artifact panel: everything in the run directory ──
+//
+// The ledger shows only what a phase declared — 26 files on BCIN-8194's pilot
+// against 190 actually there. Each row says how it is known, because "the
+// pipeline promised this" and "this is on disk and nothing named it" are
+// different facts about a file.
+const ORIGIN_TAG = {
+  declared: { cls: 'green', title: 'an io record in the trace names this file' },
+  referenced: { cls: 'cyan', title: 'an llm record names this file — an agent prompt, a manifest, or a subagent output' },
+  undeclared: { cls: null, title: 'on disk, and nothing in the trace names it' },
+}
+
+function artifactCard(view) {
+  const totals = view.artifact_totals
+  const scan = view.artifact_scan
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Artifacts' }),
+      el('span', { cls: 'spacer' }),
+      el('span', { cls: 'fainter', id: 'artcount' }),
+    ]),
+    // Blindness reported as completeness is the failure this tool exists to
+    // remove, so a walk that could not read a directory says so before the list.
+    scan.ran && !scan.complete ? el('div', { cls: 'callout red' }, [
+      el('b', { text: 'This list is incomplete. ' }),
+      [scan.truncated, scan.errors.length ? scan.errors.length + ' director' + (scan.errors.length === 1 ? 'y' : 'ies')
+        + ' could not be read (' + scan.errors.map((error) => error.code).join(', ') + ')' : null]
+        .filter(Boolean).join('; ') + '. Files under them are missing from every count here.',
+    ]) : null,
+    !scan.ran ? el('div', { cls: 'callout amber' }, [el('b', { text: 'Declared only. ' }), scan.reason]) : null,
+    el('div', { cls: 'filt-bar', id: 'artfilters' }, [
+      el('span', { cls: 'lbl', text: 'origin' }),
+      ...['declared', 'referenced', 'undeclared'].map((origin) => el('button', {
+        cls: 'chip', type: 'button',
+        'aria-pressed': String(state.artifactFilter.includes(origin)),
+        title: ORIGIN_TAG[origin].title,
+        text: origin + ' ' + totals[origin],
+        on: { click: loud(() => {
+          state.artifactFilter = state.artifactFilter.includes(origin)
+            ? state.artifactFilter.filter((entry) => entry !== origin)
+            : [...state.artifactFilter, origin]
+          renderL2()
+        }) },
+      })),
+    ]),
+    el('div', { id: 'artifacts' }),
+  ])
+}
+
+function renderArtifacts() {
+  const box = $('artifacts')
+  if (!box) return
+  clear(box)
+  const view = state.detail
+  const keep = state.artifactFilter
+  const shown = view.artifacts.filter((row) => keep.length === 0 || keep.includes(row.origin))
+
+  const body = el('tbody')
+  for (const artifact of shown) {
+    const origin = ORIGIN_TAG[artifact.origin] || ORIGIN_TAG.undeclared
+    const attributed = [...new Set(artifact.touched_by.map((touch) => touch.key))]
+    body.appendChild(el('tr', {}, [
+      el('td', {}, [artifactAnchor(view.run, artifact.path, artifact.rel_path || artifact.name)]),
+      el('td', {}, [tag(artifact.origin, origin.cls)]),
+      el('td', { cls: 'muted', text: attributed.join(', ') || '—' }),
+      el('td', { cls: 'num nowrap', text: bytes(artifact.bytes) }),
+      el('td', {}, artifact.missing ? [tag('missing', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
+      el('td', {}, [annotateButton(view.run, {
+        kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
+      })]),
+    ]))
+  }
+
+  box.appendChild(el('table', {}, [
+    el('thead', {}, [el('tr', {}, [
+      el('th', { text: 'Path' }), el('th', { text: 'Origin' }), el('th', { text: 'Touched by' }),
+      el('th', { cls: 'num', text: 'Bytes' }), el('th', { text: 'On disk' }), el('th', { text: '' }),
+    ])]),
+    body,
+  ]))
+  $('artcount').textContent = shown.length + ' of ' + view.artifact_totals.total + ' shown'
+    + (view.artifact_scan.ran ? '' : ' (declared ledger only)')
 }
 
 function toggleAllPhases() {
@@ -1098,6 +1495,9 @@ async function openRun(skill, feature, runId) {
   state.detail = body.detail
   state.detailSource = body.source
   state.detailNotice = body.notice || null
+  state.annotations = body.annotations || null
+  state.artifactFilter = []
+  state.editing = null
   state.phaseFilter = 'all'
   renderL2()
   show(2)

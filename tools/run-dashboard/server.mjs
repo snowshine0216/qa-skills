@@ -1,24 +1,32 @@
 #!/usr/bin/env node
-// The run-trace dashboard — a thin, READ-ONLY viewer. Localhost operator tool.
+// The run-trace dashboard — a thin viewer with ONE write surface. Localhost
+// operator tool.
 //
 // It computes nothing. S6 reduced each run's trace into run_report.json, S7
 // reduced the run tree into the cross-run index, and S9's view model decided
 // what a row says; this file is the I/O edge that hands those three their
-// inputs and serializes their output. The pattern is
+// inputs and serializes their output, plus a filesystem walk the pure reducer
+// is not allowed to do for itself. The pattern is
 // skills/fix-tracker/scripts/server.mjs, kept deliberately close to it.
 //
-// READ-ONLY IS STRUCTURAL, NOT A CONVENTION.
+// THE WRITE SURFACE IS BOUNDED, AND THE BOUND IS STRUCTURAL.
 //
-//   * Every mutating method is refused at the top of the handler with 405. The
-//     parent plan's S9 included `POST /api/annotate`; plan decision 2 cut it,
-//     because annotations are only worth building once something consumes them
-//     and no `lib/eval-harness` consumer exists across four handoffs.
+//   * `POST /api/annotate` is the ONLY mutating route. It is declared in one
+//     constant, WRITE_SURFACE, and every other mutating method on every other
+//     path is refused with 405 at the top of the handler. A test greps this
+//     file, so a second write route fails the build.
+//   * Annotations are written OUTSIDE every run directory, under
+//     `output/.annotations/`. The completeness gate reads a run directory, the
+//     report's staleness is measured from its mtimes, and the artifact panel
+//     now walks it and counts what it finds — a viewer that wrote into the
+//     thing it observes would change all three answers by being used.
 //   * A stale or absent run_report.json is rebuilt IN MEMORY through
-//     buildRunReport, never through generateRunReport — that one writes two
-//     files, and a viewer that rewrites the thing it is viewing is not a
-//     viewer. The response says which of the two you are looking at.
-//   * There is no control plane: nothing here re-runs a phase, edits run state
-//     or approves a gate.
+//     buildRunReport, never through the writing variant — a viewer that
+//     rewrites the thing it is viewing is not a viewer. The response says
+//     which of the two you are looking at.
+//   * There is still no control plane: nothing here re-runs a phase, edits run
+//     state or approves a gate. An annotation records what an operator
+//     OBSERVED; it does not act on the run.
 //
 // `/api/artifact` is the only route that reads arbitrary bytes, and it is
 // CONFINED: the run directory is derived from safe segments, the requested path
@@ -27,6 +35,7 @@
 // attempt.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +45,8 @@ import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } 
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
+import { buildAnnotation, annotationsByTarget, annotationTotals } from '../../lib/run-trace/annotations.mjs'
+import { appendAnnotation, readAnnotations, newAnnotationId, annotationsRootFor } from '../../lib/run-trace/annotationsIo.mjs'
 import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
@@ -45,9 +56,21 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
 const DEFAULT_PORT = 4317
 
-// Named so the read-only test can tell "the refusal list" from "a route". The
-// list is the only place any of these strings may appear in this file.
+// Named so the write-surface test can tell "the refusal list" from "a route".
+// The list is the only place any of these strings may appear in this file.
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH'])
+
+// THE WHOLE WRITE SURFACE, and it is one entry long. Every mutating request is
+// refused with 405 unless it is exactly this method and this path, so adding a
+// second write route means editing this constant — which the test reads.
+//
+// No PUT and no DELETE, on purpose: the store is append-only, so a correction
+// is a new record with the same annotation_id and a removal is a new record
+// marking it retracted. A DELETE verb would need a compaction story for a file
+// whose value is that it keeps every version.
+const WRITE_SURFACE = Object.freeze({ method: 'POST', path: '/api/annotate' })
+
+const isWriteSurface = (req, path) => req.method === WRITE_SURFACE.method && path === WRITE_SURFACE.path
 
 const USAGE = `Usage: server.mjs [options]
 
@@ -235,7 +258,13 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   const scanned = scanRunDir(found.run_dir)
   const detail = buildRunDetail({ report: found.report, phaseNotes: skillProfile(skill).phaseNotes, scanned })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
-  return sendJson(res, 200, { detail, source: found.source, run_dir: found.run_dir, notice: found.notice ?? null })
+  return sendJson(res, 200, {
+    detail,
+    source: found.source,
+    run_dir: found.run_dir,
+    notice: found.notice ?? null,
+    annotations: annotationsFor({ mainRoot, skill, feature, runId }),
+  })
 }
 
 // Resolution and confinement in one place, so no caller can do half of it.
@@ -301,6 +330,113 @@ function routeArtifact(res, { mainRoot, query }) {
   res.end(bytes)
 }
 
+// --- the one write route ---------------------------------------------------
+
+// An annotation is a paragraph, not a payload. Capped well below the model's
+// own 8 KB body limit's worth of slack so a client cannot make the server hold
+// an arbitrary buffer before validation ever runs.
+const MAX_ANNOTATION_BYTES = 64 * 1024
+
+/** Read a bounded JSON body. Resolves `{ body }` or `{ error, detail }` — never rejects. */
+function readJsonBody(req) {
+  return new Promise((resolve) => {
+    const chunks = []
+    let size = 0
+    let settled = false
+    const finish = (value) => { if (!settled) { settled = true; resolve(value) } }
+
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > MAX_ANNOTATION_BYTES) {
+        // PAUSED, not destroyed. Destroying the socket here kills it before the
+        // 413 has been written, so the client sees a dropped connection rather
+        // than the refusal and its reason — a silent failure produced by the
+        // code that was trying to report one. The caller closes the socket
+        // after the response is flushed.
+        req.pause()
+        return finish({
+          error: 'BODY_TOO_LARGE',
+          detail: `annotation body is over the ${MAX_ANNOTATION_BYTES}-byte cap`,
+          overflow: true,
+        })
+      }
+      chunks.push(chunk)
+    })
+    req.on('error', (error) => finish({ error: 'BODY_READ_FAILED', detail: String(error?.message ?? error) }))
+    req.on('end', () => {
+      try {
+        finish({ body: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') })
+      } catch (error) {
+        finish({ error: 'BODY_NOT_JSON', detail: String(error?.message ?? error) })
+      }
+    })
+  })
+}
+
+// The author is read from git config at the EDGE, not taken from the request.
+// A client-supplied author on a localhost tool with no auth is a field that
+// says whatever the client typed, which is worse than a field that says
+// "unknown" — it looks like attribution.
+function authorFrom(mainRoot) {
+  const result = spawnSync('git', ['-C', mainRoot, 'config', 'user.email'], { encoding: 'utf8' })
+  const email = String(result.stdout ?? '').trim()
+  return email || 'unknown'
+}
+
+async function routeAnnotate(req, res, { mainRoot }) {
+  const parsed = await readJsonBody(req)
+  if (parsed.error) {
+    // The rest of an oversized upload is dropped once the refusal is on the
+    // wire, so the server does not keep reading something it has already
+    // decided to reject.
+    if (parsed.overflow) res.once('finish', () => req.destroy())
+    return sendError(res, parsed.overflow ? 413 : 400, parsed.error, parsed.detail)
+  }
+
+  const { target = {}, severity, body, retracted, annotation_id: existingId } = parsed.body ?? {}
+  const [skill, feature, runId] = [target.skill, target.feature, target.run_id]
+
+  // Refused BEFORE the run-existence check and with 403, not 404. A 404 would
+  // read as "no such run" and hide a traversal attempt behind a typo.
+  if (![skill, feature, runId].every((segment) => typeof segment === 'string' && isSafeSegment(segment))) {
+    return sendError(res, 403, 'INVALID_LAYOUT_SEGMENT',
+      'target.skill, target.feature and target.run_id must be safe directory names — they are what confine the write')
+  }
+  if (!existsSync(runDirFor(mainRoot, skill, feature, runId))) {
+    return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk — annotations attach to real runs`)
+  }
+
+  const record = buildAnnotation({
+    // An existing id makes this a CORRECTION of that annotation rather than a
+    // new one; the store keeps both records and the fold resolves them.
+    id: typeof existingId === 'string' && existingId.trim() ? existingId.trim() : newAnnotationId(),
+    createdAt: new Date().toISOString(),
+    author: authorFrom(mainRoot),
+    target,
+    severity,
+    body,
+    retracted,
+  })
+
+  const written = appendAnnotation(mainRoot, record)
+  if (!written.written) return sendError(res, 400, 'INVALID_ANNOTATION', written.errors.join('; '))
+  return sendJson(res, 201, { annotation: record })
+}
+
+// Read back with the run, so a note renders on the row it was written against
+// without a second request the page could forget to make.
+function annotationsFor({ mainRoot, skill, feature, runId }) {
+  const { records, unparsable_lines: unparsable, error } = readAnnotations(mainRoot, skill, feature, runId)
+  return {
+    by_target: annotationsByTarget(records),
+    totals: annotationTotals(records),
+    // Surfaced rather than swallowed: a store that quietly drops what it cannot
+    // parse reports fewer annotations than were written and gives no hint.
+    unparsable_lines: unparsable,
+    error,
+  }
+}
+
 const SEGMENTS_OK = (segments) => segments.every(isSafeSegment)
 
 // A malformed escape (`%zz`) throws out of decodeURIComponent. It comes back as
@@ -341,12 +477,17 @@ export function handleRequest(req, res, config) {
     }))
   }
 
-  if (MUTATING_METHODS.has(req.method)) {
-    res.writeHead(405, { allow: 'GET, HEAD', 'content-type': 'application/json; charset=utf-8' })
-    return res.end(JSON.stringify({ error: 'READ_ONLY', detail: 'this dashboard has no write path: no annotations, no re-runs, no gate approvals' }))
+  const url = new URL(req.url, 'http://127.0.0.1')
+
+  if (MUTATING_METHODS.has(req.method) && !isWriteSurface(req, url.pathname)) {
+    res.writeHead(405, { allow: `GET, HEAD, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path}`, 'content-type': 'application/json; charset=utf-8' })
+    return res.end(JSON.stringify({
+      error: 'NOT_THE_WRITE_SURFACE',
+      detail: `this dashboard has exactly one write path, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path} (operator annotations). `
+        + 'There is no re-running a phase, no editing run state and no approving a gate.',
+    }))
   }
 
-  const url = new URL(req.url, 'http://127.0.0.1')
   // Matched RAW, decoded per segment. Decoding the whole pathname first turns
   // `%2f` into a separator, so `/api/feature/..%2f..%2fetc/x` stops matching the
   // two-segment route and falls through to a generic 404 — a traversal attempt
@@ -369,6 +510,7 @@ export function handleRequest(req, res, config) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': page.length, 'cache-control': 'no-store' })
     return res.end(page)
   }
+  if (isWriteSurface(req, path)) return routeAnnotate(req, res, context)
   if (path === '/api/index') return routeIndex(res, context)
   if (path === '/api/artifact') return routeArtifact(res, context)
 
@@ -402,13 +544,20 @@ export function handleRequest(req, res, config) {
 /** Effect: start the viewer. Returns the http.Server so a test can close it. */
 export function startServer({ mainRoot, port = DEFAULT_PORT, floor = null } = {}) {
   const config = { mainRoot, floor: floor || null }
+  // An unexpected throw must reach the operator as a message, not as a hung
+  // fetch — the tool exists to make silent failure loud.
+  //
+  // BOTH shapes are caught. The annotate route is async, so a rejection inside
+  // it escapes a bare try/catch entirely: node reports an unhandled rejection
+  // on stderr and the client's fetch never settles, which is precisely the
+  // silent failure this handler exists to prevent. The sync catch stays for
+  // every other route, which still throws synchronously.
+  const fail = (res, error) => sendError(res, 500, 'HANDLER_THREW', String(error?.message ?? error))
   const server = createServer((req, res) => {
     try {
-      handleRequest(req, res, config)
+      Promise.resolve(handleRequest(req, res, config)).catch((error) => fail(res, error))
     } catch (error) {
-      // An unexpected throw must reach the operator as a message, not as a hung
-      // fetch — the tool exists to make silent failure loud.
-      sendError(res, 500, 'HANDLER_THREW', String(error?.message ?? error))
+      fail(res, error)
     }
   })
   server.listen(port, '127.0.0.1')
@@ -438,7 +587,8 @@ export function main(argv = process.argv.slice(2), io = console) {
   })
 
   server.once('listening', () => {
-    io.log(`run-trace dashboard (read-only) on http://127.0.0.1:${server.address().port}`)
+    io.log(`run-trace dashboard on http://127.0.0.1:${server.address().port}`)
+    io.log(`  writes: annotations only, to ${annotationsRootFor(mainRoot)}`)
     io.log(`  main root: ${mainRoot}`)
     if (options.floor) io.log(`  eligibility floor: ${options.floor}`)
   })
