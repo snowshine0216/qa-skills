@@ -212,6 +212,38 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
       *Landed:* reads `list(index?.features)`, the same guard every other list in the module goes
       through. Still unreachable; the render layer is just the worst place to discover the exception.
 
+## Surfaced by the S9-leftovers pre-landing review — PRE-EXISTING, deliberately not fixed there
+
+Found while reviewing the four items above. Each is older than that branch and none was caused by it;
+they are recorded rather than fixed because the prompt's own instruction was not to widen those fixes.
+All three are the same shape as the defect the `parseJsonNamed` work removed: an error that reaches an
+operator with its cause deleted.
+
+- [ ] **The sticky trace-write flag is read through `readJson(...).catch(() => null)`**
+      (`lib/run-trace/stickyFlag.mjs`), so a truncated `run.json` becomes "no sticky flag". The
+      completeness gate then emits no `trace_write_loss` and reports **clean on a run whose trace
+      writer died** — the gate under-reporting, which is the one failure mode it exists to prevent. The
+      module's own header argues the opposite: the flag lives in a different file through a different
+      module "precisely so a dead trace channel can still report its own death". The catch discards
+      that. Note the branch's `describeReadFailure` now makes the refusal legible ONE layer up, so the
+      fix is to stop swallowing, not to add a message.
+- [ ] **`relocated` is keyed by path alone** (`lib/run-trace/completenessChecks.mjs`), so a relocation
+      recorded by ANY attempt suppresses `missing_declared_artifact` for that path in EVERY attempt of
+      every stage. An attempt-1 archival therefore hides an attempt-2 loss of the same path. Raised
+      independently by two reviewers, and it now sits directly beside a supersession rule that IS
+      correctly scoped to `(key, path)` — the inconsistency is the tell. Not folded into that fix
+      because the prompt scoped it to retry semantics and this is a different claim.
+- [ ] **Eight more `readJson(...).catch(() => null)` sites discard the new attribution** —
+      `executionStage.mjs`, `executionStatePreparation.mjs`, `reconciler.mjs`, `runV2Guard.mjs` (×2),
+      `progressReconciler.mjs` (×2). They also swallow `EACCES`/`EISDIR`, rendering "no manifest" for a
+      permissions problem. `lib/run-trace/runRegistry.mjs` is the same shape: a bare catch turns a
+      mangled `run.json` into `{readable: false}`, so the operator sees `unreadable_provenance` and
+      never learns why — the natural next `parseJsonNamed` call site.
+- [ ] **`package.json` `"version"` is `0.15.7.0` while `VERSION` is two orders of releases ahead.**
+      Release commits touch `VERSION`, `CHANGELOG.md` and `TODOS.md` only, so the manifest has drifted
+      and now reads as an older release than the repo has cut. Left alone here because correcting it is
+      a release-convention decision, not part of this branch.
+
 ## Tests
 
 - [x] `finalizeSpineContract`'s `siblingPlansDisabled() ? null : manifest` branch has no direct test.
