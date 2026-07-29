@@ -66,8 +66,9 @@ An off-enum or missing status still resolves to `blocked`, never to `pass`.
 
 ## Ingestion order is reported, not silent
 
-`fixtureFailureEvents` filters on `notTerminal`, so a fan-out only reaches units that are still
-open when the failing result is ingested. That has not changed — but it is no longer invisible.
+`propagationEventsForFailure` filters the kind's candidates (`fixtureFailureCandidates` and
+friends) on `notTerminal`, so a fan-out only reaches units still open when the failing result
+is ingested. That has not changed — but it is no longer invisible.
 
 `propagationEventsForFailure` returns `orderSensitive`: the units this failure **would** have
 blocked had it arrived earlier. Non-empty means the run's outcome depended on dispatch order.

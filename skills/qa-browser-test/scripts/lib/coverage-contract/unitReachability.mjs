@@ -15,7 +15,8 @@
 //   owed.
 //
 // Why it has to exist before `unavailable` can: campaignScheduler's depsSatisfied requires a
-// dependency's MASTER to be `pass`. Only productFailureEvents ever closed dependents, so a
+// dependency's MASTER to be `pass`. Only the product-assertion path (productFailureCandidates)
+// ever closed dependents, so a
 // `fixture`- or `reset`-failed master already left its dependents `pending` forever — never
 // runnable, and `pending` IS a completion blocker (statusAggregate.mjs's
 // V3_COMPLETION_BLOCKERS). That is the latent deadlock behind #472's "has non-terminal units
