@@ -24,8 +24,8 @@ still **2**, `reverseDeps` and `unresolvableDynamic` empty throughout. Every bas
 - One collaborator — `knowledgeFinalizeOutcome` (51): `classifyFinalizeResult`,
   `unusableBindingReason` — plus three local transition helpers. The skip/complete blocks had been
   written out **five times** between them.
-- **5 new tests.** All six pre-split probes resolved BIT/NO_BITE as declared; post-split round
-  re-probed the new layout.
+- **10 new tests** (5 stage-ordering + 5 for the pure finalize classifier). All pre-split probes
+  resolved as declared; the post-split round re-probed the new layout at `flake=0`.
 - **No comment citations broke.**
 
 ## Findings worth carrying forward
@@ -43,9 +43,9 @@ two-part and both halves are load-bearing:
 Contended set (all pass in isolation, all fail under load): `batch/{commit,dispatch,prep}Batch`,
 `runStageEnsureLanesAuthed`, `run-artifacts/migrateObjectsArtifact`.
 
-### 2. Never touch the working tree while a probe round is in flight
+### 2. Never touch the repo AT ALL while a probe round is in flight
 
-I broke this twice, and both times the damage was real:
+I broke this three times, and the damage escalated each time:
 
 - Running the suite during a round produced a spurious failure in my own test, which I nearly
   reported as a regression.
@@ -53,9 +53,19 @@ I broke this twice, and both times the damage was real:
   The staged `knowledgeSaveStage.mjs` silently lost `skipped_reason`, and three tests caught it.
   The fix is to read from `git show HEAD:<path>`, never the working tree.
 
+- **Worst: `git add -A` for an unrelated docs commit STAGED AND COMMITTED a live mutation.**
+  `classifyFinalizeResult`'s non-zero-status branch shipped as `if (false)` in commit `0650bcb5`.
+  Caught by the harness's `RESTORE-FAILED` check, reverted in `8f2c77a6`, verified byte-identical
+  to the pre-contamination version, and the whole commit audited with `git show --name-only` —
+  exactly one production line was affected.
+
 A 10-minute foreground timeout also killed a round mid-mutation and left the file dirty; the
-byte-identity check against `git show HEAD:` is what caught it. **Run probe rounds in the
-background.**
+byte-identity check against `git show HEAD:` is what caught that one.
+
+**The rule is absolute: while a round is in flight, do not read, write, or `git add` anything in
+the repo. Run rounds in the background and wait.** All three incidents were caught by harness
+invariants — byte-identity, `RESTORE-FAILED`, `ANCHOR_MISSING` — not by noticing. That is the
+argument for keeping those checks despite their per-probe cost.
 
 ### 3. `ANCHOR_MISSING` with a hit count earned its keep
 
@@ -125,6 +135,7 @@ if the behaviour it claims were violated.
 npx vitest run skills/qa-browser-test lib test-support
 ```
 
-The 2 failures in `lib/tests/qaSkillDocumentationDiagrams.test.mjs` are pre-existing — do not fix
-them. Any `(bash)` failure from the five contended suites is contention; re-run that file alone
-before believing it. `npm run ratchet:qbt` must exit 0.
+**7,022 tests, ZERO failures** with the five contended `(bash)` suites excluded — the two
+long-standing `lib/tests/qaSkillDocumentationDiagrams.test.mjs` failures were fixed on `main`
+during this batch, so the suite is now fully green. Any `(bash)` failure from the five contended
+suites is contention; re-run that file alone before believing it. `npm run ratchet:qbt` must exit 0.
