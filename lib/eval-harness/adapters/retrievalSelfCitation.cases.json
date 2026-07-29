@@ -1,0 +1,11 @@
+{
+  "cases": [
+    {
+      "id": "BCIN-8194-retrieval-self-citation",
+      "featureId": "BCIN-8194",
+      "fixture": "lib/eval-harness/adapters/fixtures/BCIN-8194-retrieval.json",
+      "expected_verdict": "pass",
+      "tags": ["retrieval", "self-citation", "finding-8"]
+    }
+  ]
+}

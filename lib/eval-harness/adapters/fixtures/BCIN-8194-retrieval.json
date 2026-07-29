@@ -1,0 +1,32 @@
+{
+  "feature_key": "BCIN-8194",
+  "_note": "The retrieval evidence one qa-plan-orchestrator run received, in the shape the wiki retriever hands over. Article ids and provenance fields are taken from real articles under knowledge/; the set is trimmed to the cases the scorer distinguishes.",
+  "retrieved": [
+    {
+      "id": "capability-matrix-advanced-sort",
+      "type": "domain",
+      "source": "legacy-capability-research/advanced-sort",
+      "source_files": []
+    },
+    {
+      "id": "xf_hover_affordance_renders_stable_without_flicker",
+      "type": "cross_functional",
+      "source": "qa-plan-gap-miner",
+      "source_evidence": ["BCED-4819 — hover affordance flickered on adjacent rows"]
+    },
+    {
+      "id": "advanced-sort-editor-column-axis-metric-sort-library-report-BCIN-8194",
+      "type": "domain",
+      "source_files": ["knowledge/raw/qa-plan-orchestrator/BCIN-8194/phase4a.md"]
+    },
+    {
+      "id": "context-menu-multi-selection-state-isolation-BCIN-8729",
+      "type": "domain",
+      "source_feature": "BCIN-8729"
+    },
+    {
+      "id": "operational-webstation-login",
+      "type": "operational"
+    }
+  ]
+}

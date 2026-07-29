@@ -683,6 +683,25 @@ trigger demonstrably invokes it.
 > call turned it red naming `phaseTrace.mjs — 6 -> 5`; dropping one `runDir` turned it red naming
 > `runSpawnPhase.mjs:147`; both green again on restore.
 >
+> **§3 IS DONE, 2026-07-30 — and it is this harness's first consumer.** Four handoffs recorded blind
+> spot 8 as *"no `lib/eval-harness` consumer exists"*, which reads as though the harness did not.
+> It does, and it is substantial; what was missing was anything calling it.
+> [`lib/eval-harness/retrievalSelfCitation.mjs`](../lib/eval-harness/retrievalSelfCitation.mjs) is
+> the pure scorer, [`adapters/retrievalSelfCitation.mjs`](../lib/eval-harness/adapters/retrievalSelfCitation.mjs)
+> the one-stage adapter, and `npm run eval:self-citation` produces a real report. On the committed
+> fixture it scores **0.75** — 5 articles retrieved, 3 independent, 1 written by a prior BCIN-8194
+> run, 1 with no provenance.
+>
+> The three-way classification is the load-bearing part. An article with no provenance is `unknown`
+> and is excluded from the denominator, never counted as independent: doing that would make the
+> score IMPROVE the less the pipeline recorded, inverting the thing being measured. Likewise a run
+> that retrieved nothing is `measurable: false`, not 1.0 — it has not achieved perfect independence,
+> it has no retrieval to judge.
+>
+> **`gates: {}`, deliberately.** Whether a run should FAIL because it cited itself is a policy nobody
+> has made, and an eval case is the wrong place to make it silently. Annotations are likewise NOT
+> wired into the harness's gates on this pass.
+>
 > **A correction to how §2 was specified.** The prompt said a `trace` scope is "a third entry in
 > `scopes.mjs`, not a new tool". Half right: `TRACE_SCOPE` does live in `scopes.mjs`, and the file
 > walk and parser are reused — but it is deliberately kept OUT of the `SCOPES` map and has its own
