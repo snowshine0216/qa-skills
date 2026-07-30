@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { scanVerb } from '../cli.mjs'
 import { recordVerb, queryVerb } from '../lib/verbs.mjs'
 
@@ -17,7 +18,7 @@ afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }) })
 
 function run(args, env = {}) {
   return spawnSync(process.execPath, [CLI, ...args], {
-    cwd: SCRIPTS_DIR, encoding: 'utf8',
+    cwd: SCRIPTS_DIR, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     env: { ...process.env, STRATEGY_OBJECT_INVENTORY_BROWSER: '0', QA_SKILLS_REPO_ROOT: repoRoot, ...env },
   })
 }

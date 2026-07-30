@@ -1,0 +1,74 @@
+// The registry is where the dashboard's two skill-specific facts live, and it is
+// where the empty-ledger bug came from: `qa-browser-test` had no entry, so it
+// reserved no phases, and nothing reserved is nothing to violate — a run rendered
+// `0 phases` and `pass, 0 violations`, which reads exactly like a clean run.
+//
+// These tests pin the three properties that make an entry safe to add:
+//
+//   PIPELINE AND CHANNEL ARE ONE FACT. An entry with a pipeline and the wrong
+//   cost-events filename is WORSE than no entry: every reserved row reads
+//   `not_run`, so a healthy run renders as a pipeline that never started.
+//
+//   EVERY RESERVED STAGE HAS A NOTE. viewModel falls back to
+//   `label: stage.stage` when a stage has no note, so a partial notes map prints
+//   some rows' identity twice and leaves their `not_run` unexplained. Partial is
+//   the state worth failing on — an entry either documents its pipeline or does
+//   not claim to.
+//
+//   AN UNKNOWN SKILL STILL ANSWERS. The skill name comes from a filesystem walk.
+import { describe, it, expect } from 'vitest'
+import { skillProfile } from '../skillRegistry.mjs'
+import { COST_EVENTS_FILENAME } from '../../../lib/run-trace/reportIo.mjs'
+
+const REGISTERED = ['qa-plan-orchestrator', 'qa-browser-test']
+
+describe('skillProfile', () => {
+  it.each(REGISTERED)('%s reserves a non-empty pipeline', (skill) => {
+    expect(skillProfile(skill).pipeline.length).toBeGreaterThan(0)
+  })
+
+  // Not "has a costEvents": the wrong filename is the failure, and it is silent.
+  it.each(REGISTERED)('%s names a cost channel alongside its pipeline', (skill) => {
+    expect(skillProfile(skill).costEvents).toMatch(/^[\w.-]+\.jsonl$/)
+  })
+
+  it('keeps the two skills on their own cost channels', () => {
+    expect(skillProfile('qa-plan-orchestrator').costEvents).toBe(COST_EVENTS_FILENAME)
+    expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
+  })
+
+  it.each(REGISTERED)('%s documents every stage it reserves', (skill) => {
+    const { pipeline, phaseNotes } = skillProfile(skill)
+    const undocumented = pipeline.filter((entry) => !phaseNotes[entry.gate]).map((entry) => entry.stage)
+    expect(undocumented).toEqual([])
+  })
+
+  it.each(REGISTERED)('%s gives every note a label and a body', (skill) => {
+    for (const [gate, note] of Object.entries(skillProfile(skill).phaseNotes)) {
+      expect(note.label, `${skill}/${gate} label`).toMatch(/\S/)
+      expect(note.note, `${skill}/${gate} note`).toMatch(/\S/)
+    }
+  })
+
+  // A label that merely repeats the stage id costs a ledger column and says
+  // nothing — and it is what viewModel already falls back to on its own.
+  it('gives qa-browser-test labels that are not just its stage ids', () => {
+    const { pipeline, phaseNotes } = skillProfile('qa-browser-test')
+    for (const entry of pipeline) {
+      expect(phaseNotes[entry.gate].label).not.toBe(entry.stage)
+    }
+  })
+
+  it('answers an unregistered skill with empty defaults rather than throwing', () => {
+    expect(skillProfile('not-a-skill')).toEqual({
+      pipeline: [], phaseNotes: {}, costEvents: COST_EVENTS_FILENAME,
+    })
+  })
+
+  // The skill name is read off a directory listing, so a directory literally
+  // named `constructor` would reach a bare index and answer with a function off
+  // Object.prototype — `.pipeline` on which throws inside a route.
+  it.each(['constructor', 'toString', '__proto__'])('answers %s with empty defaults', (name) => {
+    expect(skillProfile(name).pipeline).toEqual([])
+  })
+})

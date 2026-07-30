@@ -3,6 +3,7 @@
 // claim — and never touches the standing value-boundary-class registry.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient, describeSpawn } from '../../../../test-support/spawnResilient.mjs'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -117,7 +118,7 @@ describe('runPhase boundary_class_proposals.json emission (Task 8 Step 3)', () =
 
   it('never creates or edits a value-boundary-classes.md anywhere in the run tree', () => {
     runTwice('X-12', falsifyingFindings('X-12'))
-    const hits = execSync(`find "${tmp}" -name 'value-boundary-classes.md'`, { encoding: 'utf8' }).trim()
+    const hits = execSync(`find "${tmp}" -name 'value-boundary-classes.md'`, { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
     expect(hits).toBe('')
   }, 60000)
 })

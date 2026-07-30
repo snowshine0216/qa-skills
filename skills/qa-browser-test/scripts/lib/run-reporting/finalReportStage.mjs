@@ -23,11 +23,34 @@ import { loadCoverageStatus } from './finalReportCoverage.mjs'
 import { materializeFinalReportSnapshots } from './finalReportSnapshots.mjs'
 import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
+import { recordObservedOutputs } from '../trace/observedIo.mjs'
+import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
 
 async function maybeWriteDerivedRunUsage(runDir) {
   if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
   const { canonical } = await aggregateRunUsage({ runDir })
   await writeJson(join(runDir, 'run_usage.json'), canonical)
+}
+
+// The run-level reporting artifacts, observed on the resume that finds them.
+//
+// `final_report.md` is the one output this stage DECLARES, and it was the only one
+// the trace knew. These three are written by the summarizer subagent after node has
+// exited — so no declaration could ever have covered them: at the moment the stage
+// declares its outputs they do not exist, and a declared-and-absent output is a
+// violation. The resumed process is the first point at which they are facts, which
+// is why they are recorded here and as observations (`declared: false`) rather than
+// as promises.
+async function recordReportArtifacts(runDir) {
+  await recordObservedOutputs(runDir, {
+    stage: 'final_report',
+    attempt: await resolveStageAttempt(runDir, 'final_report'),
+    paths: [
+      join(runDir, 'cost_report.json'),
+      join(runDir, 'cost_report.md'),
+      join(runDir, 'run_usage.json'),
+    ],
+  })
 }
 
 export async function runFinalReport(state, opts) {
@@ -43,6 +66,7 @@ export async function runFinalReport(state, opts) {
 
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
+    await recordReportArtifacts(opts.runDir)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
     return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
   }

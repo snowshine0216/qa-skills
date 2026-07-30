@@ -260,3 +260,112 @@ describe('traceUnitDispatch / traceUnitCommit', () => {
     await expect(traceUnitCommit(missing, { kind: 'scenario', unitId: 'u1' })).resolves.toBeUndefined()
   })
 })
+
+// The prompt a unit's subagent was handed.
+//
+// Unit calls carried an output_path and no prompt_path at all, so the ledger could
+// show what a scenario produced and never what it was asked to do — while the
+// prompt itself, 16 KB of it per scenario, sat inline in a spawn manifest that
+// nothing referenced. llmTrace.mjs now writes that text to a sidecar beside the
+// planned output, which for a unit IS its result.json, so the sidecar lands inside
+// the unit's own container.
+describe('buildUnitLlmRecord — the prompt sidecar', () => {
+  const meta = readJson(join(FIXTURE_DIR, 'meta.json'))
+  const usage = readJson(join(FIXTURE_DIR, 'usage.json'))
+
+  const build = (over = {}) => buildUnitLlmRecord({
+    stage: 'execution',
+    attempt: 1,
+    unit: FIXTURE_UNIT,
+    runDir: '/runs/BCIN-8194',
+    meta,
+    usage,
+    timestamp: '2026-07-28T00:00:00.000Z',
+    ...over,
+  })
+
+  it('names the sidecar beside the unit result the manifest planned', () => {
+    const record = build()
+    expect(record.prompt_path).toBe(`${record.output_path}.prompt.txt`)
+  })
+
+  it('stays a valid llm record with the prompt path on it', () => {
+    expect(validateRecord(build())).toEqual([])
+  })
+
+  // No result_path means the container never told us where the output went, so
+  // there is no sidecar to name either. A derived `null.prompt.txt` would be a
+  // path to nothing dressed up as a fact.
+  it('reports no prompt path when the container names no result path', () => {
+    const record = build({ meta: { ...meta, result_path: null } })
+    expect(record.output_path).toBeNull()
+    expect(record.prompt_path).toBeNull()
+  })
+})
+
+// The unit container, recorded as observed output.
+//
+// A unit's three files are the bulk of what a run writes: 25 containers on
+// BCIN-8194, none of them named by any io record, all rendering `undeclared`. They
+// cannot be DECLARED — the unit id is not knowable before execution schedules it —
+// but at commit time they have just been written, so recording them is an
+// observation rather than a guess.
+describe('traceUnitCommit — the container as observed output', () => {
+  let runDir
+
+  const containerFiles = (unitId) => {
+    const dir = join(runDir, 'scenarios', unitId)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'meta.json'), JSON.stringify({ attempt: 1, agent_name: 'qa-scenario-executor', result_path: `scenarios/${unitId}/result.json` }), 'utf8')
+    writeFileSync(join(dir, 'usage.json'), JSON.stringify({ model: 'claude-sonnet-5', input_tokens: 10, output_tokens: 20, tokens_source: 'reported' }), 'utf8')
+    writeFileSync(join(dir, 'result.json'), JSON.stringify({ scenario_id: unitId, status: 'pass' }), 'utf8')
+    return dir
+  }
+
+  const observedPaths = () => readTrace(runDir)
+    .filter((row) => row.kind === 'io' && row.declared === false)
+    .map((row) => row.path)
+
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qbt-unit-observed-')) })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  it('records the three container files it just read', async () => {
+    const dir = containerFiles('campaign_abc:master')
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: 'campaign_abc:master' })
+
+    expect(observedPaths().sort()).toEqual([
+      join(dir, 'meta.json'), join(dir, 'result.json'), join(dir, 'usage.json'),
+    ].sort())
+  })
+
+  it('records them as observations, never as declarations', async () => {
+    containerFiles('campaign_abc:master')
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: 'campaign_abc:master' })
+
+    const io = readTrace(runDir).filter((row) => row.kind === 'io')
+    expect(io.every((row) => row.declared === false)).toBe(true)
+    expect(io.every((row) => row.present === true)).toBe(true)
+  })
+
+  it('still records the step and llm rows the commit already wrote', async () => {
+    containerFiles('campaign_abc:master')
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: 'campaign_abc:master' })
+
+    const kindsSeen = new Set(readTrace(runDir).map((row) => row.kind))
+    expect([...kindsSeen].sort()).toEqual(['io', 'llm', 'step'])
+  })
+
+  // A commit whose container is incomplete must still record what IS there. The
+  // absent file gets `present: false`, which is a fact about the run rather than a
+  // reason to record nothing.
+  it('records an absent container file as present:false rather than skipping it', async () => {
+    const dir = join(runDir, 'scenarios', 'campaign_thin:master')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'result.json'), '{}', 'utf8')
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: 'campaign_thin:master' })
+
+    const byPath = new Map(readTrace(runDir).filter((row) => row.kind === 'io').map((row) => [row.path, row]))
+    expect(byPath.get(join(dir, 'result.json')).present).toBe(true)
+    expect(byPath.get(join(dir, 'usage.json')).present).toBe(false)
+  })
+})

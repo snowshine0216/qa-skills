@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const CMD = fileURLToPath(new URL('../../lib/fuse/cmd-fuse.mjs', import.meta.url))
 
@@ -30,7 +31,7 @@ describe('cmd-fuse orchestrator emit', () => {
     seed(dir)
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681',
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(res.status).toBe(0)
     const match = res.stdout.match(/SPAWN_MANIFEST_FUSE:\s*(\S+)/)
     expect(match).not.toBeNull()
@@ -51,7 +52,7 @@ describe('cmd-fuse orchestrator emit', () => {
     writeFileSync(fuseOutFile, 'content')
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681', '--fuse-output', fuseOutFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(res.status).toBe(1)
     expect(res.stderr).toMatch(/missing manifest/i)
     rmSync(dir, { recursive: true, force: true })
@@ -63,7 +64,7 @@ describe('cmd-fuse orchestrator emit', () => {
     writeFileSync(join(dir, '_catalog.json'), JSON.stringify({ schema_version: 1, content_hash: 'x', entries: [] }))
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681',
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/no duplicates/i)
     rmSync(dir, { recursive: true, force: true })
@@ -94,7 +95,7 @@ describe('cmd-fuse orchestrator emit', () => {
     }))
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681',
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(res.status).toBe(0)
     const match = res.stdout.match(/SPAWN_MANIFEST_FUSE:\s*(\S+)/)
     expect(match).not.toBeNull()
@@ -134,7 +135,7 @@ describe('cmd-fuse orchestrator emit', () => {
 
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681', '--fuse-output', fuseOutFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
 
     expect(res.status).toBe(1)
     expect(res.stderr).toMatch(/FUSE_CAPABILITY_MATRIX_FORBIDDEN/)

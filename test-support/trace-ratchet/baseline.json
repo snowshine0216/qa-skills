@@ -3,12 +3,28 @@
   "untracedDispatch": [],
   "traceEmitters": [
     {
+      "path": "skills/qa-browser-test/scripts/lib/trace/llmSweep.mjs",
+      "count": 1
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/llmTrace.mjs",
+      "count": 1
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/observedIo.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-browser-test/scripts/lib/trace/silentFailure.mjs",
       "count": 2
     },
     {
+      "path": "skills/qa-browser-test/scripts/lib/trace/stageIoRecords.mjs",
+      "count": 2
+    },
+    {
       "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs",
-      "count": 6
+      "count": 4
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/trace/unitTrace.mjs",

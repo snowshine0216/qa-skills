@@ -5,12 +5,13 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CLI = join(SCRIPTS_DIR, 'cli.mjs')
 
 function run(args, env = {}) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd: SCRIPTS_DIR, encoding: 'utf8', env: { ...process.env, ...env } })
+  return spawnSync(process.execPath, [CLI, ...args], { cwd: SCRIPTS_DIR, encoding: 'utf8', env: { ...process.env, ...env }, timeout: NODE_TIMEOUT_MS })
 }
 
 describe('cli.mjs (subprocess smoke — main guard fires)', () => {
@@ -55,6 +56,12 @@ describe('cli.mjs (subprocess smoke — main guard fires)', () => {
       cwd: SCRIPTS_DIR,
       env: { ...process.env, QA_SKILLS_REPO_ROOT: repoRoot, FIX_TRACKER_PORT: String(port) },
       stdio: 'ignore',
+      // The serve verb is meant to run until the SIGTERM below, so this bound
+      // never fires in a passing run — the test's own 25000ms budget is reached
+      // first. What it does cap is a LEAKED server: without it an orphaned
+      // `serve` holds port 8793 for as long as the machine is up, and the next
+      // run of this file fails on a port it does not own.
+      timeout: NODE_TIMEOUT_MS,
     })
     try {
       let status = 0
@@ -67,5 +74,5 @@ describe('cli.mjs (subprocess smoke — main guard fires)', () => {
       child.kill('SIGTERM')
       await new Promise((r) => { child.on('exit', r); setTimeout(r, 1500) })
     }
-  }, 15000)
+  }, 25000)
 })

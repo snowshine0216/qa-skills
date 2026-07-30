@@ -137,10 +137,6 @@
       "lines": 592
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
-      "lines": 205
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
       "lines": 376
     },

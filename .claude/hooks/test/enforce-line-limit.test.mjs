@@ -5,6 +5,10 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { countLines, isGuardedPath, evaluate } from '../enforce-line-limit.mjs'
+// The measured `node` child bound. Missed by the skills/+bin/ bounding pass
+// because this file is under neither root — which is the whole reason
+// lib/tests/unbounded-exec.test.mjs walks every `.test.mjs` instead.
+import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 
 const HOOK = fileURLToPath(new URL('../enforce-line-limit.mjs', import.meta.url))
 const GUARDED = 'skills/strategy-test/domain-skills/library/foo.md'
@@ -59,6 +63,7 @@ describe('hook subprocess (main guard)', () => {
       input: JSON.stringify(payload),
       encoding: 'utf8',
       env: { ...process.env, ...env },
+      timeout: NODE_TIMEOUT_MS,
     })
 
   const mkfile = (lines) => {
@@ -101,7 +106,9 @@ describe('hook subprocess (main guard)', () => {
   })
 
   it('exits 0 on malformed stdin (never blocks on its own error)', () => {
-    const r = spawnSync(process.execPath, [HOOK], { input: 'not json', encoding: 'utf8', env: process.env })
+    const r = spawnSync(process.execPath, [HOOK], {
+      input: 'not json', encoding: 'utf8', env: process.env, timeout: NODE_TIMEOUT_MS,
+    })
     expect(r.status).toBe(0)
   })
 })

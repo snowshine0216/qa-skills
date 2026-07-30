@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const REPO_ROOT_REAL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const RUN_SH = 'skills/qa-plan-gap-miner/scripts/run.sh'
@@ -32,24 +33,24 @@ const seedKey = (key) => {
 
 describe('run.sh --backfill (AC-CLI-5..7, AC-CLI-9)', () => {
   it('--backfill with no value exits 1', () => {
-    const r = spawnSync('bash', [RUN_SH, '--backfill'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--backfill requires a file path/)
-  })
+  }, 65000)
 
   it('non-existent file exits 1', () => {
-    const r = spawnSync('bash', [RUN_SH, '--backfill', '/no/such/file'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill', '/no/such/file'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--backfill file not found/)
-  })
+  }, 65000)
 
   it('comments-only file exits 1', () => {
     const f = join(tmp, 'empty.txt')
     writeFileSync(f, '# only comments\n\n# more\n')
-    const r = spawnSync('bash', [RUN_SH, '--backfill', f], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill', f], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/zero issue keys/)
-  })
+  }, 65000)
 
   it('three-key file runs sequentially; each run.json has a started_at and they are monotonic', () => {
     ['X-1', 'X-2', 'X-3'].forEach(seedKey)
@@ -69,22 +70,22 @@ describe('run.sh --backfill (AC-CLI-5..7, AC-CLI-9)', () => {
   it('--backfill <file> <KEY> (mixed positional) exits 1', () => {
     const f = join(tmp, 'k.txt')
     writeFileSync(f, 'X-1\n')
-    const r = spawnSync('bash', [RUN_SH, '--backfill', f, 'X-1'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill', f, 'X-1'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--backfill cannot be combined with a positional issue key/)
-  })
+  }, 65000)
 
   it('--backfill <file> --resume exits 1', () => {
     const f = join(tmp, 'k.txt')
     writeFileSync(f, 'X-1\n')
-    const r = spawnSync('bash', [RUN_SH, '--backfill', f, '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill', f, '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--resume is per-feature and cannot be combined with --backfill/)
-  })
+  }, 65000)
 
   it('AC-G-3: --backfill --resume (no file path) exits 1 with --backfill requires a file path (flag-stealing guard, ADR-0005-aligned)', () => {
-    const r = spawnSync('bash', [RUN_SH, '--backfill', '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env() })
+    const r = spawnSync('bash', [RUN_SH, '--backfill', '--resume'], { cwd: REPO_ROOT_REAL, encoding: 'utf8', env: env(), timeout: BASH_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/--backfill requires a file path/)
-  })
+  }, 65000)
 })

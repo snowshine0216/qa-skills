@@ -527,3 +527,201 @@ describe('buildFinalReportPrompt — acceptance-check evidence rows (Task 8)', (
     expect(prompt).toContain('observed grid rendered')
   })
 })
+
+// ---------------------------------------------------------------------------
+// The Verification Detail section.
+//
+// The report said WHAT each scenario concluded and never HOW it was checked.
+// `## Per-Scenario Detail` is one prose line per scenario, and the prompt's own
+// Rules said "Keep section bodies concise (~3-6 lines each)" and "Aggregate, do
+// not transcribe" — so it actively forbade the detail a reader needs to trust a
+// pass.
+//
+// Meanwhile the substrate was already on disk and unused: every scenario's
+// result.json carries `check_results[]` with an expected value, a status, prose
+// evidence and screenshot paths. Only a `(dimension, value)` roll-up of it
+// reached the report.
+//
+// The block is built HERE, in code, and handed to the summarizer as ground truth
+// — the same discipline formatCoverageEvidenceSection follows. An agent asked to
+// compose these rows from raw files would be inventing the one thing a reader
+// checks.
+const verificationScenario = (over = {}) => ({
+  scenario_id: 'campaign_a:master',
+  status: 'pass',
+  steps_total: 2,
+  steps_pass: 2,
+  observations: [],
+  ...over,
+})
+
+const promptWith = (over = {}) => buildFinalReportPrompt({
+  runId: 'BCIN-8194',
+  runDir: '/abs/run',
+  summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+  scenarioResults: [verificationScenario()],
+  outputFile: '/abs/run/final_report.md',
+  strategyTestRunDir: '/runs/strategy/abc',
+  ...over,
+})
+
+describe('buildFinalReportPrompt — Verification Detail', () => {
+  it('asks for the section by name, so the summarizer cannot omit it', () => {
+    expect(promptWith()).toContain('## Verification Detail')
+  })
+
+  // The rule that forbade this. It has to be scoped rather than deleted: the rest
+  // of the report should still be readable in five minutes.
+  it('exempts the section from the concise-bodies rule it would otherwise violate', () => {
+    const prompt = promptWith()
+    expect(prompt).toMatch(/Verification Detail[\s\S]*(exempt|except|not).{0,80}concise|concise[\s\S]{0,200}except.{0,80}Verification Detail/i)
+  })
+
+  it('renders one row per recorded verification, with its method', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({
+        verification: [
+          { step: 'Email Notification defaults ON', method: 'dom_probe', expected: 'aria-checked=true', observed: 'aria-checked=true', status: 'pass', evidence: 'button[role=switch] on the DELIVERY panel' },
+          { step: 'delivery arrives unsuppressed', method: 'mailpit', expected: '1 message for mstr1', observed: '1 message', status: 'pass' },
+        ],
+      })],
+    })
+    expect(prompt).toContain('Email Notification defaults ON')
+    expect(prompt).toContain('dom_probe')
+    expect(prompt).toContain('mailpit')
+    expect(prompt).toContain('aria-checked=true')
+  })
+
+  // The retro-capable half: runs already on disk have no `verification[]`, and
+  // their check_results are the only record of what was actually checked.
+  it('falls back to check_results for a run whose executor recorded no verification', () => {
+    const prompt = promptWith({
+      checkResults: [{
+        check_id: 'check_d72c3edb',
+        source_scenario_id: 'campaign_a:master',
+        unit_id: 'campaign_a:master',
+        check_kind: 'acceptance',
+        action: 'resize to 1024x500',
+        expected: 'object browser stays scrollable',
+        status: 'pass',
+        evidence: 'clientHeight=192 vs scrollHeight=335',
+        screenshots: ['006-short-height-1024x500.png'],
+      }],
+    })
+    expect(prompt).toContain('check_d72c3edb')
+    expect(prompt).toContain('object browser stays scrollable')
+    expect(prompt).toContain('clientHeight=192 vs scrollHeight=335')
+    expect(prompt).toContain('006-short-height-1024x500.png')
+  })
+
+  // A method nobody recorded must READ as unrecorded. Inferring "automated" from
+  // the shape of a check would put a claim about how the work was done into a
+  // customer-facing report on no evidence at all.
+  it('says the method is not recorded rather than guessing it', () => {
+    const prompt = promptWith({
+      checkResults: [{
+        check_id: 'check_1', source_scenario_id: 'campaign_a:master', unit_id: 'campaign_a:master',
+        check_kind: 'acceptance', action: 'a', expected: 'b', status: 'pass', evidence: 'c',
+      }],
+    })
+    expect(prompt).toMatch(/method not recorded/)
+  })
+
+  it('scopes each scenario to its own checks', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario(), verificationScenario({ scenario_id: 'campaign_b:master' })],
+      checkResults: [
+        { check_id: 'check_for_a', source_scenario_id: 'campaign_a:master', unit_id: 'campaign_a:master', status: 'pass', expected: 'A holds', evidence: 'ea' },
+        { check_id: 'check_for_b', source_scenario_id: 'campaign_b:master', unit_id: 'campaign_b:master', status: 'fail', expected: 'B holds', evidence: 'eb' },
+      ],
+    })
+    const sectionStart = prompt.lastIndexOf('## Verification evidence per scenario')
+    const aAt = prompt.indexOf('check_for_a', sectionStart)
+    const bAt = prompt.indexOf('check_for_b', sectionStart)
+    const bScenarioAt = prompt.indexOf('campaign_b:master', sectionStart)
+    expect(aAt).toBeGreaterThan(-1)
+    expect(bAt).toBeGreaterThan(bScenarioAt)
+  })
+
+  // Silence is the failure mode this whole section exists to remove: a scenario
+  // with nothing recorded must SAY nothing was recorded, not vanish from the list.
+  it('names a scenario that recorded no verification at all', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({ scenario_id: 'campaign_bare:master' })],
+    })
+    expect(prompt).toContain('campaign_bare:master')
+    expect(prompt).toMatch(/no verification (was )?recorded/i)
+  })
+
+  it('prefers the recorded verification over the check fallback when both exist', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({
+        verification: [{ step: 'the real step', method: 'network_payload', expected: 'sendContentAs set', status: 'pass' }],
+      })],
+      checkResults: [{ check_id: 'check_x', source_scenario_id: 'campaign_a:master', unit_id: 'campaign_a:master', status: 'pass', expected: 'e', evidence: 'v' }],
+    })
+    expect(prompt).toContain('the real step')
+    expect(prompt).toContain('network_payload')
+    // Scoped to the ground-truth BLOCK: the phrase also appears in the section's own
+    // instructions, where it is telling the summarizer what to do with it.
+    // lastIndexOf, not indexOf: the section's instructions NAME this heading, so the
+    // first occurrence is prose about the block rather than the block itself.
+    const block = prompt.slice(prompt.lastIndexOf('## Verification evidence per scenario'))
+    expect(block).not.toMatch(/method not recorded/)
+    expect(block).not.toContain('check_x')
+  })
+
+  // A pipe in prose would open an extra column and shift every later cell one
+  // place right, so the row after it describes a different check.
+  it('escapes a pipe in evidence prose rather than breaking the table', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({
+        verification: [{ step: 'a | b', method: 'dom_probe', expected: 'c | d', status: 'pass', evidence: 'e | f' }],
+      })],
+    })
+    expect(prompt).toContain('a \\| b')
+    expect(prompt).toContain('e \\| f')
+  })
+})
+
+// The shape BCIN-8194 actually has on disk, and the one a first draft of this
+// section dropped entirely: check_results living in the scenario's OWN result.json
+// with NO source_scenario_id and NO unit_id. Their attribution is the file they are
+// in, so matching them by field renders "nothing recorded" for precisely the two
+// scenarios that carried the most evidence.
+describe('buildFinalReportPrompt — Verification Detail, per-scenario check_results', () => {
+  const block = (prompt) => prompt.slice(prompt.lastIndexOf('## Verification evidence per scenario'))
+
+  it('renders a scenario\'s own check_results even with no attribution fields', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({
+        scenario_id: 'campaign_c22ad905:master',
+        check_results: [{
+          check_id: 'check_d72c3edb',
+          status: 'pass',
+          evidence: 'objectBrowserContainer stayed scrollable at 1024x500 (clientHeight=192 vs scrollHeight=335)',
+          screenshots: ['006-short-height-1024x500.png'],
+        }],
+      })],
+    })
+    const section = block(prompt)
+    expect(section).toContain('check_d72c3edb')
+    expect(section).toContain('clientHeight=192 vs scrollHeight=335')
+    expect(section).toContain('006-short-height-1024x500.png')
+    expect(section).not.toMatch(/no verification was recorded/)
+  })
+
+  // Its own array wins, so a manifest-derived row for the same scenario cannot make
+  // the same check appear twice under two spellings.
+  it('does not also render a flattened row for a scenario that has its own array', () => {
+    const prompt = promptWith({
+      scenarioResults: [verificationScenario({
+        check_results: [{ check_id: 'own_check', status: 'pass', evidence: 'from the file' }],
+      })],
+      checkResults: [{ check_id: 'flattened_check', source_scenario_id: 'campaign_a:master', status: 'pass', expected: 'e' }],
+    })
+    const section = block(prompt)
+    expect(section).toContain('own_check')
+    expect(section).not.toContain('flattened_check')
+  })
+})

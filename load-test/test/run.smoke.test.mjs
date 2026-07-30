@@ -4,6 +4,10 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// The measured `node` child bound. Missed by the skills/+bin/ bounding pass
+// because this file is under neither root — which is the whole reason
+// lib/tests/unbounded-exec.test.mjs walks every `.test.mjs` instead.
+import { NODE_TIMEOUT_MS } from '../../test-support/childTimeouts.mjs'
 
 const RUN = resolve(fileURLToPath(import.meta.url), '../../src/run.mjs')
 
@@ -24,6 +28,7 @@ describe('run.mjs entry (dry-run)', () => {
       const r = spawnSync(process.execPath, [RUN, '--mode', 'pilot', '--dry-run', '--config', cfgPath], {
         env: { ...process.env, LT_USER: 'Administrator', LT_PASS: 'secret' },
         encoding: 'utf8',
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/dry-run/)
@@ -41,7 +46,9 @@ describe('run.mjs entry (dry-run)', () => {
       const env = { ...process.env }
       delete env.LT_USER
       delete env.LT_PASS
-      const r = spawnSync(process.execPath, [RUN, '--dry-run', '--config', cfgPath], { env, encoding: 'utf8' })
+      const r = spawnSync(process.execPath, [RUN, '--dry-run', '--config', cfgPath], {
+        env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+      })
       expect(r.status).toBe(1)
       expect(r.stderr).toMatch(/LT_USER/)
     } finally {

@@ -63,7 +63,19 @@ Output a JSON summary:
   "lessons": ["lesson 1", "lesson 2"],
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
   "observations": ["observation 1"],
-  
+
+  "verification": [
+    {
+      "step": "<what you checked>",
+      "method": "dom_probe|network_payload|screenshot|mailpit|cli|operator_manual",
+      "expected": "<what should have been true>",
+      "observed": "<what was actually true>",
+      "status": "pass|fail|blocked",
+      "evidence": "<where you saw it>",
+      "screenshots": ["NNN-<slug>.png"]
+    }
+  ],
+
   "errors": [
     {
       "step": "<step number or description>",
@@ -75,6 +87,12 @@ Output a JSON summary:
   ]
 }
 ```
+
+`verification[]` is HOW you checked each thing, and it is what the final report's
+Verification Detail section is built from. Record the method you ACTUALLY used — never
+guess one, and never label an eyeball check as a `dom_probe`. `operator_manual` is a
+perfectly good answer; an invented `dom_probe` is not, because the report prints this as
+fact. `expected` and `observed` are both required: a bare verdict cannot be re-checked.
 
 ## Matrix (sub-object-v1) scenarios — single file, chapter-gated
 

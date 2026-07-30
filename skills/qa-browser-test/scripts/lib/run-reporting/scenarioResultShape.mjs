@@ -13,6 +13,10 @@
 // non-null value of the wrong type is a problem.
 const ARRAY_FIELDS = Object.freeze([
   'observations', 'lessons', 'lessons_out', 'errors', 'check_results', 'steps', 'findings',
+  // `verification` joins the list for the same reason the others are on it: the report
+  // builder maps over it, and a hand-authored seed writing it as prose would throw one
+  // line later at a call site that has no idea which file it came from.
+  'verification',
 ])
 
 const typeNameOf = (value) => (Array.isArray(value) ? 'array' : typeof value)

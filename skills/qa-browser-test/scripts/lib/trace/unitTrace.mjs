@@ -23,9 +23,13 @@ import { join } from 'node:path'
 import { readJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildLlmRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
+import { promptSidecarPath } from '../../../../../lib/run-trace/llm.mjs'
 import { measured, unmeasurable } from '../../../../../lib/run-trace/schema.mjs'
-import { objectContainerDir, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
+import {
+  objectContainerDir, scenarioContainerDir, unitMetaPath, unitUsagePath, unitResultPath,
+} from '../unit-commit/unitContainer.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
+import { recordObservedOutputs } from './observedIo.mjs'
 
 export const UNIT_DISPATCH_STEP = 'unit_dispatch'
 export const UNIT_COMMIT_STEP = 'unit_commit'
@@ -99,6 +103,14 @@ export function buildUnitLlmRecord({ runId, stage, attempt, unit, runDir, meta, 
       model: usage?.model ?? unmeasurable(`${NO_USAGE}, so its model is unknown`),
       modelSource: usage?.model ? 'unit_usage_sidecar' : null,
       outputPath: resultPath,
+      // The prompt this unit's subagent was handed. A unit's planned output IS its
+      // result.json — the exec manifest's `output_file` is
+      // `scenarios/<unit>/result.json` — so llmTrace.mjs's sidecar for that call
+      // lands inside this container, and promptSidecarPath derives the same name
+      // from the same path on both sides. Null when the container names no result
+      // path: a derived `null.prompt.txt` would be a path to nothing presented as
+      // a fact, which is the failure the whole no-receipts rule exists to avoid.
+      promptPath: resultPath ? promptSidecarPath(resultPath) : null,
       tokens: classifyUnitTokens(usage),
       tokenSource: usage?.tokens_source ?? null,
       verdict: unmeasurable(VERDICT_ELSEWHERE),
@@ -156,4 +168,19 @@ export async function traceUnitCommit(runDir, { kind, unitId }) {
   await appendTrace(runDir, buildUnitLlmRecord({
     stage, attempt, unit: unitId, runDir, meta, usage, timestamp: nowIso(),
   }))
+  // The container itself, as OBSERVED output. These three are the bulk of what a
+  // run writes — 25 containers on BCIN-8194, none of them named by any io record —
+  // and they cannot be declared: a unit id is not knowable before execution
+  // schedules it. At commit time they have just been written, so recording them is
+  // an observation rather than the guess stageDeclaredIo.mjs forbids.
+  //
+  // The three files ONLY, not the screenshots beside them. A scenario leaves dozens,
+  // the dashboard's own disk scan already lists them, and the durable run record has
+  // a ~100 KB budget it has to keep for the life of the feature.
+  const dir = containerFor(runDir, kind, unitId)
+  await recordObservedOutputs(runDir, {
+    stage,
+    attempt,
+    paths: [unitMetaPath(dir), unitUsagePath(dir), unitResultPath(dir)],
+  })
 }

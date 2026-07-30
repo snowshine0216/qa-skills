@@ -3,11 +3,12 @@ import { execSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_DIR = join(__dirname, '..')
 const ORCHESTRATE = join(SCRIPT_DIR, 'orchestrate.sh')
-const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim()
+const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 const runOrchestrate = (args = '', env = {}) => {
   const e = {
@@ -18,7 +19,7 @@ const runOrchestrate = (args = '', env = {}) => {
     ...env,
   }
   try {
-    const out = execSync(`bash ${ORCHESTRATE} ${args}`, { encoding: 'utf8', env: e })
+    const out = execSync(`bash ${ORCHESTRATE} ${args}`, { encoding: 'utf8', env: e, timeout: BASH_TIMEOUT_MS })
     return { stdout: out, exitCode: 0 }
   } catch (err) {
     return { stdout: err.stdout ?? '', stderr: err.stderr ?? '', exitCode: err.status ?? 1 }
@@ -41,7 +42,7 @@ describe('orchestrate.sh — PHASE0_USE_EXISTING', () => {
     const { stdout, exitCode } = runOrchestrate(`use_existing --run-key ${RUN_KEY}`)
     expect(exitCode).toBe(0)
     expect(stdout).toContain('PHASE0_USE_EXISTING')
-  })
+  }, 65000)
 })
 
 describe('orchestrate.sh — full 4-phase stub run (all cached)', () => {
@@ -70,20 +71,20 @@ describe('orchestrate.sh — full 4-phase stub run (all cached)', () => {
     // Phase 3 skips notification when FEISHU_CHAT_ID is not set
     expect(stdout).toContain('PHASE3_NOTIFICATION_SKIPPED')
     expect(existsSync(join(RUN_DIR, `${RUN_KEY}_AGGREGATE_REPORT.md`))).toBe(true)
-  })
+  }, 65000)
 
   it('writes task.json with overall_status=completed after all phases', () => {
     runOrchestrate(`generate_from_cache --run-key ${RUN_KEY}`, { SELECTED_MODE: 'generate_from_cache' })
     const task = JSON.parse(readFileSync(join(RUN_DIR, 'task.json'), 'utf8'))
     expect(task.overall_status).toBe('completed')
     expect(task.run_key).toBe(RUN_KEY)
-  })
+  }, 65000)
 
   it('sets notification_status=skipped when FEISHU_CHAT_ID is not set', () => {
     runOrchestrate(`generate_from_cache --run-key ${RUN_KEY}`, { SELECTED_MODE: 'generate_from_cache' })
     const task = JSON.parse(readFileSync(join(RUN_DIR, 'task.json'), 'utf8'))
     expect(task.notification_status).toBe('skipped')
-  })
+  }, 65000)
 })
 
 describe('orchestrate.sh — PHASE0_USE_EXISTING with SPAWN_BRIDGE=orchestrator', () => {
@@ -111,5 +112,5 @@ describe('orchestrate.sh — PHASE0_USE_EXISTING with SPAWN_BRIDGE=orchestrator'
     expect(stdout).toContain('PHASE0_USE_EXISTING')
     expect(stdout).not.toContain('PHASE2_DONE')
     expect(stdout).not.toContain('PHASE3_DONE')
-  })
+  }, 65000)
 })
