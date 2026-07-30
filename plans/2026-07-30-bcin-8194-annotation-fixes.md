@@ -467,6 +467,31 @@ NOT already done.
 2. Same treatment for `xf_audit.json` and `objects_to_create.json` — same defect, cheap
    while here.
 
+**Landed 2026-07-30.** Both steps, in `scripts/lib/cli/sharedArtifactInputs.mjs` (a fourth
+input source wired into `phaseDeclaredIo.mjs`) rather than inline — the module-size ratchet
+leaves no room in `phaseDeclaredIo.mjs`, and Stage 3 set the split precedent with
+`phase1EvidenceOutputs.mjs`. Deviations from the plan text:
+
+- **The citation is data, not a comment.** Each entry carries `readSite` / `via` /
+  `viaModule`, and `test/cli/sharedArtifactReadSites.test.mjs` walks all three on disk. The
+  plan asked for grounding "the way the comments do"; a comment cannot fail a build, and
+  check 4.2 asks for a test that makes the grounding enforceable.
+- **Every entry is `declared: false`.** No spine reader treats absence as an error — both
+  loaders return `{}` for an absent file, phase5a's advisory writer try/catches its own
+  `readFile`, phase5b's reconciliation is `existsSync`-guarded, phase7 reads the objects
+  manifest with a `null` default. Declaring any of them required would report a legitimate
+  pre-Milestone-④ run as missing an input.
+- **`phase4b`'s citation is a prompt-construction site, not a node read.** Node never opens
+  the spine on that branch; `buildPhase4bDescription:89` hands the path to the grouping
+  subagent. Same rule qa-browser-test's `repro_report` stage settled in PR #506.
+- **`phase4_5` gained an input row**, which the module header had explicitly ruled out
+  ("phase4_5 delegates to the xf-audit gate"). It reads the prior `xf_audit.json` twice —
+  `loadFeatureContextBundle:28` and the resume-or-dispatch decision — so the header was
+  wrong rather than the row. Header corrected.
+- **`objects_to_create.json` is declared `in` only, never `out`,** even though phase 7
+  writes it: a plan that genuinely needs no fixtures writes nothing, and an `out` row would
+  turn that legitimate outcome into a permanent `missing_declared_artifact`.
+
 ### Stage 5 — Every subagent has a role and a model  *(P4b.1, P4b.2; requirement 6)*
 
 1. Create eight definitions in `.github/agents/`, mirrored to `.claude/agents/`:

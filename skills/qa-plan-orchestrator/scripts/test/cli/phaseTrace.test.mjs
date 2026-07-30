@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { beginPhaseTrace, endPhaseTrace, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
+import { PHASE_TO_GATE } from '../../lib/workflowState/phasePipeline.mjs'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 
 const FEATURE = 'BCIN-TRACE-1'
@@ -329,5 +330,62 @@ describe('endPhaseTrace closes the stage\'s open llm calls', () => {
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
+  })
+})
+
+// Stage 4 / check 4.1, through the REAL bracket rather than through
+// declaredPhaseIo alone: the io rows a run genuinely writes to trace.jsonl are
+// what the artifact ledger counts, and `touched_by` is what the operator's P4a
+// annotation was reading when coverage_spine.json showed up owned by one phase.
+describe('the shared run-dir artifacts are traced by every phase that reads them', () => {
+  const PIPELINE = Object.keys(PHASE_TO_GATE)
+
+  const tracePipeline = async (runDir) => {
+    for (const phaseId of PIPELINE) {
+      const ctx = await beginPhaseTrace(phaseId, FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+    }
+    return readTrace(runDir)
+  }
+
+  const readersOf = (records, name) => [...new Set(ios(records)
+    .filter((r) => r.direction === 'in' && r.path.endsWith(`/${name}`))
+    .map((r) => r.stage))]
+
+  it('check 4.1 — at least 8 phases record an `in` row for coverage_spine.json', async () => {
+    await withRunDir({}, async (runDir) => {
+      const readers = readersOf(await tracePipeline(runDir), 'coverage_spine.json')
+      expect(readers.length).toBeGreaterThanOrEqual(8)
+      expect(readers).toEqual(expect.arrayContaining([
+        'phase2_5', 'phase3', 'phase4a', 'phase4b', 'phase4c', 'phase5a', 'phase6', 'phase7',
+      ]))
+    })
+  })
+
+  it('traces xf_audit.json for both phases that read it, and objects_to_create.json for phase7', async () => {
+    await withRunDir({}, async (runDir) => {
+      const records = await tracePipeline(runDir)
+      expect(readersOf(records, 'xf_audit.json').sort()).toEqual(['phase4_5', 'phase5b'])
+      expect(readersOf(records, 'objects_to_create.json')).toEqual(['phase7'])
+    })
+  })
+
+  // An absent optional read is a recorded fact, not a violation: these rows say
+  // "this phase looked and found nothing", which is exactly what the empty run
+  // dir above produces.
+  it('records the reads as optional and absent when the run wrote no spine', async () => {
+    await withRunDir({}, async (runDir) => {
+      const rows = ios(await tracePipeline(runDir))
+        .filter((r) => r.direction === 'in' && r.path.endsWith('/coverage_spine.json'))
+      expect(rows.every((r) => r.declared === false && r.present === false)).toBe(true)
+    })
+  })
+
+  it('measures the spine once it exists, so the ledger carries real bytes', async () => {
+    await withRunDir({ 'coverage_spine.json': '{"platform_matrix":[]}' }, async (runDir) => {
+      const rows = ios(await tracePipeline(runDir))
+        .filter((r) => r.direction === 'in' && r.path.endsWith('/coverage_spine.json'))
+      expect(rows.every((r) => r.present === true && r.bytes > 0)).toBe(true)
+    })
   })
 })
