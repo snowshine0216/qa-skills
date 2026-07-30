@@ -117,15 +117,22 @@ export function runReportCli(argv = process.argv.slice(2), io = console) {
     return 3
   }
 
-  const reports = targets.dirs.map((runDir) => generateRunReport({
+  const results = targets.dirs.map((runDir) => generateRunReport({
     runDir,
     pipeline: TRACE_PIPELINE,
     generatedAt: options.generatedAt || null,
-  }).report)
+  }))
 
-  for (const report of reports) io.log(describe(report))
+  for (const result of results) {
+    io.log(describe(result.report))
+    // Same line, same stream and same silence-when-fine as the qa-browser-test
+    // twin. STDERR and no exit-code change: an unmanaged directory is a
+    // legitimate caller, but the durable record outliving output/ is the whole
+    // point of that tier, and skipping it used to be recorded nowhere.
+    if (result.durableSkipped) io.error(`DURABLE_RECORD_SKIPPED: ${result.durableSkipped}`)
+  }
 
-  return reports.some((report) => report.completeness.verdict === 'fail') ? 1 : 0
+  return results.some((result) => result.report.completeness.verdict === 'fail') ? 1 : 0
 }
 
 if (isMainModule(import.meta.url)) {

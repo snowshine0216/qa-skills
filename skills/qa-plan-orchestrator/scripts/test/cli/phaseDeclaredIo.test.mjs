@@ -91,6 +91,9 @@ describe('declaredPhaseIo — inputs are the phase\'s real prerequisite contract
       join(RUN_DIR, 'context', `review_notes_${FEATURE}.md`),
       join(RUN_DIR, 'context', `review_delta_${FEATURE}.md`),
       join(RUN_DIR, 'drafts', 'qa_plan_phase5a_r1.md'),
+      // Not a prerequisite — the reconciliation's existsSync-guarded read,
+      // declared as a shared artifact and ordered after the gate's files.
+      join(RUN_DIR, 'xf_audit.json'),
     ])
   })
 })

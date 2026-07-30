@@ -1,10 +1,12 @@
 // skills/qa-browser-test/scripts/lib/run-reporting/verificationEvidence.mjs
-// PURE: the report's two evidence blocks — per-scenario verification, and the
-// coverage-contract roll-up by (dimension, value) / (action, expected).
+// PURE: the report's PER-SCENARIO evidence block — how each scenario was checked.
 //
 // Split from finalReportBuilder.mjs, which owns the prompt's SHAPE and had grown past its
-// module ratchet holding these as well. They belong together: both answer "what evidence
-// does this run actually have", and a reader comparing them should not have to switch files.
+// module ratchet holding this as well. It then held the run-wide coverage roll-up too,
+// and crossed the same ratchet in turn; that half now lives in coverageEvidence.mjs. The
+// header used to argue they belonged together because both answer "what evidence does
+// this run actually have" — true, but they answer it at different grains, render into
+// different report sections, and share not one helper, which is why that was the seam.
 //
 // Verification evidence: HOW each scenario was checked, not just what it concluded.
 //
@@ -28,11 +30,30 @@
 // `unmeasurable` discipline exists to prevent.
 //
 // Built HERE, in code, and handed to the summarizer as ground truth, exactly as
-// formatCoverageEvidenceSection is. An agent asked to compose these rows from raw
-// files would be inventing the one thing a reader actually checks.
+// coverageEvidence.mjs's formatCoverageEvidenceSection is. An agent asked to compose
+// these rows from raw files would be inventing the one thing a reader actually checks.
 export const NO_METHOD = 'method not recorded'
 const NOTHING_RECORDED = 'no verification was recorded for this scenario — neither the executor\'s '
   + 'verification[] nor a coverage check names anything that was checked here'
+
+// A SCENARIO THAT NEVER RAN IS A DIFFERENT FINDING, and until this existed the
+// section gave it the sentence above — which reads as a negligent executor for a
+// scenario that had no executor at all. On BCIN-8194 that was 7 of the 21
+// "recorded nothing" scenarios, overstating the executor gap by a third and
+// pointing it at the wrong place; the real gap was 14 of the 16 that ran.
+//
+// finalReportScenarios.synthesizeMissingResults invents these entries so the
+// report's Total counts every PLANNED scenario, and it already knows why each has
+// nothing — a dormant canary whose master never passed, a scheduling block, or an
+// executor that produced no result.json. The reason is carried through verbatim
+// rather than re-derived here.
+//
+// JSON.stringify for a non-string: isSchedulingBlocked's branch carries a
+// STRUCTURED `{code, detail}`, and interpolating it renders "[object Object]" —
+// unreadable filler in the one section built to replace unreadable filler.
+const reasonText = (reason) => (typeof reason === 'string' ? reason : JSON.stringify(reason))
+const notExecuted = (result) => `not executed (${reasonText(result.status_reason ?? 'reason not recorded')}) `
+  + '— nothing was verified here because the scenario never ran'
 
 // A bare pipe would open an extra column and shift every later cell one place
 // right, so the row after it describes a different check. Newlines collapse for the
@@ -91,7 +112,12 @@ function verificationBlock(result, checkResults) {
   const rows = [...recorded.map(verificationRow), ...checks.map(checkRow)]
   const header = `### ${result.scenario_id} — ${String(result.status || 'unknown').toUpperCase()}`
 
-  if (rows.length === 0) return [header, '', NOTHING_RECORDED, ''].join('\n')
+  // Checked only when there is nothing to render: a synthesized entry never has
+  // rows anyway, and ordering it this way means a real result could never be
+  // silenced by a stray `result_absent` on a file that does have evidence.
+  if (rows.length === 0) {
+    return [header, '', result.result_absent === true ? notExecuted(result) : NOTHING_RECORDED, ''].join('\n')
+  }
   return [header, '', ...TABLE_HEAD, ...rows, ''].join('\n')
 }
 
@@ -113,47 +139,6 @@ export function formatVerificationEvidence(scenarioResults = [], checkResults = 
   ].join('\n')
 }
 
-// Pure: one evidence row for an ITERATION check_result (dimension, value).
-function formatDimensionEvidenceRow(c) {
-  return `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
-}
-
-// Pure: one evidence row for an ACCEPTANCE check_result (action/expected, no dimension/
-// value) — fix A3 part 3, Task 8.
-function formatAcceptanceEvidenceRow(c) {
-  return `- ${c.action} → ${c.expected} — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
-}
-
-// Pure: coverage-contract v2 (Task 8) — one evidence pointer per check, sorted within
-// its own kind for a stable diff. `checkResults` is the run's flattened check_results[]
-// (checkResult.mjs's deriveCheckResults). Distinguish what to render/drop by
-// `check_kind`, never by null-ness: an ACCEPTANCE check_result (dimension/value are
-// null, action/expected are the oracle) renders as its own `action → expected` row;
-// the pre-existing null-dimension parity-canary ITERATION check (dimension/value both
-// null — buildSecondaryCandidates' member fallback for a zero-iteration scenario) has
-// no (dimension, value) coordinate worth rendering and stays dropped, exactly as
-// before this task; every other ITERATION check_result renders its (dimension, value)
-// row unchanged.
-export function formatCoverageEvidenceSection(checkResults) {
-  const all = checkResults || []
-  const acceptanceRows = all.filter((c) => c.check_kind === 'acceptance')
-  const dimensionRows = all.filter((c) => c.check_kind !== 'acceptance' && c.dimension != null && c.value != null)
-  if (acceptanceRows.length === 0 && dimensionRows.length === 0) return ''
-
-  const sortedDimension = [...dimensionRows].sort((a, b) =>
-    String(a.dimension).localeCompare(String(b.dimension)) || String(a.value).localeCompare(String(b.value)))
-  const sortedAcceptance = [...acceptanceRows].sort((a, b) =>
-    String(a.action).localeCompare(String(b.action)) || String(a.expected).localeCompare(String(b.expected)))
-
-  const rows = [...sortedDimension.map(formatDimensionEvidenceRow), ...sortedAcceptance.map(formatAcceptanceEvidenceRow)].join('\n')
-  return `
-
-## Coverage Evidence by (dimension, value)
-
-${rows}
-`
-}
-
 // The prompt's instructions for the section this module renders, kept BESIDE the renderer
 // rather than in finalReportBuilder: the columns named here and the columns emitted below
 // have to agree, and two files is one more place for them to drift.
@@ -163,9 +148,12 @@ export const VERIFICATION_SECTION_SPEC = `
 per scenario" below — GROUND TRUTH computed from each result.json. Keep its columns and
 every row; cite screenshots as relative paths. State the METHOD exactly as recorded, and
 where it reads "${NO_METHOD}" say so — never infer that a check was automated or manual
-from how it is worded. A scenario whose block says nothing was recorded gets that
-sentence verbatim rather than being dropped. A reader uses this section to decide whether
-to trust the matrix, so an omitted check is what makes it worse than absent.)
+from how it is worded. A scenario whose block carries a sentence instead of a table gets
+that sentence VERBATIM rather than being dropped or reworded — "no verification was
+recorded" (it ran and recorded nothing) and "not executed" (it never ran) are different
+findings about different people, and collapsing them into one is the misreport this
+distinction exists to prevent. A reader uses this section to decide whether to trust the
+matrix, so an omitted check is what makes it worse than absent.)
 `
 
 // The one Rules bullet this section has to override. The report's brevity rule and its

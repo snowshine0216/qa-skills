@@ -64,7 +64,18 @@ export function synthesizeMissingResults({ plannedScenarios, resultIds, dormantC
   return plannedScenarios
     .filter((s) => !resultIds.has(s.id))
     .map((s) => {
-      const base = { scenario_id: s.id, steps_pass: 0, steps_total: s.steps_total ?? 0 }
+      // `result_absent` marks every entry this function invents, on all three
+      // branches. It is what lets a report builder tell "this scenario ran and
+      // recorded nothing" — a finding about the executor — from "this scenario
+      // never ran", which is a finding about the schedule and has no executor to
+      // blame. The Verification Detail section reported BCIN-8194's gap as 21 of
+      // 23 when 7 of those never ran; the real executor gap was 14 of 16.
+      //
+      // An EXPLICIT marker rather than an inference from `status_reason`: that
+      // field belongs to the workflow state (task.scenarios), a real result.json
+      // has never carried it, and keying on "a field results happen not to have"
+      // is a rule that goes wrong silently the first time one does.
+      const base = { scenario_id: s.id, result_absent: true, steps_pass: 0, steps_total: s.steps_total ?? 0 }
       if (dormantByUnitId.has(s.id)) {
         const master = dormantByUnitId.get(s.id)
         return {

@@ -102,6 +102,32 @@ describe('runReportCli — single run', () => {
     expect(runReportCli([], io)).toBe(2)
   })
 
+  // The same warning and the same wording as the qa-browser-test twin,
+  // deliberately: an operator who has learned one CLI should not have to learn
+  // the other. An unmanaged directory is legitimate, so the exit code and the
+  // gate verdict are unchanged — only the silence goes away.
+  it('warns when it cannot claim a durable slot, without changing the verdict', () => {
+    const loose = join(root, 'scratch-run')
+    mkdirSync(loose, { recursive: true })
+    writeFileSync(join(loose, 'cost_events.jsonl'), `${costLine('phase0', 'start', 'open', T0)}\n${costLine('phase0', 'end', 'close', T1)}\n`, 'utf8')
+    writeFileSync(join(loose, 'trace.jsonl'), `${stageLine('phase0', 'open')}\n${stageLine('phase0', 'close')}\n`, 'utf8')
+    writeFileSync(join(loose, 'run.json'), JSON.stringify({ run_key: 'k', started_at: T0, finalized_at: T1 }), 'utf8')
+    const { io, lines } = collect()
+
+    expect(runReportCli(['--run-dir', loose, '--generated-at', GENERATED_AT], io)).toBe(0)
+    expect(lines.join('\n')).toMatch(/finalized\s+pass/)
+    expect(lines.join('\n')).toMatch(/DURABLE_RECORD_SKIPPED/)
+    expect(lines.join('\n')).toContain(loose)
+  })
+
+  it('stays silent about the durable record when it claimed one', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-cccccccc')
+    const { io, lines } = collect()
+
+    runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)
+    expect(lines.join('\n')).not.toMatch(/DURABLE_RECORD_SKIPPED/)
+  })
+
   it('exits 3 when the run directory does not exist', () => {
     const { io, lines } = collect()
 
