@@ -25,11 +25,9 @@ import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildLlmRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { promptSidecarPath } from '../../../../../lib/run-trace/llm.mjs'
 import { measured, unmeasurable } from '../../../../../lib/run-trace/schema.mjs'
-import {
-  objectContainerDir, scenarioContainerDir, unitMetaPath, unitUsagePath, unitResultPath,
-} from '../unit-commit/unitContainer.mjs'
+import { objectContainerDir, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
-import { recordObservedOutputs } from './observedIo.mjs'
+import { recordUnitObservedOutputs } from './observedIo.mjs'
 
 export const UNIT_DISPATCH_STEP = 'unit_dispatch'
 export const UNIT_COMMIT_STEP = 'unit_commit'
@@ -159,7 +157,7 @@ export async function traceUnitDispatch(runDir, { kind, unitId, generation }) {
 export async function traceUnitCommit(runDir, { kind, unitId }) {
   const stage = stageForUnitKind(kind)
   const attempt = await resolveStageAttempt(runDir, stage)
-  const { meta, usage } = await readUnitArtifacts(runDir, { kind, unitId })
+  const { meta, usage, result } = await readUnitArtifacts(runDir, { kind, unitId })
   const generation = Number.isInteger(meta?.attempt) ? meta.attempt : null
 
   await appendTrace(runDir, buildUnitStepRecord({
@@ -174,13 +172,10 @@ export async function traceUnitCommit(runDir, { kind, unitId }) {
   // schedules it. At commit time they have just been written, so recording them is
   // an observation rather than the guess stageDeclaredIo.mjs forbids.
   //
-  // The three files ONLY, not the screenshots beside them. A scenario leaves dozens,
-  // the dashboard's own disk scan already lists them, and the durable run record has
-  // a ~100 KB budget it has to keep for the life of the feature.
-  const dir = containerFor(runDir, kind, unitId)
-  await recordObservedOutputs(runDir, {
-    stage,
-    attempt,
-    paths: [unitMetaPath(dir), unitUsagePath(dir), unitResultPath(dir)],
+  // The container's three files plus the screenshots this result CITES, and none of
+  // the other 249. Both halves of that choice are argued in observedIo.mjs, which owns
+  // the arithmetic and is the file the next person opens to revisit it.
+  await recordUnitObservedOutputs(runDir, {
+    stage, attempt, unitId, dir: containerFor(runDir, kind, unitId), result,
   })
 }

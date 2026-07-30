@@ -66,27 +66,42 @@
 // of them with its size and mtime (viewModel.mjs's `scannedRow`); the row would
 // add a stage attribution and a hash, and nothing else.
 //
-// THE NARROW VARIANT IS THE INTERESTING ONE, AND IT IS NOT DONE HERE. Of those
-// 257, exactly EIGHT are cited as evidence by the run's own results —
-// `errors[].screenshot`, `verification[].screenshots`, `check_results[].
-// screenshots`. Those eight are what `## Verification Detail` points a reader at,
-// so a hash and a presence check on them is load-bearing in a way the other 249
-// are not: a cited screenshot that is missing or was overwritten makes the
-// report's evidence unverifiable, and nothing notices today. Eight rows is ~4 KB,
-// 3% of the record — the size argument above does not apply to them at all.
+// THE NARROW VARIANT IS THE INTERESTING ONE, AND IT IS NOW DONE — see
+// recordUnitObservedOutputs at the bottom of this file. Of those 257, only the ones
+// the run's own results CITE as evidence are recorded: `errors[].screenshot`,
+// `verification[].screenshots`, `check_results[].screenshots`. Those are what
+// `## Verification Detail` points a reader at, so a hash and a presence check on
+// them is load-bearing in a way the other 249 are not — a cited screenshot that is
+// missing or was overwritten makes the report's evidence unverifiable, and nothing
+// noticed. MEASURED on the same run by driving traceUnitCommit against a temp copy
+// of the three units that carry citations: 13 citations over 10 distinct paths, at
+// the same 531 bytes per pretty-printed entry the bulk costs.
 //
-// It is left undone because it needs a design this module cannot supply. The
-// cited paths are NOT uniform: some are run-relative
-// (`scenarios/<id>/screenshots/x.png`), some are bare filenames
-// (`002-small-viewport-1024x768.png`). Resolving a bare name against a scenario's
-// screenshot directory is precisely the guess stageDeclaredIo.mjs's header
-// forbids — and here it fails quietly rather than loudly, because a `declared:
-// false` row can never raise a violation, so a wrong resolution lands as
-// `present: false` and reads as evidence LOSS that never happened. Fixing the
-// executors to cite one path shape is the prerequisite, not this recorder.
+//   all 10 cited paths, if every one resolved:   5,673 bytes — 5.5% of the record
+//   the 5 that resolve TODAY (5 are still bare): 2,655 bytes — 2.6%
+//   the 257-screenshot variant, for comparison: 133,980 bytes — 2.29x the record
+//
+// An earlier estimate put the narrow variant at "~4 KB, 3%". The measured figure is
+// somewhat higher and the conclusion is unchanged: it is a rounding error beside the
+// bulk, which is the only comparison that decides anything here.
+//
+// ITS PREREQUISITE LANDED FIRST, and it had to. The cited paths were NOT uniform —
+// some run-relative (`scenarios/<id>/screenshots/x.png`), some bare filenames
+// (`002-small-viewport-1024x768.png`), because the executor contract stated two
+// shapes and left `check_results[].screenshots` with no example at all. Resolving a
+// bare name against a scenario's screenshot directory is precisely the guess
+// stageDeclaredIo.mjs's header forbids, and here it fails QUIETLY rather than
+// loudly: a `declared: false` row can never raise a violation, so a wrong
+// resolution lands as `present: false` and reads as evidence LOSS that never
+// happened. scenarioOutputContract.mjs now states one shape, verified against a
+// real executor; citedScreenshots.mjs still refuses a bare name, because every run
+// already on disk predates that fix and the trace is append-only.
+import { join } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildIoRecord } from '../../../../../lib/run-trace/events.mjs'
+import { unitMetaPath, unitResultPath, unitUsagePath } from '../unit-commit/unitContainer.mjs'
+import { citedScreenshotPaths } from './citedScreenshots.mjs'
 import { inspectPath } from './stageIoRecords.mjs'
 
 /**
@@ -120,4 +135,41 @@ export async function recordObservedOutputs(runDir, { stage, attempt, paths } = 
   } catch (error) {
     console.log(`WARN [run-trace] ${runDir}: observed io not recorded (${error.message})`)
   }
+}
+
+/**
+ * Record everything a just-committed unit container observably wrote: its three files,
+ * plus the screenshots its result.json CITES. Never throws.
+ *
+ * This lives HERE rather than in unitTrace.mjs for two reasons. The screenshot
+ * exclusion is argued in this file's header, so the one narrow exception to it belongs
+ * beside the argument it qualifies — a reader who comes to reverse the decision finds
+ * both. And unitTrace.mjs was at 186 of its 200-line ratchet, which permits no growth
+ * in an already-sized module and has no accept path.
+ *
+ * THE CITED PATHS ARE JOINED ONTO runDir, never onto the container. They are
+ * run-relative by contract (scenarioOutputContract.mjs), and an attempt directory's
+ * screenshots sit at a different depth than the canonical container's — so joining onto
+ * the container would silently mis-resolve exactly the parallel-lane case.
+ *
+ * AN UNRESOLVABLE CITATION IS SAID OUT LOUD, not dropped. A pre-contract run's bare
+ * filenames are a fact about the executor that wrote them, and silence would make them
+ * indistinguishable from a result that cited nothing — opposite findings with opposite
+ * next actions. It is a log line rather than a violation because nothing recorded here
+ * is a promise; see this module's `declared: false` argument above.
+ */
+export async function recordUnitObservedOutputs(runDir, { stage, attempt, unitId, dir, result } = {}) {
+  const { runRelative, unresolvable } = citedScreenshotPaths(result)
+  if (unresolvable.length > 0) {
+    console.log(`WARN [run-trace] ${unitId}: ${unresolvable.length} cited screenshot(s) name no location, so no `
+      + `observed-io row was recorded for them (${unresolvable.join(', ')})`)
+  }
+  await recordObservedOutputs(runDir, {
+    stage,
+    attempt,
+    paths: [
+      unitMetaPath(dir), unitUsagePath(dir), unitResultPath(dir),
+      ...runRelative.map((path) => join(runDir, path)),
+    ],
+  })
 }

@@ -369,3 +369,102 @@ describe('traceUnitCommit — the container as observed output', () => {
     expect(byPath.get(join(dir, 'usage.json')).present).toBe(false)
   })
 })
+
+// The narrow variant observedIo.mjs's header describes and declines to do: the
+// screenshots a result CITES, not the 249 it merely wrote. These are what
+// `## Verification Detail` points a reader at, so a cited screenshot that is missing
+// or overwritten makes the report's evidence unverifiable — and nothing noticed.
+//
+// Ten rows is ~4 KB against a 103,476-byte record, so the size argument that excludes
+// the bulk does not reach them.
+describe('traceUnitCommit — the screenshots the result CITES', () => {
+  let runDir
+
+  const UNIT = 'campaign_abc:master'
+  const REL = `scenarios/${UNIT}/screenshots/002-small-viewport.png`
+
+  const unitWith = (result, { shots = [] } = {}) => {
+    const dir = join(runDir, 'scenarios', UNIT)
+    mkdirSync(join(dir, 'screenshots'), { recursive: true })
+    writeFileSync(join(dir, 'meta.json'), JSON.stringify({ attempt: 1 }), 'utf8')
+    writeFileSync(join(dir, 'usage.json'), JSON.stringify({ input_tokens: 1, output_tokens: 2, tokens_source: 'reported' }), 'utf8')
+    writeFileSync(join(dir, 'result.json'), JSON.stringify({ scenario_id: UNIT, status: 'pass', ...result }), 'utf8')
+    for (const name of shots) writeFileSync(join(dir, 'screenshots', name), 'PNG', 'utf8')
+    return dir
+  }
+
+  const observed = () => readTrace(runDir).filter((row) => row.kind === 'io' && row.declared === false)
+
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qbt-cited-shots-')) })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  it('records a cited screenshot as an observed output, resolved against the run dir', async () => {
+    const dir = unitWith({ verification: [{ screenshots: [REL] }] }, { shots: ['002-small-viewport.png'] })
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    const row = observed().find((entry) => entry.path === join(dir, 'screenshots', '002-small-viewport.png'))
+    expect(row).toBeDefined()
+    // The whole point of the row: a hash and a presence check, so a cited screenshot
+    // that later goes missing or is overwritten is detectable.
+    expect(row.present).toBe(true)
+    expect(row.sha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(row.bytes).toBe(3)
+  })
+
+  it('never promotes a cited screenshot to a declaration', async () => {
+    unitWith({ errors: [{ screenshot: REL }] }, { shots: ['002-small-viewport.png'] })
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    expect(readTrace(runDir).filter((row) => row.kind === 'io').every((row) => row.declared === false)).toBe(true)
+  })
+
+  // The bulk stays out. A unit with 200 screenshots and one citation contributes one
+  // screenshot row, not 200 — that is the entire difference from the variant
+  // observedIo.mjs's header rejects.
+  it('records ONLY the cited screenshots, not every file in the directory', async () => {
+    const dir = unitWith(
+      { check_results: [{ screenshots: [REL] }] },
+      { shots: ['002-small-viewport.png', '003-uncited.png', '004-uncited.png'] },
+    )
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    const shotRows = observed().filter((row) => row.path.includes('/screenshots/'))
+    expect(shotRows.map((row) => row.path)).toEqual([join(dir, 'screenshots', '002-small-viewport.png')])
+  })
+
+  // The reason PR #532 had to land first. A bare name is not a location, and
+  // resolving it would land as `present: false` — reading as evidence loss that never
+  // happened, with no violation to make the mistake loud.
+  it('records NO row for a bare-filename citation rather than guessing at it', async () => {
+    unitWith({ check_results: [{ screenshots: ['002-small-viewport.png'] }] }, { shots: ['002-small-viewport.png'] })
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    expect(observed().filter((row) => row.path.includes('/screenshots/'))).toEqual([])
+  })
+
+  // A citation that resolves to nothing is the finding this row exists to surface, so
+  // it is recorded rather than skipped: `present: false` on a path the run itself
+  // named is real evidence loss, unlike a guessed one.
+  it('records a cited screenshot that is GONE as present:false', async () => {
+    const dir = unitWith({ verification: [{ screenshots: [REL] }] })
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    const row = observed().find((entry) => entry.path === join(dir, 'screenshots', '002-small-viewport.png'))
+    expect(row.present).toBe(false)
+  })
+
+  it('still records the three container files beside the cited screenshot', async () => {
+    const dir = unitWith({ verification: [{ screenshots: [REL] }] }, { shots: ['002-small-viewport.png'] })
+    await traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })
+
+    for (const name of ['meta.json', 'usage.json', 'result.json']) {
+      expect(observed().some((row) => row.path === join(dir, name)), name).toBe(true)
+    }
+  })
+
+  it('does not throw on a result.json that cites nothing', async () => {
+    unitWith({})
+    await expect(traceUnitCommit(runDir, { kind: 'scenario', unitId: UNIT })).resolves.toBeUndefined()
+    expect(observed().filter((row) => row.path.includes('/screenshots/'))).toEqual([])
+  })
+})
