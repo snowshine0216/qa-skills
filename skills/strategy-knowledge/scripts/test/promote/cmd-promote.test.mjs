@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { spawnSync } from 'node:child_process'
 import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
 import { writeCatalogAndIndex } from '../../lib/catalog/catalogWriter.mjs'
@@ -62,7 +63,7 @@ describe('cmd-promote main()', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cmd-promote-'))
     writeArticle(dir, 'operational', 'base', 'reviewed', ['grid'])
     await reindex(dir)
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' })
+    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/No mergeable drafts/)
     rmSync(dir, { recursive: true, force: true })
@@ -92,7 +93,7 @@ describe('cmd-promote main()', () => {
     writeFileSync(join(dir, 'domain', 'capability-matrix-advanced-sort.md'),
       `---\ntitle: Capability Matrix — Advanced Sort\ntype: domain\ntags: [capability-matrix, advanced-sort]\nsource: legacy-capability-research/advanced-sort\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: draft\n---\n\n## Capability matrix\n\n\`\`\`\nid: x\nvalues: a\naxes: -\nsource: KB\n\`\`\`\n`)
     await reindex(dir)
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' })
+    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain(
       'PROMOTE_SKIP_CAPABILITY_MATRIX: domain/capability-matrix-advanced-sort.md is a hand-curated capability article — excluded from promote (never fused, never auto-flipped)'
