@@ -120,6 +120,18 @@ describe('runReportCli — single run', () => {
     expect(lines.join('\n')).toContain(loose)
   })
 
+  // Identical to the qa-browser-test twin, and for the reason stated three
+  // headers up: one contract, two entry points. The ~100 KB budget is REPORTED
+  // here, not gated — BCIN-8194's record is already past it.
+  it('prints the record size on the run\'s triage line', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-dddddddd')
+    const { io, lines } = collect()
+
+    runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)
+    const written = readFileSync(join(runDir, 'run_report.json'), 'utf8')
+    expect(lines.join('\n')).toContain(`record ${Buffer.byteLength(written)} B`)
+  })
+
   it('stays silent about the durable record when it claimed one', () => {
     const runDir = seedRun('BCIN-8194', '20260724T084616Z-cccccccc')
     const { io, lines } = collect()

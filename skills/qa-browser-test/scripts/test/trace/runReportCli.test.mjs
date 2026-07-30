@@ -202,6 +202,33 @@ describe('runReportCli — durability and determinism', () => {
     expect(errors.join('\n')).not.toMatch(/DURABLE_RECORD_SKIPPED/)
   })
 
+  // The ~100 KB budget, on the triage line. It is stdout rather than a stderr
+  // warning because it is a measurement of a healthy run, not a fault, and it is
+  // REPORTED rather than gated — BCIN-8194's record is already past the budget,
+  // so a threshold here would fire on every run and be ignored by the second one.
+  it('prints the record size on the run\'s triage line', () => {
+    completeRun(runDir)
+    const logged = []
+    runReportCli(['--run-dir', runDir, '--generated-at', NOW], { log: (l) => logged.push(String(l)), error: () => {} })
+
+    const written = readFileSync(join(runDir, 'run_report.json'), 'utf8')
+    expect(logged[0]).toContain(`record ${Buffer.byteLength(written)} B`)
+  })
+
+  // A run that could not claim a durable slot still has a size — run_report.json
+  // was written, and the two copies are verbatim. Going quiet here would leave
+  // the budget unanswerable on exactly the runs that already print a warning.
+  it('prints the record size even when the durable slot was skipped', () => {
+    const loose = join(mainRoot, 'scratch-size')
+    mkdirSync(loose, { recursive: true })
+    completeRun(loose)
+
+    const logged = []
+    runReportCli(['--run-dir', loose, '--generated-at', NOW], { log: (l) => logged.push(String(l)), error: () => {} })
+
+    expect(logged[0]).toMatch(/record \d+ B/)
+  })
+
   it('reports every run of a feature, enumerated by directory', () => {
     completeRun(runDir)
     const second = makeRun('BCIN-1', 'run-b')

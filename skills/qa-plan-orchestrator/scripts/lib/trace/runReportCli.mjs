@@ -74,12 +74,25 @@ function isDirectory(path) {
 }
 
 // One line per run: the two facts a reader triages on (status, gate verdict),
-// then the violation types, so a failure is actionable without opening the JSON.
-function describe(report) {
+// then the record's size, then the violation types — so a failure is actionable
+// without opening the JSON.
+//
+// THE SIZE IS REPORTED, NEVER GATED. It is the ~100 KB budget the run-trace
+// layer has only ever stated in prose, and BCIN-8194's record is already 103,476
+// bytes — past it. A threshold would therefore fail on its first run and be
+// switched off the same day, so this prints the measurement and lets the reader
+// judge. observedIo.mjs's screenshot arithmetic is the decision that rests on
+// this number, and it needs the number rather than a verdict.
+//
+// It is stdout, beside the run, not a stderr warning: this is a measurement of a
+// healthy run, and DURABLE_RECORD_SKIPPED is a fault. The violation types stay
+// LAST so a comma-joined list is never followed by another field.
+function describe(report, recordBytes) {
   const { completeness: gate, run } = report
   const types = [...new Set(gate.violations.map((violation) => violation.type))]
   const detail = types.length > 0 ? `  ${types.join(',')}` : ''
-  return `${run.run_id}  ${run.status}  ${gate.verdict}  ${gate.violations.length} violation(s)${detail}`
+  return `${run.run_id}  ${run.status}  ${gate.verdict}  ${gate.violations.length} violation(s)`
+    + `  record ${recordBytes} B${detail}`
 }
 
 function resolveTargets(options) {
@@ -124,7 +137,7 @@ export function runReportCli(argv = process.argv.slice(2), io = console) {
   }))
 
   for (const result of results) {
-    io.log(describe(result.report))
+    io.log(describe(result.report, result.recordBytes))
     // Same line, same stream and same silence-when-fine as the qa-browser-test
     // twin. STDERR and no exit-code change: an unmanaged directory is a
     // legitimate caller, but the durable record outliving output/ is the whole
