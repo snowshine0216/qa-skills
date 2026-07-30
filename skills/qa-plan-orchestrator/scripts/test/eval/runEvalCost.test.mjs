@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'cost', 'costTrackerHook.mjs')
@@ -23,14 +24,14 @@ describe('run-eval cost integration (drive via CLI subprocess)', () => {
         '## Usage\n\n- input_tokens: 1\n- output_tokens: 2\n', 'utf8')
 
       // Seed events as run-eval would after calling cmdStartEnd around each phase
-      expect(spawnSync(process.execPath, [HOOK, 'start', runDir, 'phase4a', '1']).status).toBe(0)
-      expect(spawnSync(process.execPath, [HOOK, 'end',   runDir, 'phase4a', '1']).status).toBe(0)
-      expect(spawnSync(process.execPath, [HOOK, 'aggregate', runDir, '--run-id', 'BCIN-7289']).status).toBe(0)
+      expect(spawnSync(process.execPath, [HOOK, 'start', runDir, 'phase4a', '1'], { timeout: NODE_TIMEOUT_MS }).status).toBe(0)
+      expect(spawnSync(process.execPath, [HOOK, 'end',   runDir, 'phase4a', '1'], { timeout: NODE_TIMEOUT_MS }).status).toBe(0)
+      expect(spawnSync(process.execPath, [HOOK, 'aggregate', runDir, '--run-id', 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS }).status).toBe(0)
 
       const report = JSON.parse(await readFile(join(runDir, 'cost_report.json'), 'utf8'))
       expect(report.totals.output_tokens).toBe(2)
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 65000)
 })

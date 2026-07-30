@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../phase2.sh', import.meta.url))
 const SKILL_ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -57,6 +58,7 @@ it('iter=0: reads init.json and outputs SPAWN_MANIFEST', async () => {
   const runDir = await makeRunDir(0)
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -78,7 +80,7 @@ it('iter=0: reads init.json and outputs SPAWN_MANIFEST', async () => {
   expect(manifest.requests[0].openclaw.agentName).toBe('wdio-fix-planner')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- spec block resolution: bare SPEC_FILE finds spec under specs/<specKind>/ ---
 // Regression for: phase2 dropped specKind from SPEC_PATH and silently failed
@@ -114,6 +116,7 @@ it('iter=0: bare SPEC_FILE resolves to specs/<specKind>/ and loads spec block', 
   )
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, SPEC_KIND: 'regression' },
   })
@@ -129,7 +132,7 @@ it('iter=0: bare SPEC_FILE resolves to specs/<specKind>/ and loads spec block', 
 
   await rm(runDir, { recursive: true, force: true })
   await rm(specRepo, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- iter>0: reads retry_error.json, iteration history visible to planner ---
 it('iter>0: reads retry_error.json and includes iteration history in task', async () => {
@@ -145,6 +148,7 @@ it('iter>0: reads retry_error.json and includes iteration history in task', asyn
   )
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -162,7 +166,7 @@ it('iter>0: reads retry_error.json and includes iteration history in task', asyn
   expect(task).toContain('update_label')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post: validates all required fields, writes fix_plan.json ---
 it('--post: validates plan and writes fix_plan.json', async () => {
@@ -170,6 +174,7 @@ it('--post: validates plan and writes fix_plan.json', async () => {
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), VALID_PLAN)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -188,7 +193,7 @@ it('--post: validates plan and writes fix_plan.json', async () => {
   expect(iter.history[0].plan.strategy).toBe('update_label')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post: malformed plan (missing required field) → clear error ---
 it('--post: missing required field gives clear error', async () => {
@@ -197,6 +202,7 @@ it('--post: missing required field gives clear error', async () => {
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), badPlan)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -205,7 +211,7 @@ it('--post: missing required field gives clear error', async () => {
   expect(result.stderr + result.stdout).toMatch(/missing.*field|required.*field|locatorSnippet|targetFile/i)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post: sentinel <VERIFY_IN_BROWSER> passes validation, sets requiresBrowserVerification ---
 it('--post: sentinel VERIFY_IN_BROWSER passes validation and tags plan', async () => {
@@ -223,6 +229,7 @@ it('--post: sentinel VERIFY_IN_BROWSER passes validation and tags plan', async (
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), sentinelPlan)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -234,7 +241,7 @@ it('--post: sentinel VERIFY_IN_BROWSER passes validation and tags plan', async (
   expect(plan.requiresBrowserVerification).toBe(true)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post: malformed JSON from planner → clear error, not opaque crash ---
 it('--post: invalid JSON from planner gives clear error', async () => {
@@ -242,6 +249,7 @@ it('--post: invalid JSON from planner gives clear error', async () => {
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), 'not valid json {{{')
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -250,7 +258,7 @@ it('--post: invalid JSON from planner gives clear error', async () => {
   expect(result.stderr + result.stdout).toMatch(/invalid json|parse|malformed|invalid/i)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post: raw 0x0A in fix_plan_raw.json is re-encoded by validate-plan ---
 it('--post: raw 0x0A in locatorSnippet is cleaned, fix_plan.json round-trips', async () => {
@@ -264,6 +272,7 @@ it('--post: raw 0x0A in locatorSnippet is cleaned, fix_plan.json round-trips', a
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), bad)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -278,4 +287,4 @@ it('--post: raw 0x0A in locatorSnippet is cleaned, fix_plan.json round-trips', a
   expect(parsed.locatorSnippet).toContain('//btn')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)

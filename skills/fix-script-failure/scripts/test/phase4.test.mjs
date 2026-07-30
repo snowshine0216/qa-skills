@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { makeTempSkillRoot } from './helpers/temp-skill-root.mjs'
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../phase4.sh', import.meta.url))
 
@@ -68,6 +69,7 @@ it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
   const runDir = await makeRunDir()
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
   })
@@ -83,7 +85,7 @@ it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
   expect(manifest.requests[0].openclaw.agentName).toBe('wdio-verify')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post PASS: push + progress completed + tombstone learning entry ---
 it('--post PASS: outputs PASS and triggers push', async () => {
@@ -91,6 +93,7 @@ it('--post PASS: outputs PASS and triggers push', async () => {
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -103,12 +106,13 @@ it('--post PASS: outputs PASS and triggers push', async () => {
   // Just verify PASS was reported (already asserted above) and exit code was 0 (already asserted).
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList ---
 it('pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList', async () => {
   const runDir = await makeRunDir()
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
   })
@@ -124,7 +128,7 @@ it('pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList', 
   expect(prompt).toContain('--tcList')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- spec path: SPEC_FILE without specKind prefix gets specKind injected ---
 // Regression for: phase4 was emitting `--spec "specs/<feature>/..."` and dropping
@@ -147,6 +151,7 @@ it('pre-spawn: bare SPEC_FILE gets specs/<specKind>/ prefix', async () => {
   )
 
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub', SPEC_KIND: 'regression' },
   })
@@ -160,13 +165,14 @@ it('pre-spawn: bare SPEC_FILE gets specs/<specKind>/ prefix', async () => {
   expect(prompt).not.toContain('--spec "specs/reportEditor/')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- spec path: SPEC_FILE already prefixed with specKind keeps single prefix ---
 it('pre-spawn: SPEC_FILE with specKind prefix is not double-prefixed', async () => {
   const runDir = await makeRunDir()
   // makeRunDir defaults to specFile: 'regression/login.spec.js'
   const result = spawnSync('bash', [SCRIPT, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub', SPEC_KIND: 'regression' },
   })
@@ -180,7 +186,7 @@ it('pre-spawn: SPEC_FILE with specKind prefix is not double-prefixed', async () 
   expect(prompt).not.toContain('specs/regression/regression/')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post FAIL + iter<3: retry_error.json + CONFIRM_REVERT ---
 it('--post FAIL + iter<3: writes retry_error.json and emits CONFIRM_REVERT', async () => {
@@ -204,6 +210,7 @@ at Context.<anonymous> (regression/login.spec.js:45:5)
   )
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -216,7 +223,7 @@ at Context.<anonymous> (regression/login.spec.js:45:5)
   expect(retryError.failedSummary).toContain("element ('//div[@text=\"Login\"]') not displayed")
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post FAIL + iter≥3: ESCALATION_CHOICE with all 3 attempts ---
 it('--post FAIL + iter>=3: emits ESCALATION_CHOICE with Attempt 1/2/3 and Options', async () => {
@@ -234,6 +241,7 @@ details here
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -247,7 +255,7 @@ details here
   expect(out).toContain('Options: continue-manual | mark-failed | assign-to-author')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post LOGIN_ERROR: detected via keyword in Failed Summary ---
 it('--post LOGIN_ERROR: detected in pre-parse or Failed Summary', async () => {
@@ -261,6 +269,7 @@ Session expired at regression/login.spec.js:12
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), loginFailOutput)
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -269,7 +278,7 @@ Session expired at regression/login.spec.js:12
   expect(result.stdout).toContain('LOGIN_ERROR:')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post SERVICE_UNAVAILABLE: ECONNREFUSED detected globally ---
 it('--post SERVICE_UNAVAILABLE: ECONNREFUSED triggers pending_verification', async () => {
@@ -283,6 +292,7 @@ connect ECONNREFUSED 10.0.0.1:8080
   await writeFile(progressFile, JSON.stringify({ failures: [{ tc_id: 'TC-101', status: 'in_progress' }] }))
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -296,7 +306,7 @@ connect ECONNREFUSED 10.0.0.1:8080
   expect(result.stdout).toContain('SERVICE_UNAVAILABLE:')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- --post TIMEOUT: marks failed ---
 it('--post TIMEOUT: marks status as failed with TIMEOUT error', async () => {
@@ -307,6 +317,7 @@ it('--post TIMEOUT: marks status as failed with TIMEOUT error', async () => {
   await writeFile(progressFile, JSON.stringify({ failures: [{ tc_id: 'TC-101', status: 'in_progress' }] }))
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -321,21 +332,21 @@ it('--post TIMEOUT: marks status as failed with TIMEOUT error', async () => {
   expect(result.stdout).toContain('TIMEOUT')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- Helper: build a real local spec repo + bare origin so push actually succeeds ---
 async function makeRealRepo() {
   const bare = await mkdtemp(join(tmpdir(), 'fix-phase4-bare-'))
-  spawnSync('git', ['init', '--bare', '-q'], { cwd: bare })
+  spawnSync('git', ['init', '--bare', '-q'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: bare })
 
   const repo = await mkdtemp(join(tmpdir(), 'fix-phase4-spec-'))
-  spawnSync('git', ['init', '-q'], { cwd: repo })
-  spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repo })
-  spawnSync('git', ['config', 'user.name', 'Test'], { cwd: repo })
-  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: repo })
-  spawnSync('git', ['remote', 'add', 'origin', bare], { cwd: repo })
-  spawnSync('git', ['commit', '--allow-empty', '-m', 'initial', '-q'], { cwd: repo })
-  spawnSync('git', ['checkout', '-b', 'fix/TC-101', '-q'], { cwd: repo })
+  spawnSync('git', ['init', '-q'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['config', 'user.email', 'test@example.com'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['config', 'user.name', 'Test'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['config', 'commit.gpgsign', 'false'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['remote', 'add', 'origin', bare], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'initial', '-q'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
+  spawnSync('git', ['checkout', '-b', 'fix/TC-101', '-q'], { timeout: SMALL_BINARY_TIMEOUT_MS, cwd: repo })
   return { repo, bare }
 }
 
@@ -358,7 +369,7 @@ case "$*" in
 esac
 `
   await writeFile(ghPath, script)
-  spawnSync('chmod', ['+x', ghPath])
+  spawnSync('chmod', ['+x', ghPath], { timeout: SMALL_BINARY_TIMEOUT_MS })
   return dir
 }
 
@@ -392,6 +403,7 @@ it('--post PASS: invokes gh pr create and captures PR URL', async () => {
   )
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -411,7 +423,7 @@ it('--post PASS: invokes gh pr create and captures PR URL', async () => {
   await rm(runDir, { recursive: true, force: true })
   await rm(specRepo, { recursive: true, force: true })
   await rm(ghStubDir, { recursive: true, force: true })
-})
+}, 101000)
 
 // --- PASS path: gh stub fails → PR_CREATE_ERROR but still PASS (PR is best-effort) ---
 it('--post PASS: gh failure emits PR_CREATE_ERROR but still reports PASS', async () => {
@@ -436,6 +448,7 @@ it('--post PASS: gh failure emits PR_CREATE_ERROR but still reports PASS', async
   const ghStubDir = await makeGhStub({ exitCode: 1, stdout: 'a pull request for branch already exists' })
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -451,7 +464,7 @@ it('--post PASS: gh failure emits PR_CREATE_ERROR but still reports PASS', async
   await rm(runDir, { recursive: true, force: true })
   await rm(specRepo, { recursive: true, force: true })
   await rm(ghStubDir, { recursive: true, force: true })
-})
+}, 101000)
 
 // --- PASS path: TEST_NO_GIT skips both push and gh (existing contract preserved) ---
 it('--post PASS with TEST_NO_GIT: no push, no gh, no PR_URL', async () => {
@@ -459,6 +472,7 @@ it('--post PASS with TEST_NO_GIT: no push, no gh, no PR_URL', async () => {
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -469,7 +483,7 @@ it('--post PASS with TEST_NO_GIT: no push, no gh, no PR_URL', async () => {
   expect(result.stdout).not.toContain('PR_CREATE_ERROR')
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)
 
 // --- PASS path: gh missing entirely (PATH excludes any gh) → no PR_URL, no error ---
 it('--post PASS: gh not installed → skipped silently', async () => {
@@ -493,6 +507,7 @@ it('--post PASS: gh not installed → skipped silently', async () => {
 
   // Empty PATH directory — no gh, no nothing. We need git though, so include /usr/bin and the homebrew path that has git.
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -508,7 +523,7 @@ it('--post PASS: gh not installed → skipped silently', async () => {
 
   await rm(runDir, { recursive: true, force: true })
   await rm(specRepo, { recursive: true, force: true })
-})
+}, 97000)
 
 // --- PASS iter>0: learnings-save writes a case file to learnings/cases/ ---
 // Regression for: learnings-save was called with CLI flags instead of stdin JSON,
@@ -525,6 +540,7 @@ it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), 'All specs passed!\n')
 
   const result = spawnSync('bash', [SCRIPT, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -536,4 +552,4 @@ it('--post PASS iter>0: writes a case file to learnings/cases/', async () => {
   expect(caseFiles).toHaveLength(1)
 
   await rm(runDir, { recursive: true, force: true })
-})
+}, 65000)

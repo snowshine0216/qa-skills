@@ -19,6 +19,7 @@ import {
   recordLlmDispatch,
   recordPromptSidecar,
 } from '../../lib/trace/llmTrace.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SPAWN_AGENTS = resolve(HERE, '..', '..', 'lib', 'spawnAgents.mjs')
@@ -224,7 +225,7 @@ describe('a resumed run produces ONE joined record, not two halves', () => {
   const drive = () => {
     const script = join(dir, `driver-${llmOf(dir).length}.mjs`)
     writeFileSync(script, DRIVER(dir, outputFile), 'utf8')
-    const result = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [script], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' })
     expect(result.status, result.stderr).toBe(0)
     return result.stdout.trim()
   }
@@ -260,7 +261,7 @@ describe('a resumed run produces ONE joined record, not two halves', () => {
     expect(folded[0].model).toEqual({ value: 'sonnet', measurable: true, reason: null })
     expect(folded[0].token_source).toBe('estimated')
     expect(folded[0].duration_ms).not.toBeNull()
-  })
+  }, 45000)
 
   it('the dispatching process really did write the prompt sidecar the record points at', () => {
     drive()
@@ -286,13 +287,13 @@ describe('a resumed run produces ONE joined record, not two halves', () => {
     drive()
     expect(llmOf(dir).length).toBeGreaterThan(2)
     expect(foldLlmRecords(llmOf(dir))).toHaveLength(1)
-  })
+  }, 85000)
 
   it('the spawn hooks change nothing when no runDir is threaded through', () => {
     // Every pre-S5 caller passes no runDir. Their behaviour must be byte-identical.
     const script = join(dir, 'no-run-dir.mjs')
     writeFileSync(script, DRIVER(undefined, outputFile).replace(/runDir: undefined,\n/, ''), 'utf8')
-    const result = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [script], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout.trim().startsWith('PAUSED:')).toBe(true)
     expect(llmOf(dir)).toEqual([])

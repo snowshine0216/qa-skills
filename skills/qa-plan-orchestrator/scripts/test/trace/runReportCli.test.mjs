@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, runReportCli } from '../../lib/trace/runReportCli.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(HERE, '..', '..', '..')
@@ -153,6 +154,7 @@ describe('subprocess entry point', () => {
   it('runs as a real process, exits 0, and leaves run_report.json on disk', () => {
     const runDir = seedRun('BCIN-8194', '20260724T084616Z-eeeeeeee')
     const result = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', GENERATED_AT], {
+      timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT, encoding: 'utf8',
     })
 
@@ -162,7 +164,7 @@ describe('subprocess entry point', () => {
   })
 
   it('exits 2 with usage on stderr when given no target', () => {
-    const result = spawnSync(process.execPath, [CLI], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [CLI], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
 
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/Usage/)

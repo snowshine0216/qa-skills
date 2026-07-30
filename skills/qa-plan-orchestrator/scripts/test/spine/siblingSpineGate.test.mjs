@@ -12,6 +12,7 @@ import {
   deterministicAttemptId,
   SIBLING_RANKER_VERSION,
 } from '../../lib/spine/siblingSpineGate.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const tempDirs = []
 function makeTempDir() {
@@ -425,6 +426,7 @@ describe('resolveSiblingSpine subprocess resume', () => {
 
   function runResume(configPath) {
     return spawnSync(process.execPath, ['--input-type=module', '--eval', runner, configPath], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
     })
@@ -466,5 +468,5 @@ describe('resolveSiblingSpine subprocess resume', () => {
       sibling_manifest_digest: `sha256:${manifestState.digest}`,
       sibling_ranker_version: SIBLING_RANKER_VERSION,
     })
-  })
+  }, 45000)
 })

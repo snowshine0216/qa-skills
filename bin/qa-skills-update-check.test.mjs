@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { BASH_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = resolve(__dirname, 'qa-skills-update-check')
@@ -49,6 +50,7 @@ function runUpdateCheck(env = {}) {
   const freshHome = mkdtempSync(join(tmpdir(), 'qa-skills-home-'))
   perTestHomeDirs.push(freshHome)
   return spawnSync('bash', [SCRIPT], {
+    timeout: BASH_TIMEOUT_MS,
     env: {
       ...process.env,
       PATH: `${fakeBinDir}:${process.env.PATH}`,
@@ -65,35 +67,35 @@ describe('bin/qa-skills-update-check', () => {
     const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: '99.0.0' })
     expect(result.stdout.trim()).toBe(`UPGRADE_AVAILABLE ${LOCAL_VERSION} 99.0.0`)
     expect(result.status).toBe(1)
-  })
+  }, 65000)
 
   it('TC-02: silent exit 0 when versions match', () => {
     const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: LOCAL_VERSION })
     expect(result.stdout.trim()).toBe('')
     expect(result.status).toBe(0)
-  })
+  }, 65000)
 
   it('TC-03: silent exit 0 on network failure (curl exits non-zero)', () => {
     const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: 'FAIL' })
     expect(result.stdout.trim()).toBe('')
     expect(result.status).toBe(0)
-  })
+  }, 65000)
 
   it('TC-04: strips v-prefix from remote version in output', () => {
     const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: 'v99.0.0' })
     expect(result.stdout.trim()).toBe(`UPGRADE_AVAILABLE ${LOCAL_VERSION} 99.0.0`)
     expect(result.status).toBe(1)
-  })
+  }, 65000)
 
   it('TC-05: whitespace-only remote response treated as network failure', () => {
     const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: '   ' })
     expect(result.stdout.trim()).toBe('')
     expect(result.status).toBe(0)
-  })
+  }, 65000)
 
   it('TC-06: unconfigured remote URL (empty) exits 0 silently', () => {
     const result = runUpdateCheck({ QA_SKILLS_REMOTE_VERSION_URL: '' })
     expect(result.stdout.trim()).toBe('')
     expect(result.status).toBe(0)
-  })
+  }, 65000)
 })

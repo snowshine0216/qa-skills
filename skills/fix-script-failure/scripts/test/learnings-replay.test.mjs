@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-replay');
@@ -40,7 +41,7 @@ describe('bin/learnings-replay against the seed corpus', () => {
       ],
     }, null, 2));
 
-    const r = spawnSync('node', [CLI, '--progress', progressFile, '--root', LEARNINGS_ROOT, '--json'], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--progress', progressFile, '--root', LEARNINGS_ROOT, '--json'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.misses).toEqual([]);

@@ -1,43 +1,140 @@
 // The measured bounds a test may put on a child process, in one place.
 //
-// WHY THESE ARE SHARED. A bound used to be restated in every file that needed
-// it, because the gate could not resolve an imported const and an unresolved
-// bound takes the whole test body out of coverage. That was affordable for the
-// nine files of the lib/+test-support pass. It is not affordable for the seventy
-// of the skills/+bin pass: seventy copies of one number, each carrying its own
-// copy of the derivation, and the next measurement has to find and edit all of
-// them — which is how a measured number quietly becomes a folk number.
+// WHY THESE ARE SHARED. A bound used to be restated in every file that needed it,
+// because the gate could not resolve an imported const and an unresolved bound
+// takes the whole test body out of coverage. That was affordable for the nine
+// files of the lib/+test-support pass. It is not affordable for the seventy of the
+// skills/+bin pass: seventy copies of one number, each carrying its own copy of
+// the derivation, and the next measurement has to find and edit all of them —
+// which is how a measured number quietly becomes a folk number.
 //
 // lib/spawnBudget/values.mjs resolves a name imported FROM THIS MODULE, and only
 // from this module. A same-named export elsewhere stays unresolved on purpose.
 //
-// HOW TO CHANGE A NUMBER HERE. Measure it; do not reason about it. The recipe is
-// in docs/handoffs/2026-07-30-unbounded-exec-bounds.md ("How to re-run the
-// measurement") and its two traps each cost a wrong measurement. Raising a bound
-// means re-running the gate, because every budget written in terms of it moves.
-//
-// WHY MORE THAN ONE NUMBER. One bound provably does not fit every child. A single
-// 30000 across the git sites would have been 20x their measured worst case, and a
-// single 4000 across the node sites would have failed at 9.6s under load. The
-// split is the finding, not a convenience.
-//
 // A LOCAL DECLARATION OF THE SAME NAME WINS, by design, so a genuinely heavier
 // site can carry its own measured bound without leaving the shared class a lie.
 // Do that with its own measurement above it, not by eye.
+//
+// ---------------------------------------------------------------------------
+// HOW THESE WERE DERIVED, and why the previous pass's rule of thumb was NOT
+// applied mechanically.
+//
+// Method: docs/handoffs/2026-07-30-unbounded-exec-bounds.md, with a correction —
+// that recipe says patching the CJS child_process export is visible to
+// `import { execFileSync }`, "verified, not assumed". It is only CONDITIONALLY
+// true. Node builds a builtin's ESM facade once and SNAPSHOTS its named exports,
+// so a probe that reaches the module through `import cp from 'node:child_process'`
+// instantiates the facade before its own patch lands and captures ZERO samples
+// while looking correct. Use createRequire.
+//
+// Three arms over skills/{defects-analysis,fix-script-failure,qa-plan-orchestrator}
+// and bin/: idle, 3x, and 6x (five concurrent full suites plus the instrumented
+// target, load confirmed held for the whole 1089s arm). Only sites that declare NO
+// timeout today were used: a sample from an already-bounded site is CENSORED — the
+// child was killed at its bound, so its duration is a floor, not a value — and
+// deriving from those would bake the old guess into the new measurement.
+//
+// The previous pass bounded at ~3x the 6x worst case. That rule DOES NOT TRANSFER
+// to the bash class, and applying it anyway would have made this repo worse:
+//
+//   - `git` amplifies 1.5x under 6x load, so 3x its worst case is a real margin.
+//   - `bash` amplifies 8.3x, and the whole distribution moves with it (p50
+//     1842 -> 12032, p90 5836 -> 51257). That is CPU starvation being measured,
+//     not a child that is prone to wedging. 3x of the 6x max is 255000ms.
+//
+// And 255000 would be a REGRESSION, which is the argument that settled it. These
+// sites are unbounded today, so a wedged child is already killed by vitest's own
+// 35000ms test budget. A 255000ms bound forces a 260000ms test budget, and a hang
+// that surfaces in 35 seconds today would take four and a half minutes. A bound
+// must never be looser than the ceiling already in force.
+//
+// So each bound below is the smallest number that (a) is not below what the test
+// budget already permits today, and (b) covers the load level this repo actually
+// runs at. Every one is stated as a multiple of something measured.
+// ---------------------------------------------------------------------------
 
 // `git`, `chmod`, and the other small non-node binaries.
 //
-// MEASURED: 901ms max idle, 1494ms max under SIX concurrent full-suite runs
-// across 382 samples, p99 1266ms — about 2x amplification. 4000 is 2.7x that
-// worst case and 3.2x p99, so it catches a WEDGED git and never a merely slow
-// one. Derivation: docs/handoffs/2026-07-30-unbounded-exec-bounds.md.
-export const GIT_TIMEOUT_MS = 4000
+// NAMED FOR THE CLASS, not for git: it bounds `chmod` and `find` calls too, and a
+// const named for one member of its class is how the next reader is misled. (The
+// lib/+test-support pass hit this and had to rename two budgets for the same
+// reason.)
+//
+// MEASURED, 77 samples: git 908ms idle / 898 at 3x / 1355 at 6x — 1.5x
+// amplification, essentially flat. chmod 456 / 481 / 701. 4000 is 2.95x the worst
+// observation of the whole class, so it catches a WEDGED binary and never a merely
+// slow one. This is the one number carried over from the previous pass, and the
+// measurement re-confirmed it rather than assuming it.
+export const SMALL_BINARY_TIMEOUT_MS = 4000
 
 // A `node` child: `process.execPath` startup plus whatever the script does.
 //
-// MEASURED: 9634ms max under 6x load, against 720ms idle — 13.4x amplification,
-// an order of magnitude more than git's 2x in the same run. 30000 is 3.1x the
-// measured worst case. Note the trap in that measurement: at 3x load this child
-// looked CHEAPER than idle (540ms), so a 3x-only run would have bounded it near
-// 2000 and shipped a guaranteed flake.
-export const NODE_TIMEOUT_MS = 30000
+// MEASURED, 185 samples: 3925ms idle, 9512 at 3x, 8263 at 6x; p50 814, p90 2549,
+// p95 3219 at 6x. 20000 is 2.1x the worst observation across all three arms and 25x
+// the median. Note this class is NOT monotonic in load — the 3x arm was worse than
+// the 6x arm — so the bound is set from the worst ARM, not the heaviest one.
+//
+// THIS CORRECTS THE PREVIOUS PASS, which bounded node children at 30000 from a
+// 13.4x amplification (720ms idle -> 9634ms at 6x). Its own handoff flagged that as
+// "a real observation, not a stable distribution... the conservative reading of a
+// thin sample" — it had TWO samples. With 185, this class amplifies about 2.1x,
+// the same order as `git`, and the 13.4x does not hold. The worst absolute
+// observation is almost identical (9634 vs 9512), so what changed is the margin
+// that number deserves, not the number.
+//
+// WHY TIGHTENING MATTERED, rather than leaving a loose bound alone: a bound is
+// multiplied by every call a test makes. bin/strategy-test-cost.test.mjs reaches
+// this class four times through one module-level helper, so 30000 demanded a
+// 125000ms budget for a test whose children take about a second each. A bound that
+// loose stops being a safety margin and starts being the reason budgets are absurd.
+export const NODE_TIMEOUT_MS = 20000
+
+// A `bash` child running one phase script — the 119-sample bulk of this class.
+//
+// MEASURED: 10203ms idle, 30896 at 3x, 84700 at 6x. At 6x, p50 12032, p90 51257,
+// p95 60805. 60000 is 5.9x the idle worst case, 1.9x the 3x worst case, and covers
+// the 6x p90; the remaining ~5% of the 6x tail is the contention class no timeout
+// can fix (prompt 4 of docs/handoffs/2026-07-30-next-prompts.md), not arithmetic.
+//
+// CORROBORATION worth more than the arithmetic: two sites in this tree already
+// declared `timeout: 60_000` by hand for exactly this child class
+// (runShPhaseLogs, runShLifecycle), set by someone measuring differently. The
+// independent convergence is the strongest evidence here.
+//
+// DELIBERATELY LOOSE FOR THE CHEAPEST SITES. The class spans 492ms to 84700ms at
+// 6x, so this bound is ~120x the smallest member. Tightening it would mean a
+// per-file number, i.e. nineteen numbers to re-measure every time the host
+// changes, and the only cost of the looseness is that a hang in a cheap test
+// surfaces in 65s rather than 35s.
+export const BASH_TIMEOUT_MS = 60000
+
+// A `bash` child running a whole orchestrator (`orchestrate.sh`, `run.sh`), which
+// itself spawns many node children. A DIFFERENT COST CLASS, not an outlier inside
+// the one above — the handoff that scoped this work did not predict it.
+//
+// MEASURED, 4 samples: 65283ms IDLE, 246918 at 3x, 515901 at 6x. The idle figure
+// alone is above BASH_TIMEOUT_MS, which is what makes it a separate class.
+//
+// 120000 is NOT 3x anything — no bound here could be, since 3x of the 6x observation
+// is over twenty-five minutes. It is exactly the test budget these tests ALREADY
+// declared, and that is the one property that matters: the child now gets at least as
+// much time as it had before, and marginally more, because previously the test's own
+// setup ate into that same 120000ms before the child started.
+//
+// 115000 WAS TRIED FIRST AND WAS WRONG, which is worth recording because it looked
+// obviously right: the largest bound that fits a 120000ms budget once the gate's
+// 5000ms headroom is subtracted. It killed two of these tests at 115010ms and
+// 115008ms on the very next verification run. That is this file's own rule violated in
+// the one place it is easiest to miss — a bound must never be TIGHTER than the ceiling
+// already in force, and for a test that declares its own budget the ceiling is THAT
+// BUDGET, not the 35000ms default. The budget moves to 125000 to make room for the
+// bound, rather than the bound shrinking to fit the budget.
+//
+// Under load this child still exceeds 120000 — but it exceeded the 120000ms TEST
+// budget under load before this change too (246918ms at 3x), so nothing that passes
+// today starts failing.
+//
+// This file is a genuine cost-and-design problem, not something a bound fixes:
+// see the note in TODOS.md. It is the same shape as prompt 5's
+// `createStrategyTestRepoFixture` question.
+export const ORCHESTRATOR_TIMEOUT_MS = 120000

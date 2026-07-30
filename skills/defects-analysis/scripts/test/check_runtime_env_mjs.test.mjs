@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
 import { buildRuntimeSetup } from '../check_runtime_env.mjs';
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 it('writes runtime setup json and markdown artifacts', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'defects-analysis-runtime-'));
@@ -37,9 +38,10 @@ it('resolves jira wrapper independently of caller cwd', async () => {
     '#!/usr/bin/env bash\nset -euo pipefail\nprintf \'CMD=%s\\n\' \"$*\" >> "$JIRA_STUB_LOG"\necho "jira ok"\n',
   );
   await writeFile(logFile, '');
-  spawnSync('chmod', ['+x', jiraStub], { encoding: 'utf8' });
+  spawnSync('chmod', ['+x', jiraStub], { timeout: SMALL_BINARY_TIMEOUT_MS, encoding: 'utf8' });
 
   const result = spawnSync('node', [script, 'BCIN-5809', 'jira', outDir], {
+    timeout: NODE_TIMEOUT_MS,
     cwd: workDir,
     encoding: 'utf8',
     env: {

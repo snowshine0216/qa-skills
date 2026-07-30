@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { makeTempSkillRoot, seedPattern } from './helpers/temp-skill-root.mjs'
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const PHASE2 = fileURLToPath(new URL('../phase2.sh', import.meta.url))
 const PHASE4 = fileURLToPath(new URL('../phase4.sh', import.meta.url))
@@ -73,6 +74,7 @@ async function makeRunDir({ iteration = 0, maxIter = 3, history = [] } = {}) {
 async function runCycle(runDir, wdioOutput) {
   // Phase 2 pre-spawn (just check it produces manifest)
   const p2pre = spawnSync('bash', [PHASE2, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -82,6 +84,7 @@ async function runCycle(runDir, wdioOutput) {
   // Phase 2 post-spawn: use existing fix_plan.json directly as raw output
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), JSON.stringify(VALID_PLAN))
   const p2post = spawnSync('bash', [PHASE2, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT },
   })
@@ -89,6 +92,7 @@ async function runCycle(runDir, wdioOutput) {
 
   // Phase 4 pre-spawn
   const p4pre = spawnSync('bash', [PHASE4, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
   })
@@ -100,12 +104,30 @@ async function runCycle(runDir, wdioOutput) {
 
   // Phase 4 post-spawn
   const p4post = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
   expect(p4post.status).toBe(0)
   return p4post.stdout
 }
+
+// THE TWO LARGE BUDGETS BELOW ARE ARITHMETIC, NOT A GUESS, and they are worth
+// reading rather than copying. `runCycle` starts FOUR bash children, so a test that
+// calls it three times has a twelve-child worst case: 12 x BASH_TIMEOUT_MS (60000)
+// + 5000 setup headroom = 725000. The four-child single-cycle test below is 485000
+// by the same sum.
+//
+// That is a 12-minute allowance for a test that normally finishes in about two
+// minutes, and the size is a COST PROBLEM WITH THE TEST, not with the bound:
+//   - the bound cannot honestly be lowered. This file's bash children measured
+//     9131ms idle and 67134ms under 6x load, so 60000 is if anything TIGHT for it
+//     at 6x — the residual risk here is the contention class no timeout can fix,
+//     not arithmetic.
+//   - what makes the number large is twelve sequential children in one test body.
+// Fixing it means restructuring the test (one cycle per test, sharing setup), which
+// is a change to what these tests assert and does not belong in a bounds pass.
+// Filed alongside orchestrate.integration.test.mjs in TODOS.md.
 
 // --- 3 FAIL stubs → ESCALATION_CHOICE with all 3 attempts listed ---
 it('3 FAIL stubs → ESCALATION_CHOICE with Attempt 1/2/3 + Options', async () => {
@@ -156,7 +178,7 @@ assertion error at line 45
   expect(out3).toContain('Options: continue-manual | mark-failed | assign-to-author')
 
   await rm(runDir, { recursive: true, force: true })
-}, 120_000)
+}, 725000)
 
 // --- 2 FAILs then PASS → completed, iteration count = 2, hits recorded ---
 it('2 FAILs then PASS → PASS output, iteration count reflects 2 cycles', async () => {
@@ -218,7 +240,7 @@ assertion error
   expect(indexed?.hits).toBe(2)
 
   await rm(runDir, { recursive: true, force: true })
-}, 120_000)
+}, 485000)
 
 // --- phase4 FAIL twice without phase2 does not advance history length ---
 it('phase4 FAIL twice without phase2 does not advance history length', async () => {
@@ -235,6 +257,7 @@ details`
 
   // First phase4 FAIL (no phase2 in between)
   const r1 = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -245,6 +268,7 @@ details`
   // Second phase4 FAIL (still no phase2 in between)
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), failOutput)
   const r2 = spawnSync('bash', [PHASE4, runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SKILL_ROOT, TEST_NO_GIT: 'true' },
   })
@@ -257,4 +281,4 @@ details`
   expect(iter.history).toHaveLength(1)
 
   await rm(runDir, { recursive: true, force: true })
-}, 120_000)
+}, 125000)

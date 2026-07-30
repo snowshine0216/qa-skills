@@ -91,7 +91,7 @@ console.log('PHASE_ALREADY_COMPLETE: phase0')
     })
   })
 
-  it('keeps both halves of a phase split across a spawn in one round log', { timeout: 70_000 }, () => {
+  it('keeps both halves of a phase split across a spawn in one round log', { timeout: 125000 }, () => {
     withRunDir(ONLY_PHASE0, (runDir) => {
       const stub = writePhaseStub(runDir, `console.log('first pass'); console.log('PHASE_ALREADY_COMPLETE: phase0')`)
       runOrchestrator(runDir, stub)

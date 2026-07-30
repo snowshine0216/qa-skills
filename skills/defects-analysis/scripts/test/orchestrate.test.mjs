@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile, chmod, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 it('stops successfully when phase0 returns a delegated run marker', async () => {
   const root = await mkdtemp(join(tmpdir(), 'reporter-orchestrate-'));
@@ -18,8 +19,8 @@ it('stops successfully when phase0 returns a delegated run marker', async () => 
     '#!/usr/bin/env bash\nbash "$(dirname "$0")/phase0.sh" "$@"\n'
   );
   await chmod(join(scriptsDir, 'orchestrate.sh'), 0o755);
-  const r = spawnSync('bash', [join(scriptsDir, 'orchestrate.sh'), 'BCIN-9000'], { encoding: 'utf8' });
+  const r = spawnSync('bash', [join(scriptsDir, 'orchestrate.sh'), 'BCIN-9000'], { timeout: BASH_TIMEOUT_MS, encoding: 'utf8' });
   expect(r.status).toBe(0);
   expect(r.stdout).toMatch('DELEGATED_RUN:');
   await rm(root, { recursive: true, force: true });
-});
+}, 65000);

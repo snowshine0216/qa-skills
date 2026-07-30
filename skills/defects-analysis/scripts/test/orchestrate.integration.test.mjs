@@ -4,9 +4,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execSync } from 'node:child_process';
+import { ORCHESTRATOR_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../orchestrate.sh', import.meta.url).pathname;
-const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
+const REPO_ROOT = execSync('git rev-parse --show-toplevel', { timeout: SMALL_BINARY_TIMEOUT_MS, encoding: 'utf8' }).trim();
 
 let RUNS_ROOT;
 
@@ -66,6 +67,7 @@ it('runs the full reporter-local flow with test fixtures', async () => {
   };
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809'], {
+    timeout: ORCHESTRATOR_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -83,7 +85,7 @@ it('runs the full reporter-local flow with test fixtures', async () => {
   expect(finalReport).toMatch(/QA Risk & Defect Analysis Report/);
 
   await rm(RUN_DIR, { recursive: true, force: true });
-}, 120_000);
+}, 125000);
 
 it('runs the full release coordinator flow and materializes feature packets', async () => {
   const releaseRunDir = join(RUNS_ROOT, 'release_99.98');
@@ -115,6 +117,7 @@ it('runs the full release coordinator flow and materializes feature packets', as
 
   try {
     const result = spawnSync('bash', [SCRIPT, '99.98'], {
+      timeout: ORCHESTRATOR_TIMEOUT_MS,
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -163,7 +166,7 @@ it('runs the full release coordinator flow and materializes feature packets', as
       await rm(featureRunDir, { recursive: true, force: true });
     }
   }
-}, 120_000);
+}, 125000);
 
 it('creates a scope-aware release run directory for qa owner scoped release input', async () => {
   const releaseStubRoot = join(RUNS_ROOT, '.tmp-release-scope-stub');
@@ -261,6 +264,7 @@ EOF
       'bash',
       [SCRIPT, 'run defects analysis for release 77.66 with qa owner me', '--release-version', '77.66', '--qa-owner', 'current_user'],
       {
+        timeout: ORCHESTRATOR_TIMEOUT_MS,
         encoding: 'utf8',
         env: {
           ...process.env,
@@ -314,13 +318,14 @@ EOF
     await rm(featureRunDir, { recursive: true, force: true });
     await rm(releaseStubRoot, { recursive: true, force: true });
   }
-}, 120_000);
+}, 125000);
 
 it('fails fast with a clear error when a CLI flag value is missing', async () => {
   const result = spawnSync('bash', [SCRIPT, 'run defects analysis', '--qa-owner'], {
+    timeout: ORCHESTRATOR_TIMEOUT_MS,
     encoding: 'utf8',
   });
 
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/Missing value for --qa-owner/);
-});
+}, 125000);

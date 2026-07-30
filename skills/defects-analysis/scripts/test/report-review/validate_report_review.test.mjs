@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
 import { parseVerdict, updateTaskForRerun } from '../../lib/report-review/validate_report_review.mjs';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../../lib/report-review/validate_report_review.mjs', import.meta.url).pathname;
 
@@ -73,7 +74,7 @@ it('CLI exits 0 and prints REPORT_REVIEW_ACCEPTED when delta has accept verdict'
     '## Blocking Findings\n\nnone\n\n## Verdict\n\n- accept\n',
   );
 
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(/REPORT_REVIEW_ACCEPTED/);
 
@@ -87,7 +88,7 @@ it('CLI exits 0 and prints REPORT_REVIEW_RETURN when delta has return phase5 ver
     '## Blocking Findings\n\n| C3 | no keys | fail |\n\n## Verdict\n\n- return phase5\n',
   );
 
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(/REPORT_REVIEW_RETURN:1/);
 
@@ -105,7 +106,7 @@ it('CLI increments round correctly on second return', async () => {
     '## Verdict\n\n- return phase5\n',
   );
 
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(/REPORT_REVIEW_RETURN:2/);
 
@@ -117,7 +118,7 @@ it('CLI increments round correctly on second return', async () => {
 
 it('CLI exits 1 when report_review_delta.md is missing', async () => {
   const runDir = await makeRunDir();
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).not.toBe(0);
   expect(result.stderr).toMatch(/report_review_delta/i);
 
@@ -131,7 +132,7 @@ it('CLI exits 1 when delta has no valid verdict', async () => {
     '## Verdict\n\nSome prose but no bullet verdict\n',
   );
 
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).not.toBe(0);
   expect(result.stderr).toMatch(/invalid.*verdict|no.*verdict/i);
 
@@ -145,7 +146,7 @@ it('CLI clears return_to_phase on accept', async () => {
     '## Verdict\n\n- accept\n',
   );
 
-  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [SCRIPT, runDir, 'BCIN-7289'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   expect(result.status).toBe(0);
 
   const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));

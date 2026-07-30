@@ -4,6 +4,7 @@ import { constants } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../phase5.sh', import.meta.url).pathname;
 
@@ -67,6 +68,7 @@ it('pre-spawn: emits SPAWN_MANIFEST and exits 0', async () => {
   const runDir = await setupBaseRun();
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -79,12 +81,13 @@ it('pre-spawn: emits SPAWN_MANIFEST and exits 0', async () => {
   expect(manifest.requests[0].openclaw.args.task).toBeTruthy();
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('pre-spawn: manifest prompt contains defect key from jira_raw', async () => {
   const runDir = await setupBaseRun();
 
   spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -93,7 +96,7 @@ it('pre-spawn: manifest prompt contains defect key from jira_raw', async () => {
   expect(manifest.requests[0].openclaw.args.task).toMatch(/BUG-1/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('pre-spawn: uses stub MANIFEST_SCRIPT when env override provided', async () => {
   const runDir = await setupBaseRun();
@@ -105,6 +108,7 @@ it('pre-spawn: uses stub MANIFEST_SCRIPT when env override provided', async () =
   await chmod(stubScript, 0o755);
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, MANIFEST_SCRIPT: stubScript, JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -113,7 +117,7 @@ it('pre-spawn: uses stub MANIFEST_SCRIPT when env override provided', async () =
   expect(result.stdout).toMatch(/SPAWN_MANIFEST:/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 // ── Post tests ───────────────────────────────────────────────────────────────
 
@@ -127,6 +131,7 @@ it('post: finalizes report and sends Teams notification when delta is accept', a
   await writeFile(join(runDir, 'context', 'report_review_notes.md'), '## Report Review Notes\n\n### C1\n**Verdict**: pass\n');
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, TEAMS_WEBHOOK_URL: 'https://teams.example', TEAMS_NOTIFY_SHOULD_FAIL: '0', JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -152,7 +157,7 @@ it('post: finalizes report and sends Teams notification when delta is accept', a
   expect(reviewSummary).toMatch(/Report Review Notes/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 
 it('post: exits 0 without finalizing when delta is return phase5', async () => {
@@ -163,6 +168,7 @@ it('post: exits 0 without finalizing when delta is return phase5', async () => {
   );
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -179,12 +185,13 @@ it('post: exits 0 without finalizing when delta is return phase5', async () => {
   expect(task.phase5_round).toBe(1);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('post: exits 1 when review delta is missing', async () => {
   const runDir = await setupBaseRun();
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...TEST_ENV_BASE, JIRA_SERVER: 'https://jira.real.example' },
   });
@@ -193,7 +200,7 @@ it('post: exits 1 when review delta is missing', async () => {
   expect(result.stderr).toMatch(/report_review_delta/i);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('post: persists notification pending when Teams delivery fails', async () => {
   const runDir = await setupBaseRun();
@@ -205,6 +212,7 @@ it('post: persists notification pending when Teams delivery fails', async () => 
   await writeFile(join(runDir, 'context', 'report_review_notes.md'), '## Report Review Notes\n\n### C1\n**Verdict**: pass\n');
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...TEST_ENV_BASE,
@@ -221,4 +229,4 @@ it('post: persists notification pending when Teams delivery fails', async () => 
   expect(run.notification_pending).toBeTruthy();
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
