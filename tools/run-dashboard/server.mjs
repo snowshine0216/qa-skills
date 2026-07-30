@@ -366,7 +366,14 @@ function confine(runDir, requested) {
   return real === root || real.startsWith(root + sep) ? real : null
 }
 
-const TEXTUAL = /\.(md|json|jsonl|txt|ya?ml|csv|xmindmark|log|prompt|html?|mjs|js)$/i
+// `diff`/`patch` are here for the raw change diffs phase 1 saves alongside its
+// prose summary. Served as octet-stream they DOWNLOAD instead of opening in the
+// viewer, which defeats the reason for keeping them: checking a traceability
+// claim against the hunks it was drawn from. Widening this list never widens
+// what may be read — `confine()` is the boundary — and `x-content-type-options:
+// nosniff` still goes out on every response, so nothing here becomes an active
+// document on this origin.
+const TEXTUAL = /\.(md|json|jsonl|txt|ya?ml|csv|xmindmark|log|prompt|html?|mjs|js|diff|patch)$/i
 
 // The page renders an artifact into ONE text node, and `trace.jsonl` on a long
 // run is unbounded. Past this the browser tab is the thing that dies, so the

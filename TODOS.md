@@ -1,5 +1,28 @@
 # TODOS
 
+## Surfaced by the BCIN-8194 annotation pass, Stage 1 (v0.15.76.0) — recorded, not fixed
+
+- [ ] **The dashboard document scrolls sideways, and it is the "Run record" card.** At a 1280px
+  viewport the document is 1449px wide; walking the tree for elements whose right edge exceeds the
+  viewport puts the widest at `.card` "Run record" (right edge 1429). **Pre-existing and confirmed as
+  such** by A/B against an unmodified instance on another port, where the same card is still the widest
+  element — so it is not the agent-file tables added in this release, which measure at exactly their
+  column width with `overflowsColumn: false`. It matters because `.tbl-wrap{overflow-x:auto}` exists
+  precisely so the TABLE scrolls and the document does not: a page that scrolls sideways moves the
+  header and the filter bar out of view, which is the reason that rule was written. The fix is the same
+  one applied to the L1 table — bound the card and let its own content scroll — but it is a layout
+  change to a component this pass did not otherwise touch, and doing it blind was the wrong call while
+  screenshot verification was unavailable (below).
+- [ ] **Nobody has LOOKED at the new agent-file tables.** Screenshot capture through the browser pane
+  returned blank frames against this dashboard on every attempt, across two ports, two viewport sizes
+  and a re-navigation. Layout was verified numerically instead — table width against column width,
+  `scrollWidth` overflow, per-row heights — and the DOM text of both columns was read back from the
+  live server on the real BCIN-8194 run, so the CONTENT is verified. What is not verified is how it
+  looks: column balance, wrapping on a long agent name, the table's weight against the surrounding
+  card. `dashboardPage.test.mjs`'s own header makes the general point better than this entry can — a
+  136px column bug was found by a screenshot and by nothing else. Worth one human glance at
+  `http://127.0.0.1:<port>/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d`, phase 1.
+
 ## Surfaced by the default-report-stamp pass (v0.15.75.0) — recorded, not fixed
 
 The three open ones came out of that change's own pre-landing review, which also found one masking bug

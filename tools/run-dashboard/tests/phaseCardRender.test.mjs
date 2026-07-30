@@ -1,0 +1,209 @@
+// S12 — what the phase card SAYS a file is.
+//
+// The view model is pinned pure and tested on its own; this suite tests the
+// half no unit test reaches — the shipped `dashboard.html`, running its real
+// render functions against a real DOM. It exists because the defect the S12
+// annotations recorded was invisible to every existing test: the data was
+// right, `run_report.json` filed `phase1_github_output.md` as an `out`, and the
+// PAGE listed it under "inputs" because `promptsBlock` rendered the subagent's
+// output path inside the inputs column.
+//
+// A test that asserted only the view model would still pass with that bug in
+// place. So the assertion here is deliberately made the way an operator reads
+// the screen: find the heading, take everything under it, and check which file
+// names appear beneath which word.
+//
+// HOW IT RUNS THE PAGE — the same way dashboardPage.test.mjs does, deliberately.
+// That file is this one's sibling (it pins the provenance banner) and it got
+// here first; two different ways to load one static page is a drift risk for no
+// gain. So: the whole file is evaluated with `runScripts: 'dangerously'`, giving
+// the functions the browser actually gets. `boot()` runs at the end of that
+// script and immediately fetches; in jsdom that rejects and the page's own
+// `.catch` swallows it, so no fetch stub is needed. Top-level `function`
+// declarations become window properties — which is why `phaseRow` is callable
+// here while the `const` helpers it closes over stay private. Do not convert a
+// render function to a `const` arrow; the test loses its handle.
+import { describe, it, expect, beforeAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { JSDOM } from 'jsdom'
+import { buildRunDetail } from '../../../lib/run-trace/dashboard/viewModel.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const PAGE = join(HERE, '..', 'static', 'dashboard.html')
+
+const RUN_DIR = '/main/output/qa-plan-orchestrator/BCIN-8194/runs/20260728T034041Z-020d2b9d'
+const GITHUB_OUTPUT = `${RUN_DIR}/phase1_github_output.md`
+const GITHUB_PROMPT = `${RUN_DIR}/phase1_github_output.md.prompt.txt`
+const MANIFEST = `${RUN_DIR}/.orch-phase1-manifest.json`
+
+// Shaped like the pilot's phase 1: one llm call whose prompt, manifest and
+// output are all named, and one declared output file. This is the exact row
+// that rendered as an input.
+const REPORT = {
+  report_schema_version: 1,
+  generated_at: '2026-07-29T00:00:00.000Z',
+  run: { skill: 'qa-plan-orchestrator', feature: 'BCIN-8194', run_id: '20260728T034041Z-020d2b9d', status: 'finalized' },
+  stages: [{
+    gate: 'phase_1_evidence_gathering',
+    stage: 'phase1',
+    index: 0,
+    post_completion: false,
+    ran: true,
+    outcome: 'closed',
+    attempts: [{
+      attempt: 1,
+      key: 'phase1::1',
+      outcome: 'closed',
+      traced: true,
+      opened_at: '2026-07-28T03:41:10.425Z',
+      ended_at: '2026-07-28T04:20:00.000Z',
+      duration_ms: 2330000,
+      steps: { ok: 1, failed: 0, skipped: 0 },
+      gates: { pass: 0, fail: 0, not_yet_evaluated: 0 },
+      artifacts: { declared_in: 0, declared_out: 1, missing_out: 0 },
+      llm_calls: { total: 1, without_output: 0 },
+    }],
+  }],
+  artifacts: [{
+    path: GITHUB_OUTPUT,
+    declared: true,
+    present: true,
+    bytes: 5865,
+    sha256: 'a'.repeat(64),
+    directions: ['out'],
+    missing: false,
+    touched_by: [{ key: 'phase1::1', direction: 'out', ts: '2026-07-28T04:20:00.000Z' }],
+  }],
+  llm_calls: [{
+    stage: 'phase1',
+    attempt: 1,
+    call_id: 'phase1::1::github',
+    lifecycle: 'completed',
+    agent_name: null,
+    model: { value: null, measurable: false, reason: 'no agentName on the manifest' },
+    tokens: { value: null, measurable: false, reason: 'not observed' },
+    token_source: 'none',
+    duration_ms: 2330000,
+    prompt_path: GITHUB_PROMPT,
+    output_path: GITHUB_OUTPUT,
+    manifest_path: MANIFEST,
+  }],
+  errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
+  metrics: {},
+  completeness: { verdict: 'pass', evaluated: true, reason: null, violations: [] },
+  trace_health: { lines_total: 4, unparsable_lines: 0, write_failures: [] },
+}
+
+let win
+
+beforeAll(() => {
+  win = new JSDOM(readFileSync(PAGE, 'utf8'), { runScripts: 'dangerously' }).window
+})
+
+const detail = () => buildRunDetail({ report: REPORT })
+const phase1 = () => detail().phases.find((row) => row.stage === 'phase1')
+const card = () => win.phaseRow(detail().run, phase1())
+
+/**
+ * Everything rendered under one `<h4>`, as the operator sees it: the heading's
+ * own parent element. `blk io` puts the inputs column and the outputs column in
+ * two sibling divs, so a heading's parent IS its column.
+ */
+function columnUnder(node, heading) {
+  const found = [...node.querySelectorAll('h4')].find((h) => h.textContent.trim() === heading)
+  if (!found) throw new Error(`no <h4> reading "${heading}" — headings present: ${[...node.querySelectorAll('h4')].map((h) => h.textContent.trim()).join(' | ')}`)
+  return found.parentElement
+}
+
+describe('the phase card files a subagent output under outputs, never inputs', () => {
+  it('does not name the phase’s own output anywhere in the inputs column', () => {
+    // Asserted on the PATHS, not on textContent. The prompt file is named
+    // `<output>.prompt.txt`, so the output's name is a strict prefix of the
+    // prompt's and any substring check on the rendered text matches the
+    // legitimate row as well as the illegitimate one. The `title` attributes
+    // carry whole paths and are unambiguous.
+    const paths = [...columnUnder(card(), 'inputs').querySelectorAll('[title]')]
+      .map((node) => node.getAttribute('title'))
+    expect(paths).not.toContain(GITHUB_OUTPUT)
+  })
+
+  it('names the agent prompt and the manifest in the inputs column', () => {
+    const paths = [...columnUnder(card(), 'inputs').querySelectorAll('[title]')].map((node) => node.getAttribute('title'))
+    expect(paths).toContain(GITHUB_PROMPT)
+    expect(paths).toContain(MANIFEST)
+  })
+
+  it('names the subagent output in the outputs column', () => {
+    const outputs = columnUnder(card(), 'outputs')
+    const paths = [...outputs.querySelectorAll('[title]')].map((node) => node.getAttribute('title'))
+    expect(paths).toContain(GITHUB_OUTPUT)
+  })
+
+  it('does not name a prompt or a manifest in the outputs column', () => {
+    const paths = [...columnUnder(card(), 'outputs').querySelectorAll('[title]')].map((node) => node.getAttribute('title'))
+    expect(paths).not.toContain(GITHUB_PROMPT)
+    expect(paths).not.toContain(MANIFEST)
+  })
+})
+
+describe('the agent-prompt block is a table, not a run of list items', () => {
+  const promptTable = () => columnUnder(card(), 'inputs').querySelector('table.prompts')
+
+  it('renders a table with named columns', () => {
+    const headers = [...promptTable().querySelectorAll('thead th')].map((th) => th.textContent.trim())
+    expect(headers).toEqual(['agent', 'attempt', 'file'])
+  })
+
+  it('gives each file its own row rather than two rows per call', () => {
+    // One call naming a prompt and a manifest = two rows, not four, and not one
+    // row holding both names.
+    const rows = [...promptTable().querySelectorAll('tbody tr')]
+    expect(rows).toHaveLength(2)
+  })
+
+  it('shows the basename in the cell and keeps the full path on the title', () => {
+    const cell = promptTable().querySelector('tbody tr td:last-child a')
+    expect(cell.textContent).toBe('phase1_github_output.md.prompt.txt')
+    expect(cell.getAttribute('title')).toBe(GITHUB_PROMPT)
+  })
+
+  // The pilot's five anonymous dispatches. Until Stage 5 names them the column
+  // has to say something, and an empty cell reads as a rendering fault.
+  it('says "unnamed" for a call the manifest did not name', () => {
+    expect(promptTable().querySelector('tbody tr td').textContent.trim()).toBe('unnamed')
+  })
+})
+
+describe('the subagent-output block mirrors it under outputs', () => {
+  const outputTable = () => columnUnder(card(), 'outputs').querySelector('table.prompts')
+
+  it('renders as a table with the same columns', () => {
+    const headers = [...outputTable().querySelectorAll('thead th')].map((th) => th.textContent.trim())
+    expect(headers).toEqual(['agent', 'attempt', 'file'])
+  })
+
+  it('lists one row per subagent output', () => {
+    expect([...outputTable().querySelectorAll('tbody tr')]).toHaveLength(1)
+    expect(outputTable().querySelector('tbody tr td:last-child a').getAttribute('title')).toBe(GITHUB_OUTPUT)
+  })
+})
+
+describe('a phase that dispatched nothing', () => {
+  const bare = () => {
+    const report = { ...REPORT, llm_calls: [] }
+    const built = buildRunDetail({ report })
+    return win.phaseRow(built.run, built.phases.find((row) => row.stage === 'phase1'))
+  }
+
+  it('renders no prompt table at all rather than an empty one', () => {
+    expect(columnUnder(bare(), 'inputs').querySelector('table.prompts')).toBeNull()
+    expect(columnUnder(bare(), 'outputs').querySelector('table.prompts')).toBeNull()
+  })
+
+  it('still renders its declared output file', () => {
+    const paths = [...columnUnder(bare(), 'outputs').querySelectorAll('[title]')].map((node) => node.getAttribute('title'))
+    expect(paths).toContain(GITHUB_OUTPUT)
+  })
+})

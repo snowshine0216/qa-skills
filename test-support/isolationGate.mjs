@@ -43,9 +43,16 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { repoRoot } from './testRoots.mjs'
+import { resolveVitestBin } from './resolveVitestBin.mjs'
 
 const REPO_ROOT = repoRoot()
-const VITEST_BIN = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs')
+// ASKED OF NODE, not joined onto REPO_ROOT. A linked worktree under
+// `.claude/worktrees/` has its own — empty — `node_modules`, so the literal
+// join pointed at a file that does not exist and this gate exited 1 with
+// MODULE_NOT_FOUND on every worktree, failing `npm test` for a reason unrelated
+// to any test. See resolveVitestBin.mjs for why the answer is allowed to live
+// outside REPO_ROOT.
+const VITEST_BIN = resolveVitestBin({ repoRoot: REPO_ROOT })
 
 // The suites whose isolation this gate proves: the corpus test that used to read
 // the generated catalog, and the fixture tests that used to read mutable output.
