@@ -70,9 +70,10 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 
 `main` had moved 10 commits by the time this was ready, and touched the SAME byte-stability
 snapshot and `scenarioRunnerV2.test.mjs` from the other side (as PR #545 did to the fourth
-pass). Merged in — auto-merged clean, no conflict — and the three merge-touched suites re-run
-first, then the full four gates and both ratchet scopes on the merged tree in
-`.claude/worktrees/scratch-pin-merge`.
+pass). Merged in — auto-merged clean, no conflict — the three merge-touched suites re-run first,
+then everything re-verified on the merged tree in `.claude/worktrees/scratch-pin-merge`:
+**15,958 vitest tests passed, 0 failed** (four scoped batches, see Deviations), the isolation
+gate, 105 bats assertions, 13 cleanup-stray checks, and both ratchet scopes clean.
 
 `main` had moved 7 merges by the time the FOURTH pass was ready, including a `model:` field added to the
 same two `.agent.md` files. Merged in and resolved (`drafts/inbox.md` only, append-vs-append,
@@ -558,9 +559,19 @@ settled by a constraint neither option's description mentioned; see Deviations.
   it. If it is ever wired up, give it a `sessionName` the same way — and note SKILL.md's own
   "close the base session" step had the same shape and was corrected to name
   `run.json.pw_session_name`, which is the field that actually holds it.
-- **The `runPhase0` `CONCURRENT_RUN_BLOCKED` test is still red and is still not ours.** Named
-  by the fourth pass as red on `main`; unchanged here, and this pass touched nothing in
-  qa-plan-orchestrator.
+- **The `runPhase0` `CONCURRENT_RUN_BLOCKED` test is NOT permanently red — it is load-sensitive
+  like the rest, and this pass measured it PASSING.** The fourth pass called it red on `main` and
+  suspected "a machine-state dependency"; on a quiet host, in a batch of 779 files, it passes.
+  So it belongs with the `qa-plan-gap-miner` pair rather than in its own category, and the fourth
+  pass's advice to leave it alone was right for the wrong reason. Nothing to fix.
+- **Batching the suite beats running it whole on this host, and gives a STRONGER result.** A full
+  `npm test` here reports ~9 failures, every one of them load. Run in four scoped batches on an
+  otherwise-idle host the same tree gives **15,958 passed / 0 failed**: `skills/qa-browser-test`
+  4822, `lib` + `test-support` 3160, `skills` minus those two scopes 7823 (incl. `runPhase0`), and
+  `skills/qa-plan-gap-miner` alone 153. Plus the isolation gate, 105 bats assertions, 13
+  cleanup-stray checks, and both ratchet scopes. Prefer this shape when you need a number you can
+  quote; `npm test` remains the right command for "did I break a gate", since it is the only thing
+  that runs all four without short-circuiting.
 - **Two of the replacement `--no-headless` assertions banned the WORD, not the flag — and one of
   them passed by accident while asserting the old broken behavior.** The browser-ref note names
   `--no-headless` on purpose, so an executor does not "correct" `--headed` back to it; a blanket
@@ -576,6 +587,14 @@ settled by a constraint neither option's description mentioned; see Deviations.
   two `qa-plan-gap-miner` suites failed with 20-second timeouts on a re-run that overlapped the
   merged-tree gate — 15 vitest workers were already up. That measured the host, not the tests.
   Check `ps aux | grep '[v]itest'` returns nothing before believing an isolated run.
+- **`pkill -f 'npm test'` matched MY OWN POLLING SHELLS and cost the better part of an hour.**
+  A background poller whose command line is `… npm test > $SP/full2.txt …; grep …` contains the
+  literal string `npm test`, so a broad `pkill -f` killed the watcher along with the watched — and
+  the harness then relaunched the wrapper, starting the suite over. The symptom was a `test-all.sh`
+  whose `etime` kept resetting to under two minutes while a log file sat unwritten for fifty, which
+  reads exactly like a mysterious auto-restart. There was no hook and no retry loop; it was
+  self-inflicted. **Never `pkill -f` a pattern that appears in your own tooling's command line**:
+  target the leaf (`pkill -f 'node .*vitest/dist'`), or get the PID from `ps` and kill that.
 
 ### How it was verified
 
