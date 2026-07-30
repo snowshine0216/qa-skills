@@ -29,6 +29,7 @@ import {
   fetchConfluencePageTitleOutcome,
 } from '../artifact/confluenceTitleFetcher.mjs'
 import { traceOutcomeStep } from '../trace/stepTrace.mjs'
+import { confluenceEnv } from './credentials.mjs'
 
 export const CONFLUENCE_TITLE_STEP = 'confluence_page_title'
 
@@ -42,17 +43,29 @@ export const ENRICHMENT_OUTCOMES = Object.freeze({
 // Legitimate absence vs. something going wrong. Not every unfilled field is a
 // failure, and a status:"failed" record on a legitimate absence libels the
 // pipeline exactly as badly as silence hides a real failure. A tinyui seed url
-// and unset credentials are both documented, expected states of an offline or
-// lightly-seeded run; an HTTP error, a throw, and a 200 with no title all mean
-// we asked and did not get an answer we could use.
+// is a documented, expected state of a lightly-seeded run; an HTTP error, a
+// throw, and a 200 with no title all mean we asked and did not get an answer we
+// could use.
+//
+// MISSING_ENV MOVED HERE (from skipped) on the operator's explicit ruling after
+// the 2026-07-27 pilot: a preflight skipped for absent credentials IS an error.
+// The original reasoning — that unset credentials are an expected state of an
+// offline run — did not survive contact with what actually happened. Phase 0
+// reported `missing_env` and painted the card green while phase 1, in the SAME
+// run, read the design page successfully; the credentials were there all along
+// and only phase 0 could not see them, because it never consulted the CLI
+// profile that `resolveConfluenceReadConfig` falls back to. A benign-looking
+// skip is exactly how that stayed invisible for a whole pilot. It is never a
+// property of the ticket, always a property of the machine, and it is silently
+// fixable — the class of thing a report must refuse to swallow.
 const SKIPPED_OUTCOMES = new Set([
   ENRICHMENT_OUTCOMES.ALREADY_PRESENT,
   ENRICHMENT_OUTCOMES.NO_SEED_URL,
   CONFLUENCE_TITLE_OUTCOMES.NO_PAGE_ID,
-  CONFLUENCE_TITLE_OUTCOMES.MISSING_ENV,
 ])
 
 const FAILED_OUTCOMES = new Set([
+  CONFLUENCE_TITLE_OUTCOMES.MISSING_ENV,
   CONFLUENCE_TITLE_OUTCOMES.HTTP_ERROR,
   CONFLUENCE_TITLE_OUTCOMES.FETCH_THREW,
   CONFLUENCE_TITLE_OUTCOMES.NO_TITLE_IN_BODY,
@@ -92,26 +105,18 @@ function preflight(task) {
   return null
 }
 
-function confluenceEnv() {
-  return {
-    baseUrl: process.env.CONFLUENCE_BASE_URL,
-    email: process.env.CONFLUENCE_EMAIL || process.env.CONFLUENCE_API_EMAIL,
-    apiToken: process.env.CONFLUENCE_API_TOKEN,
-  }
-}
-
 // The old `catch { /* non-fatal */ }`, converted rather than wrapped. Catching
 // INSIDE the traced call turns the throw into an eighth outcome VALUE, so the
 // path produces exactly one step record carrying this module's own code —
 // where letting it escape to traceStep would record the writer's generic error
 // text and lose the distinction between "the enricher broke" and "the fetch
 // failed". It is also what keeps this function's never-throws contract intact.
-async function resolveOutcome(task) {
+async function resolveOutcome(task, credentials) {
   try {
     const preflighted = preflight(task)
     if (preflighted) return preflighted
 
-    const outcome = await fetchConfluencePageTitleOutcome(task.seed_confluence_url, confluenceEnv())
+    const outcome = await fetchConfluencePageTitleOutcome(task.seed_confluence_url, credentials)
     if (outcome.title) {
       task.confluence_page_title = outcome.title
       console.log(`[wiki] Enriched query: confluence title loaded ("${outcome.title}")`)
@@ -126,15 +131,20 @@ async function resolveOutcome(task) {
 /**
  * Enrich query texts with the seeded confluence page's title. Non-fatal —
  * never throws, and sets `task.confluence_page_title` only on a real title.
- * Byte-identical to the pre-S4 behaviour; only the record is new.
+ *
+ * `credentials` is injected rather than read here so this stays testable
+ * without a `.env` or a CLI profile on the box; the default resolves through the
+ * phase-0 edge, which is what finally lets phase 0 see the same credentials
+ * phase 1 has always used.
  */
-export async function enrichConfluencePageTitle(task, runDir) {
+export async function enrichConfluencePageTitle(task, runDir, { credentials } = {}) {
+  const resolved = credentials ?? confluenceEnv()
   try {
     await traceOutcomeStep(runDir, {
       phaseId: 'phase0',
       name: CONFLUENCE_TITLE_STEP,
       classify: classifyConfluenceTitleOutcome,
-    }, () => resolveOutcome(task))
+    }, () => resolveOutcome(task, resolved))
   } catch {
     // The trace channel itself. appendTrace already printed WARN [run-trace]
     // and set the sticky flag in run.json, so this is not a new silence — and

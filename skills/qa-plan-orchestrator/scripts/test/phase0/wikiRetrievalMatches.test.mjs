@@ -14,7 +14,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 vi.mock('../../../../../lib/wiki-retrieval.mjs', () => ({ loadRelevantKnowledge: vi.fn() }))
-vi.mock('../../../../../lib/jira/issueSummaryFetcher.mjs', () => ({ fetchIssueSummary: vi.fn() }))
+// Only the network-touching function is replaced. The outcome constants are
+// kept REAL — the enricher classifies against all six of them at module load,
+// and a mock that lists a subset silently poisons the classifier's Set with
+// `undefined`.
+vi.mock('../../../../../lib/jira/issueSummaryFetcher.mjs', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchIssueSummaryOutcome: vi.fn(),
+}))
 
 const { retrieveWikiKnowledge } = await import('../../lib/phase0/wikiKnowledgeRetrieval.mjs')
 const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')

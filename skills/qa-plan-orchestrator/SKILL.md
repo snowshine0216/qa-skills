@@ -691,7 +691,26 @@ In Phase 0, before calling `loadRelevantKnowledge`, the orchestrator does two no
 - `lib/jira/issueSummaryFetcher.mjs` fetches the Jira issue summary
 - `confluenceTitleFetcher.mjs` fetches the seed Confluence page title (when `seed_confluence_url` is set)
 
-Both populate fields on `task` (`feature_summary`, `confluence_page_title`) which `buildWikiQueryTexts` includes alongside `feature_id` and `deep_research_topics`. This makes retrieval match by topic, not by Jira key alone. Failures are silently swallowed and retrieval falls back to the narrow query.
+Both populate fields on `task` (`feature_summary`, `confluence_page_title`) which `buildWikiQueryTexts` includes alongside `feature_id` and `deep_research_topics`. This makes retrieval match by topic, not by Jira key alone.
+
+**Neither failure is swallowed.** Each lookup returns which of its terminal states fired
+(`ok`, `missing_env`, `http_error`, `fetch_threw`, `no_summary_in_body` / `no_title_in_body`,
+plus `bad_key` / `no_page_id`), and `scripts/lib/phase0/jiraSummaryEnrichment.mjs` and
+`confluenceTitleEnrichment.mjs` write one `step` record per lookup to `trace.jsonl` naming
+that state. Retrieval still degrades to the narrow query — the enrichment is non-fatal and
+never blocks a run — but the degradation is now on the record.
+
+`missing_env` is classified **`failed`**, not `skipped`: a preflight that could not run for
+want of credentials is an error, it is a property of the machine rather than of the ticket,
+and it is silently fixable. It therefore counts toward the phase's `errors_recorded` and
+colours the phase card. Only `already_present`, `no_seed_url` and `no_page_id` are `skipped`.
+
+Credentials for both lookups resolve through `scripts/lib/phase0/credentials.mjs`, which
+merges `process.env` with `lib/env.mjs`'s `loadDotenv()` (so a `.env` at the main-worktree
+root is actually read), and for Confluence falls back to the `confluence` CLI profile via
+`resolveConfluenceReadConfig` — the same origin Phase 1 uses. Phase 0 and Phase 1 can no
+longer disagree about whether Confluence is reachable. No `CONFLUENCE_*` secrets are
+required in `.env`.
 
 Enriched query texts are recorded in `run.json` as `wiki_query_texts` for debugging.
 

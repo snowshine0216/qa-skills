@@ -6,21 +6,42 @@
 //
 // S4 adds the trace half: the outer catch (shape C — console.log only) and
 // the jira-summary catch (shape A — empty) both used to erase their own
-// evidence. The confluence-title path has its own module and its own test
-// file, confluenceTitleEnrichment.test.mjs.
+// evidence. Both enrichments now have their own module and their own test file
+// — confluenceTitleEnrichment.test.mjs and jiraSummaryEnrichment.test.mjs —
+// which own the per-path assertions. What is left HERE is the wiring: that
+// retrieveWikiKnowledge still drives both, and that every step it produces
+// joins the same stage row.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
+import { JIRA_SUMMARY_STEP } from '../../lib/phase0/jiraSummaryEnrichment.mjs'
 
 vi.mock('../../../../../lib/wiki-retrieval.mjs', () => ({ loadRelevantKnowledge: vi.fn() }))
-vi.mock('../../../../../lib/jira/issueSummaryFetcher.mjs', () => ({ fetchIssueSummary: vi.fn() }))
+// Only the network-touching function is replaced. The outcome constants are
+// kept REAL — the enricher classifies against all six of them at module load,
+// and a mock that lists a subset silently poisons the classifier's Set with
+// `undefined`.
+vi.mock('../../../../../lib/jira/issueSummaryFetcher.mjs', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchIssueSummaryOutcome: vi.fn(),
+}))
 
-const { retrieveWikiKnowledge, WIKI_RETRIEVAL_STEP, JIRA_SUMMARY_STEP } =
+const { retrieveWikiKnowledge, WIKI_RETRIEVAL_STEP } =
   await import('../../lib/phase0/wikiKnowledgeRetrieval.mjs')
 const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
-const { fetchIssueSummary } = await import('../../../../../lib/jira/issueSummaryFetcher.mjs')
+const { fetchIssueSummaryOutcome } = await import('../../../../../lib/jira/issueSummaryFetcher.mjs')
+
+// Credentials are always injected here. Without that, the phase-0 edge would
+// read this machine's real `.env` and CLI profile and the "no credentials" cases
+// would quietly start hitting the network.
+const CREDENTIALS = {
+  jira: { baseUrl: 'https://example.atlassian.net', email: 'tester@example.com', apiToken: 'token' },
+  confluence: { baseUrl: 'https://example.atlassian.net/wiki', email: 'tester@example.com', apiToken: 'token' },
+}
+
+const okOutcome = (summary) => ({ summary, outcome: 'ok', reason: 'summary resolved', status: 200 })
 
 function buildContext(taskOverrides = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'wiki-retrieval-'))
@@ -30,7 +51,7 @@ function buildContext(taskOverrides = {}) {
   // isolating this test to loadRelevantKnowledge's own contract.
   const task = { feature_summary: 'Advanced Sort on grid columns', seed_confluence_url: null, ...taskOverrides }
   const run = {}
-  return { runDir, task, run }
+  return { runDir, task, run, credentials: CREDENTIALS }
 }
 
 function readTrace(runDir) {
@@ -48,14 +69,14 @@ describe('retrieveWikiKnowledge', () => {
   })
 
   it('writes the wiki-knowledge artifact and stamps run fields when articles are found', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({
         status: 'ok',
         articles: [{ slug: 'capability-matrix-sort-ab12', title: 'Sort capability', body: 'details' }],
       })
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       const artifactPath = join(runDir, 'context', 'wiki_knowledge_BCIN-1.md')
       expect(existsSync(artifactPath)).toBe(true)
@@ -69,11 +90,11 @@ describe('retrieveWikiKnowledge', () => {
   })
 
   it('writes nothing and stamps no run fields when no articles are found', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       expect(existsSync(join(runDir, 'context', 'wiki_knowledge_BCIN-1.md'))).toBe(false)
       expect(run.wiki_knowledge_loaded_at).toBeUndefined()
@@ -84,11 +105,11 @@ describe('retrieveWikiKnowledge', () => {
   })
 
   it('never throws when retrieval fails — degrades to a non-fatal skip', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockRejectedValue(new Error('knowledge catalog unreadable'))
 
-      await expect(retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })).resolves.toBeUndefined()
+      await expect(retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })).resolves.toBeUndefined()
 
       expect(existsSync(join(runDir, 'context', 'wiki_knowledge_BCIN-1.md'))).toBe(false)
       expect(run.wiki_knowledge_loaded_at).toBeUndefined()
@@ -106,10 +127,10 @@ describe('retrieveWikiKnowledge — the outer catch is now a record', () => {
   afterEach(() => vi.clearAllMocks())
 
   it('a retrieval throw produces a failed step naming the error', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockRejectedValue(new Error('knowledge catalog unreadable'))
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       const [record] = stepNamed(runDir, WIKI_RETRIEVAL_STEP)
       expect(validateRecord(record)).toEqual([])
@@ -121,10 +142,10 @@ describe('retrieveWikiKnowledge — the outer catch is now a record', () => {
   })
 
   it('zero articles is skipped-with-a-reason, NOT failed — absence is not a defect', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       const [record] = stepNamed(runDir, WIKI_RETRIEVAL_STEP)
       expect(record.status).toBe('skipped')
@@ -135,13 +156,13 @@ describe('retrieveWikiKnowledge — the outer catch is now a record', () => {
   })
 
   it('a successful retrieval records ok with the article count', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({
         status: 'ok',
         articles: [{ slug: 'a', title: 'A', body: 'b' }, { slug: 'c', title: 'C', body: 'd' }],
       })
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       const [record] = stepNamed(runDir, WIKI_RETRIEVAL_STEP)
       expect(record.status).toBe('ok')
@@ -155,16 +176,21 @@ describe('retrieveWikiKnowledge — the outer catch is now a record', () => {
 // The shape-A site: `catch { /* non-fatal */ }`, which erased a jira outage
 // completely. The summary feeds buildWikiQueryTexts, so losing it silently
 // degrades every downstream retrieval score.
-describe('enrichFeatureSummaryFromJira — the empty catch is now a record', () => {
+//
+// The per-path assertions now live in jiraSummaryEnrichment.test.mjs, which owns
+// the module. What matters HERE is only that retrieveWikiKnowledge still drives
+// it, still passes the caller's credentials down, and still never throws.
+describe('retrieveWikiKnowledge — the jira enrichment is still wired in', () => {
   afterEach(() => vi.clearAllMocks())
 
-  it('a jira throw produces a failed step naming the error', async () => {
-    const { runDir, task, run } = buildContext({ feature_summary: null })
+  it('a jira throw produces a failed step naming the error, and does not escape', async () => {
+    const { runDir, task, run, credentials } = buildContext({ feature_summary: null })
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      fetchIssueSummary.mockRejectedValue(new Error('JIRA_API_TOKEN missing'))
+      fetchIssueSummaryOutcome.mockRejectedValue(new Error('JIRA_API_TOKEN missing'))
 
-      await expect(retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })).resolves.toBeUndefined()
+      await expect(retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials }))
+        .resolves.toBeUndefined()
 
       const [record] = stepNamed(runDir, JIRA_SUMMARY_STEP)
       expect(validateRecord(record)).toEqual([])
@@ -177,41 +203,39 @@ describe('enrichFeatureSummaryFromJira — the empty catch is now a record', () 
   })
 
   it('an already-set summary is skipped, and jira is not called', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
-      expect(fetchIssueSummary).not.toHaveBeenCalled()
+      expect(fetchIssueSummaryOutcome).not.toHaveBeenCalled()
       expect(stepNamed(runDir, JIRA_SUMMARY_STEP)[0].status).toBe('skipped')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
 
-  it('an empty jira response is skipped-with-a-reason and leaves the field unset', async () => {
-    const { runDir, task, run } = buildContext({ feature_summary: null })
+  it('the caller-supplied jira credentials are the ones the fetcher is handed', async () => {
+    const { runDir, task, run, credentials } = buildContext({ feature_summary: null })
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      fetchIssueSummary.mockResolvedValue('')
+      fetchIssueSummaryOutcome.mockResolvedValue(okOutcome('S'))
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
-      const [record] = stepNamed(runDir, JIRA_SUMMARY_STEP)
-      expect(record.status).toBe('skipped')
-      expect(task.feature_summary).toBeNull()
+      expect(fetchIssueSummaryOutcome).toHaveBeenCalledWith('BCIN-1', credentials.jira)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
 
   it('a real summary records ok and sets the field', async () => {
-    const { runDir, task, run } = buildContext({ feature_summary: null })
+    const { runDir, task, run, credentials } = buildContext({ feature_summary: null })
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      fetchIssueSummary.mockResolvedValue('Advanced Sort on grid columns')
+      fetchIssueSummaryOutcome.mockResolvedValue(okOutcome('Advanced Sort on grid columns'))
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
 
       expect(stepNamed(runDir, JIRA_SUMMARY_STEP)[0].status).toBe('ok')
       expect(task.feature_summary).toBe('Advanced Sort on grid columns')
@@ -229,10 +253,10 @@ describe('retrieveWikiKnowledge — the confluence-title answer reaches trace.js
   })
 
   it('names the never-called path when no seed url was ever supplied', async () => {
-    const { runDir, task, run } = buildContext()
+    const { runDir, task, run, credentials } = buildContext()
     try {
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
-      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run, credentials })
 
       const [record] = stepNamed(runDir, 'confluence_page_title')
       expect(record.status).toBe('skipped')
@@ -243,15 +267,12 @@ describe('retrieveWikiKnowledge — the confluence-title answer reaches trace.js
   })
 
   it('names the HTTP status when the seed url was supplied and the api refused', async () => {
-    const { runDir, task, run } = buildContext({ seed_confluence_url: 'https://x.atlassian.net/wiki/spaces/S/pages/9/T' })
+    const { runDir, task, run, credentials } = buildContext({ seed_confluence_url: 'https://x.atlassian.net/wiki/spaces/S/pages/9/T' })
     try {
-      vi.stubEnv('CONFLUENCE_BASE_URL', 'https://x.atlassian.net/wiki')
-      vi.stubEnv('CONFLUENCE_EMAIL', 'a@b.c')
-      vi.stubEnv('CONFLUENCE_API_TOKEN', 't')
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run, credentials })
 
       const [record] = stepNamed(runDir, 'confluence_page_title')
       expect(record.status).toBe('failed')
@@ -264,15 +285,15 @@ describe('retrieveWikiKnowledge — the confluence-title answer reaches trace.js
   })
 
   it('every step in the phase shares one stage and one attempt — they join S3 stage rows', async () => {
-    const { runDir, task, run } = buildContext({ feature_summary: null })
+    const { runDir, task, run, credentials } = buildContext({ feature_summary: null })
     try {
       writeFileSync(join(runDir, 'cost_events.jsonl'), `${JSON.stringify({
         kind: 'start', stage: 'phase0', attempt: 2, timestamp: '2026-07-27T00:00:00Z', lifecycle: 'open',
       })}\n`, 'utf8')
-      fetchIssueSummary.mockResolvedValue('S')
+      fetchIssueSummaryOutcome.mockResolvedValue(okOutcome('S'))
       loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
 
-      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run, credentials })
 
       const records = readTrace(runDir).filter((r) => r.kind === 'step')
       expect(records.length).toBeGreaterThanOrEqual(3)
