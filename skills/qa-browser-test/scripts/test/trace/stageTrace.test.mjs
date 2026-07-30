@@ -8,8 +8,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runStageTraced, beginStageTrace } from '../../lib/trace/stageTrace.mjs'
+import { runStageTraced, beginStageTrace, endStageTrace } from '../../lib/trace/stageTrace.mjs'
 import { spawnSignal } from '../../lib/pipeline/spawnSignal.mjs'
+import { recordManifestDispatch } from '../../lib/trace/llmTrace.mjs'
 
 function readTrace(runDir) {
   const path = join(runDir, 'trace.jsonl')
@@ -180,5 +181,82 @@ describe('runStageTraced', () => {
     })
     expect(result).toMatchObject({ outcome: 'closed' })
     expect(existsSync(join(missing, 'trace.jsonl'))).toBe(false)
+  })
+})
+
+// The llm channel, wired at the two exits of the stage bracket.
+//
+// A spawning stage's manifest path arrives here and nowhere else — a dozen sites
+// write manifests, one site knows the stage and attempt alongside the path — and a
+// stage that CLOSES after a resume is the only moment "did the dispatched output
+// land" is answerable.
+describe('endStageTrace — the llm channel', () => {
+  let runDir
+
+  const manifestFor = (output, name = 'spawn_manifest_x.json') => {
+    const path = join(runDir, name)
+    writeFileSync(path, JSON.stringify({
+      requests: [{ openclaw: { agentName: 'qa-dep-classifier', args: { label: 'dep', task: 'do it', output_file: output } } }],
+    }), 'utf8')
+    return path
+  }
+
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qbt-stage-llm-'))  })
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+
+  it('records the dispatch when a stage pauses for a subagent', async () => {
+    const ctx = await beginStageTrace(runDir, 'dependency_classification')
+    await endStageTrace(ctx, { paused: true, manifestPath: manifestFor(join(runDir, 'out.json')) })
+
+    const [call] = kinds(readTrace(runDir), 'llm')
+    expect(call.lifecycle).toBe('dispatched')
+    expect(call.agent_name).toBe('qa-dep-classifier')
+    expect(existsSync(call.prompt_path)).toBe(true)
+  })
+
+  it('completes that dispatch when a later close finds the output on disk', async () => {
+    const output = join(runDir, 'out.json')
+    const paused = await beginStageTrace(runDir, 'dependency_classification')
+    await endStageTrace(paused, { paused: true, manifestPath: manifestFor(output) })
+
+    writeFileSync(output, '{"ok":true}', 'utf8')
+    const resumed = await beginStageTrace(runDir, 'dependency_classification')
+    await endStageTrace(resumed, {})
+
+    const lifecycles = kinds(readTrace(runDir), 'llm').map((row) => row.lifecycle)
+    expect(lifecycles).toEqual(['dispatched', 'completed'])
+  })
+
+  it('fails the dispatch when the stage closes and the output is absent', async () => {
+    const paused = await beginStageTrace(runDir, 'dependency_classification')
+    await endStageTrace(paused, { paused: true, manifestPath: manifestFor(join(runDir, 'never.json')) })
+
+    const resumed = await beginStageTrace(runDir, 'dependency_classification')
+    await endStageTrace(resumed, {})
+
+    const terminal = kinds(readTrace(runDir), 'llm').at(-1)
+    expect(terminal.lifecycle).toBe('failed')
+    expect(terminal.reason).toContain('never.json')
+  })
+
+  // A POST-COMPLETION stage dispatches and closes inside ONE process: it prints
+  // SPAWN_MANIFEST itself and returns state normally, so there is no pause and no
+  // later resume. Sweeping it here would read the output a second before the
+  // subagent has even been dispatched and record `failed` on a call that is about
+  // to succeed — a confident wrong answer in place of an open one.
+  it('does not sweep a post-completion stage, whose subagent has not run yet', async () => {
+    const ctx = await beginStageTrace(runDir, 'repro_report')
+    await recordManifestDispatch(runDir, { stage: 'repro_report', attempt: ctx.attempt, manifestPath: manifestFor(join(runDir, 'repro.md')) })
+    await endStageTrace(ctx, {})
+
+    const calls = kinds(readTrace(runDir), 'llm')
+    expect(calls).toHaveLength(1)
+    expect(calls[0].lifecycle).toBe('dispatched')
+  })
+
+  it('leaves a stage that dispatched nothing with no llm rows at all', async () => {
+    const ctx = await beginStageTrace(runDir, 'init')
+    await endStageTrace(ctx, {})
+    expect(kinds(readTrace(runDir), 'llm')).toHaveLength(0)
   })
 })

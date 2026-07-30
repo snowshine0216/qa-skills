@@ -16,7 +16,7 @@
 // an observability sidecar must never be the reason it does not start.
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
-import { applyOperatorRequest } from '../../../../../lib/run-trace/operatorRequest.mjs'
+import { applyOperatorRequest, operatorRequestGap, CAPTURE_FIELD } from '../../../../../lib/run-trace/operatorRequest.mjs'
 
 export const REQUEST_FILE_ENV = 'QA_BROWSER_REQUEST_FILE'
 
@@ -33,10 +33,21 @@ const describe = (error) => `${error?.code ?? error?.name ?? 'Error'}: ${error?.
  *
  * Never throws.
  */
+// A gap WRITTEN DOWN, not merely returned. The reason used to travel back to the
+// caller and no further, so run.json carried nothing — the same bytes a run made
+// before --request-file existed writes. On BCIN-8194 that read as
+// `operator_request: null`, and there was no way to tell a run nobody passed the
+// flag to from a run whose request file could not be read.
+const withGap = (run, reason, source) => ({
+  ...run,
+  [CAPTURE_FIELD]: operatorRequestGap({ reason, checkedAt: nowIso(), source }),
+})
+
 export async function captureOperatorRequest(run, { env = process.env, io = console } = {}) {
   const path = String(env[REQUEST_FILE_ENV] || '').trim()
   if (!path) {
-    return { run, captured: false, reason: `no ${REQUEST_FILE_ENV} was set; the operator prompt was not captured for this run` }
+    const reason = `no ${REQUEST_FILE_ENV} was set; the operator prompt was not captured for this run`
+    return { run: withGap(run, reason, null), captured: false, reason }
   }
 
   let text
@@ -45,12 +56,18 @@ export async function captureOperatorRequest(run, { env = process.env, io = cons
   } catch (error) {
     const reason = `could not read the operator request at ${path} (${describe(error)}); the prompt was not captured`
     io.log(`WARN [operator-request] ${reason}`)
-    return { run, captured: false, reason }
+    return { run: withGap(run, reason, path), captured: false, reason }
   }
 
   // `{}` for the task half: this skill has no raw_user_request_text consumer,
   // so the model's task output is discarded and only the run record is kept.
   const result = applyOperatorRequest({}, run, text, { capturedAt: nowIso(), source: path })
   if (!result.applied && result.reason) io.log(`[operator-request] ${result.reason}`)
+  // An unapplied capture is not always a gap: the same text arriving twice, or a
+  // second differing request recorded as an amendment, both leave a real
+  // `operator_request` in place. Only an absent one is a gap to record.
+  if (!result.run?.operator_request) {
+    return { run: withGap(result.run ?? run, result.reason, path), captured: false, reason: result.reason }
+  }
   return { run: result.run, captured: result.applied, reason: result.reason }
 }
