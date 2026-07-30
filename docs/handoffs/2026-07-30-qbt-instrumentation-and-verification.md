@@ -17,7 +17,16 @@ misrendered phase ledger, and a report that stated conclusions without stating h
 was verified); then, in a second pass, close this handoff's own five; then, in a third, the
 two that pass found and deferred — the unmeasured durable-record size, and observed-io rows
 for the screenshots a run cites; then, in a fourth, the two items filed-not-done above,
-which collapsed into one prompt block making three false promises and hiding a fourth.
+which collapsed into one prompt block making three false promises and hiding a fourth; then,
+in a fifth, the session pin — the last thing in a unit prompt that still depended on an env
+var no dispatched subagent receives.
+
+**The running theme, now four passes deep:** a generated prompt that names `$SOMETHING` is
+making a promise the dispatch path cannot keep. The screenshot dir, the session name, and
+(still open) the credentials were all the same defect wearing different clothes. When reading
+any prompt block, the question to ask is not "is this correct?" but "who sets this, and does
+that channel reach a subagent?" — under the `claude` runtime the answer for `openclaw.env` is
+always no.
 
 ## Branch + PR
 
@@ -54,7 +63,18 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 - **PR #547** `claude/screenshot-block-contract` — the Screenshot Location block stops
   promising what it cannot deliver. Merge `aba96415`.
 
-`main` had moved 7 merges by the time this was ready, including a `model:` field added to the
+**Fifth pass** — one PR, closing the session pin:
+
+- **PR #549** `claude/session-pin-literal` — the unit's playwright-cli session stops being an
+  env var. Also fixes `--no-headless`, which is not a flag.
+
+`main` had moved 10 commits by the time this was ready, and touched the SAME byte-stability
+snapshot and `scenarioRunnerV2.test.mjs` from the other side (as PR #545 did to the fourth
+pass). Merged in — auto-merged clean, no conflict — and the three merge-touched suites re-run
+first, then the full four gates and both ratchet scopes on the merged tree in
+`.claude/worktrees/scratch-pin-merge`.
+
+`main` had moved 7 merges by the time the FOURTH pass was ready, including a `model:` field added to the
 same two `.agent.md` files. Merged in and resolved (`drafts/inbox.md` only, append-vs-append,
 both sides kept), then **re-verified on the merged `main` in a scratch worktree**: 4820
 qa-browser-test tests pass, both ratchet scopes clean, the byte-stability snapshot green
@@ -79,12 +99,18 @@ alongside PR #545, which touched the same snapshot from the other side.
   not in a login shell — a fresh clone still cannot run an authenticated unit without asking
   again. The environment is live: `tec-l-1183620.labs.microstrategy.com` answers, mailpit on
   `10.23.33.67:8025` answers 200, and an unauthenticated session lands on `/auth/ui/loginPage`.
-  **Two traps when logging in:** the host serves a self-signed cert, so a session must be
+  **Two traps when logging in.** (1) The host serves a self-signed cert, so a session must be
   opened with a JSON config setting `browser.contextOptions.ignoreHTTPSErrors` and
-  `launchOptions.channel: "chrome"` (there is no `playwright-cli open` flag for it); and a
-  SUCCESSFUL login prints a `TimeoutError` from the submit's own wait racing the navigation —
-  wait ~8s and probe `location.href` before believing it failed, because retrying spends a real
-  attempt against a ~5-failure account lockout.
+  `launchOptions.channel: "chrome"`. There is no `open` FLAG for it, but there is no need to
+  pass `--config` either: it **defaults to `.playwright/cli.config.json`** (note `.playwright/`,
+  not the `.playwright-cli/` log dir), so one gitignored file at the worktree root makes every
+  bare `open` — including the ones inside generated prompt blocks — work on labs hosts. Write it
+  first in a fresh worktree; it is gitignored and will not be there. (2) A SUCCESSFUL login
+  *may* print a `TimeoutError` from the submit's own wait racing the navigation — wait ~8s and
+  probe `location.href` before believing it failed, because retrying spends a real attempt
+  against a ~5-failure account lockout. The fifth pass's probe saw **no** TimeoutError on a
+  successful login, so treat the error as possible-but-not-expected: verify `location.href`
+  either way rather than waiting for that signature.
 
 ## Done (with evidence)
 
@@ -523,9 +549,22 @@ settled by a constraint neither option's description mentioned; see Deviations.
   `/MicroStrategyLibrary/auth/ui/loginPage` with no `ERR_CERT_AUTHORITY_INVALID`. The file is
   gitignored rather than committed — disabling cert validation repo-wide is the operator's
   call, not a skill default.
+- **`buildSessionPreflightBlock` still names `$QA_BROWSER_PW_SESSION`, deliberately.** A grep
+  will find it and it is not an oversight: that block is run by the **orchestrator**, not a
+  dispatched subagent, so the "no channel" argument does not apply to it — and it has no
+  `runDir` parameter to derive a name from, while being an accepted-frozen 74-line function with
+  no room to grow. It also has no production call site at all; SKILL.md tells the orchestrator
+  to run it. What WAS fixed there is the `--headed` flag, which is wrong regardless of who runs
+  it. If it is ever wired up, give it a `sessionName` the same way — and note SKILL.md's own
+  "close the base session" step had the same shape and was corrected to name
+  `run.json.pw_session_name`, which is the field that actually holds it.
 - **The `runPhase0` `CONCURRENT_RUN_BLOCKED` test is still red and is still not ours.** Named
   by the fourth pass as red on `main`; unchanged here, and this pass touched nothing in
   qa-plan-orchestrator.
+- **Re-running a failure "alone" while another full suite is in flight is not isolation.** The
+  two `qa-plan-gap-miner` suites failed with 20-second timeouts on a re-run that overlapped the
+  merged-tree gate — 15 vitest workers were already up. That measured the host, not the tests.
+  Check `ps aux | grep '[v]itest'` returns nothing before believing an isolated run.
 
 ### How it was verified
 
@@ -644,19 +683,25 @@ Authenticated against the live Library.
 
 ## Next command to run
 
-Check nothing already owns the port before believing what the page shows — see the gotcha
-above; this cost a cycle in the third pass.
+In a fresh worktree, link `node_modules` and write the gitignored playwright config first —
+neither is there, and without the second every browser probe dies on the self-signed cert:
 
 ```bash
-ps aux | grep '[r]un-dashboard'
+ln -s /Users/xuyin/Documents/Repository/qa-skills/node_modules node_modules
 ```
 
-Then, on a port nothing has ever used:
+Then, for Remaining item 1, see the whole family of env vars a unit prompt still names, so the
+next fix covers the set rather than one more instance:
 
 ```bash
-node tools/run-dashboard/server.mjs --port 4331
+grep -rn '\$QA_[A-Z_]*' skills/qa-browser-test/scripts/lib --include='*.mjs' | grep -v test
 ```
 
-The **Record** column on the L1 timeline is the third pass's user-visible output. BCIN-8194's
-qa-plan-orchestrator runs read `71.4 / 66.1 / 20.9 / 20.0 KB` newest-first, which is the
-growth trend the per-run shape exists to show.
+Every hit is a promise to a subagent that inherits no environment. The screenshot dir and the
+session name are gone; what remains is `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`,
+which must NOT be resolved the same way — the value would be serialized into the manifest on
+disk. Name the source, not the secret.
+
+The dashboard is unchanged by this pass. If you need it, check nothing already owns the port
+before believing what the page shows (`ps aux | grep '[r]un-dashboard'`), then start on a port
+nothing has ever used: `node tools/run-dashboard/server.mjs --port 4331`.
