@@ -4,8 +4,9 @@ Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`.
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
 and a **fifth** has closed the one the fourth pass's probes found — the session pin. Each
-pass has found more than it was sent for, and the fifth is no exception: **three items are
-open**, all filed by its own probes, and one of them is a live secret-exposure surface.
+pass has found more than it was sent for, and the fifth is no exception: **four items are
+open** — three filed by its own probes, one carried forward — and one of the new ones is a live
+secret-exposure surface.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on.
@@ -181,10 +182,11 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**Three items are open, all filed by the fifth pass's own probes.** The session-pin item this
-section used to carry is closed below. Item 1 is the one to do next: it is the same
-"env var reaches nothing" defect class the third, fourth and fifth passes each closed one
-instance of, but it is the instance that must NOT be fixed the same way.
+**FOUR items are open** — three newly filed by the fifth pass's own probes, plus one carried
+forward from the fourth. The session-pin item this section used to carry is closed below.
+Item 1 is the one to do next: it is the same "env var reaches nothing" defect class the third,
+fourth and fifth passes each closed one instance of, but it is the instance that must NOT be
+fixed the same way.
 
 - [ ] **The credentials line names `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`,
       which a Claude-dispatched unit does not have — and rendering the literal is FORBIDDEN
