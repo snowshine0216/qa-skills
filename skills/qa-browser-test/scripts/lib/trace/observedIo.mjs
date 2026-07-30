@@ -26,6 +26,55 @@
 // guessed either. The measurement itself is stageIoRecords' inspectPath — one
 // inspector, so `bytes: 0` cannot come to mean different things in two places.
 // Never throws: the negative contract in stageTrace.mjs's header covers this too.
+//
+// SCREENSHOTS ARE DELIBERATELY NOT RECORDED HERE, and this is where that
+// decision lives because this is the file the next person will open to reverse
+// it. They are the bulk of what still renders `undeclared`, so the question
+// recurs; the arithmetic is written down so it does not have to be re-derived
+// from a guess. MEASURED on BCIN-8194's 20260728T100433Z-e4466533, the only real
+// run there is:
+//
+//   257 .png files of 458 total in the run directory
+//   screenshot paths run 163-232 chars (scenarios/<unit-id>/screenshots/<name>)
+//   one artifact-ledger entry for one of them, pretty-printed as the durable
+//     record is written: ~521 bytes (path + 64-char sha256 + touched_by row)
+//   the run's durable record TODAY:      103,476 bytes
+//   screenshots would add:              +133,980 bytes
+//   after:                               237,456 bytes — 2.29x, ~232 KB
+//
+// An earlier estimate of "~300 rows at ~200 bytes, roughly double" costed the
+// trace row's payload against a short path and was low by 2.6x per row. The real
+// figure is worse than the one the exclusion was originally argued on, and the
+// record is ALREADY at 103 KB rather than under the ~100 KB it is meant to hold
+// for the life of the feature.
+//
+// SIZE IS NOT THE STRONGEST REASON THOUGH. The durable record exists to outlive
+// `output/` being cleaned and a worktree being deleted — but a screenshot's row
+// is only useful while the screenshot itself exists, and it does not survive
+// either event. Keeping them would file 134 KB of hashes of files that are gone,
+// permanently and unfalsifiably, in the one tier that can never be regenerated.
+// While `output/` is intact the dashboard's own disk walk already lists every one
+// of them with its size and mtime (viewModel.mjs's `scannedRow`); the row would
+// add a stage attribution and a hash, and nothing else.
+//
+// THE NARROW VARIANT IS THE INTERESTING ONE, AND IT IS NOT DONE HERE. Of those
+// 257, exactly EIGHT are cited as evidence by the run's own results —
+// `errors[].screenshot`, `verification[].screenshots`, `check_results[].
+// screenshots`. Those eight are what `## Verification Detail` points a reader at,
+// so a hash and a presence check on them is load-bearing in a way the other 249
+// are not: a cited screenshot that is missing or was overwritten makes the
+// report's evidence unverifiable, and nothing notices today. Eight rows is ~4 KB,
+// 3% of the record — the size argument above does not apply to them at all.
+//
+// It is left undone because it needs a design this module cannot supply. The
+// cited paths are NOT uniform: some are run-relative
+// (`scenarios/<id>/screenshots/x.png`), some are bare filenames
+// (`002-small-viewport-1024x768.png`). Resolving a bare name against a scenario's
+// screenshot directory is precisely the guess stageDeclaredIo.mjs's header
+// forbids — and here it fails quietly rather than loudly, because a `declared:
+// false` row can never raise a violation, so a wrong resolution lands as
+// `present: false` and reads as evidence LOSS that never happened. Fixing the
+// executors to cite one path shape is the prerequisite, not this recorder.
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildIoRecord } from '../../../../../lib/run-trace/events.mjs'
