@@ -649,6 +649,57 @@ because each phase script shells out to `jq` dozens of times (303 of the 449 are
 pipeline that did its JSON work in one node pass per phase would be the next order-of-magnitude
 win, and it is a production refactor, not a test change.
 
+**The third file of that family. DONE 2026-07-30** — `createStrategyTestRepoFixture` in
+`skills/qa-browser-test/scripts/test/testHelpers.mjs` rebuilt a whole git repo per CALL: `git
+init`, three `git config`, `cp -R` of `bin` and `lib`, `git add .`, `git commit`. Two callers
+added a `cp -R` of a `scripts` tree plus another add/commit from a `beforeEach`, so the real
+figure was up to twelve children per TEST. It now builds ONE template per recipe per worker and
+hands each caller an APFS clone of it. Counted with PATH shims over git/cp — four callers, four
+files, 11 tests:
+
+| file | git/cp children | tests |
+| --- | --- | --- |
+| `runStageInitStrategyTest.test.mjs` | 55 -> **14** | 5 |
+| `runStageKnowledgeSave.test.mjs` | 38 -> **15** | 3 |
+| `initEnvsSchema.test.mjs` | 16 -> **10** | 2 |
+| `runStageRetrySkipped.test.mjs` | 8 -> **9** | 1 |
+| total | 117 -> **48** | 11 |
+
+`runStageRetrySkipped` gets one child WORSE and that is the honest shape of the design: a
+one-test file pays for a template it clones once. It is left that way rather than special-cased.
+
+- **Isolation is the whole claim, so it is a test rather than an assertion.**
+  `testHelpers.test.mjs` mutates one fixture and inspects another — including one created AFTER
+  the mutation — across the working tree, a recipe-supplied subtree, and git index/HEAD/config.
+  Two negative controls: handing out the shared template fails 7 of 7; a hard-link copy (`cp
+  -Rl`), which looks like a copy and is not isolated, fails 3 of 7. The hard-link arm is the
+  instructive one — the git assertions PASS under it, because git writes index and config by
+  rename and so breaks the link, which is why content-level assertions had to be there too.
+- **`cp -c` really clones here, and macOS falls back SILENTLY when it cannot.** Confirmed by
+  free-space delta: a 512MB `cp -c` moved free space 30MB (noise), a plain `cp` moved it 540MB;
+  same result tmpdir->tmpdir and repo->tmpdir. On a filesystem without cloning this stays
+  correct and merely stops being fast — the isolation argument needs a separate tree, not a
+  cheap one.
+- **The helper's execs are now BOUNDED** at `SMALL_BINARY_TIMEOUT_MS`, measured over 60 samples
+  at load 8.6: worst child `git add .` at 1402ms, clone 893ms. This does not retire
+  `IMPORTED-HELPER` — neither gate follows an imported helper — but it changes what that limit
+  hides from eight unbounded children to one bounded one.
+- **No budget moved.** `FIXTURE_HOOK_BUDGET_MS` stays 80000 because the FIRST hook of a file
+  still builds the template; only the later hooks got cheaper.
+- **Found and deliberately NOT acted on:** three pieces of that per-test setup are dead.
+  Removing the `qa-browser-test/scripts` tree, the topic-map `SKILL.md`, or the
+  `strategy-knowledge/scripts` tree from `runStageInitStrategyTest`'s recipe leaves all 5 tests
+  GREEN, and dropping `strategy-knowledge/scripts` from `runStageKnowledgeSave`'s leaves its 3
+  green. (Its `qa-browser-test/scripts` tree IS load-bearing — dropping that fails all 3, since
+  the test executes the fixture's copy of `runStage.mjs`.) They are kept because "no current
+  assertion needs it" is not the same as "the fixture should not look like a repo", and because
+  after this change each costs one `cp` per FILE. Deleting them is a separate decision about
+  what these suites should cover, worth roughly 2 more children per file.
+- **Wall clock is not claimed.** Interleaved A,B,A,B on `runStageInitStrategyTest` with load
+  reported at every boundary: before 43990ms / 48113ms, after 44380ms / **21633ms**. A 2x
+  spread WITHIN one arm, with concurrent vitest processes swinging 15->29, so the noise floor
+  is the same order as the effect. The child count is the defensible number.
+
 **Effort:** S (the 55 remaining sites)
 **Priority:** P2
 **Depends on:** none

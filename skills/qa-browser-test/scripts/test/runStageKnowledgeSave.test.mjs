@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
-import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
+import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
 // Measured, not guessed: these children were timed across a full idle run and
 // three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
@@ -20,18 +20,39 @@ import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
 // trailing `// why` makes the value unresolvable and the gate silently falls back
 // to its 30000 default.
 const SPAWN_TIMEOUT_MS = 30000
-// A HOOK carries its own budget (vitest.config.mjs hookTimeout, 30000) and
+// A HOOK carries its own budget (vitest.config.js hookTimeout, 30000) and
 // lib/spawnTimeoutBudget.mjs models `it()` bodies ONLY, so no gate can see this.
-// The beforeEach below is the most expensive hook in the repo: createStrategyTestRepoFixture
-// issues 8 unbounded execs (git init/config x3, cp -R of bin + lib, git add, git
-// commit) and this file adds 4 more (cp -R of two scripts trees, git add, git
-// commit) before one bounded CLI spawn — 13 children per TEST, not per file.
 //
-// Measured, not guessed: the 12 mustSpawn execs totalled 7.6s max across three
-// concurrent full-suite runs (3.6s idle), with no single exec above 1.4s — these
-// are cp/git, which amplify ~2x under load, unlike a node startup. 20000 covers
-// that with ~2.6x headroom; the bounded spawn adds 1 x MAX_ATTEMPTS x 30000.
+// This used to be the most expensive hook in the repo: createStrategyTestRepoFixture
+// issued 8 execs and this file added 4 more (cp -R of two scripts trees, git add,
+// git commit) before one bounded CLI spawn — 13 children per TEST, not per file.
+// The 12 exec halves are now a RECIPE (below): the helper builds them once into a
+// template and every later hook pays one `cp` clone, so the per-test figure is 2.
+//
+// THE BUDGET DOES NOT COME DOWN WITH IT, and that is not an oversight. The FIRST
+// hook of the file is still the one that builds the template, so the worst-case
+// hook is exactly what it always was: 10 mustSpawn execs plus the bounded spawn.
+// Measured, not guessed — those execs totalled 7.6s max across three concurrent
+// full-suite runs (3.6s idle), with no single exec above 1.4s; these are cp/git,
+// which amplify ~2x under load, unlike a node startup. 20000 covers that with
+// ~2.6x headroom; the bounded spawn adds 1 x MAX_ATTEMPTS x 30000.
 const FIXTURE_HOOK_BUDGET_MS = 80000
+
+// See runStageInitStrategyTest.test.mjs for the shape. Two scripts trees here,
+// 6.9MB together, previously re-copied and re-committed for every test.
+const REPO_RECIPE = {
+  files: [
+    {
+      path: 'skills/strategy-test/SKILL.md',
+      content: '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n',
+    },
+    { path: 'skills/strategy-test/domain-skills/bi-web/README.md', content: 'Purpose: BI Web\nRelated:\n' },
+  ],
+  trees: [
+    { from: 'skills/qa-browser-test/scripts', to: 'skills/qa-browser-test' },
+    { from: 'skills/strategy-knowledge/scripts', to: 'skills/strategy-knowledge' },
+  ],
+}
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
@@ -59,18 +80,8 @@ function seedRunDir(runDir, strategyTestRunDir) {
 describe('runStage knowledge_save — finalize integration', () => {
   let repoRoot, runDir, runsRoot, stRunDir
   beforeEach(() => {
-    ;({ repoRoot, runsRoot } = createStrategyTestRepoFixture())
+    ;({ repoRoot, runsRoot } = createStrategyTestRepoFixture(REPO_RECIPE))
     runDir = mkdtempSync(join(tmpdir(), 'qabt-ks-rundir-'))
-    mkdirSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web'), { recursive: true })
-    writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'),
-      '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n', 'utf8')
-    writeFileSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web/README.md'), 'Purpose: BI Web\nRelated:\n', 'utf8')
-    mkdirSync(join(repoRoot, 'skills/qa-browser-test'), { recursive: true })
-    mustSpawn('cp', ['-R', join(REPO_ROOT, 'skills/qa-browser-test/scripts'), join(repoRoot, 'skills/qa-browser-test')])
-    mkdirSync(join(repoRoot, 'skills/strategy-knowledge'), { recursive: true })
-    mustSpawn('cp', ['-R', join(REPO_ROOT, 'skills/strategy-knowledge/scripts'), join(repoRoot, 'skills/strategy-knowledge')])
-    mustSpawn('git', ['add', '.'], { cwd: repoRoot })
-    mustSpawn('git', ['commit', '-q', '-m', 'setup'], { cwd: repoRoot })
     // Begin a strategy-test run so finalize has something to consolidate.
     const begin = spawnResilient(process.execPath, [ST_CLI, 'begin', 'TEST-KS-1', '--runs-root', runsRoot, '--repo-root', repoRoot, '--json'], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(begin.status).toBe(0)

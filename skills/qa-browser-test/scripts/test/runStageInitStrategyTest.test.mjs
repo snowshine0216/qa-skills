@@ -7,11 +7,27 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
-import { createStrategyTestRepoFixture, mustSpawn } from './testHelpers.mjs'
+import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 const RUNSTAGE = join(REPO_ROOT, 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
+
+// What this suite needs on top of the base fixture, expressed as DATA so the
+// helper can build it once into a template and hand each test a clone. It used to
+// be five statements in the beforeEach — one `cp -R` of the 6.3MB scripts tree
+// plus an add/commit — re-run for every test. Identical tree, identical single
+// commit; only the number of times it is built changes.
+const REPO_RECIPE = {
+  files: [
+    {
+      path: 'skills/strategy-test/SKILL.md',
+      content: '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n',
+    },
+    { path: 'skills/strategy-test/domain-skills/bi-web/README.md', content: 'Purpose: BI Web\nRelated:\n' },
+  ],
+  trees: [{ from: 'skills/qa-browser-test/scripts', to: 'skills/qa-browser-test' }],
+}
 
 // An env with QA_STRATEGY_TEST_RUNS_ROOT explicitly ABSENT. Passing `undefined` as a spawn
 // env value has version-dependent semantics, and a literal "undefined" runs-root would let
@@ -25,17 +41,11 @@ function envWithoutRunsRoot(repoRoot) {
 describe('runStage init — strategy-test-run begin integration', () => {
   let repoRoot, runDir, runsRoot, qaPlanPath
   beforeEach(() => {
-    ;({ repoRoot, runsRoot } = createStrategyTestRepoFixture())
+    ;({ repoRoot, runsRoot } = createStrategyTestRepoFixture(REPO_RECIPE))
     runDir = mkdtempSync(join(tmpdir(), 'qabt-init-rundir-'))
     qaPlanPath = join(repoRoot, 'qa_plan.md')
-    mkdirSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web'), { recursive: true })
-    writeFileSync(join(repoRoot, 'skills/strategy-test/SKILL.md'),
-      '# strategy-test\n\n## Topic map\n\n### By workflow\n\n### By surface\n\n### By UI mechanic\n\n### Benchmarks\n', 'utf8')
-    writeFileSync(join(repoRoot, 'skills/strategy-test/domain-skills/bi-web/README.md'), 'Purpose: BI Web\nRelated:\n', 'utf8')
-    mkdirSync(join(repoRoot, 'skills/qa-browser-test'), { recursive: true })
-    mustSpawn('cp', ['-R', join(REPO_ROOT, 'skills/qa-browser-test/scripts'), join(repoRoot, 'skills/qa-browser-test')])
-    mustSpawn('git', ['add', '.'], { cwd: repoRoot })
-    mustSpawn('git', ['commit', '-q', '-m', 'setup'], { cwd: repoRoot })
+    // Deliberately AFTER the fixture, so qa_plan.md stays untracked exactly as it
+    // was when this write sat after the suite's own `git commit`.
     writeFileSync(qaPlanPath, '# QA Plan\n\n## scenario-01\n', 'utf8')
     const task = defaultTask('TEST-INIT-1', qaPlanPath, { library: { urls: { default: 'https://x' }, users: { default: { user: 'u', pass_env: 'P' } } } }, { headless: true })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))

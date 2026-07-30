@@ -12,11 +12,15 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStrategyTestRepoFixture } from './testHelpers.mjs'
 
-// Both tests below call createStrategyTestRepoFixture() INSIDE the it() body, and that
-// fixture issues 8 unbounded execs (git init, 3x git config, cp -R of bin AND lib, git add,
-// git commit) before this file's own spawns. No gate models that: the fixture is imported
-// from another module (lib/spawnTimeoutBudget.mjs's IMPORTED-HELPER limit) and its execs
-// declare no timeout at all (UNBOUNDED-SPAWN), so both budgets below stay hand-derived.
+// Both tests below call createStrategyTestRepoFixture() INSIDE the it() body. No gate
+// models what that costs: the fixture is imported from another module, which is the
+// IMPORTED-HELPER limit both spawn gates name, so the budgets below stay hand-derived.
+//
+// What it costs has changed. The FIRST call builds the template — 8 execs (git init,
+// 3x git config, cp of bin AND lib, git add, git commit) — and the second gets a
+// single `cp` clone of it. Those execs are now BOUNDED at SMALL_BINARY_TIMEOUT_MS
+// inside the helper, so the budgets here are no longer covering an open-ended child;
+// they are left where they are because the first test still pays the full build.
 //
 // Measured across 12 runs at 6x concurrency: 19.2s max for the first test, 32.6s for the
 // end-to-end one. The end-to-end test already carried a hand-set 50000 and STILL failed
