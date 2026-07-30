@@ -45,10 +45,16 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     })
   })
 
-  it('prompt includes the Screenshot Location block', () => {
+  // The block names the literal directory rather than `$QA_BROWSER_SCREENSHOT_DIR`, which
+  // a Claude-runtime dispatch never sets — the manifest declares it, but `task` is all
+  // that reaches the subagent. Pinning the prompt's path to the manifest's own env value
+  // is what keeps the two descriptions of one directory from drifting.
+  it('prompt names the literal screenshots dir the manifest pins, not the env var', () => {
     const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    const { env } = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' }).openclaw
     expect(prompt).toMatch(/## Screenshot Location/)
-    expect(prompt).toMatch(/\$QA_BROWSER_SCREENSHOT_DIR/)
+    expect(prompt).toContain(`${env.QA_BROWSER_SCREENSHOT_DIR}/001-login.png`)
+    expect(prompt).not.toMatch(/QA_BROWSER_SCREENSHOT_DIR/)
     expect(prompt).toMatch(/3-digit prefix/)
   })
 

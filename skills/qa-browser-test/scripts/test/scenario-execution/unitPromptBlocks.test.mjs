@@ -1,25 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
-  screenshotBlock,
   findingsCaptureBlock,
   staleCorrectionBlock,
   execBriefingBlock,
 } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 
-describe('screenshotBlock', () => {
-  it('includes QA_BROWSER_SCREENSHOT_DIR', () => {
-    expect(screenshotBlock()).toContain('$QA_BROWSER_SCREENSHOT_DIR')
-  })
-
-  it('instructs cd into screenshot dir as first bash call', () => {
-    expect(screenshotBlock()).toContain('cd "$QA_BROWSER_SCREENSHOT_DIR"')
-  })
-
-  it('shows numbered screenshot filename examples', () => {
-    expect(screenshotBlock()).toContain('001-')
-  })
-})
+// screenshotBlock moved to ./screenshotLocation.test.mjs alongside its module.
 
 // Task 2 (checklist 3, A8) — findings/stale-correction blocks route their `cat >`
 // target through the caller-supplied per-attempt scratch dir instead of the shared

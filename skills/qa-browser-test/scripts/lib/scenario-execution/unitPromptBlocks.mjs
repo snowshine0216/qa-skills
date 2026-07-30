@@ -39,24 +39,10 @@ If the error persists after one retry, record it as a real finding (not a transi
 > See \`skills/strategy-test/interaction-skills/waits.md\` (§ "Library dashboard editor — pacing, navigation, and transient alerts") and \`skills/strategy-test/domain-skills/library/selector-catalog.md\` (§ "Transient server errors during Copy/Duplicate") for the full recipe.`
 }
 
-export function screenshotBlock() {
-  return `## Screenshot Location
-
-All screenshots MUST be written under \`$QA_BROWSER_SCREENSHOT_DIR\`. Before taking any screenshot, \`cd\` into that directory so relative filenames don't escape to the repo root:
-
-\`\`\`bash
-cd "$QA_BROWSER_SCREENSHOT_DIR"
-\`\`\`
-
-Then pass a 3-digit prefix and kebab-case slug as the filename:
-
-\`\`\`
-$QA_BROWSER_SCREENSHOT_DIR/001-login.png
-$QA_BROWSER_SCREENSHOT_DIR/002-add-data.png
-\`\`\`
-
-Pass the full absolute path to every \`playwright-cli screenshot --filename=...\` call. Strays at the run-dir root will be swept into your unit's screenshots folder by the orchestrator's audit, but do NOT rely on the audit — write to \`$QA_BROWSER_SCREENSHOT_DIR\` directly.`
-}
+// `screenshotBlock` used to live here. It moved to ./screenshotLocation.mjs when it grew
+// the allowed-roots contract — this module was at 164 of its 200 lines and the qbt ratchet
+// baseline is empty, so there was no room and no accept path. Import it from its physical
+// home; a re-export here would be a facade and the repo rejects those.
 
 // Pure: the per-step execution protocol. Static text — lifted verbatim out of
 // buildScenarioPrompt (#374 I7), which was 173 lines against the plan's <=50 bar.

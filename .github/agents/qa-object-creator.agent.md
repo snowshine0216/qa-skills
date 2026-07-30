@@ -22,8 +22,12 @@ You are a test object creator. Use `playwright-cli` (attached to Chrome via CDP)
    - Also read `interaction-skills/login.md` and `interaction-skills/waits.md`.
 3. Attach to Chrome: `playwright-cli attach --cdp=chrome`
 
-The orchestrator supplies the absolute paths via two env vars on your subagent process:
-- `$QA_BROWSER_SCREENSHOT_DIR` — write every screenshot here (`NNN-slug.png`).
+Your task prompt's **## Screenshot Location** section gives you the absolute screenshots
+directory as a LITERAL path (`NNN-slug.png` inside it). Use that. Do NOT expect
+`$QA_BROWSER_SCREENSHOT_DIR` to be set — whether the manifest's env block reaches your
+process depends on the dispatching runtime, and under Claude Code dispatch it does not.
+Never write `cd "$QA_BROWSER_SCREENSHOT_DIR"`: with the variable unset, `cd ""` exits 0
+without moving, so it silently leaves you at the repo root.
 - `$QA_BROWSER_UNIT_ID` — your object name (matches `objects_to_create.json[].name`).
 
 ## Per-object procedure
@@ -31,7 +35,7 @@ The orchestrator supplies the absolute paths via two env vars on your subagent p
 1. Navigate to the creation interface using `playwright-cli goto`.
 2. Follow the creation steps provided in the task.
 3. Take screenshots at key steps:
-   `playwright-cli screenshot --filename="$QA_BROWSER_SCREENSHOT_DIR/NNN-slug.png"`.
+   `playwright-cli screenshot --filename="<the absolute dir from your prompt>/NNN-slug.png"`.
 4. Live-verify each component you can verify: re-open or re-read the created artifact LIVE
    (never a value you cached during creation), read the actual field, and record a verification
    `{ component_id, verified_field, observed_value, verified_at, status, evidence_ref }` (see

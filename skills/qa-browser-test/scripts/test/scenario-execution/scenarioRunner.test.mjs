@@ -222,7 +222,16 @@ describe('scenarioRunner', () => {
         expect(prompt, outputDir).toContain('check_results[].screenshots')
         // Every .png the prompt shows carries the prefix — an example is what the
         // executor copies, whatever the prose beside it says.
+        //
+        // The one exemption is a `<angle-bracket>` placeholder, which the sandbox
+        // fallback in screenshotBlock uses for the staging path it tells the executor to
+        // capture into before moving the file. It is exempt because it is not copyable:
+        // there is no such directory, the executor has to substitute a root read out of
+        // playwright-cli's own error text, and the `mv` on the very next line lands it
+        // under the prefix. The destination half of that pair is NOT exempt and is
+        // asserted by the loop like any other.
         for (const cited of prompt.match(/"[^"]*\.png"/g) ?? []) {
+          if (cited.includes('<')) continue
           expect(cited, outputDir).toContain('scenarios/scenario-01/screenshots/')
         }
       }
@@ -498,11 +507,17 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
     expect(prompt).toMatch(/fix(ed)?.*proceed|now exists.*proceed|control.*now.*proceed|no longer.*gap/i)
   })
 
-  it('includes Screenshot Location block (no longer includes Usage Sidecar — orchestrator handles it)', () => {
+  // The block used to be asserted by the env var it named. It now names the literal
+  // directory instead: a Claude-runtime dispatch never sets that variable (the manifest
+  // declares it in `requests[].openclaw.env`, but the dispatch contract forwards `task`
+  // verbatim and the Agent tool takes no env), measured absent on a real executor's first
+  // Bash call and a later one alike. Asserting its ABSENCE is the point of the test now.
+  it('includes Screenshot Location block naming the literal dir, not the env var', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/## Screenshot Location/)
     expect(prompt).not.toMatch(/## Usage Sidecar/)
-    expect(prompt).toMatch(/\$QA_BROWSER_SCREENSHOT_DIR/)
+    expect(prompt).toContain('/runs/R/scenarios/scenario-01/screenshots/001-login.png')
+    expect(prompt).not.toMatch(/QA_BROWSER_SCREENSHOT_DIR/)
   })
   it('result example uses errors[] shape with screenshot field', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })

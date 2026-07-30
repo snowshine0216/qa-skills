@@ -1071,6 +1071,118 @@ Code harness — only the working directory does. Any prompt that tells a subage
 inline the value. `screenshotBlock()`'s `cd "$QA_BROWSER_SCREENSHOT_DIR"` recipe depends on
 the variable surviving, so it is subject to this.
 
+### Resolution (2026-07-30) — both decided and acted on
+
+**Item 1 — decided: stop promising.** Widening was never an option we hold. The roots are
+not the repo root; they derive from the cwd of the process that OPENED the session, so no
+caller can declare them and qa-browser-test cannot widen them. `screenshotBlock()` now
+teaches the loud `outside allowed roots` failure, forbids masking it, and gives a
+stage-into-an-allowed-root-then-`mv` recipe the executor performs **itself**. The "do NOT
+rely on the audit" sentence kept its place and gained the reason it never had: the sweep
+does not reach `.playwright-cli` at all, and it **renumbers** what it does move
+(`screenshotAuditor.mjs`'s `nextSequence`), so a rescued file stops matching the cited name.
+
+**Item 2 — the guess was wrong, and the truth is worse.** It is not that exports fail to
+persist between Bash calls; the variables are **never set in the first place**. Measured on
+a real `qa-scenario-executor`: `printenv QA_BROWSER_SCREENSHOT_DIR` and `printenv
+QA_BROWSER_PW_SESSION` both printed nothing and exited 1 on its FIRST Bash call and again
+on a separate later one. The manifest declares them in `requests[].openclaw.env`, but under
+`SUBAGENT_RUNTIME=claude` the dispatch contract forwards `task` verbatim and the Agent tool
+takes no env — so a manifest dispatch and a hand dispatch deliver identical bytes, and the
+"real difference" between them does not exist on this runtime. `screenshotBlock()` now
+renders the literal absolute directory and names no env var.
+
+**A third thing, not filed before:** `cd "$QA_BROWSER_SCREENSHOT_DIR"` with the variable
+unset is a SILENT no-op — `cd ""` exits **0** and does not move. Measured: `cd_exit=0`,
+`pwd_after=<worktree root>`. The one line added to stop screenshots escaping to the repo
+root was silently leaving the shell *at* the repo root. It is gone.
+
+**Still open, same defect class, deliberately not fixed here:** `QA_BROWSER_PW_SESSION` is
+absent for the same reason, and `buildSessionBootstrapBlock` opens with
+`: "${QA_BROWSER_PW_SESSION:?…}"` — which aborts a Claude-dispatched unit before any browser
+action. Rendering the literal (`deriveSessionName(runDir)` is already pure) is the same
+one-line shape, but in parallel mode the session name is a per-lane value assigned after
+prompts are built in `v3ExecutionDispatch`, so it is a dispatch-path change rather than a
+prompt-text one.
+
+---
+
+## `playwright-cli screenshot` refuses a path and still exits 0 (2026-07-30)
+
+Confirmed directly against the binary, twice, not just reported by an agent:
+
+```
+$ playwright-cli -s=<session> screenshot --filename="/private/tmp/outside/001-x.png"; echo "REAL_EXIT=$?"
+### Error
+Error: File access denied: /private/tmp/outside/001-x.png is outside allowed roots. Allowed roots: <worktree>/.playwright-cli, <worktree>
+REAL_EXIT=0
+```
+
+No file is written. The error is **text on stdout and nothing else**. Every ordinary shell
+reflex therefore reads a refusal as a success: `cmd || fallback` never fires, `set -e` does
+not trip, `$?` is 0. A run that captures this way goes on to CITE a PNG that does not exist,
+and the citation looks perfectly well-formed.
+
+The only reliable detection is asserting the file: `test -f "<path>" || …` after every
+capture. `skills/qa-browser-test/.../screenshotLocation.mjs` now teaches exactly that, and
+`skills/strategy-test/interaction-skills/screenshots.md` already carried the related warning
+that masking with `2>/dev/null` loses the evidence trail — but "it is a hard error, not a
+silent no-op" in that entry is **only true of the text**, not of the exit status. Worth
+correcting there if the entry is ever revised.
+
+Method note, because it nearly cost a wrong conclusion: `cmd | tail -3; echo $?` reports
+**tail's** status, not the command's. The first measurement was made that way and had to be
+redone with a redirect before the exit code meant anything.
+
+### Smaller things from the same two probes
+
+- **playwright-cli echoes a session-owner-relative `path:`** even when handed an absolute
+  `--filename` (`path: 'output/.../001-login.png'`). Cosmetic — the file lands where it was
+  sent — but it reads like a relative-filename mistake. Confirmed by hand.
+- **`playwright-cli open`/`goto`/`snapshot` write `page-*.yml` and `console-*.log` into
+  `<allowed-root>/.playwright-cli`** (5 files in one short run). No audit sweep collects
+  them — the sweep only looks at the run-dir root and the repo root. Gitignored, so
+  `git status` stays clean.
+- **`ignoreHTTPSErrors` has no `playwright-cli open` flag.** `tec-l-1183620` serves a
+  self-signed cert, so a session must be opened with a JSON config setting
+  `browser.contextOptions.ignoreHTTPSErrors` and `launchOptions.channel: "chrome"`, or the
+  first `goto` dies with `net::ERR_CERT_AUTHORITY_INVALID`. The qa-browser-test session
+  bootstrap block does not mention it; both probes had to work it out independently.
+
+## MicroStrategy Library login page — two selector traps (2026-07-30)
+
+Both observed on `tec-l-1183620` by separate probes, and both make a correct assertion fail
+for the wrong reason:
+
+- **The page exposes ZERO `<button>` elements.** `document.querySelectorAll("button")`
+  returns `[]` while the accessibility snapshot reports `button "Log in with Credentials"` —
+  the real control is an `INPUT` carrying `aria-disabled="true"`. A `textContent` scan over
+  `<button>` finds nothing and reads like a missing control. Probe
+  `[role=button], input[type=submit]` instead.
+- **There are FIVE `input[type=password]` nodes**, not one: `password`, `password`,
+  `oldPassword`, `newPassword`, `confirmNewPassword` — a hidden change-password form ships
+  alongside the login form, inside four `<form>` elements (`#loginForm`, `#miscLoginForm`,
+  `#changePwdForm`, and one unnamed). An "exactly one password input" assertion fails on a
+  perfectly healthy page. The name-scoped counts in `interaction-skills/login.md`
+  (`input[name=password]` = 3, `#loginButton` = 1) are unaffected.
+
+## A successful Library login prints a TimeoutError (2026-07-30)
+
+`playwright-cli fill '#loginForm input[name=password]' --submit` printed
+
+```
+TimeoutError: Timeout 5000ms exceeded.
+  - waiting for locator('#loginForm input[name=password]')
+    - locator resolved to <input ... id="password" type="password" name="password" ...>
+  - elementHandle.press("Enter")
+```
+
+**and the login succeeded** — the Enter keypress submitted, and the navigation raced the
+press's own wait. This is dangerous under the one-attempt login cap: an executor reading it
+as a failed login and retrying spends attempts against a ~5-failure account lockout that
+wedges the run for everyone. The correct handling is to wait ~8s and probe `location.href`
+before deciding the attempt failed. Candidate for
+`skills/strategy-test/interaction-skills/login.md`.
 ## 2026-07-30 — k3s leaf certificates expire after 1 year on tec-l-* MSTR envs
 
 `tec-l-1235033` (10.23.37.185) is a **single-node k3s** cluster (v1.32.6+k3s1), not kubeadm and not
