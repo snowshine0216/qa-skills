@@ -6,6 +6,7 @@ import { buildPhase1ArtifactRequirements } from './phase1ArtifactRequirements.mj
 import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { normalizeRequestedSourceFamilies, normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
+import { readLinkedKeys } from '../evidence/linkedKeySetIO.mjs'
 import { buildSupportingIssueSpawnRequest } from './supplementalSpawnRequests.mjs'
 import { buildKnowledgePackSource, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
 
@@ -19,13 +20,13 @@ const DEFAULT_AGENT_ID = 'qa-plan-orchestrator'
 const DEFAULT_RUNTIME = 'subagent'
 const DEFAULT_MODE = 'run'
 
-export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
+export function buildPhase1Request(sourceFamily, featureId, runDir, run, task, options = {}) {
   const request = normalizeSpawnInput({
     agent_id: DEFAULT_AGENT_ID,
     mode: DEFAULT_MODE,
     runtime: DEFAULT_RUNTIME,
     label: `${sourceFamily}-${featureId}`,
-    task: buildPhase1Task(sourceFamily, featureId, runDir, Boolean(run.has_supporting_artifacts), task),
+    task: buildPhase1Task(sourceFamily, featureId, runDir, Boolean(run.has_supporting_artifacts), task, options),
     attachments: [],
     source_kind: 'feature-qa-planning',
     source: {
@@ -38,9 +39,9 @@ export function buildPhase1Request(sourceFamily, featureId, runDir, run, task) {
   return request.requests[0]
 }
 
-function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}) {
+function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}, options = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
-  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, hasFigmaPendingMarker(task))
+  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, hasFigmaPendingMarker(task), options)
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   const rawFigmaUrl = task.seed_figma_url
   const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null
@@ -98,8 +99,13 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     console.log(`[phase1] ${family}: evidence carried forward from ${run.evidence_reused_from} — not dispatched`)
   }
 
+  // Read ONCE, before the map: every family gets the same key set, and the
+  // github leg is the only one that renders it. Reading inside the map would
+  // re-read the same artifact per family for no gain.
+  const linkedKeys = await readLinkedKeys({ featureId, runDir })
+
   const agents = familiesToRun.map((sourceFamily) => {
-    const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task)
+    const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task, { linkedKeys })
     return {
       agentId: sourceFamily,
       prompt: getNormalizedTaskText(request),

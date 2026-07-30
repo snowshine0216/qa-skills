@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--force-wiki-compile]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -51,6 +51,12 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          source artifacts are incomplete is re-fetched whole. The reuse is
                          stamped into run.json/run_report.json so a cohort can tell a
                          carried-forward run from a full one.
+  --allow-stale-evidence Accept carried-forward evidence that the live source has changed since.
+                         By default each reused family's recorded fetch date is compared against
+                         its source's own updated timestamp (Jira fields.updated, Confluence
+                         version.when) and any drift is recorded as a failed step naming both
+                         dates. It NEVER blocks either way; this flag only silences the alarm,
+                         for a backtest cohort that wants the old evidence on purpose.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
                          one already covers the collected raw content unchanged. Phase 7 skips
@@ -255,6 +261,7 @@ while [[ $# -gt 0 ]]; do
       export FQPO_REQUEST_FILE="${REQUEST_FILE}"
       ;;
     --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
+    --allow-stale-evidence) export FQPO_ALLOW_STALE_EVIDENCE="true" ;;
     --force-wiki-compile) export FQPO_FORCE_WIKI_COMPILE="true" ;;
     --feature-type)
       shift; export FQPO_FEATURE_TYPE="${1:-}"

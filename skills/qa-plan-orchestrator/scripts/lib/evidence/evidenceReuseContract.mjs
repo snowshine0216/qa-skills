@@ -110,6 +110,14 @@ export function reusableArtifactPlan({ featureId, families, sourceContextNames, 
 }
 
 /**
+ * Pure: the artifact whose fetch date represents a family — the family's FIRST
+ * required artifact, which is the one its provenance line lives on.
+ */
+export function freshnessArtifactName(family, featureId) {
+  return FAMILY_ARTIFACTS[family]?.required(featureId)?.[0] ?? null
+}
+
+/**
  * Pure: the provenance record stamped into run.json.
  *
  * A backtest row that reused evidence has fewer dispatches and a smaller token

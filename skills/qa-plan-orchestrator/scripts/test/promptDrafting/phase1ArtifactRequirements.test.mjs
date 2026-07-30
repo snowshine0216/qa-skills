@@ -29,11 +29,17 @@ describe('phase1ArtifactRequirements.mjs — github change-impact contract (Task
     expect(text).toContain('change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle')
   })
 
-  it('instructs an exact-key search across PR titles, bodies, commits, and linked child-defect keys', () => {
+  // Stage 3 widened this deliberately. The clause used to say "the feature key
+  // plus any linked child-DEFECT keys", and BCIN-8194's implementation was
+  // keyed to child STORIES — so the pilot's correct result was the agent's own
+  // initiative, not the instruction's. Asserting the narrow wording would now
+  // pin the defect in place.
+  it('instructs an exact-key search across PR titles, bodies, commits — over the WHOLE key set', () => {
     expect(text).toMatch(/pull request titles/)
     expect(text).toMatch(/pull request bodies/)
     expect(text).toMatch(/commit messages/)
-    expect(text).toMatch(/linked child-defect keys/)
+    expect(text).toMatch(/every child issue \(stories as well as defects/)
+    expect(text).toMatch(/every linked customer and internal defect/)
   })
 
   it('names the diff inspection targets: count thresholds, state restoration, feature flags, platform branches, shared package consumers', () => {
