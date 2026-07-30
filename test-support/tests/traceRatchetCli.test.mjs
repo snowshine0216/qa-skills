@@ -16,7 +16,10 @@ import { runCli } from '../trace-ratchet/cli.mjs'
 
 const SPAWN_TIMEOUT_MS = 30000
 // 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 60000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS. The +5000 is the
+// headroom lib/spawnBudget/rule.mjs requires: at a flat 60000 this test had its
+// entire budget consumed by the spawn and nothing left for its own setup.
+const ONE_SPAWN_BUDGET_MS = 65000
 
 const REPO_ROOT = repoRoot()
 const CLI = 'test-support/trace-ratchet/cli.mjs'
