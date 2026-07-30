@@ -1,5 +1,36 @@
 # TODOS
 
+## Surfaced by the after-S11 pass (v0.15.73.0) — recorded, not fixed
+
+Found while giving the ratchet a trigger. None was caused by that work.
+
+- [ ] **`skills/qa-plan-orchestrator/scripts/test/` is outside every automated scope, and that is now
+  the only unfixed half of #502.** The two red tests that issue was filed for were fixed by #503 while
+  it was being written, and it is closed. What stands is that nothing would have caught them: neither
+  the dormant `.github/workflows/tests.yml` nor the new `.githooks/pre-push` runs that directory, so
+  the next pair merges red the same way. Widening the scope needs a MEASUREMENT first — 462 files,
+  many spawning subprocesses, which is the flakiness the narrow scope exists to avoid. Per the
+  workflow's own header: widen only against a repeated measurement, never against a directory name.
+- [ ] **`skills/qa-plan-gap-miner/scripts/test/` flakes under concurrent load.** Four runs of the full
+  vitest suite while another session ran vitest in a sibling worktree: two clean, one with 7 failures,
+  one with 4. Every failure was a TIMEOUT (10s / 20s / 30s / 39s) in
+  `run.boundaryProposals`, `run.help` and `run.missingFindings`, and all 9 tests in those three files
+  pass in 3 s when run alone. This is the documented spawn-under-load class, not a regression — but it
+  is why `npm test` cannot be the pre-push gate, and it is worth a bounded fix (raise those suites'
+  spawn timeouts, or route them through `test-support/spawnResilient.mjs`) before anyone proposes
+  widening the scope above.
+- [ ] **`/api/index` rebuilds the whole annotation digest on every request.** `digestOf` walks
+  `output/.annotations/**` and parses every JSONL file so the board can tag annotated rows. One file
+  today, so it is free; it is a per-request full walk regardless. If the store grows to hundreds of
+  runs, cache it against the directory mtime rather than making the board slower to render than the
+  index it is rendering. `routeFeatureAggregate` also computes it before the 404 check, which is
+  wasted work on a wrong feature key.
+- [ ] **The dashboard page has no automated test.** `tools/run-dashboard/static/dashboard.html` is now
+  1700+ lines of rendering logic — the annotation panel, the severity toning, the two table layouts —
+  and every bit of it is verified by opening the page. The server and the view model are both well
+  covered, so the untested part is exactly the part that decides what an operator SEES. The column
+  that landed off-screen on first attempt was caught by looking, not by a test.
+
 ## BCIN-8194 traced pilot — open items (v0.15.58.0)
 
 Surfaced by the 2026-07-29 pilot. Full detail in `docs/handoffs/2026-07-29-bcin-8194-traced-pilot.md`.

@@ -350,9 +350,9 @@ const SEVERITY_TONE = { blocker: 'red', error: 'amber', note: 'plum' }
 // rendered — rather than a `0`, because "never annotated" is not a count worth
 // a badge. `tally` is precomputed server-side; a page that counted per row
 // would walk the entry list 56 times on this board.
-function annotationTag(tally, what) {
+function annotationTag(tally) {
   if (!tally || !tally.total) return null
-  const label = tally.total + ' ' + (what || 'note') + (tally.total === 1 ? '' : 's')
+  const label = tally.total + ' note' + (tally.total === 1 ? '' : 's')
   const detail = ['blocker', 'error', 'note'].filter((key) => tally[key]).map((key) => tally[key] + ' ' + key).join(' · ')
   return el('span', { title: detail }, [tag(label, SEVERITY_TONE[tally.max_severity] || null)])
 }
