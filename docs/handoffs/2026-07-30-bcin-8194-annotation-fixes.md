@@ -71,7 +71,11 @@ the design-heavy one and should land last.
       requirements 3 and 5: full linked-key expansion, Jira comment harvesting, raw diffs
       saved and viewable). Stage 1 already added the `.patch` content type this depends on.
 - [ ] **Stage 4 — make the spine's reach visible** (P4a). `coverage_spine.json` declared as
-      an `in` for every phase that reads it.
+      an `in` for every phase that reads it. **Follow the precedent PR #506 set for
+      qa-browser-test** (13 of 13 stages declaring inputs, each grounded in its own read site
+      — see `docs/handoffs/2026-07-30-declared-inputs-and-report-provenance.md` §1). That
+      work covered the other skill only; this stage is its qa-plan-orchestrator counterpart
+      and is still open.
 - [ ] **Stage 5 — every subagent has a role and a model** (P4b.1, P4b.2), including the
       spawn-time `HALT_AGENT_IDENTITY_UNRESOLVED` assertion.
 - [ ] **Stage 6 — the collapse gate asks, and the answer is kept** (P2.5.3).
@@ -125,6 +129,14 @@ and both are recorded in the plan file's Stage 1 section:
    heights). The visual polish check for Stage 1 is still unperformed by a human.
 
 7. **Do not delete this worktree.** The operator asked for it to be preserved.
+
+8. **Two jsdom harnesses nearly landed for one page.** Main added
+   `tools/run-dashboard/tests/dashboardPage.test.mjs` (provenance banner) while Stage 1 was
+   in flight, using `new JSDOM(html, { runScripts: 'dangerously' })`. `phaseCardRender.test.mjs`
+   was converged onto that idiom at merge — do not reintroduce a second way to load the page.
+
+9. **Run the ratchets, not just the suites.** `npm run ratchet:trace` and `npm run
+   ratchet:qpo` are separate gates that `npm test` does not cover. Both green at merge.
 
 ## Next command to run
 

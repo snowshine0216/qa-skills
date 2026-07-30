@@ -383,6 +383,13 @@ rather than joining onto `repoRoot()`, or it is unrunnable in every worktree.
 
 ### Stage 4 — Make the spine's reach visible  *(P4a)*
 
+**Precedent landed on main while Stage 1 was in flight:** PR #506 did exactly this shape for
+the *other* skill — qa-browser-test now declares inputs for 13 of 13 stages, was 1 of 13,
+with each entry grounded in its own read site and cited beside it
+(`docs/handoffs/2026-07-30-declared-inputs-and-report-provenance.md` §1). Follow that
+pattern rather than inventing one; this stage is its qa-plan-orchestrator counterpart and is
+NOT already done.
+
 1. `phaseDeclaredIo.mjs` — declare `coverage_spine.json` as an `in` for every phase that
    reads it: `phase3`, `phase4a`, `phase4b`, `phase4c`, `phase5a`, `phase6`, `phase7`,
    grounding each entry in the reading module the way the comments at
