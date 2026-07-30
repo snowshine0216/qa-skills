@@ -203,8 +203,14 @@ function onDiskSource(staleness, provenance) {
 }
 
 function computed(runDir, skill) {
-  const inputs = collectRunInputs(runDir)
-  const { pipeline } = skillProfile(skill)
+  // `costEvents` comes from the registry beside the pipeline, not from the lib
+  // default. The default is qa-plan-orchestrator's filename, so a
+  // qa-browser-test run recomputed with it finds no cost channel at all and
+  // reports all 13 reserved phases `not_run` — a healthy run rendered as one
+  // that never started. skillRegistry.mjs says why the gate registers the name
+  // rather than trying both.
+  const { pipeline, costEvents } = skillProfile(skill)
+  const inputs = collectRunInputs(runDir, { costEventsFilename: costEvents })
   return {
     report: buildRunReport({ ...inputs, pipeline, generatedAt: new Date().toISOString() }),
     // Without a pipeline there is no RESERVED row set, so a phase that never

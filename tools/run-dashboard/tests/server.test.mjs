@@ -690,18 +690,65 @@ describe('which report you are looking at', () => {
   })
 
   it('warns when no pipeline is registered, because reserved phases then vanish silently', async () => {
-    // qa-browser-test has no registry entry, so a recomputed report has no
-    // oracle for "which phases should exist" — L2 would show only what ran and
-    // look complete.
-    const other = join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
+    // An unregistered skill has no oracle for "which phases should exist", so a
+    // recomputed report shows only what ran — and looks complete.
+    const other = join(mainRoot, 'output', 'some-unregistered-skill', FEATURE, 'runs', RUN2)
     mkdirSync(other, { recursive: true })
     writeFileSync(join(other, 'run.json'), '{}', 'utf8')
 
-    const body = (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
+    const body = (await get(`/api/run/some-unregistered-skill/${FEATURE}/${RUN2}`)).json()
     expect(body.source).toBe('recomputed_absent')
     expect(body.notice).toMatch(/no pipeline is registered/)
     expect(body.detail.phases).toEqual([])
-    rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true })
+    rmSync(join(mainRoot, 'output', 'some-unregistered-skill'), { recursive: true, force: true })
+  })
+
+  // The BCIN-8194 failure, at the level it was invisible at. A qa-browser-test
+  // run whose whole 531-line trace was healthy rendered a ZERO-row ledger and a
+  // completeness gate reading `pass, 0 violations` — a gate passing over an
+  // empty expectation set, which is indistinguishable on the page from a clean
+  // run. Reserving the rows is half the fix; reading the right cost channel is
+  // the other half, and this asserts both off ONE fixture so neither can regress
+  // alone.
+  describe('a qa-browser-test run', () => {
+    const qbtDir = () => join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
+
+    beforeEach(() => {
+      mkdirSync(qbtDir(), { recursive: true })
+      writeFileSync(join(qbtDir(), 'run.json'), JSON.stringify({
+        run_id: RUN2, started_at: '2026-07-28T10:04:33.952Z', finalized_at: '2026-07-29T02:36:14.778Z',
+      }), 'utf8')
+      // qa-browser-test's cost channel is events.jsonl. cost_events.jsonl is
+      // deliberately ABSENT — reading the orchestrator's name here is exactly
+      // what reported `init` as a stage that never started.
+      writeFileSync(join(qbtDir(), 'events.jsonl'), [
+        '{"kind":"start","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:33.953Z"}',
+        '{"kind":"end","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:34.010Z"}',
+      ].join('\n') + '\n', 'utf8')
+      writeFileSync(join(qbtDir(), 'trace.jsonl'), [
+        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:33.952Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"open"}',
+        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:34.012Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"close"}',
+      ].join('\n') + '\n', 'utf8')
+    })
+    afterEach(() => rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true }))
+
+    const recompute = async () => (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
+
+    it('reserves all 13 phases instead of rendering an empty ledger', async () => {
+      const body = await recompute()
+      expect(body.source).toBe('recomputed_absent')
+      expect(body.notice).toBeNull()
+      expect(body.detail.phases).toHaveLength(13)
+      expect(body.detail.headline.phases_total).toBe(13)
+    })
+
+    it('reads its attempts from events.jsonl, so a stage that ran is not reported not_run', async () => {
+      const { detail } = await recompute()
+      const init = detail.phases.find((row) => row.stage === 'init')
+      expect(init.disposition).toBe('closed_clean')
+      // And the ones that genuinely did not run still say so.
+      expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(12)
+    })
   })
 })
 
@@ -735,8 +782,25 @@ describe('skillProfile', () => {
     expect(profile.phaseNotes.phase_4c_compress.label).toBe('P4c')
   })
 
+  // qa-browser-test owns a SECOND pipeline and names its cost channel
+  // differently. Both facts have to be registered together: a pipeline with the
+  // wrong channel reserves all 13 rows and then reports every one of them
+  // `not_run`, which is a worse answer than the empty ledger it replaces.
+  it('carries the qa-browser-test pipeline, post-completion stages included', () => {
+    const profile = skillProfile('qa-browser-test')
+    expect(profile.pipeline).toHaveLength(13)
+    expect(profile.pipeline.filter((row) => row.post_completion).map((row) => row.stage))
+      .toEqual(['repro_report', 'suggestion_generation', 'github_issues'])
+  })
+
+  it('names each skill its own cost channel, because the gate must not guess', () => {
+    expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
+    expect(skillProfile('qa-plan-orchestrator').costEvents).toBe('cost_events.jsonl')
+  })
+
   it('answers empty defaults for an unregistered skill, so it still renders', () => {
-    expect(skillProfile('qa-browser-test')).toEqual({ pipeline: [], phaseNotes: {} })
+    expect(skillProfile('some-unregistered-skill'))
+      .toEqual({ pipeline: [], phaseNotes: {}, costEvents: 'cost_events.jsonl' })
   })
 
   it('answers empty defaults for a prototype key rather than a function off Object', () => {
@@ -744,7 +808,7 @@ describe('skillProfile', () => {
     // on a bare index returns a function, and `.pipeline` on it is undefined —
     // which then throws two frames down inside a route handler.
     for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-      expect(skillProfile(key), key).toEqual({ pipeline: [], phaseNotes: {} })
+      expect(skillProfile(key), key).toEqual({ pipeline: [], phaseNotes: {}, costEvents: 'cost_events.jsonl' })
     }
   })
 })
