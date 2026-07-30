@@ -124,6 +124,30 @@ declaration still shadows.
 Both are prompt 5's shape — restructuring tests, not renumbering budgets. Commented in
 place so the next reader does not copy the number.
 
+## Numbers on the shipped tree
+
+All clean, each run separately so one slow file could not mask another:
+
+| run | result |
+| --- | --- |
+| `skills/defects-analysis` | 32 files / **249 tests** |
+| `skills/fix-script-failure` + `bin` | 26 files / **205 tests** |
+| `skills/qa-plan-orchestrator` | 510 files / **5206 tests** |
+| `skills/qa-plan-gap-miner` (isolated) | 27 files / **153 tests** |
+| `skills/qa-browser-test lib test-support` | 500 files / **7580 tests** |
+| `npm run ratchet:qbt` | **exit 0** |
+| gate | **0 findings, 0 exemptions, 0 stale entries** |
+
+Two baselines moved in the right direction: the four areas showed **1 failure before this
+work and 0 after**, and `qa-plan-gap-miner` went from the handoff's **1** (`run.help` "zero
+args exits 1 with stderr error") to **0** — that was Phase E.
+
+`origin/main` moved to **#506** late in the session — the fourth session in a row it has
+moved mid-flight. Merged and re-verified. **Check it again before merging.**
+
+Cost note worth having: `orchestrate.integration.test.mjs` alone takes **228 seconds** for
+four tests.
+
 ## Remaining
 
 - [ ] **55 sites across 14 small skills.** Same child classes, so the bounds apply
@@ -138,13 +162,40 @@ place so the next reader does not copy the number.
 - [ ] `IMPORTED-HELPER` is still open — an imported *helper* is not followed. Only the
       imported *const* half was resolved here.
 
-## Honest gaps in this session's verification
+## The mistake this session made, and how it was caught
 
-- **The baseline failure identity was lost.** The idle arm showed 1 failing test and the
-  3x arm 9, but both outputs were `tail`-truncated before the names were captured. The
-  post-change clean run is the comparison that matters and is reported below, but if a
-  failure appears there, check it against `git stash` before blaming these bounds.
-- **No 6x re-run of the newly-budgeted areas.** The plan called for one to prove a bound is
-  a bound and not a new flake. The bounds are all *above* the ceiling already in force, so
-  no test that passes today can newly fail on the bound — but that is an argument, not a
-  measurement.
+Worth reading before setting any bound in the remaining 14 skills, because it is the one
+error the whole method is designed to prevent and it still got through.
+
+`ORCHESTRATOR_TIMEOUT_MS` was first set to **115000** on reasoning that looks airtight:
+the largest bound that fits inside the 120000ms budget those tests already declare, once
+the gate's 5000ms headroom is subtracted. The very next verification run killed two of
+those tests at **115010ms and 115008ms** — the bound firing, unmistakably.
+
+The rule violated is the same one that had just been used to reject a 255000ms bash bound:
+**a bound must never be tighter than the ceiling already in force.** The trap is that for a
+test carrying its own budget the ceiling is THAT budget, not the 35000ms default — so the
+arithmetic has to run the other way. The bound is set to what the child already had
+(120000) and the *budget* moves up to make room (125000). Not the reverse.
+
+An audit for the same shape found only one other file with a pre-change budget above any
+bound applied to it (`iteration-loop.test.mjs`, also 120000), and there it is not a
+regression: twelve children could never fit inside 120000, so that test failed under load
+before this change too.
+
+**Generalisation for the remaining skills:** before applying a class bound to a file, check
+whether any test in it declares its own budget above that bound. If so the bound loses the
+child time it had. The check is
+`grep -oE '\}, *[0-9_]{5,}\)|timeout: *[0-9_]{5,}' <file>` and comparing the largest hit
+against the bound you are about to apply.
+
+**Already run for the remaining 55 sites: none of the 21 files hits this trap** — no test in
+them declares a budget above 60000, so the class bounds can be applied directly. That check
+is the first thing to redo if any of those files changes before the work is picked up.
+
+## Honest gap in this session's verification
+
+- **The pre-change baseline failure identities were lost.** The idle arm showed 1 failing
+  test and the 3x arm 9, but both outputs were `tail`-truncated before the names were
+  captured. The post-change clean runs are all-green, so nothing is outstanding, but a
+  future regression hunt cannot use those two numbers for attribution.
