@@ -1,0 +1,19 @@
+{
+  "_what": "Exec-family calls in `.test.mjs` that lib/tests/unbounded-exec.test.mjs finds unbounded and that are left that way on purpose, each with the measurement that makes it defensible.",
+  "_why": "The gate exists because 'zero unbounded exec sites' was a property nothing enforced. It was re-established by hand on 2026-07-30 (docs/handoffs/2026-07-30-skills-exec-bounds.md, 247 sites bounded across skills/+bin/, then the last 55), and broken again the same week by a single merge that added one unbounded spawnSync to a file that had just reached zero. The budget gate stayed green because an unbounded spawn is precisely what its UNBOUNDED-SPAWN limit does not model.",
+  "_rules": [
+    "Keyed by repo-relative path -> the call's own source text with whitespace collapsed. NOT a line number: a line drifts the moment anyone edits above it, and a key that has quietly stopped matching is the rot this file exists to prevent.",
+    "A listed entry that no longer produces a finding FAILS the gate. Bounding a call, or rewording it, is supposed to break its entry — a waiver that covers nothing reads like a live waiver to the next person who opens this file.",
+    "An entry with no written `reason` FAILS the gate. The reason must cite a measurement, not an intention.",
+    "One entry covers one call. Two calls in one file need two entries, so an entry can never silently start covering a NEW unbounded call added beside it.",
+    "The bar for a new entry is high but not infinite: it is `a bound here would be tighter than the ceiling already in force, or would be checked by arithmetic that does not describe this test`. Anything else is a missing number, and the numbers live in test-support/childTimeouts.mjs."
+  ],
+  "allow": {
+    "skills/qa-browser-test/scripts/test/commitConcurrency.test.mjs": [
+      {
+        "site": "spawn(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' })",
+        "reason": "The two children run CONCURRENTLY — starting both before awaiting either IS the property under test (they must contend on the lockfile) — and the budget gate's model is a sequential SUM. So any bound B here is checked as 2B + 5000 <= the file's 90000ms budget, i.e. B <= 42500, against a pair measured at 25.0s max over 12 runs at 6x (0.1s idle). That is a 1.7x margin on a contention measurement that amplifies 250x from idle, and it is TIGHTER than the ceiling already in force: this is the async spawn(), which does not block the worker thread, so vitest's 90000ms testTimeout genuinely can and does fire here. Bounding at the ceiling instead (90000) makes the budget gate demand a 185000ms budget, contradicting the file's own measurement. The gap is structural, not a missing number — the budget model has no concurrency term — so a bound is deferred rather than guessed. The class bound NODE_TIMEOUT_MS (20000) is not an option: it is below the file's own 25.0s measurement."
+      }
+    ]
+  }
+}
