@@ -26,11 +26,18 @@ import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 const PAGE_URL = 'https://example.atlassian.net/wiki/spaces/X/pages/6121718363/Personal+View'
 const TINYUI_URL = 'https://example.atlassian.net/wiki/x/WwLibAE'
 
+// Credentials are now INJECTED rather than stubbed into process.env. They have
+// to be: since the phase-0 edge falls back to the confluence CLI profile,
+// clearing CONFLUENCE_* no longer means "no credentials" on a machine that has
+// a ~/.confluence-cli/config.json — which is every machine this actually runs
+// on. Stubbing the env would have made the missing_env test pass here and
+// silently stop testing anything on the operator's box.
 const CREDS = {
-  CONFLUENCE_BASE_URL: 'https://example.atlassian.net/wiki',
-  CONFLUENCE_EMAIL: 'tester@example.com',
-  CONFLUENCE_API_TOKEN: 'token',
+  baseUrl: 'https://example.atlassian.net/wiki',
+  email: 'tester@example.com',
+  apiToken: 'token',
 }
+const NO_CREDS = {}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -51,13 +58,10 @@ async function withRunDir(fn) {
   try { return await fn(runDir) } finally { rmSync(runDir, { recursive: true, force: true }) }
 }
 
-const withCreds = () => { for (const [k, v] of Object.entries(CREDS)) vi.stubEnv(k, v) }
-const withoutCreds = () => { for (const k of Object.keys(CREDS)) vi.stubEnv(k, '') }
-
-// The one thing the test must never do is assert only on the status: four
-// paths share `skipped` and three share `failed`. The REASON is the answer.
-async function enrichAndRead(runDir, task) {
-  await enrichConfluencePageTitle(task, runDir)
+// The one thing the test must never do is assert only on the status: three
+// paths share `skipped` and five share `failed`. The REASON is the answer.
+async function enrichAndRead(runDir, task, credentials = CREDS) {
+  await enrichConfluencePageTitle(task, runDir, { credentials })
   const records = titleSteps(runDir)
   expect(records).toHaveLength(1)
   expect(validateRecord(records[0])).toEqual([])
@@ -72,8 +76,11 @@ describe('classifyConfluenceTitleOutcome (pure)', () => {
     [ENRICHMENT_OUTCOMES.ALREADY_PRESENT, 'skipped'],
     [ENRICHMENT_OUTCOMES.NO_SEED_URL, 'skipped'],
     [CONFLUENCE_TITLE_OUTCOMES.NO_PAGE_ID, 'skipped'],
-    [CONFLUENCE_TITLE_OUTCOMES.MISSING_ENV, 'skipped'],
-    // We asked and something went wrong.
+    // We asked and something went wrong — or, for missing_env, we could not ask
+    // and the operator needs to know. missing_env moved out of `skipped` on the
+    // operator's ruling after the 2026-07-27 pilot, where a green phase-0 card
+    // hid the fact that only phase 0 could not see the machine's credentials.
+    [CONFLUENCE_TITLE_OUTCOMES.MISSING_ENV, 'failed'],
     [CONFLUENCE_TITLE_OUTCOMES.HTTP_ERROR, 'failed'],
     [CONFLUENCE_TITLE_OUTCOMES.FETCH_THREW, 'failed'],
     [CONFLUENCE_TITLE_OUTCOMES.NO_TITLE_IN_BODY, 'failed'],
@@ -105,7 +112,6 @@ describe('classifyConfluenceTitleOutcome (pure)', () => {
 describe('enrichConfluencePageTitle — a distinct record for every path', () => {
   it('(6) THE NEVER-CALLED PATH: no seed_confluence_url, so the fetcher never runs', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       const fetchSpy = vi.fn()
       vi.stubGlobal('fetch', fetchSpy)
 
@@ -120,7 +126,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('(6b) already enriched: the fetcher is skipped for a reason that is not a failure', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       const fetchSpy = vi.fn()
       vi.stubGlobal('fetch', fetchSpy)
 
@@ -136,7 +141,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('(1) no pageId: a tinyui seed url names that path', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       const record = await enrichAndRead(runDir, { seed_confluence_url: TINYUI_URL })
       expect(record.status).toBe('skipped')
       expect(record.reason).toContain(CONFLUENCE_TITLE_OUTCOMES.NO_PAGE_ID)
@@ -144,11 +148,10 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
     })
   })
 
-  it('(2) missing env: the reason names the absent credentials', async () => {
+  it('(2) missing env: a FAILED record naming each absent credential', async () => {
     await withRunDir(async (runDir) => {
-      withoutCreds()
-      const record = await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })
-      expect(record.status).toBe('skipped')
+      const record = await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL }, NO_CREDS)
+      expect(record.status).toBe('failed')
       expect(record.reason).toContain(CONFLUENCE_TITLE_OUTCOMES.MISSING_ENV)
       expect(record.reason).toContain('apiToken')
     })
@@ -156,7 +159,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('(3) !res.ok: the record CARRIES THE STATUS CODE', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
       const record = await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })
       expect(record.status).toBe('failed')
@@ -167,7 +169,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('(4) catch: a network throw is recorded as a failure with its error text', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ETIMEDOUT')))
       const record = await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })
       expect(record.status).toBe('failed')
@@ -178,7 +179,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('(5) 200 OK with no title: the path the plan does not list', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: '1' }) }))
       const record = await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })
       expect(record.status).toBe('failed')
@@ -189,7 +189,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('ok: a real title records an ok step AND sets the field', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true, status: 200, json: async () => ({ title: 'Personal View Subscription' }),
       }))
@@ -202,7 +201,6 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 
   it('an unexpected throw inside the enricher is its OWN path, not misfiled as a fetch failure', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true, status: 200, json: async () => ({ title: 'T' }),
       }))
@@ -232,19 +230,16 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
     ]
     for (const [task, stub] of cases) {
       await withRunDir(async (runDir) => {
-        withCreds()
         if (stub) vi.stubGlobal('fetch', vi.fn().mockResolvedValue(stub))
         reasons.add((await enrichAndRead(runDir, task)).reason)
       })
     }
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNRESET')))
       reasons.add((await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })).reason)
     })
     await withRunDir(async (runDir) => {
-      withoutCreds()
-      reasons.add((await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL })).reason)
+      reasons.add((await enrichAndRead(runDir, { seed_confluence_url: PAGE_URL }, NO_CREDS)).reason)
     })
     expect(reasons.size).toBe(8)
   })
@@ -254,9 +249,8 @@ describe('enrichConfluencePageTitle — a distinct record for every path', () =>
 // phase computes, and it does not change how the phase fails.
 describe('enrichConfluencePageTitle — byte-identical caller behaviour', () => {
   it('never throws, on any path, including a dead trace channel', async () => {
-    withCreds()
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('boom')))
-    await expect(enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, '/no/such/run/dir'))
+    await expect(enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, '/no/such/run/dir', { credentials: CREDS }))
       .resolves.toBeUndefined()
   })
 
@@ -268,10 +262,9 @@ describe('enrichConfluencePageTitle — byte-identical caller behaviour', () => 
     ]
     for (const stub of stubs) {
       await withRunDir(async (runDir) => {
-        withCreds()
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(stub))
         const task = { seed_confluence_url: PAGE_URL }
-        await enrichConfluencePageTitle(task, runDir)
+        await enrichConfluencePageTitle(task, runDir, { credentials: CREDS })
         expect(task.confluence_page_title).toBeUndefined()
       })
     }
@@ -279,30 +272,27 @@ describe('enrichConfluencePageTitle — byte-identical caller behaviour', () => 
 
   it('leaves every other task field untouched', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
       const task = { seed_confluence_url: PAGE_URL, feature_summary: 'S', current_phase: 'p' }
-      await enrichConfluencePageTitle(task, runDir)
+      await enrichConfluencePageTitle(task, runDir, { credentials: CREDS })
       expect(task).toEqual({ seed_confluence_url: PAGE_URL, feature_summary: 'S', current_phase: 'p' })
     })
   })
 
   it('writes NOTHING but the one step record — no stage, io, llm or gate rows', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
-      await enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, runDir)
+      await enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, runDir, { credentials: CREDS })
       expect(readTrace(runDir).map((r) => r.kind)).toEqual(['step'])
     })
   })
 
   it('does not touch cost_events.jsonl — the S6 gate oracle stays byte-stable', async () => {
     await withRunDir(async (runDir) => {
-      withCreds()
       const events = `${JSON.stringify({ kind: 'start', stage: 'phase0', attempt: 1, lifecycle: 'open' })}\n`
       writeFileSync(join(runDir, 'cost_events.jsonl'), events, 'utf8')
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
-      await enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, runDir)
+      await enrichConfluencePageTitle({ seed_confluence_url: PAGE_URL }, runDir, { credentials: CREDS })
       expect(readFileSync(join(runDir, 'cost_events.jsonl'), 'utf8')).toBe(events)
     })
   })

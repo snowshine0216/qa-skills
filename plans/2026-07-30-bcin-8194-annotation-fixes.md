@@ -305,7 +305,55 @@ rather than joining onto `repoRoot()`, or it is unrunnable in every worktree.
    [server.mjs:306](tools/run-dashboard/server.mjs:306) so a raw patch renders inline
    instead of downloading (prerequisite for Stage 3's raw diffs).
 
-### Stage 2 — Phase 0 stops lying about credentials  *(P0.a, P0.b, P0."1 error")*
+### Stage 2 — Phase 0 stops lying about credentials  *(P0.a, P0.b, P0."1 error")* — ✅ DONE 2026-07-30
+
+Landed as described. The diagnosis held exactly: `.env` has working `JIRA_*` and no
+`CONFLUENCE_*` at all, and the confluence CLI profile at `~/.confluence-cli/config.json` is
+a complete basic-auth tuple. The live smoke proves the two origins are genuinely different
+hosts — Jira resolved to `strategyagile.atlassian.net` from `.env`, Confluence to
+`microstrategy.atlassian.net/wiki` from the CLI profile — which is precisely the
+disagreement phase 0 and phase 1 used to have.
+
+Four decisions taken in flight that were not spelled out in the plan:
+
+1. **The jira enrichment got its own module**, `phase0/jiraSummaryEnrichment.mjs`, instead
+   of staying inline in `wikiKnowledgeRetrieval.mjs`. It has the same shape and the same
+   bug as `confluenceTitleEnrichment.mjs`, and keeping the pair symmetrical is what makes
+   either one trustworthy to read. `wikiKnowledgeRetrieval.mjs` drops 119 → 84 lines.
+2. **Credentials are an injected parameter**, not a module-level `process.env` read:
+   `enrichX(task, …, { credentials })`, defaulting to the phase-0 edge. This was forced,
+   not stylistic — once `confluenceEnv()` falls back to the CLI profile, clearing
+   `CONFLUENCE_*` no longer means "no credentials" on any machine that has a profile, so
+   the existing `vi.stubEnv`-based missing_env test would have passed while testing
+   nothing. Both enrichment test files now inject.
+3. **`no_summary_in_body` and `bad_key` are `failed`, not `skipped`.** Summary is a
+   mandatory Jira field, so a 200 carrying none means we asked and got something unusable —
+   the same reasoning that already made confluence's `no_title_in_body` a failure. And the
+   feature id is the run's own key, never legitimately unusable, so `bad_key` is not the
+   analogue of confluence's `no_page_id` (a tinyui seed url is an expected state).
+   `already_present` is the only `skipped` outcome on the jira side.
+4. **`errors_recorded` now counts failed steps as well as failed stages**
+   ([viewModel.mjs](lib/run-trace/dashboard/viewModel.mjs)). Check 2.4 was otherwise
+   unsatisfiable: it counted only `errors.failed_stages`, so a failed step moved the phase
+   off `closed_clean` and then vanished from the amber "N recorded" chip, the "errors"
+   filter, and the disposition label — which read *"closed, with 0 errors recorded"*, a
+   sentence that refutes itself. A failed stage and a failed step are different records, so
+   summing cannot double-count; one `recordedErrors()` helper now feeds the chip, the label
+   and the headline so they cannot drift apart again.
+
+Verification, all five checks:
+
+| # | Check | Result |
+|---|---|---|
+| 2.1 | Mock credentials → `jira_feature_summary / ok` with the real summary, `confluence_page_title / ok` | ✅ AUTO |
+| 2.2 | Credentials absent → both `failed` / `missing_env`, **asserted as a failure** | ✅ AUTO |
+| 2.3 | Six jira outcomes each reachable and distinctly labelled (table test + distinct-reason test) | ✅ AUTO |
+| 2.4 | `errors_recorded` ≥ 1 and the card painted — proven end to end through the real `stageRollup` → `analyzeErrors` → `buildRunDetail` chain: `errors_recorded: 2`, `closed_with_recorded_errors`, *"closed, with 2 errors recorded"*, two distinct `missing_env` rows in `steps_by_path` | ✅ AUTO + E2E |
+| 2.5 | Live smoke, real `.env` + CLI profile: **2/2 steps ok**, `feature_summary` = "Allow to create snapshot subscriptions with the option to enable or disable email notifications", `confluence_page_title` resolved from `/wiki/api/v2/pages/6526501306` | ✅ EYE |
+
+76 new tests. `tests/ lib/ tools/` is **3060 green** (was 2984); the
+qa-plan-orchestrator suite is **5250 green**; `ratchet:trace` and `ratchet:qpo` both clean.
+No `CONFLUENCE_*` secrets were added to `.env`.
 
 1. `lib/jira/issueSummaryFetcher.mjs` — add `fetchIssueSummaryOutcome()` returning
    `{ summary, outcome, reason }` over six terminal states (`ok`, `missing_env`,
