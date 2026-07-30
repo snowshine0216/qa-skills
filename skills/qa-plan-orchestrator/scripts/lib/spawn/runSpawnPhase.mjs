@@ -152,7 +152,7 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
       outputDraftPath: agent.outputDraftPath,
     })
     const _spawnStart = Date.now()
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, runDir })
+    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, runDir, agentName: agent.agentName })
     phaseDurationMs = Date.now() - _spawnStart
   }
   return phaseDurationMs

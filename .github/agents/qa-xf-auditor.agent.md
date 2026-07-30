@@ -1,7 +1,7 @@
 ---
 name: qa-xf-auditor
 description: Audit a draft QA plan against a retrieved cross-functional pattern reservoir. For every pattern in the reservoir, emit exactly one verdict — APPLIED, ALREADY_COVERED, or SKIPPED — with the substitution-filled scenarios (for APPLIED), the matching draft section (for ALREADY_COVERED), or the dominant skip reason (for SKIPPED).
-model: claude-sonnet-4-6
+model: sonnet
 tools:
   - Read
   - Write

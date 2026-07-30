@@ -7,6 +7,7 @@ import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mj
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { normalizeRequestedSourceFamilies, normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { readLinkedKeys } from '../evidence/linkedKeySetIO.mjs'
+import { agentNameForSourceFamily, SUPPORTING_ISSUE_AGENT_NAME } from '../spawn/agentNames.mjs'
 import { buildSupportingIssueSpawnRequest } from './supplementalSpawnRequests.mjs'
 import { buildKnowledgePackSource, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
 
@@ -108,6 +109,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task, { linkedKeys })
     return {
       agentId: sourceFamily,
+      agentName: agentNameForSourceFamily(sourceFamily),
       prompt: getNormalizedTaskText(request),
       outputFile: join(runDir, `phase1_${sourceFamily}_output.md`),
     }
@@ -117,6 +119,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     const request = buildSupportingIssueSpawnRequest({ featureId, supportingIssueKey, runDir })
     return {
       agentId: `supporting-${supportingIssueKey}`,
+      agentName: SUPPORTING_ISSUE_AGENT_NAME,
       prompt: getNormalizedTaskText(request),
       outputFile: join(runDir, `phase1_supporting_${supportingIssueKey}_output.md`),
     }

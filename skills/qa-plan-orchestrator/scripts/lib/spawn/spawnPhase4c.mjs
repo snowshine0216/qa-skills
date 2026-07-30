@@ -14,6 +14,7 @@ import { parseDraftScenarioEntries } from '../promptDrafting/draftScenarioEntrie
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, COMPRESS_GROUP_THRESHOLD } from '../promptDrafting/compressEngine.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
+import { agentNameForPhase } from './agentNames.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawnRoundFeedback.mjs'
 
 async function writeCompress4cDraft(runDir, round, plan) {
@@ -78,7 +79,7 @@ async function dispatchAndApplyPhase4cGroups(featureId, runDir, { candidateDraft
   const compressRoundFeedback = await loadSpawnRoundFeedback(runDir, 'phase4c')
   const agents = compressGroups.map((g) => ({
     agentId: `phase4c-${g.gid}`,
-    agentName: 'qa-compress',
+    agentName: agentNameForPhase('phase4c'),
     prompt: prependSpawnRoundFeedback(buildCompressGroupPrompt({ featureId, runDir, group: g, round, candidateDraft }), compressRoundFeedback),
     outputFile: join(runDir, `compress_group_${g.gid}_r${round}.json`),
   }))

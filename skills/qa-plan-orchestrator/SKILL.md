@@ -636,7 +636,28 @@ at all). See the ADR 0025 amendment for the full trace; do not re-add
 | 3 | `HALT_UX_PREFLIGHT` — Figma/UX evidence preflight (Phase 0.5 and its `--refine` mirror) |
 | 4 | `HALT_REFINE_PARSE` — `--refine` baseline parse-lint halt |
 | 5 | `HALT_ROUTING_UNCONFIRMED` — the ask-once feature-decision gate (both fresh and `--refine`) |
-| **6** | **new** — required-consumption gate (§3 above), both fresh and `--refine` |
+| 6 | required-consumption gate (§3 above), both fresh and `--refine` |
+| **7** | **new** — `HALT_AGENT_IDENTITY_UNRESOLVED`, the spawn-time agent-identity gate (§ below) |
+
+### Agent-identity gate — exit code 7
+
+Every dispatch this skill makes must name an agent that exists in **both**
+`.github/agents/` and `.claude/agents/` and declares a `model:` of `haiku`,
+`sonnet` or `opus`. `assertAgentIdentity` (in `scripts/lib/spawn/`) checks this
+before any manifest is written, so a run that could not attribute its llm call
+does not make the call either.
+
+The names live in one place, `scripts/lib/spawn/agentNames.mjs` — per phase, per
+phase-1 source family, plus the supporting-issue and UX-probe dispatches. The
+gate reports **every** unresolved agent in a fan-out at once, not just the first,
+because phase 1 dispatches four families in a single manifest.
+
+Why it is a halt rather than a warning: the model a subagent runs at is honored
+only when it is invoked BY `agentName`, so an anonymous dispatch does not merely
+lose its label on the dashboard — it loses the model pin too, and silently runs
+at whatever the dispatching session happened to be using. That is the 2026-07-28
+BCIN-8194 pilot's P4b.1/P4b.2 annotations, and this gate is what makes them
+unrepeatable rather than merely visible.
 
 ### Running the live canary
 

@@ -29,11 +29,16 @@ async function captureManifest(agentId, prompt, outputFile, opts = {}) {
 }
 
 describe('buildOrchManifest — agentName field', () => {
-  it('omits agentName when not provided', async () => {
+  it('refuses to build a manifest at all when agentName is not provided', async () => {
+    // This case used to assert that the manifest simply omitted the field. It
+    // is now unreachable: an anonymous dispatch loses both its trace attribution
+    // and its model pin, so assertAgentIdentity refuses it before any manifest
+    // is written. See scripts/lib/spawn/assertAgentIdentity.mjs.
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
-      const manifest = await captureManifest('phase4a', 'do stuff', join(dir, 'phase4a_output.md'), { phaseId: 'phase4a' })
-      expect(manifest.requests[0].openclaw).not.toHaveProperty('agentName')
+      await expect(
+        captureManifest('phase4a', 'do stuff', join(dir, 'phase4a_output.md'), { phaseId: 'phase4a' })
+      ).rejects.toThrow(/HALT_AGENT_IDENTITY_UNRESOLVED/)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -62,7 +67,7 @@ describe('buildOrchManifest — agentName field', () => {
   it('omits output_draft_path when not provided', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
-      const manifest = await captureManifest('phase4a', 'do stuff', join(dir, 'phase4a_output.md'), { phaseId: 'phase4a' })
+      const manifest = await captureManifest('phase4a', 'do stuff', join(dir, 'phase4a_output.md'), { phaseId: 'phase4a', agentName: 'qa-subcategory-drafter' })
       expect(manifest.requests[0].openclaw.args).not.toHaveProperty('output_draft_path')
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -118,16 +123,16 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
 
   it('throws OrchestratorSpawnSignal when SPAWN_BRIDGE=orchestrator', async () => {
     const agents = [
-      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
-      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
+      { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
+      { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
     ]
     await expect(runSourceFamilyAgents(agents)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 
   it('writes a valid openclaw manifest file with 2 requests', async () => {
     const agents = [
-      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
-      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
+      { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
+      { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
     ]
     let signal
     try {
@@ -153,8 +158,8 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     await writeFile(bPath, 'done B\n', 'utf8')
 
     const results = await runSourceFamilyAgents([
-      { agentId: 'agent-a', prompt: 'Prompt A', outputFile: aPath },
-      { agentId: 'agent-b', prompt: 'Prompt B', outputFile: bPath },
+      { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: aPath },
+      { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: bPath },
     ])
 
     expect(results).toHaveLength(2)
@@ -187,7 +192,7 @@ describe('runSingleAgent — orchestrator mode', () => {
     const outputFile = join(tmpDir, 'out.md')
     let signal
     try {
-      await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3' })
+      await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3', agentName: 'qa-coverage-mapper' })
     } catch (err) {
       signal = err
     }
@@ -205,7 +210,7 @@ describe('runSingleAgent — orchestrator mode', () => {
     const outputFile = join(tmpDir, 'out.md')
     await writeFile(outputFile, 'precomputed output\n', 'utf8')
 
-    const result = await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3' })
+    const result = await runSingleAgent('my-agent', 'Test prompt', outputFile, { phaseId: 'phase3', agentName: 'qa-coverage-mapper' })
     expect(result.status).toBe('completed')
     expect(result.output).toContain('precomputed output')
   })
@@ -229,7 +234,7 @@ describe('orchestrator prompt sidecar', () => {
   it('runSingleAgent writes <outputFile>.prompt.txt so cost-tracker can estimate input tokens', async () => {
     const outputFile = join(tmpDir, 'phase6_output.md')
     try {
-      await runSingleAgent('phase6-agent', 'The orchestrator dispatched prompt body', outputFile, { phaseId: 'phase6' })
+      await runSingleAgent('phase6-agent', 'The orchestrator dispatched prompt body', outputFile, { phaseId: 'phase6', agentName: 'qa-quality-refactor' })
     } catch (err) {
       if (!(err instanceof OrchestratorSpawnSignal)) throw err
     }
@@ -242,8 +247,8 @@ describe('orchestrator prompt sidecar', () => {
     const bPath = join(tmpDir, 'b.md')
     try {
       await runSourceFamilyAgents([
-        { agentId: 'agent-a', prompt: 'Prompt A body', outputFile: aPath },
-        { agentId: 'agent-b', prompt: 'Prompt B body', outputFile: bPath },
+        { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A body', outputFile: aPath },
+        { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B body', outputFile: bPath },
       ])
     } catch (err) {
       if (!(err instanceof OrchestratorSpawnSignal)) throw err
@@ -273,7 +278,7 @@ describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', (
     // With SPAWN_BRIDGE=stub, callBridge() is called but returns immediately.
     // The function resolves (returns results array) or rejects with a non-OrchestratorSpawnSignal error.
     // Either way, OrchestratorSpawnSignal must NOT be thrown.
-    const agents = [{ agentId: 'agent-a', prompt: 'Prompt', outputFile: '/tmp/out.md' }]
+    const agents = [{ agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile: '/tmp/out.md' }]
     let threw = null
     try {
       await runSourceFamilyAgents(agents)

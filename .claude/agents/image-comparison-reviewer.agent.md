@@ -1,7 +1,7 @@
 ---
 name: image-comparison-reviewer
 description: Reviews visual regression failures from Spectre — classifies diff as false alarm, real failure, intentional update, or unknown
-model: claude-haiku-4-5
+model: haiku
 ---
 
 Analyze the Jenkins image comparison failure described in the task. Compare the baseline and actual screenshots visually.

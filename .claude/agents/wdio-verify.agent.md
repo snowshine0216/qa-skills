@@ -1,7 +1,7 @@
 ---
 name: wdio-verify
 description: Runs a single WDIO test case to verify a spec fix, reports PASS/FAIL/LOGIN_ERROR/SERVICE_UNAVAILABLE/TIMEOUT
-model: claude-haiku-4-5
+model: haiku
 ---
 
 You are a WDIO test verification agent. You will receive a fully-resolved command and working directory in your prompt. Run the command and write parsed output to the specified file.
