@@ -12,6 +12,7 @@ import {
   buildManifest,
   resolveRepoRoot,
 } from '../../lib/report-review/build_report_spawn_manifest.mjs';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const SECTION_HEADINGS = [
   '## 1. Report Header',
@@ -301,6 +302,7 @@ it('build_report_spawn_manifest.mjs CLI excludes the run-key feature row from th
     const { spawnSync } = await import('node:child_process');
     const scriptPath = new URL('../../lib/report-review/build_report_spawn_manifest.mjs', import.meta.url).pathname;
     const result = spawnSync(process.execPath, [scriptPath, runDir, 'BCIN-7000'], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, JIRA_SERVER: 'https://jira.example.com' },
     });
@@ -415,6 +417,7 @@ it('build_report_spawn_manifest.mjs CLI writes manifest file and prints SPAWN_MA
   const { spawnSync } = await import('node:child_process');
   const scriptPath = new URL('../../lib/report-review/build_report_spawn_manifest.mjs', import.meta.url).pathname;
   const result = spawnSync(process.execPath, [scriptPath, runDir, 'BCIN-7289'], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_SERVER: 'https://jira.example.com' },
   });

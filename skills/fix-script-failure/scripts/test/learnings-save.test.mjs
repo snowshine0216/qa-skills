@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-save');
@@ -32,7 +33,7 @@ function seedPattern(id, fm) {
 }
 
 function runSave(payload) {
-  const r = spawnSync('node', [CLI, '--root', root], { input: JSON.stringify(payload), encoding: 'utf8' });
+  const r = spawnSync('node', [CLI, '--root', root], { timeout: NODE_TIMEOUT_MS, input: JSON.stringify(payload), encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`exit ${r.status}: ${r.stderr}`);
   return JSON.parse(r.stdout);
 }
@@ -180,6 +181,7 @@ describe('bin/learnings-save', () => {
     });
 
     const r = spawnSync('node', [CLI, '--root', root], {
+      timeout: NODE_TIMEOUT_MS,
       input: JSON.stringify({
         trigger: 'pass-iter-gt-0', tcId: 'TCres', specFile: 'a.spec.js', iterations: 1,
         commitSha: 'abcabca', errorMsg: 'matching-sig appeared', diffSummary: 'd', plannerErrorType: 't',

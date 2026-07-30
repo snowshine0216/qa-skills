@@ -3,6 +3,7 @@ import { chmod, mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../phase3.sh', import.meta.url).pathname;
 
@@ -31,7 +32,7 @@ it('normalizes defects and extracts unique pr links', async () => {
     }),
   );
 
-  const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], { encoding: 'utf8' });
+  const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], { timeout: BASH_TIMEOUT_MS, encoding: 'utf8' });
 
   expect(result.status).toBe(0);
   const index = JSON.parse(await readFile(join(runDir, 'context', 'defect_index.json'), 'utf8'));
@@ -40,7 +41,7 @@ it('normalizes defects and extracts unique pr links', async () => {
   expect(links).toEqual(['https://github.com/org/repo/pull/12']);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('forces a real child refresh when a reused legacy final run lacks summary source context', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-phase3-release-'));
@@ -107,6 +108,7 @@ echo "PHASE5_DONE"
   await chmod(orchestrateScript, 0o755);
 
   const result = spawnSync('bash', [SCRIPT, '26.03', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -129,7 +131,7 @@ echo "PHASE5_DONE"
   expect(featureSummary.open_high_defects).toBe(1);
 
   await rm(root, { recursive: true, force: true });
-});
+}, 65000);
 
 it('synthesizes missing feature summary before rerunning an explicit refresh child with an existing final report', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-phase3-release-synthesize-'));
@@ -207,6 +209,7 @@ exit 99
   await chmod(orchestrateScript, 0o755);
 
   const result = spawnSync('bash', [SCRIPT, '26.03', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -228,7 +231,7 @@ exit 99
   expect(featureSummary.pr_count).toBe(1);
 
   await rm(root, { recursive: true, force: true });
-});
+}, 65000);
 
 it('passes release feature title hint to child feature runs', async () => {
   const root = await mkdtemp(join(tmpdir(), 'defects-analysis-phase3-release-title-hint-'));
@@ -305,6 +308,7 @@ echo "PHASE5_DONE"
   await chmod(orchestrateScript, 0o755);
 
   const result = spawnSync('bash', [SCRIPT, '26.04', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -318,4 +322,4 @@ echo "PHASE5_DONE"
   expect(hints[0]).toBe('Auto Dashboard Reliability Improvements');
 
   await rm(root, { recursive: true, force: true });
-});
+}, 65000);

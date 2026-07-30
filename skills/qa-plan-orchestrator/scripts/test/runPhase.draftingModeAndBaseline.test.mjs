@@ -192,7 +192,7 @@ describe('task.drafting_mode is stamped once and stays sticky across a flag on -
     task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.drafting_mode).toBe('exhaustive')
     expect(String(third.stderr)).not.toContain('drafting_mode stamp')
-  })
+  }, 65000)
 
   it('a task.json with no drafting_mode (pre-003) behaves as legacy when the env is off', () => {
     const featureId = 'TEST-DRAFTING-MODE-2'

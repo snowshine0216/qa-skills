@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = resolve(__dirname, 'strategy-test-cost')
@@ -11,6 +12,7 @@ const tempRoots = []
 
 function runCli(args) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env },
   })
@@ -59,7 +61,7 @@ describe('strategy-test-cost CLI', () => {
     expect(report.totals.total_tokens).toBe(15)
     expect(report.stages[0]).toMatchObject({ stage: 'Execute Scenario 1', attempt: 1 })
     expect(readFileSync(join(runDir, 'cost_report.md'), 'utf8')).toContain('Token scope: run-level only')
-  })
+  }, 85000)
 
   it('bootstraps the run directory when start is called before init', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -71,7 +73,7 @@ describe('strategy-test-cost CLI', () => {
     expect(existsSync(join(runDir, 'stage_index.json'))).toBe(true)
     expect(runCli(['end', runDir, 'Attach Chrome']).status).toBe(0)
     expect(runCli(['aggregate', runDir, '--run-id', 'bootstrap']).status).toBe(0)
-  })
+  }, 65000)
 
   it('returns exit code 1 when start is called without a stage argument', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -126,7 +128,7 @@ describe('strategy-test-cost CLI', () => {
 
     const index = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
     expect(index.stages).toMatchObject([{ stage: 'Keep Stage', attempt: 1 }])
-  })
+  }, 65000)
 
   it('records trimmed stage names as a single aggregated stage', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -143,7 +145,7 @@ describe('strategy-test-cost CLI', () => {
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.stages).toHaveLength(1)
     expect(report.stages[0]).toMatchObject({ stage: 'Trim Stage', attempt: 1 })
-  })
+  }, 85000)
 
   it('fails instead of recreating a malformed stage index', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -179,7 +181,7 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages).toMatchObject([
       { stage: 'Event Only Stage', attempt: 1, duration_ms: expect.any(Number) },
     ])
-  })
+  }, 65000)
 
   it('recovers aggregate from stage_index.json.bak', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -199,7 +201,7 @@ describe('strategy-test-cost CLI', () => {
     const repairedIndex = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
     expect(report.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
     expect(repairedIndex.stages[0]).toMatchObject({ stage: 'Recover Stage', attempt: 1 })
-  })
+  }, 65000)
 
   it('recovers aggregate when stage_index.json is missing and only .bak remains', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -219,7 +221,7 @@ describe('strategy-test-cost CLI', () => {
     const repairedIndex = JSON.parse(readFileSync(join(runDir, 'stage_index.json'), 'utf8'))
     expect(report.stages[0]).toMatchObject({ stage: 'Recover Missing Primary', attempt: 1 })
     expect(repairedIndex.stages[0]).toMatchObject({ stage: 'Recover Missing Primary', attempt: 1 })
-  })
+  }, 65000)
 
   it('skips corrupt cost_events.jsonl lines during aggregate', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -239,7 +241,7 @@ describe('strategy-test-cost CLI', () => {
     const result = runCli(['aggregate', runDir, '--run-id', 'corrupt-events'])
     expect(result.status).toBe(0)
     expect(result.stderr).toContain('skipping corrupt events line 2')
-  })
+  }, 65000)
 
   it('reports the original line number for corrupt events even with blank lines', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -261,7 +263,7 @@ describe('strategy-test-cost CLI', () => {
     const result = runCli(['aggregate', runDir, '--run-id', 'corrupt-events-line-numbers'])
     expect(result.status).toBe(0)
     expect(result.stderr).toContain('skipping corrupt events line 4')
-  })
+  }, 65000)
 
   it('warns when aggregate --run-id overrides the stored run_id', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -280,7 +282,7 @@ describe('strategy-test-cost CLI', () => {
 
     expect(report.run_id).toBe('from-flag')
     expect(index.run_id).toBe('from-init')
-  })
+  }, 45000)
 
   it('keeps the first duplicate stage_index entry during aggregate', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -303,7 +305,7 @@ describe('strategy-test-cost CLI', () => {
 
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.stages).toHaveLength(1)
-  })
+  }, 45000)
 
   it('produces an empty-stages report when aggregate is called after init only', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -320,7 +322,7 @@ describe('strategy-test-cost CLI', () => {
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.stages).toHaveLength(0)
     expect(report.totals.total_tokens).toBe(0)
-  })
+  }, 45000)
 
   it('returns exit code 1 for an invalid stage name', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -376,7 +378,7 @@ describe('strategy-test-cost CLI', () => {
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.run_usage).toBeNull()
     expect(report.totals.total_tokens).toBe(0)
-  })
+  }, 65000)
 
   it('returns exit code 1 when cost_events.jsonl exists but cannot be read', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -391,7 +393,7 @@ describe('strategy-test-cost CLI', () => {
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('unable to read cost_events.jsonl')
-  })
+  }, 45000)
 
   it('records start and end events for attempt 2 and produces two stage rows after aggregate', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -411,7 +413,7 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages.find((s) => s.attempt === 1)).toBeDefined()
     expect(report.stages.find((s) => s.attempt === 2)).toBeDefined()
     expect(report.stages.every((s) => s.stage === 'Execute Scenario 1')).toBe(true)
-  })
+  }, 125000)
 
   it('keeps duration at 0 when a stage is ended before any start event exists', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
@@ -430,5 +432,5 @@ describe('strategy-test-cost CLI', () => {
       started_at: null,
       duration_ms: 0,
     })
-  })
+  }, 65000)
 })

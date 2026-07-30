@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/featureRouting/decisionContext.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // File-relative so the path is identical whether the run starts at the repository
 // root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).
@@ -74,7 +75,7 @@ describe('runRefine — REFINE_NOOP subprocess smoke (Task 5.5 Step 5)', () => {
       }, null, 2),
     )
 
-    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { encoding: 'utf8', env })
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env })
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).toMatch(/REFINE_NOOP/)

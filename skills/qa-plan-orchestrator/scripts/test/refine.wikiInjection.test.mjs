@@ -21,6 +21,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const REFINE_BIN = fileURLToPath(new URL('../lib/refine.mjs', import.meta.url))
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -77,6 +78,7 @@ describe('runRefine — post-finalization wiki hook (finding #3)', () => {
   let knowledgeDir
 
   const runRefine = (extraEnv = {}) => spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { buildNotificationPayload } from '../notify_teams.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = new URL('../notify_teams.mjs', import.meta.url).pathname
 
@@ -24,6 +25,7 @@ it('stores notification_pending on failure (TEAMS_NOTIFY_SHOULD_FAIL=1)', async 
   await writeFile(finalPath, '# Final Report\n')
 
   const result = spawnSync('node', [SCRIPT, runDir, finalPath], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, TEAMS_NOTIFY_SHOULD_FAIL: '1' },
   })
@@ -49,6 +51,7 @@ it('clears notification_pending on success (TEAMS_NOTIFY_SHOULD_FAIL=0)', async 
   await writeFile(finalPath, '# Final Report\n')
 
   const result = spawnSync('node', [SCRIPT, runDir, finalPath], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, TEAMS_NOTIFY_SHOULD_FAIL: '0' },
   })
@@ -61,7 +64,7 @@ it('clears notification_pending on success (TEAMS_NOTIFY_SHOULD_FAIL=0)', async 
 })
 
 it('exits 1 when called without required args', () => {
-  const result = spawnSync('node', [SCRIPT], { encoding: 'utf8' })
+  const result = spawnSync('node', [SCRIPT], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' })
   expect(result.status).toBe(1)
   expect(result.stderr).toMatch(/Usage:/)
 })

@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../phase2.sh', import.meta.url).pathname;
 
@@ -29,6 +30,7 @@ it('writes jira_raw and per-issue files from provided fixture json', async () =>
   };
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw) },
   });
@@ -40,7 +42,7 @@ it('writes jira_raw and per-issue files from provided fixture json', async () =>
   expect(issue.key).toBe('BUG-1');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('reuses cached jira_raw.json for generate_from_cache without refetching', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-cache-'));
@@ -71,6 +73,7 @@ it('reuses cached jira_raw.json for generate_from_cache without refetching', asy
   await writeFile(join(runDir, 'run.json'), '{"data_fetched_at":"2026-03-10T12:00:00Z"}\n');
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: '/definitely/missing' },
   });
@@ -80,7 +83,7 @@ it('reuses cached jira_raw.json for generate_from_cache without refetching', asy
   expect(raw.issues[0].key).toBe('BUG-CACHED');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('reuses cached jira_raw.json for smart_refresh without refetching', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-smart-refresh-'));
@@ -111,6 +114,7 @@ it('reuses cached jira_raw.json for smart_refresh without refetching', async () 
   await writeFile(join(runDir, 'run.json'), '{"data_fetched_at":"2026-03-10T12:00:00Z"}\n');
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: '/definitely/missing' },
   });
@@ -120,7 +124,7 @@ it('reuses cached jira_raw.json for smart_refresh without refetching', async () 
   expect(raw.issues[0].key).toBe('BUG-SMART');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('handles empty feature scope without crashing live extraction', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-empty-'));
@@ -133,6 +137,7 @@ it('handles empty feature scope without crashing live extraction', async () => {
   await writeFile(join(runDir, 'run.json'), '{"data_fetched_at":null}\n');
 
   const result = spawnSync('bash', [SCRIPT, 'project = BCIN', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: '/definitely/missing' },
   });
@@ -142,7 +147,7 @@ it('handles empty feature scope without crashing live extraction', async () => {
   expect(raw).toEqual({ issues: [] });
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('blocks generate_from_cache when jira_raw.json is missing', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-missing-cache-'));
@@ -154,6 +159,7 @@ it('blocks generate_from_cache when jira_raw.json is missing', async () => {
   );
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: '/definitely/missing' },
   });
@@ -162,7 +168,7 @@ it('blocks generate_from_cache when jira_raw.json is missing', async () => {
   expect(result.stdout + result.stderr).toMatch(/CACHE_REQUIRED_MISSING/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('uses direct JQL extraction for reporter_scope_jql runs', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-jql-'));
@@ -195,10 +201,11 @@ fi
 exit 1
 `,
   );
-  spawnSync('chmod', ['+x', jiraStub], { encoding: 'utf8' });
+  spawnSync('chmod', ['+x', jiraStub], { timeout: SMALL_BINARY_TIMEOUT_MS, encoding: 'utf8' });
 
   const rawInput = 'project = BCIN AND issuetype = Defect';
   const result = spawnSync('bash', [SCRIPT, rawInput, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: jiraStub },
   });
@@ -211,7 +218,7 @@ exit 1
   expect(log).not.toMatch(/project list/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 69000);
 
 it('feature-based extraction JQL uses linkedIssues + parent + Parent Link (not text~)', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase2-jql-linked-'));
@@ -243,9 +250,10 @@ fi
 exit 1
 `,
   );
-  spawnSync('chmod', ['+x', jiraStub], { encoding: 'utf8' });
+  spawnSync('chmod', ['+x', jiraStub], { timeout: SMALL_BINARY_TIMEOUT_MS, encoding: 'utf8' });
 
   const result = spawnSync('bash', [SCRIPT, 'FEAT-1', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, JIRA_CLI_SCRIPT: jiraStub },
   });
@@ -259,4 +267,4 @@ exit 1
   expect(log).not.toMatch(/text ~ "FEAT-1"/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 69000);

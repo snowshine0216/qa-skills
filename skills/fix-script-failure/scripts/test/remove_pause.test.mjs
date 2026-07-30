@@ -3,11 +3,12 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'lib', 'remove_pause.mjs');
 
 function run(args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [SCRIPT, ...args], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
 }
 
 describe('remove_pause.mjs', () => {

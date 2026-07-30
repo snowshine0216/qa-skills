@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot } from '../../../../../test-support/testRoots.mjs'
+import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const REPO_ROOT = repoRoot()
 const SKILL_ROOT = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator')
@@ -24,6 +25,7 @@ const SKILL_MD = readFileSync(join(SKILL_ROOT, 'SKILL.md'), 'utf8')
 
 function helpText() {
   const r = spawnSync('bash', [join(SKILL_ROOT, 'scripts', 'run.sh'), '--help'], {
+    timeout: BASH_TIMEOUT_MS,
     cwd: REPO_ROOT,
     encoding: 'utf8',
   })

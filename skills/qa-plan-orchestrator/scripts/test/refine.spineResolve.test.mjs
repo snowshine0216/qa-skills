@@ -14,6 +14,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveDecisionContext, buildCapabilityLifecycleFingerprint } from '../lib/featureRouting/decisionContext.mjs'
 import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // Issue #365: resolve the module-under-test relative to THIS test file, not the
 // CWD — otherwise running from the skill dir doubled the path and every
@@ -89,6 +90,7 @@ function seedRunDir(FID) {
 // repeats it explicitly for legibility.
 function run(runDir, featureId = FEATURE_ID, envOverrides = {}) {
   return spawnSync(process.execPath, [REFINE_BIN, featureId, runDir], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ENABLE_CAPABILITY_FETCH: '0', ...envOverrides },
   })
@@ -332,7 +334,7 @@ describe('runRefine — evidence manifest reflects the post-refresh spine across
     expect(round2.stdout).toMatch(/REFINE_NOOP/)
     expect(round2.stdout).not.toMatch(/\.orch-refine/)
     expect(round2.stdout).not.toMatch(/REFINE_SPINE_STALE/)
-  })
+  }, 45000)
 })
 
 // Ship-blocked fix round 1, P0-C: resolveRefineSpine rebuilt the spine from the
@@ -646,5 +648,5 @@ describe('runRefine — required evidence not consumed HARD-BLOCKS refine too (T
     const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
     expect(onDisk).not.toEqual(REQUIRED_STALE_SPINE)
     expect(onDisk.capability_applicability).toBe('not-applicable')
-  })
+  }, 45000)
 })

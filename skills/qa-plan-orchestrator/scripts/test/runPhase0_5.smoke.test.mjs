@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
@@ -34,7 +35,7 @@ describe('phase0_5 (subprocess smoke)', () => {
 
   it('skips cleanly when no figma url is seeded', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0001', seed_figma_url: null })
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0001', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0001', runDir], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_0_5_SKIPPED/)
   })
@@ -43,7 +44,7 @@ describe('phase0_5 (subprocess smoke)', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0002', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     seedProbe(runDir, 'BCIN-0002', NEVER_REACHED)
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0002', runDir],
-      { cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, FQPO_ALLOW_PROVISIONAL_UX: 'true' } })
+      { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, FQPO_ALLOW_PROVISIONAL_UX: 'true' } })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_0_5_PROVISIONAL/)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
@@ -58,7 +59,7 @@ describe('phase0_5 (subprocess smoke)', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0003', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     seedProbe(runDir, 'BCIN-0003', NEVER_REACHED)
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0003', runDir],
-      { cwd: SKILL_ROOT, encoding: 'utf8' })
+      { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(3)
     expect(res.stdout).toMatch(/HALT_UX_PREFLIGHT/)
     expect(res.stdout).toMatch(/never reached — browser: no window opened/)
@@ -68,7 +69,7 @@ describe('phase0_5 (subprocess smoke)', () => {
   it('halts with the login-wall reason when the design WAS reached but nobody is logged in', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0004', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     seedProbe(runDir, 'BCIN-0004', LOGIN_WALL)
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0004', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0004', runDir], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(3)
     expect(res.stdout).toMatch(/showed unauthenticated markers \(a login wall\)/)
     expect(res.stdout).toMatch(/log in inside the browser window/)
@@ -77,7 +78,7 @@ describe('phase0_5 (subprocess smoke)', () => {
   it('passes when the probe reports an authenticated design page', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0005', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     seedProbe(runDir, 'BCIN-0005', AUTHED)
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0005', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0005', runDir], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_0_5_COMPLETE/)
   })
@@ -88,7 +89,7 @@ describe('phase0_5 (subprocess smoke)', () => {
   it('archives the probe away so a stale result cannot halt the next --resume', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0006', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     seedProbe(runDir, 'BCIN-0006', LOGIN_WALL)
-    spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0006', runDir], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0006', runDir], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(existsSync(join(runDir, 'ux_access_probe_BCIN-0006.json'))).toBe(false)
     expect(readdirSync(runDir).filter((f) => f.startsWith('ux_access_probe_pre-decision_'))).toHaveLength(1)
   })
@@ -98,7 +99,7 @@ describe('phase0_5 (subprocess smoke)', () => {
   it('dispatches the two-tier probe agent when no probe artifact exists yet', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0007', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0007', runDir],
-      { cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+      { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/SPAWN_MANIFEST: /)
 

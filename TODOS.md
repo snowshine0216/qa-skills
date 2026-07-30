@@ -540,6 +540,12 @@ blamed. Closed in that pass:
 `HELPER-RECURSION`, `CONSTANT-SCOPE`. `UNBOUNDED-SPAWN` is the load-bearing one: a spawn with
 no `timeout` is not modelled at all.
 
+8. **An IMPORTED numeric const** now resolves, so a measured bound lives in ONE module
+   (`test-support/childTimeouts.mjs`) instead of being restated in every file that uses it.
+   The gate still performs no I/O — the repo-walking caller supplies the values, and only
+   names actually imported from that one module resolve. This was previously listed here as
+   open. Note it does NOT retire `IMPORTED-HELPER`: an imported *helper* is still not followed.
+
 **2026-07-30 — `lib/` and `test-support/` are now fully bounded** (prompt 3). All 52 unbounded
 exec sites there carry a measured bound, so **0 remain in the verify scope**. Two bounds, because
 one number provably does not fit both: `git` children measured 901ms idle / **1494ms** under six
@@ -547,19 +553,53 @@ concurrent full-suite runs (~2x, 382 samples) and are bounded at 4000; the singl
 measured 720ms idle / **9634ms** loaded (**13.4x**) and is bounded at 30000. Method and per-file
 numbers: `docs/handoffs/2026-07-30-unbounded-exec-bounds.md`.
 
-**256 unbounded exec calls remain, every one under `skills/` or `bin/`** — worst are
-`fix-script-failure/phase4.test.mjs` (24), `bin/qa-skills.test.mjs` (22), and
-`defects-analysis/phase1.test.mjs` (17). These are the sites that actually gate prompt 2: its
-39 inversions were measured by assuming a 30000ms bound on children that declare none, so the
-static gate cannot see them until they are bounded. Correcting an earlier claim — prompt 3's own
-site list was entirely inside `lib/`/`test-support/` and never overlapped prompt 2's files, so
-finishing it does **not** on its own unblock prompt 2.
+**2026-07-30 — prompt 2 done for the four concentrated areas.** The site count was 247 in
+`.test.mjs` under `skills/`+`bin/` (the "256" also counted ~38 sites in PRODUCTION `.mjs`,
+which are deliberately excluded — a timeout on a real `jira`/`confluence`/`agent-browser`
+call is a product behaviour change, and the gate never reads those files). **192 sites across
+49 files** are now bounded in `defects-analysis`, `fix-script-failure`,
+`qa-plan-orchestrator` and `bin/`; **120 budget inversions** became visible and were fixed by
+raising the budget, never by lowering a measured bound.
 
-**Also open:** the nine pre-existing over-budget inversions in `qa-plan-orchestrator` listed in
-`test-support/spawnBudgetExemptions.json`. They need a runtime spawn count per skill before a
-number can be set (prompt 2). The gate fails on a STALE exemption, so that list cannot rot.
+**The nine `qa-plan-orchestrator` exemptions are RESOLVED and the list is empty.** Every one
+needed 45000-125000ms, so none needed the 110000ms the old note feared would be arbitrary.
 
-**Effort:** S (what remains)
+Four bounds, because one number provably fits none of them
+(derivation in `test-support/childTimeouts.mjs`, 486 uncensored samples over idle/3x/6x):
+`SMALL_BINARY_TIMEOUT_MS` 4000 (git 1355 max at 6x, 1.5x amplification — flat),
+`NODE_TIMEOUT_MS` 20000, `BASH_TIMEOUT_MS` 60000 (10203 idle -> 84700 at 6x, **8.3x**),
+`ORCHESTRATOR_TIMEOUT_MS` 115000. Two corrections came out of the measurement:
+
+- the previous pass's **13.4x node amplification does not hold** — it had TWO samples, and its
+  own handoff flagged it as a thin read. With 185 samples this class amplifies ~2.1x, like
+  `git`. The worst absolute observation barely moved (9634 -> 9512); the margin it deserves did,
+  so the node bound is now 20000 rather than 30000.
+- **"bound at 3x the 6x worst case" must not be applied mechanically.** For `bash` that is
+  255000ms. What ruled it out is a 6x A/B on the same 58 files: bounded **31 of 454** failing
+  vs unbounded **52 of 454**. Tighter bounds are better under load, because the dominant 6x
+  failure mode is tests blocking each other's workers.
+- **`spawnSync` has NO effective ceiling, and an earlier note here saying otherwise was
+  wrong.** vitest's `testTimeout` is a timer on the worker thread that `spawnSync` blocks, so
+  it cannot fire until the child returns. On the unbounded tree single tests ran 489408ms and
+  **1000768ms** against declared 120000ms budgets. Nearly every site in this pass is
+  `spawnSync`, so a declared `timeout:` is the only thing capping these children at all.
+
+**Still open — 55 sites across 14 small skills** (`qa-summary`, `strategy-knowledge`,
+`confluence`, `daily-update`, `ready-defects`, `fix-tracker`, `ocu-sanity-test`,
+`strategy-object-inventory`, `analyze-job-report`, `jenkins`, `library-language-users`,
+`single-defects-analysis`, `qa-browser-test`, plus `qa-plan-gap-miner`'s remainder). Same child
+classes, so the bounds above apply unchanged; the codemod that applied the 192 was dry-run clean
+across all 247 with zero refusals. What is NOT free is the per-skill verification and the
+budget inversions each will surface.
+
+**Two files are cost problems a bound cannot fix**, both flagged in place rather than absorbed:
+`defects-analysis/orchestrate.integration.test.mjs` (children measured **65283ms idle** and
+**515901ms at 6x**; bounded at 115000 to fit the 120000 budget it already declared) and
+`fix-script-failure/iteration-loop.test.mjs` (twelve sequential bash children in one test, so
+the honest sum is a **725000ms** budget). Both are prompt 5's shape — restructuring the tests,
+not renumbering them.
+
+**Effort:** S (the 55 remaining sites)
 **Priority:** P2
 **Depends on:** none
 

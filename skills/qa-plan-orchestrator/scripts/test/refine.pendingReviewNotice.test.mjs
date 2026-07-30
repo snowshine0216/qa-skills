@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // File-relative so the path is identical whether the run starts at the repository
 // root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).
@@ -106,6 +107,7 @@ function seedIsolatedParityMap() {
 // `...process.env`), but this repeats it explicitly for legibility.
 function run(runDir, envOverrides = {}) {
   return spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ENABLE_CAPABILITY_FETCH: '0', ...envOverrides },
   })

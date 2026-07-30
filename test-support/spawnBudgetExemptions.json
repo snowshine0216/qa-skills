@@ -1,31 +1,12 @@
 {
   "_what": "Tests whose spawn budgets lib/spawnTimeoutBudget.mjs knows do not hold, listed so the gate can go green on everything else and still fail on anything NEW.",
-  "_why": "These nine are PRE-EXISTING over-budget inversions in qa-plan-orchestrator, not a consequence of the headroom rule: each one's declared budget is already smaller than the plain sum of its spawn timeouts, so it could not survive its own worst case under the old `sum <= budget` rule either. The old gate never reported them because every one reaches its children through a helper. They belong to the workstream in docs/handoffs/2026-07-30-next-prompts.md prompt 2, which requires MEASURING the real spawn count per skill before setting a number — the honest fix for a 3x test may be lowering its spawn timeouts, not declaring a 110000ms budget.",
+  "_why": "EMPTY, and that is the ratchet closing. This file held nine pre-existing qa-plan-orchestrator inversions, waived with the note that they 'belong to the workstream in docs/handoffs/2026-07-30-next-prompts.md prompt 2, which requires MEASURING the real spawn count per skill before setting a number'. That measurement was done on 2026-07-30 (three arms, idle/3x/6x, 486 uncensored samples; derivation in test-support/childTimeouts.mjs), and all nine were resolved the way the old note said was the honest option: each budget raised to the sum of its spawns plus the setup headroom, no spawn bound lowered to make a budget fit. Every one needed 45000-125000ms, so none of them needed the 110000ms the note feared was arbitrary — the numbers came out of the arithmetic.",
   "_rules": [
     "Keyed by repo-relative path -> exact test name, because a line number drifts the moment anyone edits above it.",
     "A listed entry that no longer produces a finding FAILS the gate. An exemption that has quietly stopped covering anything is worse than no exemption, so this file cannot rot.",
-    "Nothing new goes in here. Adding an entry means declaring a test cannot survive its own worst case; fix the arithmetic instead."
+    "Nothing new goes in here. Adding an entry means declaring a test cannot survive its own worst case; fix the arithmetic instead.",
+    "An empty list is the target state. If this file ever fills up again, the question to ask is which measurement went stale — not which test to waive."
   ],
-  "_measured": "sum(spawn timeout x MAX_ATTEMPTS x loop trips) against the test's declared budget, on 2026-07-30.",
-  "exempt": {
-    "skills/qa-plan-orchestrator/scripts/test/cost/costTrackerHook.phase45Usage.test.mjs": [
-      "reports phase4_5 as estimated with input (from prompt sidecar) and output"
-    ],
-    "skills/qa-plan-orchestrator/scripts/test/cost/costTrackerHook.smoke.test.mjs": [
-      "start / end / aggregate round-trip writes cost_report.{json,md}",
-      "missing ## Usage block triggers estimator fallback (source=estimated)",
-      "open is idempotent and close records lifecycle duration across resumes",
-      "fail closes an open lifecycle row with status=error",
-      "aggregates lifecycle duration and tokens across r1/r2/r3 attempts"
-    ],
-    "skills/qa-plan-orchestrator/scripts/test/runPhase.draftingModeAndBaseline.test.mjs": [
-      "stamps exhaustive on first run, then ignores every later env flip (with a loud contradiction warning)"
-    ],
-    "skills/qa-plan-orchestrator/scripts/test/runPhase.poisonCacheRepair.test.mjs": [
-      "first resume archives the poison file, consumes an attempt, and writes round feedback; second resume re-dispatches"
-    ],
-    "skills/qa-plan-orchestrator/scripts/test/workflowState/runShPhaseLogs.test.mjs": [
-      "keeps both halves of a phase split across a spawn in one round log"
-    ]
-  }
+  "_measured": "sum(spawn timeout x MAX_ATTEMPTS x loop trips) against the test's declared budget. Last full re-derivation 2026-07-30.",
+  "exempt": {}
 }

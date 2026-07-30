@@ -50,7 +50,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 50000)
 
   it('aggregate degrades gracefully when task.json is missing', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
@@ -90,7 +90,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 50000)
 
   it('suggest prints SPAWN_MANIFEST: <path> to stdout for the improvement-suggester', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
@@ -190,7 +190,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 65000)
 
   it('fail closes an open lifecycle row with status=error', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-lifecycle-'))
@@ -210,7 +210,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 50000)
 
   it('aggregates lifecycle duration and tokens across r1/r2/r3 attempts', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-rounds-'))
@@ -243,5 +243,5 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 110000)
 })
