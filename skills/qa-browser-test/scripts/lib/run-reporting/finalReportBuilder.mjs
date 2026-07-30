@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { renderSummaryCounts } from './finalReportSummaryCounts.mjs'
 import {
-  formatVerificationEvidence, formatCoverageEvidenceSection,
-  VERIFICATION_SECTION_SPEC, VERIFICATION_BREVITY_RULE,
+  formatVerificationEvidence, VERIFICATION_SECTION_SPEC, VERIFICATION_BREVITY_RULE,
 } from './verificationEvidence.mjs'
+// Its physical home since the 200-line split — imported from there rather than
+// re-exported through verificationEvidence, which the facade-import gate rejects.
+import { formatCoverageEvidenceSection } from './coverageEvidence.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status

@@ -33,10 +33,35 @@ describe('synthesizeMissingResults (pure)', () => {
       scenario_id: 'scenario-01',
       status: 'blocked',
       status_reason: 'no result.json produced',
+      result_absent: true,
       steps_pass: 0,
       steps_total: 4,
       observations: ['Scenario produced no result.json (executor crash, retry-cap exhausted, or stranded dependency) — counted as blocked.'],
     })
+  })
+
+  // The marker exists so a report builder can tell "this scenario ran and
+  // recorded nothing" from "this scenario never ran", which are different
+  // findings pointing at different people. Every branch carries it, and a real
+  // executor result never does — inferring it from `status_reason` instead would
+  // key on a field that belongs to the workflow state, not to result.json.
+  it('marks EVERY synthesized entry as having produced no result', () => {
+    const planned = [
+      { id: 'scenario-01' },
+      { id: 'scenario-02', status: 'blocked', status_reason: { code: 'DEPENDENCY_UNMET', detail: 'x' } },
+      { id: 'canary-01' },
+    ]
+    const entries = synthesizeMissingResults({
+      plannedScenarios: planned,
+      resultIds: new Set(),
+      dormantCanaries: [{ unit_id: 'canary-01', master_unit_id: 'scenario-01' }],
+    })
+
+    expect(entries).toHaveLength(3)
+    expect(entries.map((entry) => entry.result_absent)).toEqual([true, true, true])
+    // All three branches are covered — the generic one, the scheduling block and
+    // the dormant canary — so no future branch can be added without one.
+    expect(entries.map((entry) => entry.status)).toEqual(['blocked', 'blocked', 'conditional'])
   })
 
   it('defaults steps_total to 0 when the planned scenario does not carry one', () => {
