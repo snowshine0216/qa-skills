@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, statSync }
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { readInventory } from '../lib/inventoryRepository.mjs'
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -16,7 +17,7 @@ afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }) })
 
 function run(args) {
   return spawnSync(process.execPath, ['scripts/migrate-v1-to-v2.mjs', ...args], {
-    cwd: SKILL_ROOT, encoding: 'utf8',
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     env: { ...process.env, QA_SKILLS_REPO_ROOT: repoRoot },
   })
 }
@@ -80,7 +81,7 @@ describe('migrate-v1-to-v2 CLI (subprocess)', () => {
     expect(second.status).toBe(0)
     expect(second.stdout.trim()).toBe('v2 inventory already identical')
     expect(fingerprint()).toEqual(before)
-  })
+  }, 45000)
 
   it('rejects and preserves the existing store when the source has since changed', async () => {
     writeSource(defaultSourcePath(), seed(['A', 'B']))
@@ -98,7 +99,7 @@ describe('migrate-v1-to-v2 CLI (subprocess)', () => {
     expect(fingerprint()).toEqual(before)
     const loaded = await readInventory(repoRoot, ENV, seed([]))
     expect(loaded.objects.map((o) => o.name)).toEqual(['A', 'B'])
-  })
+  }, 45000)
 
   it('uses an explicit --source path verbatim, never auto-discovering the default location', async () => {
     // No file at the default environments/<env>/inventory.json location at all —

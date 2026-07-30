@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect } from 'vitest'
 import { execSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = new URL('../regenerate-report.mjs', import.meta.url).pathname
 
 function run(args = '', opts = {}) {
-  return execSync(`node ${SCRIPT} ${args}`, { stdio: 'pipe', ...opts })
+  return execSync(`node ${SCRIPT} ${args}`, { stdio: 'pipe', timeout: NODE_TIMEOUT_MS, ...opts })
 }
 
 describe('regenerate-report', () => {
