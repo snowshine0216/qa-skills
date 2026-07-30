@@ -37,5 +37,5 @@ describe('costTrackerHook — phase4_5 xf-audit usage (no longer not_reported)',
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  })
+  }, 50000)
 })

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-stats');
@@ -55,7 +56,7 @@ describe('bin/learnings-stats --json', () => {
       iterations: 0, matched_pattern: 'a/x', verify_signal: '', commit_sha: 'aaaaaaa',
     });
 
-    const r = spawnSync('node', [CLI, '--root', root, '--json'], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--root', root, '--json'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.total_patterns).toBe(1);
@@ -72,7 +73,7 @@ describe('bin/learnings-stats --json', () => {
     caseFile('c2', { id: 'c2', tc_id: 'T2', spec_file: '', status: 'PASS', iterations: 1, matched_pattern: 'a/x', verify_signal: '', commit_sha: 'bbbbbbb' });
     caseFile('c3', { id: 'c3', tc_id: 'T3', spec_file: '', status: 'FAIL', iterations: 3, matched_pattern: '', verify_signal: '', commit_sha: 'ccccccc' });
 
-    const r = spawnSync('node', [CLI, '--root', root, '--json'], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--root', root, '--json'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     const out = JSON.parse(r.stdout);
     expect(out.hit_rate_with_match.pass_rate).toBeCloseTo(1.0);
     expect(out.hit_rate_without_match.pass_rate).toBeCloseTo(0.0);

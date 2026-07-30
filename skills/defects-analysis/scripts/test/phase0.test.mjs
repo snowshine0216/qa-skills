@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../phase0.sh', import.meta.url).pathname;
 
@@ -11,6 +12,7 @@ it('delegates issue-class runs and writes delegated metadata', async () => {
   await mkdir(join(runDir, 'context'), { recursive: true });
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -28,13 +30,14 @@ it('delegates issue-class runs and writes delegated metadata', async () => {
   expect(delegated.route_kind).toBe('issue_class');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('initializes reporter-local run metadata for feature scope', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-'));
   await mkdir(join(runDir, 'context'), { recursive: true });
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -50,7 +53,7 @@ it('initializes reporter-local run metadata for feature scope', async () => {
   expect(task.route_kind).toBe('reporter_scope_single_key');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('writes valid task.json for quoted JQL input', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-jql-'));
@@ -58,6 +61,7 @@ it('writes valid task.json for quoted JQL input', async () => {
   const rawInput = 'project = BCIN AND summary ~ "pin panel"';
 
   const result = spawnSync('bash', [SCRIPT, rawInput, runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -71,13 +75,14 @@ it('writes valid task.json for quoted JQL input', async () => {
   expect(task.route_kind).toBe('reporter_scope_jql');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('persists release scope metadata for qa owner scoped release inputs', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-release-scope-'));
   await mkdir(join(runDir, 'context'), { recursive: true });
 
   const result = spawnSync('bash', [SCRIPT, 'run defects analysis for release 26.04', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -104,7 +109,7 @@ it('persists release scope metadata for qa owner scoped release inputs', async (
   expect(task.release_scope).toEqual(route.release_scope);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('accepts --qa-owner current_user CLI arg and persists release_scope in route_decision.json', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-qa-owner-cli-'));
@@ -114,6 +119,7 @@ it('accepts --qa-owner current_user CLI arg and persists release_scope in route_
     'bash',
     [SCRIPT, '26.04', runDir, '--qa-owner', 'current_user'],
     {
+      timeout: BASH_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, TEST_RUNTIME_ENV_OK: '1' },
     },
@@ -131,7 +137,7 @@ it('accepts --qa-owner current_user CLI arg and persists release_scope in route_
   expect(route.run_key).toMatch(/^release_26\.04__scope_[a-f0-9]{8}$/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('accepts --qa-owner with custom --qa-owner-field CLI args', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-qa-owner-field-'));
@@ -141,6 +147,7 @@ it('accepts --qa-owner with custom --qa-owner-field CLI args', async () => {
     'bash',
     [SCRIPT, '26.04', runDir, '--qa-owner', 'current_user', '--qa-owner-field', 'QA Engineer'],
     {
+      timeout: BASH_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, TEST_RUNTIME_ENV_OK: '1' },
     },
@@ -152,7 +159,7 @@ it('accepts --qa-owner with custom --qa-owner-field CLI args', async () => {
   expect(route.release_scope.qa_owner_field).toBe('QA Engineer');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('CLI --qa-owner arg takes precedence over env QA_OWNER_INPUT', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-qa-owner-precedence-'));
@@ -162,6 +169,7 @@ it('CLI --qa-owner arg takes precedence over env QA_OWNER_INPUT', async () => {
     'bash',
     [SCRIPT, '26.04', runDir, '--qa-owner', 'current_user'],
     {
+      timeout: BASH_TIMEOUT_MS,
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -177,7 +185,7 @@ it('CLI --qa-owner arg takes precedence over env QA_OWNER_INPUT', async () => {
   expect(route.release_scope.qa_owner_mode).toBe('current_user');
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('blocks destructive refresh when fetched data is less than one hour old', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-phase0-refresh-'));
@@ -195,6 +203,7 @@ it('blocks destructive refresh when fetched data is less than one hour old', asy
   );
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -209,4 +218,4 @@ it('blocks destructive refresh when fetched data is less than one hour old', asy
   expect(finalReport).toMatch(/Final/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);

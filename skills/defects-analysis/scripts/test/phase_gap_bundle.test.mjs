@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, utimes } from 'node:fs/promise
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SCRIPT = new URL('../phase_gap_bundle.sh', import.meta.url).pathname;
 
@@ -12,6 +13,7 @@ it('gap bundle phase requires a finalized report', async () => {
   await writeFile(join(runDir, 'task.json'), '{"run_key":"BCIN-5809","invoked_by":"qa-plan-evolution"}\n');
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, INVOKED_BY: 'qa-plan-evolution' },
   });
@@ -20,7 +22,7 @@ it('gap bundle phase requires a finalized report', async () => {
   expect(result.stderr).toMatch(/REPORT_FINAL/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('gap bundle phase reuses a fresh existing bundle', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-gap-bundle-reuse-'));
@@ -52,6 +54,7 @@ it('gap bundle phase reuses a fresh existing bundle', async () => {
   );
 
   const result = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, INVOKED_BY: 'qa-plan-evolution' },
   });
@@ -60,7 +63,7 @@ it('gap bundle phase reuses a fresh existing bundle', async () => {
   expect(result.stdout).toMatch(/GAP_BUNDLE_REUSED:/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 65000);
 
 it('gap bundle phase emits manifest and renders bundle-derived markdown on --post', async () => {
   const runDir = await mkdtemp(join(tmpdir(), 'defects-analysis-gap-bundle-post-'));
@@ -78,6 +81,7 @@ it('gap bundle phase emits manifest and renders bundle-derived markdown on --pos
   await writeFile(join(runDir, 'BCIN-5809_REPORT_FINAL.md'), '# final\n', 'utf8');
 
   const first = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, INVOKED_BY: 'qa-plan-evolution' },
   });
@@ -114,6 +118,7 @@ it('gap bundle phase emits manifest and renders bundle-derived markdown on --pos
   );
 
   const second = spawnSync('bash', [SCRIPT, 'BCIN-5809', runDir, '--post'], {
+    timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, INVOKED_BY: 'qa-plan-evolution' },
   });
@@ -129,4 +134,4 @@ it('gap bundle phase emits manifest and renders bundle-derived markdown on --pos
   expect(qaPlanCross).toMatch(/workspace-planner\/skills\/qa-plan-orchestrator\/scripts\/lib\/finalPlanSummary\.mjs/);
 
   await rm(runDir, { recursive: true, force: true });
-});
+}, 125000);

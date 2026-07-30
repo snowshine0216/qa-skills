@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-search');
@@ -56,7 +57,7 @@ afterEach(() => {
 });
 
 function runSearch(args) {
-  const r = spawnSync('node', [CLI, '--root', root, ...args], { encoding: 'utf8' });
+  const r = spawnSync('node', [CLI, '--root', root, ...args], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`exit ${r.status}: ${r.stderr}`);
   return JSON.parse(r.stdout);
 }
@@ -148,7 +149,7 @@ spec_globs: []
       '--mode=plan',
       '--error-msg', "getGridCellTextByPos failed Expected '$5'",
       '--spec-file', 'specs/regression/reportEditor/sort.spec.js',
-    ], { encoding: 'utf8' });
+    ], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
 
     // The one bad pattern must not blind the retriever to the good ones.
     expect(r.status).toBe(0);

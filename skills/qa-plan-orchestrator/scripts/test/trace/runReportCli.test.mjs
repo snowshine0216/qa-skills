@@ -1,14 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, runReportCli } from '../../lib/trace/runReportCli.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(HERE, '..', '..', '..')
 const CLI = 'scripts/lib/trace/runReportCli.mjs'
+// Absolute, for the one test that must run from a cwd other than SKILL_ROOT
+// because cwd is the input under test.
+const CLI_ABS = join(SKILL_ROOT, CLI)
 
 const T0 = '2026-07-24T08:46:16.000Z'
 const T1 = '2026-07-24T08:46:20.000Z'
@@ -55,6 +59,22 @@ describe('parseArgs', () => {
 
   it('rejects an unknown option instead of ignoring it', () => {
     expect(parseArgs(['--nope']).error).toMatch(/Unknown option/)
+  })
+
+  // An UNPARSEABLE --generated-at used to sail through as a usage error nobody
+  // raised, and 0.15.75.0 made that expensive. The raw string is written straight
+  // into `generated_at`, where `isStamped` accepts any non-empty string — so the
+  // dashboard would report ORIGIN ESTABLISHED for a report stamped `yesterday`,
+  // while `classifyRunStatus` got an unparseable `now`, fell back to a null, and
+  // answered `abandoned`. A typo would have manufactured exactly the provenance
+  // this subsystem exists to refuse to invent, and given it a fabricated status.
+  it('rejects a --generated-at that is not a parseable timestamp', () => {
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', 'yesterday']).error).toMatch(/--generated-at/)
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', 'garbage']).error).toBeTruthy()
+    // Still accepted: a real ISO instant, and an omitted flag (which now means
+    // "stamp the real clock" rather than "leave it null").
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', GENERATED_AT]).error).toBeUndefined()
+    expect(parseArgs(['--run-dir', '/a']).error).toBeUndefined()
   })
 })
 
@@ -153,6 +173,7 @@ describe('subprocess entry point', () => {
   it('runs as a real process, exits 0, and leaves run_report.json on disk', () => {
     const runDir = seedRun('BCIN-8194', '20260724T084616Z-eeeeeeee')
     const result = spawnSync(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', GENERATED_AT], {
+      timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT, encoding: 'utf8',
     })
 
@@ -162,9 +183,33 @@ describe('subprocess entry point', () => {
   })
 
   it('exits 2 with usage on stderr when given no target', () => {
-    const result = spawnSync(process.execPath, [CLI], { cwd: SKILL_ROOT, encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [CLI], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
 
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/Usage/)
+  })
+
+  // A RELATIVE --run-dir is what anyone typing this from a repo root reaches
+  // for, and it used to die on a stack trace from three frames down:
+  //
+  //   INVALID_LAYOUT_ROOT: main root must be absolute, got "."
+  //
+  // The layout walk is pure path algebra, so `dirname('output')` is '.' — the
+  // run looked managed, claimed a durable slot, and handed '.' to a function
+  // that requires an absolute root. Both skills share generateRunReport, so
+  // both had it, and both assert it.
+  it('accepts a run directory relative to cwd, and still files the durable record', () => {
+    seedRun('BCIN-8194', '20260724T084616Z-dddddddd')
+    const relative = join('output', 'qa-plan-orchestrator', 'BCIN-8194', 'runs', '20260724T084616Z-dddddddd')
+
+    const result = spawnSync(process.execPath, [CLI_ABS, '--run-dir', relative, '--generated-at', GENERATED_AT], {
+      timeout: NODE_TIMEOUT_MS, cwd: root, encoding: 'utf8',
+    })
+
+    expect(result.stderr).not.toMatch(/INVALID_LAYOUT_ROOT/)
+    expect(result.status, result.stderr).toBe(0)
+    // The durable record is the half that crashed, so its absence is the
+    // regression even when the exit code looks fine.
+    expect(existsSync(join(root, 'runs', 'qa-plan-orchestrator', 'BCIN-8194', '20260724T084616Z-dddddddd.json'))).toBe(true)
   })
 })

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-compact');
@@ -46,7 +47,7 @@ describe('bin/learnings-compact', () => {
     pat('a/one.md', ['s1', 's2', 's3', 's4']);
     pat('a/two.md', ['s1', 's2', 's3']); // 3/4 = 0.75 vs 3/3 = 1.0 → max 1.0 ≥ 0.8
 
-    const r = spawnSync('node', [CLI, '--root', root, '--json'], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--root', root, '--json'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.suggestions).toHaveLength(1);
@@ -56,7 +57,7 @@ describe('bin/learnings-compact', () => {
     pat('a/one.md', ['s1', 's2', 's3']);
     pat('a/two.md', ['s4', 's5']);
 
-    const r = spawnSync('node', [CLI, '--root', root, '--json'], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--root', root, '--json'], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     const out = JSON.parse(r.stdout);
     expect(out.suggestions).toEqual([]);
   });

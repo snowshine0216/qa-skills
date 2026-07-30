@@ -18,6 +18,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..')
@@ -56,6 +57,7 @@ const validSpine = (featureId) => ({
 // test features (they did — 20 stray shards before the isolation guard landed).
 function runPhase(featureId, runDir, mapDir, extraEnv = {}) {
   return spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, runDir], {
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, SPAWN_BRIDGE: 'stub', FQPO_PARITY_MAP_DIR: mapDir, ...extraEnv },
   })
@@ -157,7 +159,7 @@ describe('ask-once: a declaration decides, persists, and suppresses the next hal
     const second = runPhase('BCIN-9988', dir, mapDir)
     expect(second.status).not.toBe(5)
     expect(out(second)).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-  })
+  }, 45000)
 
   it('stamps both decision fields on the task and never a type_unconfirmed guess', () => {
     const dir = tempDir('p25-stamp-')

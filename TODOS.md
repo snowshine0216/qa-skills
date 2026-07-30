@@ -1,5 +1,102 @@
 # TODOS
 
+## Surfaced by the default-report-stamp pass (v0.15.75.0) — recorded, not fixed
+
+The three open ones came out of that change's own pre-landing review, which also found one masking bug
+that **was** fixed before landing (`provenanceBanner` no longer stays silent on a declined comparison —
+see its header for the reproduction). They are deliberately left. The fourth was found by measuring
+every committed report's provenance and was fixed on `main` by another session mid-review.
+
+- [ ] **A negative run age reads as `in_progress`, so a clock-skewed run's violations are suppressed
+  until wall-clock catches up.** `classifyRunStatus` ends `nowMs - activityMs > stalenessMs ? abandoned
+  : in_progress`, and a negative difference is not `>` anything — so a run whose `trace.jsonl`
+  timestamps are AHEAD of the clock that writes the report classifies `in_progress`, and
+  `isGateEvaluable` is false for exactly that status, so every violation is suppressed. Two processes
+  with skewed clocks is not hypothetical in this repo's EKS work. **It is not permanent** — the reviewer
+  said permanent, and that is wrong: it self-heals once real time passes the skewed timestamp plus the
+  six-hour window, so an NTP-scale skew of seconds is harmless and only a grossly wrong clock (a
+  container dated next year) suppresses for long. Reachable only since the stamp defaulted, because
+  `now` was previously null and a null `now` answers `abandoned`. **Not fixed here because the fix is a
+  semantics choice, not a line of code:** `abandoned` matches the module's existing "unbounded age"
+  precedent but reports violations against a possibly-live run, while `unknown` is the honest "no
+  reading" answer but currently means "run.json was unreadable" everywhere it is explained. Picking one
+  changes what a status MEANS, which this layer treats as a breaking change.
+- [ ] **A run that crashes inside the staleness window now records a stood-down gate DURABLY, and
+  `prune` can outlive the chance to re-reduce it.** A report written while a run is `in_progress`
+  honestly records `not_yet_evaluated` with zero violations — correct at write time — and that goes into
+  the durable record as well as the run directory. `runReportCli` also exits `0` rather than `1` for it.
+  If nobody re-reduces after the window elapses, and `prune` later removes the run directory (the
+  durable record deliberately survives it), those violations are permanently unrecorded. The dashboard
+  now warns a reader looking at the run — that was the P0 fixed here — but nothing warns the durable
+  tier, and `source` still falls through to `on_disk` for a declined comparison because an eighth
+  `source` value would be a breaking change to a set consumers branch on exhaustively. The cheap
+  mitigation is a re-reduce prompt or a re-run before `prune`; the honest fix is for the durable writer
+  to mark a record as provisional when the gate stood down.
+- [ ] **`writeJson` is not atomic, and the stamp makes a torn pair observable for the first time.**
+  `generateRunReport` writes `run_report.json` and its durable twin with two sequential
+  `writeFileSync` calls and no tmp+rename. Within one call the invariant holds — one object, two
+  serializations of the same clock read — but a crash between the writes, or two sessions interleaving
+  on one run directory, leaves the two copies with different `generated_at`. Previously both were
+  `null`, so any race was byte-idempotent and invisible; now every write is unique and nothing verifies
+  the pair. `output/` and `runs/` are a shared store multiple sessions write to, so the interleaving is
+  the realistic case, not the crash.
+- [x] **`qa-browser-test` had no entry in `tools/run-dashboard/skillRegistry.mjs`, so its reports were
+  reduced against an EMPTY pipeline.** Measured during this pass (the qbt report on disk reduced with
+  `pipeline=0`), and **fixed independently on `main` by `3fc93748` while this branch was in review** —
+  the registry now carries qa-browser-test's `TRACE_PIPELINE` and its `events.jsonl` cost channel. Kept
+  as a closed entry rather than deleted because the finding and the fix came from two different
+  sessions on the same day, and the next reader deserves to know the measurement was real: the
+  recomputed half of the provenance comparison was being computed with no reserved row set, which is a
+  different completeness question than the one the committed report answered. It happened to `agree`
+  for the one qbt report on disk, which was luck rather than a property.
+
+## Surfaced by the declared-inputs / report-provenance pass (v0.15.74.0) — all three closed in v0.15.75.0
+
+Found while filling in qa-browser-test's input tables and teaching the dashboard to check a committed
+report against its own trace. None was caused by that work. All three are now fixed; kept here with
+their outcomes because two of them ended somewhere the original entry did not predict.
+
+- [x] **Nothing on the ordinary path stamped `generated_at`, so `unknown_provenance` was true of every
+  report on disk and distinguished none of them.** Fixed: `generateRunReport` in
+  `lib/run-trace/reportIo.mjs` now defaults the stamp to the real clock at the write boundary (that
+  file is I/O, so a clock read is legal there, unlike in the pure reducer it calls), and
+  `--generated-at` is the override it always meant to be. Reports already on disk were **not**
+  retro-filled — stamping them with a later clock would manufacture exactly the evidence the check
+  looks for.
+  **It changed `status`, not only the stamp**, and in the opposite direction to the one the handoff
+  predicted: `classifyRunStatus` answers `abandoned` for a null `now` (not `in_progress`), and
+  `abandoned` IS gate-evaluable, so an unstamped report of a run that was live seconds ago recorded
+  `abandoned` and reported its open stages as violations. With a real `now` that run reads
+  `in_progress` and the gate stands down. A run quiet for longer than the six-hour window still reads
+  `abandoned`.
+- [x] **One committed `run_report.json` disagreed with its own trace.** The original entry said two;
+  measuring all five with the dashboard's own reducer found exactly one —
+  `20260727T111947Z-b9510658`, listing `missing_declared_artifact@phase5a::1` twice where the reducer
+  produces it once. **Diagnosed before repairing, and the diagnosis is why the repair was cheap:** the
+  trace legitimately declares that output twice (phase5a::1 was dispatched twice, `io/out` records at
+  13:41:26Z and 14:04:18Z), and the reducer of the day emitted one violation per declaring record
+  because `traceEvidence` collected `declaredOut` as a plain array. Commit `a3210a61` (v0.15.67.0,
+  2026-07-29 16:16) made it a Map keyed by `(stage::attempt, path)`; the file's mtime was 09:43 the
+  same day. **The file was simply old, not tampered with.**
+  Repaired by option 3 of the handoff's table — the divergence, its cause and the repair recorded as
+  an `error` annotation against the run FIRST, then `runReportCli` re-run to let the reducer win. The
+  annotation store is append-only, sits outside every run directory and outlives `prune`, so the
+  repair is auditable and the next reader does not re-diagnose it. No repair route was added to the
+  dashboard: a control plane is out of scope for it by decision 5 of its own plan.
+- [x] **`dashboard.html` had no DOM-level test, only a parse check and source greps.** Fixed rather
+  than declared: `tools/run-dashboard/tests/dashboardPage.test.mjs` evaluates the real page in jsdom
+  (`runScripts: 'dangerously'`, no copied fragment) and calls `provenanceBanner` and
+  `headlineCallout` with fixture view models. It asserts `textContent` and STRUCTURE, never pixels —
+  no screenshot-diff tool was reached for, because this repo has a whole skill for image comparison
+  and its own history of false alarms from it. The 136px `dl.kv` bug is pinned by the structural
+  decision its fix rests on (the differences are not in a `dl`), and that assertion was **verified by
+  reintroducing the bug**: two tests fail, and pass again once it is reverted.
+  The harness immediately earned itself by finding an untested corner: a STAMPED report whose
+  comparison was merely DECLINED renders no banner at all, which is correct (a warning that fires on
+  the passage of time is one readers dismiss) and had nothing pinning it.
+  **Still true and now declared:** this is not a pixel test. A layout regression that keeps the
+  structure and changes only the CSS is still found by looking.
+
 ## Surfaced by the after-S11 pass (v0.15.73.0) — recorded, not fixed
 
 Found while giving the ratchet a trigger. None was caused by that work.
@@ -25,11 +122,14 @@ Found while giving the ratchet a trigger. None was caused by that work.
   runs, cache it against the directory mtime rather than making the board slower to render than the
   index it is rendering. `routeFeatureAggregate` also computes it before the 404 check, which is
   wasted work on a wrong feature key.
-- [ ] **The dashboard page has no automated test.** `tools/run-dashboard/static/dashboard.html` is now
-  1700+ lines of rendering logic — the annotation panel, the severity toning, the two table layouts —
-  and every bit of it is verified by opening the page. The server and the view model are both well
-  covered, so the untested part is exactly the part that decides what an operator SEES. The column
-  that landed off-screen on first attempt was caught by looking, not by a test.
+- [ ] **The dashboard page's rendering is only PARTLY tested.** Narrowed in `0.15.75.0`, not closed:
+  `tools/run-dashboard/tests/dashboardPage.test.mjs` now loads the real page in jsdom and calls
+  `provenanceBanner` and `headlineCallout` with fixture view models, so the harness exists and the
+  pattern is established. What is still verified only by opening the page is everything else in
+  1800+ lines of rendering logic — the annotation panel, the severity toning, the two table layouts,
+  `artifactCard`, `renderPhases`. Extending the harness to those is now a fixture problem per function,
+  not a bundling problem. And it remains a `textContent`/structure harness, never a pixel one: the
+  column that landed off-screen was caught by looking, and a CSS-only regression still would be.
 
 ## BCIN-8194 traced pilot — open items (v0.15.58.0)
 
@@ -161,7 +261,7 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
 Found while adding feature-key aggregation, the operator-prompt capture, the full artifact panel and
 annotations. Neither was caused by that branch and neither is in its scope.
 
-- [ ] **A committed `run_report.json` can disagree with its own trace, and the dashboard serves the
+- [x] **A committed `run_report.json` can disagree with its own trace, and the dashboard serves the
   committed one without saying they differ.** BCIN-8194's pilot ships `completeness: pass / 0
   violations` on disk while recomputing from `trace.jsonl` at that branch point produced `fail / 4` —
   the false positive v0.15.68.0 then fixed. The report's `generated_at` is `null`, so it was not
@@ -171,6 +271,14 @@ annotations. Neither was caused by that branch and neither is in its scope.
   sits beside. Options: stamp `generated_at` as a required field and treat its absence as
   `unknown_provenance`, or recompute-and-diff on load and show both when they disagree. The second is
   the honest one and the more expensive.
+  *Landed (v0.15.74.0): both, in that order.* `lib/run-trace/dashboard/reportProvenance.mjs` is a pure
+  comparison over the schema version, the completeness verdict, the violation count and the violation
+  identities — nothing time-derived — and it DECLINES to compare (`agrees: null`) when the run's status
+  changed since the report was written, because the gate is evaluated against that status. `source`
+  gained `unknown_provenance` and `on_disk_disagrees_with_trace`, and L2 states the difference field by
+  field. Measured on the five reports on disk: four unstamped, and one of those four also disagrees
+  with its own trace — it lists the same `missing_declared_artifact` violation twice where the reducer
+  produces it once.
 - [x] **`package.json` version (`0.15.7.0`) has drifted from `VERSION` (`0.15.69.0`).** Already noted
   in the v0.15.68.0 entry; repeated here because a release commit touches `VERSION` and never
   `package.json`, so the gap widens by one every release and `npm test`'s banner prints the stale one.
@@ -432,6 +540,12 @@ blamed. Closed in that pass:
 `HELPER-RECURSION`, `CONSTANT-SCOPE`. `UNBOUNDED-SPAWN` is the load-bearing one: a spawn with
 no `timeout` is not modelled at all.
 
+8. **An IMPORTED numeric const** now resolves, so a measured bound lives in ONE module
+   (`test-support/childTimeouts.mjs`) instead of being restated in every file that uses it.
+   The gate still performs no I/O — the repo-walking caller supplies the values, and only
+   names actually imported from that one module resolve. This was previously listed here as
+   open. Note it does NOT retire `IMPORTED-HELPER`: an imported *helper* is still not followed.
+
 **2026-07-30 — `lib/` and `test-support/` are now fully bounded** (prompt 3). All 52 unbounded
 exec sites there carry a measured bound, so **0 remain in the verify scope**. Two bounds, because
 one number provably does not fit both: `git` children measured 901ms idle / **1494ms** under six
@@ -439,19 +553,53 @@ concurrent full-suite runs (~2x, 382 samples) and are bounded at 4000; the singl
 measured 720ms idle / **9634ms** loaded (**13.4x**) and is bounded at 30000. Method and per-file
 numbers: `docs/handoffs/2026-07-30-unbounded-exec-bounds.md`.
 
-**256 unbounded exec calls remain, every one under `skills/` or `bin/`** — worst are
-`fix-script-failure/phase4.test.mjs` (24), `bin/qa-skills.test.mjs` (22), and
-`defects-analysis/phase1.test.mjs` (17). These are the sites that actually gate prompt 2: its
-39 inversions were measured by assuming a 30000ms bound on children that declare none, so the
-static gate cannot see them until they are bounded. Correcting an earlier claim — prompt 3's own
-site list was entirely inside `lib/`/`test-support/` and never overlapped prompt 2's files, so
-finishing it does **not** on its own unblock prompt 2.
+**2026-07-30 — prompt 2 done for the four concentrated areas.** The site count was 247 in
+`.test.mjs` under `skills/`+`bin/` (the "256" also counted ~38 sites in PRODUCTION `.mjs`,
+which are deliberately excluded — a timeout on a real `jira`/`confluence`/`agent-browser`
+call is a product behaviour change, and the gate never reads those files). **192 sites across
+49 files** are now bounded in `defects-analysis`, `fix-script-failure`,
+`qa-plan-orchestrator` and `bin/`; **120 budget inversions** became visible and were fixed by
+raising the budget, never by lowering a measured bound.
 
-**Also open:** the nine pre-existing over-budget inversions in `qa-plan-orchestrator` listed in
-`test-support/spawnBudgetExemptions.json`. They need a runtime spawn count per skill before a
-number can be set (prompt 2). The gate fails on a STALE exemption, so that list cannot rot.
+**The nine `qa-plan-orchestrator` exemptions are RESOLVED and the list is empty.** Every one
+needed 45000-125000ms, so none needed the 110000ms the old note feared would be arbitrary.
 
-**Effort:** S (what remains)
+Four bounds, because one number provably fits none of them
+(derivation in `test-support/childTimeouts.mjs`, 486 uncensored samples over idle/3x/6x):
+`SMALL_BINARY_TIMEOUT_MS` 4000 (git 1355 max at 6x, 1.5x amplification — flat),
+`NODE_TIMEOUT_MS` 20000, `BASH_TIMEOUT_MS` 60000 (10203 idle -> 84700 at 6x, **8.3x**),
+`ORCHESTRATOR_TIMEOUT_MS` 115000. Two corrections came out of the measurement:
+
+- the previous pass's **13.4x node amplification does not hold** — it had TWO samples, and its
+  own handoff flagged it as a thin read. With 185 samples this class amplifies ~2.1x, like
+  `git`. The worst absolute observation barely moved (9634 -> 9512); the margin it deserves did,
+  so the node bound is now 20000 rather than 30000.
+- **"bound at 3x the 6x worst case" must not be applied mechanically.** For `bash` that is
+  255000ms. What ruled it out is a 6x A/B on the same 58 files: bounded **31 of 454** failing
+  vs unbounded **52 of 454**. Tighter bounds are better under load, because the dominant 6x
+  failure mode is tests blocking each other's workers.
+- **`spawnSync` has NO effective ceiling, and an earlier note here saying otherwise was
+  wrong.** vitest's `testTimeout` is a timer on the worker thread that `spawnSync` blocks, so
+  it cannot fire until the child returns. On the unbounded tree single tests ran 489408ms and
+  **1000768ms** against declared 120000ms budgets. Nearly every site in this pass is
+  `spawnSync`, so a declared `timeout:` is the only thing capping these children at all.
+
+**Still open — 55 sites across 14 small skills** (`qa-summary`, `strategy-knowledge`,
+`confluence`, `daily-update`, `ready-defects`, `fix-tracker`, `ocu-sanity-test`,
+`strategy-object-inventory`, `analyze-job-report`, `jenkins`, `library-language-users`,
+`single-defects-analysis`, `qa-browser-test`, plus `qa-plan-gap-miner`'s remainder). Same child
+classes, so the bounds above apply unchanged; the codemod that applied the 192 was dry-run clean
+across all 247 with zero refusals. What is NOT free is the per-skill verification and the
+budget inversions each will surface.
+
+**Two files are cost problems a bound cannot fix**, both flagged in place rather than absorbed:
+`defects-analysis/orchestrate.integration.test.mjs` (children measured **65283ms idle** and
+**515901ms at 6x**; bounded at 115000 to fit the 120000 budget it already declared) and
+`fix-script-failure/iteration-loop.test.mjs` (twelve sequential bash children in one test, so
+the honest sum is a **725000ms** budget). Both are prompt 5's shape — restructuring the tests,
+not renumbering them.
+
+**Effort:** S (the 55 remaining sites)
 **Priority:** P2
 **Depends on:** none
 

@@ -13,6 +13,7 @@ import {
   loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration,
 } from '../lib/goldenOracle.mjs'
 import { sha256Hex } from '../lib/judgeDispatchReceipt.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..', '..') // skills/qa-plan-orchestrator
@@ -890,7 +891,7 @@ describe('run-eval.mjs --golden-oracle <KEY> CLI entry point', () => {
     const result = spawnSync(
       process.execPath,
       [RUN_EVAL, '--golden-oracle', 'BCIN-8337', '--run-dir', runDir],
-      { cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, LLM_GRADER_BRIDGE: 'stub' } },
+      { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, LLM_GRADER_BRIDGE: 'stub' } },
     )
 
     expect(result.status).toBe(0)
@@ -906,7 +907,7 @@ describe('run-eval.mjs --golden-oracle <KEY> CLI entry point', () => {
     const result = spawnSync(
       process.execPath,
       [RUN_EVAL, '--golden-oracle', 'BCIN-8337'],
-      { cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, LLM_GRADER_BRIDGE: 'stub' } },
+      { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, LLM_GRADER_BRIDGE: 'stub' } },
     )
     expect(result.status).toBe(1)
     expect(result.stderr).toMatch(/--golden-oracle requires --run-dir/)

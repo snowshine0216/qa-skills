@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
@@ -24,6 +25,7 @@ describe('phase2_5 (subprocess smoke)', () => {
   it('fresh: no coverage_spine.json -> dispatches qa-spine-resolver via SPAWN_MANIFEST', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-P25-1' })
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-1', runDir], {
+      timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
@@ -53,6 +55,7 @@ describe('phase2_5 (subprocess smoke)', () => {
       operator_overrides: { added: [], excluded: [] },
     }))
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-2', runDir], {
+      timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
@@ -103,6 +106,7 @@ describe('phase2_5 (subprocess smoke)', () => {
       operator_overrides: { added: [], excluded: [] },
     }))
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-3', runDir], {
+      timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'parity of Workstation' },

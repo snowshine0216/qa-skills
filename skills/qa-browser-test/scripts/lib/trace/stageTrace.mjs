@@ -3,18 +3,16 @@
 //
 // THE CONTRACT IS NEGATIVE, and it is the whole point of this module: nothing
 // here may change what a stage computes, what it returns, or how it fails.
-// appendTrace never throws, so a dead trace channel costs the run nothing —
-// and the resulting silence is paid for by run.json's sticky flag rather than
-// by a crash.
+// appendTrace never throws, so a dead trace channel costs the run nothing — the
+// silence is paid for by run.json's sticky flag rather than by a crash.
 //
 // A SPAWN IS A PAUSE, NOT AN END. run.sh exits 0 on SPAWN_MANIFEST without
 // closing the stage, so a spawning stage legitimately carries an `open` with no
 // terminal row in BOTH channels until the resumed process closes it. The trace
-// reproduces that shape exactly: `open`, a `spawn_pause` step naming the
-// manifest, and no terminal stage row. Terminating it here would make the trace
-// disagree with events.jsonl, and the completeness gate — which takes its
-// expectations from events.jsonl and never from the trace — would read every
-// normal spawn as an unclosed stage.
+// reproduces that exactly: `open`, a `spawn_pause` step naming the manifest, and
+// no terminal stage row. Terminating it here would make the trace disagree with
+// events.jsonl, and the completeness gate — which takes its expectations from
+// events.jsonl, never from the trace — would read every spawn as an unclosed stage.
 //
 // Outputs are declared on close AND on fail — on a failure, that a declared
 // artifact is absent is precisely the signal — and NOT on a pause, where "the
@@ -30,6 +28,7 @@ import { stageInvocationParams } from './stageInvocationParams.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
+export const DECLARED_IO_UNRESOLVED_STEP = 'declared_io_unresolved'
 
 const PAUSE_REASON = 'stage paused for a subagent; the resumed process closes it. SPAWN_MANIFEST:'
 
@@ -53,8 +52,32 @@ function inspect(path) {
   }
 }
 
-async function appendDeclaredIo(ctx, direction) {
-  for (const entry of declaredStageIo(ctx.stage, ctx.runDir)) {
+// Wrapped for the same reason appendInvocation wraps its builder, and load-bearing
+// since the input tables were filled in: every stage now resolves
+// `join(runDir, …)` where ten of thirteen resolved nothing, so a caller with no
+// runDir went from an empty declaration to a TypeError out of a function
+// documented as never throwing. The failure is RECORDED, not swallowed — on a
+// healthy run dir a table bug lands in the trace as a failed step; when the run
+// dir IS the unusable thing that append fails too, and run.json's sticky flag
+// already pays for that silence.
+async function resolveDeclaredIo(ctx, resolveIo) {
+  try {
+    return resolveIo(ctx.stage, ctx.runDir)
+  } catch (error) {
+    await appendTrace(ctx.runDir, buildStepRecord({
+      stage: ctx.stage,
+      attempt: ctx.attempt,
+      timestamp: nowIso(),
+      name: DECLARED_IO_UNRESOLVED_STEP,
+      status: 'failed',
+      reason: `this stage's declared io could not be resolved, so no io rows were written: ${describeError(error)}`,
+    }))
+    return []
+  }
+}
+
+async function appendDeclaredIo(ctx, direction, resolveIo) {
+  for (const entry of await resolveDeclaredIo(ctx, resolveIo)) {
     if (entry.direction !== direction) continue
     const { present, bytes, sha256 } = inspect(entry.path)
     await appendTrace(ctx.runDir, buildIoRecord({
@@ -63,7 +86,11 @@ async function appendDeclaredIo(ctx, direction) {
       timestamp: nowIso(),
       direction,
       path: entry.path,
-      declared: true,
+      // The entry's OWN flag, never a constant: stageDeclaredIo distinguishes a
+      // required input from an optional read, and collapsing the two here would
+      // report the normal absence of a v1 run's frozen manifest as a missing
+      // required input.
+      declared: entry.declared,
       present,
       bytes,
       sha256,
@@ -121,12 +148,17 @@ async function appendInvocation(ctx, task) {
  * `task` is optional so the two existing direct callers keep working; without
  * it the invocation row still carries the stage, the run dir and the env flags,
  * which is strictly more than the nothing recorded before.
+ *
+ * `resolveIo` is a seam, defaulted to the real table and overridden only by the
+ * test that proves a THROWING table is recorded rather than swallowed — a case no
+ * fixture can produce, since a run dir bad enough to make the real table throw is
+ * too bad to write the record proving it was noticed.
  */
-export async function beginStageTrace(runDir, stage, task = null) {
-  const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage) }
+export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIo } = {}) {
+  const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage), resolveIo }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
   await appendInvocation(ctx, task)
-  await appendDeclaredIo(ctx, 'in')
+  await appendDeclaredIo(ctx, 'in', resolveIo)
   return ctx
 }
 
@@ -138,7 +170,10 @@ export async function endStageTrace(ctx, { paused = false, manifestPath = null, 
     return
   }
   await appendTrace(ctx.runDir, error ? stageRecord(ctx, 'fail', error) : stageRecord(ctx, 'close'))
-  await appendDeclaredIo(ctx, 'out')
+  // The resolver the OPEN used, carried on the ctx: outputs and inputs must come
+  // from one table, or a stage could close against a different declaration than
+  // it opened with.
+  await appendDeclaredIo(ctx, 'out', ctx.resolveIo ?? declaredStageIo)
 }
 
 /**

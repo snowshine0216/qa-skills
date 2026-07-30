@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveRefineSpine } from '../../lib/refine/resolveRefineSpine.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const FEATURE_ID = 'BCIN-SPINESIG1'
 const REFINE_BIN = fileURLToPath(new URL('../../lib/refine.mjs', import.meta.url))
@@ -111,6 +112,7 @@ describe('runRefine — malformed coverage_spine.json subprocess smoke (P1)', ()
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, MALFORMED_FEATURE_ID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(MALFORMED_FEATURE_ID) },
     })

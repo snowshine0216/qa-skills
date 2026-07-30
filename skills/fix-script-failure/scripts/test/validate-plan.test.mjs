@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cleanControlChars, validateContract } from '../lib/validate-plan.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // ─── cleanControlChars ──────────────────────────────────────────────────────
 
@@ -134,7 +135,7 @@ it('validateContract: non-number confidence returns error', () => {
 const CLI = fileURLToPath(new URL('../lib/validate-plan.mjs', import.meta.url))
 
 function runCli(filePath) {
-  return spawnSync(process.execPath, [CLI, filePath], { encoding: 'utf8' })
+  return spawnSync(process.execPath, [CLI, filePath], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' })
 }
 
 it('CLI: clean input → exit 0, file unchanged in semantics', () => {

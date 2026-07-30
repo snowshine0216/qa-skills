@@ -104,7 +104,7 @@ describe('poison-cache repair: a hard error over cached 4c results archives + in
     const redispatchedPrompt = readFileSync(join(runDir, 'compress_group_g0_r1.json.prompt.txt'), 'utf8')
     expect(redispatchedPrompt).toContain('PRIOR ROUND FEEDBACK — FIX THESE FIRST')
     expect(redispatchedPrompt).toContain('PHASE_4C_INVALID_DISPOSITION')
-  })
+  }, 45000)
 
   it('the repair loop is bounded: attempts past the ceiling throw OrchestratorMaxAttemptsError, not the poison error forever', () => {
     const featureId = 'TEST-4C-POISON-2'

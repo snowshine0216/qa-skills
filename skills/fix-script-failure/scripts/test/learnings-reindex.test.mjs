@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = new URL('../../', import.meta.url).pathname;
 const CLI = join(SKILL_ROOT, 'bin', 'learnings-reindex');
@@ -24,7 +25,7 @@ describe('bin/learnings-reindex', () => {
   });
 
   it('rebuilds index.json when invoked with --root', () => {
-    const r = spawnSync('node', [CLI, '--root', root], { encoding: 'utf8' });
+    const r = spawnSync('node', [CLI, '--root', root], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' });
     expect(r.status).toBe(0);
     const idx = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8'));
     expect(idx.patterns).toHaveLength(1);

@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer, parseArgs } from '../server.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
+import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
@@ -150,6 +151,20 @@ describe('GET /', () => {
     const { text } = await get('/')
     const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
     expect(script).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
+  })
+
+  // The fragment was read exactly once, at load: pasting a new #skill/feature/run
+  // into an already-open tab updated the URL and left the previous run on screen,
+  // breadcrumb and all. Not visibly wrong, just silently stale — which cost real
+  // time twice during #493's verification before the tool, rather than the change
+  // under test, was recognised as the culprit.
+  it('routes a fragment that changes on an already-open page', async () => {
+    const { text } = await get('/')
+    const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
+    expect(script).toMatch(/addEventListener\('hashchange'/)
+    // Through the same routing boot() uses, not a second copy of it.
+    expect(script.match(/openHash\(\)/g).length).toBeGreaterThan(1)
+    expect(script).toMatch(/async function openHash/)
   })
 
   it('draws no run-vs-run subtraction and no time-series graphic', async () => {
@@ -604,6 +619,87 @@ describe('which report you are looking at', () => {
     expect((await detailFor(RUN_ID)).source).toBe('on_disk')
   })
 
+  // §2 of leftovers-after-dashboard-enhancements.md. An mtime comparison answers
+  // "was this file touched after the trace", which a hand-written or copied
+  // report passes trivially — and 4 of the 5 committed reports on disk carry
+  // `generated_at: null`, because they were written before 0.15.75.0 taught the
+  // writer to stamp by default and were deliberately not retro-filled.
+  describe('does the committed report come from this trace', () => {
+    // The RECOMPUTED view of the same directory, taken from the tool rather than
+    // guessed. The status matters as much as the verdict: the comparison is
+    // DECLINED when the two run statuses differ, so a hardcoded status would
+    // silently exercise the declined path instead of a disagreement.
+    const recomputedFor = async (runId) => (await detailFor(runId)).detail
+
+    const commit = (report) => writeFileSync(join(runDir2(), 'run_report.json'), JSON.stringify(report), 'utf8')
+
+    const committedLike = (recomputed, completeness) => ({
+      report_schema_version: REPORT_SCHEMA_VERSION,
+      generated_at: '2026-07-30T00:00:00.000Z',
+      run: { run_id: RUN2, status: recomputed.run.status },
+      stages: [],
+      units: [],
+      artifacts: [],
+      llm_calls: [],
+      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
+      metrics: {},
+      completeness,
+      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
+    })
+
+    it('reports a null generated_at as unknown provenance, not as a committed report', async () => {
+      const recomputed = await recomputedFor(RUN2)
+      commit({ ...committedLike(recomputed, recomputed.completeness), generated_at: null })
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('unknown_provenance')
+      expect(body.provenance.stamped).toBe(false)
+    })
+
+    it('says so when the committed numbers disagree with the trace beside them', async () => {
+      // A stage the cost tracker recorded and the trace never did — the
+      // `untraced_stage` violation, written BEFORE the report so the report is
+      // still the newer file and the mtime check still calls it fresh. That is
+      // the point: freshness is not provenance.
+      writeFileSync(join(runDir2(), 'cost_events.jsonl'),
+        `${JSON.stringify({ kind: 'start', stage: 'phase4c', attempt: 1, ts: '2026-07-28T05:00:00.000Z' })}\n`, 'utf8')
+
+      const recomputed = await recomputedFor(RUN2)
+      expect(recomputed.completeness.verdict).not.toBe('pass')
+      commit(committedLike(recomputed, { verdict: 'pass', evaluated: true, reason: null, violations: [] }))
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('on_disk_disagrees_with_trace')
+      expect(body.provenance.comparable).toBe(true)
+      expect(body.provenance.agrees).toBe(false)
+      // Both numbers, labelled which is which — that is the whole question the
+      // screen has to answer, and `differences` is where it is answered.
+      expect(body.provenance.differences).toContainEqual({
+        field: 'completeness.verdict',
+        committed: 'pass',
+        recomputed: recomputed.completeness.verdict,
+      })
+      // The committed report is still what is SERVED. It is real, it is just not
+      // the reduction of this directory.
+      expect(body.detail.completeness.verdict).toBe('pass')
+    })
+
+    it('agrees quietly when the committed report really is the reduction', async () => {
+      const recomputed = await recomputedFor(RUN2)
+      commit(committedLike(recomputed, recomputed.completeness))
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('on_disk')
+      expect(body.provenance.agrees).toBe(true)
+      expect(body.provenance.differences).toEqual([])
+    })
+
+    it('carries provenance on the stamped fixture, and none on a recompute', async () => {
+      expect((await detailFor(RUN_ID)).provenance.stamped).toBe(true)
+      expect((await detailFor(RUN2)).provenance).toBeNull()
+    })
+  })
+
   // End to end over a REAL directory, because this is the failure the whole
   // layer exists to remove and it was invisible at exactly this level: before
   // the fix, a truncated run.json recomputed to `in_progress` /
@@ -631,18 +727,65 @@ describe('which report you are looking at', () => {
   })
 
   it('warns when no pipeline is registered, because reserved phases then vanish silently', async () => {
-    // qa-browser-test has no registry entry, so a recomputed report has no
-    // oracle for "which phases should exist" — L2 would show only what ran and
-    // look complete.
-    const other = join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
+    // An unregistered skill has no oracle for "which phases should exist", so a
+    // recomputed report shows only what ran — and looks complete.
+    const other = join(mainRoot, 'output', 'some-unregistered-skill', FEATURE, 'runs', RUN2)
     mkdirSync(other, { recursive: true })
     writeFileSync(join(other, 'run.json'), '{}', 'utf8')
 
-    const body = (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
+    const body = (await get(`/api/run/some-unregistered-skill/${FEATURE}/${RUN2}`)).json()
     expect(body.source).toBe('recomputed_absent')
     expect(body.notice).toMatch(/no pipeline is registered/)
     expect(body.detail.phases).toEqual([])
-    rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true })
+    rmSync(join(mainRoot, 'output', 'some-unregistered-skill'), { recursive: true, force: true })
+  })
+
+  // The BCIN-8194 failure, at the level it was invisible at. A qa-browser-test
+  // run whose whole 531-line trace was healthy rendered a ZERO-row ledger and a
+  // completeness gate reading `pass, 0 violations` — a gate passing over an
+  // empty expectation set, which is indistinguishable on the page from a clean
+  // run. Reserving the rows is half the fix; reading the right cost channel is
+  // the other half, and this asserts both off ONE fixture so neither can regress
+  // alone.
+  describe('a qa-browser-test run', () => {
+    const qbtDir = () => join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
+
+    beforeEach(() => {
+      mkdirSync(qbtDir(), { recursive: true })
+      writeFileSync(join(qbtDir(), 'run.json'), JSON.stringify({
+        run_id: RUN2, started_at: '2026-07-28T10:04:33.952Z', finalized_at: '2026-07-29T02:36:14.778Z',
+      }), 'utf8')
+      // qa-browser-test's cost channel is events.jsonl. cost_events.jsonl is
+      // deliberately ABSENT — reading the orchestrator's name here is exactly
+      // what reported `init` as a stage that never started.
+      writeFileSync(join(qbtDir(), 'events.jsonl'), [
+        '{"kind":"start","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:33.953Z"}',
+        '{"kind":"end","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:34.010Z"}',
+      ].join('\n') + '\n', 'utf8')
+      writeFileSync(join(qbtDir(), 'trace.jsonl'), [
+        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:33.952Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"open"}',
+        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:34.012Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"close"}',
+      ].join('\n') + '\n', 'utf8')
+    })
+    afterEach(() => rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true }))
+
+    const recompute = async () => (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
+
+    it('reserves all 13 phases instead of rendering an empty ledger', async () => {
+      const body = await recompute()
+      expect(body.source).toBe('recomputed_absent')
+      expect(body.notice).toBeNull()
+      expect(body.detail.phases).toHaveLength(13)
+      expect(body.detail.headline.phases_total).toBe(13)
+    })
+
+    it('reads its attempts from events.jsonl, so a stage that ran is not reported not_run', async () => {
+      const { detail } = await recompute()
+      const init = detail.phases.find((row) => row.stage === 'init')
+      expect(init.disposition).toBe('closed_clean')
+      // And the ones that genuinely did not run still say so.
+      expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(12)
+    })
   })
 })
 
@@ -676,8 +819,25 @@ describe('skillProfile', () => {
     expect(profile.phaseNotes.phase_4c_compress.label).toBe('P4c')
   })
 
+  // qa-browser-test owns a SECOND pipeline and names its cost channel
+  // differently. Both facts have to be registered together: a pipeline with the
+  // wrong channel reserves all 13 rows and then reports every one of them
+  // `not_run`, which is a worse answer than the empty ledger it replaces.
+  it('carries the qa-browser-test pipeline, post-completion stages included', () => {
+    const profile = skillProfile('qa-browser-test')
+    expect(profile.pipeline).toHaveLength(13)
+    expect(profile.pipeline.filter((row) => row.post_completion).map((row) => row.stage))
+      .toEqual(['repro_report', 'suggestion_generation', 'github_issues'])
+  })
+
+  it('names each skill its own cost channel, because the gate must not guess', () => {
+    expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
+    expect(skillProfile('qa-plan-orchestrator').costEvents).toBe('cost_events.jsonl')
+  })
+
   it('answers empty defaults for an unregistered skill, so it still renders', () => {
-    expect(skillProfile('qa-browser-test')).toEqual({ pipeline: [], phaseNotes: {} })
+    expect(skillProfile('some-unregistered-skill'))
+      .toEqual({ pipeline: [], phaseNotes: {}, costEvents: 'cost_events.jsonl' })
   })
 
   it('answers empty defaults for a prototype key rather than a function off Object', () => {
@@ -685,7 +845,7 @@ describe('skillProfile', () => {
     // on a bare index returns a function, and `.pipeline` on it is undefined —
     // which then throws two frames down inside a route handler.
     for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-      expect(skillProfile(key), key).toEqual({ pipeline: [], phaseNotes: {} })
+      expect(skillProfile(key), key).toEqual({ pipeline: [], phaseNotes: {}, costEvents: 'cost_events.jsonl' })
     }
   })
 })

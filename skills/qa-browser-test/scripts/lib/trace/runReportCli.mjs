@@ -37,7 +37,8 @@ const USAGE = `Usage: runReportCli.mjs (--run-dir <dir> | --feature <KEY>) [opti
 
   --run-dir <dir>        Report on one run directory
   --feature <KEY>        Report on EVERY run of a feature, enumerated by directory
-  --generated-at <iso>   Pin the report timestamp and the staleness "now" (reproducible output)
+  --generated-at <iso>   OVERRIDE the report timestamp and the staleness "now" (reproducible output).
+                         Omitted, the writer stamps the real clock — see reportIo.mjs
   --main-root <dir>      Override the resolved main repo root (feature mode)
 `
 
@@ -53,6 +54,14 @@ export function parseArgs(argv = []) {
   }
   if (Boolean(options.runDir) === Boolean(options.feature)) {
     return { error: 'exactly one of --run-dir and --feature is required' }
+  }
+  // Same rule and same reason as the qa-plan-orchestrator twin: the raw string
+  // lands in `generated_at`, `isStamped` accepts any non-empty string, so an
+  // unparseable value reports ORIGIN ESTABLISHED while classifyRunStatus gets a
+  // null `now` and answers `abandoned`. A usage fault must not be able to
+  // fabricate provenance.
+  if (options.generatedAt && !Number.isFinite(Date.parse(options.generatedAt))) {
+    return { error: `--generated-at must be a parseable timestamp, got ${JSON.stringify(options.generatedAt)}` }
   }
   return options
 }

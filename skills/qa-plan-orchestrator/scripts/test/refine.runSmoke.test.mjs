@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildFinalPlanHeader } from '../lib/final/finalPlanHeader.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // File-relative so the path is identical whether the run starts at the repository
 // root or in skills/qa-plan-orchestrator (drift-remediation plan §3.2).
@@ -63,7 +64,7 @@ describe('runRefine — HALT_REFINE_PARSE subprocess smoke', () => {
     const broken = ['Plan', '- Cat', '  - Sub (3-space, broken)', '        - <P1> t'].join('\n')
     writeFileSync(join(runDir, 'qa_plan_final.md'), broken)
 
-    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8' })
 
     expect(result.status).toBe(4)
     const combined = `${result.stdout}${result.stderr}`
@@ -99,6 +100,7 @@ describe('runRefine — dispatch subprocess smoke (no cached disposition output)
     )
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FEATURE_ID) },
     })
@@ -167,6 +169,7 @@ describe('runRefine — add + merge-into apply subprocess smoke (synthetic late-
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FEATURE_ID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FEATURE_ID) },
     })
@@ -256,6 +259,7 @@ describe('runRefine — journey synthesis table preservation gate (Finding 2)', 
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, JST_FEATURE_ID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(JST_FEATURE_ID) },
     })
@@ -310,6 +314,7 @@ describe('runRefine — spine-refresh warning when no prior spine exists to refr
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, SPINE_FEATURE_ID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(SPINE_FEATURE_ID) },
     })
@@ -360,6 +365,7 @@ describe('runRefine — UX gate smoke (a): hard halt (AC-13)', () => {
     seedUnreachableProbe(runDir, FID)
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
     })
@@ -398,6 +404,7 @@ describe('runRefine — UX gate smoke (b): provisional proceed (AC-14)', () => {
     seedUnreachableProbe(runDir, FID)
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_ALLOW_PROVISIONAL_UX: 'true', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
@@ -439,6 +446,7 @@ describe('runRefine — UX gate smoke (c): arrival clears (AC-15)', () => {
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
@@ -471,6 +479,7 @@ describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_PARITY_MAP_DIR: declareDecision(FID) },
     })
@@ -552,6 +561,7 @@ describe('runRefine — UX gate smoke (e): arrival clears + header re-render (fo
     }, null, 2))
 
     const result = spawnSync(process.execPath, [REFINE_BIN, FID, runDir], {
+      timeout: NODE_TIMEOUT_MS,
       encoding: 'utf8',
       // JIRA_BASE_URL forced empty so the reconstructed header matches the baseline
       // regardless of the ambient environment (buildFinalPlanHeader omits the Jira row).

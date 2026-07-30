@@ -94,6 +94,13 @@ read files. Inputs now means:
 A run written before invocation capture says **why** its parameters are absent rather than showing an
 empty table.
 
+The same defect existed one skill over and is now fixed there too: **qa-browser-test declared input
+files for 1 of its 13 stages**, and the missing rule was the one that mattered most — `loadState`
+reads `task.json` and `run.json` on every stage without exception. All 13 declare inputs now
+(`skills/qa-browser-test/scripts/lib/trace/stageDeclaredIo.mjs`), each per-stage row grounded in its
+own read site, with `declared: false` for an optional read so the normal absence of a v1 run's frozen
+manifest is not reported as a missing required input.
+
 ### The artifact panel shows the whole run directory
 
 The ledger is built from `io` records, so it only ever showed what a phase declared — 26 files on
@@ -107,6 +114,47 @@ BCIN-8194's pilot against **190** actually on disk. Each row is labelled by how 
 
 A declared artifact the walk did *not* find is still listed and still says `missing` — that is the
 completeness gate's whole subject. Caps and unreadable directories are reported, never silent.
+
+## Which report you are looking at, and whether it came from this trace
+
+L2 renders a committed `run_report.json` when there is one and reduces the live directory when there
+is not. The response says which, in one field, and the badge on the Run record card is that field:
+
+| `source` | Means |
+|---|---|
+| `on_disk` | the committed report, stamped, and it agrees with a fresh reduction of its own directory |
+| `unknown_provenance` | the committed report carries **no `generated_at`**, so nothing in the file says which reduction produced it — a report written before `0.15.75.0`, or one nothing here wrote |
+| `on_disk_disagrees_with_trace` | stamped, and its numbers are **not** the ones this directory reduces to. Both sets are shown, field by field |
+| `on_disk_staleness_unknown` | the mtime comparison could not be made (a dangling symlink, an EIO) — blindness reported as blindness, never as freshness |
+| `recomputed_stale` | the trace is newer than the report, so the report was ignored |
+| `recomputed_absent` | no report has been written yet |
+| `recomputed_unparsable_report` | a report exists and is not JSON — different from an absent one |
+
+**An mtime comparison is not a provenance check**, and treating it as one was the bug. It answers
+"was this file touched after the trace"; a hand-written or copied report passes it trivially. So every
+committed report is also reduced from its own directory and compared — one reduction per L2 load —
+over the schema version, the completeness verdict, the violation count and the violation identities.
+Nothing time-derived is compared, and the comparison is **declined** (`comparable: false`, `agrees:
+null`) when the run's status changed since the report was written, because the completeness gate is
+evaluated against that status and a warning that fires on the passage of time is one readers learn to
+dismiss.
+
+**Read `unknown_provenance` as "origin cannot be established", not as "hand-edited".** Since
+`0.15.75.0` `generateRunReport` stamps `generated_at` from the real clock at the write boundary, so a
+report written on the ordinary path IS stamped and `--generated-at` is the override it always meant to
+be. Before that the flag was the only way to get a stamp, so every report was unstamped by
+construction and the label was true of all of them and distinguished none.
+
+One boundary stays open on purpose: reports written before `0.15.75.0` were **not retro-filled**, because
+stamping an old file with a later clock would manufacture exactly the evidence this check looks for. So
+an unstamped report means "written before `0.15.75.0`, or not written by `generateRunReport` at all" —
+which an old file and a fabricated one both satisfy. `agrees` is the half that tells them apart.
+
+Measured on the five committed reports on disk after the stamp landed: four unstamped (all written
+before it), one stamped, and one of the four disagreeing with its own trace —
+`20260727T111947Z-b9510658` lists the same `missing_declared_artifact` violation twice where the reducer
+produces it once. That divergence was not detectable before. Its cause was diagnosed, annotated and
+repaired; see `docs/handoffs/2026-07-30-default-report-stamp.md`.
 
 ## Annotations — the one thing here a human writes
 
