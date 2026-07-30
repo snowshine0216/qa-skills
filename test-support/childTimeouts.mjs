@@ -42,15 +42,30 @@
 //     1842 -> 12032, p90 5836 -> 51257). That is CPU starvation being measured,
 //     not a child that is prone to wedging. 3x of the 6x max is 255000ms.
 //
-// And 255000 would be a REGRESSION, which is the argument that settled it. These
-// sites are unbounded today, so a wedged child is already killed by vitest's own
-// 35000ms test budget. A 255000ms bound forces a 260000ms test budget, and a hang
-// that surfaces in 35 seconds today would take four and a half minutes. A bound
-// must never be looser than the ceiling already in force.
+// What settled it instead was an A/B at 6x on the same 58 files, because the first
+// argument written here was WRONG and worth recording as such. It claimed a wedged
+// child "is already killed by vitest's own 35000ms test budget", so a loose bound
+// would be a regression. **vitest cannot kill it.** `spawnSync` BLOCKS THE WORKER
+// THREAD, and testTimeout is a timer on that same thread, so it cannot fire until
+// the sync call returns. An unbounded spawnSync has NO ceiling at all.
 //
-// So each bound below is the smallest number that (a) is not below what the test
-// budget already permits today, and (b) covers the load level this repo actually
-// runs at. Every one is stated as a multiple of something measured.
+// Measured, not reasoned: on the unbounded tree at 6x, single tests ran 489408ms and
+// 1000768ms against budgets of 120000ms. A bare `spawnSync('bash', ['-c','sleep 3'])`
+// blocks for 3517ms with nothing able to preempt it.
+//
+// That inverts the conclusion in the useful direction: a bound is the ONLY thing that
+// can cap these children, so the question is not "is a bound safe" but "how tight".
+// The A/B answers it — at 6x the bounded tree failed **31 of 454** and the unbounded
+// tree **52 of 454**. Tighter is better under load, because the dominant failure mode
+// at 6x is tests blocking each other's workers, and a bound is what breaks the logjam.
+//
+// So each bound below is the smallest number that (a) is not below what that test's
+// own declared budget says its child legitimately needs, and (b) covers the load level
+// this repo actually runs at. Every one is a multiple of something measured.
+//
+// These bounds DO fire at 6x — 31 tests, each at a bound. That is the contention class
+// (prompt 4), not arithmetic, and it is strictly less bad than the 52 the unbounded
+// tree produced. At idle and normal single-suite concurrency, everything passes.
 // ---------------------------------------------------------------------------
 
 // `git`, `chmod`, and the other small non-node binaries.
@@ -124,11 +139,14 @@ export const BASH_TIMEOUT_MS = 60000
 // 115000 WAS TRIED FIRST AND WAS WRONG, which is worth recording because it looked
 // obviously right: the largest bound that fits a 120000ms budget once the gate's
 // 5000ms headroom is subtracted. It killed two of these tests at 115010ms and
-// 115008ms on the very next verification run. That is this file's own rule violated in
-// the one place it is easiest to miss — a bound must never be TIGHTER than the ceiling
-// already in force, and for a test that declares its own budget the ceiling is THAT
-// BUDGET, not the 35000ms default. The budget moves to 125000 to make room for the
-// bound, rather than the bound shrinking to fit the budget.
+// 115008ms on the very next verification run, in a window of a few seconds.
+//
+// The lesson is about whose statement a declared budget is. A test that declares
+// 120000ms is its author saying "this child legitimately needs up to two minutes";
+// setting the bound below that contradicts the only evidence available about the
+// child's intended cost. (Not because vitest enforces that budget on a sync child —
+// it cannot, see the note at the top.) So the budget moves to 125000 to make room for
+// the bound, rather than the bound shrinking to fit the budget.
 //
 // Under load this child still exceeds 120000 — but it exceeded the 120000ms TEST
 // budget under load before this change too (246918ms at 3x), so nothing that passes

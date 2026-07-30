@@ -193,6 +193,46 @@ against the bound you are about to apply.
 them declares a budget above 60000, so the class bounds can be applied directly. That check
 is the first thing to redo if any of those files changes before the work is picked up.
 
+## The 6x A/B, and the premise it falsified
+
+The single most important result here, and the reason it was worth running rather than
+arguing. Same 58 files (`skills/defects-analysis skills/fix-script-failure bin`), same
+recipe, five concurrent full suites, arms run back to back:
+
+| arm | failed | passed | worst single test |
+| --- | --- | --- | --- |
+| **A — unbounded (pre-change)** | **52** / 454 | 402 | **1000768ms** (16.7 min) |
+| **B — bounded** | **31** / 454 | 423 | 120006ms |
+
+**Bounding is better at 6x — 21 fewer failures.** And the A-arm durations expose a premise
+this work had written down as settled and which is simply false:
+
+> "these sites are unbounded today, so a wedged child is already killed by vitest's own
+> 35000ms test budget"
+
+**vitest cannot kill it.** `spawnSync` blocks the worker thread, and `testTimeout` is a
+timer on that same thread, so it cannot fire until the sync call returns. An unbounded
+`spawnSync` has **no ceiling at all**. The evidence is direct: on the unbounded tree single
+tests ran 489408ms and 1000768ms against declared budgets of **120000ms**, and a bare
+`spawnSync('bash', ['-c','sleep 3'])` blocks for 3517ms with nothing able to preempt it.
+
+Almost every site in this pass is `spawnSync`, so this applies to nearly all of them.
+
+The conclusion inverts usefully. A bound is not a risk to be minimised against an existing
+ceiling — it is **the only mechanism that caps these children at all**. So the question was
+never "is bounding safe" but "how tight", and the A/B answers that empirically: tighter
+wins under load, because the dominant 6x failure mode is tests blocking each other's
+workers and a bound is what breaks the logjam.
+
+**The bounds do still fire at 6x** — 31 tests, each at a bound (60012 / 60005 / 60374 for
+`BASH`, 120006 / 120004 for `ORCHESTRATOR`, 20018 / 20004 / 20005 for `NODE`). Note the
+probe recorded node's 6x max at 9512ms and node children still reached 20000 here: bounds
+and budgets are **not independent knobs**, because raising budgets lets tests survive
+longer, putting more work in flight and raising contention — exactly prompt 4's mechanism.
+That residue is the contention class, and it is strictly smaller than the unbounded tree's.
+
+At idle and normal single-suite concurrency, everything passes.
+
 ## Honest gap in this session's verification
 
 - **The pre-change baseline failure identities were lost.** The idle arm showed 1 failing

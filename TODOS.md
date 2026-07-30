@@ -508,10 +508,14 @@ Four bounds, because one number provably fits none of them
   `git`. The worst absolute observation barely moved (9634 -> 9512); the margin it deserves did,
   so the node bound is now 20000 rather than 30000.
 - **"bound at 3x the 6x worst case" must not be applied mechanically.** For `bash` that is
-  255000ms, and since these sites are unbounded today they are already killed by vitest's own
-  35000ms budget — so a 255000 bound plus the 260000 budget it forces would turn a hang that
-  surfaces in 35 seconds into one that takes four and a half minutes. A bound must never be
-  looser than the ceiling already in force.
+  255000ms. What ruled it out is a 6x A/B on the same 58 files: bounded **31 of 454** failing
+  vs unbounded **52 of 454**. Tighter bounds are better under load, because the dominant 6x
+  failure mode is tests blocking each other's workers.
+- **`spawnSync` has NO effective ceiling, and an earlier note here saying otherwise was
+  wrong.** vitest's `testTimeout` is a timer on the worker thread that `spawnSync` blocks, so
+  it cannot fire until the child returns. On the unbounded tree single tests ran 489408ms and
+  **1000768ms** against declared 120000ms budgets. Nearly every site in this pass is
+  `spawnSync`, so a declared `timeout:` is the only thing capping these children at all.
 
 **Still open — 55 sites across 14 small skills** (`qa-summary`, `strategy-knowledge`,
 `confluence`, `daily-update`, `ready-defects`, `fix-tracker`, `ocu-sanity-test`,
