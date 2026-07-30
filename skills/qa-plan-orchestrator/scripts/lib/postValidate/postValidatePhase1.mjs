@@ -12,6 +12,10 @@ import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflo
 import { updateRequestFulfillmentForPhase } from '../workflowState/requestFulfillmentTracking.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { reconcileEvidenceStateFromArtifact } from '../risk/evidenceStateArtifactIO.mjs'
+import { rawDiffDirName, reconcileRawDiffIndex, recordRawDiffArtifacts } from '../evidence/rawDiffLedger.mjs'
+import { recordStep } from '../trace/stepTrace.mjs'
+
+export const RAW_DIFF_STEP = 'github_raw_diff_capture'
 
 async function validateSupportingContextArtifacts(task, runDir) {
   const failures = []
@@ -89,6 +93,63 @@ async function validateGithubTraceabilityRows(runDir, featureId) {
   return validateTraceabilityChangeIdCells(text).failures
 }
 
+// Stage 3 step 5: the captured patches become ledger rows, and the index is
+// reconciled against the traceability table it claims to map.
+//
+// Non-blocking on purpose. The reconciliation is a statement about evidence
+// REACH — "you can get from this change to its hunks" — not about whether the
+// run may proceed, and a run that gathered good evidence must not be halted
+// because one index row drifted. It is recorded as a `failed` STEP, which since
+// Stage 2 counts toward `errors_recorded` and colours the phase card, so a
+// broken map is visible without being fatal.
+async function recordRawDiffEvidence(runDir, featureId) {
+  try {
+    const dir = join(runDir, 'context', rawDiffDirName(featureId))
+    const names = await readdir(dir).catch(() => [])
+    const recorded = await recordRawDiffArtifacts({ runDir, featureId })
+    const read = async (path) => readFile(path, 'utf8').catch(() => '')
+    const outcome = reconcileRawDiffIndex({
+      traceabilityText: await read(join(runDir, 'context', `github_traceability_${featureId}.md`)),
+      indexText: await read(join(dir, 'index.md')),
+      patchNames: names,
+    })
+    await recordStep(runDir, {
+      phaseId: 'phase1',
+      name: RAW_DIFF_STEP,
+      status: outcome.failures.length === 0 ? 'ok' : 'failed',
+      reason: outcome.failures.length === 0
+        ? `${recorded.length} patch file(s) recorded; every traceability change id maps to a patch on disk`
+        : outcome.failures.join('; '),
+    })
+  } catch (error) {
+    console.warn(`[phase1] raw-diff evidence step skipped: ${error?.message || error}`)
+  }
+}
+
+// Which families the operator has to act on, printed one per line before the
+// throw. Unchanged behaviour; extracted only to keep postValidatePhase1 under
+// the function-size ratchet after the raw-diff step joined it.
+function throwWithRemediation(failures, requestedSourceFamilies, spawnHistory) {
+  const families = new Set()
+  requestedSourceFamilies.forEach((sourceFamily) => {
+    const entries = spawnHistory.filter((entry) => normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily]).includes(sourceFamily))
+    if (entries.length !== 1) {
+      families.add(sourceFamily)
+      return
+    }
+    const artifactCheck = evaluateSourceArtifactCompleteness({
+      sourceFamily,
+      artifactPaths: entries[0].artifact_paths || entries[0].artifactPaths || [],
+    })
+    if (!artifactCheck.ok) families.add(sourceFamily)
+  })
+
+  families.forEach((family) => console.error(`REMEDIATION_REQUIRED: ${family}`))
+  const error = new Error(failures.join('; '))
+  error.code = 2
+  throw error
+}
+
 export async function postValidatePhase1(state) {
   const requestedSourceFamilies = normalizeRequestedSourceFamilies(state.task.requested_source_families)
   const spawnHistory = Array.isArray(state.run.spawn_history) ? state.run.spawn_history : []
@@ -106,30 +167,12 @@ export async function postValidatePhase1(state) {
   const traceabilityFailures = await validateGithubTraceabilityRows(runDir, state.task.feature_id)
 
   const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures, ...traceabilityFailures]
-  if (failures.length > 0) {
-    const families = new Set()
-    requestedSourceFamilies.forEach((sourceFamily) => {
-      const entries = spawnHistory.filter((entry) => normalizeRequestedSourceFamilies([entry.source_family || entry.sourceFamily]).includes(sourceFamily))
-      if (entries.length !== 1) {
-        families.add(sourceFamily)
-        return
-      }
-      const artifactCheck = evaluateSourceArtifactCompleteness({
-        sourceFamily,
-        artifactPaths: entries[0].artifact_paths || entries[0].artifactPaths || [],
-      })
-      if (!artifactCheck.ok) {
-        families.add(sourceFamily)
-      }
-    })
-
-    families.forEach((family) => console.error(`REMEDIATION_REQUIRED: ${family}`))
-    const error = new Error(failures.join('; '))
-    error.code = 2
-    throw error
-  }
+  if (failures.length > 0) throwWithRemediation(failures, requestedSourceFamilies, spawnHistory)
 
   await reconcileEvidenceStateArtifacts(runDir, state.task.feature_id, requestedSourceFamilies)
+  if (requestedSourceFamilies.includes('github')) {
+    await recordRawDiffEvidence(runDir, state.task.feature_id)
+  }
 
   state.task.current_phase = 'phase_1_evidence_gathering'
   state.task.overall_status = 'in_progress'

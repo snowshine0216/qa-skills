@@ -17,7 +17,12 @@ const outs = (io) => io.filter((entry) => entry.direction === 'out').map((entry)
 const ins = (io) => io.filter((entry) => entry.direction === 'in').map((entry) => entry.path)
 
 describe('declaredPhaseIo — outputs come from the pipeline\'s own resolver', () => {
-  it.each([...SPAWN_OUTPUT_PHASES])(
+  // phase1 is excluded from the exact-equality form on purpose: Stage 3 added
+  // its context evidence artifacts on TOP of the resolver's session-summary
+  // files (see phaseDeclaredIo.phase1Evidence.test.mjs). The property that
+  // matters here — no output is a hand-written path the resolver does not know
+  // about — is asserted for phase1 as a prefix below.
+  it.each([...SPAWN_OUTPUT_PHASES].filter((phaseId) => phaseId !== 'phase1'))(
     '%s declares exactly resolvePhaseSpawnOutputFiles, not a hand-written path',
     (phaseId) => {
       const task = { requested_source_families: ['jira'], phase4a_shards: [], compress_groups: [] }
@@ -25,6 +30,13 @@ describe('declaredPhaseIo — outputs come from the pipeline\'s own resolver', (
         .toEqual(resolvePhaseSpawnOutputFiles(phaseId, FEATURE, RUN_DIR, task))
     },
   )
+
+  it('phase1 leads with resolvePhaseSpawnOutputFiles, then its context evidence', () => {
+    const task = { requested_source_families: ['jira'], phase4a_shards: [], compress_groups: [] }
+    const spawned = resolvePhaseSpawnOutputFiles('phase1', FEATURE, RUN_DIR, task)
+    expect(outs(declaredPhaseIo('phase1', FEATURE, RUN_DIR, task)).slice(0, spawned.length))
+      .toEqual(spawned)
+  })
 
   it('tracks the phase4a shard fan-out rather than the single-file fallback', () => {
     const task = { phase4a_shards: ['grid', 'export'], phase4a_round: 1 }

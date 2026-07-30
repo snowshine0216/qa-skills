@@ -370,7 +370,29 @@ No `CONFLUENCE_*` secrets were added to `.env`.
    give the new Jira `missing_env` the same class.
 5. Update SKILL.md:694, which still claims these failures "are silently swallowed".
 
-### Stage 3 — Evidence fidelity, reach, and freshness  *(P1.1, P1.2, P1.4; requirements 3 & 5)*
+### Stage 3 — Evidence fidelity, reach, and freshness  *(P1.1, P1.2, P1.4; requirements 3 & 5)* — ✅ DONE 2026-07-30
+
+All seven steps landed. Deviations from the plan as written, both to satisfy gates the plan
+did not anticipate:
+
+1. **Step 1's declarations are per requested family, not a flat list of eight.** A flat list
+   declares `figma_metadata_` on a run with no figma family, and a `declared: true` output
+   that is absent is a permanent `missing_declared_artifact`. Grounded per family in the
+   requirement text that orders it; against the real 2026-07-28 run this yields **13**
+   declared phase-1 outputs (check 3.2 wants ≥ 12).
+2. **The staleness verdict lives in `evidence/evidenceStaleness.mjs`, not in
+   `evidenceReuseContract.mjs`.** Adding it there took that module to 226 lines against the
+   200-line ratchet. `freshnessArtifactName` stayed behind, because it reads
+   `FAMILY_ARTIFACTS`. Same split reason took `phase1EvidenceOutputs.mjs` out of
+   `phaseDeclaredIo.mjs` and `phase1JiraRequirements.mjs` /
+   `phase1GithubRequirements.mjs` out of `phase1ArtifactRequirements.mjs`.
+3. **The index-vs-traceability reconciliation is non-blocking**, recorded as a `failed`
+   step rather than a phase-1 halt. Evidence REACH is not a reason to stop a run that
+   gathered good evidence, and Stage 2's ruling already makes a failed step colour the card.
+4. **Check 3.7 landed as the golden fixture plus `compareChangeSetRecall`, not as an
+   executed re-run.** The re-run is an LLM dispatch and "a full BCIN-8194 regen" is out of
+   scope; the comparison is a recall check (extras are not a miss) because the golden set
+   comes from a run whose key expansion was narrower than the new one.
 
 1. **Declare phase 1's real evidence.** `phaseDeclaredIo.mjs` — add the eight `context/*.md`
    files phase 1 writes (`jira_issue_`, `jira_related_issues_`, `confluence_design_`,
