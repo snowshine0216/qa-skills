@@ -9,11 +9,64 @@ import { ORCHESTRATOR_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../te
 const SCRIPT = new URL('../orchestrate.sh', import.meta.url).pathname;
 const REPO_ROOT = execSync('git rev-parse --show-toplevel', { timeout: SMALL_BINARY_TIMEOUT_MS, encoding: 'utf8' }).trim();
 
+// ONE completed feature run, shared by the two specs that need one.
+//
+// WHY A FIXTURE RATHER THAN A RUN PER SPEC. A whole orchestrate.sh is the most
+// expensive child in this repo — measured 65283ms at IDLE, which is why it has its
+// own timeout class (test-support/childTimeouts.mjs ORCHESTRATOR_TIMEOUT_MS). The
+// release route makes that worse than linear: phase3.sh runs a FULL nested
+// orchestrate.sh per feature, so the old shape paid for six feature pipelines
+// across four specs and the release-coordinator spec was **already failing at idle
+// on an unloaded machine**, killed at its 120000ms bound with `status === null`.
+//
+// phase3.sh (see the `-f "$report_final_path"` branch) reuses a feature run that
+// already has a final report instead of spawning a nested one. That is a real
+// production code path — the resume/recovery branch — and pointing the release spec
+// at a feature this file has already completed exercises it. The release loop still
+// iterates twice over two features and still materializes two packets; one trip
+// takes the fresh branch and one takes the reuse branch, where before both trips
+// took the same branch twice.
+const FEATURE_FIXTURE_KEY = 'TREL-9002';
+
+const FEATURE_JIRA_RAW = {
+  issues: [
+    {
+      key: 'BUG-1',
+      fields: {
+        summary: 'Panel hides unexpectedly',
+        description: 'Fix in https://github.com/org/repo/pull/12',
+        status: { name: 'Resolved' },
+        priority: { name: 'High' },
+        assignee: { displayName: 'Ada' },
+        resolutiondate: '2026-03-10T12:00:00.000+0000',
+        comment: { comments: [] },
+      },
+    },
+  ],
+};
+
 let RUNS_ROOT;
+let featureRunResult;
+let featureRunDir;
 
 beforeAll(async () => {
   RUNS_ROOT = await mkdtemp(join(tmpdir(), 'defects-integration-'));
-});
+  featureRunDir = join(RUNS_ROOT, FEATURE_FIXTURE_KEY);
+
+  featureRunResult = spawnSync('bash', [SCRIPT, FEATURE_FIXTURE_KEY], {
+    timeout: ORCHESTRATOR_TIMEOUT_MS,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
+      TEST_RUNTIME_ENV_OK: '1',
+      TEST_JIRA_ISSUE_TYPE: 'Feature',
+      TEST_JIRA_RAW_JSON: JSON.stringify(FEATURE_JIRA_RAW),
+      TEST_SPAWN_OUTPUT_MODE: 'materialize',
+      SUPPRESS_NOTIFICATION: '1',
+    },
+  });
+}, 125000);
 
 afterAll(async () => {
   if (RUNS_ROOT) {
@@ -27,7 +80,7 @@ afterAll(async () => {
   // read the artifact they wrote.
   const defectsOut = join(REPO_ROOT, 'output', 'defects-analysis');
   const leakKeys = [
-    'BCIN-5809',
+    FEATURE_FIXTURE_KEY,
     'TREL-9001',
     'TREL-9002',
     'TREL-9101',
@@ -45,58 +98,27 @@ afterAll(async () => {
   }
 });
 
+// Asserts the SAME two things the spec that used to spawn its own run asserted —
+// the run exits 0 and leaves a final report with the reporter heading — against the
+// beforeAll run instead of a second identical one. The spawn moved, the assertion
+// did not, so no spawn budget is needed here (the hook carries it).
 it('runs the full reporter-local flow with test fixtures', async () => {
-  const RUN_DIR = join(RUNS_ROOT, 'BCIN-5809');
-  await rm(RUN_DIR, { recursive: true, force: true });
-
-  const jiraRaw = {
-    issues: [
-      {
-        key: 'BUG-1',
-        fields: {
-          summary: 'Panel hides unexpectedly',
-          description: 'Fix in https://github.com/org/repo/pull/12',
-          status: { name: 'Resolved' },
-          priority: { name: 'High' },
-          assignee: { displayName: 'Ada' },
-          resolutiondate: '2026-03-10T12:00:00.000+0000',
-          comment: { comments: [] },
-        },
-      },
-    ],
-  };
-
-  const result = spawnSync('bash', [SCRIPT, 'BCIN-5809'], {
-    timeout: ORCHESTRATOR_TIMEOUT_MS,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      TEST_RUNS_ROOT_OVERRIDE: RUNS_ROOT,
-      TEST_RUNTIME_ENV_OK: '1',
-      TEST_JIRA_ISSUE_TYPE: 'Feature',
-      TEST_JIRA_RAW_JSON: JSON.stringify(jiraRaw),
-      TEST_SPAWN_OUTPUT_MODE: 'materialize',
-      SUPPRESS_NOTIFICATION: '1',
-    },
-  });
-
-  expect(result.status).toBe(0);
-  const finalReport = await readFile(join(RUN_DIR, 'BCIN-5809_REPORT_FINAL.md'), 'utf8');
+  expect(featureRunResult.status).toBe(0);
+  const finalReport = await readFile(
+    join(featureRunDir, `${FEATURE_FIXTURE_KEY}_REPORT_FINAL.md`),
+    'utf8',
+  );
   expect(finalReport).toMatch(/QA Risk & Defect Analysis Report/);
-
-  await rm(RUN_DIR, { recursive: true, force: true });
-}, 125000);
+});
 
 it('runs the full release coordinator flow and materializes feature packets', async () => {
   const releaseRunDir = join(RUNS_ROOT, 'release_99.98');
-  const featureRunDirs = [
-    join(RUNS_ROOT, 'TREL-9001'),
-    join(RUNS_ROOT, 'TREL-9002'),
-  ];
+  // TREL-9002 is the beforeAll fixture and is deliberately NOT removed: phase3.sh
+  // reuses it instead of nesting a second orchestrate.sh. Only the run dirs this
+  // spec creates are torn down.
+  const freshFeatureRunDir = join(RUNS_ROOT, 'TREL-9001');
   await rm(releaseRunDir, { recursive: true, force: true });
-  for (const featureRunDir of featureRunDirs) {
-    await rm(featureRunDir, { recursive: true, force: true });
-  }
+  await rm(freshFeatureRunDir, { recursive: true, force: true });
 
   const jiraRaw = {
     issues: [
@@ -160,11 +182,15 @@ it('runs the full release coordinator flow and materializes feature packets', as
     expect(releaseReport).toMatch(/TREL-9001/);
     expect(releaseReport).toMatch(/release_99\.98\/features\/TREL-9001/);
     expect(packetManifest.feature_key).toBe('TREL-9001');
+    // Both trips through the fan-out loop produced a packet: TREL-9001 through the
+    // fresh nested-run branch, TREL-9002 through the reuse branch.
+    expect((await readdir(join(releaseRunDir, 'features'))).sort()).toEqual([
+      'TREL-9001',
+      FEATURE_FIXTURE_KEY,
+    ]);
   } finally {
     await rm(releaseRunDir, { recursive: true, force: true });
-    for (const featureRunDir of featureRunDirs) {
-      await rm(featureRunDir, { recursive: true, force: true });
-    }
+    await rm(freshFeatureRunDir, { recursive: true, force: true });
   }
 }, 125000);
 
