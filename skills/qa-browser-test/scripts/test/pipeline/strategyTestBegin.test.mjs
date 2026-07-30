@@ -158,10 +158,23 @@ describe('interpretBeginResult — failure branch 4: payload missing ok/run_dir'
       .toThrow(`payload missing ok/run_dir: ${stdout}`)
   })
 
-  it('accepts an EMPTY-STRING run_dir, because the guard is a type check', () => {
-    // Documented, not endorsed: '' is a string, so it passes. bindStrategyTestRun resolves
-    // it against repoRoot, and assertStrategyTestRunUsable is the boundary that would then
-    // reject it. Changing this here is a behavior change, not a fix.
-    expect(interpretBeginResult({ status: 0, stdout: JSON.stringify({ ok: true, run_dir: '' }) }, CTX)).toBe('')
+  it('rejects an EMPTY-STRING run_dir at this boundary — a regression guard, not a live bug', () => {
+    // UNREACHABLE from the shipped CLI: `run_dir` is a template literal over a runId that
+    // validateRunId (lib/strategy-test/runnerPaths.mjs) has already rejected when empty. So
+    // this pins a boundary against a future regression rather than fixing an observed
+    // failure.
+    //
+    // Why the boundary is here and not downstream: a bare type check let '' through, and
+    // bindStrategyTestRun (lib/strategy-test/runBinding.mjs:30) resolves a non-absolute path
+    // against the repo root BEFORE storing it, so '' became repoRoot -- a real, truthy,
+    // existing directory. Both existing empty-string defences then never fired, every
+    // downstream truthiness guard passed, stages.init.status was persisted as 'completed'
+    // (so re-running Stage 1 could not repair it), and the strategy-test child's real run
+    // tree was orphaned. Failure surfaced a stage later as RUN_NOT_ACTIVE naming the
+    // checkout root. Rejecting here turns a persisted bad state into a clean, re-runnable
+    // failure. Decision: docs/decisions/2026-07-30-six-open-product-questions.md (#450).
+    const stdout = JSON.stringify({ ok: true, run_dir: '' })
+    expect(() => interpretBeginResult({ status: 0, stdout }, CTX))
+      .toThrow(`payload missing ok/run_dir: ${stdout}`)
   })
 })

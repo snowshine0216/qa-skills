@@ -70,7 +70,12 @@ export function interpretBeginResult(result, { cli, args }) {
   try { payload = JSON.parse(result.stdout) } catch {
     throw new Error(`strategy-test-run begin returned non-JSON output: ${result.stdout}`)
   }
-  if (!payload?.ok || typeof payload.run_dir !== 'string') {
+  // '' is rejected explicitly: a bare typeof check let it through, and bindStrategyTestRun
+  // resolves a non-absolute path against the repo root before storing it, so '' became
+  // repoRoot — truthy, existing, and past every downstream guard — while init was persisted
+  // as completed and the child's real run tree was orphaned. Unreachable from the shipped
+  // CLI (validateRunId already rejects an empty runId), so this is a regression guard.
+  if (!payload?.ok || typeof payload.run_dir !== 'string' || payload.run_dir === '') {
     throw new Error(`strategy-test-run begin payload missing ok/run_dir: ${result.stdout}`)
   }
   return payload.run_dir
