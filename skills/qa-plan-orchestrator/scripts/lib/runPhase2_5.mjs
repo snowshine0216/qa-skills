@@ -21,6 +21,7 @@ import { readCurrentSiblingManifestState } from './spine/siblingSpineGate.mjs'
 import { prepareCapabilityEvidence } from './capability/prepareCapabilityEvidence.mjs'
 import { readCapabilityArticleOrFail } from './capability/readCapabilityArticleOrFail.mjs'
 import { resolveOrDispatchSpine } from './spine/resolveOrDispatchSpine.mjs'
+import { enforceCollapseConfirmation } from './spine/collapseGate.mjs'
 import { finalizeAndValidateSpineResult } from './spine/finalizeAndValidateSpine.mjs'
 import { buildSiblingCitationFeedback } from './spine/siblingCitationFeedback.mjs'
 import { stampDecisionProvenance } from './trace/stampDecisionProvenance.mjs'
@@ -87,6 +88,10 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     spinePath, featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, env,
     siblingFeedbackRedispatch: siblingFeedbackPending,
   })
+
+  // Stage 6 (P2.5.3): confirm any proposed collapse against
+  // references/collapse-map/<KEY>.json before this candidate spine finalizes.
+  await enforceCollapseConfirmation({ spine, featureId, runDir, env })
 
   // Item 3.5: stanzas arrive POST-`subtractUnconfirmedValues`, so an
   // unconfirmed article value can neither drive per-axis expansion nor be
