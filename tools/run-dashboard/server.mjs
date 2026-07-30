@@ -46,7 +46,8 @@ import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
 import { buildAnnotation, annotationsByTarget, annotationTotals } from '../../lib/run-trace/annotations.mjs'
-import { appendAnnotation, readAnnotations, newAnnotationId, annotationsRootFor } from '../../lib/run-trace/annotationsIo.mjs'
+import { buildAnnotationDigest } from '../../lib/run-trace/dashboard/annotationDigest.mjs'
+import { appendAnnotation, readAnnotations, listAnnotationSets, newAnnotationId, annotationsRootFor } from '../../lib/run-trace/annotationsIo.mjs'
 import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
@@ -194,12 +195,29 @@ function stalenessOf(runDir, reportPath) {
 
 // --- routes ----------------------------------------------------------------
 
+// The whole annotation store, reduced. The walk happens HERE, at the edge, and
+// is handed to the pure digest as data — the same division buildRunDetail uses
+// for the run-directory scan.
+const digestOf = (mainRoot) => buildAnnotationDigest(listAnnotationSets(mainRoot))
+
 function routeIndex(res, { mainRoot, floor, query }) {
   const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now') })
+  // The tags ride along on the index the page already fetches. A second request
+  // would be one the page could forget to make, and a board that silently lost
+  // its annotation tags looks exactly like a board with no annotations.
+  const digest = digestOf(mainRoot)
+  const annotations = { countsByRun: digest.counts_by_run, countsByFeature: digest.counts_by_feature }
+
   // The raw index is returned BESIDE the view so `/api/index` can be diffed
   // against `runTrace.mjs index --json` field for field. A viewer whose numbers
   // cannot be checked against the CLI is a second source of truth.
-  sendJson(res, 200, { index, l0: buildL0(index), walk_errors: walkErrors, main_root: mainRoot })
+  sendJson(res, 200, { index, l0: buildL0(index, annotations), walk_errors: walkErrors, main_root: mainRoot })
+}
+
+// READ-ONLY, and it has to stay that way: the write surface is one route,
+// declared in one constant, and a test greps this file for a second one.
+function routeAnnotations(res, { mainRoot }) {
+  sendJson(res, 200, { digest: digestOf(mainRoot), main_root: mainRoot })
 }
 
 // The cross-skill view of one feature key. `skill` is deliberately NOT passed to
@@ -208,7 +226,8 @@ function routeIndex(res, { mainRoot, floor, query }) {
 // an operator actually asks about a Jira key.
 function routeFeatureAggregate(res, { mainRoot, floor, query }, feature) {
   const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), feature })
-  const aggregate = buildFeatureAggregate(index, { feature })
+  const digest = digestOf(mainRoot)
+  const aggregate = buildFeatureAggregate(index, { feature }, { countsByRun: digest.counts_by_run, countsByFeature: digest.counts_by_feature })
   if (!aggregate) {
     // Same honesty as the per-skill route: "has no run directory" is a claim
     // about the disk, and a walk BLINDED by an EACCES cannot make it.
@@ -227,7 +246,7 @@ function routeFeatureAggregate(res, { mainRoot, floor, query }, feature) {
 
 function routeFeature(res, { mainRoot, floor, query }, skill, feature) {
   const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), skill, feature })
-  const timeline = buildFeatureTimeline(index, { skill, feature })
+  const timeline = buildFeatureTimeline(index, { skill, feature }, { countsByRun: digestOf(mainRoot).counts_by_run })
   if (!timeline) {
     // The walk errors ride along on the 404. "Has no run directory" is a claim
     // about the disk; if the walk was BLINDED by an EACCES the honest answer is
@@ -512,6 +531,7 @@ export function handleRequest(req, res, config) {
   }
   if (isWriteSurface(req, path)) return routeAnnotate(req, res, context)
   if (path === '/api/index') return routeIndex(res, context)
+  if (path === '/api/annotations') return routeAnnotations(res, context)
   if (path === '/api/artifact') return routeArtifact(res, context)
 
   const feature = path.match(/^\/api\/feature\/([^/]+)\/([^/]+)$/)

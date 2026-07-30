@@ -649,6 +649,65 @@ trigger demonstrably invokes it.
 > this list only against a measurement, never against a directory name.
 >
 > `test-support/tests/` is in scope so that §2's trace ratchet gate lands somewhere that runs.
+>
+> **§1 REVISED, 2026-07-30 — the trigger is now a pre-push hook, and it executes.** The enterprise
+> admin was asked and the answer was no, so the CI job stays dormant and
+> [`.githooks/pre-push`](../.githooks/pre-push) is what runs the tests. Same four directories,
+> byte-compared against the workflow by `tests/bash/pre-push-hook.bats` so the two lists cannot
+> drift. Installed once per machine with `npm run hooks:install`.
+> **`--no-verify` bypasses it silently** and it is absent on any clone that never installed it;
+> neither is fixable from inside a hook, so both are printed by the hook itself rather than mitigated.
+> Demonstrated both ways: with `isGateEvaluable`'s `status !== IN_PROGRESS` flipped to
+> `status !== 'abandoned'`, a real `git push` was REFUSED with 17 tests red across 10 files;
+> reverted, the same push passed 1644 tests and went through.
+>
+> One thing the hook itself had to fix, because it bit twice while being written: **git exports
+> `GIT_DIR` into a hook's environment and children inherit it.** Six in-scope suites run `git init`
+> in a temp directory, and with `GIT_DIR` set that re-initialises the REAL repository, writing
+> `core.bare = true` into the common config — which breaks `git status` in the main checkout and in
+> every linked worktree at once, while the first visible symptom is `source-hygiene.test.mjs`
+> failing. The hook clears `$(git rev-parse --local-env-vars)` before it spawns anything.
+>
+> **§2 IS DONE, 2026-07-30.** [`test-support/trace-ratchet/`](../test-support/trace-ratchet/), gated
+> by `test-support/tests/traceRatchetGate.test.mjs` — inside the hook's scope, which was the whole
+> point of putting `test-support/tests/` in it. It measures three things and ratchets in two
+> directions: `untracedSpawnSites` and `untracedDispatch` are CEILINGS (a new one fails), while the
+> per-module count of `appendTrace`/`appendTraceSync` calls is a FLOOR (fewer than the baseline means
+> instrumentation was deleted). A spawn site the analysis cannot read is reported as
+> `unverifiableSpawnSites` and is NEVER baselineable, on the rule facadeImportAnalysis already
+> applies to unresolvable chains.
+>
+> The tree is CLEAN at the baseline — all 18 spawn sites pass `runDir`, both dispatch tables route
+> through one bracketed choke point, 22 trace calls across 8 modules — so the ratchet locks in a good
+> state rather than recording debt. Demonstrated as the plan requires: deleting one `appendTrace`
+> call turned it red naming `phaseTrace.mjs — 6 -> 5`; dropping one `runDir` turned it red naming
+> `runSpawnPhase.mjs:147`; both green again on restore.
+>
+> **§3 IS DONE, 2026-07-30 — and it is this harness's first consumer.** Four handoffs recorded blind
+> spot 8 as *"no `lib/eval-harness` consumer exists"*, which reads as though the harness did not.
+> It does, and it is substantial; what was missing was anything calling it.
+> [`lib/eval-harness/retrievalSelfCitation.mjs`](../lib/eval-harness/retrievalSelfCitation.mjs) is
+> the pure scorer, [`adapters/retrievalSelfCitation.mjs`](../lib/eval-harness/adapters/retrievalSelfCitation.mjs)
+> the one-stage adapter, and `npm run eval:self-citation` produces a real report. On the committed
+> fixture it scores **0.75** — 5 articles retrieved, 3 independent, 1 written by a prior BCIN-8194
+> run, 1 with no provenance.
+>
+> The three-way classification is the load-bearing part. An article with no provenance is `unknown`
+> and is excluded from the denominator, never counted as independent: doing that would make the
+> score IMPROVE the less the pipeline recorded, inverting the thing being measured. Likewise a run
+> that retrieved nothing is `measurable: false`, not 1.0 — it has not achieved perfect independence,
+> it has no retrieval to judge.
+>
+> **`gates: {}`, deliberately.** Whether a run should FAIL because it cited itself is a policy nobody
+> has made, and an eval case is the wrong place to make it silently. Annotations are likewise NOT
+> wired into the harness's gates on this pass.
+>
+> **A correction to how §2 was specified.** The prompt said a `trace` scope is "a third entry in
+> `scopes.mjs`, not a new tool". Half right: `TRACE_SCOPE` does live in `scopes.mjs`, and the file
+> walk and parser are reused — but it is deliberately kept OUT of the `SCOPES` map and has its own
+> thin CLI. The shared `qpo-ratchet/cli.mjs` is built around size + dependency findings, batch
+> assignments, `--close-batch` and facade imports; a trace finding has none of those, so `--scope
+> trace` there would resolve into a tool that reads an `assignmentsPath` this scope does not have.
 
 ### BACKTEST — stratified 5, after S10
 Re-run five features chosen for variance across feature type (parity-port / new-surface /

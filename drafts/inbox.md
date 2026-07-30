@@ -965,3 +965,42 @@ Consequences worth remembering before planning any CI work in these repos:
   under this policy. Its known weakness stands (`--no-verify` bypasses it silently, and it is absent
   on any machine that never installed it) — but "weakest of three" is a different judgement when the
   other two cannot execute at all.
+
+---
+
+## A git hook that runs tests must clear `GIT_DIR`, or `git init` in a test rewrites the real repo
+
+*Captured 2026-07-30, while installing the S11 §1 pre-push hook. Cost about an hour.*
+
+Git exports its repo-local variables — `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`
+and friends — into every hook's environment, and every child the hook spawns inherits them. Six
+suites in this repo build throwaway repositories with `git init` in a temp directory
+(`repoFacts`, `stampProvenance`, `paths`, `resolveRunDirCli` among them). With `GIT_DIR` inherited,
+**`git init` ignores its `cwd` and re-initialises the repository `GIT_DIR` points at** — which, having
+no work tree from git's point of view, is written back as `core.bare = true`.
+
+```bash
+# the fix, in any hook that spawns anything
+GIT_LOCAL_ENV_VARS="$(git rev-parse --local-env-vars)"   # git's own list, stays correct as it grows
+unset $GIT_LOCAL_ENV_VARS
+```
+
+Why it is worth remembering:
+
+- **The blast radius is the entire checkout.** `core.bare` lives in the COMMON config, so the main
+  checkout and all ~20 linked worktrees start answering
+  `fatal: this operation must be run in a work tree` at the same instant. Repair:
+  `git config --unset core.bare`.
+- **The symptom names the wrong file.** `lib/tests/source-hygiene.test.mjs` and
+  `lib/tests/spawn-timeout-budget.test.mjs` fail first with
+  `Error: Command failed: git rev-parse --show-toplevel`, because both compute `REPO_ROOT` at import
+  time. It reads as a source-hygiene regression. The tell is
+  `warning: re-init: ignored --initial-branch=main` in the output — that is `git init` saying it
+  found an existing repository where the test expected an empty temp directory.
+- **It does not reproduce outside a hook.** `npx vitest` run by hand is clean; bisecting the four
+  suites individually is clean; three sandbox repos built to match this repo's config shape
+  (`extensions.worktreeConfig = true`, `repositoryformatversion = 0`, an absolute `core.hooksPath`
+  in `config.worktree`) are clean. The variable only exists inside the hook, so the bisect that
+  matters is *hook vs no hook*, not *suite vs suite*.
+- A concurrent session in a sibling worktree looks like a plausible culprit and is a red herring —
+  worktrees do share one `.git/config`, which makes the coincidence convincing.

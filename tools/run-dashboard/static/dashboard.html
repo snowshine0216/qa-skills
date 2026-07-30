@@ -200,6 +200,21 @@ pre.prompt{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height
 .amendment{margin-top:10px;border-left:2px solid var(--amber);padding-left:10px}
 .amendment b{color:var(--amber);font-weight:400;font-size:10px}
 
+/* Adding the Notes column pushed the L1 table past the page width. The TABLE
+   scrolls, not the document: a page that scrolls sideways moves the header and
+   the filter bar out of view along with it. */
+.tbl-wrap{overflow-x:auto}
+.key .tag{margin-left:8px;vertical-align:middle}
+
+/* the consolidated annotation panel — every note, on the board itself */
+.anno-list{display:flex;flex-direction:column;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.anno{background:var(--bg);padding:9px 12px}
+.anno-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.anno-run{color:var(--cyan);text-decoration:none;font-weight:600;font-size:11.5px}
+.anno-run:hover{text-decoration:underline}
+.anno-meta{margin-left:auto;font-size:10px;color:var(--dim)}
+.anno-body{white-space:pre-wrap;font-size:12px;line-height:1.5}
+
 /* annotations — the one thing on this page a human writes */
 .chip.annotate{padding:2px 7px;line-height:1.2;border-style:solid}
 .chip.save{border-color:rgba(120,200,140,.5);color:var(--green)}
@@ -317,7 +332,29 @@ const state = {
   filters: { feature: '', skills: [], statuses: [] },
   artifactFilter: [],
   annotations: null,
+  // The whole store, for the L0 panel. Separate from `annotations`, which is
+  // the ONE run L2 is showing — collapsing the two would make the panel go
+  // blank the moment you opened a run.
+  digest: null,
+  digestError: null,
   editing: null,
+}
+
+// Severity -> tone, in one place. A blocker is the only thing here that stops
+// work, so it is the only thing that gets red; `note` is deliberately not a
+// warning colour, because most annotations are just an operator writing down
+// what they saw.
+const SEVERITY_TONE = { blocker: 'red', error: 'amber', note: 'plum' }
+
+// The tag that says a row carries an operator's testimony. Null — nothing
+// rendered — rather than a `0`, because "never annotated" is not a count worth
+// a badge. `tally` is precomputed server-side; a page that counted per row
+// would walk the entry list 56 times on this board.
+function annotationTag(tally) {
+  if (!tally || !tally.total) return null
+  const label = tally.total + ' note' + (tally.total === 1 ? '' : 's')
+  const detail = ['blocker', 'error', 'note'].filter((key) => tally[key]).map((key) => tally[key] + ' ' + key).join(' · ')
+  return el('span', { title: detail }, [tag(label, SEVERITY_TONE[tally.max_severity] || null)])
 }
 
 // The CLOSED vocabulary from lib/run-trace/status.mjs. Typed here as a literal
@@ -525,7 +562,96 @@ function featureRow(feature) {
       text: feature.population + ' / ' + feature.run_count,
     })]),
     el('td', {}, Object.entries(statuses).map((entry) => tag(entry[1] + ' ' + entry[0], statusTone(entry[0])))),
+    el('td', {}, [annotationTag(feature.annotations) || el('span', { cls: 'fainter', text: '—' })]),
     el('td', {}, failed > 0 ? [tag(failed + ' gate fail', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
+  ])
+}
+
+// ── the consolidated annotation panel ───────────────────────────────────────
+//
+// Every note an operator has written, across every run, on the board itself.
+// Annotations were previously reachable only from inside the run they were
+// written against, so the one human-authored thing in the whole tool was
+// invisible until you had already clicked into the right run — which requires
+// knowing which run, which is the thing the notes exist to tell you.
+//
+// Newest first, and never truncated. A panel that silently showed "the latest
+// 20" would under-report the store in a tool whose whole argument is that
+// silent under-reporting is the failure being removed.
+
+function annotationTargetLabel(record) {
+  const target = record.target || {}
+  if (!target.kind || target.kind === 'run') return 'whole run'
+  return target.kind + (target.label ? ' · ' + target.label : target.ref ? ' · ' + target.ref : '')
+}
+
+function digestRow(record) {
+  return el('div', { cls: 'anno' }, [
+    el('div', { cls: 'anno-hd' }, [
+      tag(record.severity, SEVERITY_TONE[record.severity] || null),
+      el('a', {
+        cls: 'anno-run',
+        href: '#' + record.skill + '/' + record.feature + '/' + record.run_id,
+        title: record.skill + ' / ' + record.run_id,
+        on: { click: loud((event) => { event.preventDefault(); openRun(record.skill, record.feature, record.run_id) }) },
+      }, [record.feature + ' · ' + record.skill]),
+      el('span', { cls: 'fainter', text: annotationTargetLabel(record) }),
+      el('span', { cls: 'anno-meta', text: stamp(record.created_at) + ' · ' + (record.author || 'unknown')
+        + (record.revisions > 1 ? ' · corrected ' + (record.revisions - 1) + '×' : '') }),
+    ]),
+    el('div', { cls: 'anno-body', text: record.body }),
+    el('div', { cls: 'fainter', text: record.run_id }),
+  ])
+}
+
+function annotationPanel() {
+  // A failed fetch is stated, not swallowed. An absent panel and an empty store
+  // look identical, and only one of them means the tool stopped working.
+  if (state.digestError) {
+    return el('div', { cls: 'sect' }, [
+      el('div', { cls: 'sect-hd' }, [el('h2', { text: 'Annotations' })]),
+      el('div', { cls: 'callout red' }, [
+        el('b', { text: 'The annotation store could not be read. ' }),
+        'This panel is empty because the request failed, not because nothing has been annotated: '
+        + state.digestError,
+      ]),
+    ])
+  }
+
+  const digest = state.digest
+  if (!digest) return null
+
+  const counted = digest.total === 0
+    ? 'nothing annotated yet'
+    : digest.total + ' annotation' + (digest.total === 1 ? '' : 's') + ' · '
+      + digest.runs_annotated + ' run' + (digest.runs_annotated === 1 ? '' : 's') + ' · '
+      + digest.features_annotated + ' feature key' + (digest.features_annotated === 1 ? '' : 's') + ' · '
+      + ['blocker', 'error', 'note'].filter((key) => digest.by_severity[key]).map((key) => digest.by_severity[key] + ' ' + key).join(' · ')
+
+  const damaged = digest.unparsable_lines > 0 || (digest.unreadable && digest.unreadable.length > 0)
+
+  return el('div', { cls: 'sect' }, [
+    el('div', { cls: 'sect-hd' }, [
+      el('h2', { text: 'Annotations' }),
+      el('span', { cls: 'cnt', text: counted }),
+    ]),
+    // Same honesty the per-run card carries: a store whose reader quietly drops
+    // what it cannot parse reports fewer annotations than were written.
+    damaged ? el('div', { cls: 'callout amber' }, [
+      el('b', { text: 'This total is short. ' }),
+      (digest.unparsable_lines > 0 ? digest.unparsable_lines + ' line(s) could not be parsed. ' : '')
+      + ((digest.unreadable || []).length > 0
+        ? (digest.unreadable.length + ' run file(s) could not be read: '
+          + digest.unreadable.map((row) => row.feature + '/' + row.run_id + ' (' + row.error + ')').join(', '))
+        : ''),
+    ]) : null,
+    digest.total === 0
+      ? el('div', { cls: 'callout' }, [
+        el('b', { text: 'No annotations yet. ' }),
+        'Open a run and use its Annotations card. They are stored outside every run directory, under '
+        + 'output/.annotations, so annotating a run never changes the evidence this page measures.',
+      ])
+      : el('div', { cls: 'anno-list' }, digest.entries.map(digestRow)),
   ])
 }
 
@@ -561,21 +687,25 @@ function renderL0() {
       el('b', { text: 'No feature matches these filters. ' }),
       'The board holds ' + view.totals.feature_keys + ' feature keys and ' + view.totals.runs
       + ' runs — this is a filtered view, not an empty tree.',
-    ]) : el('table', {}, [
+    ]) : el('div', { cls: 'tbl-wrap' }, [el('table', {}, [
       el('thead', {}, [el('tr', {}, [
         el('th', { style: 'width:20px' }), el('th', { text: 'Feature' }), el('th', { text: 'Skills' }),
         el('th', { cls: 'num', text: 'Runs' }), el('th', { cls: 'num', text: 'Population' }),
-        el('th', { text: 'Status' }), el('th', { text: 'Gate' }),
+        el('th', { text: 'Status' }), el('th', { text: 'Notes' }), el('th', { text: 'Gate' }),
       ])]),
       body,
-    ]),
+    ])]),
     el('div', { cls: 'legend' }, [
       el('i', {}, [el('span', { cls: 'swatch uns' }), 'unstamped — listed, excluded from every aggregate']),
       el('i', {}, [dot('bad'), 'needs attention: a failed gate, an abandoned run, or nothing has reduced it']),
+      el('i', {}, [tag('2 notes', 'amber'), 'an operator wrote something against this feature — the only thing here a human authored']),
       el('i', {}, [tag('rule-derived'), 'every tag on this page is computed by code — no LLM in any path']),
-      el('i', {}, ['one row per FEATURE KEY: a key worked by two skills is one row, and its runs read as one story']),
+      el('i', {}, ['one row per FEATURE KEY: a key worked by two skills is one row, ordered by its most recent run']),
     ]),
   ]))
+
+  const panel = annotationPanel()
+  if (panel) root.appendChild(panel)
 
   if (focused) {
     const box = root.querySelector('.filt-in')
@@ -605,7 +735,7 @@ function renderL1() {
     body.appendChild(el('tr', { cls: 'clickable' + (run.admitted ? '' : ' unstamped'), on: { click: loud(() => openRun(run.skill, run.feature, run.run_id)) } }, [
       el('td', {}, [dot(run.gate_verdict === 'fail' || run.status === 'unknown' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
       el('td', {}, [el('span', { cls: 'skill-badge', text: run.skill })]),
-      el('td', { cls: 'key nowrap', text: run.run_id }),
+      el('td', { cls: 'key nowrap' }, [run.run_id, annotationTag(run.annotations)]),
       el('td', { cls: 'muted nowrap', text: stamp(run.started_at) }),
       el('td', { cls: 'muted nowrap', text: stamp(run.finalized_at) }),
       el('td', {}, [tag(run.status, statusTone(run.status))]),
@@ -644,14 +774,14 @@ function renderL1() {
       + 'forward-only: VERSION bumps several times a day and non-monotonically, so it cannot be reconstructed from git. '
       + 'They are also not grouped with each other: a shared absence of evidence is not a shared generator.',
     ]) : null,
-    el('table', {}, [
+    el('div', { cls: 'tbl-wrap' }, [el('table', {}, [
       el('thead', {}, [el('tr', {}, [
         el('th', { style: 'width:20px' }), el('th', { text: 'Skill' }), el('th', { text: 'Run ID' }), el('th', { text: 'Started' }),
         el('th', { text: 'Finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Completeness gate' }),
         el('th', { text: 'Version' }), el('th', { text: 'Cohort' }), el('th', { text: 'Metrics' }),
       ])]),
       body,
-    ]),
+    ])]),
   ]))
 }
 
@@ -1258,6 +1388,23 @@ async function postAnnotation(run, payload) {
   // on what the log now says, and a page that patched its own copy would drift
   // from the file the moment two tabs were open.
   await refreshAnnotations(run)
+  // The board carries annotation tags and a consolidated panel now, so writing
+  // a note here makes BOTH stale. Refreshed at the write rather than on the way
+  // back to L0: navigation is synchronous, so a lazy refresh would show the old
+  // counts for as long as it took the fetch to land.
+  await refreshBoard()
+}
+
+// The index (for the per-row tallies) and the digest (for the panel). Failures
+// are recorded on state and rendered in place — see annotationPanel — rather
+// than thrown, because a stale board is not worth destroying the run view over.
+async function refreshBoard() {
+  try {
+    state.l0 = (await api('/api/index')).l0
+  } catch (error) {
+    state.digestError = String(error && error.message ? error.message : error)
+  }
+  await loadDigest()
 }
 
 async function refreshAnnotations(run) {
@@ -1546,10 +1693,27 @@ async function openRun(skill, feature, runId) {
   show(2)
 }
 
+// Fetched beside the index rather than folded into it: the board only needs the
+// per-row TALLIES (which do ride along on /api/index), while the panel needs
+// every record body, and putting those in the index payload would make every
+// board refresh carry the whole store.
+async function loadDigest() {
+  try {
+    state.digest = (await api('/api/annotations')).digest
+    state.digestError = null
+  } catch (error) {
+    // Recorded, not thrown: a failure here must not blank a board that is
+    // otherwise fine. annotationPanel() renders the reason in its place.
+    state.digest = null
+    state.digestError = String(error && error.message ? error.message : error)
+  }
+}
+
 async function boot() {
   const body = await api('/api/index')
   state.l0 = body.l0
   state.index = body.index
+  await loadDigest()
   readFiltersFromUrl()
   renderL0()
   show(0)

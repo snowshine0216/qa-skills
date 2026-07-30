@@ -1,0 +1,38 @@
+{
+  "untracedSpawnSites": [],
+  "untracedDispatch": [],
+  "traceEmitters": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/silentFailure.mjs",
+      "count": 2
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs",
+      "count": 5
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/unitTrace.mjs",
+      "count": 3
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/cli/phaseTrace.mjs",
+      "count": 6
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/postValidate/roundArchival.mjs",
+      "count": 2
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/postValidate/validationTrace.mjs",
+      "count": 1
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/trace/llmTrace.mjs",
+      "count": 2
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/trace/stepTrace.mjs",
+      "count": 1
+    }
+  ]
+}

@@ -4,6 +4,16 @@ name: Tests
 # tests existed and NOTHING ran any of them: the only workflow was release.yml
 # on `v*` tags, with no test step, and there were no git hooks.
 #
+# THIS FILE IS CORRECT AND DORMANT. GitHub Actions is disabled by MicroStrategy
+# enterprise policy on this Enterprise Managed User account —
+# `gh api repos/xuyin_mstr/qa-skills/actions/permissions` answers
+# `{"enabled":false}`, `PUT ... enabled=true` returns 204 and reads back false,
+# and only a GitHub Enterprise admin can change it. That request was made and
+# declined. `.githooks/pre-push` runs THE SAME FOUR DIRECTORIES on every push
+# and is what actually executes today; install it with `npm run hooks:install`.
+# tests/bash/pre-push-hook.bats reads both files and compares the two lists, so
+# a suite added to one and not the other fails the build.
+#
 # SCOPE IS DELIBERATELY NARROW, and the reason is not "these are the important
 # tests" — it is flakiness. Many suites in this repo spawn subprocesses, and
 # under load a saturated host kills the child, which surfaces as a failure that
