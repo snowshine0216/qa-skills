@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted > is byte-identical to the pre-Task-2 prompt for a fixed scenario/env/opts fixture 1`] = `
+exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted > is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change 1`] = `
 "You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
 ## Preflight (do this first)
