@@ -87,6 +87,12 @@ crosses 200 or the function crosses 50, the block moves to its own
 `screenshotLocation.mjs` and both consumers import from there (physical home, no facade
 re-export). Both ratchet scopes run before the PR either way.
 
+Correction made during implementation: an early reading of "the qbt baseline is empty" came
+from opening `test-support/qpo-ratchet/baseline.json` for a qbt question. The qbt scope's
+baseline is `test-support/qbt-ratchet/baseline.json` and holds 42 modules and 34 functions —
+including `scenarioRunner.mjs` at 592 and `buildScenarioPrompt` at 54, both of which this
+change had to respect.
+
 ## Decisions likely to change
 
 - **Canonical vs attempt screenshots dir.** In parallel mode the manifest's env pins

@@ -342,10 +342,24 @@ placeholders.
 
 ### Deviations
 
-- **`scenarioRunnerV2.test.mjs`'s byte-stability snapshot was ALREADY RED ON `main`.** PR #532
-  changed the prompt and never regenerated it. Confirmed by stashing this branch's work and
-  running the test on a clean HEAD. The third pass's "combined tree green" did not cover it.
-  Regenerated here.
+- **TWO tests were ALREADY RED ON `main`, both confirmed by stashing this branch's work and
+  running against a clean HEAD.** The third pass's "combined tree green" covered neither.
+  - `scenarioRunnerV2.test.mjs`'s byte-stability snapshot — PR #532 changed the prompt and
+    never regenerated it. **Fixed here**, because this change touches the same prompt.
+  - `runPhase0.test.mjs` › `CONCURRENT_RUN_BLOCKED guard` › *does not block when FQPO_RUN_KEY
+    matches the already-active task.run_key*, failing with `PHASE_0_BLOCKED: Runtime setup for
+    jira must have pass status.; Runtime setup for jira must explicitly mark the canonical
+    route as approved.` **NOT fixed** — it is qa-plan-orchestrator, untouched by this pass, and
+    it reads like a machine-state dependency (the test drives real runtime setup against a temp
+    dir) rather than a code defect. Left red exactly as found, and named here so the next pass
+    does not spend a cycle believing it caused it.
+- **A full `npm test` produced 10 failures; 8 were the saturated-host flake class.** They pass
+  in isolation and span three untouched skills (`defects-analysis`, `qa-plan-gap-miner`,
+  `qa-plan-orchestrator`). The gotcha about `npmPrefixIsolation.test.mjs` generalizes: on this
+  host a full-repo vitest run spawns 50-60 workers, and any test that shells out to a
+  subprocess can be killed under that load. **Always re-run a failure alone before believing
+  it**, and prefer `npm test` (which is `./test-all.sh`, four gates, never short-circuiting)
+  over a bare `npx vitest run`.
 - **The block moved to a new module rather than growing in place.** `unitPromptBlocks.mjs` was
   at 164/200. More to the point, the first attempt kept the pair in `scenarioRunner.mjs` and
   the ratchet fired on a file the gotchas list does not mention: **`scenarioRunner.mjs` is
@@ -419,7 +433,14 @@ placeholders.
   accepted oversized function at **54** — a baselined violation is FROZEN, not free, and adding
   four lines of comment to either is a regression with no accept path. Budget for THREE
   ratchets: the 200-line module rule, the 50-line function rule, and every already-accepted
-  number in `test-support/qpo-ratchet/baseline.json`.
+  number in the scope's OWN baseline — `test-support/qbt-ratchet/baseline.json` for qbt
+  (42 modules, 34 functions), `test-support/qpo-ratchet/baseline.json` for qpo. Reading the
+  qpo file for a qbt question shows an empty result and invites the wrong conclusion.
+- **`npm run ratchet:qbt` does NOT catch a baseline that has gone STALE.** It reports
+  regressions only; `test-support/tests/qbtRatchetGate.test.mjs` is the gate that fails when
+  an entry reaches compliance and was not pruned. A change that SHRINKS a baselined function
+  below 50 lines therefore passes the ratchet command and fails the suite. Fix with
+  `npm run ratchet:qbt -- --update`, and check the diff is a pure deletion.
 - **`skills/qa-browser-test/SKILL.md` sits at exactly 620 of its 620-line cap**
   (`skillMdLineCount.test.mjs`). Anything added must be folded into an existing line.
 - **`cd ""` exits 0 and does not move.** Any prompt recipe of the form `cd "$SOME_VAR"` is a

@@ -6,8 +6,9 @@ import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 // and what to do when playwright-cli refuses the destination.
 //
 // Lifted out of unitPromptBlocks.mjs (2026-07-30) rather than grown in place: that module
-// sat at 164 of its 200-line budget and the qbt ratchet baseline is EMPTY, so there is no
-// accept path for crossing it.
+// sat at 164 of its 200-line budget and does NOT appear in test-support/qbt-ratchet/
+// baseline.json, so crossing 200 would be a fresh violation — and the ratchet has no
+// accept path for one.
 //
 // Two promises were removed, both measured false by a real qa-scenario-executor dispatched
 // with a prompt from the current buildScenarioPrompt:

@@ -306,11 +306,6 @@
       "lines": 59
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
-      "name": "buildScenarioPrompt",
-      "lines": 54
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
       "name": "parseQaPlan",
       "lines": 130
