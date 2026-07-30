@@ -28,10 +28,10 @@ Evidence: an earlier run fixture repair 2026-07-17, playwright-cli
 # Screenshot roots follow the SESSION OWNER's cwd, not yours.
 # Discover them from the error text of one failing call, then stage + copy.
 SHOT_STAGE="<allowed-root>/.playwright-cli/<unit-slug>"
-mkdir -p "$SHOT_STAGE" "$QA_BROWSER_SCREENSHOT_DIR"
+mkdir -p "$SHOT_STAGE" "$SHOT_DEST"   # SHOT_DEST = the absolute dir named in your prompt
 
 playwright-cli screenshot --filename="$SHOT_STAGE/007-subscribe-editor.png"
-cp "$SHOT_STAGE/007-subscribe-editor.png" "$QA_BROWSER_SCREENSHOT_DIR/"
+cp "$SHOT_STAGE/007-subscribe-editor.png" "$SHOT_DEST/"
 
 # Symptom when the jail bites (NEVER mask this with 2>/dev/null):
 #   Error: File access denied: .../output/.../screenshots/001-login.png is outside allowed roots.
@@ -73,24 +73,26 @@ Screenshots before and after meaningful actions are cheap insurance against sile
 
 Screenshots are fine as a runtime tool; never commit pixel-coord references into topic/interaction files (they break on viewport / zoom / layout changes). Describe how to locate the target (selector, `aria-label`, visible text).
 
-## `--filename` — pass the absolute path inside the allowed root
+## `--filename` — pass the absolute path, and expect it to be refused sometimes
 
-`playwright-cli screenshot --filename=…` accepts absolute paths as long as the path resolves inside playwright-cli's allowed root. Under `qa-browser-test` that root is the run directory and the subagent receives `$QA_BROWSER_SCREENSHOT_DIR` already pointing at the per-unit screenshots folder — write directly there:
+`playwright-cli screenshot --filename=…` accepts an absolute path as long as it resolves inside the allowed roots. Those roots are **the working directory of the process that opened the session, plus `<that dir>/.playwright-cli`** — see the entry above. They are NOT the run directory, and no caller can declare them.
 
-```bash
-playwright-cli screenshot --filename "$QA_BROWSER_SCREENSHOT_DIR/003-step-name.png"
-```
-
-See `skills/qa-browser-test/scripts/lib/unitPromptBlocks.mjs` (`screenshotBlock`) for the canonical guidance the orchestrator injects into every unit prompt: 3-digit prefix + kebab-case slug, no `mv` step.
-
-**Fallback for standalone strategy-test sessions** (no orchestrator injecting `$QA_BROWSER_SCREENSHOT_DIR`): pass a relative filename (resolves under the current working directory, which is inside the allowed root) and then move it into the target directory yourself. Only reach for this when `$QA_BROWSER_SCREENSHOT_DIR` is unset.
+Under `qa-browser-test` the unit prompt gives you that directory as a **literal absolute path** (`screenshotBlock` in `skills/qa-browser-test/scripts/lib/scenario-execution/screenshotLocation.mjs`) — 3-digit prefix + kebab-case slug, and no `cd` step:
 
 ```bash
-playwright-cli screenshot --filename step-03.png
-mv step-03.png "$RUN_DIR/scenarios/scenario-NN/screenshots/"
+playwright-cli screenshot --filename "<the absolute dir from your prompt>/003-step-name.png"
 ```
 
-If a screenshot call appears to fail silently, check whether the target path escapes the allowed root before assuming a path-validation bug.
+Do NOT expect `$QA_BROWSER_SCREENSHOT_DIR` to be set. The manifest declares it, but whether it reaches your process depends on the dispatching runtime — measured absent on 2026-07-30 under Claude Code dispatch, on the first Bash call and a later one alike. Treat the literal path in the prompt as the only source, and never write `cd "$QA_BROWSER_SCREENSHOT_DIR"`: with the variable unset, `cd ""` exits **0** and does not move, so it silently leaves you at the repo root.
+
+**When the jail bites**, the failure is a hard error naming the roots it will take (never mask it with `2>/dev/null`). Capture into one of them and move the file yourself:
+
+```bash
+playwright-cli screenshot --filename "<allowed-root>/.playwright-cli/003-step-name.png"
+mv "<allowed-root>/.playwright-cli/003-step-name.png" "<the absolute dir from your prompt>/"
+```
+
+Move it yourself rather than leaving it for qa-browser-test's audit sweep: the sweep collects strays only from the run-dir root and the repo root, so nothing under `.playwright-cli` is swept at all, and what it does move it renumbers — so a rescued file stops matching the name you cited in `result.json`.
 
 ## TODO
 

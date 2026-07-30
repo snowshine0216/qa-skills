@@ -16,15 +16,14 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, unitRelativePaths, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
-import { screenshotBlock, transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
-import { scenarioOutputBlock } from './scenarioOutputContract.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
+import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
-import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
@@ -349,15 +348,7 @@ ${findingsCaptureBlock(findingsArgs)}
 
 ${staleCorrectionBlock(findingsArgs)}
 
-${scenarioOutputBlock({
-    scenarioId: scenario.id,
-    outputDir,
-    errorCodes: ERROR_CODES,
-    screenshotPathPrefix: unitRelativePaths('scenario', scenario.id).screenshotsDir,
-  })}
-
-${screenshotBlock()}
-`
+${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir })}`
 }
 
 // Pure: build spawn manifest for one scenario.

@@ -57,7 +57,7 @@ Each Stage 5 object is contained under `objects/<name>/`:
 - `result.json` — subagent output (status, location, errors[])
 - `meta.json` — orchestrator commit metadata (agent, findings, usage)
 - `usage.json` — token cost sidecar (written by subagent)
-- `screenshots/` — screenshot directory (pinned via `$QA_BROWSER_SCREENSHOT_DIR`)
+- `screenshots/` — screenshot directory (pinned per unit by the spawn manifest)
 
 Each Stage 6 scenario is contained under `scenarios/<id>/`:
 - `result.json`, `meta.json`, `usage.json`, `screenshots/` (v2: `result.json` also carries
@@ -601,9 +601,9 @@ Stage 8 (`qa-run-summarizer`) reads all three plus the strategy-test `<strategyT
 
 ## Screenshot Hygiene
 
-Screenshots land at the **repo root** when a subagent forgets to `cd "$QA_BROWSER_SCREENSHOT_DIR"`.
+Screenshots land at the **repo root** when a subagent captures with a relative filename from a shell whose working directory is the repo root.
 
-**Prevention** — `screenshotBlock()` instructs subagents to `cd "$QA_BROWSER_SCREENSHOT_DIR"` before any screenshot and pass the full absolute path to `playwright-cli screenshot --filename=...`.
+**Prevention** — `screenshotBlock(screenshotsDir)` (`scripts/lib/scenario-execution/screenshotLocation.mjs`) renders the unit's screenshots directory as a **literal absolute path**, derived from the same run dir + run-relative prefix `scenarioOutputBlock` cites so the two cannot drift, and rules out relative filenames. It used to name `$QA_BROWSER_SCREENSHOT_DIR` and open with `cd "$QA_BROWSER_SCREENSHOT_DIR"`; both were removed on 2026-07-30 after a real `qa-scenario-executor` measured them false — **a Claude-runtime dispatch never sets that variable** (`buildScenarioManifest` puts it in `requests[].openclaw.env`, but the dispatch contract forwards `task` verbatim and the Agent tool takes no env, so nothing carries it; under `SUBAGENT_RUNTIME=copilot` applying the block is `runSubagent`'s job) and **`cd ""` exits 0 without moving**, leaving the shell at the repo root — the very escape the `cd` was added to prevent. **The sandbox is named, not promised away:** `--filename` is restricted to the working directory of the process that *opened the session* plus `<that dir>/.playwright-cli`, which is not necessarily the run directory — an `FQPO_RUN_DIR` override, an eval sandbox, a temp dir, or a session opened from a sibling worktree all fall outside — so the block teaches the loud `File access denied: … is outside allowed roots` failure, forbids masking it with `2>/dev/null`, and gives a stage-then-`mv` fallback the executor performs **itself**, because the sweep below never reaches `.playwright-cli` and renumbers whatever it does move.
 
 **Automatic sweep** — after each unit commit, `auditScreenshots` (called by `commitUnit`) sweeps the run dir for strays and also sweeps the repo root for allow-listed patterns: files `001-*.png`, `/s\d+-/`, `/^scenario\d+-/`, `/^scenario-\d+-/`; directories `.shots-*`, `.tmp-screenshots*`, `.screenshots`. Repo root is resolved via `resolveRepoRoot()` (`QA_STRATEGY_TEST_REPO_ROOT` env or four levels up); skipped when repo root equals run dir.
 

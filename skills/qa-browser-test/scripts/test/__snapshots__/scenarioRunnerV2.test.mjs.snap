@@ -232,6 +232,13 @@ Record the method you ACTUALLY used; never guess one, and never label an eyeball
 as a probe. \`operator_manual\` is a perfectly good answer and a wrong \`dom_probe\` is not —
 the report prints this as fact, so an invented method is worse than an honest one.
 \`expected\` and \`observed\` are both required: a bare verdict cannot be re-checked by a reader.
+
+EVERY screenshot you cite is written as a RUN-RELATIVE path beginning \`scenarios/scenario-01/screenshots/\` —
+in \`errors[].screenshot\`, in \`verification[].screenshots\`, and in
+\`check_results[].screenshots\` alike. Never a bare filename: the same filename occurs
+under more than one unit, so a bare name cannot be resolved back to a file, and a reader
+who cannot open your evidence cannot check it. Use exactly the prefix above; do not
+rewrite it, shorten it to the filename, or make it absolute.
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
@@ -254,7 +261,15 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
       "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
       "status": "pass",
       "evidence": "DELIVERY panel of the Edit Subscription dialog",
-      "screenshots": ["006-reopened-notification-still-on.png"]
+      "screenshots": ["scenarios/scenario-01/screenshots/006-reopened-notification-still-on.png"]
+    }
+  ],
+  "check_results": [
+    {
+      "check_id": "check_d72c3edb",
+      "status": "pass",
+      "evidence": "objectBrowserContainer stayed scrollable at 1024x500 (clientHeight 192 vs scrollHeight 335)",
+      "screenshots": ["scenarios/scenario-01/screenshots/002-small-viewport-1024x768.png"]
     }
   ],
   "errors": [
@@ -269,22 +284,5 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
   ]
 }
 \`\`\`
-
-## Screenshot Location
-
-All screenshots MUST be written under \`$QA_BROWSER_SCREENSHOT_DIR\`. Before taking any screenshot, \`cd\` into that directory so relative filenames don't escape to the repo root:
-
-\`\`\`bash
-cd "$QA_BROWSER_SCREENSHOT_DIR"
-\`\`\`
-
-Then pass a 3-digit prefix and kebab-case slug as the filename:
-
-\`\`\`
-$QA_BROWSER_SCREENSHOT_DIR/001-login.png
-$QA_BROWSER_SCREENSHOT_DIR/002-add-data.png
-\`\`\`
-
-Pass the full absolute path to every \`playwright-cli screenshot --filename=...\` call. Strays at the run-dir root will be swept into your unit's screenshots folder by the orchestrator's audit, but do NOT rely on the audit — write to \`$QA_BROWSER_SCREENSHOT_DIR\` directly.
 "
 `;

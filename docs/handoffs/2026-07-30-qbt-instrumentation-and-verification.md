@@ -13,7 +13,8 @@ Close the previous handoff's remaining items (2–4) plus two the operator raise
 misrendered phase ledger, and a report that stated conclusions without stating how anything
 was verified); then, in a second pass, close this handoff's own five; then, in a third, the
 two that pass found and deferred — the unmeasured durable-record size, and observed-io rows
-for the screenshots a run cites.
+for the screenshots a run cites; then, in a fourth, the two items filed-not-done above,
+which collapsed into one prompt block making three false promises and hiding a fourth.
 
 ## Branch + PR
 
@@ -58,11 +59,18 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
   ```
   Without it `npx` still finds vitest by walking up, so suites appear to run — but per-package
   checks fail on missing paths and unrelated skill tests time out. Those failures are not real.
-- **`QA_LIBRARY_DEFAULT_PASS` is not set anywhere on this machine** — not in `.env`, not in
-  `~/.qa-skills/.env`, not in a login shell. A fresh authenticated qa-browser-test run is
-  therefore impossible from here without the operator supplying it. The environment itself is
-  live: `tec-l-1183620.labs.microstrategy.com` answers 200, mailpit on `10.23.33.67:8025`
-  answers 200, and an unauthenticated session lands on `/auth/ui/loginPage`.
+- **Credentials now exist, but ONLY in this worktree's gitignored `.env`** (operator-supplied
+  2026-07-30: `QA_APP_URL`, `QA_LIBRARY_DEFAULT_URL`, `QA_LIBRARY_DEFAULT_USER=mstr1`,
+  `QA_LIBRARY_DEFAULT_PASS`). They are in no other worktree, not in `~/.qa-skills/.env`, and
+  not in a login shell — a fresh clone still cannot run an authenticated unit without asking
+  again. The environment is live: `tec-l-1183620.labs.microstrategy.com` answers, mailpit on
+  `10.23.33.67:8025` answers 200, and an unauthenticated session lands on `/auth/ui/loginPage`.
+  **Two traps when logging in:** the host serves a self-signed cert, so a session must be
+  opened with a JSON config setting `browser.contextOptions.ignoreHTTPSErrors` and
+  `launchOptions.channel: "chrome"` (there is no `playwright-cli open` flag for it); and a
+  SUCCESSFUL login prints a `TimeoutError` from the submit's own wait racing the navigation —
+  wait ~8s and probe `location.href` before believing it failed, because retrying spends a real
+  attempt against a ~5-failure account lockout.
 
 ## Done (with evidence)
 
@@ -132,21 +140,19 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 
 ## Remaining
 
-**Nothing is open.** The two items the second pass found and deferred are both closed; what
-they turned up that was NOT in the original description is recorded under Deviations.
+**One item is open**, and it is not one of the two this document filed — both of those are
+closed by the fourth pass below. It was found by the fourth pass's own probes.
 
-Two things were noticed in passing and are filed rather than done. Neither blocks anything.
-
-- [ ] **`playwright-cli screenshot --filename=` enforces an allowed-roots sandbox** limited to
-      the repo root and `<repo>/.playwright-cli`, while `screenshotBlock()` tells the executor
-      to pass the full absolute `$QA_BROWSER_SCREENSHOT_DIR` path. That works only while the run
-      directory sits under the repo root — the normal case — and breaks for an `FQPO_RUN_DIR`
-      override, an eval sandbox or a temp dir. Found by the real executor dispatched to verify
-      #532, which worked around it by writing into the repo root and `mv`-ing, i.e. exactly the
-      audit-sweep that block warns against relying on. Filed in `drafts/inbox.md`.
-- [ ] **Env vars exported in one Bash tool call do not persist to the next** in this harness —
-      only cwd does. `screenshotBlock()`'s `cd "$QA_BROWSER_SCREENSHOT_DIR"` recipe depends on
-      the variable surviving. Same inbox entry.
+- [ ] **`QA_BROWSER_PW_SESSION` is absent for exactly the same reason the screenshot dir was,
+      and `buildSessionBootstrapBlock` opens with `: "${QA_BROWSER_PW_SESSION:?…}"` — which
+      aborts a Claude-dispatched unit before any browser action.** Both probe executors hit it
+      and improvised their own session name. Rendering the literal is the same one-line shape
+      (`deriveSessionName(runDir)` is already pure), but it is NOT a prompt-text change: in
+      parallel mode the session name is a per-lane value, and `v3ExecutionDispatch` assigns
+      lanes AFTER the prompts are built, so the fix is a dispatch-path change. A `:=` default
+      to the base session name is the tempting one-liner and is **wrong** — falling back to the
+      base session is precisely the BCIN-8171 lane-corruption path SKILL.md closes by killing
+      that session before fan-out. Filed in `drafts/inbox.md`.
 
 ## Third pass (with evidence)
 
@@ -274,6 +280,97 @@ Two things were noticed in passing and are filed rather than done. Neither block
   almost entirely `lib/`, and `viewModel.mjs` at 1034 lines absorbed its field with no
   extraction at all. The two skill-side CLI modules stayed under their baselines.
 
+## Fourth pass (with evidence)
+
+Closes both of this handoff's filed-not-done items. They turned out to be one defect in one
+prompt block, and the filed description of the second one was wrong in the reassuring
+direction.
+
+- [x] **Item 1 decided: STOP PROMISING.** "Widen the sandbox for a declared run dir" was never
+      an option we hold. `playwright-cli` is a third-party CLI and its allowed roots derive
+      from **the cwd of the process that OPENED the session** — not the repo root, not anything
+      qa-browser-test can declare. The repo-root framing in the inbox is the common case of
+      that rule, not the rule. `screenshotBlock()` now teaches the failure instead of promising
+      it away, and the "do NOT rely on the audit" sentence kept its place and finally got its
+      reason: the sweep never reaches `.playwright-cli`, it RENUMBERS what it moves, and it
+      repairs the new name into `errors[].screenshot` alone, for run-dir-root strays alone.
+- [x] **Item 2 was NOT a probe artifact — and it is worse than filed** (the handoff guessed a
+      persistence problem; there is nothing to persist). Measured on a real executor:
+      `printenv QA_BROWSER_SCREENSHOT_DIR` and `printenv QA_BROWSER_PW_SESSION` both printed
+      nothing and exited 1 on the **first** Bash call AND on a **separate later** one. The
+      hypothesis this handoff offered — that manifest-dispatch differs from hand-dispatch — is
+      false on this runtime and was the first thing checked: SKILL.md forwards `task` verbatim
+      and the Agent tool takes no env, so the manifest's `openclaw.env` block has **no channel
+      at all** to a Claude-dispatched subagent. Under `copilot`, applying it is `runSubagent`'s
+      job; that is unverifiable from this machine and is not claimed. The block now renders the
+      literal absolute directory and names no env var.
+- [x] **A third defect, unfiled and the most dangerous of the three: `cd ""` exits 0.** With the
+      variable unset the `cd` guard added to stop screenshots escaping to the repo root was
+      silently leaving the shell *at* the repo root. Verbatim: `cd_exit=0`,
+      `pwd_after=<worktree root>`. It is gone — with a literal absolute path there are no
+      relative filenames to contain, which is all the `cd` was ever for.
+- [x] **A fourth, found by the verification probe and confirmed against the binary by hand: a
+      refused `--filename` EXITS 0.** It prints `File access denied: … is outside allowed
+      roots`, writes no file, and returns status **0** — so `|| fallback`, `set -e` and `$?`
+      all read a refusal as a success and the run cites a PNG that does not exist. The block
+      now mandates `test -f` after every capture as the only reliable detection, and
+      `mkdir -p`s its own destination (the probe following the fallback verbatim had to invent
+      that directory). **Method note that nearly produced a wrong answer:** `cmd | tail -3;
+      echo $?` reports **tail's** status. The first measurement was made that way and had to be
+      redone with a redirect before the exit code meant anything.
+
+### How it was verified
+
+Same standard as the two contracts before it — a real `qa-scenario-executor` on a prompt from
+the current `buildScenarioPrompt`, then the run directory read from disk rather than the
+agent's report taken on trust. Three dispatches:
+
+1. **Baseline, before any change**, unauthenticated login page: produced the `printenv`/`cd ""`
+   measurements above. Landed 2 PNGs correctly anyway — by hardcoding the absolute path off the
+   run dir in the prompt, i.e. by ignoring the block.
+2. **Normal case, after the change, AUTHENTICATED against the live Library** (the operator
+   supplied credentials mid-session, so this pass was not restricted to the unauthenticated
+   surface the earlier ones were). One login attempt, `status: pass` 4/4, contract followed
+   literally on the first try, `any_workaround_used: "none"`, both citations resolve to real
+   files on disk, no strays at the worktree root.
+3. **Sandbox case**, run dir under `/private/tmp` **outside** the allowed roots — the case the
+   filed item is actually about. The refusal fired, the fallback recipe worked verbatim, and
+   the two PNGs landed at their cited paths. This dispatch is what surfaced the exit-0 trap.
+
+Credentials went into the gitignored `.env` only; `.env.example` already carried the
+placeholders.
+
+### Deviations
+
+- **`scenarioRunnerV2.test.mjs`'s byte-stability snapshot was ALREADY RED ON `main`.** PR #532
+  changed the prompt and never regenerated it. Confirmed by stashing this branch's work and
+  running the test on a clean HEAD. The third pass's "combined tree green" did not cover it.
+  Regenerated here.
+- **The block moved to a new module rather than growing in place.** `unitPromptBlocks.mjs` was
+  at 164/200. More to the point, the first attempt kept the pair in `scenarioRunner.mjs` and
+  the ratchet fired on a file the gotchas list does not mention: **`scenarioRunner.mjs` is
+  itself an accepted oversized module (baseline 592) and `buildScenarioPrompt` an accepted
+  oversized function (baseline 54)** — accepted means frozen, not free. Moving
+  `outputAndScreenshotBlocks` into `screenshotLocation.mjs` took three imports with it and left
+  `scenarioRunner.mjs` at **581**, below its own baseline.
+- **`SKILL.md` was at exactly 620 of its 620-line cap.** The first edit put it at 624. Every
+  sentence added had to be folded into existing lines; the `screenshots/` bullet at line 60 was
+  rewritten in place at identical length.
+- **PR #532's "every `.png` the prompt shows carries the prefix" guard caught this change
+  twice** — once on the fallback's staging path (exempted, because `<allowed-root>` is a
+  placeholder the executor must substitute and the `mv` on the next line lands it under the
+  prefix) and once on an `echo "SCREENSHOT LOST: 001-login.png"` message. The second was fixed
+  by changing the message rather than weakening the guard: a bare `.png` in quotes is exactly
+  what that rule exists to catch.
+- **The `outputDir`-less branch now emits NO Screenshot Location block**, where it used to emit
+  one naming the env var. With no run dir there is no absolute location to name, and the old
+  text resolved to `/001-login.png`. No production call site takes that branch.
+- **Not done, deliberately:** the parallel-mode divergence where the manifest's env pins
+  `attempts/<gen>/screenshots` while the prompt's citation contract names canonical
+  `scenarios/<id>/screenshots`. Rendering canonical literally makes the prompt self-consistent
+  and matches where `auditScreenshots` sweeps, but it changes behavior for a copilot-runtime
+  parallel run. Recorded rather than absorbed.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -317,6 +414,26 @@ Two things were noticed in passing and are filed rather than done. Neither block
   into a scratch worktree first and run the suites there — done for this stack, clean.
 - **New swallowing catches must be registered** in `silentFailureInventory.test.mjs`'s
   `ACCEPTED` map with a reason, or the build fails.
+- **The ratchets guard ACCEPTED violations too, and the gotcha list under-described them.**
+  `scenarioRunner.mjs` is an accepted oversized module at **592** and `buildScenarioPrompt` an
+  accepted oversized function at **54** — a baselined violation is FROZEN, not free, and adding
+  four lines of comment to either is a regression with no accept path. Budget for THREE
+  ratchets: the 200-line module rule, the 50-line function rule, and every already-accepted
+  number in `test-support/qpo-ratchet/baseline.json`.
+- **`skills/qa-browser-test/SKILL.md` sits at exactly 620 of its 620-line cap**
+  (`skillMdLineCount.test.mjs`). Anything added must be folded into an existing line.
+- **`cd ""` exits 0 and does not move.** Any prompt recipe of the form `cd "$SOME_VAR"` is a
+  silent no-op when the variable is unset, leaving the shell wherever it already was — usually
+  the repo root, i.e. the exact place such guards are written to avoid.
+- **`playwright-cli screenshot` refuses a path outside its allowed roots and still EXITS 0.**
+  No file is written; the error is text on stdout only. `|| fallback`, `set -e` and `$?` all
+  read it as success. Assert the file with `test -f` after every capture.
+- **`cmd | tail -n; echo $?` reports TAIL's exit status, not the command's.** This produced a
+  wrong reading of the above before it was redone with a redirect. Use `cmd >file 2>&1; echo $?`
+  whenever the exit code is the thing being measured.
+- **A stale vitest SNAPSHOT can sit red on `main` unnoticed** — PR #532 changed the prompt and
+  never regenerated `scenarioRunnerV2.test.mjs.snap`. Before assuming a failure is yours, stash
+  and run the test on a clean HEAD.
 
 ## Next command to run
 
