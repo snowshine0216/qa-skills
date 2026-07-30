@@ -21,8 +21,14 @@ export const DEFAULT_CANVAS_SELECTOR = '[data-feature-id^="authoring-toolbar"]'
 //
 // Declared BY NAME, never by value: manifests are serialized into the run dir, and a
 // value here would write a plaintext secret to disk — inverting stripPasswords
-// (envParser.mjs) and run.sh's mktemp/trap-scoped exports. Subagents already receive
-// the values through process-env inheritance.
+// (envParser.mjs) and run.sh's mktemp/trap-scoped exports.
+//
+// This used to end "Subagents already receive the values through process-env inheritance."
+// That is FALSE under SUBAGENT_RUNTIME=claude and was the sentence that made the old
+// `Credentials: $QA_LIBRARY_DEFAULT_USER / $QA_LIBRARY_DEFAULT_PASS` prompt line look
+// sound: the Agent tool takes no env, so nothing carries them and `printenv` in a unit
+// prints nothing. Inheritance holds only under `copilot`, where runSubagent applies
+// `openclaw.env`. The unit is told where to LOAD them from instead — credentialsSource.mjs.
 export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
   'QA_LIBRARY_DEFAULT_USER',
   'QA_LIBRARY_DEFAULT_PASS',
@@ -83,11 +89,11 @@ if [ "$LOGIN_DETECTED" = "true" ]; then
   # a multi-match generic never triggers a strict-mode throw or fills the wrong field.
   playwright-cli fill "input[name=username], input[name=login]" "$QA_LIBRARY_DEFAULT_USER" 2>/dev/null || \
     playwright-cli fill "input[type=text]" "$QA_LIBRARY_DEFAULT_USER"
-  # Password + submit. If --submit errors, fall back to a plain fill THEN an explicit
-  # Enter keypress so login still completes (a bare re-fill would never submit).
-  playwright-cli fill "input[type=password]" "$QA_LIBRARY_DEFAULT_PASS" --submit 2>/dev/null || { \
-    playwright-cli fill "input[type=password]" "$QA_LIBRARY_DEFAULT_PASS"; \
-    playwright-cli key "Enter"; \
+  # --raw is MANDATORY: without it the CLI echoes \`fill('<the real password>')\` to stdout,
+  # and a bare \`fill\` echoes it too. Enter is \`press\`; \`key\` is no command (exit 1).
+  playwright-cli fill "input[type=password]" "$QA_LIBRARY_DEFAULT_PASS" --submit --raw 2>/dev/null || { \
+    playwright-cli fill "input[type=password]" "$QA_LIBRARY_DEFAULT_PASS" --raw; \
+    playwright-cli press "Enter"; \
   }
   sleep 3  # wait for the post-login redirect to settle
   playwright-cli goto ${urlSnippet}

@@ -75,14 +75,19 @@ describe('login selectors are scoped to the visible #loginForm', () => {
     }
   })
 })
+// Membership, not last-position: every password fill now also carries `--raw` (without it
+// the CLI echoes `fill('<the real password>')` into stdout), so `--submit` is no longer the
+// final argument.
 function isSubmitPasswordFill(args) {
-  return isFillCall(args, PASSWORD_SELECTOR) && args[args.length - 1] === '--submit'
+  return isFillCall(args, PASSWORD_SELECTOR) && args.includes('--submit')
 }
 function isPlainPasswordFill(args) {
-  return isFillCall(args, PASSWORD_SELECTOR) && args[args.length - 1] !== '--submit'
+  return isFillCall(args, PASSWORD_SELECTOR) && !args.includes('--submit')
 }
-function isKeyEnter(args) {
-  return args[1] === 'key' && args[2] === 'Enter'
+// The keypress command is `press`. It was `key`, which is not a command at all —
+// playwright-cli exits 1 with "Unknown command: key" — so this fallback never submitted.
+function isPressEnter(args) {
+  return args[1] === 'press' && args[2] === 'Enter'
 }
 
 // A minimal stub: every lane's login form is "detected" (so the fill sequence always
@@ -354,7 +359,7 @@ describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () =>
     const env = baseEnv({ QA_LIBRARY_DEFAULT_PASS: SENTINEL })
     const seenArgs = []
     let plainFillInvoked = false
-    let keyEnterInvoked = false
+    let pressEnterInvoked = false
     const runCli = async (args) => {
       seenArgs.push(args)
       if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
@@ -365,8 +370,8 @@ describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () =>
         plainFillInvoked = true
         return { code: 0, stdout: '', stderr: '' }
       }
-      if (isKeyEnter(args)) {
-        keyEnterInvoked = true
+      if (isPressEnter(args)) {
+        pressEnterInvoked = true
         return { code: 0, stdout: '', stderr: '' }
       }
       return { code: 0, stdout: '', stderr: '' }
@@ -376,7 +381,13 @@ describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () =>
 
     // (1) the specific fallback command shape was actually invoked (both halves of it).
     expect(plainFillInvoked).toBe(true)
-    expect(keyEnterInvoked).toBe(true)
+    expect(pressEnterInvoked).toBe(true)
+    // Pin the COMMAND that is passed, not the absence of a word anywhere in the file:
+    // `key` must never reach the CLI, and every password fill must carry --raw.
+    expect(seenArgs.some((a) => a[1] === 'key')).toBe(false)
+    for (const a of seenArgs.filter((a) => isFillCall(a, PASSWORD_SELECTOR))) {
+      expect(a).toContain('--raw')
+    }
     // (2) the lane still reaches origin verification and is classified authed.
     expect(result.lanes[0].status).toBe('authed')
     expect(result.lanes[0].final_origin).toBe('https://tec.labs')

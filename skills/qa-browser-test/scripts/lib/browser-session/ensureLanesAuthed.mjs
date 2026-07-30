@@ -78,14 +78,19 @@ function defaultRunCli(args) {
 // the password submit-mechanism fallback (--submit, else fill+Enter) are DOM-resilience
 // retries of the SAME attempt — never a second attempt with different credentials (the
 // ~5-failed-login lockout forbids retrying a failed password).
+//
+// `--raw` on both fills is a disclosure fix: without it the CLI echoes
+// `fill('<the real password>')` to stdout, so the password lands in `result.stdout` and the
+// caller's transcript. A bare `fill` echoes it too — the fallback is not the quiet branch.
+// Also `press`, not `key`: `key` is no command (exit 1), so this fallback never submitted.
 async function fillCredentials(session, user, password, runCli) {
   const primary = await runCli(['-s=' + session, 'fill', USERNAME_SELECTOR, user])
   if (primary.code !== 0) await runCli(['-s=' + session, 'fill', USERNAME_FALLBACK_SELECTOR, user])
 
-  const submitted = await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--submit'])
+  const submitted = await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--submit', '--raw'])
   if (submitted.code !== 0) {
-    await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password])
-    await runCli(['-s=' + session, 'key', 'Enter'])
+    await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--raw'])
+    await runCli(['-s=' + session, 'press', 'Enter'])
   }
 }
 
