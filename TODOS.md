@@ -1,37 +1,104 @@
 # TODOS
 
-## Surfaced by the declared-inputs / report-provenance pass (v0.15.74.0) — recorded, not fixed
+## Surfaced by the default-report-stamp pass (v0.15.75.0) — recorded, not fixed
+
+The first three came out of that change's own pre-landing review, which also found one masking bug that
+**was** fixed before landing (`provenanceBanner` no longer stays silent on a declined comparison — see
+its header for the reproduction). These are the ones deliberately left. The last was noticed while
+measuring every committed report's provenance with the dashboard's own registry.
+
+- [ ] **A negative run age reads as `in_progress`, so a clock-skewed run's violations are suppressed
+  until wall-clock catches up.** `classifyRunStatus` ends `nowMs - activityMs > stalenessMs ? abandoned
+  : in_progress`, and a negative difference is not `>` anything — so a run whose `trace.jsonl`
+  timestamps are AHEAD of the clock that writes the report classifies `in_progress`, and
+  `isGateEvaluable` is false for exactly that status, so every violation is suppressed. Two processes
+  with skewed clocks is not hypothetical in this repo's EKS work. **It is not permanent** — the reviewer
+  said permanent, and that is wrong: it self-heals once real time passes the skewed timestamp plus the
+  six-hour window, so an NTP-scale skew of seconds is harmless and only a grossly wrong clock (a
+  container dated next year) suppresses for long. Reachable only since the stamp defaulted, because
+  `now` was previously null and a null `now` answers `abandoned`. **Not fixed here because the fix is a
+  semantics choice, not a line of code:** `abandoned` matches the module's existing "unbounded age"
+  precedent but reports violations against a possibly-live run, while `unknown` is the honest "no
+  reading" answer but currently means "run.json was unreadable" everywhere it is explained. Picking one
+  changes what a status MEANS, which this layer treats as a breaking change.
+- [ ] **A run that crashes inside the staleness window now records a stood-down gate DURABLY, and
+  `prune` can outlive the chance to re-reduce it.** A report written while a run is `in_progress`
+  honestly records `not_yet_evaluated` with zero violations — correct at write time — and that goes into
+  the durable record as well as the run directory. `runReportCli` also exits `0` rather than `1` for it.
+  If nobody re-reduces after the window elapses, and `prune` later removes the run directory (the
+  durable record deliberately survives it), those violations are permanently unrecorded. The dashboard
+  now warns a reader looking at the run — that was the P0 fixed here — but nothing warns the durable
+  tier, and `source` still falls through to `on_disk` for a declined comparison because an eighth
+  `source` value would be a breaking change to a set consumers branch on exhaustively. The cheap
+  mitigation is a re-reduce prompt or a re-run before `prune`; the honest fix is for the durable writer
+  to mark a record as provisional when the gate stood down.
+- [ ] **`writeJson` is not atomic, and the stamp makes a torn pair observable for the first time.**
+  `generateRunReport` writes `run_report.json` and its durable twin with two sequential
+  `writeFileSync` calls and no tmp+rename. Within one call the invariant holds — one object, two
+  serializations of the same clock read — but a crash between the writes, or two sessions interleaving
+  on one run directory, leaves the two copies with different `generated_at`. Previously both were
+  `null`, so any race was byte-idempotent and invisible; now every write is unique and nothing verifies
+  the pair. `output/` and `runs/` are a shared store multiple sessions write to, so the interleaving is
+  the realistic case, not the crash.
+- [ ] **`qa-browser-test` has no entry in `tools/run-dashboard/skillRegistry.mjs`, so its reports are
+  reduced against an EMPTY pipeline.** The registry holds one skill, `qa-plan-orchestrator`, and
+  `skillProfile` answers `EMPTY` for everything else — so the recomputed half of the provenance
+  comparison for a qbt run is computed with **no reserved row set**, which is a different completeness
+  question than the one the committed report answered. It happened to `agree` for the one qbt report on
+  disk (`20260728T100433Z-e4466533`), so nothing is visibly wrong today; that is luck, not a property.
+  A qbt run whose report was written WITH its 13-stage pipeline and recomputed without it could report
+  a divergence that says nothing about the file. `TRACE_PIPELINE` already exists at
+  `skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs` — the entry is a few lines. Worth
+  doing before the stratified-5 backtest puts more qbt runs in the store. Note the page still renders
+  either way, because a committed report carries its own stages; this is about what it is COMPARED
+  against.
+
+## Surfaced by the declared-inputs / report-provenance pass (v0.15.74.0) — all three closed in v0.15.75.0
 
 Found while filling in qa-browser-test's input tables and teaching the dashboard to check a committed
-report against its own trace. Neither was caused by that work.
+report against its own trace. None was caused by that work. All three are now fixed; kept here with
+their outcomes because two of them ended somewhere the original entry did not predict.
 
-- [ ] **Nothing on the ordinary path stamps `generated_at`, so `unknown_provenance` is true of every
-  report on disk and distinguishes none of them.** Both `runReportCli`s pass
-  `generatedAt: options.generatedAt || null`, and `--generated-at` exists to PIN the clock for
-  reproducible output — so a report written without it is unstamped by construction, and all five on
-  disk are. The fix is upstream and small: default the stamp to the real clock at the writing boundary
-  (`generateRunReport` in `lib/run-trace/reportIo.mjs` is I/O, so a clock read there is legal, unlike in
-  the pure reducer it calls), keep `--generated-at` as the override, and leave the reports already on
-  disk alone — no retro-fill. Until then the recompute-and-compare half is the only part of the
-  provenance check doing real work, and the page says so. Found immediately after shipping the check:
-  `20260728T100433Z-e4466533` read as STAMPED at 09:15 and unstamped at 09:48 the same day, because
-  another session re-ran the report CLI over the shared `output/` tree without the flag.
-- [ ] **Two committed `run_report.json` files on disk are wrong, and the dashboard now says so without
-  repairing them.** `20260727T111947Z-b9510658` lists `missing_declared_artifact@phase5a::1` twice
-  where the reducer produces it once, and four of the five committed reports carry no `generated_at`
-  stamp at all. The viewer deliberately does not rewrite what it observes — the annotation store lives
-  outside every run directory for exactly that reason — so repairing them means deciding what rewrites
-  a committed report, under whose authority, and whether a rewrite that changes an operator-visible
-  verdict should be recorded anywhere. That is a policy question, not a bug, and answering it silently
-  inside a read-only viewer would be the wrong place to answer it.
-- [ ] **`provenanceBanner` and the rest of `dashboard.html` have no DOM-level test, only a parse check
-  and source greps.** The page is one inline script with no exports and no jsdom harness, so
-  `tools/run-dashboard/tests/server.test.mjs` verifies it by parsing it through `new Function` and
-  grepping for the shapes that must be present (no `innerHTML`, a `hashchange` listener, `openHash`
-  used by more than one caller). That caught nothing about the new banner's LAYOUT — its first version
-  rendered the differences into `dl.kv`, whose 136px first column put the values on top of the labels,
-  and only a screenshot found it. Either give the page a real harness or accept that visual regressions
-  there are found by looking; today it is the second, undeclared.
+- [x] **Nothing on the ordinary path stamped `generated_at`, so `unknown_provenance` was true of every
+  report on disk and distinguished none of them.** Fixed: `generateRunReport` in
+  `lib/run-trace/reportIo.mjs` now defaults the stamp to the real clock at the write boundary (that
+  file is I/O, so a clock read is legal there, unlike in the pure reducer it calls), and
+  `--generated-at` is the override it always meant to be. Reports already on disk were **not**
+  retro-filled — stamping them with a later clock would manufacture exactly the evidence the check
+  looks for.
+  **It changed `status`, not only the stamp**, and in the opposite direction to the one the handoff
+  predicted: `classifyRunStatus` answers `abandoned` for a null `now` (not `in_progress`), and
+  `abandoned` IS gate-evaluable, so an unstamped report of a run that was live seconds ago recorded
+  `abandoned` and reported its open stages as violations. With a real `now` that run reads
+  `in_progress` and the gate stands down. A run quiet for longer than the six-hour window still reads
+  `abandoned`.
+- [x] **One committed `run_report.json` disagreed with its own trace.** The original entry said two;
+  measuring all five with the dashboard's own reducer found exactly one —
+  `20260727T111947Z-b9510658`, listing `missing_declared_artifact@phase5a::1` twice where the reducer
+  produces it once. **Diagnosed before repairing, and the diagnosis is why the repair was cheap:** the
+  trace legitimately declares that output twice (phase5a::1 was dispatched twice, `io/out` records at
+  13:41:26Z and 14:04:18Z), and the reducer of the day emitted one violation per declaring record
+  because `traceEvidence` collected `declaredOut` as a plain array. Commit `a3210a61` (v0.15.67.0,
+  2026-07-29 16:16) made it a Map keyed by `(stage::attempt, path)`; the file's mtime was 09:43 the
+  same day. **The file was simply old, not tampered with.**
+  Repaired by option 3 of the handoff's table — the divergence, its cause and the repair recorded as
+  an `error` annotation against the run FIRST, then `runReportCli` re-run to let the reducer win. The
+  annotation store is append-only, sits outside every run directory and outlives `prune`, so the
+  repair is auditable and the next reader does not re-diagnose it. No repair route was added to the
+  dashboard: a control plane is out of scope for it by decision 5 of its own plan.
+- [x] **`dashboard.html` had no DOM-level test, only a parse check and source greps.** Fixed rather
+  than declared: `tools/run-dashboard/tests/dashboardPage.test.mjs` evaluates the real page in jsdom
+  (`runScripts: 'dangerously'`, no copied fragment) and calls `provenanceBanner` and
+  `headlineCallout` with fixture view models. It asserts `textContent` and STRUCTURE, never pixels —
+  no screenshot-diff tool was reached for, because this repo has a whole skill for image comparison
+  and its own history of false alarms from it. The 136px `dl.kv` bug is pinned by the structural
+  decision its fix rests on (the differences are not in a `dl`), and that assertion was **verified by
+  reintroducing the bug**: two tests fail, and pass again once it is reverted.
+  The harness immediately earned itself by finding an untested corner: a STAMPED report whose
+  comparison was merely DECLINED renders no banner at all, which is correct (a warning that fires on
+  the passage of time is one readers dismiss) and had nothing pinning it.
+  **Still true and now declared:** this is not a pixel test. A layout regression that keeps the
+  structure and changes only the CSS is still found by looking.
 
 ## Surfaced by the after-S11 pass (v0.15.73.0) — recorded, not fixed
 
@@ -58,11 +125,14 @@ Found while giving the ratchet a trigger. None was caused by that work.
   runs, cache it against the directory mtime rather than making the board slower to render than the
   index it is rendering. `routeFeatureAggregate` also computes it before the 404 check, which is
   wasted work on a wrong feature key.
-- [ ] **The dashboard page has no automated test.** `tools/run-dashboard/static/dashboard.html` is now
-  1700+ lines of rendering logic — the annotation panel, the severity toning, the two table layouts —
-  and every bit of it is verified by opening the page. The server and the view model are both well
-  covered, so the untested part is exactly the part that decides what an operator SEES. The column
-  that landed off-screen on first attempt was caught by looking, not by a test.
+- [ ] **The dashboard page's rendering is only PARTLY tested.** Narrowed in `0.15.75.0`, not closed:
+  `tools/run-dashboard/tests/dashboardPage.test.mjs` now loads the real page in jsdom and calls
+  `provenanceBanner` and `headlineCallout` with fixture view models, so the harness exists and the
+  pattern is established. What is still verified only by opening the page is everything else in
+  1800+ lines of rendering logic — the annotation panel, the severity toning, the two table layouts,
+  `artifactCard`, `renderPhases`. Extending the harness to those is now a fixture problem per function,
+  not a bundling problem. And it remains a `textContent`/structure harness, never a pixel one: the
+  column that landed off-screen was caught by looking, and a CSS-only regression still would be.
 
 ## BCIN-8194 traced pilot — open items (v0.15.58.0)
 
