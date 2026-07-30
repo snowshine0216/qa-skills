@@ -561,6 +561,17 @@ settled by a constraint neither option's description mentioned; see Deviations.
 - **The `runPhase0` `CONCURRENT_RUN_BLOCKED` test is still red and is still not ours.** Named
   by the fourth pass as red on `main`; unchanged here, and this pass touched nothing in
   qa-plan-orchestrator.
+- **Two of the replacement `--no-headless` assertions banned the WORD, not the flag — and one of
+  them passed by accident while asserting the old broken behavior.** The browser-ref note names
+  `--no-headless` on purpose, so an executor does not "correct" `--headed` back to it; a blanket
+  `not.toContain('--no-headless')` therefore failed on the very warning that prevents the defect
+  (same shape as `attach --cdp`, permitted only inside a do-not warning). Worse,
+  `playwrightSkillRef`'s *"includes --no-headless when headless is false"* kept **passing** after
+  the fix, because the warning text contains the string it was looking for — a green test
+  asserting a behavior that no longer existed. Both now pin the flag never being PASSED
+  (`not.toMatch(/open\s+--no-headless/)`) plus the warning being present. The full run caught
+  this; the targeted per-file runs did not, because I had not re-run `playwrightSkillRef` after
+  editing the note it covers.
 - **Re-running a failure "alone" while another full suite is in flight is not isolation.** The
   two `qa-plan-gap-miner` suites failed with 20-second timeouts on a re-run that overlapped the
   merged-tree gate — 15 vitest workers were already up. That measured the host, not the tests.
