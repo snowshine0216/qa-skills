@@ -586,7 +586,8 @@ describe('which report you are looking at', () => {
   // §2 of leftovers-after-dashboard-enhancements.md. An mtime comparison answers
   // "was this file touched after the trace", which a hand-written or copied
   // report passes trivially — and 4 of the 5 committed reports on disk carry
-  // `generated_at: null`, so they did not come from generateRunReport at all.
+  // `generated_at: null`, because they were written before 0.15.75.0 taught the
+  // writer to stamp by default and were deliberately not retro-filled.
   describe('does the committed report come from this trace', () => {
     // The RECOMPUTED view of the same directory, taken from the tool rather than
     // guessed. The status matters as much as the verdict: the comparison is
