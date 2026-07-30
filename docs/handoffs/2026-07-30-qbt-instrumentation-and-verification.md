@@ -46,6 +46,17 @@ GitHub's `MERGEABLE` is pairwise against `main` only. Combined tree green.
 All three merge cleanly together, verified in `.claude/worktrees/scratch-merge-check` with
 the suites and both ratchet scopes run **there**, for the same reason as the second pass.
 
+**Fourth pass** — one PR, closing both of this handoff's filed-not-done items:
+
+- **PR #547** `claude/screenshot-block-contract` — the Screenshot Location block stops
+  promising what it cannot deliver. Merge `aba96415`.
+
+`main` had moved 7 merges by the time this was ready, including a `model:` field added to the
+same two `.agent.md` files. Merged in and resolved (`drafts/inbox.md` only, append-vs-append,
+both sides kept), then **re-verified on the merged `main` in a scratch worktree**: 4820
+qa-browser-test tests pass, both ratchet scopes clean, the byte-stability snapshot green
+alongside PR #545, which touched the same snapshot from the other side.
+
 ## Environment & ports
 
 - Dashboard: `node tools/run-dashboard/server.mjs --port 4317`, viewer at http://localhost:4317.
