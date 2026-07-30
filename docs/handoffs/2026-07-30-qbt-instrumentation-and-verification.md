@@ -3,13 +3,23 @@
 Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`. That
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
-and a **fifth** has closed the one the fourth pass's probes found — the session pin. Each
-pass has found more than it was sent for, and the fifth is no exception: **four items are
-open** — three filed by its own probes, one carried forward — and one of the new ones is a live
-secret-exposure surface.
+a fifth closed the session pin, and a **sixth** has closed the credentials line and the
+secret-exposure surface beside it. **TWO items are open**, both carried and neither
+re-probed since it was filed.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
-list was built on.
+list was built on — and the sixth corrected the filed description of the disclosure item,
+which named the wrong cause and recommended a "fix" that leaks identically.
+
+**The env-var theme is now CLOSED, and it did not end the way the first five passes' pattern
+predicted.** Four instances were found; three were fixed by rendering the literal (screenshot
+dir, session name, and the session name again for object-creator units). The fourth — the
+credentials — could not be, because the value is a secret and the prompt is written to disk.
+The generalisable rule is therefore not "render the literal" but **"a prompt may name anything
+the unit cannot derive, provided naming it is not itself the harm"**: a path, a directory and
+a session name are free; a password is not, so the prompt names *where the password lives*
+instead. When the next `$SOMETHING` turns up, ask which of those two cases it is before
+reaching for either fix.
 
 ## Goal
 
@@ -19,15 +29,17 @@ was verified); then, in a second pass, close this handoff's own five; then, in a
 two that pass found and deferred — the unmeasured durable-record size, and observed-io rows
 for the screenshots a run cites; then, in a fourth, the two items filed-not-done above,
 which collapsed into one prompt block making three false promises and hiding a fourth; then,
-in a fifth, the session pin — the last thing in a unit prompt that still depended on an env
-var no dispatched subagent receives.
+in a fifth, the session pin; and finally, in a **sixth**, the credentials — the last thing in a
+unit prompt that still depended on an env var no dispatched subagent receives, and the one
+instance that could not be fixed by rendering the value.
 
-**The running theme, now four passes deep:** a generated prompt that names `$SOMETHING` is
-making a promise the dispatch path cannot keep. The screenshot dir, the session name, and
-(still open) the credentials were all the same defect wearing different clothes. When reading
-any prompt block, the question to ask is not "is this correct?" but "who sets this, and does
-that channel reach a subagent?" — under the `claude` runtime the answer for `openclaw.env` is
-always no.
+**The running theme, now closed after five passes:** a generated prompt that names `$SOMETHING`
+is making a promise the dispatch path cannot keep. The screenshot dir, the session name (twice)
+and the credentials were all the same defect wearing different clothes. When reading any prompt
+block, the question to ask is not "is this correct?" but "who sets this, and does that channel
+reach a subagent?" — under the `claude` runtime the answer for `openclaw.env` is always no.
+The follow-up question, which the sixth pass had to add: **"and is naming the value itself the
+harm?"** If no, render the literal. If yes, render where the value lives.
 
 ## Branch + PR
 
@@ -67,7 +79,15 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 **Fifth pass** — one PR, closing the session pin:
 
 - **PR #549** `claude/session-pin-literal` — the unit's playwright-cli session stops being an
-  env var. Also fixes `--no-headless`, which is not a flag.
+  env var. Also fixes `--no-headless`, which is not a flag. Merged as #549 + #550.
+
+**Sixth pass** — one PR, closing the credentials line and the disclosure beside it:
+
+- **PR #553** `claude/credentials-source-block` — the block names where the credentials LIVE,
+  never the value. Also `--raw` on every password fill and `press` for `key`.
+
+`main` had NOT moved when this was ready — the only two commits ahead were this branch's own
+#549/#550 merges, so the merge was a content no-op. Full verification ran on the merged tree.
 
 `main` had moved 10 commits by the time this was ready, and touched the SAME byte-stability
 snapshot and `scenarioRunnerV2.test.mjs` from the other side (as PR #545 did to the fourth
@@ -182,33 +202,11 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**FOUR items are open** — three newly filed by the fifth pass's own probes, plus one carried
-forward from the fourth. The session-pin item this section used to carry is closed below.
-Item 1 is the one to do next: it is the same "env var reaches nothing" defect class the third,
-fourth and fifth passes each closed one instance of, but it is the instance that must NOT be
-fixed the same way.
+**TWO items are open.** The sixth pass closed items 1 and 2 — 2 came along because it lives in
+the same login recipe item 1 rewrites, and because its filed description turned out to be wrong
+in the dangerous direction (see the sixth pass below). Both remaining items are carried
+unchanged; neither has been probed since it was filed.
 
-- [ ] **The credentials line names `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`,
-      which a Claude-dispatched unit does not have — and rendering the literal is FORBIDDEN
-      here.** `buildPlaywrightSkillRef` (`scenarioRunner.mjs`) emits
-      `` Credentials: `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS` ``, and
-      `BROWSER_UNIT_REQUIRED_ENV`'s own header explains why the value must never be
-      interpolated: manifests are serialized into the run dir, so a literal writes a plaintext
-      secret to disk and inverts `stripPasswords`. So the screenshot-dir/session-name fix does
-      not transfer. What the block owes the unit is **where to get the value**, not the value:
-      the repo's own `.env` + `lib/env.mjs` loader, named as a step. Measured: the fifth
-      pass's probe executor could not log in from the prompt alone and needed an
-      out-of-band note telling it to source `.env`, so the authenticated half of that probe
-      does not yet prove the prompt is self-sufficient — only that everything else is.
-- [ ] **`playwright-cli fill … --submit` ECHOES the filled value into its own stdout**, so
-      a password lands verbatim in the executor's Bash transcript no matter how carefully the
-      unit avoids printing it. Reported unprompted by the fifth pass's probe executor, which
-      had kept the value out of its result JSON, its findings and its report, and flagged that
-      the CLI's `Ran Playwright code` block contained it anyway: `.fill('<the real
-      password>')`. No `--quiet`/`--raw` suppression for that echo is documented anywhere in
-      the skill tree. This is the login flow every browser unit runs, so it is not hypothetical
-      — decide between a suppression flag, a redirect, or `key Enter` after a bare `fill`,
-      and note that the last of these is what the block's own fallback branch already does.
 - [ ] **`bin/strategy-test-run capture-finding` fails `RUN_NOT_ACTIVE` unless `begin` ran
       first, and the Preflight block does not say so.** The block hands the unit a
       `capture-finding` command against `STRATEGY_TEST_RUN_DIR` as though the run were live;
@@ -625,6 +623,122 @@ Authenticated against the live Library.
   cited screenshot run-relative under `scenarios/<id>/screenshots/` and present on disk, and
   the PNGs opened and inspected (unit 2's shows the authenticated Library home grid).
 
+## Sixth pass (with evidence)
+
+Closes the credentials line (item 1) and the disclosure beside it (item 2). Item 2 was taken
+on because it lives in the very recipe item 1 rewrites — and because probing it first, as the
+prompt for this pass insisted, showed the filed description was wrong twice over.
+
+- [x] **The block names the SOURCE — not the variable, and not the value.**
+      `credentialsSource.mjs` resolves the gitignored `.env` and
+      `buildCredentialsBlock` renders a runnable
+      `if [ -z "${QA_LIBRARY_DEFAULT_PASS:-}" ]; then set -a; . "<abs path>"; set +a; fi`
+      followed by the `${VAR:?}` guards. The literal that gets rendered is the **path**, which
+      is not a secret; the value never enters the prompt. Verified from an empty environment
+      (`env -i`): the emitted step alone yields `USER=[mstr1]`, a non-empty pass, and the URL.
+- [x] **The resolution order is worktree-first, and that is not a detail.**
+      `lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main** worktree
+      root by design (issue #366 — one shared file for every worktree). Measured here, that is
+      the wrong file: the main checkout's `.env` carries Jira/Feishu/Jenkins keys and **no
+      `QA_LIBRARY_*` at all**, while this worktree's carries exactly those. So the resolver
+      walks worktree → main checkout → `~/.qa-skills` and takes the first that **DEFINES**
+      every name rather than the first that merely exists (a name present but blank does not
+      count — a blank password burns a login attempt). That order is `jira-env.sh`'s, which
+      already had this right; naming `lib/env.mjs` as the loader, as the filed item suggested,
+      would have resolved to a file without the credentials in it.
+- [x] **Placement decided: the prompt block, plus ONE row in SKILL.md — and the reason is not
+      symmetry.** Under `SUBAGENT_RUNTIME=claude` the prompt is the unit's *only* channel;
+      SKILL.md is read by the orchestrator, and the orchestrator side is already covered **in
+      code** by `assertRequiredEnv(manifest, process.env)`, which throws before the first
+      dispatch naming every unsatisfied var. Duplicating an enforced gate in prose would add a
+      second place to be wrong. What SKILL.md *did* owe is a note that this env family resolves
+      to a source rather than a literal — otherwise the next reader sees three env vars fixed by
+      "render the literal" and applies it to a password. One table row, folded to hold the
+      620-line cap.
+- [x] **Item 2 was mis-filed, and its recommended fix leaks identically.** The handoff blamed
+      `--submit` and pointed at the block's bare-`fill`-then-Enter fallback as the shape that
+      "already avoids it". Measured against the binary on a throwaway local page: a **bare
+      `fill` echoes the value too** — the echo is `fill`'s own `Ran Playwright code` output,
+      nothing to do with `--submit`. Switching to the fallback would have changed nothing.
+- [x] **The actual suppression is `--raw`, which the item said did not exist.** It is a
+      documented global option (`--raw  output only the result value`). Measured:
+      `fill … --submit --raw` prints **zero** occurrences of the value, still fills, and still
+      submits (`document.getElementById('p').value` and the form's own `submitted` flag both
+      confirmed). Now passed on every password fill — the two prompt blocks, `login.md`'s three
+      recipes, and `ensureLanesAuthed.mjs`, which is a **real CLI call**, not prompt text.
+- [x] **A third disclosure vector, found while checking the second: `snapshot` prints the
+      password and `--raw` does NOT cover it.** The a11y snapshot renders every textbox's
+      value, `type=password` included — `- textbox "pass" [ref=e4]: <the real password>` —
+      inline in stdout, or into `.playwright-cli/<page>.yml` when the CLI writes it to a file.
+      Scoping the snapshot to the form element does not help either. Recorded in `login.md`
+      with the rule that follows from it: snapshot BEFORE filling, never while a password field
+      holds a value. The documented login flow was already in the safe order; a debug snapshot
+      after a failed submit is the exposure.
+- [x] **`playwright-cli key` is not a command, so the submit fallback had never once
+      submitted.** `key "Enter"` exits 1 with `Unknown command: key`; the verb is `press`.
+      Fixed in the preflight block and in `ensureLanesAuthed.mjs`. Two tests were pinning the
+      broken form — one asserted `block.includes('key "Enter"')` and was **green** on a
+      fallback that could not work. `waits.md` had recorded this exact verb trap on an earlier
+      run; the qa-browser-test side had simply never applied it. Fourth member of the
+      "reads-as-success" family, after a refused `--filename`, `cd ""`, and `--no-headless`.
+
+### How it was verified
+
+Same standard as the four contracts before it — a real `qa-scenario-executor` on a prompt from
+the current `buildScenarioPrompt`, then the run directory read from disk rather than the
+agent's report taken on trust. **One unit**, which is enough here: the session-sharing question
+was settled by the fifth pass, and the open question was solely whether the prompt is
+self-sufficient.
+
+**The bar was that the executor logs in with NO out-of-band note, and it did.** The dispatch
+carried the generated prompt verbatim and nothing else — no hint about `.env`, no credentials.
+
+- `status: pass`, **4/4** steps, **ONE** login attempt against the ~5-failure lockout budget.
+- Read from disk: 4 `verification[]` entries across `dom_probe` and `screenshot`, both cited
+  screenshots run-relative under `scenarios/<id>/screenshots/` and present.
+  `002-authenticated-home.png` opened and inspected — it renders `mstr1`'s **own** Favorites
+  (37) and the navbar account control, so the session is genuinely authenticated rather than a
+  cached shell.
+- **Asked directly afterwards**, the executor quoted the load step character-for-character,
+  said it came from the prompt, and confirmed it invented no part of it. It also volunteered
+  that it never checked `printenv` rather than guessing an answer.
+- **Leak check across everything it wrote:** the password appears in the generated prompt 0
+  times, nowhere under the run dir, and nowhere in `.playwright-cli/`.
+
+### Deviations
+
+- **`scenarioRunner.mjs` had no room at all, so the block moved out.** It sits at its frozen
+  baseline of 592 exactly, and an accepted violation permits **no** growth. `buildPlaywrightSkillRef`,
+  `renderEnvBlock`, `formatExecutorEnvPool` and `ROLES` moved to `browserEnvBlocks.mjs`, taking the
+  module to **525** — the same play the fourth pass made with `screenshotLocation.mjs`. The test
+  that imports the moved function was repointed at its physical home, since facade re-exports
+  are rejected.
+- **The ratchet fired three times and every fix was compression.** `ensureLanesAuthed.mjs`
+  crossed 200 (205, then 201) and `buildSessionPreflightBlock` grew 74 → 79 → 75 — all of it
+  **comment**, exactly the failure mode the fifth pass warned about. No baseline was bumped.
+- **`buildScenarioPrompt` does ONE piece of I/O now, deliberately, and the explanation lives
+  ABOVE the function** where it does not count against the 50-line limit. `opts.credentials`
+  injects a fixed `{path, defines}`; the fallback resolves it rather than requiring the opt,
+  because a call site that forgot to pass it would render a prompt with **no** credentials
+  section — which is the silent-promise failure this whole item is about. Every snapshot test
+  MUST inject, or it pins a machine-specific absolute path.
+- **The byte-stability snapshot was regenerated deliberately and the diff inspected**: 10
+  insertions, 1 deletion, entirely the credentials line. Nothing else in the prompt moved.
+- **A new swallowing catch was registered rather than converted.** `credentialsSource.mjs`'s
+  `RETURN_NULL` is in `silentFailureInventory`'s `ACCEPTED` map with its reason: for "can a
+  unit source credentials from this file?", an unreadable candidate and one that does not
+  define the names are the same answer, and throwing would fail prompt construction — and so
+  the whole dispatch — over an unreadable stray dotfile.
+- **`buildSessionPreflightBlock` still names `$QA_BROWSER_PW_SESSION` and the credential vars
+  directly, deliberately and for the fifth pass's reason:** it is run by the ORCHESTRATOR,
+  which does have them, and it has no production call site. Only its `--raw`/`press` defects
+  were fixed there, which are wrong regardless of who runs it.
+- **Object-creator prompts were NOT given a credentials block.** Unlike the session pin, they
+  emit no credentials line to be wrong: `objectCreatorBuilder.mjs` declares
+  `requires_env` and renders nothing about credentials. Stage 5 units that hit a login page
+  follow `login.md`, which now carries the `--raw` rules. If a Stage 5 unit is ever measured
+  failing to authenticate, the block is `buildCredentialsBlock` and it is one call away.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -698,14 +812,52 @@ Authenticated against the live Library.
   "is not open". Third member of the exit-0 family in this skill, after a refused `--filename`
   and `cd ""`. Grep for it before adding any headed path; four sites carried it, including a
   live `ensureLanesAuthed` CLI call.
+- **THE SHELL IS ZSH, SO `npx vitest run $SCOPES` PASSES ONE ARGUMENT, NOT MANY.** zsh does not
+  word-split unquoted parameter expansions (bash does). Building the batch list as
+  `OTHER=$(ls -d skills/*/ | grep -v …)` and running `npx vitest run $OTHER` hands vitest a
+  SINGLE filter — the whole space-joined string — which matches nothing:
+  `No test files found, exiting with code 1`, with every scope echoed back under `filter:` as
+  if they had been passed separately. That readout is what makes it convincing.
+  **This cost this pass three wrong diagnoses** — "too many positional filters" (chased through
+  34, 17 and 12), then "a `while read` loop is stealing vitest's stdin" — because the same 12
+  scopes typed literally on the command line ran 59 files green while the identical 12 in a
+  variable ran none. Use an array: `scopes=(${(f)"$(…)"})` then `npx vitest run "${scopes[@]}"`,
+  or `${=var}` to force splitting. Sanity check: `set -- ${=chunk}; echo $#` should print the
+  scope count, not 1.
+  Corollary that applies whatever the cause: the run exits 1, so it is not a false green — but a
+  summary-line grep over the log shows nothing at all, which reads exactly like "still running".
+  **Always confirm a batch printed a `Test Files` line**, rather than inferring success from the
+  absence of `FAIL`. Every "N passed" figure quoted in this document was read off such a line.
+- **The repo has TWO `.env` lookup orders and they disagree about worktrees.**
+  `lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main** worktree root
+  (issue #366 — one shared file for every worktree), then `~/.qa-skills`. It never looks at the
+  worktree's own root. `skills/jira-cli/scripts/lib/jira-env.sh` does the opposite: local root
+  first, main checkout second. Neither is wrong, but they answer different questions, so a
+  credential that lives in a worktree-local `.env` is INVISIBLE to `loadDotenv`. Measured on
+  this machine: the main checkout's `.env` has 33 keys and none of them is `QA_LIBRARY_*`.
+  `credentialsSource.mjs` follows the jira-env order and additionally requires the file to
+  DEFINE the names, so "found a `.env`" is never mistaken for "found the credentials".
 - **`playwright-cli --config` defaults to `.playwright/cli.config.json`** (note: `.playwright/`,
   NOT the `.playwright-cli/` log directory). One gitignored file at the worktree root with
   `launchOptions.channel: "chrome"` + `contextOptions.ignoreHTTPSErrors: true` makes a bare
   `open` work against the self-signed labs certs, so no prompt needs a `--config` flag. Config
   applies at OPEN only — an already-open session must be closed and reopened, not reconfigured.
-- **`playwright-cli fill … --submit` prints the filled value in its own `Ran Playwright code`
-  block.** A unit that never echoes a password still leaks it into its Bash transcript. Filed
-  in Remaining; assume any `--submit` on a password field is a disclosure until that is fixed.
+- **`playwright-cli fill` prints the filled value in its own `Ran Playwright code` block —
+  and `--submit` has nothing to do with it.** This entry used to blame `--submit` and point at
+  a bare `fill` as the safe fallback. Measured against the binary: **the bare `fill` echoes
+  identically**. Pass **`--raw`** on every password fill; it suppresses the echo and changes
+  nothing else (verified: the value still lands and the form still submits).
+- **`playwright-cli snapshot` renders a filled password field's VALUE, and `--raw` does not
+  cover that one.** The a11y snapshot prints every textbox's value including `type=password`
+  (`- textbox "pass" [ref=e4]: <the real password>`), inline or into
+  `.playwright-cli/<page>.yml`; scoping to the form element does not help. **Never snapshot
+  while a password field is filled** — snapshot before filling, and clear or re-navigate before
+  snapshotting to debug a failed submit.
+- **`playwright-cli key` is NOT a command — the verb is `press`.** `key "Enter"` exits 1 with
+  `Unknown command: key`. It sat in the preflight block's submit fallback and in a live
+  `ensureLanesAuthed` call, so that fallback had never once submitted a login; two tests were
+  pinning the broken string, one of them green. `interaction-skills/waits.md` had recorded this
+  trap on an earlier run — check that file before assuming a verb exists.
 - **`cmd | tail -n; echo $?` reports TAIL's exit status, not the command's.** This produced a
   wrong reading of the above before it was redone with a redirect. Use `cmd >file 2>&1; echo $?`
   whenever the exit code is the thing being measured.
@@ -722,17 +874,23 @@ neither is there, and without the second every browser probe dies on the self-si
 ln -s /Users/xuyin/Documents/Repository/qa-skills/node_modules node_modules
 ```
 
-Then, for Remaining item 1, see the whole family of env vars a unit prompt still names, so the
-next fix covers the set rather than one more instance:
+**The env-var sweep is now clean** — this returns nothing, and that is the state to preserve:
 
 ```bash
 grep -rn '\$QA_[A-Z_]*' skills/qa-browser-test/scripts/lib --include='*.mjs' | grep -v test
 ```
 
-Every hit is a promise to a subagent that inherits no environment. The screenshot dir and the
-session name are gone; what remains is `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`,
-which must NOT be resolved the same way — the value would be serialized into the manifest on
-disk. Name the source, not the secret.
+The two remaining items are unrelated to it. For item 1 (`RUN_NOT_ACTIVE`), reproduce the
+failure before changing the Preflight block — it is one command against a run dir that exists
+but was never begun:
+
+```bash
+bin/strategy-test-run capture-finding "$(mktemp -d)" --from-file /dev/null --json
+```
+
+Note the taught invocation pipes its output, so decide whether the fix is teaching `begin`,
+having the block emit it, or making `capture-finding` self-begin — and check what Stage 1
+already does before adding a second place that begins a run.
 
 The dashboard is unchanged by this pass. If you need it, check nothing already owns the port
 before believing what the page shows (`ps aux | grep '[r]un-dashboard'`), then start on a port

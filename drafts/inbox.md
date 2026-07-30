@@ -1324,3 +1324,25 @@ live; in a real run Stage 1 has already begun it, which is why this stays invisi
 Consequence if it goes unnoticed: every finding from that unit fails to store, silently, because
 the taught invocation pipes its output and the exit code is never read — so the unit's durable
 observations are lost while it reports success.
+
+## `.env` resolution differs between `lib/env.mjs` and `jira-env.sh`, and worktrees expose it (2026-07-31)
+
+`lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main worktree root**
+(`git rev-parse --git-common-dir` → dirname), by design: issue #366 made every linked worktree
+share one gitignored file. Fallback is `${QA_SKILLS_HOME:-~/.qa-skills}/.env`. It never reads the
+current worktree's own `.env`.
+
+`skills/jira-cli/scripts/lib/jira-env.sh`'s `jira_env_file()` uses the opposite precedence —
+skill folder, then the local repo root, then the main checkout, then `~/.qa-skills`.
+
+Operator-supplied fact (2026-07-30, repeated 2026-07-31): the MicroStrategy browser credentials
+`QA_APP_URL` / `QA_LIBRARY_DEFAULT_URL` / `QA_LIBRARY_DEFAULT_USER` / `QA_LIBRARY_DEFAULT_PASS`
+live ONLY in the worktree's own gitignored `.env` — not in the main checkout's `.env` (which
+carries the Jira/Feishu/Jenkins keys), not in `~/.qa-skills/.env`, and not in a login shell.
+
+Consequence: any code that reaches for `loadDotenv()` to find browser credentials from a
+worktree gets the main checkout's file, which does not define them, and reports "missing config"
+while a file containing them sits at the worktree root. Worth deciding whether `loadDotenv`
+should consult the local worktree root first, or whether the credentials should be moved to the
+shared main-checkout `.env` — right now the two helpers give different answers to the same
+question.
