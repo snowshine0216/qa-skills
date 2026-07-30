@@ -1,4 +1,4 @@
-# Handoff — BCIN-8194 annotation fixes (Stage 1 done, Stages 2–6 remain)
+# Handoff — BCIN-8194 annotation fixes (Stages 1–2 done, Stages 3–6 remain)
 
 **Date:** 2026-07-30
 **Plan:** [`plans/2026-07-30-bcin-8194-annotation-fixes.md`](../../plans/2026-07-30-bcin-8194-annotation-fixes.md)
@@ -9,8 +9,8 @@
 
 Close every annotation the operator filed against the BCIN-8194 pilot run — 8 rows, 6
 distinct targets, 14 individual items that cluster into 7 root causes. The plan stages them
-cheapest-and-most-leveraged first. **Stage 1 (dashboard) is complete and merged. Stages 2–6
-are untouched.**
+cheapest-and-most-leveraged first. **Stages 1 (dashboard) and 2 (phase-0 credentials) are
+complete. Stages 3–6 are untouched.**
 
 ## Branch + PR
 
@@ -60,13 +60,37 @@ Port 4317 is the operator's own long-running instance; do not fight it for the p
     `vitest.mjs` (`exists -> true`). `npm run test:isolation` passes; `test-support/` is
     378 tests green.
 
+- [x] **Stage 2 — phase 0 stops lying about credentials.** Closes P0.a
+  (`confluence_page_title / missing_env`), P0.b (`jira_feature_summary / no_summary` on an
+  issue that has one) and P0."1 error, should surface it". The diagnosis in the old Stage 2
+  prompt held exactly; nothing had to be re-derived.
+  - `lib/jira/issueSummaryFetcher.mjs` — `fetchIssueSummaryOutcome()` over six terminal
+    states; `fetchIssueSummary` is now a one-line wrapper (`outcome.summary`) with its
+    `Promise<string|null>` contract intact, so no caller changed.
+  - `scripts/lib/phase0/credentials.mjs` (new) — merges `process.env` with `loadDotenv()`,
+    and `confluenceEnv()` falls back to the confluence CLI profile via
+    `resolveConfluenceReadConfig`, carrying the profile's context path across so the v2
+    base is the `/wiki` one. Bearer profiles are declined, not adopted (the title fetcher
+    is Basic-only).
+  - `scripts/lib/phase0/jiraSummaryEnrichment.mjs` (new) — the jira twin of
+    `confluenceTitleEnrichment.mjs`, with a pure `classifyJiraSummaryOutcome`.
+  - `confluenceTitleEnrichment.mjs` — `MISSING_ENV` moved to `FAILED_OUTCOMES`.
+  - `lib/run-trace/dashboard/viewModel.mjs` — `errors_recorded` now counts failed steps as
+    well as failed stages (see Gotcha 10).
+  - Evidence: **live smoke 2/2 ok** against real Jira + Confluence with this machine's
+    actual `.env` + CLI profile, resolving two genuinely different hosts
+    (`strategyagile.atlassian.net` for Jira, `microstrategy.atlassian.net/wiki` for
+    Confluence). Plus an end-to-end no-credentials run through the real
+    `stageRollup` → `analyzeErrors` → `buildRunDetail` chain: `errors_recorded: 2`,
+    `closed_with_recorded_errors`, two distinct `missing_env` rows in `steps_by_path`.
+  - Tests: 76 new. **3060 green** across `tests/ lib/ tools/`; qa-plan-orchestrator suite
+    **5250 green**; both ratchets clean.
+
 ## Remaining (ordered)
 
-Stages 2–6 of the plan, unchanged. Each is independent of the others except that Stage 6 is
+Stages 3–6 of the plan, unchanged. Each is independent of the others except that Stage 6 is
 the design-heavy one and should land last.
 
-- [ ] **Stage 2 — phase 0 stops lying about credentials** (P0.a, P0.b, P0."1 error").
-      Prompt written out below.
 - [ ] **Stage 3 — evidence fidelity, reach and freshness** (P1.1, P1.2, P1.4; the operator's
       requirements 3 and 5: full linked-key expansion, Jira comment harvesting, raw diffs
       saved and viewable). Stage 1 already added the `.patch` content type this depends on.
@@ -138,6 +162,33 @@ and both are recorded in the plan file's Stage 1 section:
 9. **Run the ratchets, not just the suites.** `npm run ratchet:trace` and `npm run
    ratchet:qpo` are separate gates that `npm test` does not cover. Both green at merge.
 
+10. **`errors_recorded` is failed stages PLUS failed steps now.** It used to be
+    `bucket.failures.length` alone, which is `errors.failed_stages` — `kind: "stage"` rows
+    with `lifecycle: "fail"`. A failed STEP moved a phase off `closed_clean` and then
+    appeared in no number a reader looks at. Stage 2 added `recordedErrors(attempts,
+    failures)` in `viewModel.mjs`; the chip, the disposition label and the run headline all
+    go through it. If you add a third source of recorded errors, add it there, not at one
+    of the three call sites.
+
+11. **Clearing `CONFLUENCE_*` no longer means "no credentials".** Since phase 0 falls back
+    to `~/.confluence-cli/config.json`, a test that stubs the env empty will silently use
+    the developer's real profile and stop testing the missing_env path. Both enrichers take
+    an injected `{ credentials }`; use it. The same trap applies to `JIRA_*` now that
+    `loadDotenv()` is actually called.
+
+12. **Mock the fetchers with `importOriginal`, never a bare object.** The enrichers build
+    their `SKIPPED_OUTCOMES`/`FAILED_OUTCOMES` sets from the outcome constants at module
+    load, so a `vi.mock` returning a subset poisons the classifier with `undefined` members
+    and fails at import. Two test files hit this. Use
+    `async (importOriginal) => ({ ...(await importOriginal()), fetchX: vi.fn() })`.
+
+13. **The subprocess suites really are flaky under full-suite load.** Across three
+    consecutive `npx vitest run skills/qa-plan-orchestrator/` runs, `runPhase0_5.smoke`
+    failed once, `runShPhaseLogs` failed once (`spawnSync` `status: null`, i.e. killed by a
+    signal), and the third run was clean — different files each time, all of them
+    subprocess-spawning, all passing in isolation. Confirm any such failure in isolation
+    before treating it as real.
+
 ## Next command to run
 
 ```bash
@@ -146,71 +197,45 @@ npm ci && npx vitest run tests/ lib/ tools/
 
 ---
 
-## Stage 2 prompt (paste this to start the next session)
+## Stage 3 prompt (paste this to start the next session)
 
 > Continue the BCIN-8194 annotation fix plan at
-> `plans/2026-07-30-bcin-8194-annotation-fixes.md`. Stage 1 is done and merged; do Stage 2.
+> `plans/2026-07-30-bcin-8194-annotation-fixes.md`. Stages 1 and 2 are done; do Stage 3.
 >
-> **Stage 2 — phase 0 stops lying about credentials.** It closes three annotation items on
-> the P0 card: `confluence_page_title` skipped as `missing_env`, `jira_feature_summary`
-> skipped as `no_summary`, and the operator's "we have 1 error, should surface it".
+> **Stage 3 — evidence fidelity, reach, and freshness.** It closes P1.1, P1.2 and P1.4, and
+> the operator's requirements 3 and 5. Six steps, spelled out in the plan's Stage 3 section
+> — read it in full before starting; the raw-diff splitting rules in step 5 are precise and
+> deliberate, and the "never truncated" ruling is not negotiable.
 >
-> The diagnosis is already done and grounded — do not re-derive it, verify it and build:
+> The short version:
 >
-> - `skills/qa-plan-orchestrator/scripts/lib/phase0/wikiKnowledgeRetrieval.mjs:100-107` reads
->   `process.env.JIRA_*` directly, and **nothing in the orchestrator loads `.env`**
->   (`lib/env.mjs`'s `loadDotenv` has no caller anywhere under
->   `skills/qa-plan-orchestrator/scripts/lib`). All three arrive `undefined`.
->   `lib/jira/issueSummaryFetcher.mjs:12` then returns `null` on its credential guard — the
->   SAME `null` it returns for a genuinely summary-less issue — and line 113 files that as
->   `no_summary`. The `.env` file has working Jira credentials and BCIN-8194 has a summary;
->   both facts were thrown away. The operator's own hypothesis (that evidence reuse caused
->   it) is wrong.
-> - `skills/qa-plan-orchestrator/scripts/lib/phase0/confluenceTitleEnrichment.mjs:95`
->   (`confluenceEnv()`) reads `process.env.CONFLUENCE_*` only. `.env` declares no
->   `CONFLUENCE_*` keys at all. Yet phase 1 read the design page successfully in the same
->   run, because its path goes through `lib/confluence/read-config.mjs:64`
->   (`resolveConfluenceReadConfig`), which falls back to the **confluence CLI profile**.
->   Phase 0 never consults that fallback.
+> 1. Declare phase 1's eight `context/*.md` evidence files as phase-1 outputs in
+>    `phaseDeclaredIo.mjs`. This is the actual fix for "jira content is sparse" — the card
+>    shows summaries today because the evidence is undeclared.
+> 2. Confluence fetch protocol: `--format markdown`, plus a reject-and-re-fetch rule for a
+>    body matching the text-render signature. Mirror into `skills/confluence/SKILL.md` and
+>    append to `drafts/inbox.md`.
+> 3. GitHub key expansion: search the FULL key set (feature, children, subtasks, parent
+>    chain, every linked defect), read from `jira_related_issues_<KEY>.md` rather than from
+>    the agent's memory, and emit a `## Keys Searched` table so coverage is auditable.
+> 4. Jira comment harvesting across every linked key, merging PR/commit URLs into the
+>    change set. Every harvested change still needs a key link to earn a traceability row.
+> 5. Raw diff capture to `context/github_raw_diff_<KEY>/`, never truncated, split at 2 MB on
+>    file boundaries (then hunk boundaries), with an index mapping change → patch → row.
+>    Stage 1 already added the `.patch` content type the dashboard needs to render these.
+> 6. Reuse staleness in `scripts/lib/evidence/evidenceReuseContract.mjs`: compare each
+>    reused artifact's recorded fetch date against the live source's `updated` timestamp
+>    (Jira `fields.updated`, Confluence `version.when`) and record a `failed` step
+>    `evidence_reuse_stale` naming the family, both dates and the delta. Never blocks;
+>    `--allow-stale-evidence` silences it. Note this rides on Stage 2's ruling — a
+>    `failed` step now counts toward `errors_recorded`, so it will colour the card.
+> 7. Re-verify the PR analysis (P1.2) — the plan's verification table says which parts
+>    are automated and which need an eyeball.
 >
-> Build, TDD, failing test first:
+> Read the "Gotchas & landmines" section of
+> `docs/handoffs/2026-07-30-bcin-8194-annotation-fixes.md` before trusting any test result.
+> Gotcha 13 in particular: the subprocess suites fail intermittently under full-suite load,
+> a different file each run, and every one of them passes in isolation. Confirm in isolation
+> before treating a failure as real.
 >
-> 1. Add `fetchIssueSummaryOutcome()` to `lib/jira/issueSummaryFetcher.mjs`, returning
->    `{ summary, outcome, reason }` over six terminal states (`ok`, `missing_env`,
->    `http_error`, `fetch_threw`, `no_summary_in_body`, `bad_key`). Model it line-for-line on
->    `skills/qa-plan-orchestrator/scripts/lib/artifact/confluenceTitleFetcher.mjs`, which
->    already solves exactly this problem and whose header explains why. Leave
->    `fetchIssueSummary`'s `Promise<string|null>` signature untouched — it becomes the thin
->    wrapper.
-> 2. Have `wikiKnowledgeRetrieval.mjs` consume the outcome and file `missing_env` distinctly
->    from `no_summary`.
-> 3. Resolve credentials for BOTH enrichments through `lib/env.mjs`'s `loadDotenv` at the
->    phase-0 I/O edge, and give `confluenceEnv()` the `resolveConfluenceReadConfig`
->    CLI-profile fallback, so phase 0 and phase 1 can no longer disagree about whether
->    Confluence is reachable.
-> 4. Move `MISSING_ENV` from `SKIPPED_OUTCOMES` to `FAILED_OUTCOMES`
->    (`confluenceTitleEnrichment.mjs:53`) and classify the new Jira `missing_env` the same
->    way, so both land in `errors_recorded` and colour the phase card. This is the operator's
->    explicit ruling: a preflight skipped for absent credentials IS an error, not a benign
->    skip.
-> 5. Update `skills/qa-plan-orchestrator/SKILL.md:694`, which still claims these failures
->    "are silently swallowed".
->
-> Verification the operator asked for by name — implement both readings of "validation should
-> pass; mock if `.env` absent, raise error", they do not conflict:
->
-> - With injected mock credentials, phase 0 records `jira_feature_summary / ok` carrying the
->   real summary string and `confluence_page_title / ok`. Fixture-driven, no network.
-> - With credentials absent, both steps record `failed` / `missing_env`, and **the test
->   asserts that failure** — so an unconfigured environment can never produce a silently
->   green phase 0.
-> - All six Jira outcomes reachable and distinctly labelled (table test).
-> - `errors_recorded` for phase 0 is >= 1 when a `missing_env` fired.
-> - One live smoke against real Jira/Confluence with the machine's actual `.env` + CLI
->   profile. This one cannot be automated in CI; run it and report the output.
->
-> Do NOT add `CONFLUENCE_*` secrets to `.env` — reuse the existing CLI profile.
->
-> Run `npm ci` in the worktree first if `node_modules` is empty, and read the "Gotchas &
-> landmines" section of `docs/handoffs/2026-07-30-bcin-8194-annotation-fixes.md` before
-> trusting any test result.
+> Run `npm ci` in the worktree first if `node_modules` is empty.
