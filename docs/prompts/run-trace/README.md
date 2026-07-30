@@ -29,12 +29,31 @@ source.
 | S11 + BACKTEST — where tests run, the trace ratchet, one eval case, the stratified 5 | [`s11-and-backtest.md`](s11-and-backtest.md) | **Opus** for S11 §1, Sonnet for §2–§3; BACKTEST supervised |
 | After S11 §1 — the trigger that cannot fire, the ratchet, the eval case, the backtest | [`after-s11-part1.md`](after-s11-part1.md) | **Opus** for §1, Sonnet for §3–§4; BACKTEST supervised |
 | After the gate-blindness leftovers — router + four findings (CI-scope cost, two test-repair lessons) | [`after-gate-blindness-leftovers.md`](after-gate-blindness-leftovers.md) | router; routes to **Opus** work |
+| BACKTEST — the stratified 5, the parent plan's last open item | [`backtest-stratified-5.md`](backtest-stratified-5.md) | **Opus**, supervised |
 
-**Start from [`after-s11-part1.md`](after-s11-part1.md), not `s11-and-backtest.md`.** S11 §1 merged as
-[#496](https://github.com/xuyin_mstr/qa-skills/pull/496) and found that GitHub Actions is disabled by
-enterprise policy, so the CI job it added is correct and **dormant** — the repo still has nothing
-running its ~15,000 tests. The newer file carries that finding, corrects two claims in the older
-file's §1 table, and folds the remaining S11 §2/§3 and BACKTEST work in behind it.
+**Start from [`backtest-stratified-5.md`](backtest-stratified-5.md). It is the only open item of the
+parent plan.** `after-s11-part1.md`'s §1–§4 are ALL DONE, merged as
+[#504](https://github.com/xuyin_mstr/qa-skills/pull/504) at VERSION `0.15.73.0` — read that file now
+only for its landmine list, which is still accurate. What landed:
+
+- **§1's answer changed.** The enterprise admin was asked to enable Actions and **declined**, so
+  `tests.yml` stays dormant and `.githooks/pre-push` is what runs the tests. Same four directories,
+  byte-compared against the workflow so the two lists cannot drift. Install it once per machine:
+  `npm run hooks:install`. Proven both ways — a planted one-line regression got a real `git push`
+  refused with 17 tests red; reverted, the same push passed 1644 and went through.
+- **§2, the trace ratchet, is built and green** (`npm run ratchet:trace`), gated inside
+  `test-support/tests/` so the hook runs it. The measured trace debt was **zero**, so it locks a
+  clean tree rather than recording debt. Deleting one `appendTrace` call or dropping one `runDir`
+  turns it red naming the file and line — demonstrated, not described.
+- **§3 gave `lib/eval-harness` its first consumer.** `npm run eval:self-citation` scores S10 finding
+  #8 at 0.75 on a committed fixture. Blind spot 8's *"no consumer exists"* note is retired.
+- **The dashboard** gained a consolidated annotation panel, annotated-run tags, and newest-first
+  ordering — which is what you will be reading during the backtest.
+
+The historical note, kept because it is still the reason the CI job exists and does not run: S11 §1
+merged as [#496](https://github.com/xuyin_mstr/qa-skills/pull/496) and found GitHub Actions disabled
+by enterprise policy on this EMU account. `after-s11-part1.md` carries that finding and corrects two
+claims in `s11-and-backtest.md`'s §1 table.
 
 Order matters: **S10 must land before the pilot**, or our own change invalidates the baseline.
 
