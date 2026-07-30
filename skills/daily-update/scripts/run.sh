@@ -28,9 +28,8 @@ source "${SCRIPT_DIR}/lib/common.sh"
 # shellcheck source=./lib/state.sh
 source "${SCRIPT_DIR}/lib/state.sh"
 
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 
 # ---- Arg parsing ----

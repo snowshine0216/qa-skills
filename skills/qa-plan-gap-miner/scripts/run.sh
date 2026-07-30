@@ -31,9 +31,12 @@ EOF
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage; exit 0
 fi
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+# #374 hoisted the --help heredoc above this; the tax remained on every OTHER
+# path, because argv validation lives in runPhase.mjs (node) for testability.
+# load_node_runtime keeps the fallback but skips the ~9s source whenever PATH
+# already carries a node satisfying .nvmrc. See lib/bash/nodeRuntime.sh.
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 
 # Forward to Node dispatcher — argv parsing + validation lives there for testability

@@ -38,10 +38,11 @@ if [[ $# -eq 0 ]] || [[ "${1:-}" = "--help" ]] || [[ "${1:-}" = "-h" ]]; then
   exit 0
 fi
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 KNOWLEDGE_DIR="${KNOWLEDGE_DIR:-${REPO_ROOT}/knowledge}"

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 if [ -z "${1:-}" ]; then
   echo "Usage: run.sh <jenkins_job_url> [--base-url <url>]" >&2
   exit 1
 fi
+
+# Usage errors above never start node, so they must not load a runtime (~9s
+# of wall clock under load). See lib/bash/nodeRuntime.sh.
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 # Parse optional --base-url flag
 JOB_URL="$1"
