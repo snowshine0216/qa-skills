@@ -40,16 +40,25 @@ describe('reviewSpawnAttempts', () => {
     expect(reviewSpawnAttempts([])).toBe(0)
   })
 
-  it('COUNTS the operator-choice prompt, which shares the review stage name', () => {
+  it('does NOT count the operator-choice prompt, which shares the review stage name', () => {
     // reviewExhaustionHandlers.mjs's promptReviewExhaustion appends a spawn event
-    // with stage 'review' and subagent 'orchestrator'. It therefore consumes
-    // reviewer retry budget. This is long-standing behavior, pinned here so it is
-    // a decision rather than an accident: narrowing the filter to the reviewer
-    // subagent would loosen a retry budget, which is a product call.
+    // with stage 'review' and subagent 'orchestrator'. It used to consume reviewer
+    // retry budget, because the filter was scoped to the stage name alone and the
+    // review stage is the only stage with two emitters under one name. The product
+    // decision (2026-07-30, docs/decisions/2026-07-30-six-open-product-questions.md
+    // #448) narrowed it: an attempt counted here means "the reviewer did not answer
+    // at all", and an operator answering a prompt is not that.
     expect(reviewSpawnAttempts([
       spawnEvent('review', 'qa-test-reviewer'),
       spawnEvent('review', 'orchestrator'),
-    ])).toBe(2)
+    ])).toBe(1)
+  })
+
+  it('counts only the reviewer subagent, ignoring any other subagent on this stage', () => {
+    expect(reviewSpawnAttempts([
+      spawnEvent('review', 'orchestrator'),
+      spawnEvent('review', 'orchestrator'),
+    ])).toBe(0)
   })
 })
 
