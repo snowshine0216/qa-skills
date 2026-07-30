@@ -121,7 +121,24 @@ tbody td{padding:8px 10px;vertical-align:middle}
 
 /* ── phase accordion (L2) ── */
 .ph{border-bottom:1px solid var(--rule)}
-.ph-hd{display:grid;grid-template-columns:16px 52px 92px 1fr auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
+/* SIX tracks for six cells — caret, label, stage, disposition, chips, annotate.
+   It declared five while phaseRow appended six, so grid ran out of tracks and
+   started an implicit row: the ✎ button sat under every phase instead of in it.
+   Adding a cell here without a track does that again.
+
+   The label and stage tracks are sized by applyLedgerTracks from the widest
+   values in THIS ledger, not fixed. They were 52px and 92px, which fit
+   qa-plan-orchestrator's `P4a`/`phase4a` and were overflowed by
+   qa-browser-test's 24-character `dependency_classification` — a grid item does
+   not shrink a fixed track, it spills over the cell beside it, so the stage id
+   was painted across the disposition. Content-sized tracks (max-content) would
+   fix the overflow and lose the alignment, because every .ph is its own grid;
+   the shared custom property keeps the columns lined up down the whole ledger.
+   The fallbacks are what a row rendered before applyLedgerTracks has run gets. */
+.ph-hd{display:grid;grid-template-columns:16px var(--ph-nm,4ch) var(--ph-stg,12ch) 1fr auto auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
+/* Grid items default to min-width:auto, which refuses to shrink below their
+   content and re-creates the overflow one layer down. */
+.ph-hd .nm,.ph-hd .stg,.ph-hd .said{min-width:0;overflow-wrap:anywhere}
 .ph-hd:hover{background:var(--panel2)}
 .ph.open .ph-hd{background:var(--panel2)}
 .ph-hd .nm{font-weight:500;color:var(--amber)}
@@ -1002,7 +1019,13 @@ function phaseRow(run, phase) {
   const node = el('div', { cls: 'ph ' + style.cls, 'data-stage': phase.stage, 'data-disposition': phase.disposition })
   node.appendChild(el('div', { cls: 'ph-hd', on: { click: () => node.classList.toggle('open') } }, [
     el('span', { cls: 'caret', text: '▶' }),
-    el('span', { cls: 'nm', text: phase.label }),
+    // Empty, not absent, when the label is only viewModel's `label: stage.stage`
+    // fallback: a skill that registers no phase notes was printing every row's
+    // identity twice — `init  ● init  closed`. Dropping the cell entirely would
+    // slide the stage id into the label's track and misalign the row against
+    // every other one, so the cell stays and applyLedgerTracks collapses its
+    // track to zero when no row in the ledger has a real label.
+    el('span', { cls: 'nm', text: phase.label === phase.stage ? '' : phase.label }),
     el('span', { cls: 'stg' }, [dot(style.dot), phase.stage]),
     el('span', { cls: 'said', text: phase.disposition_label }),
     el('span', { cls: 'chips' }, chips),
@@ -1099,12 +1122,36 @@ const PHASE_FILTERS = {
   errors: (phase) => phase.totals.errors_recorded > 0 || phase.totals.gate_failures > 0 || phase.outstanding_count > 0,
 }
 
+// The label and stage columns of every row in ONE ledger, sized from that
+// ledger's widest values and set on the container so all its rows inherit them.
+//
+// Sized here rather than in CSS because each `.ph` is its own grid: `max-content`
+// tracks would fit each row perfectly and align none of them to each other. A
+// fixed px pair is what shipped, and it broke the moment a skill with 24-character
+// stage ids was registered.
+//
+// `+2` is padding for the status dot that shares the stage cell. The stage track
+// floors at 12ch so an EMPTY ledger still declares a usable width — Math.max of
+// nothing is -Infinity, and `-Infinitych` invalidates the whole declaration
+// rather than merely mis-sizing it. The label track does NOT floor: 0 is the
+// right answer when no row has a label of its own, and collapsing it is what
+// stops a skill with no phase notes from reserving a column of empty cells.
+function applyLedgerTracks(box, phases) {
+  const widest = (values) => values.reduce((longest, value) => Math.max(longest, String(value || '').length), 0)
+  const labels = phases.filter((phase) => phase.label !== phase.stage).map((phase) => phase.label)
+  box.style.setProperty('--ph-nm', widest(labels) + 'ch')
+  box.style.setProperty('--ph-stg', Math.max(12, widest(phases.map((phase) => phase.stage)) + 2) + 'ch')
+}
+
 function renderPhases() {
   const box = $('phases')
   if (!box) return
   clear(box)
   const keep = PHASE_FILTERS[state.phaseFilter] || PHASE_FILTERS.all
   const phases = state.detail.phases.filter(keep)
+  // Sized from the FILTERED set, so the columns fit what is actually on screen
+  // rather than what a hidden row would have needed.
+  applyLedgerTracks(box, phases)
   for (const phase of phases) box.appendChild(phaseRow(state.detail.run, phase))
   $('phcount').textContent = phases.length + ' of ' + state.detail.phases.length + ' phases shown'
 }
