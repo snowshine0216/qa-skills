@@ -254,10 +254,15 @@ describe('scenarioRunner', () => {
     // `--headed` is the real flag. `--no-headless` is not an option at all: measured against
     // the binary it prints `Unknown option: --headless`, opens NOTHING and exits 0 — so the
     // prompt used to teach a bootstrap that reported success while opening no browser.
+    // `not.toContain('--no-headless')` is too strong here and was wrong: the browser-ref note
+    // names the bad flag on purpose, to stop an executor "correcting" --headed back to it. Same
+    // shape as `attach --cdp`, which is likewise allowed only inside a do-not warning. What must
+    // never appear is the flag being PASSED.
     it('passes --headed to open when headless is false', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', false, '', OPTS)
       expect(prompt).toContain('open --headed')
-      expect(prompt).not.toContain('--no-headless')
+      expect(prompt).not.toMatch(/open\s+--no-headless/)
+      expect(prompt).toMatch(/`--no-headless` is not an option/)
     })
 
     it('omits the headed flag when headless is true', () => {
