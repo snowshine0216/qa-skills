@@ -47,6 +47,7 @@ import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/repor
 import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
 import { buildAnnotation, annotationsByTarget, annotationTotals } from '../../lib/run-trace/annotations.mjs'
 import { buildAnnotationDigest } from '../../lib/run-trace/dashboard/annotationDigest.mjs'
+import { reportProvenance } from '../../lib/run-trace/dashboard/reportProvenance.mjs'
 import { appendAnnotation, readAnnotations, listAnnotationSets, newAnnotationId, annotationsRootFor } from '../../lib/run-trace/annotationsIo.mjs'
 import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
@@ -123,11 +124,23 @@ function indexOf({ mainRoot, floor, now, skill = null, feature = null }) {
   return { index: buildCrossRunIndex(rows, { floor }), walkErrors }
 }
 
-// The committed report is served as-is when it is at least as new as the trace
-// that produced it. When it is absent or older, the reducer runs over the live
-// directory instead — the property tracePurity.test.mjs exists to guarantee —
-// and the response says so, because "these are yesterday's numbers" and "these
-// were computed just now" are different claims about the same screen.
+// Which of four things you are looking at — and, when it is the committed
+// report, whether that report was produced by the trace it sits beside.
+//
+// The committed report is served as-is when it is at least as new as the trace.
+// When it is absent or older, the reducer runs over the live directory instead —
+// the property tracePurity.test.mjs exists to guarantee — and the response says
+// so, because "these are yesterday's numbers" and "these were computed just now"
+// are different claims about the same screen.
+//
+// THE MTIME COMPARISON IS NOT A PROVENANCE CHECK, and treating it as one was the
+// defect. It answers "was this file touched after the trace"; a hand-written,
+// copied or partially-migrated report passes it trivially. So every committed
+// report is now ALSO reduced from its own directory and compared — one reduction
+// per L2 load, the cost the artifact walk already established as acceptable —
+// and the answer rides on the response as `provenance`. `provenance` is null on
+// the recompute branches: there the served numbers ARE the reduction, so there is
+// no second claim to check.
 function reportFor({ mainRoot, skill, feature, runId }) {
   const runDir = runDirFor(mainRoot, skill, feature, runId)
   if (!existsSync(runDir)) return null
@@ -137,22 +150,54 @@ function reportFor({ mainRoot, skill, feature, runId }) {
   const staleness = onDisk ? stalenessOf(runDir, reportPath) : 'absent'
 
   if (onDisk && staleness !== 'stale') {
+    let committed = null
+    // The try wraps the PARSE and nothing else, deliberately. Widening it to
+    // cover the recompute below would report a failed reduction as
+    // `recomputed_unparsable_report` — a claim about the committed file, which
+    // parsed fine — and then re-run the same failing reduction inside the catch.
     try {
-      return {
-        report: JSON.parse(readFileSync(reportPath, 'utf8')),
-        // `on_disk_staleness_unknown` is its own answer. Reporting it as
-        // `on_disk` would put a cyan "committed report" badge on numbers we
-        // could not confirm are current.
-        source: staleness === 'fresh' ? 'on_disk' : 'on_disk_staleness_unknown',
-        run_dir: runDir,
-      }
+      committed = JSON.parse(readFileSync(reportPath, 'utf8'))
     } catch {
       // A corrupt report is not an absent one. Fall through and recompute, but
       // say which happened rather than silently serving different numbers.
-      return { ...computed(runDir, skill), source: 'recomputed_unparsable_report', run_dir: runDir }
+      return { ...computed(runDir, skill), source: 'recomputed_unparsable_report', provenance: null, run_dir: runDir }
+    }
+    const { report: recomputed } = computed(runDir, skill)
+    const provenance = reportProvenance({ committed, recomputed })
+    return {
+      report: committed,
+      source: onDiskSource(staleness, provenance),
+      // `differences` already carries both numbers per field, labelled which is
+      // which. Shipping the whole recomputed report beside it would double the
+      // L2 payload to say the same thing.
+      provenance,
+      run_dir: runDir,
     }
   }
-  return { ...computed(runDir, skill), source: onDisk ? 'recomputed_stale' : 'recomputed_absent', run_dir: runDir }
+  return {
+    ...computed(runDir, skill),
+    source: onDisk ? 'recomputed_stale' : 'recomputed_absent',
+    provenance: null,
+    run_dir: runDir,
+  }
+}
+
+// The badge is driven by ONE field, so the page cannot render a cyan "committed
+// report" beside a caveat living somewhere else. Precedence, strongest claim
+// first:
+//
+//   1. UNSTAMPED. buildRunReport writes `generated_at` from its own parameter, so
+//      a null is positive evidence the file did not come from generateRunReport.
+//      That outranks any comparison of its contents — including a comparison
+//      that happens to agree, which a copied report from a sibling run can.
+//   2. DISAGREES with its own trace. The numbers are real and served, but they
+//      are not the ones this directory reduces to.
+//   3. Staleness could not be measured (`on_disk_staleness_unknown`) — blindness,
+//      reported as blindness rather than as freshness.
+function onDiskSource(staleness, provenance) {
+  if (!provenance.stamped) return 'unknown_provenance'
+  if (provenance.comparable && !provenance.agrees) return 'on_disk_disagrees_with_trace'
+  return staleness === 'fresh' ? 'on_disk' : 'on_disk_staleness_unknown'
 }
 
 function computed(runDir, skill) {
@@ -280,6 +325,9 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   return sendJson(res, 200, {
     detail,
     source: found.source,
+    // Null on every recompute branch: there the served numbers ARE the
+    // reduction, so there is no committed claim to check them against.
+    provenance: found.provenance ?? null,
     run_dir: found.run_dir,
     notice: found.notice ?? null,
     annotations: annotationsFor({ mainRoot, skill, feature, runId }),
