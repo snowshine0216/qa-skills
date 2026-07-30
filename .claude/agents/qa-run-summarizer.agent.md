@@ -18,7 +18,8 @@ You receive the prompt from the orchestrator. It includes the run ID, the absolu
 - `task.json` (per-scenario status array, run metadata)
 - `run.json` (timestamps, spawn history)
 - `lessons_learned.md` (full lessons text)
-- `scenario_result_scenario-NN.json` (authoritative per-scenario data)
+- `scenarios/<scenario-id>/result.json` (authoritative per-scenario data: status, observations,
+  `check_results[]`, and `verification[]` when the executor recorded it)
 - `screenshots/<scenario-id>/` (use for citations only — do not read the bytes)
 - `context/environment.json` (library URL for the Summary)
 - `events.jsonl` (stage start/end events written by `beginStage` / `finishStage`)
@@ -52,6 +53,12 @@ Write **three files** using the Write tool. Do NOT print anything inline.
 6. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
 7. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
 8. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
+9. `## Verification Detail` — one subsection per scenario, in the matrix's order, rendered from
+   the orchestrator's "Verification evidence per scenario" block, which is GROUND TRUTH computed
+   from each `result.json`. Keep its columns: check / step | method | expected | observed | status |
+   evidence. State the method exactly as recorded — where it reads `method not recorded`, say so;
+   never infer that a check was automated or manual from how it is worded. A scenario whose block
+   says nothing was recorded gets that sentence verbatim rather than being dropped.
 
 ## Rules
 
@@ -59,5 +66,8 @@ Write **three files** using the Write tool. Do NOT print anything inline.
 - Group related failures (e.g. five blocked scenarios sharing one root cause) under one `### Root cause:` subsection inside `## Failures`.
 - Reference screenshots with relative paths like `screenshots/scenario-04/05_rendered_banner_visible.png`.
 - Aggregate, do not transcribe — the report should be readable in 5 minutes; the per-scenario detail is the appendix.
-- If `scenario_result_*.json` is missing for a scenario listed in `task.json`, include the scenario in the matrix with status `MISSING_RESULT`.
+- EXCEPT `## Verification Detail`, which is the evidence appendix and is exempt from both that rule
+  and the brevity rule. Every recorded check gets its row. A reader uses that section to decide
+  whether to trust the matrix, so an omitted check is what makes it worse than absent.
+- If `result.json` is missing for a scenario listed in `task.json`, include the scenario in the matrix with status `MISSING_RESULT`.
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.

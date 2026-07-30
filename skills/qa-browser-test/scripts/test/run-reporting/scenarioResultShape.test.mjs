@@ -82,3 +82,22 @@ describe('assertScenarioResultShape', () => {
       .toThrow(/`observations` must be an array, got string/)
   })
 })
+
+// `verification` is mapped over by the report builder exactly as `observations` is,
+// so a hand-authored seed writing it as prose has to be caught HERE — where the file
+// it came from is still known — rather than one line later inside a formatter.
+describe('assertScenarioResultShape — verification', () => {
+  it('accepts an absent verification field (every run already on disk)', () => {
+    expect(() => assertScenarioResultShape({ scenario_id: 'a', status: 'pass' }, 'a')).not.toThrow()
+  })
+
+  it('accepts a verification array', () => {
+    const result = { scenario_id: 'a', status: 'pass', verification: [{ step: 's', method: 'dom_probe' }] }
+    expect(assertScenarioResultShape(result, 'a')).toBe(result)
+  })
+
+  it('names the file and the field when verification is prose', () => {
+    expect(() => assertScenarioResultShape({ scenario_id: 'a', verification: 'I checked it' }, 'campaign_a:master'))
+      .toThrow(/campaign_a:master\/result\.json is malformed.*verification.*must be an array, got string/)
+  })
+})
