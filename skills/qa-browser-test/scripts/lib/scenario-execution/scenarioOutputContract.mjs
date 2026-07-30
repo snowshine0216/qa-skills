@@ -1,6 +1,7 @@
 // skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs
 // PURE prompt text: the scenario executor's RESULT CONTRACT — the result.json shape it
-// must write, and the `verification[]` vocabulary that shape depends on.
+// must write, the `verification[]` vocabulary that shape depends on, and the ONE path
+// shape every cited screenshot uses.
 //
 // Split from unitPromptBlocks.mjs, which was at its module-size ratchet and is a
 // collection of prompt blocks rather than a home for one block's full contract. The shape
@@ -11,6 +12,27 @@
 // therefore describe what a scenario concluded and never how — and inferring
 // "automated" from the wording of a check would be a claim about how the work was
 // done, invented. `method` closes that with a recorded fact.
+//
+// WHY ONE CITATION SHAPE. This file used to state TWO, forty lines apart:
+// `errors[].screenshot` by a run-relative example, `verification[].screenshots` by a
+// bare-filename one — and it said nothing at all about `check_results[].screenshots`.
+// An example is what an executor copies, so that was not an inconsistency in the prose,
+// it WAS the instruction. Measured on BCIN-8194's 20260728T100433Z-e4466533: 13
+// citations, 10 distinct paths, and 5 of them bare filenames that resolve to nothing
+// when read as run-relative. All 5 came from `check_results[]` — the one field with no
+// example to copy, so the executor invented a shape.
+//
+// AND IT FAILS QUIETLY, which is why it has to be fixed here rather than absorbed by a
+// consumer. Resolving a bare name against a scenario's screenshot directory is exactly
+// the guess stageDeclaredIo.mjs's header forbids, and an observed-io row is
+// `declared: false`, so it can never raise a violation — a wrong resolution lands as
+// `present: false` and reads as evidence LOSS that never happened. There is no
+// consumer-side repair that does not invent a fact.
+//
+// THE PREFIX IS SUPPLIED, NOT DERIVED. The orchestrator already knows the run-relative
+// screenshots directory (unitContainer's `unitRelativePaths`), so it hands over the
+// literal string. That removes the only step at which the executor could guess — the
+// same rule stageDeclaredIo.mjs applies to declarations, applied to a prompt.
 
 /** Pure: the prose defining `verification[]` and its method vocabulary. */
 export const verificationContractProse = () => `
@@ -27,8 +49,35 @@ as a probe. \`operator_manual\` is a perfectly good answer and a wrong \`dom_pro
 the report prints this as fact, so an invented method is worse than an honest one.
 \`expected\` and \`observed\` are both required: a bare verdict cannot be re-checked by a reader.`
 
+/**
+ * Pure: the ONE rule for citing a screenshot, naming every field that cites one.
+ *
+ * Stated in prose AND obeyed by every example below, because the two disagreeing is
+ * what produced the mixed paths this rule exists to remove. Empty when no prefix was
+ * supplied — a rule quoting `undefined/` would be worse than no rule.
+ */
+export const citedScreenshotProse = (prefix) => (prefix ? `
+EVERY screenshot you cite is written as a RUN-RELATIVE path beginning \`${prefix}/\` —
+in \`errors[].screenshot\`, in \`verification[].screenshots\`, and in
+\`check_results[].screenshots\` alike. Never a bare filename: the same filename occurs
+under more than one unit, so a bare name cannot be resolved back to a file, and a reader
+who cannot open your evidence cannot check it. Use exactly the prefix above; do not
+rewrite it, shorten it to the filename, or make it absolute.` : '')
+
+/**
+ * Pure: one example citation. `<prefix>/<name>` when a prefix is known, the bare name
+ * when it is not.
+ *
+ * No prefix means the caller told this block nothing about the layout, and inventing a
+ * leading `/` or interpolating `undefined` would put a path in a prompt that no branch
+ * will ever write. Every production call site supplies one — the prefix needs only the
+ * unit id, not the run dir — so the bare branch is reachable only by a direct call that
+ * declined to say where screenshots live, and then a bare name is the honest answer.
+ */
+const cite = (prefix, name) => (prefix ? `${prefix}/${name}` : name)
+
 /** Pure: the `verification[]` entry example spliced into the result-shape JSON. */
-export const verificationShapeExample = () => `  "verification": [
+export const verificationShapeExample = (prefix) => `  "verification": [
     {
       "step": "Email Notification defaults ON for a Snapshot subscription",
       "method": "dom_probe",
@@ -36,31 +85,36 @@ export const verificationShapeExample = () => `  "verification": [
       "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
       "status": "pass",
       "evidence": "DELIVERY panel of the Edit Subscription dialog",
-      "screenshots": ["006-reopened-notification-still-on.png"]
+      "screenshots": ["${cite(prefix, '006-reopened-notification-still-on.png')}"]
     }
   ],`
 
-export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotDirNote }) {
-  return `## Output
+/**
+ * Pure: the `check_results[]` example.
+ *
+ * It exists BECAUSE its absence is what produced the bare filenames: every one of
+ * BCIN-8194's five unresolvable citations came from this field, which the contract
+ * described nowhere while showing examples for the two beside it.
+ */
+export const checkResultsShapeExample = (prefix) => `  "check_results": [
+    {
+      "check_id": "check_d72c3edb",
+      "status": "pass",
+      "evidence": "objectBrowserContainer stayed scrollable at 1024x500 (clientHeight 192 vs scrollHeight 335)",
+      "screenshots": ["${cite(prefix, '002-small-viewport-1024x768.png')}"]
+    }
+  ],`
 
-Write your results as:
-1. A status for each step: PASS, FAIL, or BLOCKED.
-2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
-3. Screenshots saved to the screenshots directory${screenshotDirNote}.
-${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
-Output a JSON summary:
-
-Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
-${errorCodes.map(c => `  - \`${c}\``).join('\n')}
-
-Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
-${verificationContractProse()}
-For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
-propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
-infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
-\`product_assertion\` for a product behavior that blocks the campaign. PASS uses \`null\`.
-
-\`\`\`json
+/**
+ * Pure: the fenced result.json SHAPE, every screenshot in it already prefixed.
+ *
+ * Extracted from scenarioOutputBlock, which the function-size ratchet caught at 53 lines
+ * against its 50 limit once `check_results[]` gained the example it had always been
+ * missing. The seam is the one the module header already draws: this is the SHAPE the
+ * executor writes, while its caller is the INSTRUCTIONS about that shape. They share only
+ * `scenarioId` and the prefix, which is why splitting them costs nothing.
+ */
+export const resultShapeJson = (scenarioId, prefix) => `\`\`\`json
 {
   "scenario_id": "${scenarioId}",
   "status": "pass|fail|blocked",
@@ -69,17 +123,49 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
   "observations": ["observation 1"],
-${verificationShapeExample()}
+${verificationShapeExample(prefix)}
+${checkResultsShapeExample(prefix)}
   "errors": [
     {
       "component": "step-3",
       "code": "OPERATION_ABSENT",
       "detail": "Move To menu absent on grouped visualization",
       "message": "The Move To option was not present in the right-click context menu when a grouped viz was selected.",
-      "screenshot": "scenarios/${scenarioId}/screenshots/047-step3-fail.png",
+      "screenshot": "${cite(prefix, '047-step3-fail.png')}",
       "captured_at": "<ISO-8601>"
     }
   ]
 }
 \`\`\``
+
+export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '' }) {
+  const prefix = screenshotPathPrefix || ''
+  // The absolute screenshot directory, DERIVED from the run dir and the same
+  // run-relative prefix the citations use, so the location the executor writes to and
+  // the location it cites cannot disagree. It previously read
+  // `<runDir>/screenshots/<scenarioId>/`, a directory that does not exist in this
+  // layout — while `$QA_BROWSER_SCREENSHOT_DIR` in screenshotBlock() named the real
+  // one. Two contradicting locations in one prompt, and only one of them true.
+  const dirNote = outputDir && prefix ? ` at \`${outputDir}/${prefix}/\`` : ''
+  return `## Output
+
+Write your results as:
+1. A status for each step: PASS, FAIL, or BLOCKED.
+2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
+3. Screenshots saved to the screenshots directory${dirNote}.
+${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
+Output a JSON summary:
+
+Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
+${errorCodes.map(c => `  - \`${c}\``).join('\n')}
+
+Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
+${verificationContractProse()}
+${citedScreenshotProse(prefix)}
+For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
+propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
+infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
+\`product_assertion\` for a product behavior that blocks the campaign. PASS uses \`null\`.
+
+${resultShapeJson(scenarioId, prefix)}`
 }

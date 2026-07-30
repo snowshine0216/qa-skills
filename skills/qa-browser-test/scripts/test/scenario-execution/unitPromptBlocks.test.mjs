@@ -121,3 +121,69 @@ describe('scenarioOutputBlock — the verification contract', () => {
     expect(text).toContain('OPERATION_ABSENT')
   })
 })
+
+// ONE SHAPE FOR A CITED SCREENSHOT, and the reason it has to be one is that a
+// consumer cannot tell a wrong resolution from a lost file.
+//
+// This contract used to state TWO shapes forty lines apart — `errors[].screenshot`
+// by a run-relative example, `verification[].screenshots` by a bare-filename one —
+// and said nothing at all about `check_results[].screenshots`. Measured on
+// BCIN-8194's real run: 13 citations, 10 distinct paths, 5 of them bare and
+// resolving to nothing when read as run-relative. Every one of those 5 came from
+// `check_results[]`, the field with no example to copy.
+//
+// The prefix is SUPPLIED, not derived. The orchestrator already knows the
+// run-relative screenshots directory (unitRelativePaths), so handing the executor
+// the literal string removes the only step where it could guess — which is
+// stageDeclaredIo.mjs's rule applied to a prompt instead of a declaration.
+describe('scenarioOutputBlock — one citation shape', () => {
+  const PREFIX = 'scenarios/campaign_a:master/screenshots'
+  const block = () => scenarioOutputBlock({
+    scenarioId: 'campaign_a:master',
+    outputDir: '/abs/run/scenarios/campaign_a:master',
+    errorCodes: ['OPERATION_ABSENT'],
+    screenshotPathPrefix: PREFIX,
+  })
+
+  it('states the rule once, in prose, naming all THREE citation fields', () => {
+    const text = block()
+    expect(text).toContain('errors[].screenshot')
+    expect(text).toContain('verification[].screenshots')
+    expect(text).toContain('check_results[].screenshots')
+  })
+
+  it('gives the run-relative prefix literally so nothing has to be derived', () => {
+    expect(block()).toContain(PREFIX)
+  })
+
+  // The regression that produced the mixed run: an example is what the executor
+  // copies, so a bare-filename example IS the instruction, whatever the prose says.
+  it('shows NO bare-filename screenshot example anywhere', () => {
+    for (const line of block().split('\n')) {
+      const cited = line.match(/"[^"]*\.png"/g) ?? []
+      for (const name of cited) {
+        expect(name, `bare screenshot citation in: ${line.trim()}`).toContain(`${PREFIX}/`)
+      }
+    }
+  })
+
+  it('prefixes the verification example, which used to be the bare one', () => {
+    const text = block()
+    const shown = text.slice(text.indexOf('"verification"'), text.indexOf('"errors"'))
+    expect(shown).toContain(`${PREFIX}/`)
+  })
+
+  it('shows check_results in the result shape, so it has an example to copy', () => {
+    expect(block()).toContain('"check_results"')
+  })
+
+  // Absent prefix must not silently produce `undefined/x.png` in a prompt an
+  // executor then obeys. No prefix means no example claiming a location.
+  it('omits the prefix rather than interpolating undefined when none is supplied', () => {
+    const text = scenarioOutputBlock({
+      scenarioId: 'campaign_a:master', outputDir: '', errorCodes: ['OPERATION_ABSENT'],
+    })
+    expect(text).not.toContain('undefined')
+    expect(text).not.toContain('null/')
+  })
+})

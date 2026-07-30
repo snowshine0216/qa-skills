@@ -17,6 +17,7 @@ describe('unitRelativePaths', () => {
     expect(unitRelativePaths('object', 'QA-Report')).toEqual({
       resultPath: 'objects/QA-Report/result.json',
       usagePath: 'objects/QA-Report/usage.json',
+      screenshotsDir: 'objects/QA-Report/screenshots',
     })
   })
 
@@ -24,7 +25,21 @@ describe('unitRelativePaths', () => {
     expect(unitRelativePaths('scenario', 'scenario-01')).toEqual({
       resultPath: 'scenarios/scenario-01/result.json',
       usagePath: 'scenarios/scenario-01/usage.json',
+      screenshotsDir: 'scenarios/scenario-01/screenshots',
     })
+  })
+
+  // The screenshots dir joins this helper because the executor's result contract
+  // now cites screenshots by run-relative path, and that prefix has to come from
+  // the SAME derivation as result_path. Spelled out at the prompt site instead, it
+  // would be a fourth hand-written copy of the layout — the exact drift this
+  // helper was extracted to stop.
+  it('derives the screenshots dir from the same kind branch as the result path', () => {
+    for (const [kind, dir] of [['object', 'objects'], ['scenario', 'scenarios'], [undefined, 'scenarios']]) {
+      const paths = unitRelativePaths(kind, 'u1')
+      expect(paths.screenshotsDir).toBe(`${dir}/u1/screenshots`)
+      expect(paths.resultPath.startsWith(`${paths.screenshotsDir.replace(/\/screenshots$/, '')}/`)).toBe(true)
+    }
   })
 
   it('treats any non-object kind as a scenario, matching the commit boundary', () => {

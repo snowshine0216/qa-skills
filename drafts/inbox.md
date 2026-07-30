@@ -1031,3 +1031,42 @@ Why it is worth remembering:
   to WRITE exhaustively and nothing about HOW TO FETCH, so the agent picked the default.
   A prompt that specifies output but not retrieval leaves the lossiest option as the one
   that gets chosen.
+
+---
+
+## playwright-cli `screenshot --filename=` enforces an allowed-roots sandbox
+
+Discovered 2026-07-30 by a real `qa-scenario-executor` dispatched to verify the
+screenshot-citation contract (PR for `claude/screenshot-citation-shape`).
+
+`playwright-cli screenshot --filename=<abs-path>` refuses any destination outside the
+repo root and `<repo>/.playwright-cli`, failing with:
+
+```
+File access denied ... outside allowed roots
+```
+
+This matters because **qa-browser-test hands the executor an absolute
+`$QA_BROWSER_SCREENSHOT_DIR` and tells it to pass the full absolute path** to every
+`screenshot --filename=` call (`unitPromptBlocks.mjs`'s `screenshotBlock()`). That works
+only while the run directory sits under the repo root — the normal case, since
+`output/<skill>/<feature>/runs/<run-id>` does. It breaks for any run directory outside it:
+an `FQPO_RUN_DIR` override, a scratch/eval sandbox, or a temp dir.
+
+The executor's own workaround was to screenshot into the repo root and `mv` the file into
+place afterwards, which is exactly what `screenshotBlock()`'s closing sentence warns
+against relying on ("Strays at the run-dir root will be swept into your unit's screenshots
+folder by the orchestrator's audit, but do NOT rely on the audit").
+
+Worth deciding: whether the sandbox root should be widened for a declared run dir, or
+whether `screenshotBlock()` should stop promising that an arbitrary absolute path works.
+Not acted on — it is an observation about `playwright-cli`, not about the citation
+contract that surfaced it.
+
+### Second, smaller quirk from the same run
+
+Env vars exported in one Bash tool call do NOT persist into the next call in the Claude
+Code harness — only the working directory does. Any prompt that tells a subagent to
+`export` something in a bootstrap step and use it later must either re-export per call or
+inline the value. `screenshotBlock()`'s `cd "$QA_BROWSER_SCREENSHOT_DIR"` recipe depends on
+the variable surviving, so it is subject to this.

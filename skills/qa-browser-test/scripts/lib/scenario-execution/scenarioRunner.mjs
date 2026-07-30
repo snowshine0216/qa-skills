@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, unitRelativePaths, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock, transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
 import { scenarioOutputBlock } from './scenarioOutputContract.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
@@ -353,7 +353,7 @@ ${scenarioOutputBlock({
     scenarioId: scenario.id,
     outputDir,
     errorCodes: ERROR_CODES,
-    screenshotDirNote: outputDir ? ` at \`${join(outputDir, 'screenshots', scenario.id)}/\`` : '',
+    screenshotPathPrefix: unitRelativePaths('scenario', scenario.id).screenshotsDir,
   })}
 
 ${screenshotBlock()}
