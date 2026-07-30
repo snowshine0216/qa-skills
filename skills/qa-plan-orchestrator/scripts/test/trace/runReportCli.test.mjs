@@ -203,7 +203,7 @@ describe('subprocess entry point', () => {
     const relative = join('output', 'qa-plan-orchestrator', 'BCIN-8194', 'runs', '20260724T084616Z-dddddddd')
 
     const result = spawnSync(process.execPath, [CLI_ABS, '--run-dir', relative, '--generated-at', GENERATED_AT], {
-      cwd: root, encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS, cwd: root, encoding: 'utf8',
     })
 
     expect(result.stderr).not.toMatch(/INVALID_LAYOUT_ROOT/)
