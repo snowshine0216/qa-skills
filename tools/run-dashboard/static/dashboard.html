@@ -200,6 +200,17 @@ pre.prompt{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height
 .amendment{margin-top:10px;border-left:2px solid var(--amber);padding-left:10px}
 .amendment b{color:var(--amber);font-weight:400;font-size:10px}
 
+/* The agent-file tables (prompts in, subagent outputs out). Tighter than the
+   L1 tables — these sit inside an already-indented phase card, and the file
+   column has to keep a long basename on one line without pushing the card
+   sideways. The path lives on the anchor's title, never in the cell. */
+table.prompts{font-size:11px;margin-bottom:2px}
+table.prompts thead th{padding:4px 8px 4px 0}
+table.prompts tbody td{padding:5px 8px 5px 0;vertical-align:top}
+table.prompts tbody tr:last-child{border-bottom:none}
+table.prompts td.agent{color:var(--text);white-space:nowrap}
+table.prompts td a{word-break:break-all}
+
 /* Adding the Notes column pushed the L1 table past the page width. The TABLE
    scrolls, not the document: a page that scrolls sideways moves the header and
    the filter bar out of view along with it. */
@@ -860,18 +871,64 @@ function paramsBlock(invocation) {
 // The agent prompt has been on the llm record since S5 and was rendered only
 // under "llm calls" — where a reader looking for what the phase was GIVEN would
 // never think to look. It is an input; it belongs here.
-function promptsBlock(run, prompts) {
-  if (!prompts || !prompts.length) return null
-  const link = (path, label) => (path
-    ? el('li', {}, [artifactAnchor(run, path, label), el('span', { cls: 'sz fainter', text: path })])
-    : null)
-  return el('div', {}, [
-    el('h5', { cls: 'sub-h', text: 'agent prompts dispatched from this phase' }),
-    el('ul', { cls: 'flist' }, prompts.flatMap((prompt) => [
-      link(prompt.prompt_path, (prompt.agent_name || 'unnamed') + ' · attempt ' + prompt.attempt + ' · prompt'),
-      link(prompt.output_path, (prompt.agent_name || 'unnamed') + ' · attempt ' + prompt.attempt + ' · output'),
-    ]).filter(Boolean)),
+//
+// ONE FILE PER ROW, AND THE TWO DIRECTIONS DO NOT SHARE A BLOCK. What stood
+// here rendered a flat <ul> holding, per llm call, a `· prompt` line AND a
+// `· output` line — under the "inputs" heading. So `phase1_github_output.md`
+// read as an input of the phase that wrote it, and `coverage_spine.json` as an
+// input of phase 2.5. Both are real operator annotations against the BCIN-8194
+// pilot, and both are this function. The view model now hands over two lists;
+// this renders each under the heading that matches its direction.
+//
+// The basename is what the cell SHOWS and the full path is what it carries: an
+// absolute run path is 90-odd characters, and putting it in the cell is what
+// made the old list unreadable ("the agent, prompts, table is malformed").
+const basename = (path) => String(path || '').split('/').pop() || String(path || '')
+
+function agentFileTable(run, rows) {
+  const body = el('tbody')
+  for (const row of rows) {
+    body.appendChild(el('tr', {}, [
+      el('td', { cls: 'agent', text: row.agent_name || 'unnamed' }),
+      el('td', { cls: 'nowrap fainter', text: 'attempt ' + row.attempt }),
+      el('td', {}, [artifactAnchor(run, row.path, basename(row.path))]),
+    ]))
+  }
+  return el('table', { cls: 'prompts' }, [
+    el('thead', {}, [el('tr', {}, [
+      el('th', { text: 'agent' }), el('th', { text: 'attempt' }), el('th', { text: 'file' }),
+    ])]),
+    body,
   ])
+}
+
+// Null — the whole block absent — rather than a table with a header and no
+// rows. A phase that dispatched no agent has nothing to say here, and an empty
+// table reads as a phase whose prompts failed to render.
+function agentFileBlock(run, rows, heading) {
+  if (!rows.length) return null
+  return el('div', {}, [el('h5', { cls: 'sub-h', text: heading }), agentFileTable(run, rows)])
+}
+
+// The prompt and the manifest are BOTH inputs — the manifest is what the
+// dispatch was built from — so each gets its own row rather than one row that
+// names two files.
+function promptsBlock(run, prompts) {
+  const rows = (prompts || []).flatMap((prompt) => [
+    prompt.prompt_path ? { attempt: prompt.attempt, agent_name: prompt.agent_name, path: prompt.prompt_path } : null,
+    prompt.manifest_path ? { attempt: prompt.attempt, agent_name: prompt.agent_name, path: prompt.manifest_path } : null,
+  ].filter(Boolean))
+  return agentFileBlock(run, rows, 'agent prompts dispatched from this phase')
+}
+
+// The other half, under "outputs". A subagent's output file is as much a
+// product of the phase as a declared artifact is — it is simply one the phase
+// did not declare, which is why it never appeared in the outputs column at all.
+function agentOutputsBlock(run, outputs) {
+  const rows = (outputs || [])
+    .filter((output) => output.output_path)
+    .map((output) => ({ attempt: output.attempt, agent_name: output.agent_name, path: output.output_path }))
+  return agentFileBlock(run, rows, 'files subagents wrote back to this phase')
 }
 
 // The annotations already recorded against one target, from the store the run
@@ -1058,8 +1115,16 @@ function phaseRow(run, phase) {
       promptsBlock(run, phase.prompts),
     ]),
     el('div', {}, [
-      el('h4', { text: 'outputs — declared out' }),
+      // Was "outputs — declared out", which became a false label the moment
+      // this column also carried what subagents wrote back: those files are
+      // real outputs of the phase and are precisely the ones it did NOT
+      // declare. The two sources are named separately below instead, so the
+      // heading no longer claims something about half its own contents.
+      el('h4', { text: 'outputs' }),
+      el('h5', { cls: 'sub-h', text: 'files declared out' }),
       fileList(run, phase.artifacts.out, 'no declared outputs', declared.out),
+      // The output half of what used to sit under "inputs". See promptsBlock.
+      agentOutputsBlock(run, phase.agent_outputs),
     ]),
   ]))
 

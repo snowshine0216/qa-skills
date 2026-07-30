@@ -349,6 +349,42 @@ describe('GET /api/artifact', () => {
   it('400s without the run coordinates that establish the confinement root', async () => {
     expect((await get('/api/artifact?path=context/evidence.md')).status).toBe(400)
   })
+
+  // S12 — phase 1 now saves the raw patch of every change it found, so the
+  // reader can check a traceability claim against the hunks instead of against
+  // the agent's prose about them. A patch served as octet-stream DOWNLOADS
+  // rather than opening in the viewer, which defeats the point of saving it.
+  it('serves a raw patch as text, so it opens in the viewer instead of downloading', async () => {
+    const patch = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'PR-23849.patch')
+    const body = 'diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n-old\n+new\n'
+    writeFileSync(patch, body, 'utf8')
+    try {
+      const response = await fetch(`${base}${query('PR-23849.patch')}`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+      expect(await response.text()).toBe(body)
+    } finally {
+      rmSync(patch, { force: true })
+    }
+  })
+
+  it('serves a .diff as text too — both spellings are in the wild', async () => {
+    const diff = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'change.diff')
+    writeFileSync(diff, 'diff --git a/y.ts b/y.ts\n', 'utf8')
+    try {
+      const response = await fetch(`${base}${query('change.diff')}`)
+      expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    } finally {
+      rmSync(diff, { force: true })
+    }
+  })
+
+  // The nosniff header is what stops a `.html` draft becoming an active
+  // document on this origin; widening TEXTUAL must not have widened that.
+  it('still refuses to let the browser sniff any artifact', async () => {
+    const response = await fetch(`${base}${query('context/evidence.md')}`)
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  })
 })
 
 // The server was read-only, and S9-minimal's decision 2 said annotations were
