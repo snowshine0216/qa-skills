@@ -1,6 +1,7 @@
 ---
 name: locale-summary-generator
 description: Reads all per-locale locale-test reports and generates a consolidated summary.md.
+model: haiku
 allowed-tools: Read, Write
 ---
 

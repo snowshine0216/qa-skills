@@ -1,5 +1,5 @@
 ---
-model: claude-sonnet-4-6
+model: sonnet
 ---
 
 Run exactly one qa-plan-orchestrator eval case.

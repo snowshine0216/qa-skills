@@ -1,6 +1,6 @@
 ---
 name: locale-output-validator
-model: claude-sonnet-4-5
+model: sonnet
 description: Validates MicroStrategy Library output values against locale format expectations.
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: qa-scenario-executor
 description: Executes a single QA test scenario using the playwright-cli and  strategy-test skill, captures results and lessons learned
+model: sonnet
 tools:
   - Read
   - Bash

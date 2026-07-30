@@ -14,6 +14,7 @@ import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson } from '../../../../../lib/json-io.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
+import { agentNameForSourceFamily } from '../spawn/agentNames.mjs'
 import { buildPhase1Request } from '../promptDrafting/phase1RequestBuilders.mjs'
 import { getSourceFamilyArtifactPaths } from '../promptDrafting/sourceFamilyPolicy.mjs'
 import { getNormalizedTaskText } from '../promptDrafting/phaseTaskPrompt.mjs'
@@ -68,7 +69,7 @@ export async function redispatchStaleSourceEvidence({ featureId, runDir, task, r
     // (relayed by refine.mjs's main guard as SPAWN_MANIFEST); control returns here only
     // after --resume, at which point reconcileRequestedSources above will have already
     // seen the fresh artifact on the NEXT invocation.
-    await dispatchFn(`refine-evidence-${sourceFamily}-${featureId}`, getNormalizedTaskText(request), outputFile, { phaseId: 'refine' })
+    await dispatchFn(`refine-evidence-${sourceFamily}-${featureId}`, getNormalizedTaskText(request), outputFile, { phaseId: 'refine', agentName: agentNameForSourceFamily(sourceFamily) })
   }
   return { redispatched: staleSources }
 }
