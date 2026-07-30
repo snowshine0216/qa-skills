@@ -3,15 +3,17 @@
  * from dependencyClassificationStage.mjs's runDependencyClassification.
  *
  * These two files are exactly what trace/stageDeclaredIo.mjs declares as the
- * dependency_classification stage's inputs. That registry's completeness gate turns
- * "declared but absent" into a violation, so the pairing is load-bearing: it is
- * asserted here against the registry itself rather than restated by hand.
+ * dependency_classification stage's REQUIRED context inputs — the rest of that
+ * stage's declared set is the state files loadState reads on every stage plus the
+ * optional events.jsonl. That registry's completeness gate turns "declared but
+ * absent" into a violation, so the pairing is load-bearing: it is asserted here
+ * against the registry itself rather than restated by hand.
  */
 
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { readDepClassifierInputs } from '../../lib/object-provisioning/depClassifierDispatch.mjs'
 import { declaredStageIo } from '../../lib/trace/stageDeclaredIo.mjs'
 import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
@@ -65,10 +67,15 @@ describe('readDepClassifierInputs', () => {
     })
   })
 
-  it('reads exactly the paths stageDeclaredIo declares as this stage’s inputs', async () => {
+  // Scoped to the two REQUIRED context reads this module owns. The stage's full
+  // declared-input set is larger — the state files loadState reads on every stage
+  // and the optional events.jsonl the dispatcher counts spawns from — and pinning
+  // it here would make every honest addition to that table fail in a file about
+  // this module's reads. stageDeclaredIo.test.mjs owns the whole-set assertion.
+  it('reads exactly the paths stageDeclaredIo declares as this stage’s required context inputs', async () => {
     await withRunDir(async (runDir) => {
       const declaredInputs = declaredStageIo('dependency_classification', runDir)
-        .filter((e) => e.direction === 'in')
+        .filter((e) => e.direction === 'in' && e.declared && e.path.includes(`${sep}context${sep}`))
         .map((e) => e.path)
       expect(declaredInputs).toEqual([
         join(runDir, 'context', 'qa_plan_input.md'),

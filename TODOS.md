@@ -1,5 +1,38 @@
 # TODOS
 
+## Surfaced by the declared-inputs / report-provenance pass (v0.15.74.0) — recorded, not fixed
+
+Found while filling in qa-browser-test's input tables and teaching the dashboard to check a committed
+report against its own trace. Neither was caused by that work.
+
+- [ ] **Nothing on the ordinary path stamps `generated_at`, so `unknown_provenance` is true of every
+  report on disk and distinguishes none of them.** Both `runReportCli`s pass
+  `generatedAt: options.generatedAt || null`, and `--generated-at` exists to PIN the clock for
+  reproducible output — so a report written without it is unstamped by construction, and all five on
+  disk are. The fix is upstream and small: default the stamp to the real clock at the writing boundary
+  (`generateRunReport` in `lib/run-trace/reportIo.mjs` is I/O, so a clock read there is legal, unlike in
+  the pure reducer it calls), keep `--generated-at` as the override, and leave the reports already on
+  disk alone — no retro-fill. Until then the recompute-and-compare half is the only part of the
+  provenance check doing real work, and the page says so. Found immediately after shipping the check:
+  `20260728T100433Z-e4466533` read as STAMPED at 09:15 and unstamped at 09:48 the same day, because
+  another session re-ran the report CLI over the shared `output/` tree without the flag.
+- [ ] **Two committed `run_report.json` files on disk are wrong, and the dashboard now says so without
+  repairing them.** `20260727T111947Z-b9510658` lists `missing_declared_artifact@phase5a::1` twice
+  where the reducer produces it once, and four of the five committed reports carry no `generated_at`
+  stamp at all. The viewer deliberately does not rewrite what it observes — the annotation store lives
+  outside every run directory for exactly that reason — so repairing them means deciding what rewrites
+  a committed report, under whose authority, and whether a rewrite that changes an operator-visible
+  verdict should be recorded anywhere. That is a policy question, not a bug, and answering it silently
+  inside a read-only viewer would be the wrong place to answer it.
+- [ ] **`provenanceBanner` and the rest of `dashboard.html` have no DOM-level test, only a parse check
+  and source greps.** The page is one inline script with no exports and no jsdom harness, so
+  `tools/run-dashboard/tests/server.test.mjs` verifies it by parsing it through `new Function` and
+  grepping for the shapes that must be present (no `innerHTML`, a `hashchange` listener, `openHash`
+  used by more than one caller). That caught nothing about the new banner's LAYOUT — its first version
+  rendered the differences into `dl.kv`, whose 136px first column put the values on top of the labels,
+  and only a screenshot found it. Either give the page a real harness or accept that visual regressions
+  there are found by looking; today it is the second, undeclared.
+
 ## Surfaced by the after-S11 pass (v0.15.73.0) — recorded, not fixed
 
 Found while giving the ratchet a trigger. None was caused by that work.
@@ -161,7 +194,7 @@ The dashboard's job is to surface upstream defects; fixing them is separate work
 Found while adding feature-key aggregation, the operator-prompt capture, the full artifact panel and
 annotations. Neither was caused by that branch and neither is in its scope.
 
-- [ ] **A committed `run_report.json` can disagree with its own trace, and the dashboard serves the
+- [x] **A committed `run_report.json` can disagree with its own trace, and the dashboard serves the
   committed one without saying they differ.** BCIN-8194's pilot ships `completeness: pass / 0
   violations` on disk while recomputing from `trace.jsonl` at that branch point produced `fail / 4` —
   the false positive v0.15.68.0 then fixed. The report's `generated_at` is `null`, so it was not
@@ -171,6 +204,14 @@ annotations. Neither was caused by that branch and neither is in its scope.
   sits beside. Options: stamp `generated_at` as a required field and treat its absence as
   `unknown_provenance`, or recompute-and-diff on load and show both when they disagree. The second is
   the honest one and the more expensive.
+  *Landed (v0.15.74.0): both, in that order.* `lib/run-trace/dashboard/reportProvenance.mjs` is a pure
+  comparison over the schema version, the completeness verdict, the violation count and the violation
+  identities — nothing time-derived — and it DECLINES to compare (`agrees: null`) when the run's status
+  changed since the report was written, because the gate is evaluated against that status. `source`
+  gained `unknown_provenance` and `on_disk_disagrees_with_trace`, and L2 states the difference field by
+  field. Measured on the five reports on disk: four unstamped, and one of those four also disagrees
+  with its own trace — it lists the same `missing_declared_artifact` violation twice where the reducer
+  produces it once.
 - [x] **`package.json` version (`0.15.7.0`) has drifted from `VERSION` (`0.15.69.0`).** Already noted
   in the v0.15.68.0 entry; repeated here because a release commit touches `VERSION` and never
   `package.json`, so the gap widens by one every release and `npm test`'s banner prints the stale one.
