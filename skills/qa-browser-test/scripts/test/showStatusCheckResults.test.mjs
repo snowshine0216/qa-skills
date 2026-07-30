@@ -1,11 +1,20 @@
 // Task 6 — surface per-check statuses in showStatus.mjs's --json output.
 // buildStatusJson stays pure (I/O — reading each scenario's result.json — lives in main()).
+//
+// The CLI spawns below are bounded by the MEASURED node class in
+// test-support/childTimeouts.mjs, never by a number typed here. They previously carried a
+// hand-picked 10000, which is below that class's own worst observation (9512ms) — measured
+// at the load this file was reported flaky at, 10473ms was the p90, so more than a tenth of
+// perfectly healthy children were being killed and read as `expected null to be +0`.
+// A bound guessed in a test file is invisible to both spawn gates: they check that a bound
+// EXISTS, not that it matches the class. Import the constant.
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { buildStatusJson, buildScenarioTotals, formatScenarioTable } from '../lib/run-context/showStatus.mjs'
@@ -206,13 +215,13 @@ describe('showStatus CLI — --json surfaces check_results from result.json', ()
         check_results: CHECK_RESULTS,
       }))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       const s1 = parsed.scenarios.find((s) => s.id === unitId)
       expect(s1.checks).toEqual(CHECK_RESULTS)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
-  })
+  }, 45000)
 
   it('a v1 scenario (no result.json check_results) reports an empty checks[] array, not a crash', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-checks-v1-'))
@@ -221,13 +230,13 @@ describe('showStatus CLI — --json surfaces check_results from result.json', ()
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       const s1 = parsed.scenarios.find((s) => s.id === 'scenario-01--Library-Report--authoring')
       expect(s1.checks).toEqual([])
     } finally { rmSync(runDir, { recursive: true, force: true }) }
-  })
+  }, 45000)
 })
 
 // Fix A1 (Task 2): the plain-text CLI path, with reconcile-from-disk deliberately unable
@@ -263,13 +272,13 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1')))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const stdout = result.stdout.toString()
       expect(stdout).toMatch(/Scenarios:\s*2\s*total/)
       expect(stdout).toContain(UNIT_B)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
-  })
+  }, 45000)
 
   // Spec gap (review follow-up, Task 2): the missing unit must appear as a REAL table
   // row (with a pending status column), not merely be named in the diagnostic drift
@@ -285,7 +294,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-TABLE')))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const stdout = result.stdout.toString()
       // The diagnostic drift line ALSO names unit-B, so scope to the actual table row —
@@ -294,7 +303,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       expect(unitBRow).toBeDefined()
       expect(unitBRow).toMatch(/pending/)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
-  })
+  }, 45000)
 
   // Spec gap (review follow-up, Task 2): --json's scenarios[] array (buildStatusJson)
   // must ALSO include the missing unit, seeded pending — not just the plain-text totals.
@@ -309,7 +318,7 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(defaultRun('SHOW-STATUS-A1-JSON')))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.scenarios).toHaveLength(2)
@@ -317,5 +326,5 @@ describe('showStatus CLI — manifest-driven totals when reconcile could not run
       expect(unitB).toBeDefined()
       expect(unitB.status).toBe('pending')
     } finally { rmSync(runDir, { recursive: true, force: true }) }
-  })
+  }, 45000)
 })
