@@ -3,6 +3,8 @@
 // session is alive. After bootstrap, bare `playwright-cli <cmd>` targets the
 // shared browser via PLAYWRIGHT_CLI_SESSION.
 
+import { SESSION_NAME_PATTERN } from './sessionName.mjs'
+
 // Default canvas selector for the Library 26.07 dashboard editor.
 // Rationale: `[data-feature-id^="authoring-toolbar"]` is the most stable and
 // semantically clear signal that the editor canvas is loaded and ready. The
@@ -43,7 +45,7 @@ export function buildSessionPreflightBlock({
   dashboardUrl,
   canvasSelector = DEFAULT_CANVAS_SELECTOR,
 } = {}) {
-  const headedFlag = headless ? '' : ' --no-headless'
+  const headedFlag = headless ? '' : ' --headed'
   const urlSnippet = dashboardUrl
     ? `"${dashboardUrl}"`
     : '"${DASHBOARD_EDIT_URL:?DASHBOARD_EDIT_URL placeholder — orchestrator must fill this before Stage 6}"'
@@ -113,27 +115,51 @@ See \`skills/strategy-test/interaction-skills/login.md\` for the full login flow
 `
 }
 
-export function buildSessionBootstrapBlock({ headless = true } = {}) {
-  const headedFlag = headless ? '' : ' --no-headless'
+// Pure: the "## Browser session" block, pinned to ONE session named as a LITERAL.
+//
+// It used to open with `: "${QA_BROWSER_PW_SESSION:?…}"` and interpolate that variable
+// everywhere below. A Claude-dispatched subagent never has it: buildScenarioManifest carries the
+// value in `requests[].openclaw.env`, but SKILL.md's dispatch contract forwards `task` verbatim
+// and the Agent tool takes no env, so there is no channel. Measured on two real
+// qa-scenario-executor dispatches — `printenv QA_BROWSER_PW_SESSION` printed nothing and exited 1
+// on the FIRST Bash call and on a separate later one — and the guard then aborted each unit
+// before any browser action, after which both improvised a session name of their own. Same defect
+// class as the screenshot dir (screenshotLocation.mjs), same fix: render the literal, name no var.
+//
+// `: "${QA_BROWSER_PW_SESSION:=<derived>}"` is the tempting one-liner and is WRONG. It defaults to
+// the run's BASE session, which is precisely the BCIN-8171 lane-corruption path SKILL.md closes by
+// killing that session before fan-out (Stage 6 Parallel Dispatch, step 2) — every lane would bind
+// to a dead-by-design name. The session is a per-lane value, so the caller must resolve it
+// (unitSessionName) and pass it in; there is no fallback here to fall back TO.
+//
+// The headed flag is `--headed`, NOT `--no-headless`. Measured against the binary
+// (playwright-cli v1.60.0-alpha, `open --help`): `--no-headless` prints `Unknown option:
+// --headless`, opens NOTHING, and **exits 0** — the same exit-0 trap as a refused
+// `--filename`, so the bootstrap read as successful and every later call answered "is not
+// open". Only the `headless: false` branch was affected, which is why it survived; the
+// preflight block below carries the same bug and the same fix.
+export function buildSessionBootstrapBlock({ headless = true, sessionName } = {}) {
+  if (typeof sessionName !== 'string' || sessionName.length === 0) {
+    throw new Error('buildSessionBootstrapBlock: sessionName is required — resolve it with unitSessionName(runDir, laneSession)')
+  }
+  if (!SESSION_NAME_PATTERN.test(sessionName)) {
+    throw new Error(`buildSessionBootstrapBlock: '${sessionName}' is not session-safe — the name is interpolated into a grep -qE pattern and a shell word, so it must match ${SESSION_NAME_PATTERN}`)
+  }
+  const headedFlag = headless ? '' : ' --headed'
   return `## Browser session
 
-This run shares ONE playwright-cli browser session across every scenario and object-creation step. The session name is provided in the env var \`$QA_BROWSER_PW_SESSION\`. Run this bootstrap **once** at the very start of your unit:
+This run shares playwright-cli browser sessions across its scenario and object-creation steps. **Yours is \`${sessionName}\`** — it is written out below in full because a dispatched subagent inherits no environment variables, so there is nothing to look it up from. Use that name and no other: under lane-parallel dispatch each lane has its own session and the shared base session is deliberately closed before fan-out, so an improvised or shortened name binds to a browser that is dead by design. Run this bootstrap **once** at the very start of your unit:
 
 \`\`\`bash
-# 0. Hard-fail if the orchestrator forgot to inject the session name — otherwise an
-#    empty value below would silently bind every playwright-cli call to "" (an empty
-#    match would also skip the open step), corrupting later commands.
-: "\${QA_BROWSER_PW_SESSION:?QA_BROWSER_PW_SESSION must be set by the orchestrator (or exported manually for standalone runs)}"
-
-# 1. Ensure the shared session is alive (first unit launches it; later units reuse it).
-#    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so the base name
+# 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
+#    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
-if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+\${QA_BROWSER_PW_SESSION}:"; then
-  playwright-cli -s="$QA_BROWSER_PW_SESSION" open${headedFlag}
+if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+${sessionName}:"; then
+  playwright-cli -s="${sessionName}" open${headedFlag}
 fi
 
-# 2. Bind every subsequent bare \`playwright-cli\` call in this shell to the shared session.
-export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
+# 2. Bind every subsequent bare \`playwright-cli\` call in this shell to that session.
+export PLAYWRIGHT_CLI_SESSION="${sessionName}"
 \`\`\`
 
 After step 2, use \`playwright-cli\` commands exactly as the playwright-cli skill documents them — the \`-s=\` flag is implicit via the env var.

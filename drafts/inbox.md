@@ -1097,13 +1097,20 @@ unset is a SILENT no-op — `cd ""` exits **0** and does not move. Measured: `cd
 `pwd_after=<worktree root>`. The one line added to stop screenshots escaping to the repo
 root was silently leaving the shell *at* the repo root. It is gone.
 
-**Still open, same defect class, deliberately not fixed here:** `QA_BROWSER_PW_SESSION` is
-absent for the same reason, and `buildSessionBootstrapBlock` opens with
-`: "${QA_BROWSER_PW_SESSION:?…}"` — which aborts a Claude-dispatched unit before any browser
-action. Rendering the literal (`deriveSessionName(runDir)` is already pure) is the same
-one-line shape, but in parallel mode the session name is a per-lane value assigned after
-prompts are built in `v3ExecutionDispatch`, so it is a dispatch-path change rather than a
-prompt-text one.
+**~~Still open, same defect class, deliberately not fixed here:~~ CLOSED 2026-07-30 (fifth
+pass).** `QA_BROWSER_PW_SESSION` was absent for the same reason, and
+`buildSessionBootstrapBlock` opened with `: "${QA_BROWSER_PW_SESSION:?…}"` — which aborted a
+Claude-dispatched unit before any browser action. It now renders the literal and names no env
+var, resolved through `unitSessionName(runDir, laneSession)` so the prompt and the manifest env
+come from one value. It was indeed a dispatch-path change, and for a reason this entry did not
+predict: `dispatchBatch` rebuilds each pending prompt and hash-checks it against prep's frozen
+`prompt_sha256`, so baking the lane into the prompt text also required the rebuild to be handed
+each unit's stored lane — otherwise every parallel replay throws `prompt drifted` on a batch
+where nothing drifted.
+
+Verified with two real `qa-scenario-executor` units on ONE lane session: unit 1 opened it, unit
+2's pre-bootstrap `list` showed it open, its guard skipped `open`, and `location.href` read
+without navigating was the authenticated page unit 1 left — one login attempt for two units.
 
 ---
 
@@ -1230,3 +1237,90 @@ Two gotchas when verifying:
 Next expiry on this host: **2027-07-30**. Other `tec-l-*` MSTR envs built from the same image around
 2025-07-24 carry the same 1-year time bomb — worth a sweep of
 `openssl x509 -in /var/lib/rancher/k3s/server/tls/client-admin.crt -noout -enddate` across them.
+
+---
+
+## `playwright-cli open --no-headless` is not a flag — it opens nothing and exits 0 (2026-07-30)
+
+Confirmed directly against the binary, not reported by an agent. `playwright-cli open --help`
+lists `--headed`; there is no `--no-headless`. Passing it:
+
+```
+$ playwright-cli -s=probe-flag-check open --no-headless
+Unknown option: --headless
+<usage block>
+$ echo $?
+0
+$ playwright-cli list      # probe-flag-check is absent — nothing was opened
+```
+
+So it prints an error to **stdout**, registers no browser, and **returns 0**. Third member of
+this repo's exit-0 family, after a refused `screenshot --filename` and `cd ""`. Every consumer
+reads it as success and the next call fails with "The browser <name> is not open", which points
+diagnosis at the session name rather than at the flag.
+
+Four sites in qa-browser-test carried it, and one was a live CLI call rather than prompt text:
+`ensureLanesAuthed.mjs` ran `open --no-headless` per lane, so a headed lane-auth run opened no
+browsers at all. Fixed to `--headed`; five tests had been asserting the broken string.
+
+---
+
+## `playwright-cli --config` defaults to `.playwright/cli.config.json` (2026-07-30)
+
+`open --help`: *"--config  path to the configuration file, defaults to
+.playwright/cli.config.json"*. Note the directory is `.playwright/`, **not** the
+`.playwright-cli/` runtime-log directory that sits beside it.
+
+This is the clean answer to the labs self-signed cert. `named-session.md` says the fix must be
+applied "at open time with a --config JSON" and that there is no CLI flag — true, but it reads
+as a per-invocation problem. One file at the cwd of whatever opens the session covers every
+bare `open`, including the ones inside generated prompt blocks that take no config argument:
+
+```json
+{ "browser": {
+    "launchOptions": { "channel": "chrome" },
+    "contextOptions": { "ignoreHTTPSErrors": true, "viewport": { "width": 1680, "height": 1050 } } } }
+```
+
+Verified: with that file at the worktree root, a bare `playwright-cli -s=… open` then
+`goto https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary` reached
+`/auth/ui/loginPage` with no `ERR_CERT_AUTHORITY_INVALID`. Do NOT set
+`browserName: "chromium"` (not installed); pin `launchOptions.channel: "chrome"`. Config applies
+at OPEN only, so an already-open session must be closed and reopened.
+
+Left gitignored rather than committed — turning off certificate validation for every
+playwright-cli run out of this repo is an operator decision, not a skill default.
+
+---
+
+## `playwright-cli fill --submit` echoes the filled VALUE into stdout (2026-07-30)
+
+Reported unprompted by a `qa-scenario-executor` that had deliberately kept a password out of its
+result JSON, its findings and its report. The CLI's own `Ran Playwright code` block contains it:
+
+```
+### Ran Playwright code
+```js
+await page.fill('#loginForm input[name=password]', '<the real password>')
+```
+```
+
+So a unit that never prints a credential still leaks it into its Bash transcript, and from there
+into anything that captures agent transcripts. No `--quiet`/`--raw` suppression for that echo is
+documented anywhere in the skill tree. Worth noting that the bootstrap block's own fallback
+branch already avoids it by shape — a bare `fill` followed by `key "Enter"` — so the safer form
+is the one currently reserved for when `--submit` errors.
+
+---
+
+## `strategy-test capture-finding` needs `begin` first, and the taught command does not say so (2026-07-30)
+
+`bin/strategy-test-run capture-finding "<runDir>" --from-file <f> --json` returns
+`{"ok":false,"error_code":"RUN_NOT_ACTIVE"}` against a run directory that exists but was never
+begun. The qa-browser-test Preflight block hands every unit that command as though the run were
+live; in a real run Stage 1 has already begun it, which is why this stays invisible. Recovery is
+`bin/strategy-test-run begin <feature> --runs-root <root> --json`.
+
+Consequence if it goes unnoticed: every finding from that unit fails to store, silently, because
+the taught invocation pipes its output and the exit code is never read — so the unit's durable
+observations are lost while it reports success.

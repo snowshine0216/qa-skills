@@ -72,7 +72,7 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless })}
+${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -258,7 +258,7 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless })}
+${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
 ## Dashboard (shared session)
 
 **Name:** ${dash.name} (id ${dash.id})

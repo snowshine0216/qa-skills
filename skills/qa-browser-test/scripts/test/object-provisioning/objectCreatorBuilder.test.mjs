@@ -82,10 +82,15 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     expect(req.openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-BCIN-2681')
   })
 
-  it('prompt embeds the session bootstrap block', () => {
+  // Object-creator units are dispatched the same way scenario executors are, so they hit the
+  // same defect: the env var the block used to name is never set, and its `${VAR:?}` guard
+  // aborted the unit. Stage 5 is always serial, so the literal is the run's base session —
+  // byte-equal to this request's own QA_BROWSER_PW_SESSION above.
+  it('prompt embeds the session bootstrap block naming the literal session', () => {
     const md = buildObjectCreatorPrompt(obj, '/runs/BCIN-2681', { strategyTestRunDir: '/st' })
     expect(md).toMatch(/## Browser session/)
-    expect(md).toMatch(/\$QA_BROWSER_PW_SESSION/)
+    expect(md).toContain('export PLAYWRIGHT_CLI_SESSION="qa-BCIN-2681"')
+    expect(md).not.toMatch(/QA_BROWSER_PW_SESSION/)
     // attach --cdp is allowed only inside the bootstrap "Do NOT call" warning
     const cdpMatches = md.match(/attach\s+--cdp/g) || []
     expect(cdpMatches.length).toBeLessThanOrEqual(1)
@@ -94,14 +99,17 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
     }
   })
 
-  it('threads headless=false into the bootstrap block (--no-headless emitted)', () => {
+  // `--headed`, not `--no-headless` — the latter is not a playwright-cli option, and it opens
+  // nothing while exiting 0 (measured against the binary).
+  it('threads headless=false into the bootstrap block (--headed emitted)', () => {
     const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st', headless: false })
-    expect(md).toMatch(/--no-headless/)
+    expect(md).toContain('open --headed')
+    expect(md).not.toMatch(/--no-headless/)
   })
 
-  it('defaults headless=true when not provided (--no-headless absent)', () => {
+  it('defaults headless=true when not provided (no headed flag)', () => {
     const md = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
-    expect(md).not.toMatch(/--no-headless/)
+    expect(md).not.toMatch(/--headed/)
   })
 })
 

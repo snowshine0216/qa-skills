@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest'
 import { buildScenarioPrompt, buildScenarioManifest } from '../lib/scenario-execution/scenarioRunner.mjs'
 
 const scenario = { id: 'sc-1', title: 'T', priority: 'P1', steps: [{ action: 'a' }] }
-const opts = (over) => ({ strategyTestRunDir: '/tmp/st', ...over })
+const opts = (over) => ({ strategyTestRunDir: '/tmp/st', sessionName: 'qa-st', ...over })
 
 const generationInPrompt = (prompt) => prompt.match(/"finding_id": "sc-1:local:([^:]*):1"/)?.[1]
 const generationInManifest = (m) => m.requests[0].generation

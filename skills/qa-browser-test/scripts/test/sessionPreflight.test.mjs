@@ -54,14 +54,17 @@ describe('buildSessionPreflightBlock', () => {
     expect(block).toMatch(/canvas|editor|preflight|authoring/i)
   })
 
-  it('emits --no-headless when headless=false', () => {
+  // `--headed` is the option playwright-cli actually has; `--no-headless` prints
+  // `Unknown option: --headless`, opens nothing, and exits 0.
+  it('emits --headed when headless=false', () => {
     const block = buildSessionPreflightBlock({ ...BASE_OPTS, headless: false })
-    expect(block).toMatch(/--no-headless/)
+    expect(block).toContain('open --headed')
+    expect(block).not.toMatch(/--no-headless/)
   })
 
-  it('omits --no-headless when headless=true', () => {
+  it('omits the headed flag when headless=true', () => {
     const block = buildSessionPreflightBlock({ ...BASE_OPTS, headless: true })
-    expect(block).not.toMatch(/--no-headless/)
+    expect(block).not.toMatch(/--headed/)
   })
 
   it('uses the default canvas selector when none provided', () => {

@@ -21,7 +21,7 @@ import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock,
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
-import { deriveSessionName } from '../browser-session/sessionName.mjs'
+import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
@@ -184,7 +184,7 @@ blocks the remaining checks in this unit; a single check's own failure never doe
 // Multi-env shape: lists every configured (role, slot) URL and instructs the executor
 // to pick the right $QA_<ROLE>_<SLOT>_USER / $QA_<ROLE>_<SLOT>_PASS env vars.
 export function buildPlaywrightSkillRef(envInfo, headless) {
-  const headlessNote = headless ? '' : '\n- Pass `--no-headless` to show the browser window'
+  const headlessNote = headless ? '' : '\n- Pass `--headed` to `open` to show the browser window (`--no-headless` is not an option — it opens nothing and exits 0)'
 
   if (!envInfo?.envs) {
     return `Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
@@ -304,6 +304,12 @@ export function loadExecBriefing() {
 // screenshotBlock, which is where prompt blocks already belonged; the env / probe /
 // scenario-body assembly moved to the three helpers above. The rendered text is
 // byte-identical — this function is now assembly, not authorship.
+//
+// `opts.sessionName` is the playwright-cli session the bootstrap block renders as a LITERAL,
+// because a dispatched subagent inherits no env (see sessionBootstrap.mjs). Absent, it is the run
+// dir's BASE session — byte-equal to a SERIAL request's manifest env. A lane-parallel caller must
+// pass its lane: the base name binds every lane to the session SKILL.md closes before fan-out, so
+// buildScenarioBatchManifest refuses an entry whose `promptSession` is not its dispatch lane.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
   const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
@@ -314,6 +320,7 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
+  const sessionName = opts.sessionName ?? (outputDir ? deriveSessionName(outputDir) : undefined)
   const lessonsSection = lessonsText ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n` : ''
   const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir, scratchDir }
 
@@ -332,7 +339,7 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
 
 ${buildPreamble({ runDir: strategyTestRunDir })}
 
-${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless })}
+${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName })}
 ## Browser environment
 
 ${buildPlaywrightSkillRef(envInfo, headless)}
@@ -393,7 +400,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_SCREENSHOT_DIR: screenshotDir,
             QA_BROWSER_USAGE_PATH: usagePath,
             QA_BROWSER_UNIT_ID: scenario.id,
-            QA_BROWSER_PW_SESSION: parallel ? laneSession : deriveSessionName(runDir),
+            QA_BROWSER_PW_SESSION: unitSessionName(runDir, laneSession),
             QA_BROWSER_SCRATCH_DIR: scratchDir,
           },
           requires_env: BROWSER_UNIT_REQUIRED_ENV,
@@ -447,6 +454,10 @@ export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
   const { laneCount, laneSessions = [], canaryWaves } = opts
   const requests = entries.map((e) => {
     const laneSession = resolveWaveLaneSession(e, canaryWaves, laneSessions)
+    // A prompt names its session as a LITERAL, so an entry built before its lane was known —
+    // or moved off it by resolveWaveLaneSession above — would teach the executor the wrong
+    // session while this request's env named the right one. Refuse rather than dispatch.
+    assertPromptSessionMatches(e.scenario.id, e.promptSession, laneSession)
     // Pass the caller's generation straight through — buildScenarioManifest is the single
     // defaulting site (#374), so this builder must not recompute or re-default it.
     const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: e.generation })

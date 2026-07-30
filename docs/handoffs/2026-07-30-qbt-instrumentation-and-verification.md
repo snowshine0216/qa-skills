@@ -2,10 +2,13 @@
 
 Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`. That
 handoff left four items; this one left five, and a second pass closed all five while
-FINDING two more. A third pass has now closed those two as well, so **nothing this document
-tracks is open**. Read the Deviations section before quoting any number from earlier passes:
-the third pass corrected four of them, including the "8 cited screenshots" this document's
-own Remaining list was built on.
+FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
+and a **fifth** has closed the one the fourth pass's probes found — the session pin. Each
+pass has found more than it was sent for, and the fifth is no exception: **three items are
+open**, all filed by its own probes, and one of them is a live secret-exposure surface.
+Read the Deviations section before quoting any number from earlier passes: the third pass
+corrected four of them, including the "8 cited screenshots" this document's own Remaining
+list was built on.
 
 ## Goal
 
@@ -151,19 +154,46 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**One item is open**, and it is not one of the two this document filed — both of those are
-closed by the fourth pass below. It was found by the fourth pass's own probes.
+**Three items are open, all filed by the fifth pass's own probes.** The session-pin item this
+section used to carry is closed below. Item 1 is the one to do next: it is the same
+"env var reaches nothing" defect class the third, fourth and fifth passes each closed one
+instance of, but it is the instance that must NOT be fixed the same way.
 
-- [ ] **`QA_BROWSER_PW_SESSION` is absent for exactly the same reason the screenshot dir was,
-      and `buildSessionBootstrapBlock` opens with `: "${QA_BROWSER_PW_SESSION:?…}"` — which
-      aborts a Claude-dispatched unit before any browser action.** Both probe executors hit it
-      and improvised their own session name. Rendering the literal is the same one-line shape
-      (`deriveSessionName(runDir)` is already pure), but it is NOT a prompt-text change: in
-      parallel mode the session name is a per-lane value, and `v3ExecutionDispatch` assigns
-      lanes AFTER the prompts are built, so the fix is a dispatch-path change. A `:=` default
-      to the base session name is the tempting one-liner and is **wrong** — falling back to the
-      base session is precisely the BCIN-8171 lane-corruption path SKILL.md closes by killing
-      that session before fan-out. Filed in `drafts/inbox.md`.
+- [ ] **The credentials line names `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS`,
+      which a Claude-dispatched unit does not have — and rendering the literal is FORBIDDEN
+      here.** `buildPlaywrightSkillRef` (`scenarioRunner.mjs`) emits
+      `` Credentials: `$QA_LIBRARY_DEFAULT_USER` / `$QA_LIBRARY_DEFAULT_PASS` ``, and
+      `BROWSER_UNIT_REQUIRED_ENV`'s own header explains why the value must never be
+      interpolated: manifests are serialized into the run dir, so a literal writes a plaintext
+      secret to disk and inverts `stripPasswords`. So the screenshot-dir/session-name fix does
+      not transfer. What the block owes the unit is **where to get the value**, not the value:
+      the repo's own `.env` + `lib/env.mjs` loader, named as a step. Measured: the fifth
+      pass's probe executor could not log in from the prompt alone and needed an
+      out-of-band note telling it to source `.env`, so the authenticated half of that probe
+      does not yet prove the prompt is self-sufficient — only that everything else is.
+- [ ] **`playwright-cli fill … --submit` ECHOES the filled value into its own stdout**, so
+      a password lands verbatim in the executor's Bash transcript no matter how carefully the
+      unit avoids printing it. Reported unprompted by the fifth pass's probe executor, which
+      had kept the value out of its result JSON, its findings and its report, and flagged that
+      the CLI's `Ran Playwright code` block contained it anyway: `.fill('<the real
+      password>')`. No `--quiet`/`--raw` suppression for that echo is documented anywhere in
+      the skill tree. This is the login flow every browser unit runs, so it is not hypothetical
+      — decide between a suppression flag, a redirect, or `key Enter` after a bare `fill`,
+      and note that the last of these is what the block's own fallback branch already does.
+- [ ] **`bin/strategy-test-run capture-finding` fails `RUN_NOT_ACTIVE` unless `begin` ran
+      first, and the Preflight block does not say so.** The block hands the unit a
+      `capture-finding` command against `STRATEGY_TEST_RUN_DIR` as though the run were live;
+      the fifth pass's probe hit `{"ok":false,"error_code":"RUN_NOT_ACTIVE"}` on its first
+      capture and had to work out `begin <feature> --runs-root <root> --json` itself. In a real
+      run Stage 1 has already begun the run, which is why this has stayed invisible — but a
+      unit whose findings all fail to store loses every durable observation from that unit,
+      silently, since the exit code is piped in the taught invocation.
+- [ ] **Still not done, carried from the fourth pass:** the parallel-mode divergence where the
+      manifest's env pins `attempts/<gen>/screenshots` while the prompt's citation contract
+      names canonical `scenarios/<id>/screenshots`. The fifth pass's probe ran the parallel
+      shape and its two units cited `scenarios/<id>/screenshots/…`, both resolving to real
+      files — so the prompt half is self-consistent; it is the env half that disagrees, and it
+      only matters under `SUBAGENT_RUNTIME=copilot`.
 
 ## Third pass (with evidence)
 
@@ -403,6 +433,127 @@ placeholders.
   and matches where `auditScreenshots` sweeps, but it changes behavior for a copilot-runtime
   parallel run. Recorded rather than absorbed.
 
+## Fifth pass (with evidence)
+
+Closes the session pin. The decision the item left open — thread the lane into
+`buildScenarioPrompt`, or re-render the block per request in the manifest builder — was
+settled by a constraint neither option's description mentioned; see Deviations.
+
+- [x] **The bootstrap block names its session as a LITERAL, and no env var at all.**
+      `buildSessionBootstrapBlock({ headless, sessionName })` renders the name into the
+      liveness grep, the `open`, and the `PLAYWRIGHT_CLI_SESSION` export, and **throws** when
+      given no name — the failure moved from the executor's shell (where the `${VAR:?}` guard
+      fired on every unit) to the builder, where a prompt that cannot pin a session cannot be
+      built. It also rejects a name outside `[A-Za-z0-9_-]`, because the name is interpolated
+      into a `grep -qE` pattern and a double-quoted shell word.
+- [x] **One value decides the session, for both the prompt and the manifest.**
+      `unitSessionName(runDir, laneSession)` — lane if lane-parallel, else the run's base
+      session, with an EMPTY lane counted as no lane rather than a session named `""`.
+      `buildScenarioManifest`'s inline ternary now routes through it, and every prompt-building
+      path resolves the same call before building, so the two cannot disagree.
+- [x] **A prompt rendered for the wrong lane is refused, not dispatched.** Entries carry
+      `promptSession`; `buildScenarioBatchManifest` calls `assertPromptSessionMatches` per
+      request. That one guard covers both ways a lane-parallel dispatch can render the wrong
+      literal — building prompts before lanes are assigned, and `canaryWaves` reassigning a
+      lane *inside* the builder, after the prompt exists. No production caller supplies
+      `canaryWaves`, so the guard is what makes the first one that does fail loudly.
+- [x] **Object-creator units were fixed too, not just scenario executors.** They are dispatched
+      the same way and hit the same abort; both `buildObjectCreatorPrompt` and
+      `buildPageBuilderPrompt` now pass `deriveSessionName(runDir)`, byte-equal to their own
+      request env. Fixing only Stage 6 would have left Stage 5 aborting.
+- [x] **A second defect in the same block, found by probing the binary rather than reading the
+      docs: `--no-headless` is not a playwright-cli option.** `open --help` lists `--headed`.
+      Passing `--no-headless` prints `Unknown option: --headless`, opens **NOTHING**, and
+      **exits 0** — the same exit-0 trap class as a refused `--filename`, so the bootstrap read
+      as successful and every later call answered "is not open". It survived because only the
+      `headless: false` branch emits it. Fixed in **four** places, one of them a real CLI call
+      rather than prompt text: `buildSessionBootstrapBlock`, `buildSessionPreflightBlock`,
+      `buildPlaywrightSkillRef`'s prose note, and `ensureLanesAuthed.mjs:107`, which ran
+      `open --no-headless` for every lane in headed mode. Five tests asserted the broken
+      string; each was rewritten to assert `open --headed` **and** the absence of the old one.
+
+### Deviations
+
+- **The choice between the two options was decided by `dispatch-batch`, which neither option's
+  description mentions.** Threading looked like it needed only a two-line reorder in
+  `v3ExecutionDispatch` (it did), but `dispatchBatch.revalidatePrompts` **rebuilds** every
+  pending prompt with `laneSessions: []` *deliberately* — prep's round-robin is not trusted
+  (CRITICAL-1) — and then hash-checks the rebuild against prep's frozen `prompt_sha256`. Baking
+  the lane into the prompt text makes prep's prompt (lane-assigned) and dispatch's rebuild
+  (no lane → base name) differ, so **every parallel replay would have thrown
+  `prompt drifted` on a batch where nothing drifted.** The fix is a new
+  `laneSessionFor` option to `buildExecutionRequests` that supplies each unit's STORED `r.lane`
+  before the rebuild. That is strictly better than the old shape as well as necessary: a
+  PARTIAL replay now rebuilds on the frozen lane rather than a re-round-robined one.
+  Re-rendering in the manifest builder — the other option — would have meant either string
+  surgery on an opaque prompt or making `prompt` a thunk, and `buildScenarioManifest` is an
+  accepted-frozen 59-line function with no room for either.
+- **The existing partial-replay test is what proved it**, not a new one:
+  `dispatchBatch.test.mjs`'s "a partial replay dispatches each remaining unit on its ORIGINAL
+  prep-time lane" already drives prep → dispatch end to end, so it exercises the hash path.
+  It was extended to assert the dispatched **prompt text** names each unit's lane, since the
+  env assertions it already had cover only orchestrator-side bookkeeping under the `claude`
+  runtime.
+- **`buildScenarioPrompt` is NO LONGER an accepted oversized function** — the fourth pass's
+  extraction dropped it under 50 and it was pruned from the baseline, so the gotcha below
+  quoting "baseline 54" is stale. It fired at **52** here. The fix was to move the explanation
+  ABOVE the function, where it does not count, keeping one line of code inside.
+- **The ratchet fired four times and every fix was compression, not a baseline bump.**
+  `dispatchBatch.mjs` (603) and `scenarioRunner.mjs` (592) are both accepted-oversized, so the
+  comment volume this repo's style invites is exactly what breaks them: the first draft was
+  +12 and +2 lines of pure prose. Three rounds of reflowing got both back under. Budget
+  comment lines like code lines in these two files.
+- **`sessionName` is required only when there is nothing to derive from.** It defaults to
+  `deriveSessionName(outputDir)`, which is correct for the serial path and byte-equal to the
+  manifest — so the ~36 test call sites passing a real `outputDir` needed no edit at all, and
+  the ~36 passing `''` were fixed by 5 edits to shared `OPTS`/`opts()` constants. A hard
+  requirement would have churned 58 call sites for no safety the batch-manifest guard does not
+  already provide.
+- **The byte-stability snapshot was regenerated deliberately, and the diff inspected**: 7
+  insertions, 12 deletions, entirely inside the Browser session block. The third pass's own
+  gotcha is that PR #532 changed this prompt and left the snapshot red on `main`; this one was
+  regenerated in the same commit as the change that moved it.
+- **The self-signed cert needs no prompt change after all — `playwright-cli --config` defaults
+  to `.playwright/cli.config.json`.** The handoff's Environment note says a session "must be
+  opened with a JSON config" and that there is no flag for it, which reads as a per-prompt
+  problem; but `open --help` shows the default path, so a single gitignored
+  `.playwright/cli.config.json` at the worktree root (`launchOptions.channel: "chrome"`,
+  `contextOptions.ignoreHTTPSErrors: true`) makes the bootstrap's bare `open` work on labs
+  hosts. Verified directly before the probe: `goto` reached
+  `/MicroStrategyLibrary/auth/ui/loginPage` with no `ERR_CERT_AUTHORITY_INVALID`. The file is
+  gitignored rather than committed — disabling cert validation repo-wide is the operator's
+  call, not a skill default.
+- **The `runPhase0` `CONCURRENT_RUN_BLOCKED` test is still red and is still not ours.** Named
+  by the fourth pass as red on `main`; unchanged here, and this pass touched nothing in
+  qa-plan-orchestrator.
+
+### How it was verified
+
+Same standard as the three contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the current `buildScenarioPrompt`, then the run directory read from disk rather
+than the agents' reports taken on trust. **TWO units, because one unit only proves bootstrap:**
+a shared session means the second unit finds the first one's browser, so both were pinned to
+the SAME lane session (`qa-PIN-PROBE-w1`, the parallel shape) and dispatched sequentially.
+Authenticated against the live Library.
+
+- **Unit 1 opened it.** `printenv QA_BROWSER_PW_SESSION; echo "exit=$?"` as the FIRST Bash
+  call printed nothing and `exit=1` — the fourth pass's measurement reproduced on a third and
+  fourth executor. Pre-bootstrap `playwright-cli list` showed no such session; the anchored
+  guard fell through and `open` ran. `status: pass` 4/4, ONE login attempt.
+- **Unit 2 reused it.** Pre-bootstrap `list` showed `- qa-PIN-PROBE-w1:` `status: open`; the
+  executor traced the block under `set -x` and confirmed the `open` line never executed.
+  `location.href` read **without navigating** was
+  `…/MicroStrategyLibrary/app` — the page unit 1 left behind, with `hasLoginForm=false` and
+  `mstr1`'s own favorites rendered. **No second login**, so the run spent exactly one attempt
+  against the ~5-failure lockout budget. `any_workaround_used`: none reported.
+- **Both used the literal verbatim** — asked directly whether they derived, guessed, shortened
+  or invented any part of the name, both said no and quoted it character-for-character. That is
+  the whole point: the fourth pass's two executors, given the same block with the env var,
+  improvised names.
+- **Read from disk:** 4 `verification[]` entries per unit across `cli` and `dom_probe`, every
+  cited screenshot run-relative under `scenarios/<id>/screenshots/` and present on disk, and
+  the PNGs opened and inspected (unit 2's shows the authenticated Library home grid).
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -447,8 +598,11 @@ placeholders.
 - **New swallowing catches must be registered** in `silentFailureInventory.test.mjs`'s
   `ACCEPTED` map with a reason, or the build fails.
 - **The ratchets guard ACCEPTED violations too, and the gotcha list under-described them.**
-  `scenarioRunner.mjs` is an accepted oversized module at **592** and `buildScenarioPrompt` an
-  accepted oversized function at **54** — a baselined violation is FROZEN, not free, and adding
+  `scenarioRunner.mjs` is an accepted oversized module at **592**. `buildScenarioPrompt` was an
+  accepted oversized function at 54 and **is no longer baselined at all** — the fourth pass's
+  extraction brought it into compliance and it was pruned, so it now has the plain 50-line
+  limit and 52 is a NEW violation (the fifth pass hit exactly that). Read the baseline file,
+  never this list, for a current number. A baselined violation is FROZEN, not free, and adding
   four lines of comment to either is a regression with no accept path. Budget for THREE
   ratchets: the 200-line module rule, the 50-line function rule, and every already-accepted
   number in the scope's OWN baseline — `test-support/qbt-ratchet/baseline.json` for qbt
@@ -467,6 +621,20 @@ placeholders.
 - **`playwright-cli screenshot` refuses a path outside its allowed roots and still EXITS 0.**
   No file is written; the error is text on stdout only. `|| fallback`, `set -e` and `$?` all
   read it as success. Assert the file with `test -f` after every capture.
+- **`playwright-cli open --no-headless` is NOT A FLAG — it opens nothing and EXITS 0.** The
+  option is `--headed`. `--no-headless` prints `Unknown option: --headless`, registers no
+  browser, and returns 0, so the bootstrap reads as successful and every later call answers
+  "is not open". Third member of the exit-0 family in this skill, after a refused `--filename`
+  and `cd ""`. Grep for it before adding any headed path; four sites carried it, including a
+  live `ensureLanesAuthed` CLI call.
+- **`playwright-cli --config` defaults to `.playwright/cli.config.json`** (note: `.playwright/`,
+  NOT the `.playwright-cli/` log directory). One gitignored file at the worktree root with
+  `launchOptions.channel: "chrome"` + `contextOptions.ignoreHTTPSErrors: true` makes a bare
+  `open` work against the self-signed labs certs, so no prompt needs a `--config` flag. Config
+  applies at OPEN only — an already-open session must be closed and reopened, not reconfigured.
+- **`playwright-cli fill … --submit` prints the filled value in its own `Ran Playwright code`
+  block.** A unit that never echoes a password still leaks it into its Bash transcript. Filed
+  in Remaining; assume any `--submit` on a password field is a disclosure until that is fixed.
 - **`cmd | tail -n; echo $?` reports TAIL's exit status, not the command's.** This produced a
   wrong reading of the above before it was redone with a redirect. Use `cmd >file 2>&1; echo $?`
   whenever the exit code is the thing being measured.

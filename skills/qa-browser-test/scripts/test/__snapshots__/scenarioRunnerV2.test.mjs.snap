@@ -27,23 +27,18 @@ exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTex
 
 ## Browser session
 
-This run shares ONE playwright-cli browser session across every scenario and object-creation step. The session name is provided in the env var \`$QA_BROWSER_PW_SESSION\`. Run this bootstrap **once** at the very start of your unit:
+This run shares playwright-cli browser sessions across its scenario and object-creation steps. **Yours is \`qa-default\`** — it is written out below in full because a dispatched subagent inherits no environment variables, so there is nothing to look it up from. Use that name and no other: under lane-parallel dispatch each lane has its own session and the shared base session is deliberately closed before fan-out, so an improvised or shortened name binds to a browser that is dead by design. Run this bootstrap **once** at the very start of your unit:
 
 \`\`\`bash
-# 0. Hard-fail if the orchestrator forgot to inject the session name — otherwise an
-#    empty value below would silently bind every playwright-cli call to "" (an empty
-#    match would also skip the open step), corrupting later commands.
-: "\${QA_BROWSER_PW_SESSION:?QA_BROWSER_PW_SESSION must be set by the orchestrator (or exported manually for standalone runs)}"
-
-# 1. Ensure the shared session is alive (first unit launches it; later units reuse it).
-#    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so the base name
+# 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
+#    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
-if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+\${QA_BROWSER_PW_SESSION}:"; then
-  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+qa-default:"; then
+  playwright-cli -s="qa-default" open
 fi
 
-# 2. Bind every subsequent bare \`playwright-cli\` call in this shell to the shared session.
-export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
+# 2. Bind every subsequent bare \`playwright-cli\` call in this shell to that session.
+export PLAYWRIGHT_CLI_SESSION="qa-default"
 \`\`\`
 
 After step 2, use \`playwright-cli\` commands exactly as the playwright-cli skill documents them — the \`-s=\` flag is implicit via the env var.

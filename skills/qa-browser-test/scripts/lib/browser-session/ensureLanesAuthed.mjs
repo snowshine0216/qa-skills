@@ -104,7 +104,10 @@ async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
 
   const listResult = await runCli(['list'])
   if (!(listResult.stdout || '').includes(session)) {
-    await runCli(['-s=' + session, 'open', ...(headless ? [] : ['--no-headless'])])
+    // `--headed`, not `--no-headless`: the latter is not a playwright-cli option at all — it
+    // prints `Unknown option: --headless`, opens NOTHING, and exits 0, so a headed lane-auth
+    // run silently opened no browser and every later call answered "is not open".
+    await runCli(['-s=' + session, 'open', ...(headless ? [] : ['--headed'])])
   }
   await runCli(['-s=' + session, 'goto', appUrl])
 

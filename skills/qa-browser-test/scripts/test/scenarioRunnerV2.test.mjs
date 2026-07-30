@@ -154,7 +154,7 @@ describe('buildScenarioPrompt — exec-briefing splice (Task 2, A8)', () => {
     steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
   }
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
-  const OPTS_BASE = { strategyTestRunDir: '/runs/strategy/default' }
+  const OPTS_BASE = { strategyTestRunDir: '/runs/strategy/default', sessionName: 'qa-default' }
   const SCRATCH_DIR = '/runs/strategy/default/scenarios/scenario-01/attempts/1/scratch'
   const BRIEFING_TEMPLATE = loadExecBriefing()
 
@@ -286,7 +286,7 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
     steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
   }
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
-  const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
+  const OPTS = { strategyTestRunDir: '/runs/strategy/default', sessionName: 'qa-default' }
 
   it('is byte-identical to the pre-Task-2 prompt for a fixed scenario/env/opts fixture', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)

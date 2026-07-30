@@ -1,40 +1,54 @@
 import { describe, it, expect } from 'vitest'
 import { buildSessionBootstrapBlock, buildSessionPreflightBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
 
+// The block names its session as a LITERAL now, not via `$QA_BROWSER_PW_SESSION` — a
+// Claude-dispatched subagent inherits no env, so the variable was never set and the block's
+// `${VAR:?}` guard aborted the unit before any browser action. See sessionPinContract.test.mjs
+// for the measurement and for why a `:=` default to the base session name is not the fix.
+const SESSION = 'qa-BCIN-2681'
+
 describe('buildSessionBootstrapBlock', () => {
   it('includes the ensure-session bash snippet', () => {
-    const md = buildSessionBootstrapBlock({ headless: true })
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).toMatch(/playwright-cli list/)
-    expect(md).toMatch(/\$QA_BROWSER_PW_SESSION/)
+    expect(md).toContain(SESSION)
     expect(md).toMatch(/PLAYWRIGHT_CLI_SESSION/)
-    expect(md).toMatch(/playwright-cli -s="\$QA_BROWSER_PW_SESSION" open/)
+    expect(md).toContain(`playwright-cli -s="${SESSION}" open`)
   })
 
   it('omits --headed when headless=true (default)', () => {
-    const md = buildSessionBootstrapBlock({ headless: true })
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).not.toMatch(/--headed/)
     expect(md).not.toMatch(/--no-headless/)
   })
 
-  it('emits --no-headless when headless=false', () => {
-    const md = buildSessionBootstrapBlock({ headless: false })
-    expect(md).toMatch(/--no-headless/)
+  // Was `--no-headless`, which playwright-cli does not have: measured against the binary it
+  // prints `Unknown option: --headless`, opens NOTHING, and **exits 0**, so the bootstrap read
+  // as successful and every later call answered "is not open". Only the headed branch was hit.
+  it('emits --headed when headless=false', () => {
+    const md = buildSessionBootstrapBlock({ headless: false, sessionName: SESSION })
+    expect(md).toContain(`playwright-cli -s="${SESSION}" open --headed`)
+    expect(md).not.toMatch(/--no-headless/)
   })
 
   it('warns the executor never to call playwright-cli attach --cdp', () => {
-    const md = buildSessionBootstrapBlock({ headless: true })
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).toMatch(/do NOT call.*attach.*--cdp/i)
   })
 
   it('returns a section heading "## Browser session"', () => {
-    const md = buildSessionBootstrapBlock({ headless: true })
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).toMatch(/^## Browser session/m)
   })
 
-  it('hard-fails when QA_BROWSER_PW_SESSION is empty or unset (bash :? guard)', () => {
-    const md = buildSessionBootstrapBlock({ headless: true })
-    // The ${VAR:?msg} form is the bash builtin for "fail with message if unset/empty".
-    expect(md).toMatch(/\$\{QA_BROWSER_PW_SESSION:\?/)
+  // Was: "hard-fails when QA_BROWSER_PW_SESSION is empty or unset (bash :? guard)". The guard
+  // was the abort — the variable is never set under a Claude dispatch, so the check fired on
+  // every unit. The failure moved from the executor's shell to the builder: there is no runtime
+  // variable left to be empty, and a caller that supplies no name cannot produce a prompt.
+  it('refuses to emit a block with no session name, rather than emitting a bash guard', () => {
+    expect(() => buildSessionBootstrapBlock({ headless: true })).toThrow(/sessionName/)
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
+    expect(md).not.toMatch(/QA_BROWSER_PW_SESSION/)
   })
 
   // Account-lockout safety (item 6). Every lane authenticates as the same shared
@@ -43,24 +57,24 @@ describe('buildSessionBootstrapBlock', () => {
   // deleted with nothing noticing — so pin it.
   describe('login attempt cap', () => {
     it('caps mid-scenario login at ONE attempt per unit', () => {
-      const md = buildSessionBootstrapBlock({ headless: true })
+      const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
       expect(md).toMatch(/at most ONE login attempt per unit/i)
     })
 
     it('tells the executor to report blocked rather than retry', () => {
-      const md = buildSessionBootstrapBlock({ headless: true })
+      const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
       expect(md).toMatch(/\bblocked\b/i)
       expect(md).toMatch(/[Dd]o not retry/)
     })
 
     it('states the lockout rationale, so the cap is not "tidied away" as redundant', () => {
-      const md = buildSessionBootstrapBlock({ headless: true })
+      const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
       expect(md).toMatch(/disables that account|locked|lockout/i)
       expect(md).toMatch(/shared|same shared user/i)
     })
 
     it('does not invite falling back to another account', () => {
-      const md = buildSessionBootstrapBlock({ headless: true })
+      const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
       expect(md).toMatch(/do not fall back to another account/i)
     })
   })

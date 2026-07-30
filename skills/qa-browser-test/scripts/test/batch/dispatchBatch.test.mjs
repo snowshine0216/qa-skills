@@ -504,6 +504,17 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
     expect(s3.lane_session).toBe(w3)
     expect(s2.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w2)
     expect(s3.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w3)
+
+    // The lane is also named INSIDE the prompt now, as a literal — under the `claude` runtime
+    // `openclaw.env` reaches nothing, so the env assertions above only cover the orchestrator's
+    // own bookkeeping. Two things ride on this and neither is visible in the env: the unit binds
+    // playwright-cli to the lane it was authenticated on, and the rebuilt prompt still hashes to
+    // prep's frozen `prompt_sha256` — a rebuild on a re-round-robined lane would now trip
+    // `prompt drifted` on a batch where nothing drifted.
+    expect(s2.openclaw.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w2}"`)
+    expect(s3.openclaw.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w3}"`)
+    expect(s2.openclaw.args.task).not.toContain(w1)
+    expect(s2.openclaw.args.task).not.toMatch(/QA_BROWSER_PW_SESSION/)
   })
 })
 

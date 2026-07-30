@@ -11,7 +11,7 @@ const SCENARIO = {
 }
 
 const ENV_INFO = { url: 'https://example.com/Library/', user: 'user1', project: 'PROJ' }
-const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
+const OPTS = { strategyTestRunDir: '/runs/strategy/default', sessionName: 'qa-default' }
 
 describe('buildScenarioPrompt — transient errors block injection', () => {
   it('includes the transient errors section in the prompt', () => {

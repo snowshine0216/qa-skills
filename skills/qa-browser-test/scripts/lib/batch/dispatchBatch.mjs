@@ -221,8 +221,12 @@ function assertPathsAttemptCorrect(runDir, pending, parallel) {
 // PREPARED_BATCH_STALE on ANY mismatch — before any event is booked. Returns the rebuilt
 // `entries` (index-aligned with `pending`) so the caller can reuse them for the launch
 // manifest without a third rebuild.
+// It rebuilds on each unit's STORED, prep-frozen lane (`laneSessionFor`), never a fresh
+// round-robin — CRITICAL-1: that recompute derives from `pending.length`, which shrinks on a
+// partial replay. Supplying it BEFORE the rebuild is load-bearing now that the lane is named
+// inside the prompt TEXT: the wrong one hash-mismatches prep's frozen prompt_sha256.
 async function revalidatePrompts({
-  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, laneSessions,
+  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel,
 }) {
   const selected = pending.map((r) => {
     const scenario = scenarios.find((s) => s.id === r.unit_id)
@@ -231,7 +235,8 @@ async function revalidatePrompts({
   })
   const briefingText = loadExecBriefing()
   const { entries } = await buildExecutionRequests({ run }, {
-    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions,
+    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
+    laneSessionFor: (_unitId, i) => pending[i].lane ?? undefined,
   })
   pending.forEach((r, i) => {
     const entry = entries[i]
@@ -515,15 +520,10 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // CRITICAL-1 defense-in-depth: the stored lanes must still be internally consistent
   // (valid + distinct-per-concurrent-slot) before any of them is trusted below.
   assertPendingLanesConsistent(runDir, laneCount, pending, parallel)
-  // (2): rebuild every pending request's prompt and recompute its sha256. `laneSessions: []`
-  // here is deliberate — buildExecutionRequests's own internally round-robined
-  // `entry.laneSession` is NEVER trusted for dispatch (CRITICAL-1 fix: that recompute is
-  // exactly the bug, it re-derives lane assignment from `pending.length`, which shrinks on
-  // a partial replay); only the `prompt`/`generation`/`scratchDir` this rebuild derives are
-  // used below. The actual dispatch lane always comes from each request's own stored
-  // `r.lane`, applied verbatim right after this call.
+  // (2): rebuild every pending request's prompt and recompute its sha256. It rebuilds on each
+  // request's own stored `r.lane`, never a fresh round-robin — see revalidatePrompts's header.
   const entries = await revalidatePrompts({
-    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, laneSessions: [],
+    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel,
   })
   // (4): eligibility — the check that catches an already-committed/regressed unit even
   // when its rebuilt prompt happened to hash-match.
@@ -535,7 +535,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // CRITICAL-1 fix: freeze each entry's lane session to the STORED, prep-time-frozen
   // `r.lane` verbatim — never recomputed from `pending.length`. A partial replay (some
   // units already booked) must dispatch each remaining unit on its ORIGINAL prep-time
-  // lane/account, regardless of how many requests are still pending this round.
+  // lane/account — restating what the rebuild got; a divergence is loud (buildLaunchManifest).
   const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
 
