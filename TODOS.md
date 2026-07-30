@@ -615,12 +615,39 @@ classes, so the bounds above apply unchanged; the codemod that applied the 192 w
 across all 247 with zero refusals. What is NOT free is the per-skill verification and the
 budget inversions each will surface.
 
-**Two files are cost problems a bound cannot fix**, both flagged in place rather than absorbed:
-`defects-analysis/orchestrate.integration.test.mjs` (children measured **65283ms idle** and
-**515901ms at 6x**; bounded at 115000 to fit the 120000 budget it already declared) and
-`fix-script-failure/iteration-loop.test.mjs` (twelve sequential bash children in one test, so
-the honest sum is a **725000ms** budget). Both are prompt 5's shape — restructuring the tests,
-not renumbering them.
+**Two files were cost problems a bound cannot fix. DONE 2026-07-30** —
+`defects-analysis/orchestrate.integration.test.mjs` and
+`fix-script-failure/iteration-loop.test.mjs` were restructured rather than renumbered, with
+mutation evidence for every consolidated behaviour. Measured on a process count rather than
+wall clock, because this host's load swung 3-10x between arms and made wall clock useless
+(the same unchanged file measured 110.3s and 201.7s in two runs an hour apart):
+
+| file | child processes | direct bash children | worst declared budget |
+| --- | --- | --- | --- |
+| `orchestrate.integration.test.mjs` | 528 -> **449** | 4 -> 4 | 125000 (unchanged) |
+| `iteration-loop.test.mjs` | 311 -> **229** | 22 -> **14** | 725000 -> **485000** |
+
+What moved, and what did NOT:
+- The defects file spawned **six full feature pipelines** across four specs, because the
+  release route runs a nested `orchestrate.sh` per feature. One `beforeAll` fixture run now
+  serves both the reporter-local spec and one of the release spec's two features, via
+  phase3.sh's existing reuse branch. **Five is the floor** given what the specs assert:
+  TREL-9001 must be run fresh BY the release parent or `feature_metadata.release_version`
+  proves nothing, and the scoped spec's child must be fresh or `pr_impact_summary.pr_count`
+  reads the fixture's file instead of its own.
+- The iteration-loop file re-ran two PRE-spawn phase halves on every cycle whose only
+  assertion (`SPAWN_MANIFEST:` was printed) is verbatim what phase2.test.mjs and
+  phase4.test.mjs already make. One call is retained, at iteration>0, for the one class those
+  hand-fixtured specs cannot reach: phase2 --pre reading a retry_error.json a real phase4
+  --post wrote. Proven both ways — breaking that read fails the test, and fails to fail once
+  the retained call is removed.
+- **No bound was touched.** `BASH_TIMEOUT_MS` and `ORCHESTRATOR_TIMEOUT_MS` are unchanged; the
+  budgets moved only because the child COUNT moved.
+
+Still true, and still unfixed by this: the defects file is ~449 processes for four specs
+because each phase script shells out to `jq` dozens of times (303 of the 449 are `jq`). A
+pipeline that did its JSON work in one node pass per phase would be the next order-of-magnitude
+win, and it is a production refactor, not a test change.
 
 **Effort:** S (the 55 remaining sites)
 **Priority:** P2
