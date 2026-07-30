@@ -174,7 +174,7 @@ untruncatable; only the promoted canonical object store is.
 ## Usage
 
 ```bash
-# Basic. Always pass --request-file: the operator's VERBATIM request, so run.json records why this run exists.
+# Basic. ALWAYS --request-file, the operator's message VERBATIM (heredoc it, never paraphrase): omit it and run.json records `operator_request_capture: {captured:false, reason}` where the prompt belongs, and the dashboard shows that gap.
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md --request-file /tmp/operator-request.txt \
   --library-url https://tec.labs/MicroStrategyLibrary \

@@ -75,7 +75,8 @@ prose `evidence` and `screenshots[]` (verified on `campaign_c22ad905:master`), a
 | llm sweep scope | `closeOpenLlmCalls` matches on **stage only**, not `(stage, attempt)`. A resumed process may resolve a different attempt from `events.jsonl` than the dispatching process did, and a stage+attempt sweep would leave those calls `dispatched` forever — the exact silence the handoff warns about. | Port qpo's `(stage, attempt)` scope verbatim. | Low, one filter. Worth scrutiny: stage-only could close a call belonging to a genuinely different attempt of the same stage. |
 | Unit stages and double-counting | `execution` / `object_creation` get a **prompt sidecar and a `prompt_path` on the existing unit `llm` record — and no second record**. A manifest-derived record would key on `deriveCallId` (output basename) while the unit record keys on `unitCallId`, so one call would appear twice and every llm-call headline would double. | Emit manifest-derived records everywhere and reconcile call ids. | Medium — changing the keying after records accrue needs a migration, which is why it is being avoided now. |
 | How coverage is raised | `declared:false` observed-output rows for what the pipeline actually wrote, plus a **deliberately tiny** promotion to `declared:true` (`test_plan` → `test_progress.md` only). | Declare everything `declared:true`. | High if wrong: a declared path no branch writes becomes a permanent false violation, and `stageDeclaredIo.mjs`'s own header states the rule — "a guessed path is strictly worse than no declaration". |
-| Uncaptured user prompt | Persist `operator_request: {captured:false, reason, checked_at}` via a new shared `uncapturedOperatorRequest()` in `lib/run-trace/operatorRequest.mjs`, so both skills write one shape. **No new completeness violation type.** | A `operator_request_uncaptured` violation, which would fail the gate on every run not passed `--request-file`. | Medium — adding the violation later is additive; removing it after runs accrue is not. |
+| Uncaptured user prompt | **Its own run.json key** — `operator_request_capture: {captured:false, reason, checked_at, source}` from a new pure `operatorRequestGap()` in `lib/run-trace/operatorRequest.mjs`. Changed during implementation from the plan's `operator_request: {captured:false, …}`: a second shape under the existing name would be read as a request by anything testing the key's presence, and both `report.mjs` and the dashboard's projection do exactly that. **No new completeness violation type.** | A variant of `operator_request`; or an `operator_request_uncaptured` violation, which would fail the gate on every run not passed `--request-file`. | Medium — adding the violation later is additive; removing it after runs accrue is not. |
+| Post-completion stages and the sweep | `repro_report` / `suggestion_generation` record their own dispatch and are **excluded from the close-time sweep**. They print `SPAWN_MANIFEST:` themselves and return state normally, so they dispatch and close in ONE process — a sweep there would look for the output before the subagent had been dispatched and write `failed` on a call about to succeed. Their calls stay `dispatched`, which is what the run observed, and costs no violation because those stages bracket no lifecycle events. | Convert them to throw the spawn signal like every other spawning stage, which would put them on the paused branch and let the choke point own it. Rejected for this PR: it skips `saveState`, a control-flow change on two live stages for an instrumentation gain. | Low — the exclusion is one `includes` check and a comment. |
 | Verification method vocabulary | Six values in the executor contract: `dom_probe`, `network_payload`, `screenshot`, `mailpit`, `cli`, `operator_manual`. | Free-text method. | Medium — the enum lands in the executor agent prompt and in every future `result.json`; widening it is additive, renaming a value is not. |
 
 ## Assumptions & open questions
@@ -240,22 +241,33 @@ node tools/run-dashboard/server.mjs --port 4317
 - `renderStageLegendBlock()` drift guard proven by deleting one note and one stage in the
   test and asserting each throws with the offending id named.
 
-**PR-B** — on a scratch run built through the AI-free seam:
+**PR-B** — **the `materialize` seam does not reach this skill.** `TEST_SPAWN_OUTPUT_MODE` is
+used by `lib/spawn-from-manifest.mjs` and the defects-analysis / ci-batch-report skills;
+qa-browser-test has no wiring to it, so the plan's proposed route does not exist. The real
+vehicle is the one `bcin8194Compat.e2e.test.mjs` already uses: drive the actual pipeline
+entry point against a **temp copy** of the real run directory.
+
 ```bash
-TEST_SPAWN_OUTPUT_MODE=materialize npx vitest run skills/qa-browser-test/scripts/test
+node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs repro_report <temp-copy>
+node skills/qa-browser-test/scripts/lib/trace/runReportCli.mjs --run-dir <temp-copy> --generated-at 2026-07-30T12:00:00Z
 ```
-- Then, on the resulting run directory:
-```bash
-node skills/qa-browser-test/scripts/lib/trace/runReportCli.mjs --run-dir <run> --generated-at 2026-07-30T00:00:00Z
-```
-  Pass requires all four, measured before and after:
-  - `trace.jsonl` contains an `llm` dispatch **and** a folded completion for at least one
-    non-unit stage (today: zero such records)
-  - a `.prompt.txt` sidecar exists at every recorded `prompt_path`, and every unit `llm`
-    record carries one (today: zero sidecars on disk)
-  - distinct `io` paths rise from **5**, and the CLI still prints `pass  0 violation(s)` —
-    a violation count above 0 means a `declared:true` promotion was wrong and gets reverted
-  - `run.json.operator_request` is a captured request or a stated gap, never bare `null`
+Pass requires all four:
+- `trace.jsonl` gains an `llm` record for a **non-unit** stage, with a `prompt_path` whose
+  file exists (today: zero such records, zero sidecars anywhere)
+- the report still prints `pass  0 violation(s)` over 13 stages — any violation means an
+  observed row was mis-recorded as declared
+- unit containers and the report artifacts appear in the ledger as `declared: false`
+- `run.json` carries a captured request or a stated gap, never a bare `null`
+
+**A premise of B3 was already fixed upstream while this was being written.** `main`'s
+`13f3bdb2` ("declare the inputs all 13 stages read, was 1 of 13") expanded `stageDeclaredIo`
+across every stage and introduced the `declared: false` convention for optional reads. That
+covers the INPUT side. This PR's `observedIo.mjs` covers the OUTPUT side, which no
+declaration can reach: unit containers named by ids that do not exist until execution
+schedules them, and the cost report / run usage written by the summarizer subagent after node
+has exited. The two are additive, not overlapping — but the handoff's "440 of 458 undeclared"
+figure is no longer the current baseline, and should not be quoted as if this PR closed all
+of it.
 
 **PR-C**
 ```bash

@@ -46,6 +46,28 @@ const ACCEPTED = Object.freeze({
   // these catches ARE the contract rather than a lapse in it.
   'trace/stageAttempt.mjs:RETURN_NULL': 1,
 
+  // llmSweep is the same boundary, one layer out.
+  //
+  // CONSOLE_ONLY is the module's outer guard: the sweep runs inside the stage
+  // close, so a throw here would take a stage down over a bookkeeping read. It
+  // warns with the same `WARN [run-trace]` prefix the writer uses, so a lost sweep
+  // reads identically to a lost trace write in the persisted stage log.
+  //
+  // RETURN_NULL is readIfPresent, and the null is the MEASUREMENT rather than a
+  // swallowed error: "the output is not on disk" is exactly what the sweep is
+  // asking, and it turns that null into a `failed` lifecycle with a reason naming
+  // the path. Distinguishing ENOENT from EACCES there would change nothing about
+  // the record — either way the artifact is not readable at close.
+  'trace/llmSweep.mjs:CONSOLE_ONLY': 1,
+  'trace/llmSweep.mjs:RETURN_NULL': 1,
+
+  // observedIo's outer guard, the same boundary again: these rows are appended
+  // from inside commit and report paths, and a throw would fail a unit commit over
+  // a bookkeeping write. Its inner `inspect` catch is not counted by the scanner
+  // because it returns a measurement object rather than a bare null — `present:
+  // false, bytes: null` IS the finding there, not a swallowed error.
+  'trace/observedIo.mjs:CONSOLE_ONLY': 1,
+
   // usageEstimator's readTextOrNull feeds parseJsonOrSymbol, which converts the
   // null into an explicit `{ ok: false, reason: 'missing' }` its caller reports.
   'run-reporting/usageEstimator.mjs:RETURN_NULL': 1,
