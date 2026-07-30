@@ -353,13 +353,20 @@ placeholders.
     it reads like a machine-state dependency (the test drives real runtime setup against a temp
     dir) rather than a code defect. Left red exactly as found, and named here so the next pass
     does not spend a cycle believing it caused it.
-- **A full `npm test` produced 10 failures; 8 were the saturated-host flake class.** They pass
-  in isolation and span three untouched skills (`defects-analysis`, `qa-plan-gap-miner`,
-  `qa-plan-orchestrator`). The gotcha about `npmPrefixIsolation.test.mjs` generalizes: on this
-  host a full-repo vitest run spawns 50-60 workers, and any test that shells out to a
-  subprocess can be killed under that load. **Always re-run a failure alone before believing
-  it**, and prefer `npm test` (which is `./test-all.sh`, four gates, never short-circuiting)
-  over a bare `npx vitest run`.
+- **A full `npm test` reports ~10 failures on this host, and all but one are load, not code.**
+  Across three full runs the set drifted — `defects-analysis`, `fix-tracker`,
+  `fix-script-failure`, `qa-plan-gap-miner` — but **every one of them passed when re-run
+  alone**, and none of those skills imports anything this branch touched (checked by symbol).
+  The `npmPrefixIsolation.test.mjs` gotcha generalizes: a full-repo vitest run spawns 50-60
+  workers on this machine and any test that shells out to a subprocess can be killed under
+  that load. The **`qa-plan-gap-miner`** pair (`run.boundaryProposals`, `run.missingFindings`)
+  failed in **3 of 3** full runs and passed in 3 of 3 isolated runs — that is a reproducible
+  load dependency rather than a coin flip, and worth fixing at some point in that skill.
+  **Always re-run a failure alone before believing it**, and prefer `npm test`
+  (`./test-all.sh`, four gates, never short-circuiting) over a bare `npx vitest run` — the
+  bare form short-circuits nothing but also runs none of the other three gates.
+- **`skills/qa-browser-test` had ZERO failures in the merged-tree run** (1309 files, 15960
+  tests passing overall). That is the scope this pass actually changed.
 - **The block moved to a new module rather than growing in place.** `unitPromptBlocks.mjs` was
   at 164/200. More to the point, the first attempt kept the pair in `scenarioRunner.mjs` and
   the ratchet fired on a file the gotchas list does not mention: **`scenarioRunner.mjs` is
