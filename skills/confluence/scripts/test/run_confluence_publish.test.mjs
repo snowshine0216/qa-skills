@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
+import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../../../../');
@@ -89,11 +90,12 @@ test('fails when no target mode is provided', () => {
   const result = spawnSync('/bin/bash', [scriptPath, '--input', inputPath, '--output-html', outputPath], {
     cwd: repoRoot,
     encoding: 'utf8',
+    timeout: BASH_TIMEOUT_MS,
   });
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /provide either --page-id or --space with --title/i);
-});
+}, 65000);
 
 test('fails dry-run without an explicit output html path', () => {
   const tempDir = makeTempDir();
@@ -102,11 +104,12 @@ test('fails dry-run without an explicit output html path', () => {
   const result = spawnSync('/bin/bash', [scriptPath, '--input', inputPath, '--page-id', '123456789', '--dry-run'], {
     cwd: repoRoot,
     encoding: 'utf8',
+    timeout: BASH_TIMEOUT_MS,
   });
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /--dry-run requires --output-html/i);
-});
+}, 65000);
 
 test('updates an existing page by page id using storage format', () => {
   const tempDir = makeTempDir();
@@ -120,6 +123,7 @@ test('updates an existing page by page id using storage format', () => {
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -129,7 +133,7 @@ test('updates an existing page by page id using storage format', () => {
     `update 123456789 --file ${outputPath} --format storage`,
   ]);
   assert.match(fs.readFileSync(outputPath, 'utf8'), /<h1>Title<\/h1>/);
-});
+}, 65000);
 
 test('finds and updates an existing page by title and space', () => {
   const tempDir = makeTempDir();
@@ -143,6 +147,7 @@ test('finds and updates an existing page by title and space', () => {
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -152,7 +157,7 @@ test('finds and updates an existing page by title and space', () => {
     'find Release Notes --space TEAM',
     `update 987654321 --file ${outputPath} --format storage`,
   ]);
-});
+}, 65000);
 
 test('creates a child page when no existing match is found', () => {
   const tempDir = makeTempDir();
@@ -178,6 +183,7 @@ test('creates a child page when no existing match is found', () => {
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -187,7 +193,7 @@ test('creates a child page when no existing match is found', () => {
     'children 999888777 --format json',
     `create-child Release Notes 999888777 --file ${outputPath} --format storage`,
   ]);
-});
+}, 65000);
 
 test('updates the matching child page when title lookup is ambiguous but parent-id is provided', () => {
   const tempDir = makeTempDir();
@@ -213,6 +219,7 @@ test('updates the matching child page when title lookup is ambiguous but parent-
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -222,7 +229,7 @@ test('updates the matching child page when title lookup is ambiguous but parent-
     'children 999888777 --format json',
     `update 333444555 --file ${outputPath} --format storage`,
   ]);
-});
+}, 65000);
 
 test('creates a top-level page when no parent id is provided', () => {
   const tempDir = makeTempDir();
@@ -236,6 +243,7 @@ test('creates a top-level page when no parent id is provided', () => {
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -245,7 +253,7 @@ test('creates a top-level page when no parent id is provided', () => {
     'find Release Notes --space TEAM',
     `create Release Notes TEAM --file ${outputPath} --format storage`,
   ]);
-});
+}, 65000);
 
 test('fails closed on ambiguous find results', () => {
   const tempDir = makeTempDir();
@@ -259,6 +267,7 @@ test('fails closed on ambiguous find results', () => {
     {
       cwd: repoRoot,
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
       env: { ...process.env, CONFLUENCE_BIN: mockPath },
     },
   );
@@ -266,4 +275,4 @@ test('fails closed on ambiguous find results', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /ambiguous confluence title match/i);
   assert.deepEqual(readLog(logPath), ['find Release Notes --space TEAM']);
-});
+}, 65000);

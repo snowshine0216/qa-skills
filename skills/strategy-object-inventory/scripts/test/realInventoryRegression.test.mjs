@@ -9,12 +9,13 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { readInventory, rebuildInventory } from '../lib/inventoryRepository.mjs'
 import { emptyInventory } from '../lib/inventoryStore.mjs'
 import { queryCore } from '../lib/queryCore.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
+const REPO_ROOT = execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 const ENV_ID = 'tec-l-1183620'
 const ARCHIVE_FILE = 'inventory-v1-monolithic-2026-07-20.json'
 const ARCHIVE_V1_PATH = join(REPO_ROOT, 'environments', ENV_ID, 'archive', ARCHIVE_FILE)

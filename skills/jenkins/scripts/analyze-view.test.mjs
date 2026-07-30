@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { BASH_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 
 const REPO_ROOT = process.cwd()
 const SCRIPT_PATH = join(REPO_ROOT, 'skills/jenkins/scripts/analyze-view.sh')
@@ -79,6 +80,7 @@ function runAnalyzeView(binDir) {
   return spawnSync('bash', [SCRIPT_PATH, '--ci', 'android_ci', '--view', 'SNOW_JOBS'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    timeout: BASH_TIMEOUT_MS,
     env: {
       ...process.env,
       PATH: `${binDir}:${process.env.PATH}`,
@@ -105,7 +107,7 @@ describe('analyze-view.sh retry behavior', () => {
       rmSync(runDir, { recursive: true, force: true })
       rmSync(sandbox, { recursive: true, force: true })
     }
-  })
+  }, 65000)
 
   it('stops after three failed attempts and logs skip warning', () => {
     const { sandbox, binDir, attemptsFile, reportCalledFile, sleepCallsFile } = setupStubs(99)
@@ -122,5 +124,5 @@ describe('analyze-view.sh retry behavior', () => {
       rmSync(runDir, { recursive: true, force: true })
       rmSync(sandbox, { recursive: true, force: true })
     }
-  })
+  }, 65000)
 })

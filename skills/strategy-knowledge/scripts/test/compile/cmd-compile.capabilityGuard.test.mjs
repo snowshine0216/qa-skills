@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const CMD = fileURLToPath(new URL('../../lib/compile/cmd-compile.mjs', import.meta.url))
 const SOURCE_KEY = 'qa-browser-test/BCIN-2681'
@@ -48,7 +49,7 @@ describe('cmd-compile needsFuse archive-list construction excludes capability-ma
 
     const res = spawnSync(process.execPath, [
       CMD, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681', '--llm-output', llmOutputFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
 
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/SPAWN_MANIFEST_FUSE:/)

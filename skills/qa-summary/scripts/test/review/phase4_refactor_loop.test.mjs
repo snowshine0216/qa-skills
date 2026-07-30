@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const { runPhase4 } = await import('../../lib/review/phase4.mjs');
 
@@ -608,6 +609,7 @@ describe('phase 4 refactor pass must actually change the draft', () => {
 
     const dispatch = spawnSync(process.execPath, [PHASE4, 'FEAT-1', runDir, '--post'], {
       encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
     });
     expect(dispatch.status).toBe(0);
     expect(dispatch.stdout).toContain('phase4_refactor_manifest.json');
@@ -616,10 +618,11 @@ describe('phase 4 refactor pass must actually change the draft', () => {
 
     const reentry = spawnSync(process.execPath, [PHASE4, 'FEAT-1', runDir, '--post'], {
       encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
     });
     expect(reentry.status).toBe(2);
     expect(`${reentry.stdout}${reentry.stderr}`).toContain('byte-identical');
-  });
+  }, 45000);
 
   it('names the real cause when the draft path is unreadable rather than merely absent', async () => {
     // ENOENT (never written) and EISDIR (something else occupies the path) are

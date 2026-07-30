@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const CMD = fileURLToPath(new URL('../../lib/compile/cmd-compile.mjs', import.meta.url))
 
@@ -28,7 +29,7 @@ describe('cmd-compile orchestrator resume with merge target', () => {
       '--source', 'qa-browser-test',
       '--run', 'BCIN-2681',
       '--llm-output', llmOutputFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
 
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/SPAWN_MANIFEST_FUSE:/)
@@ -66,7 +67,7 @@ describe('cmd-compile orchestrator --fuse-output resume path', () => {
       '--source', 'qa-browser-test',
       '--run', 'BCIN-2681',
       '--fuse-output', fuseOutFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
 
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/Fused article written/)

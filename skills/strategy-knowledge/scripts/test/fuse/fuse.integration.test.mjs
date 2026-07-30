@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const CMD_FUSE = fileURLToPath(new URL('../../lib/fuse/cmd-fuse.mjs', import.meta.url))
 
@@ -29,7 +30,7 @@ describe('fuse orchestrator round-trip (emit + resume)', () => {
     // Emit phase
     const emit = spawnSync(process.execPath, [
       CMD_FUSE, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681',
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(emit.status).toBe(0)
 
     const manifestPath = emit.stdout.match(/SPAWN_MANIFEST_FUSE:\s*(\S+)/)[1]
@@ -43,7 +44,7 @@ describe('fuse orchestrator round-trip (emit + resume)', () => {
     // Resume phase
     const resume = spawnSync(process.execPath, [
       CMD_FUSE, dir, '--source', 'qa-browser-test', '--run', 'BCIN-2681', '--fuse-output', outFile,
-    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
+    ], { encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, timeout: NODE_TIMEOUT_MS })
     expect(resume.status).toBe(0)
 
     const fused = readFileSync(join(dir, 'operational', 'a-BCIN-2681.md'), 'utf8')
@@ -56,5 +57,5 @@ describe('fuse orchestrator round-trip (emit + resume)', () => {
     expect(archiveHits).toContain('title: B')
 
     rmSync(dir, { recursive: true, force: true })
-  })
+  }, 45000)
 })

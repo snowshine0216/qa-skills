@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PHASE1 = join(SKILL_ROOT, 'scripts', 'lib', 'planner-artifacts', 'phase1.mjs');
@@ -21,6 +22,7 @@ describe('phase1.mjs main guard', () => {
     try {
       const result = spawnSync(process.execPath, [PHASE1, 'FEAT-1', root], {
         encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
       });
       // No task.json in the run dir, so phase 1 must BLOCK -- the point is that
       // it produced output and a non-zero exit rather than silently doing nothing.
@@ -42,6 +44,7 @@ describe('phase1.mjs main guard', () => {
 
       const result = spawnSync(process.execPath, [linkedPhase1, 'FEAT-1', runDir], {
         encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
       });
       expect(result.status).toBe(2);
       expect(`${result.stdout}${result.stderr}`).toContain('BLOCKED');
@@ -51,7 +54,7 @@ describe('phase1.mjs main guard', () => {
   });
 
   it('prints usage when required arguments are missing', async () => {
-    const result = spawnSync(process.execPath, [PHASE1], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [PHASE1], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS });
     expect(result.status).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toContain('Usage:');
   });

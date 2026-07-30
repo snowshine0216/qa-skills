@@ -4,6 +4,7 @@ import { join } from 'path'
 import { spawnSync } from 'child_process'
 import { tmpdir } from 'os'
 import { fileURLToPath } from 'url'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../lib/build_spawn_manifest.mjs', import.meta.url))
 
@@ -37,13 +38,13 @@ afterEach(() => {
 
 describe('CLI entry point', () => {
   it('exits 1 when args are missing', () => {
-    const result = spawnSync(process.execPath, [SCRIPT])
+    const result = spawnSync(process.execPath, [SCRIPT], { timeout: NODE_TIMEOUT_MS })
     expect(result.status).toBe(1)
     expect(result.stderr.toString()).toContain('Usage')
   })
 
   it('writes spawn_manifest.json to run dir', () => {
-    const result = spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    const result = spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     expect(result.status).toBe(0)
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     expect(manifest.requests).toHaveLength(1)
@@ -51,14 +52,14 @@ describe('CLI entry point', () => {
   })
 
   it('emits SPAWN_MANIFEST: <path> to stdout', () => {
-    const result = spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    const result = spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     expect(result.status).toBe(0)
     const stdout = result.stdout.toString()
     expect(stdout).toMatch(/^SPAWN_MANIFEST: .+spawn_manifest\.json/)
   })
 
   it('output_file points to daily-update.md inside run dir', () => {
-    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     expect(manifest.requests[0].openclaw.args.output_file).toContain('daily-update.md')
   })
@@ -66,7 +67,7 @@ describe('CLI entry point', () => {
 
 describe('readMaterialsText (via CLI)', () => {
   it('omits user materials section when no index file exists', () => {
-    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     const task = manifest.requests[0].openclaw.args.task
     expect(task).toContain('None provided')
@@ -74,7 +75,7 @@ describe('readMaterialsText (via CLI)', () => {
 
   it('includes index content when user_materials_index.txt is present', () => {
     writeFileSync(join(tmpDir, 'context', 'user_materials_index.txt'), '- meeting-notes.txt (120 bytes)')
-    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     const task = manifest.requests[0].openclaw.args.task
     expect(task).toContain('User Materials Index')
@@ -85,7 +86,7 @@ describe('readMaterialsText (via CLI)', () => {
     mkdirSync(join(tmpDir, 'context', 'user_materials'))
     writeFileSync(join(tmpDir, 'context', 'user_materials', 'notes.txt'), 'Sprint planning discussion')
     writeFileSync(join(tmpDir, 'context', 'user_materials_index.txt'), '- notes.txt (27 bytes)')
-    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     const task = manifest.requests[0].openclaw.args.task
     expect(task).toContain('Sprint planning discussion')
@@ -95,7 +96,7 @@ describe('readMaterialsText (via CLI)', () => {
     mkdirSync(join(tmpDir, 'context', 'user_materials'))
     writeFileSync(join(tmpDir, 'context', 'user_materials', 'diagram.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
     writeFileSync(join(tmpDir, 'context', 'user_materials_index.txt'), '- diagram.png (4 bytes)')
-    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir])
+    spawnSync(process.execPath, [SCRIPT, '2026-04-10', tmpDir], { timeout: NODE_TIMEOUT_MS })
     const manifest = JSON.parse(readFileSync(join(tmpDir, 'spawn_manifest.json'), 'utf8'))
     const task = manifest.requests[0].openclaw.args.task
     // Binary content should not appear literally in task
