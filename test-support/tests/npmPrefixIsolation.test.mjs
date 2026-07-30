@@ -31,15 +31,15 @@ const RUN_SH = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'run
 // measured at 4.2s / 5.4s / 8.2s on an IDLE host. Five such spawns against the
 // 30000ms default budget is already an inversion before any load is applied, and
 // lib/spawnTimeoutBudget.mjs cannot see it — a spawn with no `timeout` at all is
-// unbounded, which is that gate's documented limit #4.
+// unbounded, which is that gate's documented UNBOUNDED-SPAWN limit.
 //
 // So the spawns are bounded and the budgets are declared explicitly. Bounding is
 // the point, not a side effect: an unbounded slow child surfaces as a vitest
 // testTimeout naming the TEST, while a bound surfaces as ETIMEDOUT naming the
 // SPAWN — and spawnResilient then gives the transient one retry.
 const SPAWN_TIMEOUT_MS = 45000
-// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 90000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const ONE_SPAWN_BUDGET_MS = 95000
 
 describe('npm_config_prefix isolation', () => {
   it('is absent from the test process env, whichever npm invocation started the run', () => {

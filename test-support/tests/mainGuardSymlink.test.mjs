@@ -135,7 +135,7 @@ function runThroughSymlink(relPath, args = []) {
 
 describe('main guards fire when the module is reached through a symlink', () => {
   for (const { path: relPath, args = [], exitsZero = false } of ENTRY_POINTS) {
-    it(`${relPath} runs instead of silently exiting 0`, { timeout: 120000 }, () => {
+    it(`${relPath} runs instead of silently exiting 0`, { timeout: 125000 }, () => {
       const result = runThroughSymlink(relPath, args);
 
       // Output is the signal that main() was entered. A guard that does not

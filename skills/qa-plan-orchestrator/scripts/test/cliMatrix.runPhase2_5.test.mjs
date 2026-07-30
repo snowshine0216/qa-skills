@@ -24,6 +24,11 @@ import { markerSequence } from './cliMatrix.markerTrace.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -67,7 +72,7 @@ describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess p
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout.trim()).toBe('PHASE_ALREADY_COMPLETE: phase2_5')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_ALREADY_COMPLETE'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('PHASE_2_5_MALFORMED_SPINE: a corrupt-but-present coverage_spine.json exits exactly 1, marker on stderr', () => {
     const runDir = tempDir('p25-malformed-')
@@ -88,7 +93,7 @@ describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess p
     expect(res.stdout).toBe('')
     expect(res.stderr).toMatch(/^PHASE_2_5_MALFORMED_SPINE: /m)
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_2_5_MALFORMED_SPINE'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('PHASE_2_5_INVALID_SPINE: an unconfirmed[] row missing its reason exits exactly 1, PHASE_2_5_INVALID_SPINE then NEXT_ACTION on stderr', () => {
     const runDir = tempDir('p25-invalidspine-')
@@ -113,5 +118,5 @@ describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess p
     expect(res.stdout).toBe('')
     expect(res.stderr).toMatch(/^PHASE_2_5_INVALID_SPINE: disposition "unconfirmed" row metric-data-type:HTML is missing a justification reason$/m)
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_2_5_INVALID_SPINE', 'NEXT_ACTION'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

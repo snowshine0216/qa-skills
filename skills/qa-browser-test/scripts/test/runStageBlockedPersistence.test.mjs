@@ -156,7 +156,7 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(events.find((e) => e.kind === 'end' && e.stage === 'execution')).toBeTruthy()
     })
 
-    it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 60000 }, () => {
+    it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 65000 }, () => {
       setupDependsOnRunDir(runDir, 'DEP-UNMET-RESUME')
       const first = runExecutionStage(runDir)
       expect(first.status).toBe(0)
@@ -193,7 +193,7 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(consumer.status_reason).toBeUndefined()
     })
 
-    it('idempotent: a still-unmet dependency does not reopen the stage on a later invocation', { timeout: 60000 }, () => {
+    it('idempotent: a still-unmet dependency does not reopen the stage on a later invocation', { timeout: 65000 }, () => {
       setupDependsOnRunDir(runDir, 'DEP-UNMET-NOOP')
       const first = runExecutionStage(runDir)
       expect(first.status).toBe(0)
@@ -222,7 +222,7 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
   })
 
   describe('RETRY_EXHAUSTED', () => {
-    it('persists a RETRY_EXHAUSTED status_reason and is NOT re-dispatched on a later resume (never reopens at all)', { timeout: 60000 }, () => {
+    it('persists a RETRY_EXHAUSTED status_reason and is NOT re-dispatched on a later resume (never reopens at all)', { timeout: 65000 }, () => {
       setupSoloRunDir(runDir, 'RETRY-EXH-1')
       writeStartEvents(runDir, 'scenario-01', 3)
 
@@ -329,7 +329,7 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(events.find((e) => e.kind === 'end' && e.stage === 'execution')).toBeTruthy()
     })
 
-    it('resume: once the named component becomes ready (a component-scoped retry, C2.6), the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 60000 }, () => {
+    it('resume: once the named component becomes ready (a component-scoped retry, C2.6), the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 65000 }, () => {
       setupObjectGateRunDir(runDir, 'OBJ-GATE-RESUME')
       const first = runExecutionStage(runDir)
       expect(first.status).toBe(0)
@@ -358,7 +358,7 @@ describe('runExecution — persist machine-readable blocked reasons (Task 5, fix
       expect(consumer.status_reason).toBeUndefined()
     })
 
-    it('idempotent: a still-failed named component does not reopen the stage on a later invocation', { timeout: 60000 }, () => {
+    it('idempotent: a still-failed named component does not reopen the stage on a later invocation', { timeout: 65000 }, () => {
       setupObjectGateRunDir(runDir, 'OBJ-GATE-NOOP')
       const first = runExecutionStage(runDir)
       expect(first.status).toBe(0)
@@ -479,7 +479,7 @@ describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', (
   // recognized the unit, `statusForScheduling` reported the literal (terminal) 'blocked',
   // and the reopened round re-completed the stage dispatching nothing at all — a v2 run
   // could never redispatch a scheduling-blocked unit past round 1.
-  it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 60000 }, async () => {
+  it('resume: once the producer passes, the previously-blocked consumer is re-evaluated eligible and dispatches, with its status_reason cleared', { timeout: 65000 }, async () => {
     await setupV2Sharded(runDir, 'V2-DEP-UNMET-RESUME')
     const first = runExecutionStage(runDir)
     expect(first.status).toBe(0)
@@ -514,7 +514,7 @@ describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', (
     expect(consumer.status_reason).toBeUndefined()
   })
 
-  it('three-round idempotence: a still-unmet dependency survives the hasProgress rebuild without dropping the reason or accumulating drift', { timeout: 90000 }, async () => {
+  it('three-round idempotence: a still-unmet dependency survives the hasProgress rebuild without dropping the reason or accumulating drift', { timeout: 95000 }, async () => {
     await setupV2Sharded(runDir, 'V2-DEP-UNMET-3ROUND')
     const first = runExecutionStage(runDir)
     expect(first.status).toBe(0)
@@ -657,7 +657,7 @@ describe('runExecution — v2 LEGACY monolith progress store (review finding #2)
   // a materially different code path (no `materializeAndQuarantine`/shard I/O; the
   // monolith's own reconcile + `progressMdWriter` patch). Both routes go through the SAME
   // `rebuiltScenarios` literal in `pipeline/executionStage.mjs`, so both were broken by the same line.
-  it('resume: once the producer passes, the previously-blocked consumer dispatches, its status_reason clears, and test_progress.md\'s unit line updates (no stale Blocked divergence)', { timeout: 60000 }, () => {
+  it('resume: once the producer passes, the previously-blocked consumer dispatches, its status_reason clears, and test_progress.md\'s unit line updates (no stale Blocked divergence)', { timeout: 65000 }, () => {
     setupV2Monolith(runDir, 'V2MONO-DEP-UNMET-RESUME')
     const first = runExecutionStage(runDir)
     expect(first.status).toBe(0)

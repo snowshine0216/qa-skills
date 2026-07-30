@@ -32,7 +32,13 @@ export default defineConfig({
       '../../test-setup/dispatch-credentials.mjs',
       '../../test-setup/npm-prefix-isolation.mjs',
     ],
-    testTimeout: 30000,
+    // 35000 = one standard spawn (MAX_ATTEMPTS x 15000) plus the 5000ms of setup
+    // headroom lib/spawnBudget/rule.mjs requires. At 30000 a test making a single
+    // bounded spawn sat EXACTLY at its budget with nothing left for its own
+    // fixture writes — 150 tests were in that state, and two of them failed at
+    // 30006ms under 6x load. lib/tests/spawn-timeout-budget.test.mjs pins this
+    // number against DEFAULT_TEST_TIMEOUT_MS so the two cannot drift.
+    testTimeout: 35000,
     hookTimeout: 30000,
     // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
     // kills (a saturated run reports spawnSync status === null, which reads as

@@ -34,6 +34,11 @@ import { markerSequence, streamTrace } from './cliMatrix.markerTrace.mjs'
 
 const REFINE_BIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'refine.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -90,7 +95,7 @@ describe('refine.mjs — exit 5 (decisionContext halt, no prior coverage anywher
     expect(res.stdout).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(res.stderr).toBe('')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['HALT_ROUTING_UNCONFIRMED', 'PHASE:', 'NEXT_ACTION'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('refine.mjs — exit 4 (HALT_REFINE_PARSE): stream contract pin (stderr, never stdout)', () => {
@@ -107,7 +112,7 @@ describe('refine.mjs — exit 4 (HALT_REFINE_PARSE): stream contract pin (stderr
     // style, applied to the opposite stream here).
     expect(res.stdout).toBe('')
     expect(streamTrace(res)).toEqual([{ stream: 'stderr', marker: 'HALT_REFINE_PARSE' }])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('refine.mjs — exit 1 (plain-Error generic bucket): REFINE_DISPOSITIONS_INVALID via the real CLI', () => {
@@ -130,7 +135,7 @@ describe('refine.mjs — exit 1 (plain-Error generic bucket): REFINE_DISPOSITION
     // The stale-spine advisory (stdout) fires BEFORE the disposition-shape
     // check (stderr) — the spine-refresh leg runs ahead of the diff-agent leg.
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['REFINE_SPINE_STALE', 'REFINE_DISPOSITIONS_INVALID'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('refine.mjs — marker-order traces', () => {
@@ -148,7 +153,7 @@ describe('refine.mjs — marker-order traces', () => {
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stderr).toBe('')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['REFINE_SPINE_STALE', 'SPAWN_MANIFEST'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('resume/success path: a resolved no-change disposition set applies and prints REFINE_SPINE_STALE then REFINE_APPLIED, both on stdout, exit 0', () => {
     const featureId = 'TEST-REFINE-ORDER'
@@ -166,5 +171,5 @@ describe('refine.mjs — marker-order traces', () => {
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stderr).toBe('')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['REFINE_SPINE_STALE', 'REFINE_APPLIED'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

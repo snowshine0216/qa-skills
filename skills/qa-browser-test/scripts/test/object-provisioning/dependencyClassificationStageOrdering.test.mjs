@@ -107,7 +107,7 @@ const readEvents = (runDir) =>
   readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
 
 describe('runDependencyClassification — guard order (characterization)', () => {
-  it('O1: a dropped-seed resume still records agent_complete, then re-dispatches', { timeout: 40000 }, () => {
+  it('O1: a dropped-seed resume still records agent_complete, then re-dispatches', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -130,7 +130,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O2: the spawn count is read once on entry — agent_complete carries N, the new spawn N+1', { timeout: 40000 }, () => {
+  it('O2: the spawn count is read once on entry — agent_complete carries N, the new spawn N+1', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 2)
@@ -148,7 +148,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O3: the dropped-seed fall-through also reports "output missing", seed-drop entry first', { timeout: 40000 }, () => {
+  it('O3: the dropped-seed fall-through also reports "output missing", seed-drop entry first', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -169,7 +169,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O4: staged output is promoted before the manifest is read, so the resume completes', { timeout: 40000 }, () => {
+  it('O4: staged output is promoted before the manifest is read, so the resume completes', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -191,7 +191,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O5: the retry cap is >=, and the failing run appends no further spawn event', { timeout: 40000 }, () => {
+  it('O5: the retry cap is >=, and the failing run appends no further spawn event', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 3)
@@ -207,7 +207,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O6: at the cap the dropped-seed throw pre-empts the missing-output throw', { timeout: 40000 }, () => {
+  it('O6: at the cap the dropped-seed throw pre-empts the missing-output throw', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 3)

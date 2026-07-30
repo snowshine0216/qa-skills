@@ -33,12 +33,13 @@ import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
 // genuine failure can never be retried into a pass.
 //
 // BUDGETS. A retry multiplies the worst case, so every test's vitest budget is
-// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
-// that arithmetic and fails the build when it does not hold; the explicit
-// per-test timeouts below exist to satisfy it, not because the tests are slow.
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS.
+// lib/spawnTimeoutBudget.mjs enforces that arithmetic and fails the build when it
+// does not hold; the explicit per-test timeouts below exist to satisfy it, not
+// because the tests are slow.
 const SPAWN_TIMEOUT_MS = 15000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const TWO_SPAWN_BUDGET_MS = 60000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 65000
 // 3 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
 const THREE_SPAWN_BUDGET_MS = 90000
 
@@ -833,9 +834,9 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
     rmSync(envHome, { recursive: true, force: true })
   })
 
-  // Budget set by hand: these two spawns share a HOISTED options object, which
-  // lib/spawnTimeoutBudget.mjs documents (limit #2) that it does not follow — so
-  // the gate cannot check this test and silently reads it as unbudgeted.
+  // These two spawns share a HOISTED options object, which the gate could not
+  // follow when this budget was set by hand. It resolves the object now, so the
+  // number below is enforced rather than merely asserted.
   it('a .env asking for serial dispatches exactly one unit, with no lane auth and no staleness', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)
     writeFileSync(join(envHome, '.env'), 'QA_BROWSER_PARALLEL=false\nQA_BROWSER_LANES=1\n')

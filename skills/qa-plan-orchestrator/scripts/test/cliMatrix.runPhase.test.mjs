@@ -20,6 +20,11 @@ import { formatStructuredHalt } from '../lib/postValidate/validationRunner.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -49,7 +54,7 @@ describe('runPhase.mjs — generic exit-code translation (runPhaseCli.mjs:347, N
     expect(res.stdout).toBe('')
     // No structured marker fires on this path at all — a plain usage error.
     expect(markerSequence(res.stdout, res.stderr)).toEqual([])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // .code-carrying case: postValidatePhase1's REMEDIATION_REQUIRED sets
   // error.code = 2 (runPhase.mjs:1431) — zero prior subprocess pins (grepped).
@@ -79,7 +84,7 @@ describe('runPhase.mjs — generic exit-code translation (runPhaseCli.mjs:347, N
     // postValidatePhase1 throws (the "already ready" resume reaches it in
     // full); REMEDIATION_REQUIRED is the halt marker, on stderr (never stdout).
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_1_SIBLING_RETRIEVAL', 'PHASE_1_SIBLING_PLANS', 'REMEDIATION_REQUIRED'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('runPhase.mjs — marker-order traces', () => {
@@ -94,7 +99,7 @@ describe('runPhase.mjs — marker-order traces', () => {
     // orchestrator greps stdout specifically for SPAWN_MANIFEST; an extraction
     // that rerouted this to stderr must fail here).
     expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'SPAWN_MANIFEST' }])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('resume path: current_phase already past the phase1 gate emits exactly one PHASE_ALREADY_COMPLETE marker, exit 0', () => {
     const runDir = tempDir('runphase-resume-')
@@ -105,7 +110,7 @@ describe('runPhase.mjs — marker-order traces', () => {
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout.trim()).toBe('PHASE_ALREADY_COMPLETE: phase1')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_ALREADY_COMPLETE'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('success path: a recognized family completes, full ordered marker trace, all four markers on stdout, exit 0', () => {
     const runDir = tempDir('runphase-success-')
@@ -124,7 +129,7 @@ describe('runPhase.mjs — marker-order traces', () => {
       { stream: 'stdout', marker: 'PHASE_1_ARTIFACT_WARNING' },
       { stream: 'stdout', marker: 'PHASE_1_COMPLETE' },
     ])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // One validation failure (phase4a resume): reuses runPhaseCli.smoke.test.mjs's
   // third-test fixture. That test only asserts "no SPAWN_MANIFEST on resume" /
@@ -164,7 +169,7 @@ describe('runPhase.mjs — marker-order traces', () => {
     expect(res.stderr).toContain('HALT_REASON: validation-failed')
     expect(res.stderr).toContain('PHASE: phase4a')
     expect(res.stderr).toMatch(/is missing a scenario layer/)
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('formatStructuredHalt (runPhase.mjs:2178) — exact internal field order (the operator contract)', () => {

@@ -11,17 +11,14 @@ import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
 // full-suite run recorded the spawns each test actually makes, which is the only
 // way to count children reached through a helper or inside a loop. Each is
-// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) — the rule
-// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces
-// only where it can see, which is `it()` bodies with lexical spawns (its limit #1).
+// sum(spawns x MAX_ATTEMPTS x that spawn's timeout) + SETUP_HEADROOM_MS — the rule
+// test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces,
+// now including spawns reached through a helper and repeated by a loop.
 //
-// Comments go ABOVE each declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
-// 7 spawn(s) x MAX_ATTEMPTS x their timeout
-const SEVEN_SPAWN_BUDGET_MS = 210000
-// 3 spawn(s) x MAX_ATTEMPTS x their timeout
-const THREE_SPAWN_BUDGET_MS = 90000
+// 7 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const SEVEN_SPAWN_BUDGET_MS = 215000
+// 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const THREE_SPAWN_BUDGET_MS = 95000
 
 // We test the retry guard logic by directly invoking runStage via subprocess.
 // For pure-function tests, we import the helpers.

@@ -23,6 +23,11 @@ import { markerSequence, streamTrace } from './cliMatrix.markerTrace.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -89,7 +94,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout.trim()).toBe('PHASE_ALREADY_COMPLETE: phase4_5')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_ALREADY_COMPLETE'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('env-disabled short-circuit: FQPO_XF_AUDIT_ENABLED=false prints the disabled notice then PHASE_4_5_COMPLETE, exit 0', () => {
     const runDir = seedRunDir('TEST-P45-DIS')
@@ -97,7 +102,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout).toContain('[phase4.5] disabled (FQPO_XF_AUDIT_ENABLED=false); skipping')
     expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }]) // stream-pinned
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // *** DIVERGENCE FROM THE BRIEF, MEASURED — see ws0-4a-report.md ***
   // The brief hypothesised (from reading emitEmptyReservoir): "empty/failed
@@ -115,7 +120,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.stdout).toContain('[phase4.5] reservoir failed:')
     expect(res.stdout.trim().endsWith('PHASE_4_5_COMPLETE')).toBe(true)
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_4_5_COMPLETE'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('empty reservoir (a real, empty catalog -> reservoir_status "empty") ALSO prints PHASE_4_5_COMPLETE, exit 0', () => {
     const runDir = seedRunDir('TEST-P45-EMPTY2')
@@ -126,7 +131,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.stdout).toContain("reservoir empty (0 articles)")
     // Stream-pinned (same vulnerability class as finding 1's five named sites).
     expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('spawn-handoff path: a non-empty reservoir with no prior xf_audit.json dispatches qa-xf-auditor via SPAWN_MANIFEST, exit 0', () => {
     const runDir = seedRunDir('TEST-P45-SPAWN')
@@ -135,7 +140,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     // Stream-pinned: the real orchestrator greps stdout for SPAWN_MANIFEST.
     expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'SPAWN_MANIFEST' }])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('success/resume path: a pre-seeded matching xf_audit.json resumes without dispatch and prints PHASE_4_5_COMPLETE, exit 0', () => {
     const runDir = seedRunDir('TEST-P45-SUCCESS')
@@ -153,7 +158,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     // Stream-pinned: PHASE_4_5_COMPLETE must land on stdout, never stderr.
     expect(streamTrace(res)).toEqual([{ stream: 'stdout', marker: 'PHASE_4_5_COMPLETE' }])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('PHASE_4_5_INVALID_AUDIT: a resumed xf_audit.json whose shape mismatches the reservoir exits exactly 1, marker on stderr', () => {
     const runDir = seedRunDir('TEST-P45-INVALID')
@@ -170,7 +175,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     expect(res.stderr).toMatch(/^PHASE_4_5_INVALID_AUDIT: /m)
     expect(res.stderr).toContain('reservoir_size mismatch: expected 1, got 99')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_4_5_INVALID_AUDIT'])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('malformed JSON in xf_audit.json exits exactly 1 with "malformed JSON in <path>" on stderr', () => {
     const runDir = seedRunDir('TEST-P45-MALFORMED')
@@ -185,7 +190,7 @@ describe('runPhase4_5.mjs (via runPhase.mjs phase4_5) — exit-code matrix (firs
     // "malformed JSON in ..." carries no recognized marker prefix — a plain
     // Error message, not a structured marker.
     expect(markerSequence(res.stdout, res.stderr)).toEqual([])
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 // Attempted and NOT reached — see ws0-4a-report.md for the full trace of why.

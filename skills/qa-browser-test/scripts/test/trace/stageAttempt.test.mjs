@@ -74,14 +74,14 @@ describe('resolveStageAttempt (I/O)', () => {
     expect(await resolveStageAttempt(runDir, 'execution')).toBe(1)
   })
 
-  it('is callable as a CLI, which is how run.sh names its log file', { timeout: 40000 }, () => {
+  it('is callable as a CLI, which is how run.sh names its log file', { timeout: 45000 }, () => {
     writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({ kind: 'start', stage: 'review', attempt: 3 }) + '\n')
     const result = spawnResilient(process.execPath, [CLI, runDir, 'review'], { encoding: 'utf8', timeout: 20000 })
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe('3')
   })
 
-  it('the CLI still prints an attempt for a run directory that does not exist', { timeout: 40000 }, () => {
+  it('the CLI still prints an attempt for a run directory that does not exist', { timeout: 45000 }, () => {
     const result = spawnResilient(process.execPath, [CLI, join(runDir, 'nope'), 'review'], { encoding: 'utf8', timeout: 20000 })
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe('1')

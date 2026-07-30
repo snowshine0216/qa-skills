@@ -33,14 +33,11 @@ import { validateCanonicalProgress, mutateProgressUnit, initializeProgressStore 
 // child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
 // ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
 //
-// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
 const SPAWN_TIMEOUT_MS = 30000
-// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 60000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const TWO_SPAWN_BUDGET_MS = 120000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const ONE_SPAWN_BUDGET_MS = 65000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 125000
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(HERE, '..', '..', '..')

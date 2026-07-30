@@ -32,6 +32,17 @@ const REPO_ROOT = repoRoot()
 // Resolve the roots in a child process launched from an explicit directory.
 // process.chdir() is deliberately avoided: it is global mutable state and would
 // corrupt sibling suites running in the same worker.
+// Two child classes in one file, and they do NOT share a bound — an instrumented
+// probe measured both under SIX concurrent full-suite runs:
+//   the `git ls-files` below: 720ms idle -> 540ms loaded, ~1x. Bounded at 4000.
+//   the node startup in resolveRootsFrom: 720ms idle -> 9634ms loaded, 13.4x.
+// That 13.4x against ~2x for git is the whole reason one number cannot be copied
+// across. 4000 is 2.7x the git worst case; 30000 is 3.1x the node one and matches
+// the bound the repo already uses for node children measured at 13.6s.
+// Derivation: docs/handoffs/2026-07-30-unbounded-exec-bounds.md.
+const GIT_TIMEOUT_MS = 4000
+const NODE_CHILD_TIMEOUT_MS = 30000
+
 function resolveRootsFrom(cwd) {
   const moduleUrl = pathToFileURL(join(REPO_ROOT, 'test-support', 'testRoots.mjs')).href
   const script = [
@@ -41,13 +52,18 @@ function resolveRootsFrom(cwd) {
   const out = execFileSync(
     process.execPath,
     ['--input-type=module', '-e', script],
-    { cwd, encoding: 'utf8' },
+    { cwd, encoding: 'utf8', timeout: NODE_CHILD_TIMEOUT_MS },
   )
   return JSON.parse(out)
 }
 
 describe('shared test-root resolver is cwd-independent', () => {
-  it('resolves identical roots from the repository root and from skills/qa-plan-orchestrator', () => {
+  // Two node children at NODE_CHILD_TIMEOUT_MS each, plus the setup headroom the
+  // gate requires. It fitted the 35000 default only while those children declared
+  // no bound at all — which is to say it never really fitted.
+  it('resolves identical roots from the repository root and from skills/qa-plan-orchestrator', {
+    timeout: 2 * NODE_CHILD_TIMEOUT_MS + 5000,
+  }, () => {
     const fromRoot = resolveRootsFrom(REPO_ROOT)
     const fromPackage = resolveRootsFrom(join(REPO_ROOT, 'skills', 'qa-plan-orchestrator'))
 
@@ -69,7 +85,8 @@ const CWD_RELATIVE_RE = new RegExp(
 const SELF = 'test-support/tests/testPathResolution.test.mjs'
 
 function trackedTestFiles() {
-  return execFileSync('git', ['ls-files', '*.test.mjs'], { cwd: REPO_ROOT, encoding: 'utf8' })
+  return execFileSync('git', ['ls-files', '*.test.mjs'],
+    { cwd: REPO_ROOT, encoding: 'utf8', timeout: GIT_TIMEOUT_MS })
     .split('\n')
     .filter((f) => f.trim() !== '' && f !== SELF)
 }

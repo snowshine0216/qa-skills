@@ -65,12 +65,9 @@ import { formatStageTable, formatScenarioTable, buildStatusJson, buildCoverageSu
 // child surfaces as a vitest testTimeout naming the TEST, while a bound surfaces as
 // ETIMEDOUT naming the SPAWN, and spawnResilient then gives the transient one a retry.
 //
-// Comments go ABOVE the declaration: numericConstants() anchors on `\s*$`, so a
-// trailing `// why` makes the value unresolvable and the gate silently falls back
-// to its 30000 default.
 const SPAWN_TIMEOUT_MS = 30000
-// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const ONE_SPAWN_BUDGET_MS = 60000
+// 1 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const ONE_SPAWN_BUDGET_MS = 65000
 
 // ---------------------------------------------------------------------------
 // formatStageTable

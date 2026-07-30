@@ -24,6 +24,11 @@ import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'cost', 'costTrackerHook.mjs')
 const PER_SPAWN_TIMEOUT = 10_000
+// A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
+// left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
+// `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
+const SETUP_HEADROOM_MS = 5000
+const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -45,7 +50,7 @@ describe('costTrackerHook.mjs — always exits 0 (fire-and-forget contract)', ()
     expect(res.status).toBe(0)
     expect(res.stdout).toBe('')
     expect(res.stderr).toBe('')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('unrecognized subcommand: silent, exits 0', () => {
     const runDir = tempDir('cth-unrec-')
@@ -53,7 +58,7 @@ describe('costTrackerHook.mjs — always exits 0 (fire-and-forget contract)', ()
     expect(res.status).toBe(0)
     expect(res.stdout).toBe('')
     expect(res.stderr).toBe('')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // DIVERGENCE from the brief's own row ("aggregate against a nonexistent
   // run dir -> non-fatal warning, still 0"): measured reality is that
@@ -69,7 +74,7 @@ describe('costTrackerHook.mjs — always exits 0 (fire-and-forget contract)', ()
     const res = runHook(['aggregate', runDir, '--run-id', 'X'])
     expect(res.status).toBe(0)
     expect(res.stderr).toBe('')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   // The brief's row DOES reproduce for a genuinely un-mkdir-able path: a run
   // dir whose PARENT segment is an existing regular FILE (ENOTDIR), which
@@ -85,7 +90,7 @@ describe('costTrackerHook.mjs — always exits 0 (fire-and-forget contract)', ()
     expect(res.status).toBe(0)
     expect(res.stderr).toContain('[cost-tracker] non-fatal warning:')
     expect(res.stderr).toContain('ENOTDIR')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 
   it('a corrupt cost_events.jsonl line is skipped by line number, other lines still aggregate, exits 0', () => {
     const runDir = tempDir('cth-corrupt-')
@@ -98,7 +103,7 @@ describe('costTrackerHook.mjs — always exits 0 (fire-and-forget contract)', ()
     const res = runHook(['aggregate', runDir, '--run-id', 'X'])
     expect(res.status).toBe(0)
     expect(res.stderr).toContain('[cost-tracker] skipping corrupt events line 2')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })
 
 describe('costTrackerHook.mjs — main() called with no .then()/.catch() never produces an unhandled rejection', () => {
@@ -108,5 +113,5 @@ describe('costTrackerHook.mjs — main() called with no .then()/.catch() never p
     const res = runHook(['aggregate', runDir, '--run-id', 'X'])
     expect(res.signal).toBeNull()
     expect(typeof res.status).toBe('number')
-  }, PER_SPAWN_TIMEOUT * 2)
+  }, TWO_SPAWN_BUDGET_MS)
 })

@@ -76,7 +76,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits non-zero on a stale-generation append', { timeout: 40000 }, () => {
+  it('exits non-zero on a stale-generation append', { timeout: 45000 }, () => {
     const runDir = makeRunDir()
     try {
       const first = runMarkCheck([runDir, UNIT_ID, 'check-date', '--status', 'pending', '--generation', '3'])

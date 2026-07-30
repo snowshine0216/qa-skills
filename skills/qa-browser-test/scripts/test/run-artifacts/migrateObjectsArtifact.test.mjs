@@ -53,13 +53,13 @@ const evidencePathOf = (runDir) => join(runDir, 'archive', 'run-artifact-migrati
 // bound plus one retry says which of the two actually happened.
 //
 // BUDGETS. A retry multiplies the worst case, so a test's vitest budget must be
-// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
-// that arithmetic. It cannot see spawns made through the module-level helpers
-// below (its documented limit #1), so the budgets here are sized by hand against
-// the same rule rather than left to the gate.
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS, which
+// lib/spawnTimeoutBudget.mjs enforces — including the spawns made through the
+// module-level helpers below, which it could not see when these numbers were
+// first sized by hand.
 const SPAWN_TIMEOUT_MS = 15000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const TWO_SPAWN_BUDGET_MS = 60000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 65000
 
 function runObjectsCli(runDir) {
   return spawnResilient(process.execPath, [OBJECTS_CLI, runDir], {

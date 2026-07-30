@@ -51,14 +51,15 @@ import { attemptResultPath, attemptScratchDir, scenarioContainerDir, unitMetaPat
 // genuine failure can never be retried into a pass.
 //
 // BUDGETS. A retry multiplies the worst case, so every test's vitest budget is
-// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS. lib/spawnTimeoutBudget.mjs enforces
-// that arithmetic and fails the build when it does not hold; the explicit
-// per-test timeouts below exist to satisfy it, not because the tests are slow.
+// spawns x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS.
+// lib/spawnTimeoutBudget.mjs enforces that arithmetic and fails the build when it
+// does not hold; the explicit per-test timeouts below exist to satisfy it, not
+// because the tests are slow.
 const SPAWN_TIMEOUT_MS = 15000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const TWO_SPAWN_BUDGET_MS = 60000
-// 3 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
-const THREE_SPAWN_BUDGET_MS = 90000
+// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 65000
+// 3 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
+const THREE_SPAWN_BUDGET_MS = 95000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')

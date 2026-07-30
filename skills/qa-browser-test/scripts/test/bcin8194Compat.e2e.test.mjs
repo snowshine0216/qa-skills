@@ -157,7 +157,7 @@ const SUBPROCESS_TIMEOUT_MS = 30000
 // retries each once, so its true worst case is 4 x MAX_ATTEMPTS x 30000 = 240000
 // against a 30000 default: an inversion that predates the bounding work and is
 // exactly the shape #374 was filed for, one scope down.
-const FOUR_SPAWN_HOOK_BUDGET_MS = 240000
+const FOUR_SPAWN_HOOK_BUDGET_MS = 245000
 
 // ---------------------------------------------------------------------------
 // Read-only I/O helpers — no writes, ever. Kept at the I/O boundary per repo
