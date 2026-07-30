@@ -684,6 +684,73 @@ describe('buildFinalReportPrompt — Verification Detail', () => {
   })
 })
 
+// The section reported BCIN-8194's gap as 21 of 23 scenarios "recorded nothing".
+// SEVEN of those 21 never ran at all — synthesizeMissingResults invented them so
+// the report's Total counts every PLANNED scenario, and it already knows exactly
+// why each one has nothing: a dormant canary whose master never passed, a
+// scheduling block, or an executor that produced no result.json. Telling a reader
+// that such a scenario "recorded no verification" reads as a negligent executor,
+// which overstates the executor gap by a third and points blame at the wrong
+// place. The real gap is 14 of the 16 that actually ran.
+describe('buildFinalReportPrompt — Verification Detail, a scenario that never ran', () => {
+  const block = (prompt) => prompt.slice(prompt.lastIndexOf('## Verification evidence per scenario'))
+  const absent = (over = {}) => verificationScenario({ result_absent: true, ...over })
+
+  it('says a dormant canary never ran, and names what it was waiting on', () => {
+    const section = block(promptWith({
+      scenarioResults: [absent({
+        scenario_id: 'campaign_74b986fd:canary:mandatory:Library-Subscription:consumption',
+        status: 'conditional',
+        status_reason: 'never unlocked — master campaign_74b986fd:master did not pass',
+      })],
+    }))
+
+    expect(section).toMatch(/not executed/)
+    expect(section).toContain('never unlocked — master campaign_74b986fd:master did not pass')
+    // The executor-gap sentence is the specific thing that must NOT appear: this
+    // scenario had no executor to record anything.
+    expect(section).not.toMatch(/no verification was recorded/)
+  })
+
+  it('says so for a scenario that produced no result.json', () => {
+    const section = block(promptWith({
+      scenarioResults: [absent({ scenario_id: 'campaign_f07c2e0a:master', status: 'blocked', status_reason: 'no result.json produced' })],
+    }))
+
+    expect(section).toMatch(/not executed/)
+    expect(section).toContain('no result.json produced')
+    expect(section).not.toMatch(/no verification was recorded/)
+  })
+
+  // isSchedulingBlocked's branch carries a STRUCTURED reason ({code, detail}),
+  // unlike the other two. Interpolating an object renders "[object Object]" —
+  // which names nothing and is exactly the kind of unreadable filler this section
+  // exists to replace.
+  it('renders a structured status_reason as JSON rather than [object Object]', () => {
+    const section = block(promptWith({
+      scenarioResults: [absent({
+        scenario_id: 'campaign_x:master',
+        status: 'blocked',
+        status_reason: { code: 'DEPENDENCY_UNMET', detail: { producer: 'campaign_w:master' } },
+      })],
+    }))
+
+    expect(section).toContain('DEPENDENCY_UNMET')
+    expect(section).not.toContain('[object Object]')
+  })
+
+  // The distinction has to survive a scenario that ran: a real executor result is
+  // never marked absent, and must keep the sentence that names the executor gap.
+  it('leaves a scenario that DID run with the executor-gap sentence', () => {
+    const section = block(promptWith({
+      scenarioResults: [verificationScenario({ scenario_id: 'campaign_ran:master' })],
+    }))
+
+    expect(section).toMatch(/no verification was recorded/)
+    expect(section).not.toMatch(/not executed/)
+  })
+})
+
 // The shape BCIN-8194 actually has on disk, and the one a first draft of this
 // section dropped entirely: check_results living in the scenario's OWN result.json
 // with NO source_scenario_id and NO unit_id. Their attribution is the file they are
