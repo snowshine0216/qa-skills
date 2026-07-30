@@ -241,4 +241,29 @@ describe('runReportCli — exit codes', () => {
     expect(usage.status).toBe(2)
     expect(usage.stderr).toContain('Usage:')
   })
+
+  // A RELATIVE --run-dir is what anyone typing this from a repo root reaches
+  // for, and it used to die on a stack trace from three frames down:
+  //
+  //   INVALID_LAYOUT_ROOT: main root must be absolute, got "."
+  //
+  // The layout walk is pure path algebra, so `dirname('output')` is '.' — the
+  // run looked managed, claimed a durable slot, and handed '.' to a function
+  // that requires an absolute root. A subprocess, not an in-process call,
+  // because cwd is the input under test and only a child can have its own.
+  it('accepts a run directory relative to cwd, and still files the durable record', { timeout: 45000 }, () => {
+    completeRun(runDir)
+    const relative = join('output', 'qa-browser-test', 'BCIN-1', 'runs', 'run-a')
+
+    const result = spawnResilient(process.execPath, [CLI, '--run-dir', relative, '--generated-at', NOW], {
+      cwd: mainRoot, encoding: 'utf8', timeout: 10000,
+    })
+
+    expect(result.stderr).not.toMatch(/INVALID_LAYOUT_ROOT/)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('finalized')
+    // The durable record is the half that crashed, so its absence is the
+    // regression even when the exit code looks fine.
+    expect(existsSync(join(mainRoot, 'runs', 'qa-browser-test', 'BCIN-1', 'run-a.json'))).toBe(true)
+  })
 })
