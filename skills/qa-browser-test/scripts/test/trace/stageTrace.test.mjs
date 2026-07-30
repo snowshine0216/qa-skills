@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runStageTraced } from '../../lib/trace/stageTrace.mjs'
+import { runStageTraced, beginStageTrace } from '../../lib/trace/stageTrace.mjs'
 import { spawnSignal } from '../../lib/pipeline/spawnSignal.mjs'
 
 function readTrace(runDir) {
@@ -104,6 +104,23 @@ describe('runStageTraced', () => {
     expect(out.bytes).toBe(9)
   })
 
+  // A required input and an optional read are different claims, and the io row
+  // is where the difference is recorded. Passing `declared: true` for every row
+  // — which this module did until the input tables were filled in — reports the
+  // normal absence of a v1 run's frozen manifest as a missing required input.
+  it('carries each declared input’s own required-or-optional flag', async () => {
+    await invoke(async (state) => state, 'final_report')
+
+    const inputs = kinds(readTrace(runDir), 'io').filter((record) => record.direction === 'in')
+    const state = inputs.find((record) => record.path.endsWith('task.json'))
+    const optional = inputs.find((record) => record.path.endsWith('coverage_execution_manifest.json'))
+
+    expect(state.declared).toBe(true)
+    expect(state.present).toBe(true)
+    expect(optional.declared).toBe(false)
+    expect(optional.present).toBe(false)
+  })
+
   it('records a declared output that never landed as absent, not as empty', async () => {
     await invoke(async (state) => state, 'final_report')
 
@@ -122,6 +139,32 @@ describe('runStageTraced', () => {
     }
 
     expect(kinds(readTrace(runDir), 'io').filter((record) => record.direction === 'out')).toEqual([])
+  })
+
+  // The negative contract, at the io table rather than at the writer. Filling in
+  // the input tables put a `join(runDir, …)` in every stage's path where ten of
+  // the thirteen previously had none, so a caller with no runDir went from a
+  // harmless empty declaration to a TypeError out of a function documented as
+  // "never throws" — an instrumentation defect turned into a dead stage, which is
+  // exactly what appendInvocation already wraps its params builder to prevent.
+  it('never throws when the run dir itself is unusable, whichever stage it is', async () => {
+    for (const stage of ['init', 'execution', 'repro_report', 'github_issues']) {
+      const ctx = await beginStageTrace(undefined, stage)
+      expect(ctx, stage).toMatchObject({ stage })
+    }
+  })
+
+  // A table bug on a HEALTHY run dir is a different case: there the trace can be
+  // written, so the failure is recorded in it rather than swallowed.
+  it('records an unresolvable io declaration as a failed step instead of silently declaring nothing', async () => {
+    await beginStageTrace(runDir, 'execution', null, { resolveIo: () => { throw new Error('table exploded') } })
+
+    const step = kinds(readTrace(runDir), 'step').find((record) => record.name === 'declared_io_unresolved')
+    expect(step).toBeTruthy()
+    expect(step.status).toBe('failed')
+    expect(step.reason).toContain('table exploded')
+    // And the stage still opened.
+    expect(kinds(readTrace(runDir), 'stage').map((record) => record.lifecycle)).toEqual(['open'])
   })
 
   // The one thing instrumentation must never do. A run directory that cannot be

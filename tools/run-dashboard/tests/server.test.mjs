@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer, parseArgs } from '../server.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
+import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
@@ -150,6 +151,20 @@ describe('GET /', () => {
     const { text } = await get('/')
     const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
     expect(script).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
+  })
+
+  // The fragment was read exactly once, at load: pasting a new #skill/feature/run
+  // into an already-open tab updated the URL and left the previous run on screen,
+  // breadcrumb and all. Not visibly wrong, just silently stale — which cost real
+  // time twice during #493's verification before the tool, rather than the change
+  // under test, was recognised as the culprit.
+  it('routes a fragment that changes on an already-open page', async () => {
+    const { text } = await get('/')
+    const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
+    expect(script).toMatch(/addEventListener\('hashchange'/)
+    // Through the same routing boot() uses, not a second copy of it.
+    expect(script.match(/openHash\(\)/g).length).toBeGreaterThan(1)
+    expect(script).toMatch(/async function openHash/)
   })
 
   it('draws no run-vs-run subtraction and no time-series graphic', async () => {
@@ -566,6 +581,86 @@ describe('which report you are looking at', () => {
 
   it('serves a committed report as on_disk when the trace is older', async () => {
     expect((await detailFor(RUN_ID)).source).toBe('on_disk')
+  })
+
+  // §2 of leftovers-after-dashboard-enhancements.md. An mtime comparison answers
+  // "was this file touched after the trace", which a hand-written or copied
+  // report passes trivially — and 4 of the 5 committed reports on disk carry
+  // `generated_at: null`, so they did not come from generateRunReport at all.
+  describe('does the committed report come from this trace', () => {
+    // The RECOMPUTED view of the same directory, taken from the tool rather than
+    // guessed. The status matters as much as the verdict: the comparison is
+    // DECLINED when the two run statuses differ, so a hardcoded status would
+    // silently exercise the declined path instead of a disagreement.
+    const recomputedFor = async (runId) => (await detailFor(runId)).detail
+
+    const commit = (report) => writeFileSync(join(runDir2(), 'run_report.json'), JSON.stringify(report), 'utf8')
+
+    const committedLike = (recomputed, completeness) => ({
+      report_schema_version: REPORT_SCHEMA_VERSION,
+      generated_at: '2026-07-30T00:00:00.000Z',
+      run: { run_id: RUN2, status: recomputed.run.status },
+      stages: [],
+      units: [],
+      artifacts: [],
+      llm_calls: [],
+      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
+      metrics: {},
+      completeness,
+      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
+    })
+
+    it('reports a null generated_at as unknown provenance, not as a committed report', async () => {
+      const recomputed = await recomputedFor(RUN2)
+      commit({ ...committedLike(recomputed, recomputed.completeness), generated_at: null })
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('unknown_provenance')
+      expect(body.provenance.stamped).toBe(false)
+    })
+
+    it('says so when the committed numbers disagree with the trace beside them', async () => {
+      // A stage the cost tracker recorded and the trace never did — the
+      // `untraced_stage` violation, written BEFORE the report so the report is
+      // still the newer file and the mtime check still calls it fresh. That is
+      // the point: freshness is not provenance.
+      writeFileSync(join(runDir2(), 'cost_events.jsonl'),
+        `${JSON.stringify({ kind: 'start', stage: 'phase4c', attempt: 1, ts: '2026-07-28T05:00:00.000Z' })}\n`, 'utf8')
+
+      const recomputed = await recomputedFor(RUN2)
+      expect(recomputed.completeness.verdict).not.toBe('pass')
+      commit(committedLike(recomputed, { verdict: 'pass', evaluated: true, reason: null, violations: [] }))
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('on_disk_disagrees_with_trace')
+      expect(body.provenance.comparable).toBe(true)
+      expect(body.provenance.agrees).toBe(false)
+      // Both numbers, labelled which is which — that is the whole question the
+      // screen has to answer, and `differences` is where it is answered.
+      expect(body.provenance.differences).toContainEqual({
+        field: 'completeness.verdict',
+        committed: 'pass',
+        recomputed: recomputed.completeness.verdict,
+      })
+      // The committed report is still what is SERVED. It is real, it is just not
+      // the reduction of this directory.
+      expect(body.detail.completeness.verdict).toBe('pass')
+    })
+
+    it('agrees quietly when the committed report really is the reduction', async () => {
+      const recomputed = await recomputedFor(RUN2)
+      commit(committedLike(recomputed, recomputed.completeness))
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('on_disk')
+      expect(body.provenance.agrees).toBe(true)
+      expect(body.provenance.differences).toEqual([])
+    })
+
+    it('carries provenance on the stamped fixture, and none on a recompute', async () => {
+      expect((await detailFor(RUN_ID)).provenance.stamped).toBe(true)
+      expect((await detailFor(RUN2)).provenance).toBeNull()
+    })
   })
 
   // End to end over a REAL directory, because this is the failure the whole

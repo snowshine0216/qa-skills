@@ -4,41 +4,140 @@
 // phaseDeclaredIo states in its header: a GUESSED path is strictly worse than no
 // declaration, because the completeness gate turns "declared but absent" into a
 // violation, and a path no branch was ever going to write becomes a permanent
-// false one. So the table is short, every entry is grounded in the write site
-// that produces it, and a stage with no run-dir artifact of its own is expected
-// to declare nothing.
+// false one. So every entry is grounded in the read or write site that produces
+// it, and a path this module cannot resolve is left out rather than guessed.
+//
+// What CHANGED (leftovers-after-dashboard-enhancements.md §1): twelve of the
+// thirteen stages used to declare no inputs at all, which was true of the
+// declaration and false of the stage — loadState reads task.json and run.json on
+// every stage without exception. The old header justified each absence with a
+// reason about OUTPUTS. This file's "no stage has an empty input set" case is
+// what stops that from coming back.
 import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
 import { declaredStageIo } from '../../lib/trace/stageDeclaredIo.mjs'
+import { STAGE_HANDLERS } from '../../lib/pipeline/stageDispatch.mjs'
 import { TRACE_PIPELINE } from '../../lib/run-context/stagePipeline.mjs'
 
 const RUN_DIR = '/runs/BCIN-8194'
 
+const ins = (io) => io.filter((row) => row.direction === 'in')
+const outs = (io) => io.filter((row) => row.direction === 'out')
+const paths = (rows) => rows.map((row) => row.path)
+
+const STATE_IN = [
+  { direction: 'in', path: join(RUN_DIR, 'task.json'), declared: true },
+  { direction: 'in', path: join(RUN_DIR, 'run.json'), declared: true },
+]
+
 describe('declaredStageIo', () => {
-  it('declares init’s three run-dir writes', () => {
+  // The dispatcher's table is the population, not this module's own keys: a stage
+  // added to STAGE_HANDLERS without an entry here would otherwise declare nothing
+  // and pass every other case in this file.
+  it('leaves no stage in STAGE_HANDLERS with an empty input set', () => {
+    const empty = Object.keys(STAGE_HANDLERS).filter((stage) => ins(declaredStageIo(stage, RUN_DIR)).length === 0)
+    expect(empty).toEqual([])
+  })
+
+  it('declares the two state files loadState reads, for every stage', () => {
+    for (const stage of Object.keys(STAGE_HANDLERS)) {
+      const declared = paths(ins(declaredStageIo(stage, RUN_DIR)))
+      expect(declared.slice(0, 2), stage).toEqual([join(RUN_DIR, 'task.json'), join(RUN_DIR, 'run.json')])
+    }
+  })
+
+  // init CREATES the state files. On a fresh run they are absent when it opens,
+  // which is the normal shape rather than a missing input — the same reason
+  // phaseDeclaredIo makes them optional for phase0.
+  it('init reads the state files optionally, because it is the stage that creates them', () => {
+    const state = ins(declaredStageIo('init', RUN_DIR)).filter((row) => row.path.endsWith('.json') && !row.path.includes('seed'))
+    expect(state.every((row) => row.declared === false)).toBe(true)
+  })
+
+  it('every other stage requires the state files it resumes from', () => {
+    for (const stage of Object.keys(STAGE_HANDLERS).filter((name) => name !== 'init')) {
+      const task = ins(declaredStageIo(stage, RUN_DIR)).find((row) => row.path === join(RUN_DIR, 'task.json'))
+      expect(task.declared, stage).toBe(true)
+    }
+  })
+
+  it('declares init’s optional seed lock and its three run-dir writes', () => {
     expect(declaredStageIo('init', RUN_DIR)).toEqual([
-      { direction: 'out', path: join(RUN_DIR, 'task.json') },
-      { direction: 'out', path: join(RUN_DIR, 'run.json') },
-      { direction: 'out', path: join(RUN_DIR, 'context', 'environment.json') },
+      { direction: 'in', path: join(RUN_DIR, 'task.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'run.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'objects_to_create.seed.json'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'task.json'), declared: true },
+      { direction: 'out', path: join(RUN_DIR, 'run.json'), declared: true },
+      { direction: 'out', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
     ])
   })
 
   it('declares what dependency_classification reads', () => {
     expect(declaredStageIo('dependency_classification', RUN_DIR)).toEqual([
-      { direction: 'in', path: join(RUN_DIR, 'context', 'qa_plan_input.md') },
-      { direction: 'in', path: join(RUN_DIR, 'context', 'environment.json') },
+      ...STATE_IN,
+      { direction: 'in', path: join(RUN_DIR, 'events.jsonl'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'context', 'qa_plan_input.md'), declared: true },
+      { direction: 'in', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
     ])
   })
 
-  it('declares final_report’s one output', () => {
+  it('declares final_report’s one output beside the inputs it reads', () => {
     expect(declaredStageIo('final_report', RUN_DIR)).toEqual([
-      { direction: 'out', path: join(RUN_DIR, 'final_report.md') },
+      ...STATE_IN,
+      { direction: 'in', path: join(RUN_DIR, 'final_report.md'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'events.jsonl'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'coverage_execution_manifest.json'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'final_report.md'), declared: true },
     ])
   })
 
-  it('answers an empty list for a stage with no grounded run-dir artifact', () => {
-    expect(declaredStageIo('profile_collection', RUN_DIR)).toEqual([])
-    expect(declaredStageIo('user_plan_approval', RUN_DIR)).toEqual([])
+  it('declares what repro_report reads, including the report the subagent is pointed at', () => {
+    expect(declaredStageIo('repro_report', RUN_DIR)).toEqual([
+      ...STATE_IN,
+      { direction: 'in', path: join(RUN_DIR, 'coverage_execution_manifest.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
+      { direction: 'in', path: join(RUN_DIR, 'final_report.md'), declared: false },
+    ])
+  })
+
+  // The frozen manifest exists only on a coverage-contract v2/v3 run, and every
+  // read of it passes a null default. Declaring it required would report the
+  // normal v1 shape as a missing input — the trap `declared: false` exists for.
+  it('declares the frozen coverage manifest optionally wherever it is read', () => {
+    const readers = ['test_plan', 'review', 'user_plan_approval', 'object_creation', 'execution', 'final_report', 'repro_report']
+    for (const stage of readers) {
+      const manifest = ins(declaredStageIo(stage, RUN_DIR))
+        .find((row) => row.path === join(RUN_DIR, 'coverage_execution_manifest.json'))
+      expect(manifest, stage).toBeTruthy()
+      expect(manifest.declared, stage).toBe(false)
+    }
+  })
+
+  // context/environment.json is written unconditionally by initScaffold.mjs:50,
+  // so a stage that reads it can require it even though every reader passes a
+  // `{}` fallback.
+  it('requires context/environment.json wherever it is read', () => {
+    const readers = ['dependency_classification', 'test_plan', 'review', 'execution', 'repro_report']
+    for (const stage of readers) {
+      const env = ins(declaredStageIo(stage, RUN_DIR)).find((row) => row.path === join(RUN_DIR, 'context', 'environment.json'))
+      expect(env, stage).toBeTruthy()
+      expect(env.declared, stage).toBe(true)
+    }
+  })
+
+  // The two reads this module deliberately cannot name: run-artifacts'
+  // repository boundary owns the `test_progress.md` and `objects_to_create.json`
+  // literals (test/run-artifacts/repositoryBoundary.test.mjs), and this module is
+  // not on that allowlist. The omission is the boundary holding, not an oversight
+  // — which is only safe to leave undeclared because the state files already put
+  // every stage above an empty input set.
+  it('names neither legacy artifact literal, because the repository boundary owns them', () => {
+    for (const stage of Object.keys(STAGE_HANDLERS)) {
+      for (const row of declaredStageIo(stage, RUN_DIR)) {
+        expect(row.path.endsWith('test_progress.md'), `${stage} ${row.path}`).toBe(false)
+        expect(row.path.endsWith('objects_to_create.json'), `${stage} ${row.path}`).toBe(false)
+      }
+    }
   })
 
   it('answers an empty list for a name that is not a stage at all', () => {
@@ -68,6 +167,18 @@ describe('declaredStageIo', () => {
       const lastIn = io.map((row) => row.direction).lastIndexOf('in')
       if (firstOut !== -1 && lastIn !== -1) expect(lastIn).toBeLessThan(firstOut)
       for (const row of io) expect(row.path.startsWith(RUN_DIR)).toBe(true)
+    }
+  })
+
+  // The artifact ledger keys on path, so one path declared twice in the same
+  // direction inflates `declared_in` and makes the count disagree with the list
+  // rendered beside it.
+  it('declares no path twice in the same direction', () => {
+    for (const entry of TRACE_PIPELINE) {
+      for (const direction of [ins, outs]) {
+        const rows = paths(direction(declaredStageIo(entry.stage, RUN_DIR)))
+        expect(new Set(rows).size, entry.stage).toBe(rows.length)
+      }
     }
   })
 })
