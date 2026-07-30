@@ -59,6 +59,22 @@ describe('parseArgs', () => {
   it('rejects an unknown option instead of ignoring it', () => {
     expect(parseArgs(['--nope']).error).toMatch(/Unknown option/)
   })
+
+  // An UNPARSEABLE --generated-at used to sail through as a usage error nobody
+  // raised, and 0.15.75.0 made that expensive. The raw string is written straight
+  // into `generated_at`, where `isStamped` accepts any non-empty string — so the
+  // dashboard would report ORIGIN ESTABLISHED for a report stamped `yesterday`,
+  // while `classifyRunStatus` got an unparseable `now`, fell back to a null, and
+  // answered `abandoned`. A typo would have manufactured exactly the provenance
+  // this subsystem exists to refuse to invent, and given it a fabricated status.
+  it('rejects a --generated-at that is not a parseable timestamp', () => {
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', 'yesterday']).error).toMatch(/--generated-at/)
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', 'garbage']).error).toBeTruthy()
+    // Still accepted: a real ISO instant, and an omitted flag (which now means
+    // "stamp the real clock" rather than "leave it null").
+    expect(parseArgs(['--run-dir', '/a', '--generated-at', GENERATED_AT]).error).toBeUndefined()
+    expect(parseArgs(['--run-dir', '/a']).error).toBeUndefined()
+  })
 })
 
 describe('runReportCli — single run', () => {

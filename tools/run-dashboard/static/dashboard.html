@@ -1155,28 +1155,59 @@ const provenanceValue = (value) => (Array.isArray(value)
 // pilot read `pass / 0` on screen while a fresh reduction of the same directory
 // gave `fail / 4`.
 //
-// TWO DIFFERENT CAVEATS, said differently:
+// THREE DIFFERENT CAVEATS, said differently:
 //   unstamped   — the file's ORIGIN is unknown. Stronger than "possibly stale",
 //                 because a report nothing wrote can say anything at all.
 //   disagrees   — the file came from the reducer, but not from a reduction of
 //                 this directory as it stands. Both sets of numbers, per field.
+//   not checked — the comparison was DECLINED, so neither of the above is known.
+//                 The one thing that declines it is the run's status having moved
+//                 on, and that is exactly when the committed verdict is suspect.
 //
-// Silent when the report is stamped AND agrees: a banner on every healthy run is
-// one readers learn to scroll past.
+// Silent ONLY when the report is stamped AND the comparison actually ran AND it
+// agreed: a banner on every healthy run is one readers learn to scroll past.
+//
+// WHY `comparable` IS IN THE GUARD, added in 0.15.75.0 with the default stamp
+// that made it necessary. `checkCompleteness` stands down for an `in_progress`
+// run and records `not_yet_evaluated` with zero violations. Before the default
+// stamp, a report written mid-flight was unstamped, so it (a) classified as
+// `abandoned` and carried the run's real violations anyway, and (b) rendered the
+// unstamped banner regardless. Now such a report is stamped and honestly records
+// `in_progress / not_yet_evaluated / 0` — and once the run dies, a fresh
+// reduction says `abandoned / fail / N`, the statuses differ, and the comparison
+// is declined. With `stamped && !disagrees` as the only guard that combination
+// rendered NOTHING: a run that crashed hours ago showed a clean gate and zero
+// violations behind a cyan "committed report" badge, with nothing on screen
+// saying the verdict had been computed against a status that no longer holds.
+// Reproduced before this was changed — committed `not_yet_evaluated / 0` against
+// a recomputed `fail / 1 missing_declared_artifact`.
+//
+// This does NOT collapse "cannot compare" into "disagrees" — that stays null, the
+// banner stays amber, and the numbers are not presented as wrong. The module's
+// warning about a caveat that fires on the passage of time is respected because a
+// FINALIZED run's status is terminal and never moves, so this cannot fire on a
+// report written at finalize, which is where reports are normally written.
 function provenanceBanner(provenance) {
   if (!provenance) return null
   const disagrees = provenance.agrees === false
-  if (provenance.stamped && !disagrees) return null
+  const checked = provenance.comparable && !disagrees
+  if (provenance.stamped && checked) return null
 
-  const lead = provenance.stamped
+  const lead = disagrees
     ? [el('b', { text: 'This committed report disagrees with its own trace. ' }),
       'It is stamped, so the reducer wrote it — but not from a reduction of THIS run directory as it stands '
       + 'now. What is rendered below is the committed file; the fresh reduction is beside it, field by field.']
-    : [el('b', { text: 'Origin unproven. ' }),
-      'This run_report.json carries no generated_at stamp, so nothing in the file says which reduction '
-      + 'produced it. Read that as “cannot be established”, not as “hand-edited”: the writers stamp only '
-      + 'when run with --generated-at, so every report on disk is currently unstamped. The comparison '
-      + 'below is what actually checks these numbers against the trace.']
+    : provenance.stamped
+      ? [el('b', { text: 'Not checked against its trace. ' }),
+        'This report is stamped, so the reducer wrote it — but it could not be compared with a fresh reduction '
+        + 'of this directory, so whether its numbers still hold is unknown. That matters most for the '
+        + 'completeness gate: it stands down for a run that was in progress when the report was written, and '
+        + 'records no violations for it. Recompute before trusting the verdict below.']
+      : [el('b', { text: 'Origin unproven. ' }),
+        'This run_report.json carries no generated_at stamp, so nothing in the file says which reduction '
+        + 'produced it. Read that as “cannot be established”, not as “hand-edited”: the writers have stamped '
+        + 'by default only since 0.15.75.0, and reports written before that were deliberately not '
+        + 'retro-filled. The comparison below is what actually checks these numbers against the trace.']
 
   // Not `dl.kv`: its first column is 136px, and these field names are longer
   // than that — the value column landed on top of the label. The values can be a

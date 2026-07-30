@@ -73,6 +73,17 @@ describe('parseArgs', () => {
   it('rejects an unknown option rather than ignoring it', () => {
     expect(parseArgs(['--run-dir', 'a', '--nope']).error).toMatch(/--nope/)
   })
+
+  // See the qa-plan-orchestrator twin for the full reasoning. Short version: the
+  // raw string lands in `generated_at`, `isStamped` accepts any non-empty string,
+  // so an unparseable value would report ORIGIN ESTABLISHED while
+  // classifyRunStatus got a null `now` and answered `abandoned` — a typo
+  // manufacturing the provenance this subsystem refuses to invent.
+  it('rejects a --generated-at that is not a parseable timestamp', () => {
+    expect(parseArgs(['--run-dir', 'a', '--generated-at', 'yesterday']).error).toMatch(/--generated-at/)
+    expect(parseArgs(['--run-dir', 'a', '--generated-at', '2026-07-24T14:00:00.000Z']).error).toBeUndefined()
+    expect(parseArgs(['--run-dir', 'a']).error).toBeUndefined()
+  })
 })
 
 describe('runReportCli — the gap-4 regression', () => {

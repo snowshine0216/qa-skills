@@ -123,7 +123,7 @@ is not. The response says which, in one field, and the badge on the Run record c
 | `source` | Means |
 |---|---|
 | `on_disk` | the committed report, stamped, and it agrees with a fresh reduction of its own directory |
-| `unknown_provenance` | the committed report carries **no `generated_at`**, so nothing in the file says which reduction produced it |
+| `unknown_provenance` | the committed report carries **no `generated_at`**, so nothing in the file says which reduction produced it — a report written before `0.15.75.0`, or one nothing here wrote |
 | `on_disk_disagrees_with_trace` | stamped, and its numbers are **not** the ones this directory reduces to. Both sets are shown, field by field |
 | `on_disk_staleness_unknown` | the mtime comparison could not be made (a dangling symlink, an EIO) — blindness reported as blindness, never as freshness |
 | `recomputed_stale` | the trace is newer than the report, so the report was ignored |
@@ -139,16 +139,22 @@ null`) when the run's status changed since the report was written, because the c
 evaluated against that status and a warning that fires on the passage of time is one readers learn to
 dismiss.
 
-**Read `unknown_provenance` as "origin cannot be established", not as "hand-edited".** Both
-`runReportCli`s pass `generatedAt` only when `--generated-at` is given — a flag whose purpose is to PIN
-the clock for reproducible output — so a report written on the ordinary path is unstamped by
-construction, and **every `run_report.json` on disk is currently unstamped**. The label is therefore
-true of all of them and distinguishes none of them; the comparison is what does the work today.
-Stamping by default is upstream work on the writers, recorded in `TODOS.md`.
+**Read `unknown_provenance` as "origin cannot be established", not as "hand-edited".** Since
+`0.15.75.0` `generateRunReport` stamps `generated_at` from the real clock at the write boundary, so a
+report written on the ordinary path IS stamped and `--generated-at` is the override it always meant to
+be. Before that the flag was the only way to get a stamp, so every report was unstamped by
+construction and the label was true of all of them and distinguished none.
 
-Measured on the five committed reports on disk when this shipped: all five unstamped, and one of them
-disagrees with its own trace — `20260727T111947Z-b9510658` lists the same `missing_declared_artifact`
-violation twice where the reducer produces it once. That divergence was not detectable before.
+One boundary stays open on purpose: reports written before `0.15.75.0` were **not retro-filled**, because
+stamping an old file with a later clock would manufacture exactly the evidence this check looks for. So
+an unstamped report means "written before `0.15.75.0`, or not written by `generateRunReport` at all" —
+which an old file and a fabricated one both satisfy. `agrees` is the half that tells them apart.
+
+Measured on the five committed reports on disk after the stamp landed: four unstamped (all written
+before it), one stamped, and one of the four disagreeing with its own trace —
+`20260727T111947Z-b9510658` lists the same `missing_declared_artifact` violation twice where the reducer
+produces it once. That divergence was not detectable before. Its cause was diagnosed, annotated and
+repaired; see `docs/handoffs/2026-07-30-default-report-stamp.md`.
 
 ## Annotations — the one thing here a human writes
 
