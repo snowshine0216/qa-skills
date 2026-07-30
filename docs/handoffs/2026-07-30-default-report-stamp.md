@@ -17,7 +17,10 @@ build-or-declare call on the dashboard page's missing DOM test.
 - Worktree: `.claude/worktrees/qa-browser-test-trace-analysis-ffc35b` (reused; the predecessor branch
   was already merged, so this is a fresh branch in a preserved worktree).
 - VERSION: `0.15.75.0`
-- PR: see the release commit.
+- PR: [#509](https://github.com/xuyin_mstr/qa-skills/pull/509) — open, **not merged** (merge only on
+  explicit instruction). Five commits: the default stamp, the flag validation, the dashboard banner fix
+  plus its jsdom harness, this handoff, and the release bump.
+- Pre-push gate: **107 files, 1839 tests** green in one invocation.
 
 ## Environment & ports
 
