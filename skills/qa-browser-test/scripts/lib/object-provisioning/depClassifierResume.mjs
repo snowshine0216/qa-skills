@@ -72,20 +72,19 @@ export async function resumeDepClassifier(state, runDir, spawnCount) {
     await promoteClassifierOutput(runDir, stagingPath)
   }
 
+  // A manifest on disk is the authoritative signal, so this returns whatever
+  // completeFromOutput decided — the completed state, or null meaning seed entries were
+  // dropped and another dispatch is owed. It must NOT fall through to the missing-output
+  // report: the manifest is demonstrably present here, so that prose would be false (and in
+  // the canonical layout objects_to_create is a DIRECTORY, so its filename would be wrong
+  // too). completeFromOutput has already recorded its own seed-drop entry and already
+  // throws at the cap, so this is otherwise behaviour-identical, and it makes the below-cap
+  // path agree with the at-cap path. Leaving the known-bad manifest in place for the
+  // re-dispatch is safe: the classifier overwrites it on completion and this arm
+  // re-validates from scratch on every entry, so the stage never completes with it.
+  // Decision: docs/decisions/2026-07-30-six-open-product-questions.md (#453).
   const output = await readObjectsManifest(runDir)
-  if (output) {
-    const completed = await completeFromOutput(state, runDir, spawnCount, output)
-    if (completed) return completed
-    // Seed entries were dropped — fall through to re-emit a fresh spawn manifest. The
-    // re-dispatched classifier overwrites the manifest on completion, and this arm
-    // re-validates from scratch on every entry, so leaving the known-bad manifest in
-    // place until then is safe: the stage never completes with it.
-    //
-    // The fall-through also reaches the missing-output report below, whose prose says the
-    // manifest is absent when it is not. Long-standing behavior, pinned as such by
-    // test/object-provisioning/dependencyClassificationStageOrdering.test.mjs (O3) rather
-    // than quietly changed inside a decomposition.
-  }
+  if (output) return await completeFromOutput(state, runDir, spawnCount, output)
 
   await reportOutcome(runDir, missingOutputOutcome(spawnCount))
   return null
