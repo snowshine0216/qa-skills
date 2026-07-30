@@ -2,10 +2,10 @@
 
 ## Surfaced by the default-report-stamp pass (v0.15.75.0) — recorded, not fixed
 
-The first three came out of that change's own pre-landing review, which also found one masking bug that
-**was** fixed before landing (`provenanceBanner` no longer stays silent on a declined comparison — see
-its header for the reproduction). These are the ones deliberately left. The last was noticed while
-measuring every committed report's provenance with the dashboard's own registry.
+The three open ones came out of that change's own pre-landing review, which also found one masking bug
+that **was** fixed before landing (`provenanceBanner` no longer stays silent on a declined comparison —
+see its header for the reproduction). They are deliberately left. The fourth was found by measuring
+every committed report's provenance and was fixed on `main` by another session mid-review.
 
 - [ ] **A negative run age reads as `in_progress`, so a clock-skewed run's violations are suppressed
   until wall-clock catches up.** `classifyRunStatus` ends `nowMs - activityMs > stalenessMs ? abandoned
@@ -40,18 +40,15 @@ measuring every committed report's provenance with the dashboard's own registry.
   `null`, so any race was byte-idempotent and invisible; now every write is unique and nothing verifies
   the pair. `output/` and `runs/` are a shared store multiple sessions write to, so the interleaving is
   the realistic case, not the crash.
-- [ ] **`qa-browser-test` has no entry in `tools/run-dashboard/skillRegistry.mjs`, so its reports are
-  reduced against an EMPTY pipeline.** The registry holds one skill, `qa-plan-orchestrator`, and
-  `skillProfile` answers `EMPTY` for everything else — so the recomputed half of the provenance
-  comparison for a qbt run is computed with **no reserved row set**, which is a different completeness
-  question than the one the committed report answered. It happened to `agree` for the one qbt report on
-  disk (`20260728T100433Z-e4466533`), so nothing is visibly wrong today; that is luck, not a property.
-  A qbt run whose report was written WITH its 13-stage pipeline and recomputed without it could report
-  a divergence that says nothing about the file. `TRACE_PIPELINE` already exists at
-  `skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs` — the entry is a few lines. Worth
-  doing before the stratified-5 backtest puts more qbt runs in the store. Note the page still renders
-  either way, because a committed report carries its own stages; this is about what it is COMPARED
-  against.
+- [x] **`qa-browser-test` had no entry in `tools/run-dashboard/skillRegistry.mjs`, so its reports were
+  reduced against an EMPTY pipeline.** Measured during this pass (the qbt report on disk reduced with
+  `pipeline=0`), and **fixed independently on `main` by `3fc93748` while this branch was in review** —
+  the registry now carries qa-browser-test's `TRACE_PIPELINE` and its `events.jsonl` cost channel. Kept
+  as a closed entry rather than deleted because the finding and the fix came from two different
+  sessions on the same day, and the next reader deserves to know the measurement was real: the
+  recomputed half of the provenance comparison was being computed with no reserved row set, which is a
+  different completeness question than the one the committed report answered. It happened to `agree`
+  for the one qbt report on disk, which was luck rather than a property.
 
 ## Surfaced by the declared-inputs / report-provenance pass (v0.15.74.0) — all three closed in v0.15.75.0
 

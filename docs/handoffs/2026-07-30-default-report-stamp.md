@@ -131,13 +131,14 @@ build-or-declare call on the dashboard page's missing DOM test.
   session you sit with, not a job you queue. `BCIN-8171` run `20260729T032131Z-ea228563` is on disk and
   `in_progress` — look at it in the dashboard before deciding to resume or restart. **Runs it produces
   will now be stamped**, which is what §1 was sequenced before it for.
-- [ ] **`qa-browser-test` has no entry in `tools/run-dashboard/skillRegistry.mjs`**, so its committed
-  reports are reduced against an EMPTY pipeline (`pipeline=0` in this session's measurement). A
-  committed report carries its own stages so the page still renders, but the recomputed side of the
-  provenance comparison is computed without a reserved row set — which is a different completeness
-  question than the one the committed report answered. It happened to agree for the one qbt report on
-  disk. Worth an entry before the backtest puts more qbt runs in the store. **Noticed here, not fixed
-  — it is out of scope for a stamping change.**
+- [x] ~~**`qa-browser-test` has no entry in `tools/run-dashboard/skillRegistry.mjs`**~~ — measured here
+  (`pipeline=0` for the one qbt report on disk) and **fixed on `main` by `3fc93748` while this branch
+  was in review**, which also registered its `events.jsonl` cost channel. Nothing left to do; noted so
+  the finding is not re-derived.
+- [ ] **Three findings from this branch's own review are open, in `TODOS.md`**: a negative run age
+  reading as `in_progress` under clock skew (the fix is a status-semantics choice, not a line of code), a
+  stood-down completeness verdict reaching the DURABLE record where nothing warns that tier, and
+  `writeJson` being non-atomic so a torn twin is observable now that every write is unique.
 
 ## Deviations
 
