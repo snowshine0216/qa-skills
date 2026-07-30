@@ -168,7 +168,16 @@ four concentrated areas. Ranked by value.
 
 ---
 
-## 5. `createStrategyTestRepoFixture` runs 13 children per TEST
+## 5. `createStrategyTestRepoFixture` runs 13 children per TEST — **DONE 2026-07-30**
+
+**Landed.** The helper builds one template per recipe per worker and hands each caller an
+APFS clone: 117 -> 48 git/cp children across the four callers, with the isolation proved by
+`skills/qa-browser-test/scripts/test/testHelpers.test.mjs` and two negative controls. Full
+writeup, including the three pieces of dead fixture setup found and deliberately left alone,
+is in `TODOS.md` under "The third file of that family". Two corrections to the prompt below:
+**four** test files use the helper, not five, and `IMPORTED-HELPER` is **left open** — the
+new gate does NOT see these execs either, because it too declines to follow an imported
+helper; what changed is that they are now bounded inside the helper.
 
 > Unchanged from `2026-07-30-next-prompts.md` prompt 5, and now clearly one of a family of
 > three with the two files in prompt 3 above.

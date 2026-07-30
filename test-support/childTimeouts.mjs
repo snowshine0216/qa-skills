@@ -153,6 +153,10 @@ export const BASH_TIMEOUT_MS = 60000
 // today starts failing.
 //
 // This file is a genuine cost-and-design problem, not something a bound fixes:
-// see the note in TODOS.md. It is the same shape as prompt 5's
-// `createStrategyTestRepoFixture` question.
+// see the note in TODOS.md. It was the same shape as the
+// `createStrategyTestRepoFixture` question, which was answered on 2026-07-30 the
+// way this one would have to be — by removing repeated work rather than by
+// re-timing the child. That fixture rebuilt a whole git repo per test and now
+// builds one template per worker and clones it; see
+// skills/qa-browser-test/scripts/test/testHelpers.mjs.
 export const ORCHESTRATOR_TIMEOUT_MS = 120000
