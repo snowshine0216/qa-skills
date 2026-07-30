@@ -188,14 +188,21 @@ function reportFor({ mainRoot, skill, feature, runId }) {
 //
 //   1. UNSTAMPED — origin cannot be established from the file. That outranks any
 //      comparison of its contents, including one that happens to agree, which a
-//      copy of a sibling run's report can. Note that the writers only stamp when
-//      `--generated-at` is passed, so this currently fires on every report on
-//      disk; reportProvenance.mjs's header says what the field can and cannot
-//      support until that changes.
+//      copy of a sibling run's report can. Since 0.15.75.0 the writers stamp by
+//      DEFAULT, so this no longer fires on everything: it now means "written
+//      before that, or not written by generateRunReport at all". Reports already
+//      on disk were deliberately not retro-filled.
 //   2. DISAGREES with its own trace. The numbers are real and served, but they
 //      are not the ones this directory reduces to.
 //   3. Staleness could not be measured (`on_disk_staleness_unknown`) — blindness,
 //      reported as blindness rather than as freshness.
+//
+// A DECLINED comparison (`comparable: false`, `agrees: null`) deliberately does
+// NOT get a source value of its own, and this is the one place the badge is
+// weaker than the page: it falls through to `on_disk`. Adding an eighth `source`
+// would be a breaking change to a set consumers branch on exhaustively, per
+// REPORT_SCHEMA_VERSION's rule. `provenanceBanner` is what surfaces it instead —
+// see its header for why silence there was hiding a crashed run's violations.
 function onDiskSource(staleness, provenance) {
   if (!provenance.stamped) return 'unknown_provenance'
   if (provenance.comparable && !provenance.agrees) return 'on_disk_disagrees_with_trace'
@@ -203,8 +210,14 @@ function onDiskSource(staleness, provenance) {
 }
 
 function computed(runDir, skill) {
-  const inputs = collectRunInputs(runDir)
-  const { pipeline } = skillProfile(skill)
+  // `costEvents` comes from the registry beside the pipeline, not from the lib
+  // default. The default is qa-plan-orchestrator's filename, so a
+  // qa-browser-test run recomputed with it finds no cost channel at all and
+  // reports all 13 reserved phases `not_run` — a healthy run rendered as one
+  // that never started. skillRegistry.mjs says why the gate registers the name
+  // rather than trying both.
+  const { pipeline, costEvents } = skillProfile(skill)
+  const inputs = collectRunInputs(runDir, { costEventsFilename: costEvents })
   return {
     report: buildRunReport({ ...inputs, pipeline, generatedAt: new Date().toISOString() }),
     // Without a pipeline there is no RESERVED row set, so a phase that never
