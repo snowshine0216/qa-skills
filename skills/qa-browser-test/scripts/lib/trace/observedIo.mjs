@@ -48,6 +48,15 @@
 // record is ALREADY at 103 KB rather than under the ~100 KB it is meant to hold
 // for the life of the feature.
 //
+// THOSE NUMBERS ARE NO LONGER HAND-MEASURED. indexIo.mjs reads the record's byte
+// size on every index build and the L1 timeline shows it per run, so the next
+// person to reopen this decision reads a measurement instead of re-deriving one.
+// It is REPORTED, not gated, precisely because of the 103,476 above: a ratchet
+// would fail on day one. The per-run shape is what makes it useful — BCIN-8194's
+// four qa-plan-orchestrator records run 20,445 -> 21,393 -> 67,691 -> 73,086
+// bytes, so the budget's real risk is growth per run, which a feature total would
+// have hidden.
+//
 // SIZE IS NOT THE STRONGEST REASON THOUGH. The durable record exists to outlive
 // `output/` being cleaned and a worktree being deleted — but a screenshot's row
 // is only useful while the screenshot itself exists, and it does not survive

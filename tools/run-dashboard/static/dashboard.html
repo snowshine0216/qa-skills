@@ -775,6 +775,11 @@ function renderL1() {
         ? [tag((run.gate_verdict || '?') + ' · ' + num(run.gate_violations) + 'v', run.gate_verdict === 'fail' ? 'red' : 'green')]
         : [tag('not indexed', 'amber')]),
       el('td', { cls: 'nowrap', text: run.version_label }),
+      // The durable record's measured size, against the ~100 KB budget the layer
+      // had only ever stated in prose. REPORTED, NEVER GATED — BCIN-8194's is
+      // already past it, so a red pill would be red on every row. An em dash is a
+      // record nothing measured; `0 B` would claim an empty file.
+      el('td', { cls: 'nowrap fainter', title: 'durable record size; ~100 KB budget, reported not enforced', text: bytes(run.durable_bytes) }),
       // The fingerprint column shows the cohort key, and an unstamped run shows
       // an em dash rather than the word `unknown` — printing `unknown` twice in
       // a column invites the reader to pair the two rows, which is the exact
@@ -810,7 +815,7 @@ function renderL1() {
       el('thead', {}, [el('tr', {}, [
         el('th', { style: 'width:20px' }), el('th', { text: 'Skill' }), el('th', { text: 'Run ID' }), el('th', { text: 'Started' }),
         el('th', { text: 'Finalized' }), el('th', { text: 'Status' }), el('th', { text: 'Completeness gate' }),
-        el('th', { text: 'Version' }), el('th', { text: 'Cohort' }), el('th', { text: 'Metrics' }),
+        el('th', { text: 'Version' }), el('th', { text: 'Record' }), el('th', { text: 'Cohort' }), el('th', { text: 'Metrics' }),
       ])]),
       body,
     ])]),
