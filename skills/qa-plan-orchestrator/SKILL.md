@@ -87,6 +87,7 @@ Every option `run.sh --help` prints is documented here;
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
 - `--request-file <path>` — **Always pass this.** A file holding the operator's VERBATIM request — the words they actually typed, not a paraphrase and not a reconstruction. Captured into `task.raw_user_request_text` and into `run.json`'s `operator_request` beside its `sha256`, where `run_report.json` and the run-trace dashboard read it. A file rather than an inline argument because a real request is multi-line and full of quotes and URLs that a shell argument mangles. **First capture wins:** `applyRequestModel` mines this field for the seed Confluence URL, supporting issue keys and research topics on every load, so a later invocation cannot replace it and re-route a run already in flight — a different request is recorded as an amendment instead. Omitting the flag is not an error; the run simply records that no prompt was captured, and the dashboard says so rather than showing a blank.
 - `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
+- `--confirm-collapse <dimension:class>=<accept|reject>` — Answers one spine collapse Phase 2.5 halted on (`HALT_COLLAPSE_UNCONFIRMED`, exit 8, Stage 6 / P2.5.3 — see the [Collapse confirmation gate](#collapse-confirmation-gate--exit-code-8) section below). `accept` means the folded values are genuinely equivalent and only the representative needs testing; `reject` means the resolver's proposed collapse is wrong and every value keeps its own coverage. **Repeatable** — one flag per `<dimension>:<class>` key — so a run with several unconfirmed proposals can answer all of them in one invocation. The answer is persisted to `references/collapse-map/<KEY>.json` with a signature (`FQPO_COLLAPSE_DECIDED_BY`, else `JIRA_EMAIL`/`USER`) and a timestamp, and is replayed on every later run of this feature — asked ONCE per collapse, like `--feature-type`. **No agent may choose this on an operator's behalf**, and a cross-surface (Workstation/Webstation/Library/…) claim always halts on first sight regardless of the resolver's stated confidence.
 - `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
 - `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: diff the hand-edited `qa_plan_final.md` against new evidence and merge (idempotent). It has its own argument parser and accepts only `--allow-provisional-ux` and `--feature-type`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead).
 - `--help` / `-h` — Print usage and exit 0.
@@ -636,7 +637,93 @@ at all). See the ADR 0025 amendment for the full trace; do not re-add
 | 3 | `HALT_UX_PREFLIGHT` — Figma/UX evidence preflight (Phase 0.5 and its `--refine` mirror) |
 | 4 | `HALT_REFINE_PARSE` — `--refine` baseline parse-lint halt |
 | 5 | `HALT_ROUTING_UNCONFIRMED` — the ask-once feature-decision gate (both fresh and `--refine`) |
-| **6** | **new** — required-consumption gate (§3 above), both fresh and `--refine` |
+| 6 | required-consumption gate (§3 above), both fresh and `--refine` |
+| 7 | `HALT_AGENT_IDENTITY_UNRESOLVED`, the spawn-time agent-identity gate (§ below) |
+| **8** | **new** — `HALT_COLLAPSE_UNCONFIRMED`, the phase-2.5 collapse-confirmation gate (§ below) |
+
+### Agent-identity gate — exit code 7
+
+Every dispatch this skill makes must name an agent that exists in **both**
+`.github/agents/` and `.claude/agents/` and declares a `model:` of `haiku`,
+`sonnet` or `opus`. `assertAgentIdentity` (in `scripts/lib/spawn/`) checks this
+before any manifest is written, so a run that could not attribute its llm call
+does not make the call either.
+
+The names live in one place, `scripts/lib/spawn/agentNames.mjs` — per phase, per
+phase-1 source family, plus the supporting-issue and UX-probe dispatches. The
+gate reports **every** unresolved agent in a fan-out at once, not just the first,
+because phase 1 dispatches four families in a single manifest.
+
+Why it is a halt rather than a warning: the model a subagent runs at is honored
+only when it is invoked BY `agentName`, so an anonymous dispatch does not merely
+lose its label on the dashboard — it loses the model pin too, and silently runs
+at whatever the dispatching session happened to be using. That is the 2026-07-28
+BCIN-8194 pilot's P4b.1/P4b.2 annotations, and this gate is what makes them
+unrepeatable rather than merely visible.
+
+### Collapse confirmation gate — exit code 8
+
+The spine resolver's `role: "collapsed"` values are class-level coverage
+claims — "every member of this equivalence class behaves like its
+representative, so testing the representative tests them all". Accepted
+wrongly, a collapse removes scenarios and nothing downstream can tell
+"equivalent" from "quietly dropped". Stage 6 (P2.5.3) of the 2026-07-30
+BCIN-8194 annotation fix plan turns that from a claim the resolver can make
+unilaterally into a decision an operator confirms once, and keeps.
+
+`scripts/lib/spine/collapseGate.mjs`'s `enforceCollapseConfirmation` runs in
+`runPhase2_5.mjs` right after `resolveOrDispatchSpine` returns a candidate
+spine, and BEFORE that spine is handed to `finalizeAndValidateSpineResult`:
+
+1. `collapseProposals.mjs` collects one proposal per `(dimension, class)` that
+   has at least one `collapsed` value, flagging any proposal that spans more
+   than one Surface platform (Library/Workstation/BIWeb/…) as `parity`.
+2. `collapseDecisionGate.mjs` partitions those proposals against
+   `references/collapse-map/<KEY>.json` (`collapseMapStore.mjs`, modelled on
+   `design/designMapStore.mjs`) into `confirmed` (a complete `accept` on file,
+   keyed by the proposal's own `<dimension>:<class>`), `rejected` (a complete
+   `reject` on file — the resolver proposed it again anyway) and `pending`
+   (everything else). **No confidence signal the resolver emits —
+   `equivalence_status: "verified"`, `collapse_supports`, a long evidence
+   list — moves a proposal out of `pending`; only an exact-key decision does.**
+   A cross-surface (`parity`) proposal is therefore always `pending` on first
+   sight, whatever confidence the resolver stated for it, and stays `pending`
+   even when a *different* dimension or class is already confirmed — the
+   2026-07-28 BCIN-8194 pilot's `subscription-localization-strings`
+   collapse was marked `verified` and was wrong, which is exactly the
+   confidence signal this gate refuses to trust.
+3. Anything `pending` or `rejected` halts: `collapseHaltDocument.mjs` renders
+   `halt_phase2_5_collapse.md` into the run dir, naming both sides of every
+   proposal (the representative that would be KEPT, every member that would
+   STOP being tested, and its evidence — or "NO EVIDENCE offered") plus the
+   exact `--confirm-collapse` command to answer it, and the process throws
+   `CollapseUnconfirmedError` (`.code = 8`), caught by `runPhaseCli` exactly
+   like every other coded halt (§ Exit codes above).
+4. `--confirm-collapse <dimension:class>=<accept|reject>` (repeatable; see
+   Arguments above) is parsed by `collapseConfirmations.mjs` — all-or-nothing
+   per invocation, so one typo in a batch of four never persists the other
+   three — and persisted to the map with a signature before the gate re-reads
+   it, so an answer supplied on the SAME `--resume` that halted takes effect
+   immediately. Deleting the map shard re-arms the halt: the decision is
+   sourced from the file on every invocation, never cached in `task.json`.
+5. Each confirmation (accept or reject) also writes a deterministic
+   `strategy-knowledge` article to `knowledge/domain/collapse-<dimension>-
+   <class>.md` (`collapseKnowledgeArticle.mjs` / `collapseKnowledgeEmission.mjs`)
+   — no subagent dispatch, because there is no summarization left to do once a
+   person has decided and stated why. `wikiRetrieval.mjs`'s existing catalog
+   staleness check picks the new article up on the very next retrieval, so
+   the next feature whose resolver proposes the same or a related collapse
+   sees the prior answer and its evidence in its own Phase 0 knowledge
+   refresh, instead of re-litigating from zero.
+
+`references/collapse-map/BCIN-8194.json` is backfilled from that pilot run's
+own dispute trail: the `subscription-localization-strings:localization-string`
+class-level collapse the phase-5a fixture feasibility gate blocked twice
+(`halt_phase5a.md`) is recorded `reject` — the finalized spine abandoned the
+collapse entirely, promoting every member individually instead — and the two
+collapses phase-5a's reviewer explicitly overruled an off-topic-evidence
+advisory for (`File`→`FTP`, `Dashboard`→`Report`, both in
+`context/review_notes_BCIN-8194.md`) are recorded `accept`.
 
 ### Running the live canary
 
@@ -749,6 +836,12 @@ bash skills/strategy-knowledge/scripts/run.sh compile --source qa-plan-orchestra
 
 That advisory appears **only** on those failure branches — it is the fallback, not the normal
 end of a run. Injection is skipped entirely in eval mode (`EVAL_FIXTURES_DIR`).
+
+A second, narrower write path exists alongside this one: the Collapse
+confirmation gate (exit code 8, § above) writes one article per
+`--confirm-collapse` decision directly, with no collect/compile round trip
+and no subagent — see that section for why a decided collapse needs no
+synthesis.
 
 ### Disabling retrieval
 

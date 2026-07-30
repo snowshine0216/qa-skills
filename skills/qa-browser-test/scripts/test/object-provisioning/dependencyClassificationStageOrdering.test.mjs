@@ -13,8 +13,9 @@
  *       re-dispatches
  *   O2  the spawn count is read from disk ONCE on entry, before this invocation appends
  *       anything: agent_complete carries the prior count, the new spawn carries count + 1
- *   O3  the seed-drop fall-through reaches the "output missing" branch as well, so debug.md
- *       records BOTH problem entries, seed-drop first — even though the output is present
+ *   O3  a seed-drop resume records ONLY the seed-drop entry: the manifest is present on
+ *       that path, so the "output missing" prose would be false (it used to be written too,
+ *       until the 2026-07-30 #453 decision early-returned the fall-through)
  *   O4  staged classifier output is promoted BEFORE the objects manifest is read, so a
  *       resume that has only the staging file completes instead of re-dispatching
  *   O5  the retry cap is `>=`: MAX_SPAWN_ATTEMPTS prior spawns and no output is a hard
@@ -148,7 +149,7 @@ describe('runDependencyClassification — guard order (characterization)', () =>
     }
   })
 
-  it('O3: the dropped-seed fall-through also reports "output missing", seed-drop entry first', { timeout: 45000 }, () => {
+  it('O3: a dropped-seed resume reports ONLY the seed drop, never "output missing"', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       seedSpawnEvents(runDir, 1)
@@ -157,13 +158,18 @@ describe('runDependencyClassification — guard order (characterization)', () =>
       expect(runStage(runDir, { debug: true }).status).toBe(0)
 
       const debugMd = readFileSync(join(runDir, 'debug.md'), 'utf8')
-      const seedIdx = debugMd.indexOf('dropped from strategy_objects')
-      const missingIdx = debugMd.indexOf('output missing after spawn attempt 1')
-      expect(seedIdx).toBeGreaterThan(-1)
-      // The manifest IS present here. Reaching the missing-output branch anyway is the
-      // fall-through's long-standing behavior, recorded rather than endorsed.
-      expect(missingIdx).toBeGreaterThan(-1)
-      expect(seedIdx).toBeLessThan(missingIdx)
+      expect(debugMd).toContain('dropped from strategy_objects')
+      // The manifest IS present on this path — the branch is reachable only from inside
+      // `if (output)`, and readObjectsManifest returns non-null only when one of the two
+      // artifacts is really on disk. So the missing-output prose was false, and in the
+      // canonical layout objects_to_create is a DIRECTORY, so even the filename was wrong.
+      // Below the cap the seed-drop outcome does not throw, so control used to fall out of
+      // the `if (output)` block into the missing-output report and write a second, false
+      // entry. Early-returning makes this path agree with the at-cap path, which O6 already
+      // asserts never says 'Missing: objects_to_create.json'.
+      // Decision: docs/decisions/2026-07-30-six-open-product-questions.md (#453).
+      expect(debugMd).not.toContain('output missing after spawn attempt')
+      expect(debugMd).not.toContain('Missing: objects_to_create.json')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

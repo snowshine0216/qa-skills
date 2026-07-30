@@ -10,6 +10,7 @@
 // set, and a token profile nothing reconciled. See CLAUDE.md "Spawn Bridge".
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { assertAgentIdentity } from './spawn/assertAgentIdentity.mjs'
 import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
 
 export class OrchestratorSpawnSignal extends Error {
@@ -124,6 +125,13 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
       output: entry.output,
     }))
   }
+  // After the readiness short-circuit, before the manifest: this gates the
+  // DISPATCH, not the bookkeeping. A completion record can only follow a
+  // dispatch this same gate already allowed, so covering the resume leg too
+  // would buy nothing — and it would pre-empt postValidatePhase1's
+  // REMEDIATION_REQUIRED (exit 2), which is the more specific diagnosis when a
+  // resumed run names a source family that does not exist.
+  assertAgentIdentity(agents, { phaseId: opts.phaseId })
   await writeManifestFile(manifestPath, buildOrchManifest(agents))
   await onDispatch(trace, agents)
   throw new OrchestratorSpawnSignal(manifestPath)
@@ -148,6 +156,8 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
       output: existingOutput,
     }
   }
+  // Same placement rationale as runSourceFamilyAgents above.
+  assertAgentIdentity([agentSpec], { phaseId: opts.phaseId })
   await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
   await onDispatch(trace, [agentSpec])
   throw new OrchestratorSpawnSignal(manifestPath)

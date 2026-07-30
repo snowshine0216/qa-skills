@@ -20,13 +20,16 @@ import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 // The review stage is the only one with TWO emitters under that stage name — the
 // reviewer dispatch itself, and reviewExhaustionHandlers.mjs's
 // promptReviewExhaustion, which records `subagent: 'orchestrator'` when it asks the
-// operator what to do about an exhausted review. Both are counted here, so an
-// operator prompt consumes reviewer retry budget. That is the long-standing
-// behavior and is pinned as such by this module's tests rather than left implicit —
-// it is deliberately NOT narrowed to `subagent === 'qa-test-reviewer'` here, because
-// tightening a retry budget is a product decision, not a refactor.
+// operator what to do about an exhausted review. Counting both made an operator
+// prompt consume reviewer retry budget, which contradicts the header above: an
+// attempt counted here is "the reviewer not answering at all", and an operator
+// answering a prompt is not that. Narrowed to the reviewer subagent by the
+// 2026-07-30 product decision (docs/decisions/2026-07-30-six-open-product-questions.md,
+// #448); other stages need no such narrowing because they have a single emitter.
 export function reviewSpawnAttempts(events) {
-  return events.filter((e) => e.kind === 'spawn' && e.stage === 'review').length
+  return events.filter(
+    (e) => e.kind === 'spawn' && e.stage === 'review' && e.subagent === 'qa-test-reviewer'
+  ).length
 }
 
 // Pure: what a missing review output file means at `attempts` prior attempts —

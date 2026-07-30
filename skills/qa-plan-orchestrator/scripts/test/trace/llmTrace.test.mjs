@@ -100,19 +100,28 @@ describe('recordLlmDispatch', () => {
   })
 
   it('carries the DECLARED model verbatim for an agent that names one', async () => {
+    // Was "claude-sonnet-4-6". Stage 5 of the BCIN-8194 annotation plan rewrote
+    // every dated pin to a family alias; the registry still reports the string
+    // verbatim, so what changed is the file, not the behavior.
     await recordLlmDispatch(runDir, { ...CALL, agentName: 'qa-xf-auditor', promptWritten: true })
     expect(llmOf(runDir)[0]).toMatchObject({
       agent_name: 'qa-xf-auditor',
-      model: { value: 'claude-sonnet-4-6', measurable: true, reason: null },
+      model: { value: 'sonnet', measurable: true, reason: null },
       model_source: 'declared',
     })
   })
 
-  it('renders an INHERITED model as unmeasurable with a reason, never as a guess', async () => {
+  it('no agent in this repo resolves INHERITED any more — qa-reviewer declares opus', async () => {
+    // This used to be the `inherited` case, qa-reviewer being the one definition
+    // that declared no model. Stage 5 gave every definition an explicit alias, so
+    // `inherited` is no longer producible from this repo's own files. The tag is
+    // still a reachable registry outcome and is covered against a sandbox in
+    // lib/run-trace/tests/agentRegistry.test.mjs.
     await recordLlmDispatch(runDir, { ...CALL, agentName: 'qa-reviewer', promptWritten: true })
     const [record] = llmOf(runDir)
-    expect(record.model_source).toBe('inherited')
-    expect(isUnmeasurable(record.model)).toBe(true)
+    expect(record.model_source).toBe('declared')
+    expect(isUnmeasurable(record.model)).toBe(false)
+    expect(record.model.value).toBe('opus')
   })
 
   it('a manifest with no agentName says so — it does not silently pick a model', async () => {
@@ -361,7 +370,10 @@ describe('absence renders as unmeasurable-with-a-reason, never as a guess', () =
   it('every model_source tag is a computed value, never a blank', async () => {
     const cases = [
       [null, 'unnamed'],
-      ['qa-reviewer', 'inherited'],
+      // `inherited` is absent by design: every definition in this repo now
+      // declares a family alias (lib/tests/agentDefinitions.test.mjs is the
+      // gate). Its tag is exercised against a sandbox in agentRegistry.test.mjs.
+      ['qa-reviewer', 'declared'],
       ['qa-spine-resolver', 'declared'],
       ['qa-agent-that-does-not-exist', 'unresolved'],
     ]

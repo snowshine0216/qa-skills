@@ -1,6 +1,7 @@
 ---
 name: improvement-suggester
 description: Reads a qa-browser-test run's cost_report.json + final_report.md + lessons_learned.md and writes improvement_suggestions.md with ranked, actionable findings.
+model: sonnet
 tools:
   - Read
   - Write

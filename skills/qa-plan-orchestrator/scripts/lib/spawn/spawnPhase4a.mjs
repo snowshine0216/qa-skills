@@ -14,6 +14,7 @@ import { planPhase4aShards } from '../promptDrafting/phase4aShardPlanning.mjs'
 import { estimateShardCandidateCount, countShardCandidateRows, SHARD_CANDIDATE_COUNT_WARNING_THRESHOLD } from '../promptDrafting/phase4aShardEstimate.mjs'
 import { assemblePhase4aCandidateDraft, validateShardResults } from '../promptDrafting/phase4aAssembly.mjs'
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
+import { agentNameForPhase } from './agentNames.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawnRoundFeedback.mjs'
 
 // Item 003 fix round 3 (finding 2): written atomically (temp-file + rename) so a crash
@@ -77,7 +78,10 @@ async function planAndDispatchPhase4aShards(featureId, runDir, state) {
     const outputFragmentPath = join(runDir, 'drafts', `qa_plan_phase4a_shard_${shard.slug}_r${round}.md`)
     return {
       agentId: `phase4a-shard-${shard.slug}`,
-      agentName: 'qa-plan-orchestrator',
+      // Was 'qa-plan-orchestrator' — the SKILL's name, with no definition in
+      // either agent directory, so every shard resolved `unresolved` and ran at
+      // whatever model the dispatching session happened to be using.
+      agentName: agentNameForPhase('phase4a'),
       prompt: prependSpawnRoundFeedback(buildPhase4aShardDescription({ featureId, runDir, shard, outputFragmentPath }), shardRoundFeedback),
       outputFile: outputFragmentPath,
     }

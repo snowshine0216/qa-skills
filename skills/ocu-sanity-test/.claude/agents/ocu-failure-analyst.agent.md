@@ -1,7 +1,7 @@
 ---
 name: ocu-failure-analyst
 description: Classifies an OCU-Sanity-Test step failure as SCRIPT_BUG / PRODUCT_ISSUE / ENVIRONMENT and, for declarative selector drift, returns a manifest patch.
-model: claude-sonnet-4-5
+model: sonnet
 allowed-tools: Read, Bash(agent-browser:*)
 ---
 

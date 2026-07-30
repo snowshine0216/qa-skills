@@ -18,6 +18,7 @@ import { readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { runSingleAgent } from '../spawnAgents.mjs'
+import { UX_PROBE_AGENT_NAME } from '../spawn/agentNames.mjs'
 import { buildUxAccessProbePrompt } from '../promptDrafting/uxAccessProbePrompt.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { parseProbeResult } from './probeResultParser.mjs'
@@ -113,7 +114,7 @@ async function consumeProbeArtifact(runDir, featureId) {
 // generic "agent returned without writing <path>", exactly the wrong-cause class ADR 0026
 // forbids.
 async function defaultDispatch({ featureId, prompt, outputPath, phaseId, runDir }) {
-  const result = await runSingleAgent(`ux-access-probe-${featureId}`, prompt, outputPath, { phaseId, runDir })
+  const result = await runSingleAgent(`ux-access-probe-${featureId}`, prompt, outputPath, { phaseId, runDir, agentName: UX_PROBE_AGENT_NAME })
   if (result && result.status === 'failed') {
     return `probe agent failed: ${result.error?.message || result.error || 'unknown error'}`
   }

@@ -1,7 +1,7 @@
 ---
 name: library-lang-failure-analyst
 description: Classifies a library-language-users browser-step failure (setting "My Language") as SCRIPT_BUG / PRODUCT_ISSUE / ENVIRONMENT and, for selector drift, returns a selectors.mjs patch.
-model: claude-sonnet-4-5
+model: sonnet
 allowed-tools: Read, Bash(agent-browser:*)
 ---
 

@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile]
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -76,6 +76,18 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          parity-port/enhancement -> required; net-new -> not-applicable.
                          Declare capability_applicability=not-applicable to explicitly disprove
                          the need for legacy research on an enhancement.
+  --confirm-collapse <dimension:class>=<accept|reject>
+                         Answer a spine collapse Phase 2.5 halted on (HALT_COLLAPSE_UNCONFIRMED,
+                         exit 8) — a proposal to stop testing one value on the grounds that it
+                         behaves identically to another. `accept` means "genuinely equivalent,
+                         test only the representative"; `reject` means "keep testing each value
+                         separately". Repeatable — one flag per key, so several unconfirmed
+                         proposals can be answered in one invocation. The answer is persisted to
+                         references/collapse-map/<KEY>.json with your identity and the time
+                         (FQPO_COLLAPSE_DECIDED_BY, else JIRA_EMAIL/USER) and is replayed on every
+                         later run of this feature — you are asked ONCE per collapse. A
+                         cross-surface (Workstation/Webstation/Library/...) claim always halts on
+                         first sight, whatever confidence the resolver stated for it.
 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk <RISK_ID>
                                                        --reason <text> --approved-by <name>
@@ -198,6 +210,14 @@ CONFLUENCE_URL=""
 FIGMA_URL=""
 RESUME=""
 RUN_ID=""
+# Repeatable, unlike every other flag above — one call per `<dimension>:<class>`
+# answer, accumulated here and newline-joined into FQPO_CONFIRM_COLLAPSE below
+# (collapseConfirmations.mjs's env-channel contract). Guard every expansion of
+# this array on its length first (`${#CONFIRM_COLLAPSE[@]}` before
+# `${CONFIRM_COLLAPSE[@]}`) — an empty array expanded directly under
+# `set -Eeuo pipefail` on bash 3.2 (this repo's default macOS bash) raises
+# "unbound variable" even though the array was explicitly declared.
+CONFIRM_COLLAPSE=()
 ORIGINAL_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -267,6 +287,15 @@ while [[ $# -gt 0 ]]; do
       shift; export FQPO_FEATURE_TYPE="${1:-}"
       if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
+    --confirm-collapse)
+      shift
+      if [[ -z "${1:-}" ]]; then
+        printf 'Error: --confirm-collapse requires a value (<dimension>:<class>=<accept|reject>)\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      CONFIRM_COLLAPSE+=("${1}")
+      ;;
     --*)
       printf 'Unknown option: %s\n\n' "${1}" >&2
       usage >&2
@@ -297,6 +326,14 @@ export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
 export FQPO_DESIGN_INGESTION="${NO_DESIGN:+skipped}"
 export FQPO_REUSE_EVIDENCE_FROM="${REUSE_EVIDENCE_FROM:-}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
+
+# Guarded on length BEFORE expanding the array (see the CONFIRM_COLLAPSE
+# declaration above) — an unanswered run never exports this at all, which is
+# exactly how collapseConfirmations.mjs's readConfirmDeclarations expects an
+# absent answer to read (empty, not a single blank line).
+if [[ ${#CONFIRM_COLLAPSE[@]} -gt 0 ]]; then
+  export FQPO_CONFIRM_COLLAPSE="$(printf '%s\n' "${CONFIRM_COLLAPSE[@]}")"
+fi
 
 if [[ -n "${NO_XF_AUDIT:-}" ]]; then
   export FQPO_XF_AUDIT_DISABLED_BY_CLI=true

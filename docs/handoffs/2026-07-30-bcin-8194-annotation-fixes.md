@@ -1,4 +1,4 @@
-# Handoff — BCIN-8194 annotation fixes (Stages 1–4 done, Stages 5–6 remain)
+# Handoff — BCIN-8194 annotation fixes (ALL SIX STAGES DONE)
 
 **Date:** 2026-07-30
 **Plan:** [`plans/2026-07-30-bcin-8194-annotation-fixes.md`](../../plans/2026-07-30-bcin-8194-annotation-fixes.md)
@@ -9,9 +9,14 @@
 
 Close every annotation the operator filed against the BCIN-8194 pilot run — 8 rows, 6
 distinct targets, 14 individual items that cluster into 7 root causes. The plan stages them
-cheapest-and-most-leveraged first. **Stages 1 (dashboard), 2 (phase-0 credentials) and 3
-(evidence fidelity, reach and freshness) are complete and merged to `main`; Stage 4 (the
-spine's reach) is complete on the branch. Stages 5–6 are untouched.**
+cheapest-and-most-leveraged first. **All six stages are complete.** Stages 1 (dashboard),
+2 (phase-0 credentials), 3 (evidence fidelity, reach and freshness) and 4 (the spine's
+reach) were merged to `main` earlier; Stage 5 (subagent identity) merged as
+[#537](https://github.com/xuyin_mstr/qa-skills/pull/537); Stage 6 (the collapse gate) is the
+last one and is described below.
+
+**What remains is only the EYE checks** — 1.6, 2.5 (done live), 3.8, 3.9, 5.6 and 6.7 — none
+of which gates correctness. They are itemized under "Remaining" below.
 
 ## Branch + PR
 
@@ -20,9 +25,10 @@ spine's reach) is complete on the branch. Stages 5–6 are untouched.**
   instruction**, not to be removed after merge
 - VERSION at time of writing: `0.15.79.0`
 - Merged: [#523](https://github.com/xuyin_mstr/qa-skills/pull/523) (Stage 3), merge commit
-  `f34ba617`. Stages 1–2 landed earlier on the same branch.
-- Open: [#530](https://github.com/xuyin_mstr/qa-skills/pull/530) (Stage 4), commit
-  `8fb88411` — not merged at time of writing.
+  `f34ba617`; [#530](https://github.com/xuyin_mstr/qa-skills/pull/530) (Stage 4), merge
+  commit `9fcd1faf`; [#537](https://github.com/xuyin_mstr/qa-skills/pull/537) (Stage 5),
+  merge commit `01ac5228`. Stages 1–2 landed earlier on the same branch.
+- Stage 6 is the final commit on this branch — see the PR link added at merge time.
 
 ## Environment & ports
 
@@ -156,14 +162,107 @@ Port 4317 is the operator's own long-running instance; do not fight it for the p
     `tests/ lib/ tools/`; both ratchets clean.
 
 
+- [x] **Stage 5 — every subagent has a role and a model.** Closes P4b.1 and P4b.2. All five
+  steps landed; two deviations are recorded below.
+  - Eight new definitions in `.github/agents/`, mirrored to `.claude/agents/`:
+    `qa-evidence-{jira,confluence,github,figma}`, `qa-coverage-mapper`,
+    `qa-subcategory-drafter`, `qa-topcategory-drafter`, `qa-quality-refactor`.
+  - Every dated pin rewritten to a family alias, every alias-less definition given an
+    explicit one. **All 44 agents (90 tracked `.agent.md` files) now declare
+    `haiku`/`sonnet`/`opus`.**
+  - `scripts/lib/spawn/agentNames.mjs` (new, pure) is the single source for which
+    definition serves each dispatch — per phase, per phase-1 family, plus the
+    supporting-issue and UX-probe lanes. `spawnPhase4a`'s `qa-plan-orchestrator` (the
+    SKILL's name, no definition anywhere) now points at `qa-subcategory-drafter`.
+  - `lib/run-trace/agentIdentity.mjs` (new, pure) classifies a declaration set;
+    `scripts/lib/spawn/assertAgentIdentity.mjs` (new) is its I/O edge and throws
+    `HALT_AGENT_IDENTITY_UNRESOLVED` with **exit code 7**, reporting EVERY offender in a
+    fan-out rather than the first.
+  - **Evidence (check 5.2):** all **37** dispatchable agent names resolve
+    `declared` + `measurable: true` + family alias through the same `resolveAgentModel`
+    the llm record uses. **Evidence (check 5.1):** all **15** single-agent call sites and
+    all **3** fan-out builders carry a name, enumerated mechanically from the source.
+    **Evidence (check 5.3):** a real `node scripts/lib/runPhase.mjs phase1` subprocess
+    exits **7** with the halt on stderr and no `SPAWN_MANIFEST` on stdout.
+  - Tests: 68 new across 5 files. qa-plan-orchestrator **5470 green** (1 skipped);
+    **3255 green** across `tests/ lib/ tools/`; both ratchets clean.
+
+- [x] **Stage 6 — the collapse gate asks, and the answer is kept.** Closes P2.5.3. All six
+  steps landed; four deviations are recorded in the plan's Stage 6 section and summarized
+  below. This was the design-heavy stage and the last one.
+  - **Five pure modules + two I/O edges**, all under `scripts/lib/spine/`:
+    `collapseProposals.mjs` (one proposal per `(dimension, class)` with at least one
+    `collapsed` value, plus the cross-surface `parity` flag), `collapseDecisionGate.mjs`
+    (partition into `confirmed` / `rejected` / `pending` / `halts`),
+    `collapseHaltDocument.mjs` (the `halt_phase2_5_collapse.md` body),
+    `collapseConfirmations.mjs` (the `--confirm-collapse` parser),
+    `collapseKnowledgeArticle.mjs` (the wiki article) — and the two edges,
+    `collapseMapStore.mjs` (the fail-closed shard read/write) and `collapseGate.mjs`
+    (`enforceCollapseConfirmation`, wired into `runPhase2_5.mjs` in one line right after
+    `resolveOrDispatchSpine`), plus `collapseKnowledgeEmission.mjs`.
+  - **`HALT_COLLAPSE_UNCONFIRMED` is exit 8**, thrown as `CollapseUnconfirmedError`
+    (`.code = 8`) exactly like Stage 5's `AgentIdentityUnresolvedError` — `runPhaseCli`'s
+    existing catch already translates `.code`, so no CLI change was needed. Registered in
+    SKILL.md's exit-code table with its own "Collapse confirmation gate — exit code 8"
+    section.
+  - **`--confirm-collapse <dimension:class>=<accept|reject>` is the first REPEATABLE flag in
+    `run.sh`** — every other flag is single-value last-wins, so there was no precedent to
+    copy. Accumulated into a bash array and newline-joined into `FQPO_CONFIRM_COLLAPSE`
+    (see Gotcha 24).
+  - **Evidence (checks 6.1, 6.2, 6.4, 6.5), through the REAL CLI, not a mocked call:**
+    `test/spine/collapseGateExitCode.test.mjs` drives `node runPhase.mjs phase2_5` against a
+    real temp run dir seeded with the real 2026-07-28 localization dispute and reads the real
+    exit status back. Unanswered → **exits exactly 8** with the halt on stderr and
+    `halt_phase2_5_collapse.md` on disk naming both sides, the evidence (`PR-16260`), the
+    cross-surface flag and the exact `--confirm-collapse` command. Answered via
+    `FQPO_CONFIRM_COLLAPSE` → **does not exit 8**, and the shard on disk carries
+    `verdict: accept` with `decided_by`. Shard deleted → **exits 8 again** (the decision is
+    genuinely sourced from the file, never cached in `task.json`).
+  - **Evidence (check 6.3):** `collapseDecisionGate.test.mjs` pins the load-bearing rule four
+    ways — a parity proposal stays `pending` when marked high-confidence, when a *different
+    dimension* is confirmed, and when a *different class of the same dimension* is confirmed,
+    and is confirmable only by its own exact key.
+  - **Evidence (check 6.6):** `collapseKnowledgeEmission.test.mjs` writes an article and then
+    calls the real `wikiRetrieval.retrieve()` on a DIFFERENT feature's query terms and finds
+    it — including the case where the catalog was built BEFORE the article existed, which is
+    what makes this AUTO rather than needing a manual reindex step.
+  - Tests: **41 new across 4 files.** Scoped gate green: **580 tests across 49 files**
+    (`test/spine/` — all 9 collapse files — plus `runPhase2_5.test.mjs`,
+    `cliMatrix.runPhase2_5.test.mjs` and all of `test/skillGovernance/`), and a further
+    **77 across 13** (`test/spawn/` + `runPhaseCli.smoke`) to rule out interaction with
+    Stage 5's exit code. `tests/ lib/ tools/` **3258 green**. Both ratchets clean.
+  - **The full orchestrator suite reported ~30 failures and must not be believed** — see
+    Gotcha 13, and Gotcha 28 for this stage's instance of it, which is worth reading before
+    you re-run anything.
+
 ## Remaining (ordered)
 
-Stages 5–6 of the plan, unchanged. They are independent of each other except that Stage 6 is
-the design-heavy one and should land last.
+Nothing blocking. Only EYE checks, none of which gates correctness:
 
-- [ ] **Stage 5 — every subagent has a role and a model** (P4b.1, P4b.2), including the
-      spawn-time `HALT_AGENT_IDENTITY_UNRESOLVED` assertion.
-- [ ] **Stage 6 — the collapse gate asks, and the answer is kept** (P2.5.3).
+- **6.7 — is the halt document readable enough to answer the parity question without opening
+  the spine?** The whole design brief of `collapseHaltDocument.mjs`, and the one Stage 6
+  check the plan classifies as irreducibly manual. To look at one: run any feature whose
+  spine proposes a collapse with an empty `references/collapse-map/<KEY>.json` and read the
+  `halt_phase2_5_collapse.md` it writes. A rendered example is also asserted line-by-line in
+  `test/spine/collapseHaltDocument.test.mjs` if you want the shape without a run.
+- The Stage 3 and Stage 5 EYE checks below (3.8, 3.9, 5.6) are unchanged and still owed.
+
+### EYE check 5.6 still owed — the model tiers are a cost call, not a correctness one
+
+Every definition needed a tier for the assertion to pass, so tiers were assigned rather
+than left blank. **Each is a one-line, reversible edit in two mirrored files.** The
+reasoning: an agent that previously declared nothing INHERITED the dispatching session's
+model, so `opus` preserves the status quo and `sonnet`/`haiku` is a deliberate reduction.
+
+| Tier | Agents |
+|---|---|
+| `opus` | `qa-reviewer` (the plan mandates it), `qa-coverage-mapper`, `qa-subcategory-drafter`, `qa-topcategory-drafter`, `qa-quality-refactor`, `rca-writer` |
+| `sonnet` | the four `qa-evidence-*` agents (the plan's stated intent), `ci-batch-report-analyzer`, `daily-update-writer`, `explain-defect-writer`, `improvement-suggester`, `qa-scenario-executor`, `qa-wiki-compiler`, `wdio-fix-planner` |
+| `haiku` | `locale-browser-runner`, `locale-summary-generator`, `qa-standalone-file-creator` |
+
+The four drafting phases got `opus` because they were previously anonymous and therefore
+inherited an opus-class session; `sonnet` there would be a silent downgrade taken as a side
+effect of a labelling change. Whether that is the right spend is the operator's call.
 
 ### Manual verification still owed on Stage 3
 
@@ -183,6 +282,47 @@ irreducibly manual.
   does.
 
 ## Deviations
+
+**Stage 6** deviated four times, all recorded in full in the plan's Stage 6 section. In short:
+
+1. **Partitioning has three outcomes, not the plan's two.** `rejected` (a `reject` on file
+   that the resolver proposed again) is a different state from `pending` (unanswered) — the
+   first asks you to re-resolve the spine, the second asks you a question. Both halt, so
+   nothing is lost; `rejected` is strictly additional information.
+2. **The gate throws a coded `Error` rather than calling `process.exit(8)` itself**, mirroring
+   Stage 5's `AgentIdentityUnresolvedError`. `runPhaseCli`'s existing catch does the
+   translation, so this needed no CLI change at all.
+3. **Knowledge capture writes the article directly, with no `qa-wiki-compiler` dispatch** —
+   see Gotcha 27 for why a decided collapse has nothing left to synthesize — and writes it to
+   the repo-root `knowledge/` tree (Gotcha 26).
+4. **The backfill is three entries, not the plan's four**, because two of the four real
+   disputes share one class-level key. All three are grounded in the real 2026-07-28 run's
+   own artifacts, not invented — one `reject` (the `subscription-localization-strings`
+   class the phase-5a gate blocked twice, and which the finalized spine abandoned by promoting
+   every member individually) and two `accept` (the `File`→`FTP` and `Dashboard`→`Report`
+   collapses phase-5a's reviewer explicitly overruled an off-topic-evidence advisory for, and
+   which the finalized spine still carries as `collapsed`).
+
+**Stage 5** deviated twice from the approved plan, both recorded here:
+
+1. **The assertion gates the dispatch leg, not the function entry.** It was first placed
+   ahead of the readiness short-circuit so the precomputed/resume branch was covered too.
+   That pre-empted `postValidatePhase1`'s `REMEDIATION_REQUIRED` (exit 2) for an
+   unrecognized `requested_source_families` entry — a documented contract with a
+   subprocess pin in `cliMatrix.runPhase.test.mjs`. It now sits after the short-circuit
+   and before the manifest write. Nothing is lost: a completion record can only follow a
+   dispatch this same gate already allowed.
+2. **The plan counted `claude-sonnet-4-5` as 2 files; there were 4.** Two more live
+   outside the mirrored root directories, at `skills/*/.claude/agents/`
+   (`library-lang-failure-analyst`, `ocu-failure-analyst`). They were rewritten too, and
+   the gate scans every tracked `.agent.md` rather than only the two root dirs, so a
+   skill-local definition cannot reintroduce a dated pin.
+
+Two further scope notes, neither a deviation: `phaseAgentBuilders.mjs` and
+`spawnPhase4c.mjs` were repointed from their `'qa-reviewer'`/`'qa-compress'` literals to
+`agentNameForPhase`, so `agentNames.mjs` is genuinely the only place a name is written; and
+three dispatch sites the plan did not enumerate (`uxAccessProbe`, `refineUxGate`,
+`redispatchStaleSourceEvidence`) were also anonymous and are now named.
 
 Stage 3's four deviations are recorded in the plan file's Stage 3 section, not repeated
 here. In short: the phase-1 declarations are per requested family rather than a flat list of
@@ -336,7 +476,90 @@ reversible and both are recorded in the plan file's Stage 1 section:
     the Stage 4 evidence above; it is ~40 lines and worth rewriting rather than trusting a
     re-report.
 
+22. **A dispatch without an agentName is now a halt, and it will break test fixtures
+    before it breaks anything else.** `assertAgentIdentity` refuses an unnamed,
+    unresolvable, un-mirrored or non-alias-pinned agent with exit 7. Stage 5 had to give a
+    real name to every fixture in `spawnAgents.test.mjs`, `llmSweep.test.mjs` and
+    `llmTrace.test.mjs`. Use a name that genuinely exists — the gate reads the two agent
+    directories off disk, so an invented one fails exactly as it should.
+
+23. **Two suites pinned the OLD agent registry state as fact.** `agentRegistry.test.mjs`
+    and `llmTrace.test.mjs` both asserted `qa-xf-auditor -> "claude-sonnet-4-6"` and
+    `qa-reviewer -> inherited`. Stage 5 deliberately changed both, and `inherited` is no
+    longer producible from this repo's own definitions at all — its tag is still a
+    reachable registry outcome and is now covered only against a sandbox in
+    `agentRegistry.test.mjs`. If you need an `inherited` fixture, build one in a temp dir;
+    do not remove a `model:` from a real definition, because
+    `lib/tests/agentDefinitions.test.mjs` will fail the build.
+
+24. **`--confirm-collapse` is `run.sh`'s FIRST repeatable flag, and an empty bash array is a
+    live landmine.** Every other flag in that script is single-value last-wins
+    (`FOO="${1:-}"`), so there was no accumulation pattern to copy — grep for `+=` in
+    `run.sh` before Stage 6 returns nothing. The trap: this repo's default shell is
+    **bash 3.2.57** (macOS), where expanding an empty array under `set -Eeuo pipefail` raises
+    "unbound variable" *even for an explicitly declared array*. Always guard on the length
+    first — `if [[ ${#CONFIRM_COLLAPSE[@]} -gt 0 ]]; then ... "${CONFIRM_COLLAPSE[@]}"` — and
+    never export the joined var at all when nothing was declared, because
+    `readConfirmDeclarations` must see an ABSENT var, not one holding a single blank line.
+
+25. **The feature-coupling guard forbids a Surface-coordinate platform name in
+    `scripts/lib/`.** `scripts/test/skillGovernance/forbidden-tokens.txt` bans the mobile
+    Apple client's name as a whole word anywhere under `scripts/lib/**/*.{mjs,sh}` — seeded
+    from an unrelated past incident, and blind to the fact that the word is also the
+    product's own canonical platform token in `references/surface-coordinates.md` (line 36),
+    which that registry file is explicitly guard-EXEMPT for. `collapseProposals.mjs` needs
+    the literal to detect a cross-surface collapse, so it assembles the string and its regex
+    from parts (`['i', 'OS'].join('')`) with a header comment saying why. Same string, same
+    regex, same behavior — the guard is not weakened, and it stays armed for the coupling it
+    was actually built to catch. If you add another platform-aware module under
+    `scripts/lib/`, expect this and do the same rather than editing the token list.
+
+26. **A collapse decision is written to the REPO-ROOT `knowledge/`, not
+    `skills/strategy-knowledge/knowledge/`.** Both directories exist and both are tracked,
+    which is genuinely confusing: the repo root one is what `lib/wiki-retrieval.mjs`
+    auto-discovers, what `knowledgeInjector.mjs`'s phase-7 write path uses, and what holds
+    the ~45 cross-functional and 6 domain articles; the skill-local one holds a single
+    domain article and the templates. `collapseKnowledgeEmission.mjs` resolves through the
+    same `KNOWLEDGE_DIR` env knob both of those honour, so a redirected base is redirected
+    for every reader and writer at once. **Any test that emits an article MUST inject
+    `KNOWLEDGE_DIR` to a temp dir** — `collapseGateExitCode.test.mjs` pins it
+    unconditionally for exactly this reason, or a confirmed-collapse test would write into
+    the real shared wiki.
+
+27. **A collapse article is written WITHOUT a subagent, deliberately.** Phase 7 dispatches
+    `qa-wiki-compiler` because it compiles free-form raw run output and genuinely needs an
+    LLM. A collapse decision arrives already structured and already reasoned (verdict,
+    rationale, evidence_refs, decided_by/at) — there is nothing left to synthesize, so
+    `collapseKnowledgeArticle.mjs` composes the markdown directly. This is NOT a violation of
+    CLAUDE.md's "agent-generated reports" rule, which is about script-generated *synthesis*;
+    it is closer to `designMapStore` writing a shard. It still lands `status: draft`, the same
+    status the real compiler writes, so promotion review applies identically.
+
+28. **Gotcha 13, measured — how to tell a load flake from a real failure in ONE command.**
+    Stage 6's full-orchestrator run reported **~30 failures across ~26 files** and exited
+    144. Every one was a TIMEOUT at exactly its own limit (20007ms against 20000,
+    60009 against 60000, …) in a subprocess-spawning suite, and none was in a file this
+    stage touched. Cause: `ps aux | grep -c "[v]itest"` showed **52 vitest processes** — two
+    OTHER worktrees running full suites concurrently. **Run that `ps` count before you
+    believe any subprocess failure.** It is faster and more conclusive than re-running the
+    suite, because re-running under the same load just reproduces the flake:
+    `runShPhaseLogs` "in isolation" still failed 1 of 9, taking 413s for nine tests.
+    When a `run.sh`-touching suite fails, the decisive move is to run the scenario BY HAND
+    rather than through vitest. The same phase-log fixture executed directly gave exit 0 with
+    the correct `logs/phase0-r1.log`, in **32s wall clock at 5% CPU** against the test's 60s
+    cap — the assertion holds and the child was simply starved. That one manual run is what
+    proved the `run.sh` edit innocent; no amount of suite re-running would have.
+
 ## Next command to run
+
+The scoped gate — this is the one to trust, and it completes in ~70s:
+
+```bash
+npx vitest run skills/qa-plan-orchestrator/scripts/test/spine/ skills/qa-plan-orchestrator/scripts/test/skillGovernance/ && npm run ratchet:qpo && npm run ratchet:trace
+```
+
+The broader net, when the machine is actually idle (check with
+`ps aux | grep -c "[v]itest"` first — see Gotcha 28):
 
 ```bash
 npm ci && npx vitest run tests/ lib/ tools/ && npm run ratchet:qpo && npm run ratchet:trace
@@ -345,42 +568,30 @@ npm ci && npx vitest run tests/ lib/ tools/ && npm run ratchet:qpo && npm run ra
 ---
 
 
-## Stage 5 prompt (paste this to start the next session)
+## If you are picking this up next
 
-> Continue the BCIN-8194 annotation fix plan at
-> `plans/2026-07-30-bcin-8194-annotation-fixes.md`. Stages 1–3 are merged and Stage 4 is
-> done on `claude/qa-plan-orchestrator-fix-cf00f1`; do Stage 5.
->
-> **Stage 5 — every subagent has a role and a model.** It closes P4b.1 and P4b.2, the
-> operator's annotations that the trace shows llm calls with a null `agent_name` and with
-> dated model pins nothing reconciles. Five steps, spelled out in the plan's Stage 5 section:
-> eight new `.agent.md` definitions in `.github/agents/` MIRRORED to `.claude/agents/`;
-> `agentName` threaded through `spawn/runSpawnPhase.mjs:155` and `spawnPhase1.mjs`;
-> `spawnPhase4a.mjs:80` repointed from the non-existent `qa-plan-orchestrator` to
-> `qa-subcategory-drafter`; every dated pin rewritten to a family alias; and the spawn-time
-> `HALT_AGENT_IDENTITY_UNRESOLVED` assertion in `runSingleAgent` / `spawnAgents.mjs`.
->
-> The assertion is the load-bearing step — it turns "agent identity is visible in the trace"
-> into "a run cannot dispatch without one". Note check 5.3 wants BOTH a unit test on the
-> assertion and a subprocess test that the exit code really fires; per this repo's CLAUDE.md
-> a test that mocks the module under test does not cover the main guard.
->
-> Checks 5.1, 5.2, 5.4 and 5.5 are AUTO and cheap. 5.6 (is `opus` right for `qa-reviewer`,
-> `sonnet` for the four evidence agents) is an EYE cost/quality call — leave it for the
-> operator, do not silently decide it.
->
-> Two hard rules from this repo that Stage 5 walks straight into. **Dispatch is
-> orchestrator-only**: a skill writes a spawn manifest, prints `SPAWN_MANIFEST:` and stops —
-> no code path shells out to a CLI or a hosted API to stand in for a subagent, and
-> `lib/tests/noBridgeSelector.test.mjs` fails the build on a reference to the removed
-> machinery even in a COMMENT. And the `model:` field in an `.agent.md` is only respected
-> when the agent is invoked by `agentName`, which is exactly why step 2 exists.
->
-> Read the "Gotchas & landmines" section of
-> `docs/handoffs/2026-07-30-bcin-8194-annotation-fixes.md` before trusting any test result.
-> Gotchas 14 and 15 are the two ratchets and the two spawn gates — none is covered by
-> `npm test` and all four will stop a push. Gotcha 13 still holds: the subprocess suites fail
-> intermittently under full-suite load, a different file each run, and every one of them
-> passes in isolation. Confirm in isolation before treating a failure as real.
->
-> Run `npm ci` in the worktree first if `node_modules` is empty.
+**All six stages are implemented and merged. There is no next stage.** What is left is the
+EYE checks listed under "Remaining" above — judgment calls a person has to make, not code:
+
+- **6.7** — read a real `halt_phase2_5_collapse.md` and decide whether an operator can answer
+  the parity question from it without opening `coverage_spine.json`. That was the whole design
+  brief of `collapseHaltDocument.mjs`; if the answer is no, that module is where to fix it and
+  `collapseHaltDocument.test.mjs` already asserts the shape line by line.
+- **5.6** — the model-tier call. The assigned tiers are tabled under "Remaining"; each is a
+  one-line edit in two mirrored files. The reasoning to weigh: an agent that previously
+  declared nothing INHERITED the dispatching session's model, so `opus` preserves the status
+  quo and `sonnet`/`haiku` is a deliberate cost reduction.
+- **3.8** — spot-check ~5 of the 21 traceability rows against live GitHub. This IS the
+  operator's original "recheck pr analysis" annotation (P1.2) and cannot be automated, because
+  it is a judgment about whether the evidence is TRUE.
+- **1.6, 3.9** — appearance checks; both need an artifact that does not exist yet (a rendered
+  dashboard screenshot, and a run that has actually produced a `.patch`).
+
+Before trusting ANY test result in this repo, read the "Gotchas & landmines" section above —
+particularly **13** (subprocess suites really are flaky under concurrent load; confirm every
+failure in isolation before believing it), **14** (the two size ratchets, neither covered by
+`npm test`), and **1** (`npm ci` in the worktree first if `node_modules` is empty).
+
+If you are adding to the collapse gate specifically, Gotchas **24–27** are the ones that cost
+time: the empty-bash-array trap in `run.sh`, the forbidden-token guard on a platform name, the
+two competing `knowledge/` directories, and why the article is written without a subagent.

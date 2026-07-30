@@ -14,6 +14,7 @@ import { decidePreflight } from './uxPreflight.mjs'
 import { renderUxPreflightHalt } from './uxPreflightHalt.mjs'
 import { recognizeCaptureArrival, hasFigmaPendingMarker, contentHasDeferredSentinel } from './captureArrivalRecognizer.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
+import { UX_PROBE_AGENT_NAME } from '../spawn/agentNames.mjs'
 import { buildFigmaRecapturePrompt } from '../promptDrafting/phase1RequestBuilders.mjs'
 import { DEFERRED_EVIDENCE_SENTINEL } from './uxEvidenceSentinel.mjs'
 
@@ -51,7 +52,7 @@ async function defaultDispatchRecapture({ featureId, runDir, task, run }) {
     await rename(figmaOutputPath, join(runDir, `figma_metadata_pre-recapture_${nowCompactTimestamp()}.md`))
   }
   const prompt = buildFigmaRecapturePrompt(featureId, runDir, task, run)
-  await runSingleAgent(`refine-figma-${featureId}`, prompt, figmaOutputPath, { phaseId: 'refine', runDir })
+  await runSingleAgent(`refine-figma-${featureId}`, prompt, figmaOutputPath, { phaseId: 'refine', runDir, agentName: UX_PROBE_AGENT_NAME })
 }
 
 // I/O (batch-7 step 3: UX gate orchestration, extracted to shrink runRefineUxGate
