@@ -119,7 +119,11 @@ alongside PR #545, which touched the same snapshot from the other side.
   2026-07-30: `QA_APP_URL`, `QA_LIBRARY_DEFAULT_URL`, `QA_LIBRARY_DEFAULT_USER=mstr1`,
   `QA_LIBRARY_DEFAULT_PASS`). They are in no other worktree, not in `~/.qa-skills/.env`, and
   not in a login shell — a fresh clone still cannot run an authenticated unit without asking
-  again. The environment is live: `tec-l-1183620.labs.microstrategy.com` answers, mailpit on
+  again. **A dispatched unit no longer needs to be told where they are** (sixth pass): the
+  prompt resolves and names the file. But that file's presence at the worktree root has a
+  side effect on an unrelated suite — see the `runPhase0` gotcha — and `lib/env.mjs` will not
+  find it from a *different* worktree, since `loadDotenv` resolves only against the main
+  checkout. Two `.env` lookup orders coexist in this repo; both gotchas below say which. The environment is live: `tec-l-1183620.labs.microstrategy.com` answers, mailpit on
   `10.23.33.67:8025` answers 200, and an unauthenticated session lands on `/auth/ui/loginPage`.
   **Two traps when logging in.** (1) The host serves a self-signed cert, so a session must be
   opened with a JSON config setting `browser.contextOptions.ignoreHTTPSErrors` and
@@ -705,6 +709,17 @@ carried the generated prompt verbatim and nothing else — no hint about `.env`,
 - **Leak check across everything it wrote:** the password appears in the generated prompt 0
   times, nowhere under the run dir, and nowhere in `.playwright-cli/`.
 
+**Suites, on the merged tree in `.claude/worktrees/scratch-cred-check`** — a scratch worktree,
+which for once is not just hygiene: this worktree's own `.env` breaks an unrelated
+qa-plan-orchestrator test (see Gotchas), so a clean gate reading has to come from a checkout
+without one. `npm test` there: **16,010 vitest passed / 4 failed**, plus the isolation gate,
+62 bats assertions and the cleanup-stray checks all green. All four failures are the
+**documented `qa-plan-gap-miner` load pair** (`run.boundaryProposals` ×3,
+`run.missingFindings` ×1) — re-run alone with zero vitest workers up, that scope is
+**153/153**. `runPhase0`'s `CONCURRENT_RUN_BLOCKED` test passes **4/4** there. Both ratchet
+scopes clean. Scoped batches over the branch beforehand: qbt **4864**, `lib` + `test-support`
+**3160**, skills-minus-those-two **7803**, gap-miner **153**.
+
 ### Deviations
 
 - **`scenarioRunner.mjs` had no room at all, so the block moved out.** It sits at its frozen
@@ -812,6 +827,22 @@ carried the generated prompt verbatim and nothing else — no hint about `.env`,
   "is not open". Third member of the exit-0 family in this skill, after a refused `--filename`
   and `cd ""`. Grep for it before adding any headed path; four sites carried it, including a
   live `ensureLanesAuthed` CLI call.
+- **`runPhase0`'s `CONCURRENT_RUN_BLOCKED` test fails IN THIS WORKTREE and passes everywhere
+  else, and the cause is the operator-supplied `.env` at the worktree root.** It is neither a
+  code defect nor load — the fourth pass guessed "machine-state dependency", the fifth
+  concluded "load-sensitive like the rest, measured PASSING on a quiet host", and **both were
+  wrong about the mechanism**; the fifth pass measured it on a scratch worktree, which is
+  precisely the condition that hides it. Attribution, measured on ONE host at ONE commit:
+  the test fails in this worktree, passes at the identical commit in a scratch worktree, and
+  **passes in this worktree the moment `.env` is moved aside** (restored immediately; checksum
+  re-verified). Mechanism: `runtimeSetup/sourceCommandRegistry.mjs` spawns `/bin/bash` into the
+  jira-cli script, which sources `jira-env.sh`, whose lookup prefers the **worktree-root
+  `.env`** — and this worktree's holds only `QA_*` keys, no `JIRA_API_TOKEN`. So phase 0's
+  jira runtime setup legitimately fails: `PHASE_0_BLOCKED: Runtime setup for jira must have
+  pass status`. The Node path is fine and is NOT the culprit — `lib/env.mjs`'s `loadDotenv()`
+  reaches the main checkout's 33-key file and does find the token. **Any worktree given a
+  partial `.env` will fail this test**, so do not spend a cycle attributing it to your branch;
+  and do not "fix" it by deleting the operator's credentials.
 - **THE SHELL IS ZSH, SO `npx vitest run $SCOPES` PASSES ONE ARGUMENT, NOT MANY.** zsh does not
   word-split unquoted parameter expansions (bash does). Building the batch list as
   `OTHER=$(ls -d skills/*/ | grep -v …)` and running `npx vitest run $OTHER` hands vitest a
