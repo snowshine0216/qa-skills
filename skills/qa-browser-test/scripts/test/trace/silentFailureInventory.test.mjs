@@ -41,6 +41,15 @@ const ACCEPTED = Object.freeze({
   'unit-commit/commitLock.mjs:CONSOLE_ONLY': 2,
   'unit-commit/commitLock.mjs:RETURN_NULL': 1,
 
+  // credentialsSource is answering "can a unit source its credentials from this file?",
+  // and for that question an unreadable candidate and a candidate that does not define the
+  // names are THE SAME ANSWER: not a source. The false is the measurement, not a swallowed
+  // error — the resolver goes on to the next candidate and, if none qualifies, returns
+  // `{path: null}`, which buildCredentialsBlock renders as an explicit "no .env was found,
+  // report blocked" section rather than a silently missing one. Throwing instead would fail
+  // prompt construction (and so the whole dispatch) over an unreadable stray dotfile.
+  'browser-session/credentialsSource.mjs:RETURN_NULL': 1,
+
   // The trace's own never-throw boundary. Instrumentation that failed the run it
   // observes is the one outcome this whole layer is not allowed to produce, so
   // these catches ARE the contract rather than a lapse in it.

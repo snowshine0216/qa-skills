@@ -25,8 +25,8 @@ import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
-
-const ROLES = ['library', 'webstation', 'bi_web']
+import { buildPlaywrightSkillRef, renderEnvBlock } from './browserEnvBlocks.mjs'
+import { resolveCredentialsEnvFile } from '../browser-session/credentialsSource.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -179,79 +179,6 @@ prerequisite for every check and it fails, mark it via \`--check-kind setup\` �
 blocks the remaining checks in this unit; a single check's own failure never does.`
 }
 
-// Pure: build the playwright-cli skill reference block for subagent prompts.
-// Legacy single-env shape: emits a single URL + credential pair.
-// Multi-env shape: lists every configured (role, slot) URL and instructs the executor
-// to pick the right $QA_<ROLE>_<SLOT>_USER / $QA_<ROLE>_<SLOT>_PASS env vars.
-export function buildPlaywrightSkillRef(envInfo, headless) {
-  const headlessNote = headless ? '' : '\n- Pass `--headed` to `open` to show the browser window (`--no-headless` is not an option — it opens nothing and exits 0)'
-
-  if (!envInfo?.envs) {
-    return `Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
-- Environment URL: ${envInfo?.url || ''}
-- Credentials: \`$QA_LIBRARY_DEFAULT_USER\` / \`$QA_LIBRARY_DEFAULT_PASS\`${headlessNote}`
-  }
-
-  const envs = envInfo.envs
-  const urlLines = []
-  const userLines = []
-  for (const role of ROLES) {
-    const roleEnv = envs[role]
-    if (!roleEnv) continue
-    for (const [slot, url] of Object.entries(roleEnv.urls || {})) {
-      urlLines.push(`  - \`${role}.${slot}\` → ${url}`)
-    }
-    for (const [slot, userSlot] of Object.entries(roleEnv.users || {})) {
-      const passEnv = userSlot.pass_env
-      userLines.push(`  - \`${role}.${slot}\` → username=${userSlot.user}, password=\`$${passEnv}\``)
-    }
-  }
-
-  return `Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
-
-URLs (by \`role.slot\`):
-${urlLines.join('\n') || '  (none)'}
-
-Users (by \`role.slot\`):
-${userLines.join('\n') || '  (none)'}
-${headlessNote}
-
-When a step names a slot (e.g. \`{library.admin.user}\`), resolve it using the tables above. Login passwords live in the matching \`$QA_<ROLE>_<SLOT>_PASS\` env var — read them via \`process.env\` or shell interpolation, never prompt the user.`
-}
-
-// Pure: build the Environment Pool context block for the executor prompt.
-function formatExecutorEnvPool(envInfo) {
-  if (!envInfo?.envs) return ''
-  const envs = envInfo.envs
-  const tableRows = []
-  for (const role of ROLES) {
-    const roleEnv = envs[role]
-    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
-    const userSlots = Object.keys(roleEnv?.users || {}).sort()
-    if (urlSlots.length === 0 && userSlots.length === 0) continue
-    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
-  }
-  if (tableRows.length === 0) return ''
-  return `## Environment Pool
-
-| Role | URL slots | User slots |
-| --- | --- | --- |
-${tableRows.join('\n')}
-`
-}
-
-// Pure: the Environment block — the multi-env pool table when `envInfo.envs` is set,
-// otherwise the flat single-env triple.
-function renderEnvBlock(envInfo) {
-  if (envInfo?.envs) return `${formatExecutorEnvPool(envInfo)}\n`
-  return `## Environment
-- URL: ${envInfo?.url || ''}
-- User: ${envInfo?.user || ''}
-- Project: ${envInfo?.project || ''}
-
-`
-}
-
 // Pure: the opt-in executor probe sections, concatenated in their fixed order. Each is
 // empty unless its own flag (and, for persistence, the scenario itself) asks for it.
 function renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants }) {
@@ -310,6 +237,11 @@ export function loadExecBriefing() {
 // dir's BASE session — byte-equal to a SERIAL request's manifest env. A lane-parallel caller must
 // pass its lane: the base name binds every lane to the session SKILL.md closes before fan-out, so
 // buildScenarioBatchManifest refuses an entry whose `promptSession` is not its dispatch lane.
+// `credentials` is the ONE I/O this build does itself, and it is deliberate. `opts.credentials`
+// injects a fixed `{path, defines}` (every snapshot test must, or it would pin a machine-specific
+// path); the fallback resolves it here rather than requiring the opt, because a call site that
+// forgot to pass it would render a prompt with NO credentials section — the silent-promise
+// failure that block exists to end. See credentialsSource.mjs.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
   const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
@@ -321,6 +253,7 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
   const sessionName = opts.sessionName ?? (outputDir ? deriveSessionName(outputDir) : undefined)
+  const credentials = opts.credentials ?? resolveCredentialsEnvFile({ names: BROWSER_UNIT_REQUIRED_ENV })
   const lessonsSection = lessonsText ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n` : ''
   const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir, scratchDir }
 
@@ -342,7 +275,7 @@ ${buildPreamble({ runDir: strategyTestRunDir })}
 ${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName })}
 ## Browser environment
 
-${buildPlaywrightSkillRef(envInfo, headless)}
+${buildPlaywrightSkillRef(envInfo, headless, credentials)}
 ${execBriefingSection}
 ${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
