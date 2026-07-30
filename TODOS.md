@@ -5,6 +5,17 @@
 Found while filling in qa-browser-test's input tables and teaching the dashboard to check a committed
 report against its own trace. Neither was caused by that work.
 
+- [ ] **Nothing on the ordinary path stamps `generated_at`, so `unknown_provenance` is true of every
+  report on disk and distinguishes none of them.** Both `runReportCli`s pass
+  `generatedAt: options.generatedAt || null`, and `--generated-at` exists to PIN the clock for
+  reproducible output — so a report written without it is unstamped by construction, and all five on
+  disk are. The fix is upstream and small: default the stamp to the real clock at the writing boundary
+  (`generateRunReport` in `lib/run-trace/reportIo.mjs` is I/O, so a clock read there is legal, unlike in
+  the pure reducer it calls), keep `--generated-at` as the override, and leave the reports already on
+  disk alone — no retro-fill. Until then the recompute-and-compare half is the only part of the
+  provenance check doing real work, and the page says so. Found immediately after shipping the check:
+  `20260728T100433Z-e4466533` read as STAMPED at 09:15 and unstamped at 09:48 the same day, because
+  another session re-ran the report CLI over the shared `output/` tree without the flag.
 - [ ] **Two committed `run_report.json` files on disk are wrong, and the dashboard now says so without
   repairing them.** `20260727T111947Z-b9510658` lists `missing_declared_artifact@phase5a::1` twice
   where the reducer produces it once, and four of the five committed reports carry no `generated_at`

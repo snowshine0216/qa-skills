@@ -123,7 +123,7 @@ is not. The response says which, in one field, and the badge on the Run record c
 | `source` | Means |
 |---|---|
 | `on_disk` | the committed report, stamped, and it agrees with a fresh reduction of its own directory |
-| `unknown_provenance` | the committed report carries **no `generated_at`** — `buildRunReport` stamps that field from its own parameter, so the file did not come from `generateRunReport`. It was hand-written, copied, or partially migrated |
+| `unknown_provenance` | the committed report carries **no `generated_at`**, so nothing in the file says which reduction produced it |
 | `on_disk_disagrees_with_trace` | stamped, and its numbers are **not** the ones this directory reduces to. Both sets are shown, field by field |
 | `on_disk_staleness_unknown` | the mtime comparison could not be made (a dangling symlink, an EIO) — blindness reported as blindness, never as freshness |
 | `recomputed_stale` | the trace is newer than the report, so the report was ignored |
@@ -139,9 +139,16 @@ null`) when the run's status changed since the report was written, because the c
 evaluated against that status and a warning that fires on the passage of time is one readers learn to
 dismiss.
 
-Measured on the five committed reports on disk when this shipped: **four carry a null stamp**, and one
-of those four also disagrees with its own trace (it lists the same `missing_declared_artifact`
-violation twice where the reducer produces it once). None of that was detectable before.
+**Read `unknown_provenance` as "origin cannot be established", not as "hand-edited".** Both
+`runReportCli`s pass `generatedAt` only when `--generated-at` is given — a flag whose purpose is to PIN
+the clock for reproducible output — so a report written on the ordinary path is unstamped by
+construction, and **every `run_report.json` on disk is currently unstamped**. The label is therefore
+true of all of them and distinguishes none of them; the comparison is what does the work today.
+Stamping by default is upstream work on the writers, recorded in `TODOS.md`.
+
+Measured on the five committed reports on disk when this shipped: all five unstamped, and one of them
+disagrees with its own trace — `20260727T111947Z-b9510658` lists the same `missing_declared_artifact`
+violation twice where the reducer produces it once. That divergence was not detectable before.
 
 ## Annotations — the one thing here a human writes
 

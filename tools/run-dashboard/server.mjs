@@ -186,10 +186,12 @@ function reportFor({ mainRoot, skill, feature, runId }) {
 // report" beside a caveat living somewhere else. Precedence, strongest claim
 // first:
 //
-//   1. UNSTAMPED. buildRunReport writes `generated_at` from its own parameter, so
-//      a null is positive evidence the file did not come from generateRunReport.
-//      That outranks any comparison of its contents — including a comparison
-//      that happens to agree, which a copied report from a sibling run can.
+//   1. UNSTAMPED — origin cannot be established from the file. That outranks any
+//      comparison of its contents, including one that happens to agree, which a
+//      copy of a sibling run's report can. Note that the writers only stamp when
+//      `--generated-at` is passed, so this currently fires on every report on
+//      disk; reportProvenance.mjs's header says what the field can and cannot
+//      support until that changes.
 //   2. DISAGREES with its own trace. The numbers are real and served, but they
 //      are not the ones this directory reduces to.
 //   3. Staleness could not be measured (`on_disk_staleness_unknown`) — blindness,

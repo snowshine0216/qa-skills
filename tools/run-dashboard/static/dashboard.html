@@ -1172,10 +1172,11 @@ function provenanceBanner(provenance) {
     ? [el('b', { text: 'This committed report disagrees with its own trace. ' }),
       'It is stamped, so the reducer wrote it — but not from a reduction of THIS run directory as it stands '
       + 'now. What is rendered below is the committed file; the fresh reduction is beside it, field by field.']
-    : [el('b', { text: 'Unknown provenance. ' }),
-      'This run_report.json carries no generated_at stamp. buildRunReport writes that field from its own '
-      + 'parameter, so the file did not come from generateRunReport — it was hand-written, copied, or '
-      + 'partially migrated. What is rendered below is whatever that file says.']
+    : [el('b', { text: 'Origin unproven. ' }),
+      'This run_report.json carries no generated_at stamp, so nothing in the file says which reduction '
+      + 'produced it. Read that as “cannot be established”, not as “hand-edited”: the writers stamp only '
+      + 'when run with --generated-at, so every report on disk is currently unstamped. The comparison '
+      + 'below is what actually checks these numbers against the trace.']
 
   // Not `dl.kv`: its first column is 136px, and these field names are longer
   // than that — the value column landed on top of the label. The values can be a
