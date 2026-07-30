@@ -12,9 +12,12 @@ session to, and the one it calls "the largest open correctness work". Item 1 of 
 ## Branch + PR
 
 - Branch: `claude/after-gate-blindness-leftovers-53fdd9`, worktree
-  `.claude/worktrees/qa-browser-test-trace-analysis-ffc35b`
-- PR: see `/ship` output
-- VERSION: bumped past whatever `main` holds at merge time
+  `.claude/worktrees/qa-browser-test-trace-analysis-ffc35b` — **preserved on the operator's
+  instruction, do not delete it.**
+- PR: [#506](https://github.com/xuyin_mstr/qa-skills/pull/506) — merged to `main`
+- VERSION: `0.15.74.0`
+- Six commits: the qbt input tables, the provenance comparison, the page, the handoff, the release
+  bump, and one follow-up correcting what the page CLAIMS about an unstamped report (see below).
 
 ## Environment & ports
 
@@ -70,12 +73,26 @@ session to, and the one it calls "the largest open correctness work". Item 1 of 
   (unstamped / declined / compared).
 - [x] **The extra reduction per L2 load is measured, not assumed:** 6–19 ms for
   `20260728T034041Z-020d2b9d`, the run with 131 artifacts.
+- [x] **The explanation on the page was wrong and is fixed — the behaviour was not.** After shipping, I
+  checked WHY every report on disk was unstamped instead of assuming: both `runReportCli` entry points
+  pass `generatedAt: options.generatedAt || null`, and `--generated-at` exists to PIN the clock for
+  reproducible output. So a report written on the ordinary path is **unstamped by construction** and all
+  five on disk are — the label is true of all of them and distinguishes none. The page said the file
+  "was hand-written, copied, or partially migrated", which the evidence does not support and would send
+  an operator hunting a culprit that does not exist; it now says origin cannot be established, names why
+  nothing is stamped, and points at the comparison as the half doing real work. Corroborated by
+  accident: `20260728T100433Z-e4466533` read as STAMPED at 09:15 and unstamped at 09:48 the same day,
+  because another session re-ran the report CLI over the shared `output/` tree without the flag.
 - [x] **Suites green:** `lib/tests/ lib/run-trace/tests/ test-support/tests/ tools/run-dashboard/tests/`
   → `106 files, 1820 tests`. `skills/qa-browser-test/scripts/test/trace/` +
   `depClassifierDispatch` + `repositoryBoundary` + `lib/run-trace/tests/` + `tools/run-dashboard/tests/`
   → `60 files, 1124 passed | 1 skipped`. All three ratchets OK.
 
 ## Remaining (ordered)
+
+**The next session's prompt is
+[`docs/prompts/run-trace/after-declared-inputs-and-provenance.md`](../prompts/run-trace/after-declared-inputs-and-provenance.md).**
+Its §1 is the upstream stamp fix this pass surfaced and deliberately did not make.
 
 - [ ] **§3 of that prompt is already done** — #504's `504fa510` put annotation counts and the
   severity filter on L0/L1. Do not redo it; `viewModel.mjs` carries 9 annotation references.
@@ -151,3 +168,5 @@ session to, and the one it calls "the largest open correctness work". Item 1 of 
 ```bash
 node tools/run-dashboard/server.mjs --port 4319
 ```
+
+Then read [`after-declared-inputs-and-provenance.md`](../prompts/run-trace/after-declared-inputs-and-provenance.md).
