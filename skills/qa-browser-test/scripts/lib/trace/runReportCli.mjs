@@ -118,16 +118,23 @@ export function runReportCli(argv = process.argv.slice(2), io = console) {
     return 3
   }
 
-  const reports = targets.dirs.map((runDir) => generateRunReport({
+  const results = targets.dirs.map((runDir) => generateRunReport({
     runDir,
     pipeline: TRACE_PIPELINE,
     generatedAt: options.generatedAt || null,
     costEventsFilename: COST_EVENTS_FILENAME,
-  }).report)
+  }))
 
-  for (const report of reports) io.log(describe(report))
+  for (const result of results) {
+    io.log(describe(result.report))
+    // STDERR, and the exit code is untouched: an unmanaged directory is a
+    // legitimate caller, not a failure. But the durable record is the copy that
+    // outlives output/ being cleaned, and skipping it used to be recorded
+    // nowhere at all — so it is said out loud, beside the run it belongs to.
+    if (result.durableSkipped) io.error(`DURABLE_RECORD_SKIPPED: ${result.durableSkipped}`)
+  }
 
-  return reports.some((report) => report.completeness.verdict === 'fail') ? 1 : 0
+  return results.some((result) => result.report.completeness.verdict === 'fail') ? 1 : 0
 }
 
 if (isMainModule(import.meta.url)) {
