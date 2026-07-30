@@ -70,9 +70,37 @@ async function makeRunDir({ iteration = 0, maxIter = 3, history = [] } = {}) {
   return runDir
 }
 
-// Simulate one plan→verify cycle with a given wdio output
-async function runCycle(runDir, wdioOutput) {
-  // Phase 2 pre-spawn (just check it produces manifest)
+// The two PRE-spawn halves, kept in their OWN helper rather than behind a flag on
+// runCycle. A conditional spawn is still a spawn to lib/spawnTimeoutBudget.mjs —
+// it is a static analyzer and cannot know the flag — so `if (preSpawn) spawn()`
+// would leave the twelve-child arithmetic exactly where it was. Two helpers is
+// the shape whose worst case the gate can actually compute.
+//
+// WHAT THIS FILE IS FOR, and what it therefore does not need to re-run. The
+// emergent property no single-phase test can see is the HANDOFF: `phase2.sh --post`
+// appends an iteration.json history entry, and `phase4.sh --post` does its
+// attempt-counter and escalation arithmetic on the history that phase2 actually
+// produced. phase4.test.mjs's "iter>=3" spec builds that three-entry history BY
+// HAND; this file is what proves phase2 can build one.
+//
+// The PRE-spawn halves are not part of that handoff. They write a spawn manifest
+// nothing downstream in this file reads — the test writes fix_plan_raw.json and
+// wdio_raw.txt itself — and asserting `SPAWN_MANIFEST:` came out of them is
+// verbatim what phase2.test.mjs ("iter=0: reads init.json and outputs
+// SPAWN_MANIFEST", "iter>0: reads retry_error.json and includes iteration history
+// in task") and phase4.test.mjs ("outputs SPAWN_MANIFEST for wdio-verify" and the
+// three spec-path specs) already assert. Running them on every cycle charged four
+// bash children per cycle for two children of coverage.
+//
+// ONE THING THE SINGLE-PHASE TESTS GENUINELY CANNOT COVER, which is why this is a
+// second helper and not a deletion: those specs feed phase2 a HAND-WRITTEN
+// retry_error.json, so they cannot catch phase4 --post writing a retry_error.json
+// that phase2 --pre then chokes on (both scripts run under `set -euo pipefail`, so
+// a malformed file is a non-zero exit). The escalation spec below calls this once,
+// between its first and second cycles — the iteration>0 trip, which is the only one
+// that reads retry_error.json at all, and the only one whose state came from a real
+// phase4.
+async function runPreSpawnPhases(runDir) {
   const p2pre = spawnSync('bash', [PHASE2, runDir], {
     timeout: BASH_TIMEOUT_MS,
     encoding: 'utf8',
@@ -81,6 +109,17 @@ async function runCycle(runDir, wdioOutput) {
   expect(p2pre.status).toBe(0)
   expect(p2pre.stdout).toContain('SPAWN_MANIFEST:')
 
+  const p4pre = spawnSync('bash', [PHASE4, runDir], {
+    timeout: BASH_TIMEOUT_MS,
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
+  })
+  expect(p4pre.status).toBe(0)
+  expect(p4pre.stdout).toContain('SPAWN_MANIFEST:')
+}
+
+// One plan→verify cycle: the phase2 --post / phase4 --post handoff, and nothing else.
+async function runCycle(runDir, wdioOutput) {
   // Phase 2 post-spawn: use existing fix_plan.json directly as raw output
   await writeFile(join(runDir, 'context', 'fix_plan_raw.json'), JSON.stringify(VALID_PLAN))
   const p2post = spawnSync('bash', [PHASE2, runDir, '--post'], {
@@ -89,15 +128,6 @@ async function runCycle(runDir, wdioOutput) {
     env: { ...process.env, SKILL_ROOT },
   })
   expect(p2post.status).toBe(0)
-
-  // Phase 4 pre-spawn
-  const p4pre = spawnSync('bash', [PHASE4, runDir], {
-    timeout: BASH_TIMEOUT_MS,
-    encoding: 'utf8',
-    env: { ...process.env, SKILL_ROOT, WDIO_ROOT: '/tmp/wdio-stub' },
-  })
-  expect(p4pre.status).toBe(0)
-  expect(p4pre.stdout).toContain('SPAWN_MANIFEST:')
 
   // Write stub wdio output
   await writeFile(join(runDir, 'context', 'wdio_raw.txt'), wdioOutput)
@@ -112,22 +142,18 @@ async function runCycle(runDir, wdioOutput) {
   return p4post.stdout
 }
 
-// THE TWO LARGE BUDGETS BELOW ARE ARITHMETIC, NOT A GUESS, and they are worth
-// reading rather than copying. `runCycle` starts FOUR bash children, so a test that
-// calls it three times has a twelve-child worst case: 12 x BASH_TIMEOUT_MS (60000)
-// + 5000 setup headroom = 725000. The four-child single-cycle test below is 485000
-// by the same sum.
+// THE BUDGETS BELOW ARE ARITHMETIC, NOT A GUESS. `runCycle` starts TWO bash
+// children, `runPreSpawnPhases` two more, so each budget is
+// (children x BASH_TIMEOUT_MS) + 5000 setup headroom.
 //
-// That is a 12-minute allowance for a test that normally finishes in about two
-// minutes, and the size is a COST PROBLEM WITH THE TEST, not with the bound:
-//   - the bound cannot honestly be lowered. This file's bash children measured
-//     9131ms idle and 67134ms under 6x load, so 60000 is if anything TIGHT for it
-//     at 6x — the residual risk here is the contention class no timeout can fix,
-//     not arithmetic.
-//   - what makes the number large is twelve sequential children in one test body.
-// Fixing it means restructuring the test (one cycle per test, sharing setup), which
-// is a change to what these tests assert and does not belong in a bounds pass.
-// Filed alongside orchestrate.integration.test.mjs in TODOS.md.
+// THE BOUND IS NOT THE LEVER, AND WAS NOT MOVED. This file's bash children measured
+// 9131ms idle and 67134ms under 6x load, so 60000 is if anything TIGHT at 6x; the
+// residue there is the contention class no timeout can fix. What used to make these
+// numbers absurd — 725000, a twelve-minute allowance for a file that runs in half a
+// minute — was TWELVE SEQUENTIAL CHILDREN IN ONE TEST BODY, half of them re-running
+// pre-spawn halves already covered by phase2.test.mjs and phase4.test.mjs. Removing
+// eight of this file's twenty-two children is what brought the arithmetic down; see
+// the note on runPreSpawnPhases for which coverage that costs and which it does not.
 
 // --- 3 FAIL stubs → ESCALATION_CHOICE with all 3 attempts listed ---
 it('3 FAIL stubs → ESCALATION_CHOICE with Attempt 1/2/3 + Options', async () => {
@@ -155,7 +181,10 @@ assertion error at line 45
     JSON.stringify({ current: iter1.current, max: 3, history: updatedHistory }),
   )
 
-  // Cycle 2: FAIL (iter 1 → 2)
+  // Cycle 2: FAIL (iter 1 → 2). The one iteration>0 trip where both pre-spawn
+  // halves run against state a real phase4 --post produced — notably the
+  // retry_error.json cycle 1 just wrote, which phase2 --pre reads only at iter>0.
+  await runPreSpawnPhases(runDir)
   const out2 = await runCycle(runDir, failOutput)
   expect(out2).toContain('CONFIRM_REVERT:')
   expect(out2).toMatch(/attempt.*2\/3/i)
@@ -178,7 +207,7 @@ assertion error at line 45
   expect(out3).toContain('Options: continue-manual | mark-failed | assign-to-author')
 
   await rm(runDir, { recursive: true, force: true })
-}, 725000)
+}, 485000)
 
 // --- 2 FAILs then PASS → completed, iteration count = 2, hits recorded ---
 it('2 FAILs then PASS → PASS output, iteration count reflects 2 cycles', async () => {
@@ -240,7 +269,7 @@ assertion error
   expect(indexed?.hits).toBe(2)
 
   await rm(runDir, { recursive: true, force: true })
-}, 485000)
+}, 245000)
 
 // --- phase4 FAIL twice without phase2 does not advance history length ---
 it('phase4 FAIL twice without phase2 does not advance history length', async () => {
