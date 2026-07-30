@@ -168,6 +168,40 @@ describe('runReportCli — durability and determinism', () => {
     expect(readFileSync(join(runDir, 'run_report.json'), 'utf8')).toBe(first)
   })
 
+  // An unmanaged directory is a LEGITIMATE caller — an FQPO_RUN_DIR override, an
+  // eval sandbox — so the gate verdict and the exit code must not change. What
+  // must change is that it is no longer silent: the durable copy is the one that
+  // outlives output/ being cleaned, and skipping it used to leave no trace
+  // anywhere. The relative-path bug would have re-entered as exactly this.
+  it('warns on stderr when it cannot claim a durable slot, without changing the verdict', () => {
+    const loose = join(mainRoot, 'scratch-run')
+    mkdirSync(loose, { recursive: true })
+    completeRun(loose)
+
+    const logged = []
+    const errors = []
+    const code = runReportCli(['--run-dir', loose, '--generated-at', NOW], {
+      log: (line) => logged.push(String(line)), error: (line) => errors.push(String(line)),
+    })
+
+    expect(code).toBe(0)
+    expect(logged.join('\n')).toContain('finalized')
+    expect(errors.join('\n')).toMatch(/DURABLE_RECORD_SKIPPED/)
+    // Names the directory and the layout rule that rejected it, so the reader
+    // can tell an intentional override from a path that should have decomposed.
+    expect(errors.join('\n')).toContain(loose)
+    expect(errors.join('\n')).toMatch(/not a managed run directory/)
+    expect(existsSync(join(loose, 'run_report.json'))).toBe(true)
+  })
+
+  it('stays SILENT about the durable record when it claimed one', () => {
+    completeRun(runDir)
+    const errors = []
+    runReportCli(['--run-dir', runDir, '--generated-at', NOW], { log: () => {}, error: (line) => errors.push(String(line)) })
+
+    expect(errors.join('\n')).not.toMatch(/DURABLE_RECORD_SKIPPED/)
+  })
+
   it('reports every run of a feature, enumerated by directory', () => {
     completeRun(runDir)
     const second = makeRun('BCIN-1', 'run-b')
