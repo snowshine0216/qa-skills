@@ -82,6 +82,50 @@ describe('6.2 — a parity proposal shows both sides and its evidence', () => {
   })
 })
 
+describe('6.7 — the claimed MECHANISM is on the page, not only in coverage_spine.json', () => {
+  const text = render(PARITY_SPINE)
+
+  // `collapse_supports` is the STRUCTURED basis for an equivalence claim
+  // (valueEquivalence.COLLAPSE_SUPPORTS; fixtureFeasibilityGate blocks a
+  // verified collapse without one). collapseProposals already carries it
+  // through as `collapseSupports`. For a CROSS-SURFACE fold it is the field
+  // that settles the question — "shared-path" is a claim about code that can
+  // be checked, "common-oracle" only says two separate implementations are
+  // expected to agree — so a document that omits it sends the operator to the
+  // spine for the one fact they came for.
+  it('renders the structured basis the resolver stamped', () => {
+    expect(text).toContain('shared-path')
+  })
+
+  it('says what that basis actually asserts, so it can be falsified from the page', () => {
+    expect(text).toMatch(/same code/i)
+  })
+
+  it('says plainly when a member offers no mechanism at all', () => {
+    // The iOS member carries no collapse_supports. An empty field would read as
+    // "not important"; the absence is itself the finding.
+    expect(text).toMatch(/mechanism: NONE STATED/)
+  })
+
+  it('warns that a common-oracle basis does not survive a surface boundary', () => {
+    const oracle = render({
+      dimensions: [{
+        id: 'labels',
+        values: [
+          { value: 'Library banner', role: 'representative', class_id: 'cls' },
+          {
+            value: 'Workstation banner', role: 'collapsed', collapsed_into: 'Library banner',
+            covered_by_class: 'cls', equivalence_status: 'verified',
+            collapse_supports: 'common-oracle', evidence_ids: ['PR-1'], reason: 'same wording',
+          },
+        ],
+      }],
+    })
+    expect(oracle).toMatch(/common-oracle/)
+    expect(oracle).toMatch(/separate implementations/i)
+  })
+})
+
 describe('the next action', () => {
   const text = render(PARITY_SPINE)
 
