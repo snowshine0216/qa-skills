@@ -84,9 +84,19 @@ export function unitCheckJournalPath(unitDir) { return join(unitDir, 'check_jour
 // atomicUnitCommit.mjs spelled the same four strings out by hand at three separate call
 // sites; a single derivation keeps meta.result_path and the manifest entry's result_path
 // from drifting apart.
+//
+// `screenshotsDir` joins them because the executor's result contract cites every
+// screenshot by RUN-RELATIVE path (scenarioOutputContract.mjs), and that prefix
+// has to come from this same kind branch. Spelled out at the prompt site instead
+// it would be a fourth hand-written copy of the layout — which is how the mixed
+// citation shapes on BCIN-8194's run happened in the first place.
 export function unitRelativePaths(kind, unitId) {
   const dir = kind === 'object' ? 'objects' : 'scenarios'
-  return { resultPath: `${dir}/${unitId}/result.json`, usagePath: `${dir}/${unitId}/usage.json` }
+  return {
+    resultPath: `${dir}/${unitId}/result.json`,
+    usagePath: `${dir}/${unitId}/usage.json`,
+    screenshotsDir: `${dir}/${unitId}/screenshots`,
+  }
 }
 
 export function assertGeneration(gen) {

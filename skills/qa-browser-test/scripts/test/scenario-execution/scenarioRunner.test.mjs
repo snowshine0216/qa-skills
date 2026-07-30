@@ -203,9 +203,29 @@ describe('scenarioRunner', () => {
       expect(prompt).toContain('absolute paths')
     })
 
-    it('includes screenshots directory path when outputDir provided', () => {
+    // This used to assert `<runDir>/screenshots/<id>/` — a directory that does not
+    // exist in this layout. The real one is `<runDir>/scenarios/<id>/screenshots`,
+    // which is what `$QA_BROWSER_SCREENSHOT_DIR` has always pointed at, so the
+    // prompt carried two contradicting locations and only one of them true.
+    it('names the REAL screenshots directory when outputDir provided', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '/abs/out/BCIN-2681', OPTS)
-      expect(prompt).toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
+      expect(prompt).toContain('/abs/out/BCIN-2681/scenarios/scenario-01/screenshots/')
+      expect(prompt).not.toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
+    })
+
+    // The prefix needs only the unit id, so it is present with or without a run dir:
+    // an executor is never left to invent a citation shape.
+    it('cites screenshots run-relative in every citation field', () => {
+      for (const outputDir of ['/abs/out/BCIN-2681', '']) {
+        const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, outputDir, OPTS)
+        expect(prompt, outputDir).toContain('scenarios/scenario-01/screenshots/')
+        expect(prompt, outputDir).toContain('check_results[].screenshots')
+        // Every .png the prompt shows carries the prefix — an example is what the
+        // executor copies, whatever the prose beside it says.
+        for (const cited of prompt.match(/"[^"]*\.png"/g) ?? []) {
+          expect(cited, outputDir).toContain('scenarios/scenario-01/screenshots/')
+        }
+      }
     })
 
     it('works without outputDir (backward compat)', () => {
