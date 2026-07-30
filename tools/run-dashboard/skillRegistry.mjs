@@ -38,6 +38,7 @@
 import { TRACE_PIPELINE } from '../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
 import { PHASE_LEGEND_NOTES } from '../../skills/qa-plan-orchestrator/scripts/lib/docs/phaseLegendNotes.mjs'
 import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs'
+import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
 import { COST_EVENTS_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 
 // The legend's notes are HTML fragments — the doc they are spliced into is
@@ -60,13 +61,23 @@ const REGISTRY = Object.freeze({
     phaseNotes: Object.freeze(flattenNotes(PHASE_LEGEND_NOTES)),
     costEvents: COST_EVENTS_FILENAME,
   }),
-  // No phase legend: qa-browser-test has one name per stage rather than a
-  // dispatch id and a gate id, so a row labelled by its stage id already says
-  // what it is. An empty map is the honest entry — inventing notes here would
-  // put text on the page that no committed doc is drift-guarded against.
+  // These notes are NOT flattened. qa-plan-orchestrator's are HTML fragments
+  // spliced into an HTML card, so they arrive here needing stripMarkup;
+  // STAGE_LEGEND_NOTES is authored as the plain text a reader sees, and running
+  // it through the stripper would collapse whitespace in prose that has no
+  // markup to strip.
+  //
+  // The entry used to carry `phaseNotes: {}` on the argument that a row labelled
+  // by its stage id already says what it is. True, but mute: `repro_report`
+  // rendered `not_run` with no stated reason where phase4c rendered one, and the
+  // stage id was also being printed TWICE per row, since viewModel falls back to
+  // `label: stage.stage` when no note supplies a label. Both are fixed by the
+  // notes existing. The drift guard this file's header requires is
+  // skills/qa-browser-test/reference/stage-legend.md, asserted to contain the
+  // generator's output verbatim by scripts/test/docs/stageLegendDoc.test.mjs.
   'qa-browser-test': Object.freeze({
     pipeline: BROWSER_TEST_PIPELINE,
-    phaseNotes: Object.freeze({}),
+    phaseNotes: STAGE_LEGEND_NOTES,
     costEvents: 'events.jsonl',
   }),
 })
