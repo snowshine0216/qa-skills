@@ -18,9 +18,11 @@ spine's reach) is complete on the branch. Stages 5–6 are untouched.**
 - Branch: `claude/qa-plan-orchestrator-fix-cf00f1`
 - Worktree: `.claude/worktrees/qa-orchestrator-wiki-phase7-e15f15` — **preserved on operator
   instruction**, not to be removed after merge
-- VERSION at time of writing: `0.15.78.0`
+- VERSION at time of writing: `0.15.79.0`
 - Merged: [#523](https://github.com/xuyin_mstr/qa-skills/pull/523) (Stage 3), merge commit
   `f34ba617`. Stages 1–2 landed earlier on the same branch.
+- Open: [#530](https://github.com/xuyin_mstr/qa-skills/pull/530) (Stage 4), commit
+  `8fb88411` — not merged at time of writing.
 
 ## Environment & ports
 
