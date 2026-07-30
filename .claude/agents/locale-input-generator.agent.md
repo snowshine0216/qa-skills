@@ -1,6 +1,6 @@
 ---
 name: locale-input-generator
-model: claude-sonnet-4-5
+model: sonnet
 description: Generates locale-correct number, date, and datetime input values for MicroStrategy prompt fields.
 ---
 

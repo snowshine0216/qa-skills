@@ -140,7 +140,7 @@ describe('a real .prompt.txt write failure is reported, not swallowed', () => {
     process.env.SPAWN_BRIDGE = 'orchestrator'
     let signalled = false
     try {
-      await runSingleAgent('phase4a', 'THE PROMPT', outputFile, { phaseId: 'phase4a', runDir })
+      await runSingleAgent('phase4a', 'THE PROMPT', outputFile, { phaseId: 'phase4a', runDir, agentName: 'qa-subcategory-drafter' })
     } catch (error) {
       signalled = error instanceof OrchestratorSpawnSignal
     } finally {

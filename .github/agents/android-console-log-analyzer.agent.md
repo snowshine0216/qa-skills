@@ -1,7 +1,7 @@
 ---
 name: android-console-log-analyzer
 description: Analyzes Android CI console logs to classify why a job failed without producing an HTML screenshot report
-model: claude-haiku-4-5
+model: haiku
 ---
 
 Analyze the Android CI console log provided in the task. Your goal is to determine WHY this job failed and WHY there is no HTML screenshot report.

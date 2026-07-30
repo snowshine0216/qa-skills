@@ -1,7 +1,7 @@
 ---
 name: android-image-comparison-reviewer
 description: Reviews Android CI screenshot failures — classifies as false_alarm, real_failure, update_baseline, or unknown using Android-specific visual criteria
-model: claude-haiku-4-5
+model: haiku
 ---
 
 Analyze the Android CI screenshot failure described in the task.

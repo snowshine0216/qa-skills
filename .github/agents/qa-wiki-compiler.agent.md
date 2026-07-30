@@ -1,6 +1,7 @@
 ---
 name: qa-wiki-compiler
 description: Synthesizes raw QA skill output into a single wiki-article markdown file with valid YAML frontmatter. Output ONLY the markdown — no commentary, no code fences.
+model: sonnet
 tools:
   - Write
 ---

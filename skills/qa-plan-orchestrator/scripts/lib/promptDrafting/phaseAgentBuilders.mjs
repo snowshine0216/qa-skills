@@ -7,6 +7,7 @@ import { buildSingleRequest, prependRoundFeedback, getNormalizedTaskText } from 
 import { collectDraftScenariosForDuplicateGate } from './authoringPromptBlocks.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, formatOverflowSidecar } from '../phaseDescriptions/phase5a.mjs'
+import { agentNameForPhase } from '../spawn/agentNames.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { collectCollapseEvidenceTopicalityAdvisories } from '../spine/collapseEvidenceTopicality.mjs'
@@ -31,6 +32,9 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, op
   const request = await buildSingleRequest(phaseId, featureId, runDir, task, exhaustiveDraft)
   return {
     agentId: phaseId,
+    // Both builders carry the agent's identity, so runSpawnPhase passes
+    // `agent.agentName` on either branch and neither one dispatches anonymously.
+    agentName: agentNameForPhase(phaseId),
     prompt: getNormalizedTaskText(request),
     outputFile: resolvePhaseOutputFile(phaseId, runDir, task),
     outputDraftPath: request.source?.output_draft_path || '',
@@ -122,7 +126,9 @@ ${USAGE_REPORTING_INSTRUCTION}`
   const finalPrompt = await prependRoundFeedback(prompt, runDir, phaseId, task)
   return {
     agentId: phaseId,
-    agentName: 'qa-reviewer',
+    // From the shared map rather than a literal, so phase5a/5b are named in the
+    // same place every other phase is and the two cannot drift apart.
+    agentName: agentNameForPhase(phaseId),
     prompt: finalPrompt,
     outputFile: resolvePhaseOutputFile(phaseId, runDir, task, 'review'),
     outputDraftPath: paths.outputDraftPath || '',

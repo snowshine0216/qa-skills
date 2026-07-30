@@ -1,6 +1,7 @@
 ---
 name: locale-browser-runner
 description: Drives agent-browser for a single MicroStrategy Library locale test run — login, Library home snapshot, dashboard prompt answers, result capture, browser close.
+model: haiku
 allowed-tools: Bash(agent-browser:*), Write
 ---
 
