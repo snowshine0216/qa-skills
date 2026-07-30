@@ -23,6 +23,7 @@ import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
 import { applyDesignSeedDecision } from './designSeedGate.mjs'
 import { applyEvidenceReuse } from '../evidence/applyEvidenceReuse.mjs'
+import { checkReuseFreshness } from '../evidence/evidenceFreshness.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
 import { retrieveWikiKnowledge } from './wikiKnowledgeRetrieval.mjs'
 import { refreshAndPromoteKnowledge } from './knowledgeRefresh.mjs'
@@ -57,8 +58,7 @@ export async function runPhase0(featureId, runDir) {
   // Backtest carry-forward (--reuse-evidence-from). Runs before the source
   // families are resolved, so a family whose artifacts arrive here is simply
   // already satisfied when phase 1 builds its agent list.
-  const reuseFrom = String(process.env.FQPO_REUSE_EVIDENCE_FROM || '').trim()
-  if (reuseFrom) await applyEvidenceReuse({ featureId, runDir, sourceRef: reuseFrom, run })
+  await carryEvidenceForward({ featureId, runDir, task, run })
 
   // Task 2 (GitHub default-on): resolveRequestedSources guarantees 'github' is present
   // alongside whatever else task.json names — GitHub change-impact evidence is now a
@@ -79,6 +79,24 @@ export async function runPhase0(featureId, runDir) {
   }
   await recordNonLlmUsage('phase0', 1, runDir)
   console.log('PHASE_0_COMPLETE')
+}
+
+// Backtest carry-forward (--reuse-evidence-from), plus the freshness check that
+// rides on it. Freshness is judged AFTER the copy, against the families that
+// actually landed: one listed in the plan but re-fetched instead has nothing
+// carried forward to be stale. Neither half ever blocks — see
+// evidence/evidenceFreshness.mjs for why drift is a recorded step, not a halt.
+async function carryEvidenceForward({ featureId, runDir, task, run }) {
+  const reuseFrom = String(process.env.FQPO_REUSE_EVIDENCE_FROM || '').trim()
+  if (!reuseFrom) return
+  const manifest = await applyEvidenceReuse({ featureId, runDir, sourceRef: reuseFrom, run })
+  await checkReuseFreshness({
+    featureId,
+    runDir,
+    families: manifest.families_reused,
+    task,
+    allowStale: String(process.env.FQPO_ALLOW_STALE_EVIDENCE || '').trim() === 'true',
+  })
 }
 
 // EVAL_FIXTURES_DIR bypass — split out of runPhase0 (batch-8) purely to

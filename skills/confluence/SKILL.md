@@ -59,8 +59,23 @@ confluence search "deployment guide"
 Read a page:
 
 ```bash
-confluence read <page-id>
+confluence read <page-id> --format markdown
 ```
+
+**Always pass `--format markdown` when the page content matters.** `read` defaults to
+`--format text`, and the text render is LOSSY: it collapses every fenced code block to a
+single token of the form `<language>wide<width>` — e.g. `typescriptwide1800` — and discards
+the block's contents. The page still comes back present and sizeable, so nothing about the
+output says the code is gone.
+
+Verify what came back before using it. A body with a line matching
+`^(typescript|tsx|jsx?|json|bash|java|python|xml|sql)wide\d+$` was a text render: discard it
+and re-fetch with `--format markdown` rather than passing the collapsed body downstream.
+
+This cost a whole QA-plan pilot run (BCIN-8194, 2026-07-28): the design doc expressed its
+internal-state contracts as TypeScript interfaces, every one of them collapsed to
+`typescriptwide1800`, and the contract extractor reported the design as having no
+internal-state contracts at all.
 
 Inspect a page:
 

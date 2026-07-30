@@ -1,6 +1,9 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFERRED_EVIDENCE_SENTINEL } from '../uxEvidence/uxEvidenceSentinel.mjs'
+import { CONFLUENCE_FETCH_PROTOCOL } from '../evidence/confluenceRenderContract.mjs'
+import { buildJiraPhase1ArtifactRequirements } from './phase1JiraRequirements.mjs'
+import { buildGithubPhase1ArtifactRequirements } from './phase1GithubRequirements.mjs'
 
 // Batch-5: buildPhase1ArtifactRequirements was 125 lines (limit 50) -- one big
 // if/else-if per source family. Each branch becomes its own function (each already well
@@ -11,57 +14,12 @@ import { DEFERRED_EVIDENCE_SENTINEL } from '../uxEvidence/uxEvidenceSentinel.mjs
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(__dirname, '..', '..', '..')
 
-// Pure: phase-1 artifact requirements for the jira source family.
-function buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts) {
-  const ctx = (name) => `${runDir}/context/${name}`
-    const required = [
-      `1. Main issue: ${ctx(`jira_issue_${featureId}.md`)}
-   — Fetch via jira-cli (NOT browser exploration). If jira-cli fails, write "FETCH_FAILED: <reason>" and halt.
-   — Include: key, type, status, summary, full description, assignee, priority, fix versions, components, comments.
-   — Include ALL child issues table: key, type, summary, status, assignee, and a QA-relevance note for each.
-   — Include ALL linked customer defects (typically BCIN-* or similar, linked via "is caused by" / "relates to"): affected behavior, reported symptoms.
-   — Include ALL linked internal defects (typically DE-*, linked similarly): root cause, regression risk.
-   — In addition, emit a mandatory \`## Acceptance Criteria\` section using three-tier extraction:
-
-       Tier 1 — explicit AC list: scan the issue body for a heading whose text (case-insensitive) contains "Acceptance Criteria", "AC", or known localized equivalents. Capture every bullet or numbered item under that heading. Mark \`source = explicit\`.
-
-       Tier 2 — derive from description: if Tier 1 finds nothing, scan the Description field for verb-led behavioral statements that look like requirements (\`As a … I can …\`, \`The system must …\`, \`When … then …\`, \`Users can …\`). Extract each as one AC. Mark \`source = derived\`.
-
-       Tier 3 — fallback: if neither tier yields anything, emit the section heading followed by the single line \`_no acceptance criteria found_\` and zero rows.
-
-       Output schema (when at least one AC is found):
-
-       ## Acceptance Criteria
-
-       | ac_id | ac_text | source |
-       | --- | --- | --- |
-       | AC1 | <verbatim AC text> | explicit |
-       | AC2 | <verbatim AC text> | derived |
-
-       Rules:
-       - \`ac_id\` MUST match the regex \`^AC\\d+$\` and number from AC1 upward.
-       - \`ac_text\` MUST be the verbatim line from the Jira ticket; do not paraphrase.
-       - \`source\` MUST be exactly \`explicit\` or \`derived\` — no other values.
-   — After writing, verify the file exists at ${ctx(`jira_issue_${featureId}.md`)} before returning.`,
-      `2. Related issues: ${ctx(`jira_related_issues_${featureId}.md`)}
-   — For EACH child issue: write a QA-relevance section explaining testable behaviors introduced or changed by that story.
-   — For EACH customer defect: note the affected behavior and expected resolution behavior.
-   — For EACH internal defect: note the root cause and regression risk for QA purposes.
-   — After writing, verify the file exists before returning.`,
-    ]
-    if (hasSupportingArtifacts) {
-      required.push(
-        `3. Supporting summary: ${ctx(`supporting_issue_summary_${featureId}.md`)} — when supporting Jira docs are requested, write a concise summary of supporting issues and how they inform scope/risk.`,
-        `4. Supporting relation map: ${ctx(`supporting_issue_relation_map_${featureId}.md`)} — record the parent chain plus linked inward and linked outward issues that were digested.`
-      )
-    }
-    return required.join('\n')
-}
-
 // Pure: phase-1 artifact requirements for the confluence source family.
 function buildConfluencePhase1ArtifactRequirements(featureId, runDir) {
   const ctx = (name) => `${runDir}/context/${name}`
-    return `Required artifacts (write BOTH):
+    return `${CONFLUENCE_FETCH_PROTOCOL}
+
+Required artifacts (write BOTH):
 
 1. Prose summary: ${ctx(`confluence_design_${featureId}.md`)}
    — Standard summary of the design doc: overview, feature surfaces, key components, design rationale, testing suggestions tables (§5.x). This is the file Phase 4a reads for narrative context.
@@ -104,47 +62,6 @@ function buildConfluencePhase1ArtifactRequirements(featureId, runDir) {
    — After writing both files, verify each exists before returning.`
 }
 
-// Pure: phase-1 artifact requirements for the github source family (Task 2 — change
-// impact is now a first-class evidence source, not a two-line stub). The GitHub
-// evidence agent must run an exact-key search (never a fuzzy/keyword search) across
-// every place the Jira key or a linked child-defect key could appear, then read the
-// matched diffs for the specific risk shapes that make a code change QA-relevant.
-function buildGithubPhase1ArtifactRequirements(featureId, runDir) {
-  const ctx = (name) => `${runDir}/context/${name}`
-  return `Required artifacts (write BOTH):
-
-1. Diff summary: ${ctx(`github_diff_${featureId}.md`)}
-   — Search for the EXACT Jira key "${featureId}" (not a fuzzy or keyword search) across pull request titles, pull request bodies, commit messages, and the titles/bodies of any linked child-defect keys pulled from the Jira artifacts (jira_related_issues_${featureId}.md). A match on a linked child-defect key counts as a match for this feature.
-   — For every matched PR/commit, summarize the diff: files touched, and a plain-language description of what changed.
-   — Inspect each matched diff specifically for: changed conditions (altered if/guard logic), count thresholds (off-by-one or boundary constants), state restoration (does a value get reset/restored on undo, reopen, or navigation-back), feature flags (gated behavior that only activates under a flag), platform branches (web vs desktop vs mobile code paths that diverge), and shared package consumers (other modules/components that import the changed code and could regress).
-   — As the FIRST line of this file, write a literal machine-readable marker in the exact form \`Evidence-Status: <status>\` where \`<status>\` is exactly one of \`available\`, \`legitimately_empty\`, \`pre_implementation\`, \`unavailable\` — the SAME status the section below has you classify. This line is parsed by evidence-state reconciliation; it MUST be present, verbatim, and on its own line.
-   — After writing, verify the file exists before returning.
-
-2. Traceability table: ${ctx(`github_traceability_${featureId}.md`)}
-   — One row per matched change. Output schema:
-
-       ## GitHub Traceability
-
-       | change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |
-       | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-       | PR-1234 | pull_request | grid sort control | sort direction toggle now short-circuits on empty selection | shared-grid-package, shared-editor-package | selection cleared -> reopened restores prior sort | 0 vs 1 vs 2+ selected columns | primary surface, secondary surface | Assert reopened grid shows the pre-close sort direction |
-
-       Rules:
-       - \`change_id\` is the PR number/commit SHA (short form) exactly as it appears in GitHub.
-       - One row per change: the \`change_id\` cell holds exactly ONE id. NEVER combine two changes into one cell — a cell reading \`PR-16224 + PR-16279\` is read downstream as a single literal id, which makes BOTH real ids unresolvable against this run's frozen evidence inventory, and the failure surfaces phases later against whatever cited them. Two PRs touching the same component each get its own row; repeat the other cells if they are identical.
-       - \`source\` is exactly one of \`pull_request\` or \`commit\`.
-       - \`changed_condition\`, \`state_transition\`, and \`boundary\` are only populated when the diff itself shows that shape — leave the cell empty (\`—\`) rather than inventing one.
-       - \`shared_consumers\` lists every other package/module that imports the changed code, from the diff or from a grep of the repo; \`—\` when the change is fully local.
-       - Every row MUST connect back to a Jira key or linked child-defect key found in the diff/commit/PR text — never a change discovered by browsing history unrelated to this feature.
-
-   — Evidence-state distinction (this determines the \`status\` field this run writes to evidence_state_${featureId}.json — see the phase 0 runtime-setup output for the tool-availability baseline):
-       - \`legitimately_empty\`: the exact-key search executed successfully (GitHub was reachable, auth worked) and found zero matching PRs/commits/child-defect references. This is a valid, reportable result — write it plainly, do not treat it as a failure.
-       - \`pre_implementation\`: the Jira issue is not yet implemented (e.g. still in a pre-development status, or its linked child defects are unresolved) — code for this feature may not exist yet. State this explicitly so \`--refine\` knows to re-run the search once implementation lands.
-       - \`unavailable\`: the search itself could not run — GitHub auth/network/tool failure, rate limiting, or any error mid-fetch. NEVER report this as \`legitimately_empty\`; an inability to look is not evidence that nothing changed. State the failure reason plainly.
-   — If the search found zero matches, still write both files: the diff summary states "legitimately_empty" or "pre_implementation" (per the distinction above) with the reason, and the traceability table has a header only, followed by the single line \`_no matching changes found_\`.
-   — After writing, verify the file exists before returning.`
-}
-
 // Pure: phase-1 artifact requirements for the figma source family (provisional and
 // non-provisional variants).
 function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional) {
@@ -181,11 +98,11 @@ function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisio
 
 // Pure: dispatches to the per-source-family artifact requirements text used in the
 // phase-1 subagent prompt. Batch-5 split of the original single 125-line function.
-export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false) {
+export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [] } = {}) {
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   if (normalized === 'jira') return buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts)
   if (normalized === 'confluence') return buildConfluencePhase1ArtifactRequirements(featureId, runDir)
-  if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir)
+  if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys)
   if (normalized === 'figma') return buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional)
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }

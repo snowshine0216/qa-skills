@@ -36,6 +36,7 @@
 import { join } from 'node:path'
 import { resolvePhaseSpawnOutputFiles, resolvePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
 import { PHASE_TO_GATE } from '../workflowState/phasePipeline.mjs'
+import { phase1EvidenceOutputs } from './phase1EvidenceOutputs.mjs'
 
 /** The branches whose outputs resolvePhaseSpawnOutputFiles already owns. */
 export const SPAWN_OUTPUT_PHASES = Object.freeze([
@@ -104,6 +105,12 @@ const DECLARED_INPUTS = {
 }
 
 function declaredOutputs(phaseId, featureId, runDir, task) {
+  if (phaseId === 'phase1') {
+    return [
+      ...resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task),
+      ...phase1EvidenceOutputs(featureId, runDir, task),
+    ]
+  }
   if (SPAWN_OUTPUT_PHASE_SET.has(phaseId)) {
     return resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
   }

@@ -1004,3 +1004,30 @@ Why it is worth remembering:
   matters is *hook vs no hook*, not *suite vs suite*.
 - A concurrent session in a sibling worktree looks like a plausible culprit and is a red herring —
   worktrees do share one `.git/config`, which makes the coincidence convincing.
+
+---
+
+## `confluence read` defaults to a lossy text render (2026-07-30)
+
+`confluence read <page-id>` defaults to `--format text`. The text render collapses every
+fenced code block to a single token — `<language>wide<width>`, e.g. `typescriptwide1800`
+(language tag + the literal `wide` + the block's pixel width) — and DISCARDS the block's
+contents. The available formats are `html`, `text` (default) and `markdown`.
+
+**Always pass `--format markdown` when the page content matters**, and verify the body
+afterwards: a line matching `^(typescript|tsx|jsx?|json|bash|java|python|xml|sql)wide\d+$`
+is proof the fetch was a text render, and the right response is to discard and re-fetch,
+not to pass it downstream.
+
+Why it is worth remembering:
+
+- **The failure is silent and looks like an absence in the SOURCE.** The artifact is
+  present and sizeable; nothing in the output says the code blocks were dropped. The
+  BCIN-8194 2026-07-28 pilot read a design doc whose internal-state contracts were all
+  TypeScript interfaces, and the contract extractor reported the design as having no
+  internal-state contracts — a statement about the design, when it was a statement about
+  the fetch.
+- **No caller specified the fetch.** The qa-plan-orchestrator confluence prompt said what
+  to WRITE exhaustively and nothing about HOW TO FETCH, so the agent picked the default.
+  A prompt that specifies output but not retrieval leaves the lossiest option as the one
+  that gets chosen.
