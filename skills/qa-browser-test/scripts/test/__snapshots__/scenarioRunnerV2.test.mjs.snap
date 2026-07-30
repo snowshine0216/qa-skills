@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted > is byte-identical to the pre-Task-2 prompt for a fixed scenario/env/opts fixture 1`] = `
+exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted > is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change 1`] = `
 "You are a QA browser test executor. Execute the test scenario below using the playwright-cli skill.
 
 ## Preflight (do this first)
@@ -232,6 +232,13 @@ Record the method you ACTUALLY used; never guess one, and never label an eyeball
 as a probe. \`operator_manual\` is a perfectly good answer and a wrong \`dom_probe\` is not —
 the report prints this as fact, so an invented method is worse than an honest one.
 \`expected\` and \`observed\` are both required: a bare verdict cannot be re-checked by a reader.
+
+EVERY screenshot you cite is written as a RUN-RELATIVE path beginning \`scenarios/scenario-01/screenshots/\` —
+in \`errors[].screenshot\`, in \`verification[].screenshots\`, and in
+\`check_results[].screenshots\` alike. Never a bare filename: the same filename occurs
+under more than one unit, so a bare name cannot be resolved back to a file, and a reader
+who cannot open your evidence cannot check it. Use exactly the prefix above; do not
+rewrite it, shorten it to the filename, or make it absolute.
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
@@ -254,7 +261,15 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
       "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
       "status": "pass",
       "evidence": "DELIVERY panel of the Edit Subscription dialog",
-      "screenshots": ["006-reopened-notification-still-on.png"]
+      "screenshots": ["scenarios/scenario-01/screenshots/006-reopened-notification-still-on.png"]
+    }
+  ],
+  "check_results": [
+    {
+      "check_id": "check_d72c3edb",
+      "status": "pass",
+      "evidence": "objectBrowserContainer stayed scrollable at 1024x500 (clientHeight 192 vs scrollHeight 335)",
+      "screenshots": ["scenarios/scenario-01/screenshots/002-small-viewport-1024x768.png"]
     }
   ],
   "errors": [

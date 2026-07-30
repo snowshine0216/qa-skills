@@ -271,11 +271,19 @@ describe('buildScenarioBatchManifest — per-entry scratch dirs, never merged (T
   })
 })
 
-// Regression pin (TDD plan: "pin the exact current block order/content in a snapshot test
-// FIRST" — this test is expected to be GREEN before AND after the refactor; only the new
-// splice/findings-routing tests above are red-first). Deterministic fixture: no Date.now()/
-// random content anywhere in buildScenarioPrompt's block chain, so an exact string compare
-// is stable.
+// Byte-stability pin on buildScenarioPrompt's assembled output. It was written to hold the
+// block order/content across the Task 2 splice/findings-routing refactor, which landed long
+// ago; what it guards NOW is that the prompt stays deterministic and that its shape moves
+// only on purpose. The prompt IS the executor's contract, so an unreviewed edit to it is a
+// product behaviour change with nothing to review.
+//
+// Deterministic fixture: no Date.now()/random content anywhere in buildScenarioPrompt's
+// block chain, so an exact string compare is stable.
+//
+// Re-recording is the right response to a DELIBERATE contract change, and has been twice —
+// 5ec4b3ac added the verification[] block, 83d4cf64 put every cited screenshot in one
+// run-relative shape. It is never the right response to a diff you cannot explain: read the
+// diff first and find the commit that intended it.
 describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingText are omitted', () => {
   const SCENARIO = {
     id: 'scenario-01',
@@ -288,7 +296,7 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
   const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
 
-  it('is byte-identical to the pre-Task-2 prompt for a fixed scenario/env/opts fixture', () => {
+  it('is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
     expect(prompt).toMatchSnapshot()
   })
