@@ -15,7 +15,7 @@
 // Library-Report/consumption units land in ONE fixture group), and 3
 // requires_artifact typed dependencies (one per scenario's authoring->consumption
 // edge).
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -890,15 +890,36 @@ describe('Task 18 — large v2 run: multiple families, multiple chunks in one fa
 })
 
 describe('Task 18 — integrated chain: planner waves → sharded review → scoped rewrite → digest-bound approval → runtime', () => {
-  let runDir
-  let wave1
+  // Every test here drives the SAME chain, so each builds its own run through
+  // the rung of the ladder it needs instead of inheriting whatever the previous
+  // test left behind. One shared run dir made these pass only in declaration
+  // order: at --sequence.seed=4242 the scoped-rewrite test ran before the
+  // partial-wave test that completes the plan, and both failed.
+  const runDirs = []
 
-  beforeAll(async () => {
-    runDir = t18SeedRun()
-    wave1 = await t18Drive(runProgressPlanningStage, runDir)
+  // Rung 1 — shards exist and wave 1's staging checkouts are open, nothing promoted yet.
+  const runAtWave1 = async () => {
+    const runDir = t18SeedRun()
+    runDirs.push(runDir)
+    return { runDir, wave1: await t18Drive(runProgressPlanningStage, runDir) }
+  }
+
+  // Rung 2 — every shard filled and promoted, so the test_plan stage is completed.
+  const runWithCompletedPlan = async () => {
+    const { runDir, wave1 } = await runAtWave1()
+    for (const req of wave1.manifest.requests) t18FillSetup(req.openclaw.args.output_file)
+    const settled = await t18Drive(runProgressPlanningStage, runDir)
+    expect(settled.spawned).toBe(false)
+    expect(settled.result.task.stages.test_plan.status).toBe('completed')
+    return { runDir }
+  }
+
+  afterAll(() => {
+    for (const dir of runDirs) rmSync(dir, { recursive: true, force: true })
   })
 
-  it('wave 1 dispatches one bounded request per shard, each editing its own staging checkout', () => {
+  it('wave 1 dispatches one bounded request per shard, each editing its own staging checkout', async () => {
+    const { wave1 } = await runAtWave1()
     expect(wave1.spawned).toBe(true)
     expect(wave1.manifest.requests.map((r) => r.shard_id).sort()).toEqual(['biweb-01', 'library-01', 'webstation-01'])
     for (const r of wave1.manifest.requests) {
@@ -907,7 +928,8 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
     }
   })
 
-  it('cross-shard dependency closure: webstation-01\'s prompt names the foreign library producer as a stub, not its content', () => {
+  it('cross-shard dependency closure: webstation-01\'s prompt names the foreign library producer as a stub, not its content', async () => {
+    const { wave1 } = await runAtWave1()
     const wsReq = t18RequestFor(wave1, 'shard_id', 'webstation-01')
     expect(wsReq.openclaw.args.task).toContain(`\`${T18_LIB_2}\` --(requires_artifact)--> \`${T18_WS}\``)
     expect(wsReq.openclaw.args.task).toContain('## Cross-Shard Endpoints')
@@ -917,6 +939,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   })
 
   it('a partial wave resumes for ONLY missing/invalid shards; an oversized staged output is rejected without touching canon', async () => {
+    const { runDir, wave1 } = await runAtWave1()
     // library-01: valid planner edit. biweb-01: never written (missing).
     // webstation-01: oversized staged output (invalid).
     t18FillSetup(t18RequestFor(wave1, 'shard_id', 'library-01').openclaw.args.output_file)
@@ -957,6 +980,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   }
 
   it('one failed shard review produces ONE scoped rewrite, the planner rewrites that shard alone, and re-review re-dispatches only it', async () => {
+    const { runDir } = await runWithCompletedPlan()
     const reviewWave = await t18Drive(runShardedReviewStage, runDir)
     expect(reviewWave.spawned).toBe(true)
     expect(reviewWave.manifest.requests.map((r) => r.target_id).sort()).toEqual(['biweb-01', 'header', 'library-01', 'webstation-01'])
@@ -1003,6 +1027,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   })
 
   it('gate violations route by ownership: a unit-scoped defect lands on its owning shard, source/internal defects in their own buckets', async () => {
+    const { runDir } = await runAtWave1()
     const progress = await readProgress(runDir)
     const layout = { shards: progress.shards }
     const { shardDefects, sourceBlockers, internalDefects } = classifyGateViolations([
@@ -1017,6 +1042,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   })
 
   it('approval is digest-bound: the manifest publishes an immutable snapshot, and approval completes against that exact digest', async () => {
+    const { runDir } = await runWithCompletedPlan()
     // Precondition: test_plan + review completed. The stage functions above
     // return completed state to their CALLER (stageHandlerRun.mjs persists it);
     // this harness drives stages directly, so persist the completions here.
@@ -1046,6 +1072,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   })
 
   it('runtime tick + reconcile after approval: a unit mutation touches ONLY its owning shard and the derived summary follows', async () => {
+    const { runDir } = await runWithCompletedPlan()
     const before = t18ShardFiles(runDir)
     const tick = await mutateProgressUnit(runDir, T18_LIB_1, 'runtime', (text) => text
       .replace('**Status:** ⏳ Pending', '**Status:** ✅ Pass')
