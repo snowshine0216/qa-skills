@@ -1,15 +1,19 @@
 # Handoff — qa-browser-test instrumentation, verification detail, and the phase ledger
 
 Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`. That
-handoff left four items; this one left five. **All of them are now closed**, including the
-`generateRunReport` item that had been carried open across two handoffs. This records the
-reasoning that is not obvious from the diffs, and what is genuinely left.
+handoff left four items; this one left five, and a second pass closed all five while
+FINDING two more. A third pass has now closed those two as well, so **nothing this document
+tracks is open**. Read the Deviations section before quoting any number from earlier passes:
+the third pass corrected four of them, including the "8 cited screenshots" this document's
+own Remaining list was built on.
 
 ## Goal
 
 Close the previous handoff's remaining items (2–4) plus two the operator raised (a
 misrendered phase ledger, and a report that stated conclusions without stating how anything
-was verified) — then, in a second pass, close this handoff's own five.
+was verified); then, in a second pass, close this handoff's own five; then, in a third, the
+two that pass found and deferred — the unmeasured durable-record size, and observed-io rows
+for the screenshots a run cites.
 
 ## Branch + PR
 
@@ -31,6 +35,15 @@ Plan of record for the first pass:
 
 All four merge cleanly **together** — verified in a scratch worktree before merging, because
 GitHub's `MERGEABLE` is pairwise against `main` only. Combined tree green.
+
+**Third pass** — the two Remaining items, ordered by risk. Both closed:
+
+- **PR #531** `claude/durable-record-size` — the budget stops being prose.
+- **PR #532** `claude/screenshot-citation-shape` — the executor cites ONE path shape.
+- **PR #534** `claude/cited-screenshot-observed-io` — rows for the cited screenshots. Needs #532.
+
+All three merge cleanly together, verified in `.claude/worktrees/scratch-merge-check` with
+the suites and both ratchet scopes run **there**, for the same reason as the second pass.
 
 ## Environment & ports
 
@@ -119,24 +132,51 @@ GitHub's `MERGEABLE` is pairwise against `main` only. Combined tree green.
 
 ## Remaining
 
-Nothing from this handoff's list is open. Two things were **found** during the second pass and
-deliberately not done; both are scoped enough to pick up cold.
+**Nothing is open.** The two items the second pass found and deferred are both closed; what
+they turned up that was NOT in the original description is recorded under Deviations.
 
-- [ ] **Observed-io rows for the EIGHT screenshots a run actually cites as evidence.** Of
-      BCIN-8194's 257 `.png` files, exactly 8 are named by `errors[].screenshot`,
-      `verification[].screenshots` or `check_results[].screenshots`. Those are the ones
-      `## Verification Detail` points a reader at, so a hash and a presence check on them is
-      load-bearing in a way the other 249 are not — and 8 rows is ~4 KB, 3% of the record, so
-      the size argument does not touch them. **Its prerequisite is not in `observedIo.mjs`:**
-      the cited paths are not one shape. Some are run-relative
-      (`scenarios/<id>/screenshots/x.png`), some are bare filenames. Resolving a bare name is
-      the guess `stageDeclaredIo.mjs` forbids, and here it fails *quietly* — a `declared:false`
-      row can never raise a violation, so a wrong resolution lands as `present:false` and reads
-      as evidence loss that never happened. **Fix the executors to cite one path shape first.**
-- [ ] **Nothing measures the durable record's size, and the ~100 KB budget is prose.** It is
-      the constraint the screenshot decision rests on, and BCIN-8194's record is already
-      **103,476 bytes** — over it. A gate would fail on day one, so this needs to be a reported
-      number (the dashboard is the obvious home) rather than a ratchet.
+Two things were noticed in passing and are filed rather than done. Neither blocks anything.
+
+- [ ] **`playwright-cli screenshot --filename=` enforces an allowed-roots sandbox** limited to
+      the repo root and `<repo>/.playwright-cli`, while `screenshotBlock()` tells the executor
+      to pass the full absolute `$QA_BROWSER_SCREENSHOT_DIR` path. That works only while the run
+      directory sits under the repo root — the normal case — and breaks for an `FQPO_RUN_DIR`
+      override, an eval sandbox or a temp dir. Found by the real executor dispatched to verify
+      #532, which worked around it by writing into the repo root and `mv`-ing, i.e. exactly the
+      audit-sweep that block warns against relying on. Filed in `drafts/inbox.md`.
+- [ ] **Env vars exported in one Bash tool call do not persist to the next** in this harness —
+      only cwd does. `screenshotBlock()`'s `cd "$QA_BROWSER_SCREENSHOT_DIR"` recipe depends on
+      the variable surviving. Same inbox entry.
+
+## Third pass (with evidence)
+
+- [x] **The ~100 KB budget is now a measured number, per run** (PR #531). WHERE it belongs was
+      the real question, and the answer is *not in the report*: the durable record IS the run
+      report verbatim, so a size field inside it describes the file that contains it — writing
+      the measurement makes the file longer than the measurement says. The only way to make it
+      true is a fixed-width placeholder patched after serialization, which is a second way to
+      produce one file; and it would be absent from every record already on disk under the same
+      no-retro-fill rule `generated_at` obeys, so the number would be missing precisely on the
+      historical runs whose growth is the interesting reading. It is measured at both boundaries
+      instead — `generateRunReport` returns `recordBytes` off the exact string it wrote (one
+      string, now serialized once and handed to both copies), and `indexIo`'s `readDurable`
+      counts the bytes it already holds for the parse, so every record on disk gets a number for
+      free. **Reported, never gated**, exactly as the item said. Surfaced as an L1 **Record**
+      column and on both `runReportCli` triage lines. Measured `103,476` for BCIN-8194 through
+      `collectIndexRows`, through the live dashboard API, and in the L1 DOM.
+- [x] **The executor cites ONE path shape** (PR #532) — the prerequisite, and it had to land
+      first. Verified the way the `verification[]` contract was: one real `qa-scenario-executor`,
+      prompt from the **current** `buildScenarioPrompt`, live environment. **6 of 6 citations
+      resolve run-relative**, including `check_results[].screenshots`, against **5 of 5 broken**
+      before. Scope stated plainly: one scenario, scoped to the *unauthenticated* login page,
+      because `QA_LIBRARY_DEFAULT_PASS` is still not set on this machine.
+- [x] **Observed-io rows for the cited screenshots** (PR #534). `citedScreenshots.mjs` records a
+      citation only if it NAMES A LOCATION — relative, POSIX, one `/`, no traversal or dot
+      segment, no backslash — and **refuses a bare name rather than resolving it**, because every
+      run already on disk predates #532 and the trace is append-only. Verified against the real
+      run: the 5 bare citations from `campaign_c22ad905:master` produced a loud WARN naming every
+      one and **no rows**; the 3 run-relative ones resolved with `present: true`, real sha256 and
+      real byte counts; every row `declared: false`, so the gate's claims are unchanged.
 
 ## Deviations
 
@@ -203,6 +243,37 @@ deliberately not done; both are scoped enough to pick up cold.
   scenarios carry structured verification" was really *3 evidence rows across 2 scenarios*,
   and 7 of the 21 silent ones never ran. Quote **14 of 16** as the executor gap.
 
+### Third pass
+
+- **The citation count was 10, not 8, and there were THREE shapes, not two.** Measured across
+  every `result.json` on `20260728T100433Z-e4466533`: **13 citations over 10 distinct paths**.
+  The shapes are run-relative under `scenarios/`, run-relative under `objects/`, and bare —
+  the `objects/` family was missed because this handoff's own count looked only at
+  `scenarios/`. Do not quote "8".
+- **The cause was narrower and more fixable than "the paths are not uniform".** All **5** bare
+  citations came from `check_results[].screenshots`, the one field the contract described
+  *nowhere* while showing examples for the two beside it. `errors[].screenshot` had a
+  run-relative example and obeyed it 5/5; `verification[].screenshots` had a **bare** example
+  and was unpopulated on that run, so it had not yet done damage — it would have, as soon as
+  PR #519 got executors populating it. An example is what an executor copies, so the mixed
+  shapes were not an inconsistency in the prose, they WERE the instruction.
+- **The same block carried a screenshot directory that does not exist.** The note read
+  `<runDir>/screenshots/<scenarioId>/` while `$QA_BROWSER_SCREENSHOT_DIR` named the real
+  `<runDir>/scenarios/<id>/screenshots` — two locations in one prompt, one false, and its
+  test asserted the false one. Now derived from the run dir plus the citation prefix, so it is
+  byte-equal to the env var by construction. Fixed in #532 as the same defect class.
+- **The narrow variant costs more than "~4 KB, 3%" — 531 bytes per entry, measured.** 5,673
+  bytes if all 10 resolved (5.5% of the record), 2,655 for the 5 that resolve today. The
+  conclusion is unchanged because the only comparison that decides anything is the 133,980
+  bytes / 2.29x the bulk would cost, but do not re-quote the old estimate.
+- **The function-size ratchet fired, not the module one.** `scenarioOutputBlock` hit **53
+  against a limit of 50** once `check_results` gained its example, so `resultShapeJson` was
+  extracted. Budget for BOTH ratchets: the 200-line module limit is the one the gotchas
+  section names, and it is not the only one with no accept path.
+- **`lib/run-trace/` being outside the ratchets paid off exactly as predicted.** PR #531 is
+  almost entirely `lib/`, and `viewModel.mjs` at 1034 lines absorbed its field with no
+  extraction at all. The two skill-side CLI modules stayed under their baselines.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -222,6 +293,13 @@ deliberately not done; both are scoped enough to pick up cold.
 - **`lib/run-trace/` is NOT under the module-size or trace ratchets.** Their scopes are
   `skills/qa-plan-orchestrator/scripts` and `skills/qa-browser-test/scripts` only
   (`test-support/qpo-ratchet/scopes.mjs`). Budget for extraction in the skills; `lib/` is free.
+- **A dashboard instance on the port you want may be MONTHS-old and answer normally.** This
+  pass lost a cycle concluding a new field "did not take": `--port 4319` printed *"Port 4319 is
+  already in use"* to a log nobody read, the request went to a 9:37AM instance, and
+  `durable_bytes` came back `undefined` — indistinguishable from a code bug. `ps aux | grep
+  run-dashboard` first, or start on a port nothing has ever used. The handoff already said
+  "restart it from a checkout that has the merge"; the sharper rule is **read the startup line
+  and confirm it says `run-trace dashboard on …`**, not the in-use warning.
 - **`npmPrefixIsolation.test.mjs` fails with `status: null` under a full parallel sweep** and
   passes in isolation on both the branch and `main`. That is the saturated-host child-kill class
   the pre-push hook's own header describes — not a regression. Re-run it alone before believing it.
@@ -242,6 +320,19 @@ deliberately not done; both are scoped enough to pick up cold.
 
 ## Next command to run
 
+Check nothing already owns the port before believing what the page shows — see the gotcha
+above; this cost a cycle in the third pass.
+
 ```bash
-node tools/run-dashboard/server.mjs --port 4317
+ps aux | grep '[r]un-dashboard'
 ```
+
+Then, on a port nothing has ever used:
+
+```bash
+node tools/run-dashboard/server.mjs --port 4331
+```
+
+The **Record** column on the L1 timeline is the third pass's user-visible output. BCIN-8194's
+qa-plan-orchestrator runs read `71.4 / 66.1 / 20.9 / 20.0 KB` newest-first, which is the
+growth trend the per-run shape exists to show.
