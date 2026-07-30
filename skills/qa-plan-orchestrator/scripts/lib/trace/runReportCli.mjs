@@ -30,7 +30,8 @@ const USAGE = `Usage: runReportCli.mjs (--run-dir <dir> | --feature <KEY>) [opti
 
   --run-dir <dir>        Report on one run directory
   --feature <KEY>        Report on EVERY run of a feature, enumerated by directory
-  --generated-at <iso>   Pin the report timestamp and the staleness "now" (reproducible output)
+  --generated-at <iso>   OVERRIDE the report timestamp and the staleness "now" (reproducible output).
+                         Omitted, the writer stamps the real clock — see reportIo.mjs
   --main-root <dir>      Override the resolved main repo root (feature mode)
 `
 
@@ -46,6 +47,20 @@ export function parseArgs(argv = []) {
   }
   if (Boolean(options.runDir) === Boolean(options.feature)) {
     return { error: 'exactly one of --run-dir and --feature is required' }
+  }
+  // Validated HERE and not at the write boundary, because this is an argument
+  // fault and the CLI is where a usage error can print the usage text and exit 2.
+  //
+  // Unvalidated it was a way to manufacture provenance. The raw string is written
+  // straight into `generated_at`, where reportProvenance's `isStamped` accepts any
+  // non-empty string — so `--generated-at yesterday` produced a report the
+  // dashboard reads as ORIGIN ESTABLISHED, while classifyRunStatus got an
+  // unparseable `now`, treated it as null and answered `abandoned`. A typo
+  // therefore fabricated both the provenance and the status. Harmless while the
+  // flag was the only way to get a stamp at all; load-bearing now that a stamp is
+  // a real discriminator.
+  if (options.generatedAt && !Number.isFinite(Date.parse(options.generatedAt))) {
+    return { error: `--generated-at must be a parseable timestamp, got ${JSON.stringify(options.generatedAt)}` }
   }
   return options
 }
