@@ -327,3 +327,24 @@ cheap in risk and high in value, and it is a prerequisite for evaluating lever 3
 No production file was modified. `test-support/spawnBudgetExemptions.json` is still
 empty, `test-support/unboundedExecAllowlist.json` still has its single entry, and
 the temporary `spawnResilient` instrumentation was reverted before commit.
+
+## Verification
+
+| check | result |
+| --- | --- |
+| `npx vitest run lib test-support` | **207 files / 3023 tests pass** |
+| `npm run ratchet:qbt` | **exit 0** |
+| budget gate + unbounded-exec gate, repo-wide | **0 findings** |
+| `spawnBudgetExemptions.json` | **still empty** |
+
+`origin/main` moved mid-session for the **fifth consecutive session** (#521, #523,
+#524 landed during this work, one of them — #523 — touching the bounding work
+itself). It was merged and both gates re-run on the merged tree: still 207 files /
+3023 tests and ratchet exit 0, now over **1297** tracked test files rather than the
+1289 the `MAX_ATTEMPTS` experiment above was run against. The merge added 10 test
+files and broke neither gate.
+
+That five-for-five record is itself worth acting on rather than noting again: the
+reason prompt 2 of the previous handoff exists is that one of these merges silently
+broke an invariant, and the only reason this one did not is that #515's gate now
+catches it.
