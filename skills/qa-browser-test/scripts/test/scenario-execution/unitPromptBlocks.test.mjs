@@ -5,6 +5,7 @@ import {
   staleCorrectionBlock,
   execBriefingBlock,
 } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
+import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 
 describe('screenshotBlock', () => {
   it('includes QA_BROWSER_SCREENSHOT_DIR', () => {
@@ -71,5 +72,52 @@ describe('execBriefingBlock — {{SCRATCH_DIR}} placeholder splice (Task 2, A8)'
 
   it('leaves template text with no placeholder untouched', () => {
     expect(execBriefingBlock('no placeholder here', '/x')).toBe('no placeholder here')
+  })
+})
+
+// The executor is the only party that KNOWS whether a check was automated or
+// manual, and nothing ever asked it to say. The report could therefore describe
+// what a scenario concluded and never how — and inferring "automated" from the
+// wording of a check would be a claim about how the work was done, made up.
+//
+// So `verification[]` is part of the result contract, with an explicit `method`
+// from a closed vocabulary. Absent on every run already on disk, which the report
+// handles by falling back to check_results.
+describe('scenarioOutputBlock — the verification contract', () => {
+  const block = () => scenarioOutputBlock({
+    scenarioId: 'campaign_a:master',
+    outputDir: '/abs/run/scenarios/campaign_a:master',
+    errorCodes: ['OPERATION_ABSENT', 'PRODUCT_GAP'],
+    screenshotDirNote: 'shots go here',
+  })
+
+  it('asks for a verification array in the result shape', () => {
+    expect(block()).toContain('"verification"')
+  })
+
+  it('names every method the vocabulary allows', () => {
+    const text = block()
+    for (const method of ['dom_probe', 'network_payload', 'screenshot', 'mailpit', 'cli', 'operator_manual']) {
+      expect(text, method).toContain(method)
+    }
+  })
+
+  it('asks for expected AND observed per entry, not just a verdict', () => {
+    const text = block()
+    expect(text).toContain('"expected"')
+    expect(text).toContain('"observed"')
+  })
+
+  // The rule that keeps the field honest: a guess about the method is worse than
+  // no method, because the report prints it as fact.
+  it('tells the executor to record the method it actually used, never a guess', () => {
+    expect(block()).toMatch(/actually used|never guess|do not guess/i)
+  })
+
+  it('still carries the pre-existing result fields', () => {
+    const text = block()
+    expect(text).toContain('"observations"')
+    expect(text).toContain('"steps_total"')
+    expect(text).toContain('OPERATION_ABSENT')
   })
 })

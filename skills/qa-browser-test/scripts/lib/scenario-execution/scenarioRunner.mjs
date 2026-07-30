@@ -17,10 +17,8 @@ import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
-import {
-  screenshotBlock, transientErrorsBlock, executionInstructionsBlock,
-  findingsCaptureBlock, staleCorrectionBlock, scenarioOutputBlock, execBriefingBlock,
-} from './unitPromptBlocks.mjs'
+import { screenshotBlock, transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
+import { scenarioOutputBlock } from './scenarioOutputContract.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'

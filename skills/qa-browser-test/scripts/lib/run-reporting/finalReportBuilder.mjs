@@ -3,6 +3,10 @@
 import { join } from 'node:path'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { renderSummaryCounts } from './finalReportSummaryCounts.mjs'
+import {
+  formatVerificationEvidence, formatCoverageEvidenceSection,
+  VERIFICATION_SECTION_SPEC, VERIFICATION_BREVITY_RULE,
+} from './verificationEvidence.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
@@ -29,47 +33,6 @@ function formatCoverageStatusSection(coverageStatus) {
 - Setup steps: ${c.setup_steps_done ?? 0}/${c.setup_steps_total ?? 0}
 
 Render \`pass_with_parity\` and \`partial\` distinctly from a bare \`pass\` wherever status appears in this report — never collapse them to the same label.
-`
-}
-
-// Pure: one evidence row for an ITERATION check_result (dimension, value).
-function formatDimensionEvidenceRow(c) {
-  return `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
-}
-
-// Pure: one evidence row for an ACCEPTANCE check_result (action/expected, no dimension/
-// value) — fix A3 part 3, Task 8.
-function formatAcceptanceEvidenceRow(c) {
-  return `- ${c.action} → ${c.expected} — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
-}
-
-// Pure: coverage-contract v2 (Task 8) — one evidence pointer per check, sorted within
-// its own kind for a stable diff. `checkResults` is the run's flattened check_results[]
-// (checkResult.mjs's deriveCheckResults). Distinguish what to render/drop by
-// `check_kind`, never by null-ness: an ACCEPTANCE check_result (dimension/value are
-// null, action/expected are the oracle) renders as its own `action → expected` row;
-// the pre-existing null-dimension parity-canary ITERATION check (dimension/value both
-// null — buildSecondaryCandidates' member fallback for a zero-iteration scenario) has
-// no (dimension, value) coordinate worth rendering and stays dropped, exactly as
-// before this task; every other ITERATION check_result renders its (dimension, value)
-// row unchanged.
-function formatCoverageEvidenceSection(checkResults) {
-  const all = checkResults || []
-  const acceptanceRows = all.filter((c) => c.check_kind === 'acceptance')
-  const dimensionRows = all.filter((c) => c.check_kind !== 'acceptance' && c.dimension != null && c.value != null)
-  if (acceptanceRows.length === 0 && dimensionRows.length === 0) return ''
-
-  const sortedDimension = [...dimensionRows].sort((a, b) =>
-    String(a.dimension).localeCompare(String(b.dimension)) || String(a.value).localeCompare(String(b.value)))
-  const sortedAcceptance = [...acceptanceRows].sort((a, b) =>
-    String(a.action).localeCompare(String(b.action)) || String(a.expected).localeCompare(String(b.expected)))
-
-  const rows = [...sortedDimension.map(formatDimensionEvidenceRow), ...sortedAcceptance.map(formatAcceptanceEvidenceRow)].join('\n')
-  return `
-
-## Coverage Evidence by (dimension, value)
-
-${rows}
 `
 }
 
@@ -203,7 +166,7 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)
-
+${VERIFICATION_SECTION_SPEC}
 ## Per-Object Outcomes
 
 (For every Stage 5 object with status partial or failed, list:
@@ -229,7 +192,7 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 ## Per-scenario raw input (use as ground truth)
 
 ${perScenarioRows}
-${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
+${formatVerificationEvidence(scenarioResults, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
 ## Product Defects (report-only)
 
 If \`product_defects_triage.json\` exists in ${runDir}, add a **Product Defects** section listing
@@ -241,7 +204,7 @@ These are **report-only** — do NOT file issues from this report; they are surf
 - Output ONLY the markdown file — no fences, no commentary.
 - Group failures by root cause where they share one.
 - Cite screenshot paths as relative paths.
-- Keep section bodies concise (~3-6 lines each).
+${VERIFICATION_BREVITY_RULE}
 - Do not hallucinate metadata — read the inputs.
 `
 }

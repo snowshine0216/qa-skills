@@ -219,6 +219,19 @@ Allowed values for \`errors[].code\` — choose EXACTLY ONE per error:
   - \`OTHER\`
 
 Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
+
+\`verification[]\` is HOW you checked each thing — one entry per check, and it is what the
+final report's Verification Detail section is built from. \`method\` must be one of:
+  - \`dom_probe\` — you read the DOM or a computed style and asserted on it
+  - \`network_payload\` — you inspected a request or response body
+  - \`screenshot\` — a rendered screenshot is the evidence
+  - \`mailpit\` — you confirmed a delivery in the mail catcher
+  - \`cli\` — a command's output is the evidence
+  - \`operator_manual\` — you judged it by looking, with no probe behind it
+Record the method you ACTUALLY used; never guess one, and never label an eyeball check
+as a probe. \`operator_manual\` is a perfectly good answer and a wrong \`dom_probe\` is not —
+the report prints this as fact, so an invented method is worse than an honest one.
+\`expected\` and \`observed\` are both required: a bare verdict cannot be re-checked by a reader.
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
@@ -233,6 +246,17 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
   "observations": ["observation 1"],
+  "verification": [
+    {
+      "step": "Email Notification defaults ON for a Snapshot subscription",
+      "method": "dom_probe",
+      "expected": "button[role=switch] aria-checked='true'",
+      "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
+      "status": "pass",
+      "evidence": "DELIVERY panel of the Edit Subscription dialog",
+      "screenshots": ["006-reopened-notification-still-on.png"]
+    }
+  ],
   "errors": [
     {
       "component": "step-3",
