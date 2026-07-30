@@ -13,6 +13,7 @@
 //   1. the state files EVERY phase reads through loadState
 //   2. resolvePhasePrerequisiteFiles — the prerequisite GATE
 //   3. DECLARED_INPUTS below — per-phase reads, each grounded in its read site
+//   4. sharedArtifactInputs — the run-dir files MORE THAN ONE phase reads
 //
 // Source 2 alone was the bug. It answers "which files must exist before this
 // phase may start", which is a different question from "which files does this
@@ -28,15 +29,17 @@
 // normal no-figma shape as a missing input. Only `declared: true` counts toward
 // a phase's required-input tally.
 //
-// Which is also why phase4_5 and phase1 get no per-phase file rows: phase4_5
-// delegates to the xf-audit gate and phase1's real inputs are the manifest and
-// the wiki reservoir, neither of which is a run-dir path knowable here. The
-// `invocation` record carries what they were called with instead. A phase with
-// no io row is not a violation; a phase with a WRONG io row is.
+// Which is also why phase1 gets no per-phase file rows: its real inputs are the
+// manifest and the wiki reservoir, neither of which is a run-dir path knowable
+// here. The `invocation` record carries what it was called with instead. A phase
+// with no io row is not a violation; a phase with a WRONG io row is. (phase4_5
+// was in that sentence too until source 4 gave it the prior xf_audit.json its
+// dispatch decision really reads.)
 import { join } from 'node:path'
 import { resolvePhaseSpawnOutputFiles, resolvePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
 import { PHASE_TO_GATE } from '../workflowState/phasePipeline.mjs'
 import { phase1EvidenceOutputs } from './phase1EvidenceOutputs.mjs'
+import { sharedArtifactInputs } from './sharedArtifactInputs.mjs'
 
 /** The branches whose outputs resolvePhaseSpawnOutputFiles already owns. */
 export const SPAWN_OUTPUT_PHASES = Object.freeze([
@@ -125,7 +128,7 @@ function declaredInputs(phaseId, featureId, runDir, task) {
   const prerequisites = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
     .map((path) => ({ path, declared: true }))
   const perPhase = DECLARED_INPUTS[phaseId]?.(featureId, runDir, task) ?? []
-  return [...state, ...prerequisites, ...perPhase]
+  return [...state, ...prerequisites, ...perPhase, ...sharedArtifactInputs(phaseId, runDir)]
 }
 
 // The artifact ledger keys on path, so declaring one file twice inflates

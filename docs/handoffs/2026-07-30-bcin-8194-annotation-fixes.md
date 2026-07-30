@@ -1,4 +1,4 @@
-# Handoff — BCIN-8194 annotation fixes (Stages 1–3 done, Stages 4–6 remain)
+# Handoff — BCIN-8194 annotation fixes (Stages 1–4 done, Stages 5–6 remain)
 
 **Date:** 2026-07-30
 **Plan:** [`plans/2026-07-30-bcin-8194-annotation-fixes.md`](../../plans/2026-07-30-bcin-8194-annotation-fixes.md)
@@ -10,17 +10,19 @@
 Close every annotation the operator filed against the BCIN-8194 pilot run — 8 rows, 6
 distinct targets, 14 individual items that cluster into 7 root causes. The plan stages them
 cheapest-and-most-leveraged first. **Stages 1 (dashboard), 2 (phase-0 credentials) and 3
-(evidence fidelity, reach and freshness) are complete and merged to `main`. Stages 4–6 are
-untouched.**
+(evidence fidelity, reach and freshness) are complete and merged to `main`; Stage 4 (the
+spine's reach) is complete on the branch. Stages 5–6 are untouched.**
 
 ## Branch + PR
 
 - Branch: `claude/qa-plan-orchestrator-fix-cf00f1`
 - Worktree: `.claude/worktrees/qa-orchestrator-wiki-phase7-e15f15` — **preserved on operator
   instruction**, not to be removed after merge
-- VERSION at time of writing: `0.15.78.0`
+- VERSION at time of writing: `0.15.79.0`
 - Merged: [#523](https://github.com/xuyin_mstr/qa-skills/pull/523) (Stage 3), merge commit
   `f34ba617`. Stages 1–2 landed earlier on the same branch.
+- Open: [#530](https://github.com/xuyin_mstr/qa-skills/pull/530) (Stage 4), commit
+  `8fb88411` — not merged at time of writing.
 
 ## Environment & ports
 
@@ -126,21 +128,39 @@ Port 4317 is the operator's own long-running instance; do not fight it for the p
   - Tests: 100 new. **3130 green** across `tests/ lib/ tools/`; qa-plan-orchestrator suite
     **5390 green**; both ratchets clean.
 
+- [x] **Stage 4 — the spine's reach is visible.** Closes P4a. New
+  `scripts/lib/cli/sharedArtifactInputs.mjs` is a FOURTH source of declared inputs (state
+  files, prerequisite gate, `DECLARED_INPUTS`, and now the run-dir files more than one phase
+  reads), wired into `phaseDeclaredIo.mjs` in one line and deduped by the existing
+  `dedupeByPath`.
+  - `coverage_spine.json` declared for `phase3`, `phase4a`, `phase4b`, `phase4c`, `phase5a`,
+    `phase6`, `phase7`; `xf_audit.json` for `phase4_5` and `phase5b`;
+    `objects_to_create.json` for `phase7`.
+  - **Evidence (check 4.1), on the REAL 2026-07-28 run rather than a fixture:** replaying
+    that run's own 14 stage attempts through the current `declaredPhaseIo` and rebuilding the
+    artifact ledger takes `coverage_spine.json` from **`touched_by: 1`** (the committed
+    report's number — `phase2_5::1:out` alone) to **9**: `phase2_5`, `phase3`, `phase4a`,
+    `phase4b`, `phase5a::1`, `phase5a::2`, `phase6`, `phase7` all reading it. `xf_audit.json`
+    and `objects_to_create.json` were not in that report's ledger AT ALL and now carry 2 and
+    1 touches. `phase4c` is legitimately absent — that run had no phase4c attempt.
+  - Also locked in CI through the real bracket: four new cases in
+    `test/cli/phaseTrace.test.mjs` drive `beginPhaseTrace` over every phase in
+    `PHASE_TO_GATE` against a temp run dir and read `trace.jsonl` back — the shape PR #506
+    used for qa-browser-test's 13 stages.
+  - **Evidence (check 4.2):** `test/cli/sharedArtifactReadSites.test.mjs` walks each entry's
+    cited read site on disk. Re-broken three ways, each caught by exactly one test: a read
+    site that does not reach the file, a loader cited to the wrong defining module, and a
+    loader the read site never calls. Removing the one-line wiring fails 15 tests across 3
+    files.
+  - Tests: 41 new. qa-plan-orchestrator suite **5431 green**; **3130 green** across
+    `tests/ lib/ tools/`; both ratchets clean.
+
 
 ## Remaining (ordered)
 
-Stages 4–6 of the plan, unchanged. Each is independent of the others except that Stage 6 is
+Stages 5–6 of the plan, unchanged. They are independent of each other except that Stage 6 is
 the design-heavy one and should land last.
 
-- [ ] **Stage 4 — make the spine's reach visible** (P4a). `coverage_spine.json` declared as
-      an `in` for every phase that reads it, plus `xf_audit.json` and
-      `objects_to_create.json`. **Follow the precedent PR #506 set for qa-browser-test**
-      (13 of 13 stages declaring inputs, each grounded in its own read site — see
-      `docs/handoffs/2026-07-30-declared-inputs-and-report-provenance.md`). That work
-      covered the other skill only; this stage is its qa-plan-orchestrator counterpart.
-      **Stage 3 built the machinery you want here:** `cli/phase1EvidenceOutputs.mjs` is the
-      worked example of a grounded per-phase declaration table, and
-      `test/cli/phaseDeclaredIo.phase1Evidence.test.mjs` is the shape its test takes.
 - [ ] **Stage 5 — every subagent has a role and a model** (P4b.1, P4b.2), including the
       spawn-time `HALT_AGENT_IDENTITY_UNRESOLVED` assertion.
 - [ ] **Stage 6 — the collapse gate asks, and the answer is kept** (P2.5.3).
@@ -295,6 +315,27 @@ reversible and both are recorded in the plan file's Stage 1 section:
     follow the same shape rather than putting a `readFile` in the pure half — the reason
     `rawDiffSplit` can be asserted byte-exactly is that it never touches the disk.
 
+19. **An absent declared INPUT is not a violation; an absent declared OUTPUT is.**
+    `artifactLedger.mjs:73` computes `missing` as `declared && directions.includes('out') &&
+    present === false`, so Gotcha 16's warning bites through the `declared_in` TALLY in
+    `stageRollup.mjs:82` (which counts `declared === true` rows only) rather than through the
+    completeness gate. Stage 4 still declared every shared read optional, because the tally
+    is what an operator reads as "this phase required this file".
+
+20. **`touched_by` counts optional reads too.** `merge()` appends a touch for every io
+    record regardless of `declared`, so a table of `declared: false` rows moves check 4.1's
+    number. It is `declared` on the entry, not presence in the ledger, that distinguishes a
+    requirement from a look.
+
+21. **Measuring a declaration change against an OLD run means replaying it, not re-reporting
+    it.** Declarations are recorded into `trace.jsonl` at run time, so regenerating
+    `run_report.json` over a finished run shows the OLD numbers no matter what the code now
+    says. The honest measurement replays that run's own stage attempts (from its `kind:
+    "stage"` records, so no phase gets credit for an attempt it never had) through the
+    current `declaredPhaseIo` and rebuilds the ledger. The scratch script that did it is in
+    the Stage 4 evidence above; it is ~40 lines and worth rewriting rather than trusting a
+    re-report.
+
 ## Next command to run
 
 ```bash
@@ -303,56 +344,43 @@ npm ci && npx vitest run tests/ lib/ tools/ && npm run ratchet:qpo && npm run ra
 
 ---
 
-## Stage 4 prompt (paste this to start the next session)
+
+## Stage 5 prompt (paste this to start the next session)
 
 > Continue the BCIN-8194 annotation fix plan at
-> `plans/2026-07-30-bcin-8194-annotation-fixes.md`. Stages 1, 2 and 3 are done and merged;
-> do Stage 4.
+> `plans/2026-07-30-bcin-8194-annotation-fixes.md`. Stages 1–3 are merged and Stage 4 is
+> done on `claude/qa-plan-orchestrator-fix-cf00f1`; do Stage 5.
 >
-> **Stage 4 — make the spine's reach visible.** It closes P4a, the operator's annotation
-> that `coverage_spine.json` shows up in the trace as touched by one phase when the spine is
-> read by the phase-3 risk gate, the fixture feasibility gate, phase 4a/4b prompt
-> construction, phase 4c, phase 6 post-validation and phase 7 finalization — 20+ modules.
-> Two steps, spelled out in the plan's Stage 4 section.
+> **Stage 5 — every subagent has a role and a model.** It closes P4b.1 and P4b.2, the
+> operator's annotations that the trace shows llm calls with a null `agent_name` and with
+> dated model pins nothing reconciles. Five steps, spelled out in the plan's Stage 5 section:
+> eight new `.agent.md` definitions in `.github/agents/` MIRRORED to `.claude/agents/`;
+> `agentName` threaded through `spawn/runSpawnPhase.mjs:155` and `spawnPhase1.mjs`;
+> `spawnPhase4a.mjs:80` repointed from the non-existent `qa-plan-orchestrator` to
+> `qa-subcategory-drafter`; every dated pin rewritten to a family alias; and the spawn-time
+> `HALT_AGENT_IDENTITY_UNRESOLVED` assertion in `runSingleAgent` / `spawnAgents.mjs`.
 >
-> The short version:
+> The assertion is the load-bearing step — it turns "agent identity is visible in the trace"
+> into "a run cannot dispatch without one". Note check 5.3 wants BOTH a unit test on the
+> assertion and a subprocess test that the exit code really fires; per this repo's CLAUDE.md
+> a test that mocks the module under test does not cover the main guard.
 >
-> 1. `phaseDeclaredIo.mjs` — declare `coverage_spine.json` as an `in` for every phase that
->    reads it: `phase3`, `phase4a`, `phase4b`, `phase4c`, `phase5a`, `phase6`, `phase7`.
->    **Ground each entry in the reading module** and cite it beside the entry, the way the
->    `DECLARED_INPUTS` comments already do. A declaration that cannot name its read site is
->    the guessed path this module exists to refuse.
-> 2. Same treatment for `xf_audit.json` and `objects_to_create.json` — same defect, cheap
->    while you are in there.
+> Checks 5.1, 5.2, 5.4 and 5.5 are AUTO and cheap. 5.6 (is `opus` right for `qa-reviewer`,
+> `sonnet` for the four evidence agents) is an EYE cost/quality call — leave it for the
+> operator, do not silently decide it.
 >
-> **Follow the precedent, do not invent one.** PR #506 did exactly this shape for
-> qa-browser-test — 13 of 13 stages declaring inputs, was 1 of 13, each grounded in its own
-> read site. Read `docs/handoffs/2026-07-30-declared-inputs-and-report-provenance.md` §1
-> first. Stage 3 also built the qa-plan-orchestrator-side worked example you want:
-> `scripts/lib/cli/phase1EvidenceOutputs.mjs` is a grounded per-phase declaration table and
-> `scripts/test/cli/phaseDeclaredIo.phase1Evidence.test.mjs` is the shape its test takes.
->
-> The two verification checks are both AUTO:
->
-> - **4.1** — `jq '[.artifacts[] | select(.path|endswith("coverage_spine.json")) | .touched_by|length]'`
->   returns ≥ 8, not 1. Run it against the real 2026-07-28 report, not only a fixture; Stage
->   3's step 1 was verified that way and it is what caught the raw-diff index absence.
-> - **4.2** — a test asserting every declaration has a matching import/read site, so the
->   declarations cannot drift into fiction. This is the check that makes step 1's "ground
->   each entry" enforceable rather than a convention.
->
-> Two things about declaring INPUTS that Stage 3's output work did not have to face.
-> `declared: false` is a different claim from `declared: true` — an OPTIONAL read declared
-> as required reports the normal shape of a run as a missing input, which is why
-> `phase0_5`'s figma stat is `declared: false` today. And `dedupeByPath` already handles a
-> file declared twice, first-declaration-wins with no downgrade, so a spine that is both a
-> prerequisite and a per-phase read will not double-count.
+> Two hard rules from this repo that Stage 5 walks straight into. **Dispatch is
+> orchestrator-only**: a skill writes a spawn manifest, prints `SPAWN_MANIFEST:` and stops —
+> no code path shells out to a CLI or a hosted API to stand in for a subagent, and
+> `lib/tests/noBridgeSelector.test.mjs` fails the build on a reference to the removed
+> machinery even in a COMMENT. And the `model:` field in an `.agent.md` is only respected
+> when the agent is invoked by `agentName`, which is exactly why step 2 exists.
 >
 > Read the "Gotchas & landmines" section of
 > `docs/handoffs/2026-07-30-bcin-8194-annotation-fixes.md` before trusting any test result.
-> Gotchas 14 and 15 are the two ratchets and the two spawn gates — none of them is covered
-> by `npm test`, and all four will stop a push. Gotcha 13 still holds: the subprocess suites
-> fail intermittently under full-suite load, a different file each run, and every one of
-> them passes in isolation. Confirm in isolation before treating a failure as real.
+> Gotchas 14 and 15 are the two ratchets and the two spawn gates — none is covered by
+> `npm test` and all four will stop a push. Gotcha 13 still holds: the subprocess suites fail
+> intermittently under full-suite load, a different file each run, and every one of them
+> passes in isolation. Confirm in isolation before treating a failure as real.
 >
 > Run `npm ci` in the worktree first if `node_modules` is empty.
