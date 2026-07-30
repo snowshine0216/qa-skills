@@ -41,36 +41,40 @@ import { buildFeedbackResults, writeFeedbackResults } from './feedbackRecorder.m
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
-import { laneSessionNames } from '../browser-session/sessionName.mjs'
+import { laneSessionNames, unitSessionName } from '../browser-session/sessionName.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 
-function v3DispatchEntries(selected, envInfo, run, opts, events) {
+// `laneSessions` must arrive already resolved (null for a serial round): the prompt names its
+// playwright-cli session as a LITERAL, since a dispatched subagent inherits no env, so the lane
+// has to be known before the prompt is built rather than stapled on after. Each entry carries
+// the session its prompt was rendered for, which buildScenarioBatchManifest re-checks.
+function v3DispatchEntries(selected, envInfo, run, opts, events, laneSessions) {
   const attemptCount = scenarioAttemptCounter(events)
-  return selected.map((scenario) => {
+  return selected.map((scenario, index) => {
     const generation = attemptCount(scenario.id) + 1
+    const laneSession = laneSessions ? laneSessions[index] : undefined
+    const promptSession = unitSessionName(opts.runDir, laneSession)
     const prompt = buildScenarioPrompt(
       scenario,
       envInfo,
       '',
       envInfo.headless,
       opts.runDir,
-      { strategyTestRunDir: run.strategy_test_run_dir, generation },
+      { strategyTestRunDir: run.strategy_test_run_dir, generation, sessionName: promptSession },
     )
-    return { scenario, prompt, generation }
+    return { scenario, prompt, generation, laneSession, promptSession }
   })
 }
 
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
   const laneCount = resolveLaneCount(process.env)
-  const entries = v3DispatchEntries(selected.slice(0, laneCount), envInfo, run, opts, events)
-  const parallel = entries.length > 1
-  const laneSessions = parallel ? laneSessionNames(opts.runDir, entries.length) : null
+  const batch = selected.slice(0, laneCount)
+  const parallel = batch.length > 1
+  const laneSessions = parallel ? laneSessionNames(opts.runDir, batch.length) : null
+  const entries = v3DispatchEntries(batch, envInfo, run, opts, events, laneSessions)
   const manifest = parallel
-    ? buildScenarioBatchManifest(opts.runDir, entries.map((entry, index) => ({
-      ...entry,
-      laneSession: laneSessions[index],
-    })), { laneCount: entries.length, laneSessions })
+    ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
     : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
   const manifestPath = parallel
     ? join(opts.runDir, 'spawn_manifest_exec_batch.json')

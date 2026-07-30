@@ -41,6 +41,12 @@ export function deriveSessionName(runDir) {
   return `qa-${safe}`
 }
 
+// The alphabet deriveSessionName's sanitizer produces. Anything else reaching a generated
+// prompt would be interpolated into a `grep -qE` pattern and into double-quoted shell words —
+// i.e. a regex/shell injection, not a session name. Callers that ACCEPT a name (rather than
+// derive one) validate against this instead of escaping.
+export const SESSION_NAME_PATTERN = /^[A-Za-z0-9_-]+$/
+
 export const DEFAULT_LANES = 4
 export const MAX_LANES = 5
 
@@ -57,6 +63,35 @@ export function deriveLaneSessionName(runDir, k) {
 export function laneSessionNames(runDir, n = DEFAULT_LANES) {
   const count = Math.max(1, Math.min(MAX_LANES, Number.isFinite(n) ? Math.floor(n) : DEFAULT_LANES))
   return Array.from({ length: count }, (_, i) => deriveLaneSessionName(runDir, i + 1))
+}
+
+// Pure: the ONE session-identity decision a dispatched unit has — its lane session if this
+// dispatch is lane-parallel, otherwise the run's shared base session. Both
+// buildScenarioManifest (for `requests[].openclaw.env`) and every prompt-building path (for the
+// literal the bootstrap block renders) resolve through here, so the manifest and the prompt
+// cannot name two different sessions.
+//
+// An EMPTY laneSession counts as "no lane", not as a lane named "". That is the shape a caller
+// reaches by threading an absent lane through `?? ''`, and binding playwright-cli to "" is the
+// corruption the block's removed `${VAR:?}` guard existed to catch.
+export function unitSessionName(runDir, laneSession) {
+  const lane = typeof laneSession === 'string' ? laneSession : ''
+  return lane.length > 0 ? lane : deriveSessionName(runDir)
+}
+
+// Pure: assert a prompt already rendered for `promptSession` is being dispatched on the session
+// it names. Guards the two ways a lane-parallel dispatch can render the WRONG literal — building
+// prompts before lanes are assigned (every prompt gets the base name, and every lane then binds
+// to the one session SKILL.md kills before fan-out), and reassigning a lane after the fact
+// (buildScenarioBatchManifest's canaryWaves). An entry that records no promptSession is a
+// legacy/test shape and passes: only a KNOWN divergence is a violation.
+export function assertPromptSessionMatches(unitId, promptSession, dispatchSession) {
+  if (!promptSession || promptSession === dispatchSession) return
+  throw new Error(
+    `session pin mismatch for ${unitId}: its prompt was rendered for '${promptSession}' but the `
+    + `request dispatches on '${dispatchSession}'. Resolve the lane session BEFORE building the `
+    + 'prompt — a prompt names its session as a literal, because a dispatched subagent gets no env.',
+  )
 }
 
 // Pure: the GC prefix for scratch objects: `qa-<run>-scratch-`. Used to scope

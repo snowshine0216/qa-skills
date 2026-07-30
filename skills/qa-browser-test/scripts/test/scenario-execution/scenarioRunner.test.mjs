@@ -54,7 +54,7 @@ const ENV_INFO = {
   project: 'BCIN-2681',
 }
 
-const OPTS = { strategyTestRunDir: '/runs/strategy/default' }
+const OPTS = { strategyTestRunDir: '/runs/strategy/default', sessionName: 'qa-default' }
 
 describe('scenarioRunner', () => {
   describe('sortByDependency', () => {
@@ -251,14 +251,23 @@ describe('scenarioRunner', () => {
       // covered by the per-unit-rework test below.
     })
 
-    it('passes --no-headless flag in browser ref when headless is false', () => {
+    // `--headed` is the real flag. `--no-headless` is not an option at all: measured against
+    // the binary it prints `Unknown option: --headless`, opens NOTHING and exits 0 — so the
+    // prompt used to teach a bootstrap that reported success while opening no browser.
+    // `not.toContain('--no-headless')` is too strong here and was wrong: the browser-ref note
+    // names the bad flag on purpose, to stop an executor "correcting" --headed back to it. Same
+    // shape as `attach --cdp`, which is likewise allowed only inside a do-not warning. What must
+    // never appear is the flag being PASSED.
+    it('passes --headed to open when headless is false', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', false, '', OPTS)
-      expect(prompt).toContain('--no-headless')
+      expect(prompt).toContain('open --headed')
+      expect(prompt).not.toMatch(/open\s+--no-headless/)
+      expect(prompt).toMatch(/`--no-headless` is not an option/)
     })
 
-    it('omits --no-headless flag when headless is true', () => {
+    it('omits the headed flag when headless is true', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
-      expect(prompt).not.toContain('--no-headless')
+      expect(prompt).not.toContain('--headed')
     })
   })
 
@@ -380,7 +389,7 @@ describe('buildScenarioPrompt — multi-env (envs)', () => {
     ],
   }
 
-  const MULTI_OPTS = { strategyTestRunDir: '/runs/strategy/multi' }
+  const MULTI_OPTS = { strategyTestRunDir: '/runs/strategy/multi', sessionName: 'qa-multi' }
 
   it('emits an Environment Pool table in the prompt', () => {
     const prompt = buildScenarioPrompt(SCENARIO_WITH_SLOT_REFS, MULTI_ENV_INFO, '', true, '', MULTI_OPTS)
@@ -439,7 +448,7 @@ describe('buildScenarioPrompt — unresolved slot refs', () => {
         { action: 'Open {library.typo.url}', expected_result: 'nav works', blocking: true },
       ],
     }
-    const prompt = buildScenarioPrompt(scenario, ENV, '', true, '', { strategyTestRunDir: '/runs/strategy/bad' })
+    const prompt = buildScenarioPrompt(scenario, ENV, '', true, '', { strategyTestRunDir: '/runs/strategy/bad', sessionName: 'qa-bad' })
     expect(prompt).toContain('UNRESOLVED_SLOT_REF')
     expect(prompt).toContain('library.typo.url')
   })
@@ -524,11 +533,15 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
     expect(prompt).toMatch(/"errors":/)
     expect(prompt).toMatch(/"screenshot":/)
   })
-  it('embeds the session bootstrap block and the QA_BROWSER_PW_SESSION env var', () => {
+  // Same correction as the Screenshot Location block above, for the same measured reason: the
+  // env var the block used to name is never set under a Claude dispatch, and its `${VAR:?}`
+  // guard aborted the unit before any browser action. The session name is a literal now, equal
+  // by construction to what buildScenarioManifest puts in this request's env.
+  it('embeds the session bootstrap block naming the literal session, not the env var', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/## Browser session/)
-    expect(prompt).toMatch(/\$QA_BROWSER_PW_SESSION/)
-    expect(prompt).toMatch(/PLAYWRIGHT_CLI_SESSION/)
+    expect(prompt).toContain('export PLAYWRIGHT_CLI_SESSION="qa-R"')
+    expect(prompt).not.toMatch(/QA_BROWSER_PW_SESSION/)
   })
   it('only mentions attach --cdp inside a do-not warning, never as a positive instruction', () => {
     const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
@@ -580,7 +593,7 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
 describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
   const scenario = { id: 'scenario-01', title: 'one', priority: 'P1', steps: [] }
   const envInfo = { url: 'https://h', user: 'u', project: 'p' }
-  const opts = { strategyTestRunDir: '/runs/st' }
+  const opts = { strategyTestRunDir: '/runs/st', sessionName: 'qa-st' }
 
   it('OFF by default: prompt contains neither the C3 read loop nor the C2 probes (back-compat)', () => {
     const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', opts)
@@ -599,7 +612,7 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
 describe('buildScenarioPrompt — persistence probe flag wiring (Phase 2, 001)', () => {
   const base = { id: 'c8p1-move', title: 'Move group', priority: 'P1',
     steps: [{ action: 'Move group to Chapter 7' }, { action: 'Save the dashboard' }] }
-  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', ...extra })
+  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', sessionName: 'qa-st', ...extra })
 
   it('omits the persistence probe when persistenceProbeEnabled is false (default — back-compat)', () => {
     const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
@@ -619,7 +632,7 @@ describe('buildScenarioPrompt — persistence probe flag wiring (Phase 2, 001)',
 describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 2, 002)', () => {
   const base = { id: 'c8p1-copy', title: 'Copy group', priority: 'P1',
     steps: [{ action: 'Copy group to Chapter 7' }] }
-  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', ...extra })
+  const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', sessionName: 'qa-st', ...extra })
 
   it('omits the invariant block when boundInvariants is empty (default — byte-compat)', () => {
     const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())

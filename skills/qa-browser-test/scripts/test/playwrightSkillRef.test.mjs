@@ -14,14 +14,19 @@ describe('buildPlaywrightSkillRef — legacy flat envInfo (no envs)', () => {
     expect(ref).toContain('https://test.example.com/Library/')
   })
 
-  it('omits --no-headless flag when headless is true', () => {
+  it('omits the headed note when headless is true', () => {
     const ref = buildPlaywrightSkillRef(ENV_INFO, true)
+    expect(ref).not.toContain('--headed')
     expect(ref).not.toContain('--no-headless')
   })
 
-  it('includes --no-headless flag when headless is false', () => {
+  // The note used to tell the executor to pass `--no-headless`, which playwright-cli does not
+  // have: it prints `Unknown option: --headless`, opens NOTHING, and exits 0. It now teaches
+  // `--headed` and names the bad flag only to stop an executor "correcting" it back.
+  it('tells the executor to pass --headed when headless is false', () => {
     const ref = buildPlaywrightSkillRef(ENV_INFO, false)
-    expect(ref).toContain('--no-headless')
+    expect(ref).toContain('`--headed`')
+    expect(ref).toMatch(/`--no-headless` is not an option/)
   })
 
   it('returns a string', () => {

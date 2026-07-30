@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { derivePhase2PromptOpts } from './phase2Wiring.mjs'
 import { buildScenarioPrompt } from './scenarioRunner.mjs'
 import { assignLanes } from '../browser-session/laneScheduler.mjs'
+import { unitSessionName } from '../browser-session/sessionName.mjs'
 import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 
 // Task 6 (checklist 3, A5/A8): the ONE shared prompt/scratch/lane assembly path — extracted
@@ -31,7 +32,8 @@ import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 // unit's scratch container exists before any prompt referencing it is handed out.
 export async function buildExecutionRequests({ run }, opts) {
   const {
-    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions = [],
+    runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
+    laneSessions = [], laneSessionFor,
   } = opts
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
@@ -45,15 +47,26 @@ export async function buildExecutionRequests({ run }, opts) {
       preflight: run.preflight, capture: run.capture,
     })
     const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
+    // The session this unit will dispatch on, resolved BEFORE the prompt is built because the
+    // prompt names it as a literal (a dispatched subagent inherits no env). It travels back out
+    // as `promptSession` so buildScenarioBatchManifest can refuse a request whose lane no longer
+    // matches what its prompt teaches.
+    const promptSession = unitSessionName(runDir, laneSession)
     const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
-      ...promptOpts, generation, scratchDir, briefingText,
+      ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
     })
-    return { scenario, prompt, promptOpts, generation, laneSession, scratchDir }
+    return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir }
   }
 
-  const assignments = parallel ? assignLanes(selected.map((s) => s.id), laneSessions.length) : []
+  // `laneSessionFor` overrides the round-robin with a per-unit lane the caller has already
+  // frozen — dispatch-batch's stored `r.lane` (CRITICAL-1). It must exist as an override rather
+  // than a re-derivation now that the lane is baked into the prompt text: re-round-robining a
+  // PARTIAL replay assigns different lanes than prep did, which would both dispatch the unit on
+  // the wrong lane and make its rebuilt prompt hash-mismatch prep's frozen `prompt_sha256`.
+  const assignments = (parallel && !laneSessionFor) ? assignLanes(selected.map((s) => s.id), laneSessions.length) : []
   const entries = selected.map((scenario, i) => {
-    const laneSession = parallel ? laneSessions[assignments[i].lane - 1] : undefined
+    const laneSession = laneSessionFor ? laneSessionFor(scenario.id, i)
+      : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
   await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
