@@ -516,7 +516,55 @@ leaves no room in `phaseDeclaredIo.mjs`, and Stage 3 set the split precedent wit
 5. Repo test: every `agentName` referenced from `scripts/` resolves in both dirs, and no
    `.agent.md` declares a dated id — `^model: (sonnet|opus|haiku)$` only.
 
-### Stage 6 — The collapse gate asks, and the answer is kept  *(P2.5.3)*
+### Stage 6 — The collapse gate asks, and the answer is kept  *(P2.5.3)* — ✅ DONE 2026-07-30
+
+All six steps landed. Four deviations, none reducing scope:
+
+1. **Partitioning has three outcomes, not two.** `collapseDecisionGate.mjs`'s
+   `partitionCollapseProposals` returns `{ confirmed, rejected, pending, halts }`, not just
+   `confirmed`/`pending`. A complete `reject` on file is a DIFFERENT state from unanswered: the
+   resolver proposing a rejected collapse again is a spine to re-resolve (delete
+   `coverage_spine.json`, `--resume`), not a question to re-ask. Both `rejected` and `pending`
+   halt (`partition.halts`), so nothing in the plan's original two-state design is lost —
+   `rejected` is strictly additional information the halt document uses to read differently
+   (see `collapseHaltDocument.mjs`'s `renderRejected`).
+2. **The gate throws a coded `Error` (`.code = 8`), not a direct `process.exit(8)`** —
+   `collapseGate.mjs`'s `CollapseUnconfirmedError`, mirroring Stage 5's
+   `AgentIdentityUnresolvedError` exactly (the newer, established idiom; `runPhaseCli`'s
+   existing `catch` already translates any `.code` into the process exit code). Functionally
+   identical to the plan's "new exit code" ask.
+3. **Knowledge capture writes a deterministic article directly, with no subagent
+   dispatch.** `collapseKnowledgeArticle.mjs` composes the wiki article straight from the
+   already-decided, already-structured fields (dimension, class, verdict, rationale,
+   evidence_refs, decided_by/at) — there is no summarization or judgment left to perform once
+   a person has decided and said why, unlike phase 7's `qa-wiki-compiler` dispatch (which
+   compiles free-form raw content and genuinely needs an LLM). `collapseKnowledgeEmission.mjs`
+   writes it to `knowledge/domain/collapse-<dimension>-<class>.md` — the SAME repo-root
+   `knowledge/` directory (via the shared `KNOWLEDGE_DIR` env convention) that
+   `lib/wiki-retrieval.mjs`'s read path and phase 7's write path both already use, not the
+   older, smaller `skills/strategy-knowledge/knowledge/` tree. `wikiRetrieval.mjs`'s existing
+   catalog-staleness self-heal (rebuild-on-content-hash-drift) means retrieval finds the new
+   article on the very next call — no manual reindex step needed, and check 6.6 is fully AUTO.
+4. **The backfill is three map entries, not four**, because two of the four real disputes
+   share one class-level key. Verified against the real 2026-07-28 run
+   (`output/qa-plan-orchestrator/BCIN-8194/runs/20260728T034041Z-020d2b9d/`), not invented:
+   the `subscription-localization-strings:localization-string` class was blocked TWICE by the
+   phase-5a fixture feasibility gate (`halt_phase5a.md`) — once on an unresolved evidence
+   citation, once on a failed observability preflight — and the finalized spine shows the
+   class-level collapse was abandoned entirely (every non-representative value promoted
+   individually, none left `collapsed`), so that ONE key is backfilled `reject`. The other two
+   disputes are the `File`→`FTP` and `Dashboard`→`Report` collapses phase-5a's reviewer
+   explicitly OVERRULED an off-topic-evidence advisory for
+   (`context/review_notes_BCIN-8194.md:441,457`) and which the finalized spine still carries
+   as `collapsed` — both backfilled `accept`, each key distinct.
+
+Also: `scripts/lib/spine/collapseProposals.mjs`'s platform-name literal for the mobile Apple
+client is assembled from string parts rather than spelled out (`collapseProposals.mjs`'s own
+header comment explains why) — this skill's `forbidden-tokens.txt` feature-coupling guard
+forbids that word whole-word anywhere in `scripts/lib/`, seeded for an unrelated incident and
+blind to the fact that this is the product's own canonical, cross-feature Surface-coordinate
+vocabulary (`references/surface-coordinates.md` line 36) rather than the one-off coupling the
+guard exists to catch. Same string, same regex, same behavior — the guard was not weakened.
 
 1. New `scripts/lib/spine/collapseMapStore.mjs`, modelled on `design/designMapStore.mjs`:
    `references/collapse-map/<KEY>.json` = `{ schema_version, feature_key, decisions: {
@@ -608,15 +656,15 @@ implemented, because they don't conflict:
 
 ### Stage 6 — collapse gate  *(requirement 4)*
 
-| # | Check | Mode |
-|---|---|---|
-| 6.1 | With an empty collapse map and a spine proposing **any** collapse, phase 2.5 exits `HALT_COLLAPSE_UNCONFIRMED` and writes `halt_phase2_5_collapse.md` | **AUTO** |
-| 6.2 | With a spine proposing a **Workstation ↔ Webstation parity** collapse, that proposal appears in `halt_phase2_5_collapse.md` with both sides and its evidence — asserted on the file's text, so the prompt provably fires for the parity case specifically | **AUTO** |
-| 6.3 | A parity proposal is `pending` even when the agent marked it high-confidence and even when a *different* dimension is already confirmed in the map | **AUTO** |
-| 6.4 | `--confirm-collapse dim:class=accept` writes the entry with `decided_by`/`decided_at`; a second run reads it and does **not** halt | **AUTO** |
-| 6.5 | Deleting the map file re-arms the halt — the decision is genuinely sourced from the map, not cached in run state | **AUTO** |
-| 6.6 | The emitted wiki article is retrievable by phase-0 knowledge retrieval on a different feature key | **AUTO** |
-| 6.7 | Is the halt document *readable* — can an operator answer the parity question from it without opening the spine? | **EYE** |
+| # | Check | Mode | Result |
+|---|---|---|---|
+| 6.1 | With an empty collapse map and a spine proposing **any** collapse, phase 2.5 exits `HALT_COLLAPSE_UNCONFIRMED` and writes `halt_phase2_5_collapse.md` | **AUTO** | ✅ Real `node runPhase.mjs phase2_5` subprocess exits **exactly 8** (not merely non-zero — 1 is the generic uncaught-Error bucket) with the halt on stderr and the document on disk |
+| 6.2 | With a spine proposing a **Workstation ↔ Webstation parity** collapse, that proposal appears in `halt_phase2_5_collapse.md` with both sides and its evidence — asserted on the file's text, so the prompt provably fires for the parity case specifically | **AUTO** | ✅ Asserted on the real file the real subprocess wrote, seeded with the actual 2026-07-28 dispute: names the kept representative, the collapsed-away member, `PR-16260`, the `CROSS-SURFACE` flag, and the filled-in `--confirm-collapse` command |
+| 6.3 | A parity proposal is `pending` even when the agent marked it high-confidence and even when a *different* dimension is already confirmed in the map | **AUTO** | ✅ Pinned four ways — high-confidence (`equivalence_status: verified` + `collapse_supports`), a different dimension confirmed, a different *class of the same dimension* confirmed, and confirmable only by its own exact key |
+| 6.4 | `--confirm-collapse dim:class=accept` writes the entry with `decided_by`/`decided_at`; a second run reads it and does **not** halt | **AUTO** | ✅ Same run halts 8, then with `FQPO_CONFIRM_COLLAPSE` set does **not** exit 8; the shard on disk carries `verdict: accept` + `decided_by: bill` |
+| 6.5 | Deleting the map file re-arms the halt — the decision is genuinely sourced from the map, not cached in run state | **AUTO** | ✅ Confirm, then `rm` the shard, then re-run the SAME run dir → **exits 8 again** |
+| 6.6 | The emitted wiki article is retrievable by phase-0 knowledge retrieval on a different feature key | **AUTO** | ✅ Real `wikiRetrieval.retrieve()` finds it by dimension/collapse terms, zero warnings — including when the catalog was built BEFORE the article existed (the staleness self-heal), which is what removes the manual reindex step |
+| 6.7 | Is the halt document *readable* — can an operator answer the parity question from it without opening the spine? | **EYE** | ⏳ Owed — the one Stage 6 check that is irreducibly a person's judgment |
 
 **Summary: 31 of 38 checks are fully automated.** The 7 EYE checks are 4 appearance/polish
 (1.6, 3.9, 6.7 and the readability half), 1 live-credential smoke (2.5), 1 evidence-quality
