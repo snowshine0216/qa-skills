@@ -25,7 +25,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket.
 
 ## Documentation
 
-Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Then use the [workflow overview](docs/qa-plan-orchestrator-workflow.html), [coverage-to-final-plan technical zoom-in](docs/coverage-to-final-plan.html), [benchmark operator manual](docs/BENCHMARKS.md), and [benchmark map](docs/benchmark-map.html). These repository documents are the stable references; do not link to mutable run output.
+Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Then use the [workflow overview](docs/qa-plan-orchestrator-workflow.html), [coverage-to-final-plan technical zoom-in](docs/coverage-to-final-plan.html), [final-plan calibration checklist](references/calibration-checklist.md), [benchmark operator manual](docs/BENCHMARKS.md), and [benchmark map](docs/benchmark-map.html). These repository documents are the stable references; do not link to mutable run output.
 
 The pipeline runs **eight numbered phases (0–7)**, of which three carry
 subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4

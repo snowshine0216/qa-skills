@@ -13,11 +13,20 @@ Pure knowledge skill. Teaches agents how to drive `playwright-cli` against Micro
 ```bash
 # 1. Bootstrap the shared playwright-cli session (the qa-browser-test orchestrator sets
 #    QA_BROWSER_PW_SESSION; standalone manual runs may set it to a fresh string).
-: "${QA_BROWSER_PW_SESSION:?set QA_BROWSER_PW_SESSION}"
-if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
-  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+: "${QA_BROWSER_PW_SESSION:?set QA_BROWSER_PW_SESSION}"; SESSION="$QA_BROWSER_PW_SESSION"
+SESSION_LIST="$(playwright-cli list 2>/dev/null)" || {
+  echo "playwright-cli list failed; do not launch a replacement session" >&2
+  exit 3
+}
+if ! printf '%s\n' "$SESSION_LIST" \
+  | awk -v wanted="$SESSION" '/^[[:space:]]*-[[:space:]]+/ { name=$0; sub(/^[[:space:]]*-[[:space:]]+/, "", name); sub(/:.*/, "", name); if (name == wanted) found=1 } END { exit(found ? 0 : 1) }'; then
+  playwright-cli -s="$SESSION" open
 fi
-export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
+playwright-cli -s="$SESSION" --raw eval '() => 1' >/dev/null 2>&1 || {
+  echo "socket probe failed; do not continue" >&2
+  exit 3
+}
+export PLAYWRIGHT_CLI_SESSION="$SESSION"
 
 # 1a. When you need machine-readable output from the page, prefer --raw
 #     Example: playwright-cli --raw eval '() => ({ ready: true })'
@@ -140,6 +149,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 ### By UI mechanic (read when a step hits it)
 - strategy-object-inventory `query` — resolve "an existing <type>" to a concrete object: run `bash skills/strategy-object-inventory/scripts/run.sh query --env-id <env> --type <type> [--keywords <k>] [--feature <issue-key>]` and pick a match by name/folder_path before creating a fresh object. The store is the v2 shard directory `environments/<env-id>/inventory/`; the `query` verb is the only supported way to read it — never open the shard files yourself.
+- [interaction-skills/browser-session-routing.md](interaction-skills/browser-session-routing.md) — choose one browser driver; reuse before launch; diagnose and recover named sessions
 - [interaction-skills/named-session.md](interaction-skills/named-session.md) — shared playwright-cli session: bootstrap, re-open after crash, cleanup
 - [interaction-skills/cost-recording.md](interaction-skills/cost-recording.md) — optional run-artifact helper for timing and run-level cost reports
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage

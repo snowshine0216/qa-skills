@@ -2,6 +2,7 @@
 name: eks-env
 description: Create, monitor, configure, and debug MicroStrategy environments on EKS Anywhere (CMC on-prem Kubernetes cluster).
 version: 1.0.0
+command: echo "doc-only skill — use an explicit eks-env script from SKILL.md"
 ---
 
 # EKS Anywhere Environment Management
@@ -301,6 +302,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 
 | Topic | File |
 |---|---|
+| Start here: EKS-vs-k3s scope, context preflight, `eks-doctor`, and ordered recovery | [references/operations-triage.md](references/operations-triage.md) |
 | Create a new environment (YAML template, S3 presign) | [references/create.md](references/create.md) |
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |

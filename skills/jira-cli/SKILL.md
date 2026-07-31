@@ -25,6 +25,7 @@ Use this skill for normal Jira CLI workflows and for Jira REST publish paths tha
 
 - Create, view, edit, transition, or search Jira issues
 - Run JQL with workspace-aware credentials
+- Traverse StrategyAgile feature hierarchy and discover child-linked PRs
 - Update an issue `description` with Atlassian Document Format
 - Add a comment that contains explicit Jira user mentions
 - Manually test Jira publish flows against a sandbox issue before wiring them into automation
@@ -63,13 +64,17 @@ bash skills/jira-cli/scripts/resolve-jira-user.sh alice@example.com
 ## Recommended Workflow
 
 1. Use `jira-run.sh` or `search-jira.sh` for normal Jira CLI reads and edits.
-2. Convert markdown to ADF with `scripts/build-adf.sh` when the description content is richer than plain text.
-3. Resolve mention candidates with `scripts/resolve-jira-user.sh`; it prefers exact matches, supports safe direct accountId bypass, and returns explicit candidate lists when the result is ambiguous.
-4. Build the final comment payload with `scripts/build-comment-payload.sh`.
-5. Preview the final description/comment payloads with `scripts/jira-publish-playground.sh`.
-6. **By default, `--update-description` merges new content with existing description** (safe, non-destructive).
-7. Use `--overwrite` flag only when you need to replace the description entirely (destructive).
-8. Add `--post` only when writing to a sandbox issue is intended.
+2. For StrategyAgile feature breakdowns, follow
+   [references/strategyagile.md](references/strategyagile.md): children use
+   `parent = <feature>`, Jira Cloud searches use `/rest/api/3/search/jql`, and
+   counts use `approximate-count`.
+3. Convert markdown to ADF with `scripts/build-adf.sh` when the description content is richer than plain text.
+4. Resolve mention candidates with `scripts/resolve-jira-user.sh`; it prefers exact matches, supports safe direct accountId bypass, and returns explicit candidate lists when the result is ambiguous.
+5. Build the final comment payload with `scripts/build-comment-payload.sh`.
+6. Preview the final description/comment payloads with `scripts/jira-publish-playground.sh`.
+7. **By default, `--update-description` merges new content with existing description** (safe, non-destructive).
+8. Use `--overwrite` flag only when you need to replace the description entirely (destructive).
+9. Add `--post` only when writing to a sandbox issue is intended.
 
 ## Common Jira CLI Commands
 

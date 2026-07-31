@@ -2,7 +2,13 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    exclude: ['**/node_modules/**', '.claude/skills/**', '.claude/worktrees/**', '.github/**'],
+    exclude: [
+      '**/node_modules/**',
+      '.agents/skills/**',
+      '.claude/skills/**',
+      '.claude/worktrees/**',
+      '.github/**',
+    ],
     // Points every suite's parity map at a temp shard dir unless it sets one
     // itself — the committed shards are never a test's write target. Also
     // defaults the capability-fetch lane OFF (Task 4: it is ON by default in
