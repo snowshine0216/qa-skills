@@ -1408,3 +1408,42 @@ Two handoffs have now mis-attributed this failure (once to "machine state", once
 sensitivity"), so it is worth resolving rather than re-diagnosing. Options: make `jira-env.sh`
 skip a candidate `.env` that does not define `JIRA_API_TOKEN` (the same "defines the names, not
 merely exists" rule `credentialsSource.mjs` now uses), or keep worktree `.env` files complete.
+
+---
+
+## 2026-07-31 — eks: `microstrategyVersion` ahead of the operator's shipped assets wedges every upgrade cluster-wide
+
+Measured on `54nav` (`env-523sfnijw6d27c3c`) while diagnosing a failed `11.6.0800.0158 → 0162`
+upgrade; confirmed on `54kcg`, `am299`, `lod74`, `yfwtn`, `u6btx`, `pq2sm`.
+
+The running operator is `acrmstreastus2qa.azurecr.io/mstr-operator:26.08.225`. Its image and its
+`mstr-operator/mstr-env-config` ConfigMap ship **per-version assets that stop at 26.08**:
+
+- charts: `/home/mstr/operator/helm/microstrategy-<ver>.tgz`, present 25.09 … 26.08
+- service tags: `/etc/config/tags-cmc-<ver>.json`, present 24.09 … 26.08
+
+When a CR carries `spec.microstrategyVersion: 26.09`, two independent things break at once and the
+env looks like an unrelated outage:
+
+1. `helm upgrade ... microstrategy-26.09.tgz` → `Error: path "…/microstrategy-26.09.tgz" not found`
+   → `actionStatus.status=FAILED`, build never finalizes.
+2. `ServiceStatusesHolder — Failed to load build for version 26.09` /
+   `java.io.FileNotFoundException: /etc/config/tags-cmc-26.09.json` → the operator cannot map ANY
+   service, so `.status.errorMessage` lists **every** service as `NOT_FOUND` and the env flips to
+   `OUTAGE` even though the pods are all `Running`.
+
+The `NOT_FOUND`-everything cascade is the tell. It is a version-label problem, not a service
+problem — do not chase the individual services.
+
+Two extra notes worth keeping:
+
+- On 54nav the requested build `11.6.0800.0162` has **all 42 image tags on branch `m2608`**, and
+  the CR's `last-applied-configuration` still says `microstrategyVersion: 26.07`. So `26.09` is a
+  mislabel of an m2608 build — the version field was bumped past what the operator supports while
+  the image set stayed on 26.08. Setting it back to `26.08` keeps the 0162 pins and lets the
+  operator find both assets; the alternative is an admin operator upgrade to a 26.09-capable build.
+- `eks-doctor` reports a **false-positive** `paconsumer / PA warehouse migration` FAIL in this
+  state. It infers that verdict from `paconsumer:NOT_FOUND` inside `.status.errorMessage`, but the
+  `paconsumer` pod is `2/2 Running` with 0 restarts. Worth teaching the doctor to suppress the PA
+  verdict when *every* service is `NOT_FOUND` (that pattern means the tags file failed to load),
+  and to add an explicit `tags-cmc-<ver>.json` / missing-chart check.
