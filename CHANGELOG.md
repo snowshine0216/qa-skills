@@ -1,3 +1,17 @@
+## [0.15.87.0] - 2026-08-01
+
+### Added
+
+- **Native Codex custom-agent profiles now cover all 44 shared QA subagent roles.** Profiles are generated from the Claude definitions with mapped GPT-5.6 model tiers, preserved role instructions, trace visibility, and a checked-in ownership manifest.
+
+### Changed
+
+- **Manifest-driven skills now document the Codex dispatch contract.** Named roles are resolved through project profiles, tasks remain byte-for-byte intact, and artifact/resume handoffs are explicit across all participating skills.
+
+### Security
+
+- **Codex migration refreshes are hardened against unsafe source names, partial writes, and accidental deletion of hand-authored roles.** Named-role dispatch fails closed, and the two capability roles whose provenance depends on hard `tools: []` isolation remain on their existing hardened runtimes.
+
 ## [0.15.86.0] - 2026-07-31
 
 ### Added
