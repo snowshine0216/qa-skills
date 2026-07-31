@@ -1325,6 +1325,42 @@ Consequence if it goes unnoticed: every finding from that unit fails to store, s
 the taught invocation pipes its output and the exit code is never read — so the unit's durable
 observations are lost while it reports success.
 
+---
+
+## The internal repos behind BCIN-8194's traceability rows live under one GitHub org
+
+Recorded 2026-07-31 while performing EYE check 3.8 (spot-checking the BCIN-8194 traceability
+rows against live GitHub).
+
+Every repository named in `context/github_traceability_BCIN-8194.md` resolves under
+**`github.com/mstr-kiai`** — `web-dossier`, `workstation-ds`, `dossier-mobile`,
+`productstrings`, `android-dossier`. All are private, and this machine's `gh` login
+(`xuyin_mstr`, token scopes `gist read:org repo workflow`) reads them, so a traceability
+spot-check does NOT have to be recorded as unverified. `gh search repos <name>` does not find
+them — the search index returns unrelated public repos — so probe with
+`gh api repos/mstr-kiai/<name>` directly.
+
+Consequence if it goes unnoticed: an agent that tries `gh search repos` first concludes the
+repos are unreachable and reports "unverified" for rows it could in fact have checked.
+
+## `change_id` in a traceability artifact is repo-less, and duplicate PRs are common
+
+The `change_id` column (and `change_ids` in
+`scripts/test/evidence/fixtures/github_change_set_BCIN-8194.golden.json`) carries a bare
+`PR-<number>` with no repository. The repo is only recoverable from the row's `component` /
+`shared_consumers` cells. Two different repos can therefore collide on the same number.
+
+Separately, `productstrings` in particular carries genuine duplicate PRs: `#16260` and `#16262`
+add the identical string (`1193 'Snapshot'`, `WORKSTATION_DS/Statuses.fdb`, same base blob,
+opened six minutes apart) and only one merged. **Before concluding "PR X is unmerged, therefore
+the string is missing", search the repo for a sibling PR adding the same string** — the
+unmerged one is often the abandoned twin.
+
+Consequence if it goes unnoticed: a locale-test failure gets filed against a string PR that was
+already superseded, or a "still open" state fact is reported as though it settled the behavior.
+
+---
+
 ## `.env` resolution differs between `lib/env.mjs` and `jira-env.sh`, and worktrees expose it (2026-07-31)
 
 `lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main worktree root**

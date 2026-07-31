@@ -89,7 +89,10 @@ export async function enforceCollapseConfirmation({ spine, featureId, runDir, en
   const partition = partitionCollapseProposals({ proposals, decisions })
   if (!partition.halts) return
 
-  const haltText = renderCollapseHalt({ featureId, partition })
+  // mapDirNote is the dir the answer will ACTUALLY be written to, not the
+  // default literal — under FQPO_COLLAPSE_MAP_DIR the two differ, and
+  // NEXT_ACTION naming the wrong one is a document that misdirects.
+  const haltText = renderCollapseHalt({ featureId, partition, mapDirNote: mapDir })
   await writeFile(join(runDir, 'halt_phase2_5_collapse.md'), haltText, 'utf8')
   throw new CollapseUnconfirmedError(haltText)
 }
