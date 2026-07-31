@@ -108,7 +108,7 @@ Edits the YAML file in-place and runs `kubectl apply`. After applying, monitor w
 
 ```bash
 eval "$(bash skills/eks-env/scripts/use-ns.sh <namespace>)"
-kubectl get mstrenvironment <namespace> -n <namespace> -w
+kubectl get mstrenvironment -n <namespace> -w
 ```
 
 For build-level image pinning, use `apply-jfrog-images.sh` instead of

@@ -38,8 +38,9 @@ See `references/known-issues.md` for the symptom-indexed runbook.
 ```bash
 export KUBECONFIG=...
 
-# Full status with error messages
-kubectl get mstrenvironment <namespace> -n <namespace> -o yaml | grep -A 10 "status:"
+# Full status with error messages. No CR name: it is NOT reliably the namespace
+# (45 of 76 envs) — listing the namespace sidesteps the question entirely.
+kubectl get mstrenvironment -n <namespace> -o yaml | grep -A 10 "status:"
 
 # List non-running pods
 kubectl get pods -n <namespace> --no-headers | grep -v Running | grep -v Completed
@@ -249,7 +250,7 @@ kubectl get pods -n <namespace> | grep -E '(library|mobile)-[a-z0-9]+-[a-z0-9]+$
 # Expected: READY moves from 1/2 to 2/2
 
 # Env status flips back to RUNNING
-kubectl get mstrenvironment <namespace> -n <namespace>
+kubectl get mstrenvironment -n <namespace>
 ```
 
 ---
@@ -465,7 +466,7 @@ Verification
 kubectl get pod -n $NS -l app=mstr-env-<id>-library
 # Expected: 2/2 Running (istio-proxy + library main)
 
-kubectl get mstrenvironment $NS -n $NS
+kubectl get mstrenvironment -n $NS
 # Expected: library no longer in errorMessage. Status may still show
 # SERVICE_DISRUPTION if other services (universalSemantic, coordinator, etc.)
 # remain broken — those are independent failures.
@@ -849,8 +850,12 @@ affects every environment that operator manages — coordinate before running.
 unset KUBECONFIG && kubectl config use-context sa-context-Cluster-CTC
 
 # 1) clear the stale terminal status (status subresource — bypasses the webhook;
-#    fabric8 manager so no stale kubectl-patch manager is left behind)
-kubectl patch mstrenvironment <ns> -n <ns> \
+#    fabric8 manager so no stale kubectl-patch manager is left behind).
+#    The CR name is NOT reliably the namespace (45 of 76 envs) — derive it.
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+kubectl patch mstrenvironment "$CR" -n "$NS" \
   --field-manager=fabric8-kubernetes-client --subresource status --type=merge \
   -p '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","errorMessage":""}}'
 
@@ -907,7 +912,10 @@ print(json.dumps({"spec": {
 }}))
 PY
 
-kubectl patch mstrenvironment <namespace> -n <namespace> \
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+kubectl patch mstrenvironment "$CR" -n "$NS" \
   --field-manager=fabric8-kubernetes-client \
   --type=merge \
   --patch-file=/tmp/jfrog-patch.json
@@ -940,7 +948,10 @@ the real service state on its next reconcile, so run your spec apply right after
 the override.
 
 ```bash
-kubectl patch mstrenvironment <namespace> -n <namespace> \
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+kubectl patch mstrenvironment "$CR" -n "$NS" \
   --field-manager=fabric8-kubernetes-client \
   --type=merge --subresource status \
   --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'
@@ -1133,3 +1144,149 @@ kubectl delete pod pa-log-reader pa-ddl-inspect -n $NS --ignore-not-found
 
 Discovered on pqc3c (Variant A, stale marker, 2026-06-30); the guardless-DROP
 (Variant B) was seen earlier on the same family of envs.
+
+---
+
+## Common failure: integrity-service CrashLoopBackOff (Test Center migrator skipped upgrade DDL)
+
+Symptoms
+
+- `actionStatus: UPGRADE FAILED ... integrityService is CrashLoopBackOff`, env in
+  `SERVICE_DISRUPTION`. `eks-doctor` names the CrashLooping pod and routes here.
+- Very high restart counts that keep climbing (419 on 54nav), and the **head** of the
+  pod log looks completely healthy — Tomcat starts, `Successfully create tables`,
+  `Database migration completed successfully`. Read the **tail**.
+
+This is a **product-side defect and it is older than it looks**. It predates the
+[26.09 version-ahead mistake](known-issues.md#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags)
+(mtnd7 failing since 2026-07-25, 3mfe8 since 07-20, wix8a since 07-30) — that bump merely
+hid it behind the `NOT_FOUND`-everything cascade, which is why it appears to *arrive*
+when you roll a version back. It reproduces on **both** the `m2021` and `m2608`
+integrity-service tags, so it is not an image-pin problem.
+
+### Mechanism — an exclusive range that skips same-version DDL
+
+Test Center has no Flyway/Liquibase. `test-center-service-bootstrap/main.js` runs
+`test-center-service-migrator.jar` on every pod start, and the migrator picks upgrade
+scripts by walking `upgrade/<4-part-version>/meta` for versions in the range
+`(installed, target]`, where `installed` is `max(version)` from the
+`mstr_test_center.meta` table. On an env already stamped `11.6.0800` you get, verbatim
+from the pod log:
+
+```
+DatabaseUpdater - The upgrade meta files are:                      <- empty
+DatabaseUpdater - Start to upgrade database from version 11.6.0800 to version 11.6.0800
+Database migration completed successfully                          <- applied nothing
+```
+
+Because the range is **exclusive at the start**, any DDL added to `upgrade/11.6.0800/`
+*after* the DB was first stamped `11.6.0800` never runs. 54nav was stamped on 2026-07-13,
+when that folder held only `unit_test_baseline.sql`; later 11.6.0800.xxxx builds added two
+more files to the *same* folder, and those were silently skipped forever:
+
+| script in `upgrade/11.6.0800/meta` | state on 54nav |
+|---|---|
+| `unit_test_baseline.sql` | applied (stamped 07-13) |
+| `baseline_execution_artifact.sql` | **never applied** — table absent |
+| `integrity_test_comparison.sql` | **never applied** — `comparison_type` absent |
+
+Nothing else heals it: `createTables.sql` does **not** contain `comparison_type` (the
+column exists only via that upgrade script), `spring.jpa.hibernate.ddl-auto: none` so
+Hibernate will not self-heal, and the reassuring `Successfully create tables` line is
+`CREATE TABLE IF NOT EXISTS` — a no-op that never adds a column. Fresh envs are fine
+(they walk the whole chain); envs stamped early at a version are permanently broken.
+
+**Tell it is looping without progressing:** the `meta` table re-stamps the same version on
+every pod start — 1599 rows for 11.6.0800 on 54nav.
+
+**Crash path.** `ExecutionStatusMigrationService.migrateExecutionStatuses` (line 64 → 117)
+is an `ApplicationReadyEvent` listener. Its `findByExecutionStatus` select names
+`comparison_type` → `SQLGrammarException` → the transaction is marked rollback-only →
+`UnexpectedRollbackException` → `Application run failed` → exit 1 → CrashLoop. It fails
+*after* Tomcat is up, which is why the head of the log is clean.
+
+### Fix — apply the skipped scripts by hand
+
+Verified on 54nav, 2026-07-31. **Re-extract the DDL from the image before applying this
+anywhere else** — copy `/TestCenterService/test-center-service-migrator.jar` out of a temp
+pod running the integrity-service image and read `upgrade/<ver>/meta` plus the `.sql`
+files it names, rather than guessing a column type from this page.
+
+Run against `mstr_test_center_service` as superuser `mstr` in the repository pod. Both
+statements are `IF NOT EXISTS`, so re-running is harmless; `integrity_test_comparison` was
+empty (0 rows), so the ALTER is free:
+
+```sql
+set schema 'mstr_test_center';
+ALTER TABLE integrity_test_comparison ADD COLUMN IF NOT EXISTS comparison_type INT DEFAULT 0;
+CREATE TABLE IF NOT EXISTS baseline_execution_artifact ( ... );   -- + 4 idx_bea_* indexes
+ALTER TABLE baseline_execution_artifact OWNER TO mstr_test_center;
+```
+
+The owner line matters: the migrator connects as `mstr_test_center`, so a table created by
+`mstr` would not match the rest of the schema. After the DDL,
+`kubectl delete pod <integrity pod> -n $NS` — on 54nav it came up `2/2 Running` in ~70 s
+after 419 restarts.
+
+**Do NOT.**
+- Do NOT re-pin the integrity-service image. Both tag lines carry the defect.
+- Do NOT read the head of the pod log and conclude the service is healthy.
+- Do NOT expect a pod delete alone to help — every restart re-runs the same empty
+  migration and adds another `meta` row.
+
+**Candidate `eks-doctor` deep check (not implemented):** compare `max(version)` in
+`mstr_test_center.meta` against the scripts listed in the image's
+`upgrade/<that version>/meta`, and flag any named script whose objects are absent from the
+schema. That is the generic form of this bug and it will recur on the next version line.
+It needs repository-pod exec plus a DDL inventory, so it was deliberately left out of the
+per-env `eks-doctor`, which only detects `integrityService:ERROR` + CrashLoop and routes
+here.
+
+---
+
+## Common failure: chart-vs-out-of-band secret drift (`references non-existent secret key`)
+
+Symptoms
+
+- iserver stuck at `Init:0/6` with **0 restarts** — no crash, no application log, because
+  the container never starts.
+- Pod events show `MountVolume.SetUp failed ... references non-existent secret key:
+  license-update-key`.
+
+**Root cause.** A helm revision bump added a **required** projected key to the
+`passwords` secret — the chart projects `passwords/license-update-key` →
+`/opt/mstr/.credentials/LICENSE_CONTROLLER_JWT` but does **not** create the `passwords`
+secret. That secret is provisioned out-of-band by the env tooling and carries no
+`app.kubernetes.io/managed-by=Helm` label, so helm will never reconcile the new key into
+it. A projected secret item without `optional: true` is hard-required, so the kubelet
+refuses to build the **whole** `secret-volume` and the pod waits in Init forever.
+
+Confirm the regression by diffing helm revisions — the key count goes 0 → 1:
+
+```bash
+helm -n <ns> get manifest <rel> --revision <N-1> | grep -c license-update-key   # 0
+helm -n <ns> get manifest <rel> --revision <N>   | grep -c license-update-key   # 1
+```
+
+**Fix.** Create the key. Empty is correct here: no license-controller service is deployed
+on-prem, so the JWT is unused — the key only has to *exist* to satisfy the kubelet.
+
+```bash
+kubectl -n <ns> patch secret passwords --type=merge \
+  -p '{"stringData":{"license-update-key":""}}'
+```
+
+**Do NOT.**
+- Do NOT delete the pod to hurry it along. The kubelet's `FailedMount` backoff caps around
+  2 min and it recovers on its own once the key exists.
+- Do NOT treat the secret as corrupt and recreate it.
+
+**Generalization — triage any `references non-existent secret key` after an upgrade as
+chart-vs-out-of-band-secret drift, not as a corrupt secret.** Check ownership first:
+
+```bash
+kubectl get secret <name> -n <ns> -o jsonpath='{.metadata.labels}'
+```
+
+Empty labels mean helm does not own that secret and will never reconcile new keys into
+it, so every future required-key addition lands as this same Init hang.

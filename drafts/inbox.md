@@ -474,27 +474,9 @@ Fed during the BCIN-8194 plan hand-edit. Draft for review — not yet promoted.
 
 ## EKS/k3s ops — 2026-07-21
 
-- **`iserver stuck Init:0/6` with `MountVolume.SetUp failed ... references
-  non-existent secret key: license-update-key` = a helm rev bump added a required
-  projected key to the *non-helm-managed* `passwords` secret.** The chart projects
-  `passwords/license-update-key` → `/opt/mstr/.credentials/LICENSE_CONTROLLER_JWT`
-  but does NOT create the `passwords` secret — that secret is provisioned
-  out-of-band by the env tooling and carries no `app.kubernetes.io/managed-by=Helm`
-  label. A projected secret item without `optional: true` is hard-required, so the
-  kubelet refuses to build the whole `secret-volume` and the pod waits in Init
-  forever with 0 restarts (no crash, no log — the container never starts).
-  Confirm the regression by diffing revisions:
-  `helm -n <ns> get manifest <rel> --revision N | grep -c license-update-key`
-  (was 0 on the prior rev, 1 on the new one).
-  Fix: `kubectl -n <ns> patch secret passwords --type=merge -p
-  '{"stringData":{"license-update-key":""}}'`. Empty is correct here — no
-  license-controller service is deployed on-prem, so the JWT is unused; the key
-  only has to *exist* to satisfy the kubelet. Do NOT delete the pod to hurry it:
-  kubelet's FailedMount backoff caps around 2 min and it recovers on its own.
-- **Generalization: any `references non-existent secret key` after an upgrade
-  should be triaged as chart-vs-out-of-band-secret drift, not as a corrupt secret.**
-  Check `kubectl get secret <name> -o jsonpath='{.metadata.labels}'` first — empty
-  labels means helm does not own it and will never reconcile new keys into it.
+Promoted 2026-07-31 → `skills/eks-env/references/debug.md`, section
+"Common failure: chart-vs-out-of-band secret drift", indexed from
+`skills/eks-env/references/known-issues.md`.
 
 ---
 
@@ -790,49 +772,17 @@ by following a pointer another worktree can flip.
 
 ---
 
-## eks-env: osk33 has a CR name that is NOT the namespace — breaks eks-doctor / eks-update
+## eks-env: the MstrEnvironment CR name is NOT the namespace — broke eks-doctor / eks-update
 
-Discovered 2026-07-27 while diagnosing a stuck upgrade on `osk33`.
+Promoted 2026-07-31 → fixed in code as `resolve_cr_name()` in
+`skills/eks-env/scripts/resolve-ns.sh` (all eight call sites routed through it),
+documented in `skills/eks-env/SKILL.md` (Notes) and
+`skills/eks-env/references/scripts.md`.
 
-The `MstrEnvironment` CR in namespace `env-sjqgjxjkk9az583p` is named **`mci-osk33-dev`**, not
-`env-sjqgjxjkk9az583p`. Every eks-env script that addresses the CR as
-`kubectl get mstrenvironment <ns> -n <ns>` fails on this env:
+## eks-env: operator misjudged install-vs-upgrade under API-server connection starvation
 
-- `eks-doctor osk33` → `Error: cannot fetch mstrenvironment/env-sjqgjxjkk9az583p in env-sjqgjxjkk9az583p`
-- `update-env.sh` (`eks-update`) → same assumption at line 86, **plus** it applies
-  `$EKS_DIR/<ns>.yaml`, which does not exist for osk33 — so `eks-update osk33 --revision N`
-  cannot work at all here.
-
-Resolution primitive: derive the CR name instead of assuming it —
-`kubectl get mstrenvironment -n <ns> -o jsonpath='{.items[0].metadata.name}'`. Worth auditing
-which other envs in the inventory have a `mci-<alias>-dev`-style CR name.
-
-## eks-env: "cannot re-use a name that is still in use" = operator misjudged install-vs-upgrade under API-server connection starvation
-
-New failure signature, distinct from the documented `pending-upgrade` helm-lock case (there is **no**
-orphan lock here — all releases are `deployed`/`superseded`).
-
-Symptom: `status.actionStatus` = `UPGRADE / FAILED`, message
-`Exec helm install <release>-autobot2 …/autobot-<ver>.tgz … failed: [Error: INSTALLATION FAILED:
-cannot re-use a name that is still in use]`, while the env itself stays `RUNNING` on the old version.
-
-Mechanism: during the upgrade the operator logs `AbstractHelm - Checking helm exists for <ns>`. A
-healthy check returns an `Exec result:` line in <1s. Under connection starvation the check hangs
-~10s (matching the fabric8 `timeout of 10000 ms … getting a connection to 10.96.0.1:443`), emits no
-`Exec result:`, and the operator then takes the **install** branch for a release that already exists
-— helm rejects it. Corroborating evidence in the same window: 206 of those 10 s timeouts in ~100 min
-of leader-pod logs, one landing on the failing env's own resource 2 s before the wrong branch.
-Operator CPU limit is only `500m` for ~77 envs, which is the plausible driver.
-
-Why it then sits forever: the operator sets `installedGeneration == metadata.generation` even though
-the action FAILED, and returns to `MonitoringState`. `ReconcileFilter` only re-fires when the
-generation differs, so **the upgrade is never retried on its own**. Re-trigger with a
-`spec.internalRevision` bump (CRD type is **string**, nullable).
-
-Diagnostic that distinguishes "one env unlucky" from "operator broken": compare `spec.microstrategyVersion`
-vs `status.installedVersion` across all envs —
-`kubectl get mstrenvironment -A -o json | …`. If ~55 envs reached the target version and one did not,
-the operator is healthy and a restart is the wrong lever.
+Promoted 2026-07-31 → `skills/eks-env/references/known-issues.md`, section
+"cannot re-use a name … — operator took the install branch".
 
 ---
 
@@ -1411,44 +1361,16 @@ merely exists" rule `credentialsSource.mjs` now uses), or keep worktree `.env` f
 
 ---
 
-## 2026-07-31 — eks: `microstrategyVersion` ahead of the operator's shipped assets wedges every upgrade cluster-wide
+## 2026-07-31 — eks: `microstrategyVersion` ahead of the operator's shipped assets
 
-Measured on `54nav` (`env-523sfnijw6d27c3c`) while diagnosing a failed `11.6.0800.0158 → 0162`
-upgrade; confirmed on `54kcg`, `am299`, `lod74`, `yfwtn`, `u6btx`, `pq2sm`.
+Promoted 2026-07-31 → `skills/eks-env/references/known-issues.md`, section
+"microstrategyVersion ahead of the operator's shipped charts and tags", plus a
+`skills/eks-env/SKILL.md` note. The version-ahead check this entry asked for, and
+the Platform Analytics false-positive suppression, now live in
+`skills/eks-env/scripts/doctor-checks.sh`.
 
-The running operator is `acrmstreastus2qa.azurecr.io/mstr-operator:26.08.225`. Its image and its
-`mstr-operator/mstr-env-config` ConfigMap ship **per-version assets that stop at 26.08**:
+---
 
-- charts: `/home/mstr/operator/helm/microstrategy-<ver>.tgz`, present 25.09 … 26.08
-- service tags: `/etc/config/tags-cmc-<ver>.json`, present 24.09 … 26.08
-
-When a CR carries `spec.microstrategyVersion: 26.09`, two independent things break at once and the
-env looks like an unrelated outage:
-
-1. `helm upgrade ... microstrategy-26.09.tgz` → `Error: path "…/microstrategy-26.09.tgz" not found`
-   → `actionStatus.status=FAILED`, build never finalizes.
-2. `ServiceStatusesHolder — Failed to load build for version 26.09` /
-   `java.io.FileNotFoundException: /etc/config/tags-cmc-26.09.json` → the operator cannot map ANY
-   service, so `.status.errorMessage` lists **every** service as `NOT_FOUND` and the env flips to
-   `OUTAGE` even though the pods are all `Running`.
-
-The `NOT_FOUND`-everything cascade is the tell. It is a version-label problem, not a service
-problem — do not chase the individual services.
-
-Two extra notes worth keeping:
-
-- On 54nav the requested build `11.6.0800.0162` has **all 42 image tags on branch `m2608`**, and
-  the CR's `last-applied-configuration` still says `microstrategyVersion: 26.07`. So `26.09` is a
-  mislabel of an m2608 build — the version field was bumped past what the operator supports while
-  the image set stayed on 26.08. Setting it back to `26.08` keeps the 0162 pins and lets the
-  operator find both assets; the alternative is an admin operator upgrade to a 26.09-capable build.
-- `eks-doctor` reports a **false-positive** `paconsumer / PA warehouse migration` FAIL in this
-  state. It infers that verdict from `paconsumer:NOT_FOUND` inside `.status.errorMessage`, but the
-  `paconsumer` pod is `2/2 Running` with 0 restarts. Worth teaching the doctor to suppress the PA
-  verdict when *every* service is `NOT_FOUND` (that pattern means the tags file failed to load),
-  and to add an explicit `tags-cmc-<ver>.json` / missing-chart check.
-
-<<<<<<< Updated upstream
 ## 2026-07-31 — capture-finding, and a grep that could not fail
 
 - **`bin/strategy-test-run capture-finding` returns `{"ok":false,"error_code":…}` on STDOUT and
@@ -1469,76 +1391,11 @@ Two extra notes worth keeping:
 - **`skills/ocu-sanity-test` prints `[OIDC] Complete the login in the browser window … up to
   300s` from a MOCKED handler.** It reads like a suite blocked on a real browser login; the
   scope passes 153/153 in ~32s alone. Split an over-large vitest batch rather than chasing it.
-=======
+
 ---
 
-## 2026-07-31 — eks: `integrity-service` CrashLoopBackOff is a Test Center **migrator** defect, and it is what actually blocks the 26.08 rollback
+## 2026-07-31 — eks: `integrity-service` CrashLoopBackOff is a Test Center migrator defect
 
-Follow-up to the 26.09 entry above. Rolling `spec.microstrategyVersion` back to `26.08` clears the
-chart/tags wedge, but the envs then land in `SERVICE_DISRUPTION` with:
-
-    actionStatus: UPGRADE FAILED ... integrityService is CrashLoopBackOff.
-
-This is a **separate, older, product-side defect** — it predates the 26.09 mistake (mtnd7 has been
-failing since 2026-07-25, 3mfe8 since 07-20, wix8a since 07-30) and the 26.09 bump merely hid it
-behind the `NOT_FOUND`-everything cascade. It reproduces on **both** the `m2021` and `m2608`
-integrity-service tags, so it is not an image-pin problem.
-
-**Mechanism.** Test Center has no Flyway/Liquibase. `test-center-service-bootstrap/main.js` runs
-`test-center-service-migrator.jar` on every pod start, and the migrator picks upgrade scripts by
-walking `upgrade/<4-part-version>/meta` for versions in the range `(installed, target]`, where
-`installed` is `max(version)` from the `mstr_test_center.meta` table. On an env already stamped
-`11.6.0800` you get, verbatim from the pod log:
-
-    DatabaseUpdater - The upgrade meta files are:                      <- empty
-    DatabaseUpdater - Start to upgrade database from version 11.6.0800 to version 11.6.0800
-    Database migration completed successfully                          <- applied nothing
-
-Because the range is exclusive at the start, **any DDL added to `upgrade/11.6.0800/` after the DB
-was first stamped `11.6.0800` never runs.** 54nav was stamped on 2026-07-13, when that folder held
-only `unit_test_baseline.sql`. Later 11.6.0800.xxxx builds added two more files to the *same*
-folder, and those were silently skipped forever:
-
-| script in `upgrade/11.6.0800/meta` | state on 54nav |
-|---|---|
-| `unit_test_baseline.sql` | applied (stamped 07-13) |
-| `baseline_execution_artifact.sql` | **never applied** — table absent |
-| `integrity_test_comparison.sql` | **never applied** — `comparison_type` absent |
-
-`createTables.sql` does **not** contain `comparison_type`, so the column exists only via that
-upgrade script. Fresh envs are fine (they walk the whole chain); envs stamped early at 11.6.0800
-are permanently broken. Note `spring.jpa.hibernate.ddl-auto: none`, so Hibernate will not self-heal,
-and `Successfully create tables` in the log is `CREATE TABLE IF NOT EXISTS` — a no-op that does not
-add columns. The `meta` table also re-stamps the same version on every pod start (1599 rows for
-11.6.0800 on 54nav), which is how you can tell it is looping without progressing.
-
-**Crash path.** `ExecutionStatusMigrationService.migrateExecutionStatuses` (line 64 → 117) is an
-`ApplicationReadyEvent` listener. Its `findByExecutionStatus` select names `comparison_type` →
-`SQLGrammarException` → the transaction is marked rollback-only → `UnexpectedRollbackException` →
-`Application run failed` → exit 1 → CrashLoop. It fails *after* Tomcat is up, so the head of the
-log looks completely healthy — read the tail, not the head.
-
-**Fix (verified on 54nav, 2026-07-31).** Apply the two skipped scripts verbatim against
-`mstr_test_center_service` as superuser `mstr` in the repository pod. Both are `IF NOT EXISTS`, so
-re-running is harmless; `integrity_test_comparison` was empty (0 rows) so the ALTER is free:
-
-```sql
-set schema 'mstr_test_center';
-ALTER TABLE integrity_test_comparison ADD COLUMN IF NOT EXISTS comparison_type INT DEFAULT 0;
-CREATE TABLE IF NOT EXISTS baseline_execution_artifact ( ... );   -- + 4 idx_bea_* indexes
-ALTER TABLE baseline_execution_artifact OWNER TO mstr_test_center;  -- match the other tables
-```
-
-The owner line matters: the migrator connects as `mstr_test_center`, so a table created by `mstr`
-would not match the rest of the schema. After the DDL, `kubectl delete pod <integrity pod>` — it
-came up `2/2 Running` in ~70s after 419 restarts.
-
-Worth extracting the DDL from the image rather than guessing the column type — copy
-`/TestCenterService/test-center-service-migrator.jar` out of a temp pod running the
-integrity-service image and read `upgrade/<ver>/meta` plus the `.sql` files it names.
-
-**Candidate `eks-doctor` check:** compare `max(version)` in `mstr_test_center.meta` against the
-scripts listed in the image's `upgrade/<that version>/meta`, and flag any named script whose objects
-are absent from the schema. That is the generic form of this bug and it will recur on the next
-version line.
->>>>>>> Stashed changes
+Promoted 2026-07-31 → `skills/eks-env/references/debug.md`, section
+"Common failure: integrity-service CrashLoopBackOff (Test Center migrator skipped
+upgrade DDL)", indexed from `skills/eks-env/references/known-issues.md`.

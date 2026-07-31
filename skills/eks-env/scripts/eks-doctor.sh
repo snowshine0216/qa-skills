@@ -344,12 +344,12 @@ else
       info "  Cause: xargs -P0 chown blew the 256 MiB cgroup limit on the library PVC."
       info "  eks-init-status cannot recover this (no cp process to sample)."
       info "  Manual recovery (stash + marker write, ~5 min, reversible):"
-      info "    See: references/debug.md#common-failure-library-init-mobile-init-change-pv-owner-oomkilled"
+      info "    See: references/debug.md#common-failure-library-init--mobile-init-change-pv-owner-oomkilled"
       OVERALL_OK=0
     else
       info "  Likely cause: bootstrap cp -a hung on slow NFS (post-upgrade fsGroup chown leftover)."
       info "  Run: eks-init-status $NS_INPUT       (throughput, ETA, interactive recovery)"
-      info "  See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check"
+      info "  See: references/debug.md#common-failure-library--mobile-stuck-on-init-job-check-cp--a-hung-on-nfs"
       # Not red — slow progress is normal; eks-init-status decides if intervention is warranted.
     fi
   fi

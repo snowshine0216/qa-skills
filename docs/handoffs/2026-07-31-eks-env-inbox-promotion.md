@@ -9,22 +9,22 @@ currently misreads, and promoting the prose into the runbooks — so the inbox c
 ## Stage status
 
 - Plan: `docs/plans/2026-07-31-eks-env-inbox-promotion.md`
-- Just closed: **Stage 2 — eks-doctor stops lying, and names two new failures**
-  (PR #568, squashed into `eks-env-inbox-promotion` as `0f92135a`)
-- Next: **Stage 3 — knowledge promoted, inbox streamlined**
-  - Milestone (verbatim from the plan): "entries A, B, C, E, F live in the skill's runbooks
-    and are reachable from the symptom index; the promoted entries are gone from
-    `drafts/inbox.md`; the committed conflict markers are gone."
-- Remaining after that: the final `eks-env-inbox-promotion` → `main` PR (opened, never merged)
+- Just closed: **Stage 3 — knowledge promoted, inbox streamlined**
+  (PR #573, **open against the integration branch, not yet merged**)
+- Remaining: merge #573, then the final `eks-env-inbox-promotion` → `main` PR (never opened)
 - Integration branch: `eks-env-inbox-promotion`
   (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills-eks-inbox`)
+
+**All three stages are implemented.** What is left is merges and the entry-D playbook move.
 
 ## Branch + PR
 
 - Branch: `eks-env-inbox-promotion` (integration; stage sub-branches are `-s1`, `-s2`, `-s3`)
 - PR #563 (Stage 1) — **MERGED** 2026-07-31, squash `77abd9f1`. Sub-branch deleted.
 - PR #568 (Stage 2) — **MERGED** 2026-07-31, squash `0f92135a`. Sub-branch deleted.
-- Final `eks-env-inbox-promotion` → `main` PR: not opened yet (due after Stage 3).
+- PR #573 (Stage 3) — **OPEN**, `eks-env-inbox-promotion-s3` → `eks-env-inbox-promotion`,
+  head `9ab85f03`. Close it with `/stage-done` (it was deliberately not auto-merged).
+- Final `eks-env-inbox-promotion` → `main` PR: not opened yet.
 
 ## Environment & ports
 
@@ -55,33 +55,43 @@ EKS Anywhere cluster.
       and fetches the CR at load time), so the A6 unit tests needed the logic somewhere
       sourceable. `eks-doctor.sh` keeps the I/O and rendering.
 - [x] PA verdict no longer a bare `grep -qiE 'paconsumer'`; version-ahead check (entry E)
-      reported **first**, because when it is red every check below it reports derived nonsense;
-      integrity-service check (entry F) added. Each routes to a runbook anchor.
+      reported **first**; integrity-service check (entry F) added. Each routes to a runbook anchor.
 - [x] A6/A7 `bash skills/eks-env/scripts/test/eks_doctor_test.sh` → **56 passed, 0 failed**, exit 0
-- [x] A8 `eks-doctor.sh u6btx | grep -c 'Platform Analytics warehouse migration is likely
-      aborting'` → **0**
-- [x] A8b live sweep of **76** CRs → 0 PA fails, 0 PA suppressions; version-ahead fires on
-      exactly the 3 envs still at 26.09; integrity-service on 22 —
-      `docs/evidence/s2-classifier-sweep.txt` (includes the reproduction script)
-- [x] A9 `npm test` → **exit 0**, all 4 gates (vitest 16047 passed, bats, isolation,
-      cleanup-strays)
-- [x] E2 confirmed by operator — `docs/evidence/s2-doctor-u6btx.txt`: flags integrityService
-      CrashLoop with the pod named and the migrator anchor, PA section reads `OK`
+- [x] A8 → **0**; A8b live sweep of **76** CRs — `docs/evidence/s2-classifier-sweep.txt`
+- [x] A9 `npm test` → **exit 0**, all 4 gates
+- [x] E2 confirmed by operator — `docs/evidence/s2-doctor-u6btx.txt`
+
+### Stage 3 — knowledge promoted, inbox streamlined (2026-07-31)
+
+- [x] Entries **A, B, C, E, F** promoted. A → `references/debug.md`
+      ("chart-vs-out-of-band secret drift"); B → `SKILL.md` Notes; C and E →
+      `references/known-issues.md`; F → `references/debug.md`. A/C/E/F each carry a
+      symptom-index row. The two anchors Stage 2's `eks-doctor` was already emitting now exist.
+- [x] **A10** no conflict markers in `drafts/inbox.md` → no output. All three
+      (1451/1472/1544) gone; entry F was trapped inside the "Stashed changes" half.
+- [x] **A11** `bash skills/eks-env/scripts/test/known_issues_links_test.sh` →
+      **59 passed, 0 failed**, exit 0
+- [x] **A12** promoted strings gone from the inbox → `0`
+- [x] **A13** `npm test` → **exit 0**, all 4 gates
+- [x] Carried-in recipe sweep done: the 20 `kubectl <verb> mstrenvironment <ns> -n <ns>`
+      copy-paste recipes in `SKILL.md` + seven `references/*.md` now resolve `$CR` through
+      `resolve_cr_name`, or drop the name where a `-n`-scoped list/watch does not need it.
+- [x] `migrate_nfs_record_name_test.sh` (new) → **5 passed, 0 failed**
+- [x] E3/E4 evidence — `docs/evidence/s3-diff.md`, `docs/evidence/s3-inbox-diff.txt`
 
 ## Remaining (ordered)
 
-- [ ] **Stage 3** — promote entries A, B, C, E, F into `known-issues.md` / `debug.md` /
-      `SKILL.md`; remove them from `drafts/inbox.md`; delete the committed conflict markers
-      (inbox lines 1451, 1472, 1544).
-      **Carried in from Stage 1's code review:** `SKILL.md:270,469-471` and
-      `references/{debug,known-issues,aiconfig,migrate-nfs,jfrog-images,create,scripts}.md`
-      still print `kubectl <verb> mstrenvironment <ns> -n <ns>` in copy-paste recipes —
-      including the one `eks-doctor` itself tells the operator to run. Those fail on the same
-      45/76 envs Stage 1 fixed in code, so the fix is only half-shipped until Stage 3.
-      **Carried in from Stage 2 (see Awaiting human confirmation):** the two dangling anchors.
-- [ ] Entry D (k3s cert expiry) → `~/.claude/playbooks/`, **not** the eks-env skill
-      (operator decision, 2026-07-31). Not yet done.
-- [ ] Final `eks-env-inbox-promotion` → `main` PR, opened but not merged.
+- [ ] **Merge PR #573** into `eks-env-inbox-promotion` (`/stage-done`).
+- [ ] Entry D (k3s cert expiry, still at `drafts/inbox.md`) → `~/.claude/playbooks/`, **not**
+      the eks-env skill (operator decision, 2026-07-31). Not yet done.
+- [ ] Final `eks-env-inbox-promotion` → `main` PR: open it, then merge.
+- [ ] **Follow-up, not blocking:** no eks-env bash test is wired into `npm test` — including
+      the new `known_issues_links_test.sh`. Until they are, a heading rename still breaks
+      `eks-doctor`'s mid-incident runbook pointers unless someone runs the script by hand.
+- [ ] **Follow-up:** entry F's DDL still elides the `baseline_execution_artifact` table body
+      (`( ... )` + "4 idx_bea_* indexes"), matching the inbox and the plan's "re-extract from
+      the image first" rule. The exact definition applied on 54nav lives nowhere in the repo,
+      so an operator cannot execute the documented fix without pulling the migrator jar.
 
 ## Deviations
 
@@ -100,47 +110,52 @@ EKS Anywhere cluster.
 - **A new file, `scripts/doctor-checks.sh`**, not in the plan's "Files touched" — reason above.
 - **The cascade fixture is RECONSTRUCTED, not captured.** Every affected env was rolled back to
   26.08 before the stage began (`grep -c NOT_FOUND` over all live CRs returns **0**) and the
-  operator pod logs had rotated past it. Built from the inbox entry's description applied to
-  the live message template, and labelled as such in the test file. Nine other fixtures in that
-  file are verbatim live captures, including both 26.09 shapes.
-- **Row A8 is a non-regression check, not a suppression proof.** Measured, not assumed: across
-  all live CRs the old bare-grep rule fires **0** times, because no env is in the 26.09 state
-  any more. A8b was added as the stronger cluster-wide check.
-- **Two extra defects fixed beyond the milestone:**
-  1. A `microstrategy-<ver>.tgz` filename alone was going to declare the version wedge — but
-     entry C's live `cannot re-use a name that is still in use` message echoes the helm command
-     line back and quotes that exact filename for a chart that *exists*. Each arm now requires a
-     not-found proof term. A second live case turned up at the gate: `helm-val-bi-c00d862d`
-     names `microstrategy-26.07.tgz` under `INSTALLATION FAILED: failed post-install … timed
-     out`, correctly given no verdict.
-  2. A status token that was not all-uppercase parsed to `""`, which callers read as "clear" —
-     a future build emitting `Error` would have silently switched these verdicts off. Now
-     normalised. Caught by writing the case tests first: `integrityService:Error` returned
-     `clear` before the fix.
-- **The test file needed a `declare -F` preflight against its own vacuous passes.** On the first
-  red run, 18 of 46 assertions "passed" against an implementation file that did not exist — a
-  missing bash function prints to stderr and substitutes `""`, which is what many assertions
-  expect.
+  operator pod logs had rotated past it. Labelled as such in the test file. Nine other fixtures
+  in that file are verbatim live captures, including both 26.09 shapes.
+- **Row A8 is a non-regression check, not a suppression proof.** A8b was added as the stronger
+  cluster-wide check.
+- **Two extra defects fixed beyond the milestone** — the `microstrategy-<ver>.tgz`-filename
+  false positive, and a non-uppercase status token parsing to `""` (read by callers as "clear").
+- **The test file needed a `declare -F` preflight against its own vacuous passes.**
+
+### Stage 3
+
+- **A live bug found at the gate, fixed beyond the milestone: `MstrEnvironmentRecord` is
+  named after the CR, not the namespace.** Same class as Stage 1's, on a second resource
+  nobody had checked. Measured on the cluster 2026-07-31: the record's `metadata.name` equals
+  the MstrEnvironment CR's name on **all 78** namespaces holding both, and **57 of 89** records
+  differ from their namespace. `migrate-nfs.sh`'s `kc delete mstrenvironmentrecord "$NS"`
+  therefore deleted nothing on those envs — and the guard on the very next line looked up the
+  same wrong name, saw "not found", read that as "cleared", and let the run proceed to an
+  `apply` the webhook rejected with "Environment record already exists, clean it first", with
+  the environment **already deleted**. Fixed in `migrate-nfs.sh` and in the two docs that print
+  it, with `migrate_nfs_record_name_test.sh` driving the real destructive path against a
+  stateful `kubectl` stub.
+- **A11 was widened past the plan's wording.** The plan asked for "each `#anchor` in the index";
+  the handoff added script-emitted anchors; the shipped test also covers every anchored markdown
+  link in `SKILL.md` and all of `references/`. Cost nothing, and it caught **two anchors that
+  were already broken before this stage** (`init-job-check` and `change-pv-owner` slugs emitted
+  by `eks-doctor.sh` / `eks-init-status.sh`, plus one link in `SKILL.md`) — fixed here.
+- **`migrate-nfs.md` step 4 re-read a CR that step 3 had already deleted.** Pre-existing; it
+  now renders the recreate manifest from a snapshot taken before the delete, which is what
+  `migrate-nfs.sh` already did (`cr.current.json`).
+- **Code review found the first cut of the recipe sweep used `jsonpath={.items[0]...}`** —
+  the exact pattern `resolve_cr_name` exists to forbid, and two of those recipes fed
+  `kubectl delete`. All eight now call `resolve_cr_name`, which refuses to guess on 0 or >1 CRs.
 
 ## Awaiting human confirmation
 
-- **Two dangling runbook anchors, by design, until Stage 3.** `eks-doctor.sh` now emits
-  `references/known-issues.md#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags`
-  and
-  `references/debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl`.
-  Neither heading exists yet. **Stage 3's `known_issues_links_test.sh` (row A11) must resolve
-  anchors emitted by `eks-doctor.sh`, not only those in the known-issues symptom index** — or a
-  Stage-3 rename silently breaks both pointers. Required headings:
-  `## microstrategyVersion ahead of the operator's shipped charts and tags` (known-issues.md)
-  and `## Common failure: integrity-service CrashLoopBackOff (Test Center migrator skipped
-  upgrade DDL)` (debug.md).
-- **PA suppression is proven only against a reconstructed fixture** (see Deviations). If the
-  26.09 state ever recurs live, capture the real `errorMessage` and replace the fixture.
+- **PA suppression is proven only against a reconstructed fixture** (see Stage 2 deviations).
+  If the 26.09 state ever recurs live, capture the real `errorMessage` and replace the fixture.
 - **E1 partial capture (accepted at the Stage 1 gate).** A patch hint containing a *differing*
   CR name was never observed live — no per-env kubeconfig exists for any env that is both
   mismatched and non-RUNNING. To settle it, generate a kubeconfig (`gen-kubeconfig.sh`) for
   `env-35qpq88y` (CR `test-env`), `env-9r0sh1se` (`pw-test`) or `env-ci2zugef` (`samar-env`)
   and re-run `eks-doctor` there.
+- **The `MstrEnvironmentRecord` fix is proven against a stub, not a live migration.**
+  The naming *fact* is measured live (57 of 89); the corrected delete path has not been run
+  against a real environment, because doing so means deleting one. The next real
+  `eks-migrate-nfs` run is the confirmation.
 
 ## Gotchas & landmines
 
@@ -149,23 +164,25 @@ EKS Anywhere cluster.
 - **vitest is flaky under the full parallel run.** Always baseline against the integration
   branch before attributing a vitest failure to your change.
 - **`migrate_from_tanzu_test.sh` fails** (`FAIL --dry-run exited non-zero`). Pre-existing, fails
-  identically on `main`, not part of the `npm test` gates. Untouched by this workstream.
-- **The eks-env bash tests are NOT in `npm test`.** Run them explicitly:
-  `bash skills/eks-env/scripts/test/eks_doctor_test.sh` and `.../resolve_ns_test.sh`.
-- **`cmd | tail` reports tail's exit status, not cmd's.** A `bash test.sh | tail -8` during
-  Stage 2 printed `exit=0` for a suite that had failed. Redirect to a file, then grep it.
-- **The `helm-val-bi-*` envs are ephemeral** — created and torn down continuously. Sweep counts
-  move between runs (79 CRs/6 version-ahead in the morning, 76/3 at the gate). Assert the
-  invariant, never an absolute count.
+  identically on `main`, not part of the `npm test` gates. `git diff --name-only main` on
+  `migrate-from-tanzu.sh` returns nothing for this branch.
+- **The eks-env bash tests are NOT in `npm test`.** Run them explicitly — the whole set:
+  `for f in skills/eks-env/scripts/test/*_test.sh; do bash "$f"; done`
+- **`cmd | tail` reports tail's exit status, not cmd's.** Redirect to a file, then grep it.
+- **`grep -c` exits 1 when the count is 0**, so `grep -c ... && echo next` silently stops a
+  chain on a passing A12. Run it standalone.
+- **The `helm-val-bi-*` envs are ephemeral.** Assert the invariant, never an absolute count.
 - **`eks-doctor` exit 1 is not a failure of the tool** — it means the env has a red signal.
-  Grep for the specific string, which is what A3/A4/A8 do.
-- **CR name ≠ namespace on 45 of 76 envs**, with no naming pattern. Never assume;
-  always `resolve_cr_name`.
+- **CR name ≠ namespace on 45 of 76 envs. Record name ≠ namespace on 57 of 89.** Both carry
+  the *same* name as each other. Never assume either; always `resolve_cr_name`.
 - **Test stubs that match kubectl invocations by substring are a trap** — `-o jsonpath=…`
   *contains* `-o json`. When adding a kubectl call, grep every stub for arm-ordering collisions.
+- **GitHub anchor slugs keep consecutive hyphens.** `library / mobile` slugs as
+  `library--mobile`, not `library-mobile`. That is exactly how the two pre-existing broken
+  `eks-doctor` anchors got written. `known_issues_links_test.sh` now catches it.
 
 ## Next command to run
 
 ```
-cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && git switch -c eks-env-inbox-promotion-s3
+cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 573 --web
 ```

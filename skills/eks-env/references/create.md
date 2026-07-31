@@ -62,7 +62,7 @@ kubectl apply -f <namespace>.yaml
 After applying, monitor with:
 
 ```bash
-kubectl get mstrenvironment <namespace> -n <namespace> -w
+kubectl get mstrenvironment -n <namespace> -w
 ```
 
 Status lifecycle: `PROVISIONING` → `RUNNING` (healthy) or `OUTAGE` (degraded).

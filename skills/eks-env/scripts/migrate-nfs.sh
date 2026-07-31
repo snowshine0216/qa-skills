@@ -309,14 +309,20 @@ done
 log "Deleting PVC $PVC_CLAIM (old PV stays Released/Retain) ..."
 kc delete pvc "$PVC_CLAIM" --wait=true --timeout=120s >/dev/null 2>&1 || true
 # "Environment record already exists, clean it first" — remove the leftover registry CR.
-if kc get mstrenvironmentrecord "$NS" >/dev/null 2>&1; then
-  log "Clearing leftover MstrEnvironmentRecord ..."
+# Addressed by $CR_NAME, NOT $NS: measured 2026-07-31, the record's metadata.name
+# equals the MstrEnvironment CR's name on all 78 namespaces holding both, and 57 of
+# 89 records are not named after their namespace. Using $NS made both the delete AND
+# the guard below look up a name that does not exist — so the guard read "not found"
+# as "cleared" and let the run proceed to an apply that the webhook then rejected,
+# with the environment already deleted.
+if kc get mstrenvironmentrecord "$CR_NAME" >/dev/null 2>&1; then
+  log "Clearing leftover MstrEnvironmentRecord $CR_NAME ..."
   for t in 1 2 3 4 5; do
-    kc delete mstrenvironmentrecord "$NS" --wait=true --timeout=60s >/dev/null 2>&1 && break
+    kc delete mstrenvironmentrecord "$CR_NAME" --wait=true --timeout=60s >/dev/null 2>&1 && break
     sleep 5
   done
 fi
-kc get mstrenvironmentrecord "$NS" >/dev/null 2>&1 \
+kc get mstrenvironmentrecord "$CR_NAME" >/dev/null 2>&1 \
   && die "MstrEnvironmentRecord still present; clear it before applying (see references/migrate-nfs.md)."
 
 # ----- 5) apply recreate ----------------------------------------------------

@@ -43,6 +43,17 @@ visualization plugins**. Capture these first:
 ```bash
 export KUBECONFIG=$EKS_DIR/<namespace>.kubeconfig
 NS=<namespace>; REL=<mstr-env-xxxx>   # internal release name (PVC prefix)
+# The MstrEnvironment CR is NOT reliably named after its namespace — 45 of 76
+# envs on this cluster name it something else, with no pattern. Resolve it once
+# here, BEFORE anything is deleted: steps 3 and 4 both need it, and by step 4 the
+# CR is gone. resolve_cr_name refuses to guess when the namespace holds 0 or more
+# than 1 CR — which matters, because step 3 feeds this into `kubectl delete`.
+source skills/eks-env/scripts/resolve-ns.sh
+CR=$(resolve_cr_name "$NS") || exit 1
+# Snapshot the live spec now; step 4 renders the recreate manifest from it. The
+# MstrEnvironmentRecord carries the CR's name too (57 of 89 records are not named
+# after their namespace), so $CR is what step 3 must delete there as well.
+kubectl get mstrenvironment "$CR" -n "$NS" -o json > cr.current.json
 # Library configOverride (image FS — regenerated on recreate, custom deltas lost)
 kubectl exec deploy/${REL}-library -n $NS -- \
   cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties > configOverride.current
@@ -112,13 +123,16 @@ hard-deleted even without Retain — but Retain is cleaner for rollback.)
 ### 3. Delete the env, the PVC, and the leftover record (in this order)
 
 ```bash
-kubectl delete mstrenvironment $NS -n $NS            # finalizer drains workloads
+kubectl delete mstrenvironment "$CR" -n $NS          # finalizer drains workloads
 # The shared PVC is NOT auto-deleted by the finalizer — delete it so the new env
 # provisions a fresh PVC on the target class (PV is Retain -> data preserved):
 kubectl delete pvc ${REL}-persistent-storage -n $NS
 # "Environment record already exists, clean it first": a MstrEnvironmentRecord
-# CR persists as the operator's registry. Delete it or the recreate is rejected:
-kubectl delete mstrenvironmentrecord $NS -n $NS
+# CR persists as the operator's registry. Delete it or the recreate is rejected.
+# It is named after the CR, NOT the namespace — passing $NS deletes nothing on
+# the 57 of 89 envs where the two differ, and the miss is silent.
+kubectl delete mstrenvironmentrecord "$CR" -n $NS
+kubectl get mstrenvironmentrecord "$CR" -n $NS   # must be NotFound before step 4
 ```
 
 ### 4. Render + apply the recreate manifest on the new class
@@ -128,17 +142,20 @@ kubectl delete mstrenvironmentrecord $NS -n $NS
 URL=$(aws s3 presign "s3://mci-dev-mstrbak/<env_name>/<object>.tar.gz" --expires-in 604800)
 curl -s -o /dev/null -w '%{http_code}' --range 0-1 "$URL"   # expect 206/200
 
-# Clean create manifest from the live spec (keeps everything, swaps SC + restoreFrom):
-kubectl get mstrenvironment $NS -n $NS -o json \
- | python3 scripts/lib/render-recreate-yaml.py \
+# Clean create manifest from the SNAPSHOT taken in the prep block above — the CR
+# itself was deleted in step 3, so re-reading it here returns nothing and pipes an
+# empty manifest into `kubectl apply` with the environment already gone.
+# (`migrate-nfs.sh` does the same: it writes cr.current.json before deleting.)
+python3 scripts/lib/render-recreate-yaml.py \
      --storage-class nfs-client-provisioner-storage-class-103 --restore-url "$URL" \
+     < cr.current.json \
  | kubectl apply -f -
 ```
 
 Monitor to RUNNING:
 
 ```bash
-kubectl get mstrenvironment $NS -n $NS -w
+kubectl get mstrenvironment -n $NS -w
 kubectl get pvc -n $NS          # confirm new PVC bound to the target storage class
 ```
 
