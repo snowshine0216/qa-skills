@@ -170,7 +170,7 @@ Surfaced by the 2026-07-29 pilot. Full detail in `docs/handoffs/2026-07-29-bcin-
       `TMPDIR` at a ~155-char scratch dir, which blows the 104-byte `sun_path` cap regardless of
       session name. Units must currently save and restore the real `TMPDIR` by hand. Fix at the
       manifest/bootstrap layer so a unit cannot get this wrong.
-- [ ] **`grep -qw "$QA_BROWSER_PW_SESSION"` false-positives against lane names** — `-` is not a word
+- [x] **`grep -qw "$QA_BROWSER_PW_SESSION"` false-positives against lane names** — `-` is not a word
       character, so `-w` matches inside `qa-BCIN-8194-w1` and a unit concludes the base session is
       open when only lanes exist. Fix the documented bootstrap guard to match the whole line.
 - [ ] **Subagents cannot run the strategy-test preflight.** `qa-dep-classifier` and
