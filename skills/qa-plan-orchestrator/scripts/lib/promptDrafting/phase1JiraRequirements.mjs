@@ -6,6 +6,8 @@
 // and each artifact's requirement text became its own function so no one of
 // them can grow past the function-size ratchet again.
 
+import { buildBacktestJiraBlock } from './backtestCutoffPromptBlocks.mjs'
+
 const ctxPath = (runDir, name) => `${runDir}/context/${name}`
 
 // Artifact 1 — the issue itself, plus the three-tier Acceptance Criteria
@@ -46,7 +48,7 @@ function jiraMainIssueRequirement(featureId, runDir) {
 // Inventory` table. That table is the github leg's search set: it is read by
 // evidence/linkedKeySet.mjs at prompt-build time, so a key missing from it is a
 // key nothing will ever search for.
-function jiraRelatedIssuesRequirement(featureId, runDir) {
+function jiraRelatedIssuesRequirement(featureId, runDir, exclusions) {
   const ctx = (name) => ctxPath(runDir, name)
   return `2. Related issues: ${ctx(`jira_related_issues_${featureId}.md`)}
    — For EACH child issue: write a QA-relevance section explaining testable behaviors introduced or changed by that story.
@@ -68,16 +70,16 @@ function jiraRelatedIssuesRequirement(featureId, runDir) {
        - \`relation\` MUST be exactly one of \`parent\`, \`child\`, \`subtask\`, \`linked_customer_defect\`, \`linked_internal_defect\`.
        - Include the WHOLE parent chain, not just the immediate parent — one \`parent\` row per ancestor.
        - Include child STORIES, not only child defects. A feature's implementation is usually keyed to its child stories, and omitting them is how a change search comes back empty on a feature that shipped.
-       - The column MUST be headed exactly \`key\` and each cell MUST hold exactly one key. When a relation has no members, emit one row with \`_none_\` in the key cell rather than dropping the row.
+       - The column MUST be headed exactly \`key\` and each cell MUST hold exactly one key. When a relation has no members, emit one row with \`_none_\` in the key cell rather than dropping the row.${buildBacktestJiraBlock(exclusions)}
    — After writing, verify the file exists before returning.`
 }
 
 // Pure: phase-1 artifact requirements for the jira source family.
-export function buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts) {
+export function buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, exclusions) {
   const ctx = (name) => ctxPath(runDir, name)
   const required = [
     jiraMainIssueRequirement(featureId, runDir),
-    jiraRelatedIssuesRequirement(featureId, runDir),
+    jiraRelatedIssuesRequirement(featureId, runDir, exclusions),
   ]
   if (hasSupportingArtifacts) {
     required.push(

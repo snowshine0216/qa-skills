@@ -33,34 +33,35 @@ function validateFindings(findings) {
   return errors
 }
 
-function buildNewContent(finding, now) {
-  const fm = finding.if_new.frontmatter
-  const finalFm = {
-    ...fm,
-    type: 'cross_functional',
-    status: 'draft',
-    created_by: 'qa-plan-gap-miner',
-    version: 1,
-    created_at: now,
-  }
-  return serialize(finalFm, finding.if_new.body)
+// The provenance every article gets. `source_feature` is what lets a backtest
+// exclude the lessons mined from the very feature it is replaying: the defects
+// an article was mined from were filed AFTER that feature shipped, so
+// retrieving the article hands a replay the answer key it is being scored on.
+// Articles written before this field existed name their origin only in
+// free-text `source_evidence`, which is why the backtest filter text-scans as
+// well — see qa-plan-orchestrator's backtestArticleFilter.mjs.
+const provenance = (findings, now) => ({
+  type: 'cross_functional',
+  status: 'draft',
+  created_by: 'qa-plan-gap-miner',
+  ...(findings?.feature_key ? { source_feature: findings.feature_key } : {}),
+  version: 1,
+  created_at: now,
+})
+
+function buildNewContent(finding, now, findings) {
+  return serialize({ ...finding.if_new.frontmatter, ...provenance(findings, now) }, finding.if_new.body)
 }
 
-function buildMutatingContent(finding, now) {
+function buildMutatingContent(finding, now, findings) {
   const { full_frontmatter_and_body } = finding.if_reinforce_mutating
-  const fm = full_frontmatter_and_body.frontmatter
-  const finalFm = {
-    ...fm,
-    type: 'cross_functional',
-    status: 'draft',
-    created_by: 'qa-plan-gap-miner',
-    version: 1,
-    created_at: now,
-  }
-  return serialize(finalFm, full_frontmatter_and_body.body)
+  return serialize(
+    { ...full_frontmatter_and_body.frontmatter, ...provenance(findings, now) },
+    full_frontmatter_and_body.body
+  )
 }
 
-function processNewVerdict(finding, existing, knowledgeBase, now) {
+function processNewVerdict(finding, existing, knowledgeBase, now, findings) {
   const { pattern_id } = finding
   if (!PATTERN_ID_REGEX.test(pattern_id || '')) {
     return {
@@ -86,7 +87,7 @@ function processNewVerdict(finding, existing, knowledgeBase, now) {
   return {
     kind: 'write_new',
     path,
-    content: buildNewContent(finding, now),
+    content: buildNewContent(finding, now, findings),
     refuseReason: null,
     patternId: pattern_id,
     defectKeys: finding.defect_keys,
@@ -140,7 +141,7 @@ function processAdditiveVerdict(finding, existing, knowledgeBase) {
   }
 }
 
-function processMutatingVerdict(finding, existing, knowledgeBase, now) {
+function processMutatingVerdict(finding, existing, knowledgeBase, now, findings) {
   const { pattern_id } = finding
   if (!PATTERN_ID_REGEX.test(pattern_id || '')) {
     return {
@@ -169,7 +170,7 @@ function processMutatingVerdict(finding, existing, knowledgeBase, now) {
   return {
     kind: 'write_new',
     path: newPath,
-    content: buildMutatingContent(finding, now),
+    content: buildMutatingContent(finding, now, findings),
     refuseReason: null,
     patternId: pattern_id,
     defectKeys: finding.defect_keys,
@@ -188,11 +189,11 @@ export function applyGapFindings(findings, existing, now, runId) {
 
   for (const finding of findings.gaps_found) {
     if (finding.verdict === 'new') {
-      writes.push(processNewVerdict(finding, existing, knowledgeBase, now))
+      writes.push(processNewVerdict(finding, existing, knowledgeBase, now, findings))
     } else if (finding.verdict === 'reinforce_additive') {
       appends.push(processAdditiveVerdict(finding, existing, knowledgeBase))
     } else if (finding.verdict === 'reinforce_mutating') {
-      const result = processMutatingVerdict(finding, existing, knowledgeBase, now)
+      const result = processMutatingVerdict(finding, existing, knowledgeBase, now, findings)
       writes.push(result)
     }
   }

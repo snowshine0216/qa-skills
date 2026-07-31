@@ -10,6 +10,7 @@ import { fileExists } from '../../../../../lib/json-io.mjs'
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
 import { buildPhase1Agents } from '../promptDrafting/phase1RequestBuilders.mjs'
+import { backtestStampContradictsEnv, nextBacktestStamp } from '../evidence/backtestCutoffEnv.mjs'
 import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedToolsForFamily } from '../promptDrafting/sourceFamilyPolicy.mjs'
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
 import { rewritePhase1JiraRelatedIssuesArtifact } from './evalFixtureIssueFilter.mjs'
@@ -79,8 +80,28 @@ async function finalizePhase1State(featureId, runDir, freshState, requestedSourc
   await saveState(freshState)
 }
 
+// Stamp the backtest mode ONCE, and persist it BEFORE dispatch.
+//
+// The stamp has to land on disk here rather than on the state object the
+// caller happens to hold: spawnPhase1Agents reloads state after the agents
+// return, so an in-memory stamp would be dropped, and the resumed process
+// would re-read live env. An operator whose shell lost FQPO_AS_OF between the
+// dispatch and the resume would then finish a backtest as a normal run, with
+// phase 1's key set already cut — the artifacts and the mode disagreeing, and
+// nothing saying so.
+async function stampBacktestMode(state) {
+  if (backtestStampContradictsEnv(state.task, process.env)) {
+    const stamp = state.task.backtest
+    console.log(`[phase1] BACKTEST STAMP WINS: this run was dispatched with as-of ${stamp?.as_of ?? '(none)'} / exclude-defects ${stamp?.exclude_defects ? 'yes' : 'no'}; the current environment says otherwise and is being IGNORED. Start a new run to change the mode.`)
+  }
+  const stamped = { ...state, task: { ...state.task, backtest: nextBacktestStamp(state.task, process.env) } }
+  await saveState(stamped)
+  return stamped
+}
+
 export async function spawnPhase1Agents(featureId, runDir, state) {
-  const agents = await buildPhase1Agents(featureId, runDir, state.run, state.task)
+  const stampedState = await stampBacktestMode(state)
+  const agents = await buildPhase1Agents(featureId, runDir, stampedState.run, stampedState.task)
   const results = await runSourceFamilyAgents(agents, { runDir, phaseId: 'phase1' })
 
   const { requestedSources, spawnHistory } = await buildPhase1SpawnHistory(featureId, state, results)
