@@ -1,3 +1,13 @@
+## [0.15.83.0] - 2026-07-31
+
+### Added
+
+- **The BCIN-8194 dashboard-repair work now has a design-only planning contract with an explicit approval gate.** It requires a complete finding-coverage matrix and evidence-backed implementation plan before any repair, run-state mutation, or replacement Arm A/Arm B execution begins.
+
+### Changed
+
+- **Two operator-resolved BCIN-8194 collapse decisions and their generated knowledge drafts are now preserved as immutable audit evidence.** The delivery-option proposal remains rejected and the filter-sibling proposal accepted; both retain `rationale: null` and empty evidence references exactly, without inventing an explanation after the fact.
+
 ## [0.15.82.0] - 2026-07-31
 
 ### Fixed
