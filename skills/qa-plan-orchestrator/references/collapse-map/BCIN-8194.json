@@ -22,6 +22,20 @@
       "evidence_refs": ["PR-23950", "CT14"],
       "decided_by": "Bill@hehtw.com",
       "decided_at": "2026-07-30T00:00:00.000Z"
+    },
+    "subscription-delivery-type-selector-options:unaffected-sibling-delivery-option": {
+      "verdict": "reject",
+      "rationale": null,
+      "evidence_refs": [],
+      "decided_by": "xuyin",
+      "decided_at": "2026-07-31T06:18:47.543Z"
+    },
+    "subscription-list-filter-options:unaffected-filter-sibling": {
+      "verdict": "accept",
+      "rationale": null,
+      "evidence_refs": [],
+      "decided_by": "xuyin",
+      "decided_at": "2026-07-31T06:18:47.543Z"
     }
   }
 }
