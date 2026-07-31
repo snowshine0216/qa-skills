@@ -52,7 +52,7 @@ unset _node_runtime_dir
 # tests/bash/run-sh-usage-exec-budget.bats), while `read` costs nothing.
 _node_major_floor() {
   local nvmrc="$1" line='' digits=''
-  if [[ -r "${nvmrc}" ]]; then
+  if [[ -f "${nvmrc}" && -r "${nvmrc}" ]]; then
     read -r line < "${nvmrc}" || true # a 0-byte .nvmrc makes `read` false
   fi
   line="${line#v}"             # 'v22' -> '22'
@@ -60,7 +60,20 @@ _node_major_floor() {
   # An unreadable or non-numeric .nvmrc falls back to the documented repo
   # minimum (CLAUDE.md "Node.js Environment") rather than accepting any node.
   [[ -n "${digits}" ]] || digits=22
+  while [[ "${digits}" == 0* && "${#digits}" -gt 1 ]]; do digits="${digits#0}"; done
   printf '%s' "${digits}"
+}
+
+_node_major_on_path() {
+  local current=''
+  command -v node >/dev/null 2>&1 || return 1
+  current="$(node -v 2>/dev/null || true)"
+  current="${current#v}"
+  current="${current%%.*}"
+  case "${current}" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  printf '%s' "${current}"
 }
 
 # Ensures `node` is on PATH, preferring one that is already there.
@@ -71,40 +84,24 @@ load_node_runtime() {
   local required current=''
   required="$(_node_major_floor "${NODE_RUNTIME_NVMRC}")"
   # Major only: .nvmrc pins '22' as a FLOOR, so a newer major satisfies it.
-  if command -v node >/dev/null 2>&1; then
-    current="$(node -v 2>/dev/null || true)"
-    current="${current#v}"
-    current="${current%%.*}"
-    case "${current}" in
-      '' | *[!0-9]*) current='' ;; # never let `((…))` see a non-number
-    esac
-    if [[ -n "${current}" ]] && ((current >= required)); then
-      return 0
-    fi
+  if current="$(_node_major_on_path)" && ((current >= required)); then
+    return 0
   fi
-  # Fallback: no node, or one too old for .nvmrc. Respect a caller-set NVM_DIR
-  # (the bats guards point it at an empty dir to prove absent nvm is tolerated).
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-  # An ABSENT nvm and a nvm that REFUSED TO LOAD are different facts, and the
-  # `[ -s x ] && . x` one-liner this replaced could not tell them apart — it
-  # reported both as its own exit status. Collapsing them either way is wrong:
-  #
-  #   - Absent nvm is not an error. The node invocation that follows reports a
-  #     missing runtime far more clearly than a bare `1` from a file test, so an
-  #     `if` (not `&&`) keeps it off the function's exit status entirely.
-  #   - A REFUSAL is actionable and must propagate. nvm exits 11 when
-  #     `npm_config_prefix` is set — the exact defect test-support/tests/
-  #     npmPrefixIsolation.test.mjs exists for, since `npm test --prefix <dir>`
-  #     exports it. Swallowing that would let the script continue without the
-  #     runtime it just failed to load and fail later, somewhere less obvious,
-  #     with nvm's own diagnosis scrolled off the top.
-  #
-  # Propagating matches the semantics of the block this replaced exactly: there
-  # the source was the last statement of an `&&` list at top level, so a non-zero
-  # from it aborted the script under `set -e`.
-  if [ -s "$NVM_DIR/nvm.sh" ]; then
+  # Fallback: no node, or one too old for .nvmrc. Respect a caller-set NVM_DIR.
+  if [[ -z "${NVM_DIR:-}" && -n "${HOME:-}" ]]; then
+    NVM_DIR="${HOME}/.nvm"
+  fi
+  export NVM_DIR="${NVM_DIR:-}"
+  # A refusal to load (for example nvm's npm_config_prefix exit 11) propagates.
+  # An absent nvm falls through to the explicit dependency error below.
+  if [[ -n "${NVM_DIR}" && -f "$NVM_DIR/nvm.sh" && -s "$NVM_DIR/nvm.sh" ]]; then
     # shellcheck disable=SC1091
     \. "$NVM_DIR/nvm.sh" || return $?
   fi
-  return 0
+  if current="$(_node_major_on_path)" && ((current >= required)); then
+    return 0
+  fi
+  printf 'Node.js %s or newer is required; install it with nvm or add it to PATH.\n' \
+    "${required}" >&2
+  return 2
 }

@@ -102,6 +102,7 @@ describe('npm_config_prefix isolation', () => {
       env: { ...process.env, ...FORCE_NVM_FALLBACK },
       timeout: SPAWN_TIMEOUT_MS,
     })
+    expect(r.status).not.toBeNull()
     expect(r.status).not.toBe(11)
   })
 
@@ -118,6 +119,7 @@ describe('npm_config_prefix isolation', () => {
       env: { ...process.env, npm_config_prefix: REPO_ROOT },
       timeout: SPAWN_TIMEOUT_MS,
     })
+    expect(r.status).not.toBeNull()
     expect(r.status).not.toBe(11)
   })
 

@@ -1,21 +1,6 @@
 #!/usr/bin/env bats
 # EVERY skill's run.sh must obtain node through lib/bash/nodeRuntime.sh.
-#
-# Fourth and last in the family. run-sh-help-no-nvm.bats (#374) fixed `--help`,
-# run-sh-verb-usage-no-nvm.bats (#480) fixed the qa-browser-test verbs, and
-# run-sh-usage-exec-budget.bats removed the remaining path-surgery execs. Each
-# was a POINT fix, and the same defect resurfaced in a script none of them
-# covered — qa-plan-gap-miner, whose no-args usage error cost ~12s against a 10s
-# `spawnSync` timeout, failing 8 tests across 3 files with `expected null to be 1`
-# and empty stdout.
-#
-# Three occurrences is enough: this guard is structural and covers the whole
-# repo, so a 15th run.sh cannot reintroduce the pattern by copy-paste. The
-# per-script behavioural guards above still stand; they pin ORDERING (rule 1 in
-# lib/bash/nodeRuntime.sh), which is call-site-specific and not checkable here.
-#
-# Deliberately NOT a timing assertion: on a shared host that is precisely the
-# flake this family exists to prevent. The structure is the contract.
+# This non-timing guard replaces point fixes whose nvm-load regression resurfaced.
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 NODE_RUNTIME_LIB="${REPO_ROOT}/lib/bash/nodeRuntime.sh"
@@ -154,21 +139,24 @@ teardown() {
     }
 }
 
-@test "helper returns 0 under set -Eeuo pipefail when nvm is absent" {
-    # The trap the inline blocks kept falling into: `[ -s x ] && . x` as a
-    # function's last statement makes a missing nvm.sh the function's exit
-    # status, which errexit propagates to the caller.
+@test "helper fails clearly when nvm cannot provide the required node" {
     stub_node "${TMP}" 'v18.20.0' # too old, so the fallback is definitely taken
     printf '22\n' > "${TMP}/.nvmrc"
     write_harness "${TMP}" "${TMP}/.nvmrc"
-    run env NVM_DIR="${TMP}/no-nvm-here" PATH="${TMP}/bin:${PATH}" /bin/bash "${TMP}/harness.sh"
-    [ "$status" -eq 0 ] || {
-        echo "FAILED: harness exited ${status} with nvm absent; load_node_runtime must return 0"
-        echo "output: ${output}"
-        return 1
-    }
-    [[ "$output" == *"HARNESS_OK"* ]] || {
-        echo "FAILED: execution stopped inside load_node_runtime — output: ${output}"
+    mkdir -p "${TMP}/noop-nvm"
+    printf 'return 0\n' > "${TMP}/noop-nvm/nvm.sh"
+    for nvm_dir in "${TMP}/no-nvm-here" "${TMP}/noop-nvm"; do
+        run env NVM_DIR="${nvm_dir}" PATH="${TMP}/bin:${PATH}" /bin/bash "${TMP}/harness.sh"
+        [ "$status" -eq 2 ] || {
+            echo "FAILED: unsupported node with NVM_DIR=${nvm_dir} exited ${status}: ${output}"
+            return 1
+        }
+        [[ "$output" == *"Node.js 22 or newer is required"* ]]
+        [[ "$output" != *"HARNESS_OK"* ]]
+    done
+    run env -u HOME -u NVM_DIR PATH="${TMP}/bin:${PATH}" /bin/bash "${TMP}/harness.sh"
+    [ "$status" -eq 2 ] || {
+        echo "FAILED: missing HOME/NVM_DIR exited ${status}: ${output}"
         return 1
     }
 }
@@ -200,6 +188,13 @@ teardown() {
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" = "0" ] || {
         echo "FAILED: node v25 satisfies a 'v22' floor, but the nvm fallback was reached"
+        return 1
+    }
+    stub_node "${TMP}" 'v20.1.0'
+    printf '022\n' > "${TMP}/.nvmrc"
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" != "0" ] || {
+        echo "FAILED: leading-zero floor 022 was not treated as decimal 22"
         return 1
     }
 }
