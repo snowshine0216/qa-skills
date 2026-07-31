@@ -153,7 +153,68 @@ integrity-service migrator defect (F) with a pointer to each runbook section.
 
 **Branch:** `eks-env-inbox-promotion-s2`
 
-**Files touched:** `scripts/eks-doctor.sh`, `scripts/test/eks_doctor_test.sh` (new)
+**Files touched:** `scripts/eks-doctor.sh`, `scripts/doctor-checks.sh` (new),
+`scripts/test/eks_doctor_test.sh` (new)
+
+> **Scope and evidence corrections, found during implementation (2026-07-31).**
+>
+> **A new file, `scripts/doctor-checks.sh`.** The plan assumed the checks would be edited
+> into `eks-doctor.sh` directly, but row A6 asks for *unit* tests over fixture
+> `errorMessage` strings, and `eks-doctor.sh` cannot be sourced without a cluster (it
+> resolves a kubeconfig and fetches the CR at load time). The classifiers therefore live in
+> a sourceable file of pure string→verdict functions; `eks-doctor.sh` keeps the I/O and the
+> rendering. This is also what CLAUDE.md's "separate pure logic from effects" asks for.
+>
+> **The cascade fixture is RECONSTRUCTED, and the plan should not have assumed otherwise.**
+> Every affected env had already been rolled back to 26.08 before this stage began:
+> `grep -c NOT_FOUND` over all 79 live CRs returns **0**, and the operator pod logs have
+> rotated past it. No verbatim capture of the NOT_FOUND-everything message survives. The
+> fixture is assembled from the inbox entry's description applied to the live message
+> template, and is labelled as such in the test file. Nine other fixtures in that file are
+> verbatim live captures, including both 26.09 shapes.
+>
+> **Row A8 is a non-regression check, not a suppression proof — it passes on `main` too.**
+> u6btx's `errorMessage` today is `integrityService:ERROR | …`, which never contained the
+> string `paconsumer`, so the old bare-`grep` rule also scores 0 on it. Measured, not
+> assumed: sweeping all 79 live CRs, the old rule fires **0** times, because no env is in
+> the 26.09 state any more. The suppression itself is proven by A6/A7 against the
+> reconstructed fixture; A8 proves only that healthy envs stay quiet. Added **A8b** below
+> as the stronger live check the single-env row cannot give.
+>
+> **Two extra defects fixed beyond the three the milestone names:**
+> 1. A `microstrategy-<ver>.tgz` filename alone was going to be enough to declare the
+>    version-ahead wedge — but inbox entry C's live message (`cannot re-use a name that is
+>    still in use`, env-35qpq88y) echoes the helm command line back and *quotes that exact
+>    filename* for a chart that exists. Each arm now requires a not-found proof term
+>    alongside the filename. Guarded by a test using the live message.
+> 2. A status token that was not all-uppercase parsed to `""`, and callers read `""` as
+>    "clear" — so a future operator build emitting `Error` instead of `ERROR` would have
+>    silently switched these verdicts off rather than breaking loudly. Statuses are now
+>    matched case-insensitively and normalised. Caught by writing the case tests first:
+>    `integrityService:Error` returned `clear` before the fix.
+>
+> **The test file needed a preflight against its own vacuous passes.** On the first red run,
+> 18 of 46 assertions "passed" against an implementation file that did not exist yet —
+> a missing bash function prints to stderr and substitutes `""`, which is what many
+> assertions expect. A `declare -F` preflight now fails the suite if any unit is absent.
+>
+> **A8b's absolute counts drift; the invariant does not.** The first sweep saw 79 CRs and 6
+> version-ahead detections; the stage-done gate a few hours later saw 76 and 3. The
+> `helm-val-bi-*` envs are ephemeral helm-validation environments created and torn down
+> continuously. A8b's criterion was rewritten to state the invariant (fires on exactly the
+> envs pinned to a version the operator lacks assets for) rather than a count. The gate run
+> also surfaced a *second* live confirmation of the entry-C guard, on an env that did not
+> exist during implementation: `helm-val-bi-c00d862d` names `microstrategy-26.07.tgz` in an
+> echoed helm command line under `INSTALLATION FAILED: failed post-install … timed out`,
+> and is correctly given no version-ahead verdict.
+>
+> **Obligation carried to Stage 3.** The two runbook anchors this stage emits are dangling
+> until Stage 3 writes the headings. Stage 3's `known_issues_links_test.sh` (row A11) must
+> resolve anchors emitted by `eks-doctor.sh`, not only those in the known-issues symptom
+> index, or a Stage-3 rename silently breaks both pointers. The required headings are
+> `## microstrategyVersion ahead of the operator's shipped charts and tags`
+> (`known-issues.md`) and `## Common failure: integrity-service CrashLoopBackOff (Test
+> Center migrator skipped upgrade DDL)` (`debug.md`).
 
 **Verification — automated (blocking)**
 
@@ -161,7 +222,8 @@ integrity-service migrator defect (F) with a pointer to each runbook section.
 |---|---|---|---|
 | A6 | Classifier unit tests (fixture `errorMessage` strings → verdicts) pass | `bash skills/eks-env/scripts/test/eks_doctor_test.sh` | exit 0, 0 failures |
 | A7 | PA verdict suppressed on an all-NOT_FOUND message; still fires on a real `paconsumer:ERROR` | included in A6 | both cases asserted |
-| A8 | Live: no false PA FAIL on a healthy-paconsumer env | `bash skills/eks-env/scripts/eks-doctor.sh u6btx 2>&1 \| grep -c 'Platform Analytics warehouse migration is likely aborting'` | `0` |
+| A8 | Live: no false PA FAIL on a healthy-paconsumer env | `bash skills/eks-env/scripts/eks-doctor.sh u6btx 2>&1 \| grep -c 'Platform Analytics warehouse migration is likely aborting'` | `0` (non-regression only — see note above) |
+| A8b | Live: no false PA verdict on ANY env, and both new checks fire on real ones | sweep every CR's live `.status.errorMessage` through the classifiers (script + output in `docs/evidence/s2-classifier-sweep.txt`) | 0 PA fails and 0 PA suppressions cluster-wide; version-ahead fires on exactly the envs pinned to a version the operator has no assets for; integrity-service fires on every env whose message carries `integrityService:ERROR` |
 | A9 | Whole suite still green | `npm test` | exit 0 |
 
 **Verification — eyeball (human, evidence pre-captured)**
@@ -174,9 +236,9 @@ integrity-service migrator defect (F) with a pointer to each runbook section.
 
 | Milestone claim | Proven by |
 |---|---|
-| PA false positive suppressed | A6, A7, A8, E2 |
-| Version-ahead wedge named | A6 |
-| integrity-service defect named + routed | A6, E2 |
+| PA false positive suppressed | A6, A7 (fixture — the only proof of suppression); A8, A8b, E2 (no-regression on live envs) |
+| Version-ahead wedge named | A6 (4 shapes, 3 of them live); A8b (fires on the 6 live 26.09 envs) |
+| integrity-service defect named + routed | A6, A8b (22 live envs), E2 |
 
 ### Stage 3 — knowledge promoted, inbox streamlined
 

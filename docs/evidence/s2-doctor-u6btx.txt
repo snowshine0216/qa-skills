@@ -1,0 +1,87 @@
+
+MstrEnvironment env-ar1sr7v6ys5jhq96
+  info  uid              4cd08734-13a2-4c21-8f52-bd2c961ba7d7
+  info  spec.version     26.08
+  info  spec.build       11.6.0800.0162
+  info  spec.registry    jfrog.internal.microstrategy.com/mstr-docker-ci-virtual
+  info  installed.ver    26.08
+  info  installed.build  11.6.0800.0162
+  info  ctrl/env state   SERVICE_DISRUPTION/SERVICE_DISRUPTION
+  WARN  errorMessage:    The following services are not running: integrityService:ERROR, istio-ingressgateway:PARTIAL_RUNNING | integrityService is CrashLoopBackOff.
+
+Operator asset availability (spec.microstrategyVersion)
+  OK    no missing per-version operator asset reported
+
+Generation alignment
+  OK    metadata.generation (64) caught up with installedGeneration (64)
+
+Operator status freshness
+  OK    operator wrote status 161s ago (2026-07-31T05:03:30Z)
+
+Admission webhook readiness
+  WARN  ctrl=SERVICE_DISRUPTION env=SERVICE_DISRUPTION — admission webhook will block spec applies until both are RUNNING
+  info    If the operator is healthy (other checks above are green) but services have real disruption,
+  info    you can override status to RUNNING to unblock applies. The operator will overwrite it back
+  info    to the real value on its next reconcile, so apply your spec change immediately after:
+  info  
+  info      kubectl patch mstrenvironment env-ar1sr7v6ys5jhq96 -n env-ar1sr7v6ys5jhq96 \
+  info        --field-manager=fabric8-kubernetes-client \
+  info        --type=merge --subresource status \
+  info        --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'
+  info  
+  info    --field-manager=fabric8-kubernetes-client matches the operator's manager so this patch
+  info    doesn't leave a stale 'kubectl-patch' entry in .metadata.managedFields.
+  info    See: references/debug.md#admission-webhook-blocks-spec-changes
+
+Unrecoverable-cache check
+  OK    no 'can not be recovered' events
+
+Pod images vs spec.imageRegistry
+  OK    all 41 non-istio container images use jfrog.internal.microstrategy.com
+
+Pod health
+  WARN  9 pod(s) not Running/Completed:
+    mstr-env-rtbin-integrity-service-8475979d5-m685j             CrashLoopBackOff
+    mstr-env-rtbin-istio-ingressgateway-6876fb84f9-mwhkh         ContainerCreating
+    mstr-env-rtbin-modeling-server-job-29707290-5j25k            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-fgktp            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-lbf2k            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-lwxtg            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-rfskd            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-snts4            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-sxwcg            StartError
+
+Init Jobs (library/mobile bootstrap)
+  OK    library-init and mobile-init Jobs are Complete
+
+Platform Analytics warehouse (paconsumer)
+  OK    no paconsumer pod in a crash/error state (migration not deep-checked)
+
+Test Center integrity-service
+  FAIL  integrity-service is failing — Test Center migrator skipped its upgrade DDL
+  info    pod: mstr-env-rtbin-integrity-service-8475979d5-m685j CrashLoopBackOff
+  info    NOT an image-pin problem: it reproduces on both the m2021 and m2608 tags.
+  info    The head of the pod log looks healthy — the crash is an ApplicationReadyEvent
+  info    listener failing after Tomcat is already up, so read the TAIL:
+  info      kubectl logs <integrity-service pod> -n env-ar1sr7v6ys5jhq96 --tail=80
+  info    A migrator that applied nothing prints 'The upgrade meta files are:' with an
+  info    empty list, then 'upgrade database from version X to version X'.
+  info    Fix: apply the skipped upgrade/<ver>/ scripts against mstr_test_center_service,
+  info    then delete the pod. Extract the DDL from the image rather than guessing —
+  info    the runbook's copy is verified on 54nav only.
+  info    See: references/debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl
+
+Operator-owned secret ownership
+  OK    no stale kubectl-patch/edit managers on mstr-env-rtbin-ai-service-config
+
+Verdict
+  STUCK  one or more red signals above. Fix the highest-priority one first:
+    1. spec.microstrategyVersion ahead → roll the version back to what the operator ships (known-issues.md)
+    2. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart
+    3. stale operator status writes    → restart operator pod (admin)
+    4. controllerState != RUNNING      → kubectl patch override (see check above) before applies
+    5. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper
+    6. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog
+    7. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)
+    8. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)
+    9. integrity-service CrashLoop     → apply the skipped Test Center upgrade DDL (debug.md integrity-service section)
