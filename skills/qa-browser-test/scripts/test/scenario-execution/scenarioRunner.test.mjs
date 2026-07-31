@@ -13,7 +13,7 @@ import {
   filterByIds,
 } from '../../lib/scenario-execution/scenarioRunner.mjs'
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
-import { attemptResultPath, attemptScreenshotsDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { attemptResultPath, unitScreenshotsDir, scenarioContainerDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { deriveLaneSessionName } from '../../lib/browser-session/sessionName.mjs'
 import { batchSecondaryCanaries } from '../../lib/coverage-contract/scheduler.mjs'
 
@@ -586,7 +586,38 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
     const req = m.requests[0].openclaw
     expect(req.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-01', 3))
     expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
-    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe(attemptScreenshotsDir('/runs/r', 'scenario', 'scenario-01', 3))
+  })
+
+  // Eighth pass. The parallel branch used to pin this to
+  // scenarios/<id>/attempts/<gen>/screenshots — a directory NOTHING creates, sweeps,
+  // promotes or cites, while the prompt rendered the canonical one literally. A unit that
+  // honoured the env would have lost every screenshot silently at commit.
+  it('names the SAME screenshots directory in both branches — the one the prompt renders', () => {
+    const canonical = unitScreenshotsDir(scenarioContainerDir('/runs/r', 'scenario-01'))
+    const serial = buildScenarioManifest('/runs/r', scenario, undefined)
+    const parallel = buildScenarioManifest('/runs/r', scenario, undefined, {
+      laneSession: deriveLaneSessionName('/runs/r', 2),
+      generation: 3,
+    })
+    expect(serial.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+    expect(parallel.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+  })
+
+  // The env and the prompt are two channels to one unit; they disagreeing is the defect
+  // class the fourth through eighth passes all closed. Pinned against the real prompt so a
+  // future edit to either side cannot re-open it.
+  it('the env directory is the one the prompt tells the unit to write into', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, undefined, {
+      laneSession: deriveLaneSessionName('/runs/r', 2),
+      generation: 3,
+    })
+    const prompt = buildScenarioPrompt(scenario, { url: 'https://h', user: 'u' }, '', true, '/runs/r', {
+      strategyTestRunDir: '/runs/st',
+      sessionName: 'qa-r-w2',
+      generation: 3,
+      credentials: { path: '/fixture/.env', defines: true },
+    })
+    expect(prompt).toContain(`mkdir -p "${m.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR}"`)
   })
 })
 

@@ -4,7 +4,7 @@ import {
   objectContainerDir, scenarioContainerDir,
   unitResultPath, unitMetaPath, unitUsagePath, unitScreenshotsDir,
   assertSafeUnitName,
-  attemptDir, attemptResultPath, attemptScreenshotsDir, attemptScratchDir, assertGeneration,
+  attemptDir, attemptResultPath, attemptScratchDir, assertGeneration,
   selectPromotableAttempt, unitRelativePaths,
 } from '../../lib/unit-commit/unitContainer.mjs'
 
@@ -64,11 +64,19 @@ describe('attempts/<gen>/ helpers', () => {
       .toBe('/r/objects/QA-Foo/attempts/1')
   })
 
-  it('builds attempt result + screenshots paths', () => {
+  it('builds the attempt result path', () => {
     expect(attemptResultPath('/r', 'scenario', 'scenario-01', 3))
       .toBe('/r/scenarios/scenario-01/attempts/3/result.json')
-    expect(attemptScreenshotsDir('/r', 'scenario', 'scenario-01', 3))
-      .toBe('/r/scenarios/scenario-01/attempts/3/screenshots')
+  })
+
+  // Eighth pass: screenshots are NOT fenced per attempt, in either dispatch shape. The
+  // helper that said otherwise had one caller (the manifest's parallel env) and named a
+  // directory nothing created, swept, promoted or cited — see unitContainer.mjs's note.
+  it('exposes no attempt screenshots directory — screenshots stay in the canonical container', async () => {
+    const mod = await import('../../lib/unit-commit/unitContainer.mjs')
+    expect(mod.attemptScreenshotsDir).toBeUndefined()
+    expect(unitScreenshotsDir(scenarioContainerDir('/r', 'scenario-01')))
+      .toBe('/r/scenarios/scenario-01/screenshots')
   })
 
   it('rejects a non-positive-integer generation', () => {

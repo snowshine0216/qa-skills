@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
@@ -295,6 +295,23 @@ ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir })}`
 // Plan C: when opts.laneSession is set, route this (re)dispatch to a per-lane session and
 // write only to scenarios/<id>/attempts/<gen>/ (Plan-B fenced container). Default (no opts)
 // keeps the canonical container + shared session — byte-identical to the serial path.
+//
+// SCREENSHOTS ARE NOT FENCED, and that is the fix rather than an oversight. The parallel
+// branch used to pin QA_BROWSER_SCREENSHOT_DIR to attempts/<gen>/screenshots while the
+// prompt rendered the CANONICAL scenarios/<id>/screenshots as a literal — two channels to
+// one unit naming two directories. Measured across the repo, the attempt directory was a
+// dead end: `buildExecutionRequests` mkdirs only attempts/<gen>/scratch, `promoteFencedAttempt`
+// copies only result.json to canonical, `auditScreenshots` sweeps into canonical in its
+// parallel branch too, and `unitRelativePaths` — the citation prefix — is generation-blind.
+// So a unit that OBEYED the env would have written into a directory nothing creates, sweeps,
+// promotes or cites, and every screenshot would have vanished at commit with no error.
+// Under `claude` the env reaches no subagent at all; under `copilot` the agent's own system
+// prompt (.github/agents/qa-scenario-executor.agent.md) tells it to use the prompt's literal
+// and NOT to expect this variable — so the value was most likely already inert, but it was a
+// promise the dispatch path could not keep either way. The env now names what the prompt
+// names. Fencing still covers result.json (a zombie write there is a wrong VERDICT), usage
+// and scratch; a screenshot is evidence, and redispatch runs closeAndVerifyGone first, so
+// the zombie has no browser left to capture with.
 export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   const { laneSession, generation } = opts
   const parallel = typeof laneSession === 'string' && laneSession.length > 0
@@ -303,9 +320,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   const outputFile = parallel
     ? attemptResultPath(runDir, 'scenario', scenario.id, gen)
     : unitResultPath(containerDir)
-  const screenshotDir = parallel
-    ? attemptScreenshotsDir(runDir, 'scenario', scenario.id, gen)
-    : unitScreenshotsDir(containerDir)
+  const screenshotDir = unitScreenshotsDir(containerDir)
   const usagePath = parallel
     ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
     : unitUsagePath(containerDir)
