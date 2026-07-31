@@ -5,17 +5,33 @@
 
 import { scratchPrefix } from './sessionName.mjs'
 
-// Pure: open each lane session on the one canonical /edit url.
-export function buildEditorOpenCommands(laneSessions, editUrl) {
-  return laneSessions.map((s) => ['playwright-cli', `-s=${s}`, 'open', editUrl])
-}
-
-// Pure: 2 concurrent scratch Save-As probes on the first two lanes (the §6.1 (b) check).
-// The actual Save-As keystrokes are driven by the executor; here we only target the first
-// two lane sessions for the orchestrator to run concurrently.
-export function buildSaveAsProbeCommands(laneSessions) {
-  return laneSessions.slice(0, 2).map((s) => ['playwright-cli', `-s=${s}`, 'eval', '/* scratch Save-As probe */'])
-}
+// `buildEditorOpenCommands` / `buildSaveAsProbeCommands` — the Stage-5.5 hand-open builders
+// that emitted `playwright-cli -s=<lane> open <editUrl>` argv for the ORCHESTRATOR to paste —
+// are RETIRED. No production caller ever invoked them (repo-wide grep: only this module's own
+// tests, historical docs/ plans, and SKILL.md's prose named them), so the orchestrator was the
+// executor, and SKILL.md ran that step BEFORE `ensure-lanes-authed` — the first and only thing
+// that refuses an over-budget session name. A run whose feature segment exceeds
+// MAX_SESSION_FEATURE_LENGTH therefore got its lane browsers opened here in the silent
+// half-failed state (`open` dies with listen EINVAL, nothing binds, `playwright-cli list` keeps
+// reporting status:open) one step ahead of the guard.
+//
+// Retired rather than guarded, because `ensureLanesAuthed` ALREADY opens every one of those
+// same lane sessions in code — `authenticateLane` runs `list` / `open` / `goto` per lane — and
+// its names come from `buildAuthPlan` -> `laneTargetSession` -> `assertSessionNameFits`, which
+// refuses the WHOLE plan before the first CLI call rather than leaving an orphan browser
+// behind. Guarding the hand-open would have added a second way to open the same browsers and a
+// second place to remember the budget; deleting it makes lane auth the first and only thing
+// that opens a lane, so every lane open sits behind the one budget check by construction.
+// Same disposition and the same evidence as Task 9's buildLaneAuthBlock/
+// buildEnsureLanesAuthedBlock, retired from this very module for this very reason.
+//
+// What did NOT come with them: `decidePreflightOutcome` below. It opens nothing, and its shape
+// is still read by live code (`derivePhase2PromptOpts`, `planEndOfRunScratchGc` via
+// `run.preflight`). Note, though, that NOTHING IN THIS REPO WRITES `run.preflight` — so its
+// `persistenceProbeEnabled` signal is `false` in every run that has ever executed, and the
+// degraded-lane count it computes has nowhere to go. That is a real, separate gap; it is
+// recorded here rather than absorbed, because closing it means deciding where a live
+// observation enters the pipeline, which is a design question of its own.
 
 // Pure: end-of-run GC command-builder for scratch objects (Phase-2 §8).
 // Returns the playwright-cli call(s) a live orchestrator runs at end-of-run to list

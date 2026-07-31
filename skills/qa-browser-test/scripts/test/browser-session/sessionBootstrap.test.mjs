@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildSessionBootstrapBlock, buildSessionPreflightBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionPreflightBlock } from '../../lib/browser-session/sessionPreflight.mjs'
 
 // The block names its session as a LITERAL now, not via `$QA_BROWSER_PW_SESSION` — a
 // Claude-dispatched subagent inherits no env, so the variable was never set and the block's
@@ -84,7 +85,7 @@ describe('buildSessionBootstrapBlock', () => {
 // the preflight hard-fails on but nobody declares is exactly the gap item 6 fixed.
 describe('BROWSER_UNIT_REQUIRED_ENV', () => {
   it('declares every credential the preflight block guards with ${VAR:?}', () => {
-    const md = buildSessionPreflightBlock({ headless: true, dashboardUrl: 'https://example/app/x/y/edit' })
+    const md = buildSessionPreflightBlock({ headless: true, sessionName: 'qa-BCIN-8194', dashboardUrl: 'https://example/app/x/y/edit' })
     const guarded = [...md.matchAll(/\$\{(QA_LIBRARY_[A-Z_]+):\?/g)].map((m) => m[1])
     expect(guarded.length).toBeGreaterThan(0)
     for (const name of guarded) expect(BROWSER_UNIT_REQUIRED_ENV).toContain(name)

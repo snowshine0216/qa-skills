@@ -1,26 +1,28 @@
 // skills/qa-browser-test/scripts/test/lanePreflight.test.mjs
 import { describe, it, expect } from 'vitest'
+import * as lanePreflight from '../../lib/browser-session/lanePreflight.mjs'
 import {
-  buildEditorOpenCommands, buildSaveAsProbeCommands, decidePreflightOutcome, buildScratchGcCommands,
+  decidePreflightOutcome, buildScratchGcCommands,
   laneCredEnvVars, isLoginPageBlock,
 } from '../../lib/browser-session/lanePreflight.mjs'
 
-describe('buildEditorOpenCommands', () => {
-  it('builds one open-on-/edit command per lane session', () => {
-    const cmds = buildEditorOpenCommands(['qa-r-w1', 'qa-r-w2'], 'https://h/app/edit')
-    expect(cmds).toEqual([
-      ['playwright-cli', '-s=qa-r-w1', 'open', 'https://h/app/edit'],
-      ['playwright-cli', '-s=qa-r-w2', 'open', 'https://h/app/edit'],
-    ])
-  })
-})
-
-describe('buildSaveAsProbeCommands', () => {
-  it('builds exactly 2 concurrent scratch Save-As probe commands on the first 2 lanes', () => {
-    const cmds = buildSaveAsProbeCommands(['qa-r-w1', 'qa-r-w2', 'qa-r-w3'])
-    expect(cmds).toHaveLength(2)
-    expect(cmds[0][1]).toBe('-s=qa-r-w1')
-    expect(cmds[1][1]).toBe('-s=qa-r-w2')
+// `buildEditorOpenCommands` / `buildSaveAsProbeCommands` emitted `playwright-cli -s=<lane> open`
+// argv for the ORCHESTRATOR to paste at Stage 5.5 — one step BEFORE `ensure-lanes-authed`, the
+// only thing that refuses an over-budget session name. So a long-named run got its lane browsers
+// opened in the silent half-failed state (listen EINVAL, `list` still reporting status:open) one
+// step earlier than the guard sat. They are RETIRED rather than guarded: `ensureLanesAuthed`
+// already opens every one of those same lane sessions in CODE — `authenticateLane` runs
+// `list` / `open` / `goto` per lane — with the names coming from `buildAuthPlan` ->
+// `laneTargetSession` -> `assertSessionNameFits`, which refuses the WHOLE plan before the first
+// CLI call. Guarding the retired hand-open would have been a second way to open the same
+// browsers; deleting it makes step 2 the first and only thing that opens a lane, so every lane
+// open is behind the one budget check by construction. Same disposition, and the same evidence,
+// as Task 9's buildLaneAuthBlock/buildEnsureLanesAuthedBlock and the eighth pass's
+// attemptScreenshotsDir. Mirrors unitContainer.test.mjs's retirement guard.
+describe('retired Stage-5.5 hand-open builders', () => {
+  it('exports neither builder — ensure-lanes-authed opens the lanes, behind the budget guard', () => {
+    expect(lanePreflight.buildEditorOpenCommands).toBeUndefined()
+    expect(lanePreflight.buildSaveAsProbeCommands).toBeUndefined()
   })
 })
 
