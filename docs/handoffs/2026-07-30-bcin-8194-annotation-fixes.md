@@ -297,10 +297,46 @@ blocked on the same unperformed end-to-end run; 5.6 is still an open cost call.
   surfaces" claim is confirmed from both sides — which is direct evidence AGAINST the
   cross-surface collapse whose halt document 6.7 examines.
 - [ ] The Stage 5 EYE check 5.6 below is unchanged and still owed.
-- [ ] **1.6, 3.7 and 3.9 are all blocked on one thing: an end-to-end run that has not been
-  performed.** Budget, measured from the 2026-07-28 run: ~6.4 hours wall clock, ~270k
-  tokens, and 5 of its 14 stage attempts errored and needed intervention. **This is not an
-  unattended run**, and the feature to use is an operator decision.
+- [ ] **ONE end-to-end run is left, and it closes 1.6, 3.7, 3.9 AND a new phase-by-phase
+  dashboard eyeball.** Brief:
+  [`docs/prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md`](../prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md).
+  Budget from the 2026-07-28 run: ~6.4 hours wall clock, ~270k tokens, 5 of 14 stage attempts
+  errored. **Not an unattended run**; the feature is an operator decision. It runs BEFORE the
+  5.6 model A/B — scoring two model arms on a page that misreports what each arm consumed
+  would measure the page, not the models.
+
+  The eyeball was added 2026-07-31 and is NOT from the original plan: the six stages fixed the
+  declaration machinery, and every number they report was measured by REPLAYING a finished run
+  through the current code (Gotcha 21). Nobody has watched all fourteen phases render live. It
+  asks four things of each phase — inputs shown, raw prompt on disk and openable, declared
+  artifacts saved and browsable, and whether the page documents HOW the evidence was used.
+
+  **Five specifics worth carrying, each verified in source on 2026-07-31:**
+  1. **`phase0_5`'s `no --figma-url` path records NO step** (`runPhase0_5.mjs:51-55` logs
+     `PHASE_0_5_SKIPPED` and returns without `recordStep`), so on the dashboard that phase
+     reads as never having run. The carried-forward-evidence path DOES record one, and
+     correctly short-circuits before the probe. Confirm on screen; the fix is one
+     `recordStep(..., 'skipped', ...)`.
+  2. **The drafting-mode default is `legacy`, NOT exhaustive.** `resolveExhaustiveDraft`
+     requires `FQPO_EXHAUSTIVE_DRAFT === '1'`; it is unset in `.env` and defaulted nowhere,
+     and the code comment reads "until item 005 flips the default". **Export the flag before
+     phase 3**, which stamps `task.drafting_mode` once and makes it sticky, or phase 4c never
+     runs and cannot be checked.
+  3. **Phase 7 emits three things, not one** — `qa_plan_final.md`, the
+     `qa_execution_contract.json` sidecar (skipped entirely on a legacy run with no
+     `risk_vectors[]`), and the wiki candidate under
+     `knowledge/raw/qa-plan-orchestrator/<KEY>/`. The compile is skipped by default when the
+     article is already current (`article_already_current:`), which is deliberate anti-
+     self-citation behavior, not a bug.
+  4. **Retrieval quality has never been scored at either phase that retrieves.** Phase 0
+     records `run.wiki_query_texts` and `run.wiki_knowledge_matches[]` (`{slug, score,
+     matchedTerms}`, `score: null` meaning unscored, never zero); phase 4.5 writes
+     `xf_feature_keyword_bag.json` and a `reservoir_status` of ok/empty/failed. Both expose
+     enough to judge relevance. If they turn out not to, the fix is to extend the retrieval
+     tests to score relevance rather than assert connectivity. Phase 3 is gated on
+     dispositioning exactly the slugs phase 0 returns.
+  5. **`--request-file` is the run's "prompt"** and SKILL.md says always pass it. First
+     capture wins, so it must be written before the run starts.
 
 ### EYE check 5.6 still owed — the model tiers are a cost call, not a correctness one
 

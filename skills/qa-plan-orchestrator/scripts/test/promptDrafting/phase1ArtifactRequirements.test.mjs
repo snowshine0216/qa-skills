@@ -26,7 +26,33 @@ describe('phase1ArtifactRequirements.mjs — github change-impact contract (Task
 
   it('requires the exact traceability column contract', () => {
     expect(text).toContain('changed_condition | shared_consumers | state_transition | boundary')
-    expect(text).toContain('change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle')
+    expect(text).toContain('change_id | source | state | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle')
+  })
+
+  // Found by checking the BCIN-8194 rows against live GitHub: the spine folded
+  // a cross-surface localization class on the strength of PR-16260, which had
+  // never merged, and whose already-merged duplicate PR-16262 carried the same
+  // string. Merge state was not asked for, so it was not reported.
+  it('makes the merge state a read fact, and excludes closed-unmerged changes', () => {
+    expect(text).toMatch(/exactly one of `merged` or `open`/)
+    expect(text).toMatch(/READ FROM GITHUB/)
+    expect(text).toMatch(/CLOSED-UNMERGED pull request gets NO ROW/)
+    expect(text).toMatch(/gh api repos\/<owner>\/<repo>\/pulls\/<number> --jq \.merged/)
+  })
+
+  it('bars an unmerged change from being cited as evidence', () => {
+    expect(text).toMatch(/`open` row is reportable but is NOT evidence/)
+    expect(text).toMatch(/PR-16260/)
+    expect(text).toMatch(/SEARCH THE REPO FOR A DUPLICATE/)
+  })
+
+  // The split rule used to end "repeat the other cells if they are identical",
+  // which is precisely how one description written for a PAIR got copied onto
+  // both halves of `PR-16224 + PR-16279`.
+  it('requires a per-change description rather than copied cells', () => {
+    expect(text).toMatch(/ITS OWN DESCRIPTION, re-derived from that change's own diff/)
+    expect(text).toMatch(/Do NOT copy the other cells across/)
+    expect(text).not.toMatch(/repeat the other cells if they are identical/)
   })
 
   // Stage 3 widened this deliberately. The clause used to say "the feature key
