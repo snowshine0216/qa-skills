@@ -121,10 +121,16 @@ export function attemptResultPath(runDir, kind, unitId, generation) {
   return join(attemptDir(runDir, kind, unitId, generation), 'result.json')
 }
 
-export function attemptScreenshotsDir(runDir, kind, unitId, generation) {
-  return join(attemptDir(runDir, kind, unitId, generation), 'screenshots')
-}
-
+// There is deliberately NO attemptScreenshotsDir. One existed and had exactly one caller —
+// buildScenarioManifest's parallel branch, pinning QA_BROWSER_SCREENSHOT_DIR at it while the
+// prompt rendered the CANONICAL unitScreenshotsDir as a literal. Nothing else in the repo
+// created, swept, promoted or cited that directory: buildExecutionRequests mkdirs only
+// attempts/<gen>/scratch, promoteFencedAttempt copies only result.json to canonical,
+// auditScreenshots targets unitScreenshotsDir in its parallel branch too, and
+// unitRelativePaths (the citation prefix) is generation-blind. A unit that obeyed the env
+// would therefore have lost every screenshot at commit, silently. Screenshots live in the
+// canonical container in BOTH dispatch shapes; an exported helper with no caller is how that
+// divergence would grow back, so it is gone rather than left as an option.
 export function attemptScratchDir(runDir, kind, unitId, generation) {
   return join(attemptDir(runDir, kind, unitId, generation), 'scratch')
 }

@@ -1468,3 +1468,21 @@ Two extra notes worth keeping:
 - **`skills/ocu-sanity-test` prints `[OIDC] Complete the login in the browser window … up to
   300s` from a MOCKED handler.** It reads like a suite blocked on a real browser login; the
   scope passes 153/153 in ~32s alone. Split an over-large vitest batch rather than chasing it.
+
+## 2026-07-31 (2) — the session-name budget, and a dead attempt directory
+
+- **A playwright-cli session name over 17 characters registers as `status: open` and never binds
+  its socket.** `$TMPDIR/pw-<id>/cli/<16hex>-<name>.sock` against a 104-byte `sun_path` cap.
+  `open` dies with `listen EINVAL`, `list` reports the session as healthy anyway, and every later
+  command answers "is not open". qa-browser-test EXPORTS `MAX_SESSION_NAME_LENGTH = 17` and
+  documents it in `named-session.md`, but nothing enforces it — measured with two real executors
+  on `qa-lane-probe-run-w1` (20 chars), both blocked without reaching a login. Budget for a lane:
+  `qa-` + feature segment + `-w<k>` ≤ 17, i.e. feature ≤ 11 chars.
+- **`list` saying `status: open` is never proof a session works.** Verify with a real command
+  (`playwright-cli -s=<name> --raw eval '() => 1'`) before trusting it.
+- **Only `result.json` is promoted from a parallel attempt to canonical.** `promoteFencedAttempt`
+  copies that one file; screenshots, findings and usage are not promoted. Anything a unit writes
+  under `attempts/<gen>/` other than `result.json` is invisible to the rest of the pipeline.
+- **Working directory persists between Bash tool calls.** A `cd` inside a compound command leaks
+  into the next call; vitest then reports "No test files found" while echoing the filter back,
+  which looks exactly like a filter-syntax bug. Its `RUN v<ver> <cwd>` line names the real cwd.

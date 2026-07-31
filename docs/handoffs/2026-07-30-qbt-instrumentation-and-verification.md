@@ -4,9 +4,10 @@ Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`.
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
 a fifth closed the session pin, a sixth closed the credentials line and the
-secret-exposure surface beside it, and a **seventh** has closed the unverified
-`capture-finding`. **ONE item is open** — the parallel-mode screenshot-dir divergence,
-carried unchanged since the fourth pass and not re-probed since.
+secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, and
+an **eighth** has closed the parallel-mode screenshot-dir divergence. **ONE item is open** —
+a new one the eighth pass's probe measured and deliberately left: the session-name budget is
+declared but never enforced, so every lane of a long-named run silently half-fails.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -218,17 +219,40 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**ONE item is open.** The seventh pass closed the `capture-finding` item — and the premise it
-was filed on held: Stage 1 really does begin the run, so the fix was to make the unit LOOK at
-its own capture, not to begin a run anywhere else. See the seventh pass below. The item below
-is carried unchanged and has not been probed since it was filed.
+The eighth pass closed the last CARRIED item — the parallel-mode screenshot-dir divergence,
+open since the fourth pass. Its filed description said the divergence "only matters under
+`SUBAGENT_RUNTIME=copilot`"; measuring it showed the attempt directory was a dead end under
+every runtime, which is why the fix was to move the env rather than the prompt.
 
-- [ ] **Still not done, carried from the fourth pass:** the parallel-mode divergence where the
-      manifest's env pins `attempts/<gen>/screenshots` while the prompt's citation contract
-      names canonical `scenarios/<id>/screenshots`. The fifth pass's probe ran the parallel
-      shape and its two units cited `scenarios/<id>/screenshots/…`, both resolving to real
-      files — so the prompt half is self-consistent; it is the env half that disagrees, and it
-      only matters under `SUBAGENT_RUNTIME=copilot`.
+**ONE NEW item is open, found by that pass's own probe and deliberately NOT fixed in it.**
+
+- [ ] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
+      a long-named run silently half-fails.** `sessionName.mjs` exports the constant (17) and
+      `named-session.md` has a whole section on it, but neither `deriveSessionName` nor
+      `deriveLaneSessionName` checks it, and the only assertion is for ONE fixture that happens
+      to fit. **Measured, not reasoned:** a run dir named `lprobe`-but-longer produced
+      `qa-lane-probe-run-w1` (20 chars → 107-byte socket path), and TWO real
+      `qa-scenario-executor`s were dispatched on it through the production request path. Both
+      got `listen EINVAL` from `open`, both saw `playwright-cli list` report `status: open`
+      anyway, both had every later call answer "is not open", and both burned their entire
+      budget and reported `blocked`. It is the exit-0 family again — fifth member, after a
+      refused `--filename`, `cd ""`, `--no-headless` and `key`.
+      **Why it was not fixed here:** the obvious guard — throw in `deriveSessionName` — was
+      written, and it turned **340 tests across 45 files red**, because that function is a pure
+      path helper hundreds of fixtures call with long `mkdtemp` names. That is a separate change
+      with its own design question (throw at the pure deriver vs at the dispatch boundary that
+      actually opens a browser; refuse vs deterministically shorten), and folding it into a
+      screenshot-directory PR would have made both unreviewable. The guard was reverted whole;
+      `git show` the eighth pass's commit for nothing, it is not in the tree.
+      **Start by deciding WHERE**, not whether: `ensureLanesAuthed` and `buildSessionBootstrapBlock`
+      are the two places a session is actually opened, and neither is on a fixture's hot path.
+
+Beyond that item this document's arc is finished: eight passes, and every one turned out to be
+the same defect — **a prompt or a manifest promising something the dispatch path cannot keep.**
+The answer has three shapes now: render the literal (screenshot dir, session name ×2), render
+where the value lives (credentials), or delete the second channel entirely (the attempt
+screenshots dir). Pick by asking whether naming the value is itself the harm, and whether
+anything downstream actually consumes the channel.
 
 ## Third pass (with evidence)
 
@@ -897,6 +921,96 @@ Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa
   existed. A sweep whose result you intend to quote must be run once against a tree you KNOW
   is dirty.
 
+## Eighth pass (with evidence)
+
+Closes the parallel-mode screenshot-dir divergence, carried since the fourth pass. The filed
+question — "which half moves, the env or the sweep?" — had a third answer neither option
+named: the directory the env pointed at was **a dead end nothing in the repo touched**, so the
+env moved and the helper that produced it was deleted.
+
+- [x] **Measured before designing, and the filed premise was too generous.** The item said the
+      divergence "only matters under `SUBAGENT_RUNTIME=copilot`". Across the whole repo:
+      `buildScenarioManifest` was the ONLY production caller of `attemptScreenshotsDir`;
+      `buildExecutionRequests` mkdirs `attempts/<gen>/scratch` and nothing else, so nothing
+      CREATED it; `promoteFencedAttempt` copies only `result.json` to canonical, so nothing
+      PROMOTED it; `auditScreenshots` targets `unitScreenshotsDir` in its parallel branch too
+      (`opts.parallel` only skips the repo-root half), so nothing SWEPT into it; and
+      `unitRelativePaths` is generation-blind, so nothing CITED it. A unit that obeyed the env
+      under ANY runtime would have lost every screenshot at commit, silently.
+- [x] **What a copilot run does today, stated with the uncertainty intact.** `runSubagent` sets
+      the variable; the unit's own system prompt — `.github/agents/qa-scenario-executor.agent.md`
+      (byte-identical to the `.claude/` mirror) — tells it the task prompt's `## Screenshot
+      Location` literal is the source and *"Do NOT expect `$QA_BROWSER_SCREENSHOT_DIR` … to be
+      set."* `strategy-test/interaction-skills/screenshots.md` says the same. So a copilot
+      parallel run most likely already wrote canonical, exactly like a claude one — **that is
+      reasoning from the contracts, not a measurement, and it is not measurable on this machine;
+      there is no copilot runtime here.** The hazard was real regardless of which way it
+      resolved, which is why the fix did not wait on being able to run copilot.
+- [x] **The env half moved.** `buildScenarioManifest` names `unitScreenshotsDir(containerDir)`
+      in BOTH branches — byte-equal to the literal the prompt renders, the prefix
+      `scenarioOutputBlock` cites, and the directory `auditScreenshots` sweeps into. Three of
+      the four already agreed. **The prompt did not change at all**, which is the point: the
+      byte-stability snapshot is untouched.
+- [x] **`attemptScreenshotsDir` is deleted, not left callerless.** An exported path helper with
+      no caller is how the next person wiring parallel artifacts re-creates the divergence, so a
+      comment stands where it did explaining why there is no such directory. Fencing still
+      covers `result.json`, `usage.json` and `scratch/` — a zombie write to result.json is a
+      wrong VERDICT, whereas redispatch runs `closeAndVerifyGone` first, so a zombie has no
+      browser left to capture with. `SKILL.md`'s dispatch-contract line, which claimed the env
+      is pinned to the attempt dir, was corrected in place at its 620-line cap.
+
+### How it was verified
+
+Same standard as the six contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the current `buildScenarioPrompt`, then the run directory read from disk rather
+than the agents' reports taken on trust. **TWO units on TWO lanes**, because a single unit
+cannot show a lane divergence, and the requests were built through the PRODUCTION path
+(`buildExecutionRequests` → `assignLanes` → `buildScenarioManifest`), not hand-rolled.
+
+- Both units `status: pass`, one login attempt each on its own browser (`qa-lprobe-w1`,
+  `qa-lprobe-w2`). Unit 1 saw the documented benign `TimeoutError` on the password submit and
+  correctly probed `location.href` instead of retrying; unit 2 saw none.
+- **Read from disk, not reported:** every file under `scenarios/` enumerated. Each lane's PNG
+  sits at `scenarios/<id>/screenshots/001-authenticated-home.png` — the exact directory the
+  manifest's env now declares — and `find … -path '*attempts*screenshots*'` returns **0 files**.
+  All three citations across both result.json files resolve run-relative to real bytes
+  (274,966 and 351,930). `output_file` is still fenced at `attempts/1/result.json` and both
+  exist, so the fencing that matters survived.
+- `002`-equivalent PNG opened and inspected: `mstr1`'s own Favorites (37) and the navbar
+  account control, so the session is genuinely authenticated rather than a cached shell.
+
+### Deviations
+
+- **The first probe run BLOCKED both lanes, and the cause is a real defect rather than a probe
+  artifact** — see the new Remaining item. The run dir was named `lane-probe-run`, which
+  produced `qa-lane-probe-run-w1` (20 chars against a 17-char budget); both executors got
+  `listen EINVAL`, both saw `list` report `status: open` anyway, and both reported `blocked`
+  without ever reaching a login. Re-run under `output/lprobe` (`qa-lprobe-w1`, 12 chars) both
+  lanes passed first time. **The blocked run is the measurement**, not a wasted cycle: it is
+  the only time this failure has been observed end-to-end through the production request path.
+- **A guard for it was written and reverted whole.** Throwing in `deriveSessionName` /
+  `deriveLaneSessionName` turned **340 tests across 45 files** red — that function is a pure
+  path helper and hundreds of fixtures hand it long `mkdtemp` names. Reverted rather than
+  chased: it is a separate change with its own design question, and folding it in would have
+  made both unreviewable. Filed with the measurement attached.
+- **Two units, two lanes, two logins — and the lockout budget was never at risk.** The cap is
+  ~5 CONSECUTIVE FAILED logins; four successful logins across the two probe rounds reset
+  nothing and consumed nothing. The first round's two units never attempted a login at all,
+  because the session never opened.
+- **Orphaned browsers from the blocked round were closed BY NAME**, never `kill-all`, per
+  `named-session.md` — though `close` answers "is not open" for exactly the reason the lane
+  failed, so `list` still shows them. That is the half-failure's signature, not a leak this
+  pass introduced.
+- **A `cd` inside a `sed` call persisted into the next Bash call** and made `npx vitest run
+  skills/qa-browser-test` report *"No test files found"* while echoing the filter back — which
+  reads exactly like the zsh word-splitting trap in the gotchas and is a different cause. The
+  giveaway is vitest's own `RUN v4.1.10 <cwd>` line naming a subdirectory. Working directory
+  persists between Bash calls; `cd` in a compound command is not scoped to it.
+- **No ratchet fired and the prompt snapshot is untouched.** `scenarioRunner.mjs` went 525 →
+  540 against its frozen 592, with the whole explanation ABOVE `buildScenarioManifest` so its
+  accepted 59-line budget is unchanged; `unitContainer.mjs` 146 → 152 against the plain 200.
+  `SKILL.md` stayed at exactly 620.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -1053,6 +1167,15 @@ Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa
   300s` from a MOCKED handler.** It reads exactly like a suite blocked on a real browser login
   and it is not — the scope passes 153/153 in ~32s alone. Seen while a 34-scope batch hit a
   10-minute wall on a loaded host; split the batch instead of chasing the message.
+- **A session name over 17 chars registers in `playwright-cli list` as `status: open` and never
+  binds its socket.** Fifth member of the exit-0/reads-as-success family. `MAX_SESSION_NAME_LENGTH`
+  exists, `named-session.md` documents it, and NOTHING enforces it — so a run dir whose feature
+  segment exceeds ~11 characters gives every lane a dead session. Budget: `qa-` + feature +
+  `-w<k>` ≤ 17. Check a name before opening; `list` saying `open` is not proof, a real command is.
+- **A `cd` inside one Bash call persists into the NEXT one.** After a `cd skills/…/test/x && sed …`,
+  `npx vitest run skills/qa-browser-test` printed *"No test files found"* and echoed the filter
+  back — indistinguishable from the zsh word-splitting trap below, and a different cause. Read
+  vitest's own `RUN v4.1.10 <cwd>` line: it names the directory it actually started in.
 - **A stale vitest SNAPSHOT can sit red on `main` unnoticed** — PR #532 changed the prompt and
   never regenerated `scenarioRunnerV2.test.mjs.snap`. Before assuming a failure is yours, stash
   and run the test on a clean HEAD.
