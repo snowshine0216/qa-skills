@@ -3,9 +3,10 @@
 Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`. That
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
-a fifth closed the session pin, and a **sixth** has closed the credentials line and the
-secret-exposure surface beside it. **TWO items are open**, both carried and neither
-re-probed since it was filed.
+a fifth closed the session pin, a sixth closed the credentials line and the
+secret-exposure surface beside it, and a **seventh** has closed the unverified
+`capture-finding`. **ONE item is open** — the parallel-mode screenshot-dir divergence,
+carried unchanged since the fourth pass and not re-probed since.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -29,9 +30,10 @@ was verified); then, in a second pass, close this handoff's own five; then, in a
 two that pass found and deferred — the unmeasured durable-record size, and observed-io rows
 for the screenshots a run cites; then, in a fourth, the two items filed-not-done above,
 which collapsed into one prompt block making three false promises and hiding a fourth; then,
-in a fifth, the session pin; and finally, in a **sixth**, the credentials — the last thing in a
+in a fifth, the session pin; in a sixth, the credentials — the last thing in a
 unit prompt that still depended on an env var no dispatched subagent receives, and the one
-instance that could not be fixed by rendering the value.
+instance that could not be fixed by rendering the value; and finally, in a **seventh**, the
+`capture-finding` call every unit was taught to make and never told to check.
 
 **The running theme, now closed after five passes:** a generated prompt that names `$SOMETHING`
 is making a promise the dispatch path cannot keep. The screenshot dir, the session name (twice)
@@ -88,6 +90,16 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 
 `main` had NOT moved when this was ready — the only two commits ahead were this branch's own
 #549/#550 merges, so the merge was a content no-op. Full verification ran on the merged tree.
+
+**Seventh pass** — one PR, closing the unverified `capture-finding`:
+
+- **PR #556** `claude/session-pin-literal` — the taught capture asserts that it stored, and
+  says what a failure obliges. Also gives `RUN_NOT_ACTIVE` a message worth reading.
+
+`main` had moved 5 commits by the time this was ready (qa-plan-orchestrator's collapse gate
+plus an inbox append) and did not touch anything this pass changed. Merged in — auto-merged
+clean, no conflict — then re-verified on the merged tree in
+`.claude/worktrees/scratch-capture-check`.
 
 `main` had moved 10 commits by the time this was ready, and touched the SAME byte-stability
 snapshot and `scenarioRunnerV2.test.mjs` from the other side (as PR #545 did to the fourth
@@ -206,19 +218,11 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**TWO items are open.** The sixth pass closed items 1 and 2 — 2 came along because it lives in
-the same login recipe item 1 rewrites, and because its filed description turned out to be wrong
-in the dangerous direction (see the sixth pass below). Both remaining items are carried
-unchanged; neither has been probed since it was filed.
+**ONE item is open.** The seventh pass closed the `capture-finding` item — and the premise it
+was filed on held: Stage 1 really does begin the run, so the fix was to make the unit LOOK at
+its own capture, not to begin a run anywhere else. See the seventh pass below. The item below
+is carried unchanged and has not been probed since it was filed.
 
-- [ ] **`bin/strategy-test-run capture-finding` fails `RUN_NOT_ACTIVE` unless `begin` ran
-      first, and the Preflight block does not say so.** The block hands the unit a
-      `capture-finding` command against `STRATEGY_TEST_RUN_DIR` as though the run were live;
-      the fifth pass's probe hit `{"ok":false,"error_code":"RUN_NOT_ACTIVE"}` on its first
-      capture and had to work out `begin <feature> --runs-root <root> --json` itself. In a real
-      run Stage 1 has already begun the run, which is why this has stayed invisible — but a
-      unit whose findings all fail to store loses every durable observation from that unit,
-      silently, since the exit code is piped in the taught invocation.
 - [ ] **Still not done, carried from the fourth pass:** the parallel-mode divergence where the
       manifest's env pins `attempts/<gen>/screenshots` while the prompt's citation contract
       names canonical `scenarios/<id>/screenshots`. The fifth pass's probe ran the parallel
@@ -754,6 +758,140 @@ scopes clean. Scoped batches over the branch beforehand: qbt **4864**, `lib` + `
   follow `login.md`, which now carries the `--raw` rules. If a Stage 5 unit is ever measured
   failing to authenticate, the block is `buildCredentialsBlock` and it is one call away.
 
+## Seventh pass (with evidence)
+
+Closes the `capture-finding` item. The three options the item offered — teach `begin` in the
+prompt, have Stage 1 guarantee it, make `capture-finding` self-begin — were all wrong, and
+finding out why was the whole of the design work.
+
+- [x] **The premise held, and it made every "begin" option unnecessary.** Stage 1 opens the
+      run at `initStage.mjs:41` (`beginStrategyTestRun`, which throws on all four child-failure
+      modes), and — the half the item did not mention — the FIVE stages that build unit prompts
+      each re-assert `status === active` through `assertStrategyTestRunUsable` **before a prompt
+      exists**: `execution`, `object_creation`, `test_plan`, `review`, `knowledge_save`. That is
+      exactly `capture-finding`'s own precondition, checked twice, so the run is live in
+      production and Stage 1 needs no help. **Nothing was added that begins a run.**
+- [x] **Self-begin was the dangerous option, not the convenient one.** `runBinding.mjs`'s own
+      header records why: BCIN-8194 recorded nothing for days precisely BECAUSE `RUN_NOT_ACTIVE`
+      was treated as "nothing to do". Teaching the CLI to open a run on demand erases the one
+      signal the whole `assertStrategyTestRunUsable` + `rebind` machinery exists to keep loud,
+      and replaces a visible failure with a fresh empty store that `knowledge_save` never
+      finalizes. Teaching `begin` in the prompt is the same hazard with a manual step.
+- [x] **So the defect is that the unit never looked at the answer** — and that is reachable with
+      the run fully active. `RUN_NOT_ACTIVE` is only the loudest member: a payload missing a
+      schema key, an unreadable finding file, malformed JSON and a disk error all drop the
+      finding just as silently. `captureFindingCommand.mjs` now renders ONE asserted recipe,
+      shared by the Preflight preamble and both Stage 6 blocks so a prompt cannot teach two
+      forms of the same command.
+- [x] **It asserts the EFFECT, not the exit code, and REDIRECTS rather than pipes.**
+      `grep -q '"stored":true'` is the same reasoning that produced `test -f` after every
+      screenshot — this skill has a measured family of commands that fail and still exit 0, and
+      the standing answer is to check what the command was supposed to DO. `> <file> 2>&1`
+      rather than a pipe, because `cmd | tail` reports TAIL's status, which is what made the
+      old form read as success unconditionally. The output still has to be READABLE —
+      `error_code` is the entire diagnosis — so the failure branch `cat`s it.
+- [x] **The marker obliges something, and the prompt says what.** `FINDING NOT STORED` means:
+      do not retry, do **not** run `strategy-test-run begin` (with the reason, so a unit does not
+      reinvent it), put the lost finding's own `finding` and `why` text plus the `error_code`
+      into `observations[]`, and keep testing — a capture failure is instrumentation, never a
+      test result. `observations[]` is committed with the unit's result, so that is the only
+      place the observation survives at all.
+- [x] **`RUN_NOT_ACTIVE` and `RUN_STATE_CORRUPT` stop echoing their own code as the message.**
+      `requireActiveState` passed `info.code` as both code AND message, so the error said
+      `RUN_NOT_ACTIVE` and nothing else — which reads as "the run ended" when it means "there is
+      no run here". It now names the directory, the missing `run_state.json`, and BOTH repairs,
+      because which one applies depends on who is asking: a standalone strategy-test session
+      opens its own run with `begin`; a qa-browser-test unit never does, so there it means the
+      stored binding is stale and the repair is `rebind`.
+
+### How it was verified
+
+Same standard as the five contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the current `buildScenarioPrompt`, then the run directory read from disk rather
+than the agents' reports taken on trust. **TWO units, because the bar has two halves:** a
+finding written by a unit must be retrievable afterwards, AND a unit whose capture fails must
+say so. Authenticated against the live Library, both pinned to `qa-CAPTURE-PROBE`, dispatched
+sequentially so the second reused the first's session — **one login attempt total** against
+the ~5-failure lockout budget.
+
+- **Unit 1 — the happy path.** `status: pass` 4/4, ONE login attempt, capture reported
+  `{"ok":true,"stored":true,...}` and the `grep` guard printed nothing. **Read from disk:**
+  `strategy-test/CAPTURE-PROBE/findings.jsonl` holds exactly one record, `capture-probe:local:1:1`,
+  carrying the executor's real three-signal login oracle (`#loginForm` absent +
+  `[data-feature-id="navbar-account"]` present + href suffix) and a `recorded_at` the CLI
+  stamped. Two screenshots present under `scenarios/capture-probe/screenshots/`.
+- **Unit 2 — the failure path, on the item's exact shape:** a strategy-test run directory that
+  EXISTS but was never `begin`-ed. The marker fired. The executor did **not** retry, did **not**
+  run `begin`, quoted the reason back, and reported it in `observations[]` — as
+  `FINDING NOT STORED: RUN_NOT_ACTIVE …` **plus a second observation carrying the lost
+  finding's own text verbatim**, which is the part that makes the observation survive.
+  Steps stayed PASS, as the contract says. **Read from disk:** the `.out` transcript holds the
+  new multi-line message naming the directory, `run_state.json`, `begin` and `rebind`; the
+  store directory is EMPTY, confirming nothing was silently written elsewhere.
+- **The old behaviour, measured for contrast before the change:** the same command against the
+  same never-begun directory printed `{"ok":false,"error_code":"RUN_NOT_ACTIVE","message":"RUN_NOT_ACTIVE"}`
+  and the taught form ended there — no assertion, no marker, nothing in the result.
+
+**Suites, on the merged tree in `.claude/worktrees/scratch-capture-check`** — a scratch
+worktree, for the documented reason that this worktree's own `.env` breaks a
+qa-plan-orchestrator test. Scoped batches over the branch beforehand: `skills/qa-browser-test`
++ `lib` + `test-support` **8,045 passed / 0 failed** (521 files), skills-minus-four-heavy-scopes
+**1,947 passed / 0 failed**, `ocu-sanity-test` alone **153/153**.
+
+### Deviations
+
+- **The contract paragraph was rendered TWICE in the first cut and the byte-stability snapshot
+  is what showed it.** `buildPreamble` and `findingsCaptureBlock` both emitted it, so an
+  assembled Stage 6 prompt printed the same eleven lines in two places. The preamble won the
+  paragraph because it is prepended to EVERY unit prompt in every stage while the two capture
+  blocks are Stage 6 only; the blocks keep the asserted command and one cross-reference line.
+  The assertion that caught it now lives in `scenarioRunnerV2.test.mjs` against the assembled
+  prompt — three recipes, one obligation — because neither block alone can see the duplication.
+- **The probe dispatched by handing each executor the path of its own prompt file rather than
+  pasting 339 lines inline.** The text it read is byte-identical to `buildScenarioPrompt`'s
+  output and the file is the only thing either agent was given — no credential note, no
+  environment hint. Stated because it is a departure from the earlier passes' verbatim paste,
+  and because transcribing a 339-line prompt by hand is a way to verify a prompt you did not
+  actually build.
+- **Neither unit wrote a `result.json`, and that is a probe artifact rather than a finding.**
+  The result's destination is manifest-side (`buildScenarioManifest`'s
+  `openclaw.args.output_file`), not prompt-side, so a hand-dispatch has nowhere to write it.
+  The `observations[]` evidence above is therefore read off each agent's returned JSON — which
+  IS the document `output_file` persists verbatim under a real dispatch — and it is the one
+  claim in this section not read off disk.
+- **Unit 2 recorded its capture-check `verification[]` entry as `status: pass` with a
+  mismatched `expected`/`observed`.** That is my synthetic scenario's fault, not the contract's:
+  step 2 was literally "capture a finding", so the executor was reconciling "the step is
+  instrumentation, keep it PASS" against a check whose expectation failed. Real scenarios never
+  have findings capture as a step. Worth knowing before reading that entry as a contract bug.
+- **`skills/qa-plan-orchestrator` + `skills/defects-analysis` reported 5 failures on the branch
+  in this worktree**, all pre-existing classes: `runPhase0`'s `CONCURRENT_RUN_BLOCKED` (the
+  documented worktree-`.env` gotcha) and four 30s/60s timeouts in subprocess-spawning tests
+  (`generateFixture` ×2, `runShLifecycle`, `runShPhaseLogs`) — the saturated-host child-kill
+  class. None of those files imports anything this pass touched.
+- **A 34-scope vitest batch hit the 10-minute wall while `skills/ocu-sanity-test` printed
+  `[OIDC] Complete the login in the browser window … up to 300s`.** That reads exactly like a
+  test waiting on a real browser login, and it is not: the scope passes **153/153 in 32s alone**.
+  It is a mocked handler's console output plus a saturated host. Split the batch rather than
+  chasing it. Killing the workers was done by PID off `ps`, never `pkill -f`, for the fifth
+  pass's reason.
+- **No ratchet fired.** `captureFindingCommand.mjs` is a new 80-line module;
+  `strategyTestPreamble.mjs` went 33 → 47 and `unitPromptBlocks.mjs` 150 → 154, both far under
+  200 and neither baselined. `scenarioRunner.mjs` was not touched and stays at 525 against its
+  frozen 592. `SKILL.md` was not touched, so its 620/620 cap was never in play — the capture
+  contract belongs in the generated prompt, which is the unit's only channel, and SKILL.md is
+  read by the orchestrator, which does not call `capture-finding`.
+- **`lib/strategy-test/` is outside both ratchet scopes**, so the message change cost nothing
+  in budget — the same dividend `lib/run-trace/` paid the third pass.
+- **The sixth pass's "env-var sweep is now clean — this returns nothing" was measured on a
+  vacuous command.** `grep -rn … skills/qa-browser-test/… | grep -v test` drops every line whose
+  PATH contains `test`, and every path under `skills/qa-browser-test/` does — so it returns
+  nothing on any tree, before or after any change. The CONCLUSION survives re-measurement
+  without the filter (see "Next command to run"), but the evidence for it did not, and this is
+  the same failure mode as the fifth pass's green test asserting a behavior that no longer
+  existed. A sweep whose result you intend to quote must be run once against a tree you KNOW
+  is dirty.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -892,6 +1030,24 @@ scopes clean. Scoped batches over the branch beforehand: qbt **4864**, `lib` + `
 - **`cmd | tail -n; echo $?` reports TAIL's exit status, not the command's.** This produced a
   wrong reading of the above before it was redone with a redirect. Use `cmd >file 2>&1; echo $?`
   whenever the exit code is the thing being measured.
+- **`capture-finding` drops a finding for reasons a unit cannot predict, and every taught
+  invocation must ASSERT that it stored.** `grep -q '"stored":true' <out>` after a REDIRECT,
+  never a pipe — `cmd | tail` reports tail's status, which is how a capture that stored nothing
+  reads as success. `RUN_NOT_ACTIVE` is the loudest member of the family, not the only one: a
+  payload missing a schema key, an unreadable `--from-file`, malformed JSON and a disk error all
+  drop the finding too, and all of them happen on a perfectly healthy run. The shared recipe is
+  `browser-session/captureFindingCommand.mjs`; use it rather than writing a fourth copy.
+- **Nothing but Stage 1 may begin a strategy-test run, and `capture-finding` must never
+  self-begin.** `initStage.mjs:41` opens it and five stage boundaries re-assert `status ==
+  active` before any unit prompt is built, so a second opener is never needed — and it is worse
+  than redundant: `RUN_NOT_ACTIVE` treated as "nothing to do" is exactly how BCIN-8194 recorded
+  nothing for days, so making it self-heal replaces a visible failure with a fresh empty store
+  that `knowledge_save` never finalizes. If a unit hits it, the binding is stale and the repair
+  is `bin/strategy-test-run rebind`.
+- **`skills/ocu-sanity-test` prints `[OIDC] Complete the login in the browser window … up to
+  300s` from a MOCKED handler.** It reads exactly like a suite blocked on a real browser login
+  and it is not — the scope passes 153/153 in ~32s alone. Seen while a 34-scope batch hit a
+  10-minute wall on a loaded host; split the batch instead of chasing the message.
 - **A stale vitest SNAPSHOT can sit red on `main` unnoticed** — PR #532 changed the prompt and
   never regenerated `scenarioRunnerV2.test.mjs.snap`. Before assuming a failure is yours, stash
   and run the test on a clean HEAD.
@@ -905,23 +1061,42 @@ neither is there, and without the second every browser probe dies on the self-si
 ln -s /Users/xuyin/Documents/Repository/qa-skills/node_modules node_modules
 ```
 
-**The env-var sweep is now clean** — this returns nothing, and that is the state to preserve:
+**The sixth pass's env-var sweep as printed here proves nothing — the seventh pass measured
+it.** `| grep -v test` strips every line whose PATH contains `test`, and every path under
+`skills/qa-browser-**test**/` does, so the command returns nothing on any tree whatsoever.
+The claim it was quoted for still holds, but only when checked without that filter:
 
 ```bash
-grep -rn '\$QA_[A-Z_]*' skills/qa-browser-test/scripts/lib --include='*.mjs' | grep -v test
+grep -rn '\$QA_[A-Z_]*' skills/qa-browser-test/scripts/lib --include='*.mjs'
 ```
 
-The two remaining items are unrelated to it. For item 1 (`RUN_NOT_ACTIVE`), reproduce the
-failure before changing the Preflight block — it is one command against a run dir that exists
-but was never begun:
+That returns real hits, and each was inspected: they are comments recording the fixed defects,
+one prompt line naming the `$QA_<ROLE>_<SLOT>_PASS` FAMILY beside its load recipe
+(`browserEnvBlocks.mjs`), and `sessionBootstrap.mjs`'s `buildSessionPreflightBlock`, which the
+sixth pass documented as deliberate — the ORCHESTRATOR runs it and it has no production call
+site. No generated unit prompt names an env var. **Apply the same correction to any
+`| grep -v test` in this document before quoting its result.**
+
+The one remaining item is unrelated to it. It is the parallel-mode screenshot-dir divergence,
+and it only bites under `SUBAGENT_RUNTIME=copilot`: the manifest's env pins
+`attempts/<gen>/screenshots` while the prompt's citation contract names canonical
+`scenarios/<id>/screenshots`. Both halves are self-consistent on their own — the fifth pass's
+probe ran the parallel shape and both units cited the canonical path to real files — so the
+question is which one to move, and the answer changes behavior for a copilot-runtime parallel
+run. Start by reading `buildScenarioManifest`'s `parallel` branch beside
+`outputAndScreenshotBlocks`, and decide whether the env should follow the prompt or the sweep
+(`auditScreenshots`) should follow the env.
+
+**The capture-finding contract is now asserted at the unit and that is the state to preserve.**
+The check that means something is over a RENDERED prompt, not over source — a source grep finds
+the one definition site and tells you nothing about how many blocks call it:
 
 ```bash
-bin/strategy-test-run capture-finding "$(mktemp -d)" --from-file /dev/null --json
+node -e "process.stdout.write(String((await import('./skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs')).buildScenarioPrompt({id:'x',steps:[]},{url:'u',user:'m'},'',true,'/r',{strategyTestRunDir:'/st',sessionName:'qa-x',credentials:{path:'/f/.env',defines:true}}).split(String.raw\`grep -q '\"stored\":true'\`).length-1))"
 ```
 
-Note the taught invocation pipes its output, so decide whether the fix is teaching `begin`,
-having the block emit it, or making `capture-finding` self-begin — and check what Stage 1
-already does before adding a second place that begins a run.
+It must print `3` — the Preflight preamble, `findingsCaptureBlock` and `staleCorrectionBlock` —
+and `scenarioRunnerV2.test.mjs` pins exactly that, plus the obligation paragraph appearing once.
 
 The dashboard is unchanged by this pass. If you need it, check nothing already owns the port
 before believing what the page shows (`ps aux | grep '[r]un-dashboard'`), then start on a port

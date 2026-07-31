@@ -1447,3 +1447,24 @@ Two extra notes worth keeping:
   `paconsumer` pod is `2/2 Running` with 0 restarts. Worth teaching the doctor to suppress the PA
   verdict when *every* service is `NOT_FOUND` (that pattern means the tags file failed to load),
   and to add an explicit `tags-cmc-<ver>.json` / missing-chart check.
+
+## 2026-07-31 — capture-finding, and a grep that could not fail
+
+- **`bin/strategy-test-run capture-finding` returns `{"ok":false,"error_code":…}` on STDOUT and
+  the failure is easy to miss.** Any taught invocation must assert the effect —
+  `grep -q '"stored":true' <out>` after `> <out> 2>&1`, never a pipe, since `cmd | tail` reports
+  tail's status. `RUN_NOT_ACTIVE` is the loudest member of the family, not the only one: a
+  payload missing a schema key, an unreadable `--from-file`, malformed JSON and a disk error all
+  drop the finding on a perfectly healthy run.
+- **Only Stage 1 may begin a strategy-test run.** `qa-browser-test`'s `initStage.mjs` opens it
+  and five stage boundaries re-assert `status == active` before any unit prompt is built. Making
+  `capture-finding` self-begin would erase the signal `lib/strategy-test/runBinding.mjs` exists
+  to keep loud — RUN_NOT_ACTIVE read as "nothing to do" is how BCIN-8194 recorded nothing for
+  days. A unit that hits it has a stale binding; the repair is `strategy-test-run rebind`.
+- **`grep -rn … skills/qa-browser-test/… | grep -v test` matches NOTHING, ever.** `grep -v test`
+  filters on the whole line, which includes the path, and every path under `qa-browser-test`
+  contains `test`. Several "the sweep is clean" claims in `docs/handoffs/` rest on this command.
+  When a sweep's emptiness is the evidence, run it once against a tree you know is dirty first.
+- **`skills/ocu-sanity-test` prints `[OIDC] Complete the login in the browser window … up to
+  300s` from a MOCKED handler.** It reads like a suite blocked on a real browser login; the
+  scope passes 153/153 in ~32s alone. Split an over-large vitest batch rather than chasing it.
