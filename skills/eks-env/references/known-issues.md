@@ -32,6 +32,10 @@ FieldManagerConflict, PA warehouse migration, MSIReg corruption) see
 | Library login "keeps loading" (identityToken pending) while env RUNNING | [PA ETL I/O-starves metadata DB](#library-login-hangs--pa-etl-io-starves-the-metadata-db) |
 | Webhook blocks a spec patch during OUTAGE; two-step status→spec loses the race | [Webhook admission race](#webhook-admission-race-when-forcing-status) |
 | Upgrade frozen, gen gap, NO `can not be recovered` events, services CrashLooping | [Wedged operator pod](#wedged-operator-pod-vs-service-blocks-finalization) |
+| `.status.errorMessage` lists **every** service `NOT_FOUND`, env `OUTAGE`, all pods Running | [microstrategyVersion ahead of the operator](#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags) |
+| `UPGRADE`/`FAILED` `cannot re-use a name that is still in use`, env stays RUNNING on the old version, no orphan helm lock | [Operator took the install branch](#cannot-re-use-a-name-that-is-still-in-use--operator-took-the-install-branch) |
+| `integrityService is CrashLoopBackOff` / `SERVICE_DISRUPTION`, often right after a version rollback | [Test Center migrator skipped upgrade DDL](debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl) |
+| iserver `Init:0/6` with **0 restarts**, `references non-existent secret key: license-update-key` | [Chart-vs-out-of-band secret drift](debug.md#common-failure-chart-vs-out-of-band-secret-drift-references-non-existent-secret-key) |
 
 ---
 
@@ -368,7 +372,10 @@ current pods** fails → the operator never rolls the new images and **parks** t
 2. Pods now healthy but the operator is still parked. Clear stale status + restart the
    operator (cluster-admin):
    ```bash
-   kubectl patch mstrenvironment <ns> -n <ns> --field-manager=fabric8-kubernetes-client \
+   source skills/eks-env/scripts/resolve-ns.sh
+   NS=<namespace>
+   CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+   kubectl patch mstrenvironment "$CR" -n "$NS" --field-manager=fabric8-kubernetes-client \
      --type=merge --subresource status \
      --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","errorMessage":""}}'
    kubectl rollout restart deploy/mstr-operator-deployment -n mstr-operator
@@ -420,7 +427,10 @@ the exploded Spring Boot layout of the last-good `.00023` to a malformed single 
 exploded `.00023` works as-is):
 
 ```bash
-kubectl patch mstrenvironment <ns> -n <ns> --field-manager=fabric8-kubernetes-client \
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+kubectl patch mstrenvironment "$CR" -n "$NS" --field-manager=fabric8-kubernetes-client \
   --type=merge --patch '{"spec":{"imageTags":{"cloud-connector-server":"m2021-.-11.6.0700.00023"}}}'
 ```
 
@@ -579,7 +589,10 @@ commands.
 `--subresource`):
 
 ```bash
-kubectl patch mstrenvironment <ns> -n <ns> \
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")   # refuses to guess when the namespace holds 0 or >1 CRs
+kubectl patch mstrenvironment "$CR" -n "$NS" \
   --field-manager=fabric8-kubernetes-client --type=merge \
   --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null},"spec":{ ...your spec change... }}'
 ```
@@ -627,3 +640,124 @@ cleanup phase, not a stall; confirm by tailing operator logs filtered to the env
 - **unrecoverable cache** ([debug.md](debug.md#operator-stuck-in-unrecoverable-cache)):
   recurring `NoUpdate ... can not be recovered` events + `errorMessage` set — a bare
   restart is not enough (clear status first, or use `eks-resume`).
+
+---
+
+## microstrategyVersion ahead of the operator's shipped charts and tags
+
+**Symptom.** `.status.errorMessage` lists **every** service as `NOT_FOUND`
+(`paconsumer:NOT_FOUND`, `collabServer:NOT_FOUND`, `iserver:NOT_FOUND`, …), the env flips
+to `OUTAGE`, and the upgrade never finalizes — while every pod in the namespace is
+`Running` and healthy. The `NOT_FOUND`-**everything** cascade is the tell. Measured on
+`54nav` (`env-523sfnijw6d27c3c`) 2026-07-31 while diagnosing a failed
+`11.6.0800.0158 → 0162` upgrade; confirmed on `54kcg`, `am299`, `lod74`, `yfwtn`,
+`u6btx`, `pq2sm`.
+
+**Root cause.** The operator ships **per-version assets that stop at the operator's own
+version line** — the running `mstr-operator:26.08.225` image carries charts
+`/home/mstr/operator/helm/microstrategy-<ver>.tgz` for 25.09 … 26.08, and its
+`mstr-operator/mstr-env-config` ConfigMap carries service tags
+`/etc/config/tags-cmc-<ver>.json` for 24.09 … 26.08. A CR carrying
+`spec.microstrategyVersion: 26.09` breaks two independent things at once, which is why
+it does not look like a version problem:
+
+1. `helm upgrade ... microstrategy-26.09.tgz` → `Error: path "…/microstrategy-26.09.tgz"
+   not found` → `actionStatus.status=FAILED`, the build never finalizes.
+2. `ServiceStatusesHolder — Failed to load build for version 26.09` /
+   `java.io.FileNotFoundException: /etc/config/tags-cmc-26.09.json` → the operator cannot
+   map **any** service, so every one of them is reported `NOT_FOUND` and the rollup goes
+   to `OUTAGE`.
+
+On 54nav the requested build `11.6.0800.0162` had **all 42 image tags on branch
+`m2608`**, and the CR's `last-applied-configuration` still said
+`microstrategyVersion: 26.07` — so `26.09` was a **mislabel of an m2608 build**: the
+version field was bumped past what the operator supports while the image set stayed on
+26.08.
+
+**Fix.** Put the version back on a line the operator actually ships, which keeps the
+existing build pins:
+
+```bash
+source skills/eks-env/scripts/resolve-ns.sh
+NS=$(resolve_ns <alias>)
+export KUBECONFIG="$EKS_DIR/$NS.kubeconfig"
+CR=$(resolve_cr_name "$NS")          # NOT the namespace on 45 of 76 envs
+
+kubectl patch mstrenvironment "$CR" -n "$NS" \
+  --field-manager=fabric8-kubernetes-client --type=merge \
+  --patch '{"spec":{"microstrategyVersion":"26.08"}}'
+```
+
+Confirm the operator's real inventory before picking the value if you are unsure:
+`kubectl --context sa-context-Cluster-CTC exec -n mstr-operator deploy/mstr-operator-deployment
+-- ls /home/mstr/operator/helm`. The alternative is an admin upgrade of the operator to a
+26.09-capable build.
+
+**Do NOT.**
+- Do NOT chase the individual `NOT_FOUND` services. It is a version-label problem; the
+  services are fine and the list is an artifact of the tags file failing to load.
+- Do NOT trust any other `eks-doctor` verdict while this one is red — every check below
+  it reads the same unreadable service map and reports derived nonsense. `eks-doctor`
+  therefore reports this check **first** and suppresses the Platform Analytics verdict
+  when *every* service is `NOT_FOUND` (before that fix it raised a false
+  `paconsumer` / PA-warehouse-migration FAIL against a pod that was `2/2 Running` with 0
+  restarts — observed on u6btx and pq2sm).
+- Do NOT expect the rollback to leave the env healthy. Clearing the chart/tags wedge
+  frequently exposes the older
+  [integrity-service migrator defect](debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl),
+  which the cascade had been hiding.
+
+---
+
+## `cannot re-use a name that is still in use` — operator took the install branch
+
+**Symptom.** `status.actionStatus` = `UPGRADE` / `FAILED` with
+`Exec helm install <release>-autobot2 …/autobot-<ver>.tgz … failed: [Error: INSTALLATION
+FAILED: cannot re-use a name that is still in use]`, while the env itself stays `RUNNING`
+on the **old** version and never retries.
+
+**Distinguish from the helm `pending-upgrade` lock.** This is a *different* failure with
+a similar shape: here there is **no** orphan lock — every helm release in the namespace is
+`deployed`/`superseded` (`helm -n <ns> list -a`). The orphan `pending-upgrade` release
+secret and its `another operation in progress` message are handled in
+[debug.md](debug.md#fix--fallback-clear-the-status-then-restart-the-mstr-operator-pod-cluster-admin);
+deleting a secret here would be deleting nothing.
+
+**Root cause.** During the upgrade the operator logs
+`AbstractHelm - Checking helm exists for <ns>`. A healthy check returns an `Exec result:`
+line in under a second. Under API-server connection starvation the check hangs ~10 s
+(matching the fabric8 `timeout of 10000 ms … getting a connection to 10.96.0.1:443`),
+emits **no** `Exec result:` line at all, and the operator then takes the **install**
+branch for a release that already exists — which helm rejects. Corroborating evidence in
+the same window: 206 of those 10 s timeouts in ~100 min of leader-pod logs, one landing on
+the failing env's own resource 2 s before the wrong branch was taken. The operator's CPU
+limit is only `500m` for ~77 envs, which is the plausible driver.
+
+**Why it then sits forever.** The operator sets `installedGeneration ==
+metadata.generation` even though the action FAILED, and returns to `MonitoringState`.
+`ReconcileFilter` only re-fires when the generation differs, so **the upgrade is never
+retried on its own**.
+
+**Fix.** Re-trigger reconcile with a `spec.internalRevision` bump (the CRD type is
+**string**, nullable):
+
+```bash
+source skills/eks-env/scripts/resolve-ns.sh
+NS=$(resolve_ns <alias>)
+export KUBECONFIG="$EKS_DIR/$NS.kubeconfig"
+CR=$(resolve_cr_name "$NS")
+
+kubectl patch mstrenvironment "$CR" -n "$NS" \
+  --field-manager=fabric8-kubernetes-client --type=merge \
+  --patch '{"spec":{"internalRevision":"2"}}'
+```
+
+`eks-update <alias> --revision N` wraps the same bump.
+
+**Do NOT.**
+- Do NOT restart the operator on the strength of one env. Check the blast radius first —
+  compare `spec.microstrategyVersion` against `status.installedVersion` across every env
+  (`kubectl get mstrenvironment -A -o json | …`). If ~55 envs reached the target version
+  and one did not, the operator is healthy, this env was simply unlucky, and a restart is
+  the wrong lever (and carries the ACR and informer-race risks above).
+- Do NOT hunt for a stuck helm release to delete — there isn't one.

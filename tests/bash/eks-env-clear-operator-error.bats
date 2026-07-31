@@ -59,6 +59,12 @@ PY
   "get mstrenvironment $ENV_NS -n $ENV_NS -o jsonpath={.metadata.uid}")
     exit 0
     ;;
+  "get mstrenvironment -n $ENV_NS -o jsonpath={.items[*].metadata.name}")
+    # resolve_cr_name(): the CR name is derived, not assumed to be the namespace.
+    # This fixture env is one of the majority where the two happen to match.
+    echo "$ENV_NS"
+    exit 0
+    ;;
   *)
     echo "unexpected kubectl invocation: \$*" >&2
     exit 1

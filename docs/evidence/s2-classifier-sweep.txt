@@ -1,0 +1,56 @@
+Stage 2 supplementary evidence — classifier sweep over every live MstrEnvironment
+Re-captured 2026-07-31 at the stage-done gate, against sa-context-Cluster-CTC.
+
+Each CR's live .status.errorMessage was fed through the new classifiers. This is the
+cluster-wide false-positive check that A8 (single env, u6btx) cannot provide.
+
+NOTE ON DRIFT: an earlier run the same day swept 79 CRs and saw 6 version-ahead
+detections. The helm-val-bi-* envs are ephemeral helm-validation environments that
+are created and torn down continuously, so the absolute counts move between runs.
+The invariant, re-verified below, is that version-ahead fires on exactly the envs
+currently pinned to a version the operator has no assets for — no more, no fewer.
+
+VERSION   helm-val-bi-23204f2d  -> tags 26.09
+VERSION   helm-val-bi-8bd719e3  -> tags 26.09
+VERSION   helm-val-bi-f41efe14  -> tags 26.09
+---
+CRs swept:                        76
+old bare-grep PA rule would fire: 0
+new classifier PA fails:          0
+new classifier PA suppressed:     0
+version-ahead detections:         3
+integrity-service detections:     22
+
+==================== 5-vs-3 reconciliation ====================
+Five live messages NAME a tags-cmc/microstrategy-<ver>.tgz asset; only three get a
+version-ahead verdict. The other two are the guard working as designed — each names
+a chart that exists, inside an echoed helm command line, for a different failure:
+  env-35qpq88y         26.08  'cannot re-use a name that is still in use'  (inbox entry C)
+  helm-val-bi-c00d862d 26.07  'INSTALLATION FAILED: failed post-install ... timed out'
+
+==================== reproduction script (A8b) ====================
+Run from the worktree root with the cluster-admin context available.
+
+source skills/eks-env/scripts/doctor-checks.sh
+old_rule() { printf '%s' "$1" | grep -qiE 'paconsumer'; }
+timeout 60 kubectl --context sa-context-Cluster-CTC get mstrenvironment -A -o json \
+  | jq -r '.items[] | [.metadata.namespace, (.spec.microstrategyVersion//"?"), ((.status.errorMessage//"")|gsub("\n";" "))] | @tsv' \
+  > /tmp/crs.tsv
+total=0; old_fires=0; new_fires=0; casc=0; va=0; integ=0
+while IFS=$'\t' read -r ns ver msg; do
+  total=$((total+1))
+  old_rule "$msg" && old_fires=$((old_fires+1))
+  case "$(classify_paconsumer "$msg" "")" in
+    fail) new_fires=$((new_fires+1)); echo "PA-FAIL   $ns  $msg";;
+    cascade) casc=$((casc+1)); echo "PA-SUPPR  $ns  $msg";;
+  esac
+  v=$(classify_version_ahead "$msg" "$ver"); [[ -n "$v" ]] && { va=$((va+1)); echo "VERSION   $ns  -> $v"; }
+  [[ "$(classify_integrity_service "$msg" "")" == fail ]] && integ=$((integ+1))
+done < /tmp/crs.tsv
+echo "---"
+echo "CRs swept:                        $total"
+echo "old bare-grep PA rule would fire: $old_fires"
+echo "new classifier PA fails:          $new_fires"
+echo "new classifier PA suppressed:     $casc"
+echo "version-ahead detections:         $va"
+echo "integrity-service detections:     $integ"

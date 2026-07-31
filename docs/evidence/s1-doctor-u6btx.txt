@@ -1,0 +1,67 @@
+
+MstrEnvironment env-ar1sr7v6ys5jhq96
+  info  uid              4cd08734-13a2-4c21-8f52-bd2c961ba7d7
+  info  spec.version     26.08
+  info  spec.build       11.6.0800.0162
+  info  spec.registry    jfrog.internal.microstrategy.com/mstr-docker-ci-virtual
+  info  installed.ver    26.08
+  info  installed.build  11.6.0800.0162
+  info  ctrl/env state   SERVICE_DISRUPTION/SERVICE_DISRUPTION
+  WARN  errorMessage:    The following services are not running: integrityService:ERROR | integrityService is CrashLoopBackOff.
+
+Generation alignment
+  OK    metadata.generation (64) caught up with installedGeneration (64)
+
+Operator status freshness
+  WARN  operator status write is 12min old (2026-07-31T03:58:04Z)
+
+Admission webhook readiness
+  WARN  ctrl=SERVICE_DISRUPTION env=SERVICE_DISRUPTION — admission webhook will block spec applies until both are RUNNING
+  info    If the operator is healthy (other checks above are green) but services have real disruption,
+  info    you can override status to RUNNING to unblock applies. The operator will overwrite it back
+  info    to the real value on its next reconcile, so apply your spec change immediately after:
+  info  
+  info      kubectl patch mstrenvironment env-ar1sr7v6ys5jhq96 -n env-ar1sr7v6ys5jhq96 \
+  info        --field-manager=fabric8-kubernetes-client \
+  info        --type=merge --subresource status \
+  info        --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'
+  info  
+  info    --field-manager=fabric8-kubernetes-client matches the operator's manager so this patch
+  info    doesn't leave a stale 'kubectl-patch' entry in .metadata.managedFields.
+  info    See: references/debug.md#admission-webhook-blocks-spec-changes
+
+Unrecoverable-cache check
+  OK    no 'can not be recovered' events
+
+Pod images vs spec.imageRegistry
+  OK    all 41 non-istio container images use jfrog.internal.microstrategy.com
+
+Pod health
+  WARN  8 pod(s) not Running/Completed:
+    mstr-env-rtbin-integrity-service-8475979d5-m685j             CrashLoopBackOff
+    mstr-env-rtbin-modeling-server-job-29707290-5j25k            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-fgktp            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-lbf2k            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-lwxtg            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-rfskd            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-snts4            StartError
+    mstr-env-rtbin-modeling-server-job-29707290-sxwcg            StartError
+
+Init Jobs (library/mobile bootstrap)
+  OK    library-init and mobile-init Jobs are Complete
+
+Platform Analytics warehouse (paconsumer)
+  OK    no paconsumer pod in a crash/error state (migration not deep-checked)
+
+Operator-owned secret ownership
+  OK    no stale kubectl-patch/edit managers on mstr-env-rtbin-ai-service-config
+
+Verdict
+  STUCK  one or more red signals above. Fix the highest-priority one first:
+    1. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart
+    2. stale operator status writes    → restart operator pod (admin)
+    3. controllerState != RUNNING      → kubectl patch override (see check above) before applies
+    4. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper
+    5. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog
+    6. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)
+    7. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)

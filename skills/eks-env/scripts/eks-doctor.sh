@@ -17,12 +17,25 @@
 #      Signature: spec says JFrog but pods still on mstrcmcdev.azurecr.io.
 #      Means a previous JFrog pivot never propagated.
 #
+#   3. spec.microstrategyVersion ahead of the assets the operator ships.
+#      Signature: a missing tags-cmc-<ver>.json / microstrategy-<ver>.tgz, or
+#      every service reported NOT_FOUND while the pods are Running.
+#      See: references/known-issues.md#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags
+#
+#   4. integrity-service CrashLoopBackOff — a Test Center migrator defect that
+#      skipped its upgrade DDL, not an image-pin problem.
+#      See: references/debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl
+#
 # Read-only — no mutations. Returns 0 if all signals are green, 1 if any are
 # red. Output is colored when stdout is a TTY.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/resolve-ns.sh"
+# Verdict classifiers live in their own file so they can be unit-tested against
+# captured .status.errorMessage strings without a cluster. See doctor-checks.sh
+# and scripts/test/eks_doctor_test.sh.
+source "$SCRIPT_DIR/doctor-checks.sh"
 EKS_DIR="${EKS_DIR:-/Users/xuyin/Documents/Repository/eks}"
 
 # --- terminal colors ---------------------------------------------------------
@@ -44,11 +57,14 @@ usage() {
 Usage: eks-doctor.sh <namespace|alias>
 
 Read-only health probe. Flags:
+  - spec.microstrategyVersion ahead of the operator's shipped charts/tags
   - operator unrecoverable-cache pattern (NoUpdate / can not be recovered)
   - generation gap (operator behind spec)
   - stale operator status writes
   - pod-image / spec.imageRegistry mismatch
   - basic pod health summary
+  - Platform Analytics (paconsumer) warehouse migration
+  - Test Center integrity-service migrator DDL gap
 
 Examples:
   eks-doctor.sh u6btx
@@ -69,8 +85,11 @@ export KUBECONFIG="$KUBECONFIG_PATH"
 # Cache the CR JSON once. --show-managed-fields is required: kubectl strips
 # managedFields from -o json by default since v1.28, and we need them to
 # detect operator status freshness.
-CR_JSON=$(kubectl get mstrenvironment "$NS" -n "$NS" --show-managed-fields -o json 2>/dev/null) || {
-  echo "Error: cannot fetch mstrenvironment/$NS in $NS" >&2
+# The CR name is derived, never assumed equal to the namespace — 45 of 76 envs
+# name it something else (osk33 -> mci-osk33-dev). See resolve-ns.sh.
+CR_NAME=$(resolve_cr_name "$NS") || exit 1
+CR_JSON=$(kubectl get mstrenvironment "$CR_NAME" -n "$NS" --show-managed-fields -o json 2>/dev/null) || {
+  echo "Error: cannot fetch mstrenvironment/$CR_NAME in $NS" >&2
   exit 1
 }
 
@@ -93,7 +112,13 @@ SPEC_REGISTRY=$(jq_get '.spec.imageRegistry')
 OVERALL_OK=1
 
 # --- 1. CR header ------------------------------------------------------------
-hdr "MstrEnvironment $NS"
+# Show the CR name explicitly when it differs from the namespace, so the header
+# matches what you would type in a kubectl command for this env.
+if [[ "$CR_NAME" == "$NS" ]]; then
+  hdr "MstrEnvironment $NS"
+else
+  hdr "MstrEnvironment $CR_NAME (namespace $NS)"
+fi
 info "uid              $CR_UID"
 info "spec.version     ${SPEC_VER:-<unset>}"
 info "spec.build       ${SPEC_BUILD:-<unset>}"
@@ -102,6 +127,43 @@ info "installed.ver    ${INST_VER:-<unset>}"
 info "installed.build  ${INST_BUILD:-<unset>}"
 info "ctrl/env state   ${CTRL:-?}/${ENV_STATUS:-?}"
 [[ -n "$ERR_MSG" ]] && warn "errorMessage:    $ERR_MSG"
+
+# --- 1b. Operator asset availability (spec.microstrategyVersion) -------------
+# Deliberately first among the diagnostics: when this is red, it is the root
+# cause and most checks below it report derived nonsense. The operator image and
+# its mstr-env-config ConfigMap bundle per-version assets that stop at the
+# operator's own build, so a CR whose spec.microstrategyVersion is ahead of that
+# wedges every upgrade while the pods keep running normally.
+hdr "Operator asset availability (spec.microstrategyVersion)"
+VERSION_AHEAD=$(classify_version_ahead "$ERR_MSG" "$SPEC_VER")
+if [[ -z "$VERSION_AHEAD" ]]; then
+  ok "no missing per-version operator asset reported"
+else
+  VA_KIND="${VERSION_AHEAD%% *}"
+  VA_VER="${VERSION_AHEAD#* }"
+  case "$VA_KIND" in
+    tags)    fail "operator has no /etc/config/tags-cmc-$VA_VER.json — it cannot map ANY service" ;;
+    chart)   fail "operator has no helm chart microstrategy-$VA_VER.tgz — the build cannot finalize" ;;
+    build)   fail "operator could not load the build for version $VA_VER" ;;
+    cascade) fail "every service reports NOT_FOUND for version $VA_VER — the operator mapped none of them" ;;
+  esac
+  info "  spec.microstrategyVersion=${SPEC_VER:-<unset>} is ahead of what this operator ships."
+  info "  The operator bundles per-version assets that stop at its own build:"
+  info "    charts  /home/mstr/operator/helm/microstrategy-<ver>.tgz"
+  info "    tags    /etc/config/tags-cmc-<ver>.json"
+  if [[ "$VA_KIND" == "cascade" ]]; then
+    info "  The NOT_FOUND-everything list is the tell. This is a version-label problem,"
+    info "  not a service problem — do NOT chase the individual services named above."
+    info "  The per-service checks below are suppressed for exactly this reason."
+  fi
+  info "  Confirm what the operator actually has:"
+  info "    kubectl exec deploy/mstr-operator-deployment -n mstr-operator -- ls /home/mstr/operator/helm"
+  info "  Fix: roll spec.microstrategyVersion back to the newest version the operator"
+  info "  ships (26.08 as of 2026-07-31), which keeps the existing image-tag pins; or"
+  info "  have an admin upgrade the operator to a build that knows $VA_VER."
+  info "  See: references/known-issues.md#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags"
+  OVERALL_OK=0
+fi
 
 # --- 2. Generation gap -------------------------------------------------------
 hdr "Generation alignment"
@@ -159,7 +221,7 @@ else
   info "  you can override status to RUNNING to unblock applies. The operator will overwrite it back"
   info "  to the real value on its next reconcile, so apply your spec change immediately after:"
   info ""
-  info "    kubectl patch mstrenvironment $NS -n $NS \\"
+  info "    kubectl patch mstrenvironment $CR_NAME -n $NS \\"
   info "      --field-manager=fabric8-kubernetes-client \\"
   info "      --type=merge --subresource status \\"
   info "      --patch '{\"status\":{\"controllerState\":\"RUNNING\",\"environmentStatus\":\"RUNNING\",\"serviceStatuses\":null}}'"
@@ -282,12 +344,12 @@ else
       info "  Cause: xargs -P0 chown blew the 256 MiB cgroup limit on the library PVC."
       info "  eks-init-status cannot recover this (no cp process to sample)."
       info "  Manual recovery (stash + marker write, ~5 min, reversible):"
-      info "    See: references/debug.md#common-failure-library-init-mobile-init-change-pv-owner-oomkilled"
+      info "    See: references/debug.md#common-failure-library-init--mobile-init-change-pv-owner-oomkilled"
       OVERALL_OK=0
     else
       info "  Likely cause: bootstrap cp -a hung on slow NFS (post-upgrade fsGroup chown leftover)."
       info "  Run: eks-init-status $NS_INPUT       (throughput, ETA, interactive recovery)"
-      info "  See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check"
+      info "  See: references/debug.md#common-failure-library--mobile-stuck-on-init-job-check-cp--a-hung-on-nfs"
       # Not red — slow progress is normal; eks-init-status decides if intervention is warranted.
     fi
   fi
@@ -302,31 +364,82 @@ fi
 hdr "Platform Analytics warehouse (paconsumer)"
 # Fetch the pod list once, distinguishing a kubectl error (state UNKNOWN) from a
 # genuinely clean list — so a failed query is never reported as a clean bill of
-# health. `… || PAC_LIST_OK=0` keeps the assignment from aborting under set -e.
-PAC_PODS=""; PAC_LIST_OK=1
-PAC_PODS=$(kubectl get pods -n "$NS" --no-headers 2>/dev/null) || PAC_LIST_OK=0
-PAC_CRASH=$(printf '%s\n' "$PAC_PODS" \
-  | awk '$1 ~ /-paconsumer-/ && $3 ~ /CrashLoopBackOff|Error|RunContainerError|CreateContainerError/ {print $1" "$3; exit}' || true)
-if printf '%s' "$ERR_MSG" | grep -qiE 'paconsumer' || [[ -n "$PAC_CRASH" ]]; then
-  fail "paconsumer unhealthy — Platform Analytics warehouse migration is likely aborting"
-  [[ -n "$PAC_CRASH" ]] && info "  pod: $PAC_CRASH"
-  if [[ -n "$SPEC_BUILD" && -n "$INST_BUILD" && "$SPEC_BUILD" != "$INST_BUILD" ]]; then
-    info "  this is freezing the upgrade: spec.build=$SPEC_BUILD vs installed.build=$INST_BUILD"
-    info "  (the operator will not finalize the build while paconsumer is ERROR)"
-  fi
-  info "  The container log only shows the wrapper exit; the real failing SQL STATEMENT"
-  info "  is in the repository Postgres log on the PVC (db platform_analytics_wh, psql -U mstr):"
-  info "    /pv/<env-id>/repository/log/postgresql-<Day>.log"
-  info "  Two causes: (A) stale etl_pa_version marker -> 'column already exists' (INSERT the"
-  info "  missing marker into the live table + backup CSV; do NOT drop columns);"
-  info "  (B) guardless DROP -> 'relation does not exist' (create an mstr_pa-owned stub table)."
-  info "  See: references/debug.md#common-failure-paconsumer-crashloop-platform-analytics-warehouse-migration-aborts-upgrade-frozen"
-  OVERALL_OK=0
-elif [[ "$PAC_LIST_OK" -eq 0 ]]; then
-  warn "could not list pods in $NS (kubectl error) — paconsumer/PA state UNKNOWN, not confirmed clean"
-else
-  ok "no paconsumer pod in a crash/error state (migration not deep-checked)"
-fi
+# health. `… || SVC_LIST_OK=0` keeps the assignment from aborting under set -e.
+# Shared with the integrity-service check below.
+SVC_PODS=""; SVC_LIST_OK=1
+SVC_PODS=$(kubectl get pods -n "$NS" --no-headers 2>/dev/null) || SVC_LIST_OK=0
+PAC_CRASH=$(crashing_pod "$SVC_PODS" -paconsumer-)
+# The verdict used to be a bare `grep -qiE 'paconsumer'` over errorMessage, which
+# matched `paconsumer:NOT_FOUND` inside the version-ahead cascade and reported a
+# red FAIL while the pod was 2/2 Running with 0 restarts (u6btx, pq2sm).
+case "$(classify_paconsumer "$ERR_MSG" "$PAC_CRASH")" in
+  fail)
+    fail "paconsumer unhealthy — Platform Analytics warehouse migration is likely aborting"
+    [[ -n "$PAC_CRASH" ]] && info "  pod: $PAC_CRASH"
+    if [[ -n "$SPEC_BUILD" && -n "$INST_BUILD" && "$SPEC_BUILD" != "$INST_BUILD" ]]; then
+      info "  this is freezing the upgrade: spec.build=$SPEC_BUILD vs installed.build=$INST_BUILD"
+      info "  (the operator will not finalize the build while paconsumer is ERROR)"
+    fi
+    info "  The container log only shows the wrapper exit; the real failing SQL STATEMENT"
+    info "  is in the repository Postgres log on the PVC (db platform_analytics_wh, psql -U mstr):"
+    info "    /pv/<env-id>/repository/log/postgresql-<Day>.log"
+    info "  Two causes: (A) stale etl_pa_version marker -> 'column already exists' (INSERT the"
+    info "  missing marker into the live table + backup CSV; do NOT drop columns);"
+    info "  (B) guardless DROP -> 'relation does not exist' (create an mstr_pa-owned stub table)."
+    info "  See: references/debug.md#common-failure-paconsumer-crashloop-platform-analytics-warehouse-migration-aborts-upgrade-frozen"
+    OVERALL_OK=0
+    ;;
+  cascade)
+    ok "paconsumer is named NOT_FOUND only by the version-ahead cascade — PA verdict suppressed"
+    info "  Every service reads NOT_FOUND because the operator could not load the version's"
+    info "  tags file, so this says nothing about the PA warehouse migration. Fix the"
+    info "  spec.microstrategyVersion wedge reported at the top, then re-run this check."
+    ;;
+  nonfatal)
+    warn "paconsumer reported $(service_status "$ERR_MSG" paconsumer) — not a migration abort, no PA action needed"
+    ;;
+  clear)
+    if [[ "$SVC_LIST_OK" -eq 0 ]]; then
+      warn "could not list pods in $NS (kubectl error) — paconsumer/PA state UNKNOWN, not confirmed clean"
+    else
+      ok "no paconsumer pod in a crash/error state (migration not deep-checked)"
+    fi
+    ;;
+esac
+
+# --- 6d. Test Center integrity-service (migrator skipped its upgrade DDL) ----
+# A product-side defect, older than and independent of the version-ahead wedge.
+# Test Center has no Flyway/Liquibase: test-center-service-migrator.jar picks
+# upgrade scripts for versions in the range (installed, target], exclusive at
+# the start, where installed = max(version) from mstr_test_center.meta. Any DDL
+# added to upgrade/<ver>/ after a DB was first stamped <ver> is therefore skipped
+# forever, and the service crashes on the first query naming a missing column.
+hdr "Test Center integrity-service"
+INT_CRASH=$(crashing_pod "$SVC_PODS" -integrity-service-)
+case "$(classify_integrity_service "$ERR_MSG" "$INT_CRASH")" in
+  fail)
+    fail "integrity-service is failing — Test Center migrator skipped its upgrade DDL"
+    [[ -n "$INT_CRASH" ]] && info "  pod: $INT_CRASH"
+    info "  NOT an image-pin problem: it reproduces on both the m2021 and m2608 tags."
+    info "  The head of the pod log looks healthy — the crash is an ApplicationReadyEvent"
+    info "  listener failing after Tomcat is already up, so read the TAIL:"
+    info "    kubectl logs <integrity-service pod> -n $NS --tail=80"
+    info "  A migrator that applied nothing prints 'The upgrade meta files are:' with an"
+    info "  empty list, then 'upgrade database from version X to version X'."
+    info "  Fix: apply the skipped upgrade/<ver>/ scripts against mstr_test_center_service,"
+    info "  then delete the pod. Extract the DDL from the image rather than guessing —"
+    info "  the runbook's copy is verified on 54nav only."
+    info "  See: references/debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl"
+    OVERALL_OK=0
+    ;;
+  clear)
+    if [[ "$SVC_LIST_OK" -eq 0 ]]; then
+      warn "could not list pods in $NS (kubectl error) — integrity-service state UNKNOWN, not confirmed clean"
+    else
+      ok "integrity-service not in a crash/error state"
+    fi
+    ;;
+esac
 
 # --- 7. Operator-owned secret ownership -------------------------------------
 hdr "Operator-owned secret ownership"
@@ -360,12 +473,14 @@ if [[ "$OVERALL_OK" -eq 1 ]]; then
   exit 0
 else
   printf "  ${C_RED}${C_BOLD}STUCK${C_RESET}  one or more red signals above. Fix the highest-priority one first:\n"
-  printf "    1. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart\n"
-  printf "    2. stale operator status writes    → restart operator pod (admin)\n"
-  printf "    3. controllerState != RUNNING      → kubectl patch override (see check above) before applies\n"
-  printf "    4. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper\n"
-  printf "    5. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog\n"
-  printf "    6. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)\n"
-  printf "    7. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)\n"
+  printf "    1. spec.microstrategyVersion ahead → roll the version back to what the operator ships (known-issues.md)\n"
+  printf "    2. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart\n"
+  printf "    3. stale operator status writes    → restart operator pod (admin)\n"
+  printf "    4. controllerState != RUNNING      → kubectl patch override (see check above) before applies\n"
+  printf "    5. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper\n"
+  printf "    6. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog\n"
+  printf "    7. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)\n"
+  printf "    8. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)\n"
+  printf "    9. integrity-service CrashLoop     → apply the skipped Test Center upgrade DDL (debug.md integrity-service section)\n"
   exit 1
 fi

@@ -102,6 +102,10 @@ main() {
   [[ -f "$kubeconfig" ]] || { echo "Error: kubeconfig not found: $kubeconfig" >&2; return 1; }
   [[ -f "$yaml" ]]       || { echo "Error: YAML not found: $yaml" >&2; return 1; }
 
+  # cr_name is resolved inside the apply branch below, not here: --no-apply is a
+  # purely local YAML edit and must not require cluster contact (or an existing CR).
+  local cr_name=""
+
   echo "Namespace:        $ns"
   echo "Branch:           $branch"
   [[ -n "$build" ]] && echo "Build:            $build"
@@ -175,13 +179,16 @@ main() {
   if [[ "$do_apply" -eq 1 ]]; then
     echo "Applying ..."
     KUBECONFIG="$kubeconfig" kubectl apply -f "$yaml"
+    # Resolved after the apply so this also works when the manifest just created
+    # the CR. See resolve-ns.sh for why the name cannot be assumed.
+    cr_name=$(KUBECONFIG="$kubeconfig" resolve_cr_name "$ns") || return 1
     echo
     echo "Status:"
-    KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+    KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
       -o custom-columns=NAME:.metadata.name,ENV:.status.environmentStatus,CTRL:.status.controllerState,GEN:.metadata.generation,INSTGEN:.status.installedGeneration
     echo
     echo "Watch with:"
-    echo "  KUBECONFIG=$kubeconfig kubectl get mstrenvironment $ns -n $ns -w"
+    echo "  KUBECONFIG=$kubeconfig kubectl get mstrenvironment $cr_name -n $ns -w"
   else
     echo "YAML patched (no apply). Apply manually with:"
     echo "  KUBECONFIG=$kubeconfig kubectl apply -f $yaml"

@@ -108,7 +108,8 @@ immediately:
 ```bash
 KC=/Users/xuyin/Documents/Repository/eks/$(resolve_ns v85h4).kubeconfig
 NS=$(resolve_ns v85h4)
-kubectl --kubeconfig "$KC" patch mstrenvironment "$NS" -n "$NS" \
+CR=$(KUBECONFIG="$KC" resolve_cr_name "$NS")   # the CR is often NOT named after the namespace
+kubectl --kubeconfig "$KC" patch mstrenvironment "$CR" -n "$NS" \
   --field-manager=fabric8-kubernetes-client \
   --type=merge --subresource status \
   --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'
@@ -124,9 +125,10 @@ patch has to come immediately after.
 ```bash
 KC=/Users/xuyin/Documents/Repository/eks/$(resolve_ns v85h4).kubeconfig
 NS=$(resolve_ns v85h4)
+CR=$(KUBECONFIG="$KC" resolve_cr_name "$NS")
 
 # CR points at user-owned secret
-kubectl --kubeconfig "$KC" get mstrenvironment "$NS" -n "$NS" \
+kubectl --kubeconfig "$KC" get mstrenvironment "$CR" -n "$NS" \
   -o jsonpath='{.spec.aiConfigSecret}{"\n"}'
 
 # Operator translated both keys

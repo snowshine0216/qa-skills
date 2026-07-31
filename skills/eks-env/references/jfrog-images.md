@@ -159,7 +159,9 @@ Full background and the prevention pattern (use the wrappers, never
 
 ```bash
 export KUBECONFIG=$EKS_DIR/<ns>.kubeconfig
-kubectl get mstrenvironment <ns> -n <ns> \
+# No CR name — the namespace holds exactly one CR and it is usually NOT named
+# after the namespace (45 of 76 envs); NAME below prints what it is really called.
+kubectl get mstrenvironment -n <ns> \
   -o custom-columns=NAME:.metadata.name,ENV:.status.environmentStatus,\
 CTRL:.status.controllerState,GEN:.metadata.generation,INSTGEN:.status.installedGeneration
 

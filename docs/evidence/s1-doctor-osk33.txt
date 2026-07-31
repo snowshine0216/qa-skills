@@ -1,0 +1,50 @@
+
+MstrEnvironment mci-osk33-dev (namespace env-sjqgjxjkk9az583p)
+  info  uid              9cea609f-d6d6-4cc4-918d-b9a5741dabd9
+  info  spec.version     26.08
+  info  spec.build       11.6.0800.0162
+  info  spec.registry    jfrog.internal.microstrategy.com/mstr-docker-ci-virtual
+  info  installed.ver    26.08
+  info  installed.build  11.6.0800.0162
+  info  ctrl/env state   RUNNING/RUNNING
+
+Generation alignment
+  OK    metadata.generation (119) caught up with installedGeneration (119)
+
+Operator status freshness
+  WARN  operator status write is 17min old (2026-07-31T03:52:37Z)
+
+Admission webhook readiness
+  OK    controllerState=RUNNING, environmentStatus=RUNNING — webhook will accept spec applies
+
+Unrecoverable-cache check
+  OK    no 'can not be recovered' events
+
+Pod images vs spec.imageRegistry
+  FAIL  1/40 pod containers run from a registry other than jfrog.internal.microstrategy.com
+  info    Sample mismatched images:
+    python:3.12
+  info    Likely cause: a previous spec change (JFrog pivot) never rolled out.
+  info    If the unrecoverable-cache check above is also red, restart operator first.
+
+Pod health
+  OK    all pods Running/Completed
+
+Init Jobs (library/mobile bootstrap)
+  OK    library-init and mobile-init Jobs are Complete
+
+Platform Analytics warehouse (paconsumer)
+  OK    no paconsumer pod in a crash/error state (migration not deep-checked)
+
+Operator-owned secret ownership
+  OK    no stale kubectl-patch/edit managers on mstr-env-tesjx-ai-service-config
+
+Verdict
+  STUCK  one or more red signals above. Fix the highest-priority one first:
+    1. operator unrecoverable cache    → eks-resume (CR-side); falls back to operator pod restart
+    2. stale operator status writes    → restart operator pod (admin)
+    3. controllerState != RUNNING      → kubectl patch override (see check above) before applies
+    4. stale ai-service secret owner   → eks-clear-err, then re-run the wrapper
+    5. pod-image / registry drift      → fix operator + admission first, then re-run eks-jfrog
+    6. library/mobile init OOMKilled   → manual stash+marker (debug.md change-pv-owner section)
+    7. paconsumer / PA migration       → read warehouse PG log, INSERT etl_pa_version marker (debug.md PA section)

@@ -17,14 +17,17 @@ get_version() {
     return 1
   fi
 
+  local cr_name
+  cr_name=$(KUBECONFIG="$kubeconfig" resolve_cr_name "$ns") || return 1
+
   local desired installed internal_revision build_number
-  desired=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+  desired=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
     -o jsonpath='{.spec.microstrategyVersion}' 2>/dev/null)
-  installed=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+  installed=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
     -o jsonpath='{.status.installedVersion}' 2>/dev/null)
-  internal_revision=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+  internal_revision=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
     -o jsonpath='{.spec.internalRevision}' 2>/dev/null)
-  build_number=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
+  build_number=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
     -o jsonpath='{.status.installedBuildNumber}' 2>/dev/null)
 
   echo "Namespace:         $ns"

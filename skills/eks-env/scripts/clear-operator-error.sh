@@ -68,6 +68,9 @@ main() {
 
   export KUBECONFIG="$kubeconfig"
 
+  local cr_name
+  cr_name=$(resolve_cr_name "$ns") || return 1
+
   echo "Namespace: $ns"
   echo "Secret:    $secret"
   echo "Manager:   $manager (will be removed)"
@@ -107,7 +110,7 @@ PY
   local now
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "Resetting mstrenvironment .status to RUNNING/COMPLETED ..."
-  kubectl patch mstrenvironment "$ns" -n "$ns" \
+  kubectl patch mstrenvironment "$cr_name" -n "$ns" \
     --field-manager=fabric8-kubernetes-client \
     --subresource status --type=merge -p "{
     \"status\": {
@@ -126,7 +129,7 @@ PY
   echo
 
   echo "Status now:"
-  kubectl get mstrenvironment "$ns" -n "$ns" \
+  kubectl get mstrenvironment "$cr_name" -n "$ns" \
     -o custom-columns=NAME:.metadata.name,ENV:.status.environmentStatus,CTRL:.status.controllerState,ACTION:.status.actionStatus.status,GEN:.metadata.generation,INSTGEN:.status.installedGeneration
   echo
 
@@ -136,7 +139,7 @@ PY
   # as recurring `NoUpdate ... can not be recovered` events. If we see it, no
   # further CR-side patch helps — the operator pod must be restarted.
   local cr_uid
-  cr_uid=$(kubectl get mstrenvironment "$ns" -n "$ns" -o jsonpath='{.metadata.uid}' 2>/dev/null || true)
+  cr_uid=$(kubectl get mstrenvironment "$cr_name" -n "$ns" -o jsonpath='{.metadata.uid}' 2>/dev/null || true)
   if [[ -z "$cr_uid" ]]; then
     echo "NOTE: could not read CR uid; skipping post-fix verification."
     echo "Next: re-apply your spec change."

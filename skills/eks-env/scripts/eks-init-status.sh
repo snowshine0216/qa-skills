@@ -25,7 +25,7 @@
 # PROGRESSING throws away work — only delete when truly hung and the
 # original NFS load source is gone.
 #
-# See: references/debug.md#common-failure-library-mobile-stuck-on-init-job-check
+# See: references/debug.md#common-failure-library--mobile-stuck-on-init-job-check-cp--a-hung-on-nfs
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -141,7 +141,7 @@ for JOB in $JOBS_RAW; do
       info "  Cause: xargs -P0 chown spawns ~thousands of concurrent processes,"
       info "         each ~2-3 MiB resident — blows the 256 MiB cgroup limit."
       info "  Pre-chowning does NOT help (process count is what OOMs, not the work)."
-      info "  Recovery: see references/debug.md#common-failure-library-init-mobile-init-change-pv-owner-oomkilled"
+      info "  Recovery: see references/debug.md#common-failure-library-init--mobile-init-change-pv-owner-oomkilled"
       info "    (5-step manual stash + marker write, ~5 min, fully reversible)"
     fi
     continue
