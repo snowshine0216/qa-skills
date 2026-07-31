@@ -1,8 +1,39 @@
 # Feasibility — excluding linked defects from jira/github evidence on a backtest or replay
 
-**Status: feasibility note, not a brief. Nothing is scheduled.** Written 2026-07-31 in answer to
-"for backtest / replay when jira and github fetch PRs, they should exclude the linked internal
-defects — check if it's feasible".
+> **SUPERSEDED IN PART, 2026-07-31.** Two claims in the original version of this note were wrong,
+> both corrected below and both in the same direction: **the leak is real, live, and already in the
+> golden fixture**, and **a `relation`-based filter is the wrong axis and would not catch it.**
+> The implementation brief is [`fix-backtest-leakage.md`](fix-backtest-leakage.md); this file is
+> kept for the survey of insertion points and the caveats that still hold.
+
+**Status: feasibility note. The work is now scheduled — see
+[`fix-backtest-leakage.md`](fix-backtest-leakage.md).** Written 2026-07-31 in answer to "for
+backtest / replay when jira and github fetch PRs, they should exclude the linked internal defects —
+check if it's feasible".
+
+## Corrections (verified against live Jira, 2026-07-31)
+
+**BCIN-8194 DOES have internal defects: BCIN-9138 and BCIN-9165.** The original note said it had
+none, on the strength of its `jira_related_issues_BCIN-8194.md` inventory reading
+`linked internal defect | _none_`. That artifact was fetched **2026-07-17**; the two defects were
+created **2026-07-20** and **2026-07-21**. The artifact was not wrong when written — it was stale,
+which is the exact failure Stage 3 step 6's freshness check exists to surface, and a reminder not
+to answer a question about the live tree from a three-week-old capture.
+
+**A `relation` filter would not catch them, and this kills the design the original note
+recommended.** Both defects attach through the **parent field** — `parent = BCIN-8194` returns
+both — so in inventory terms they are `child` rows, not `linked_internal_defect` rows. The only
+issue reachable by `linkedIssues(BCIN-8194)` is `DOC-832`. Filtering on
+`relation = linked_internal_defect` would let both defects through untouched.
+
+The right discriminators are the **`type` column** (`Defect`, which the inventory table already
+carries) and, better, a **date cutoff** — see the brief.
+
+**The leak is not hypothetical; it is already in the shipped evidence.** The 2026-07-28 run's
+traceability table keys `PR-23950` and `PR-23969` to "BCIN-9138 (child of BCIN-8194)", and its own
+legend admits the key "post-dates the phase-1 Jira fetch". Two of the 21 ids in
+`github_change_set_BCIN-8194.golden.json` therefore trace to a defect filed after the feature was
+implemented.
 
 ## The problem, stated
 
@@ -51,17 +82,10 @@ most likely excluding XF articles whose provenance names the feature under test.
 
 ## Four caveats, each verified against the real artifacts
 
-**1. BCIN-8194 cannot demonstrate this.** Its own
-`jira_related_issues_BCIN-8194.md` inventory reads:
-
-```
-| linked customer defect | _none_ | — | — | — | — |
-| linked internal defect | _none_ | — | — | — | — |
-```
-
-with the note *"BCIN-8194 has zero native issue links."* The exclusion would be a **no-op** on this
-feature. Implementing it against BCIN-8194 would produce a change that passes every test and
-demonstrates nothing; a feature with real linked defects is needed to prove it works.
+**1. ~~BCIN-8194 cannot demonstrate this.~~ WRONG — see the corrections above.** BCIN-8194 carries
+two internal defects, `BCIN-9138` and `BCIN-9165`, both attached through the parent field and both
+created after the phase-1 fetch that reported none. It is in fact the ideal feature to prove the
+fix on, because the leak it produces is already visible in the committed evidence.
 
 **2. The real artifact does not use the mandated vocabulary, and a strict filter would silently
 match nothing.** That same file writes `child (parent field)`, `subtask of BCIN-9107`,

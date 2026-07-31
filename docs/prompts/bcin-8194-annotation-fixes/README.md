@@ -18,8 +18,16 @@ deliberate: these are copy-paste artifacts, not source.
 | # | Task | File | Model | Cost |
 |---|---|---|---|---|
 | 1 | EYE checks 6.7 and 3.8 — the two that need no run | [`eye-checks.md`](eye-checks.md) | **Opus** | ~1h |
-| 2 | The e2e run, watched — phase-by-phase eyeball, checks 1.6 / 3.7 / 3.9, and a two-arm exhaustive-vs-legacy comparison | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | ~13h (two arms) + pauses. **Feature: BCIN-8194**, `--dry-run` |
-| 3 | EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
+| 2 | **Fix the backtest look-ahead leak** — must land before the run | [`fix-backtest-leakage.md`](fix-backtest-leakage.md) | **Opus** design, Sonnet implementation | code change, no run |
+| 3 | The e2e run, watched — phase-by-phase eyeball, checks 1.6 / 3.7 / 3.9, and a two-arm exhaustive-vs-legacy comparison | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | ~13h (two arms) + pauses. **Feature: BCIN-8194**, `--dry-run` |
+| 4 | EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
+
+**Why the leak fix comes before the run.** The e2e run produces the artifact every later
+calibration is scored against. BCIN-8194's tree contains two Defects created *after* its
+implementation — `BCIN-9138` (2026-07-20) and `BCIN-9165` (2026-07-21) — and the 2026-07-28 run
+already keys `PR-23950` and `PR-23969` to the first of them. Running again with the leak open bakes
+post-release knowledge into the new baseline, and every backtest after it inherits the
+contamination.
 
 **Run them in that order.** Start with [`eye-checks.md`](eye-checks.md) — it needs no run, takes
 about an hour, and closes the two checks that are blocking nothing else.
@@ -149,16 +157,14 @@ The scoped gate both prompts use runs in ~70s:
 npx vitest run skills/qa-plan-orchestrator/scripts/test/spine/ skills/qa-plan-orchestrator/scripts/test/skillGovernance/ && npm run ratchet:qpo && npm run ratchet:trace
 ```
 
-## Feasibility notes (no work scheduled)
+## Background notes
 
-- [`backtest-defect-exclusion.md`](backtest-defect-exclusion.md) — can a backtest/replay exclude
-  linked internal defects from the jira and github legs, so the planner is not handed the answer
-  key? **Yes, and cheaply**: `relation` is already a mandated closed vocabulary containing
-  `linked_internal_defect`, and `linkedKeySet.mjs` reads only the `key` column today. Four caveats
-  are recorded there, of which two matter most — **BCIN-8194 has zero linked defects, so it cannot
-  demonstrate the feature**, and the cross-functional wiki lane mines its articles *from defect
-  reports*, so scrubbing phase 1 alone still leaks the same defects' lessons back in at phase 0 and
-  phase 4.5.
+- [`backtest-defect-exclusion.md`](backtest-defect-exclusion.md) — the original feasibility survey
+  for the leak fix, kept for its map of insertion points. **Two of its claims were wrong and are
+  corrected at the top of the file**, both in the same direction: the leak is live and already in
+  the golden fixture, and a `relation`-based filter is the wrong axis — BCIN-8194's two defects
+  attach through the PARENT field, so they are `child` rows and `relation = linked_internal_defect`
+  matches neither. The scheduled work is [`fix-backtest-leakage.md`](fix-backtest-leakage.md).
 
 ## Also loose, not yet prompted
 
