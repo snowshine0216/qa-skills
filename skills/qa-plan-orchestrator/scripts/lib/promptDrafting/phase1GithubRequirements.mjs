@@ -12,13 +12,14 @@
 // the same time — the dispatcher stays there.
 import { renderKeySearchList } from '../evidence/linkedKeySet.mjs'
 import { RAW_DIFF_PART_LIMIT_BYTES } from '../evidence/rawDiffSplit.mjs'
+import { buildBacktestGithubBlock } from './backtestCutoffPromptBlocks.mjs'
 
 const ctxPath = (runDir, name) => `${runDir}/context/${name}`
 
 // Requirement 5, first half: the search set. BCIN-8194's implementation was
 // keyed to child STORIES, and the old clause asked only for child DEFECTS — the
 // 2026-07-28 pilot found the real change set by the agent's own initiative.
-function githubKeyExpansionRequirement(featureId, runDir, keys) {
+function githubKeyExpansionRequirement(featureId, runDir, keys, exclusions) {
   const ctx = (name) => ctxPath(runDir, name)
   return `0. Key expansion — do this FIRST, before any search.
    — Read ${ctx(`jira_related_issues_${featureId}.md`)} and take the key set from its \`## Linked Key Inventory\` table. Read it from the FILE; do not reconstruct it from what you remember of the ticket.
@@ -36,7 +37,7 @@ function githubKeyExpansionRequirement(featureId, runDir, keys) {
        Rules:
        - One row per key, and a row for EVERY key in the set — including the ones that matched nothing. A key with zero matches is a fact; a key silently dropped is a coverage hole nobody can see.
        - \`searched\` MUST be \`yes\` or \`no\`; \`no\` requires the reason in the row's \`source\` cell.
-       - \`source\` names where the key came from: \`linked_key_inventory\`, \`jira_comment\`, or \`dispatch_key_set\`.`
+       - \`source\` names where the key came from: \`linked_key_inventory\`, \`jira_comment\`, or \`dispatch_key_set\`.${buildBacktestGithubBlock(exclusions)}`
 }
 
 // Requirement 5, second half: the diff summary, and the Jira comment stream as
@@ -118,12 +119,12 @@ function githubTraceabilityRequirement(featureId, runDir) {
    — After writing, verify the file exists before returning.`
 }
 
-export function buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys = []) {
+export function buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys = [], exclusions) {
   const keys = linkedKeys.length > 0 ? linkedKeys : [featureId]
   return [
     'Required artifacts (write ALL FOUR):',
     '',
-    githubKeyExpansionRequirement(featureId, runDir, keys),
+    githubKeyExpansionRequirement(featureId, runDir, keys, exclusions),
     '',
     githubDiffSummaryRequirement(featureId, runDir),
     '',

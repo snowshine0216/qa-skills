@@ -20,10 +20,24 @@ import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../knowledge/w
 import { recordStep, recordFailedStep } from '../trace/stepTrace.mjs'
 import { enrichConfluencePageTitle } from './confluenceTitleEnrichment.mjs'
 import { enrichFeatureSummaryFromJira } from './jiraSummaryEnrichment.mjs'
+import { readBacktestLeakKeys } from '../evidence/backtestLeakKeysIO.mjs'
+import { filterBacktestLeakedArticles } from '../evidence/backtestArticleFilter.mjs'
 
 export const WIKI_RETRIEVAL_STEP = 'wiki_knowledge_retrieval'
 
 const step = (runDir, name, status, reason) => recordStep(runDir, { phaseId: 'phase0', name, status, reason })
+
+// Drops wiki articles that name the feature under test or a cutoff-excluded
+// key, and says which. Returns its input untouched on a normal run.
+async function withoutBacktestLeaks({ retrieved, featureId, runDir, task }) {
+  const leakKeys = await readBacktestLeakKeys({ featureId, runDir, task })
+  if (leakKeys.size === 0) return retrieved
+  const { articles, dropped } = filterBacktestLeakedArticles(retrieved.articles || [], leakKeys)
+  for (const entry of dropped) {
+    console.log(`[wiki] BACKTEST: article withheld — ${entry.slug} names ${entry.matchedKeys.join(', ')}`)
+  }
+  return { ...retrieved, articles }
+}
 
 // Non-fatal query-text enrichment (jira summary, confluence page title) +
 // wiki knowledge retrieval/write. Split out of runPhase0 (batch-8) purely to
@@ -35,11 +49,16 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
     const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
     const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
     run.wiki_query_texts = wikiQueryTexts
-    const wikiKnowledge = await loadRelevantKnowledge({
+    const retrieved = await loadRelevantKnowledge({
       queryTexts: wikiQueryTexts,
       limit: 5,
       excludeType: 'cross_functional',
     })
+    // Backtest lane. This site excludes cross_functional already, but it can
+    // still return a domain/operational article compiled from THIS feature's
+    // own earlier run — self-citation, and on a replay it is knowledge from
+    // after the date being replayed. Inert on a normal run.
+    const wikiKnowledge = await withoutBacktestLeaks({ retrieved, featureId, runDir, task })
     if (wikiKnowledge.articles.length > 0) {
       await writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledge })
     } else {
