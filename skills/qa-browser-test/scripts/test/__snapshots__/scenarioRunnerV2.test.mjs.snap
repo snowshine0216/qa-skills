@@ -11,13 +11,32 @@ exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTex
 2. Read only the files your task touches — \`domain-skills/*\`, \`interaction-skills/*\`,
    \`workflows/*\` under \`skills/strategy-test/\`. Do NOT read the whole tree.
 3. STRATEGY_TEST_RUN_DIR = /runs/strategy/default
-4. When you discover a durable finding, save it via Bash:
-   \`bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json\`
+4. When you discover a durable finding, save it via Bash — and CHECK that it stored:
+
+\`\`\`bash
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json > <finding.json>.out 2>&1
+grep -q '"stored":true' <finding.json>.out || { echo "FINDING NOT STORED"; cat <finding.json>.out; }
+\`\`\`
+
    The finding JSON must satisfy \`lib/strategy-test/findingSchema.mjs\` (required keys:
    captured_at, type, surface, proposed_destination, evidence, finding, snippet, why).
    Stage 6 is the primary capture point for test findings. Stage 5 (object creation)
    should still capture operational findings — new form selectors, iframe quirks, React
    input patterns — that improve the strategy-test skill for future runs.
+
+\`FINDING NOT STORED\` means the finding was DROPPED — it is nowhere on disk, and
+your scenario status says nothing about it. When it fires:
+
+- **Do not retry the capture**, and **do NOT run \`strategy-test-run begin\`.** The run you
+  capture into is opened once by Stage 1 before any unit is dispatched. Beginning one here
+  would open a second store that nothing finalizes, and repeating a call whose run binding is
+  broken cannot heal it — the repair is the orchestrator's \`strategy-test-run rebind\`.
+- **Say so in your result.** Add the finding's own \`finding\` and \`why\` text to
+  \`observations[]\`, plus one entry reading \`FINDING NOT STORED: <the error_code you saw>\`.
+  \`observations[]\` is committed with your result, so that is the only place the observation
+  survives at all — a unit that stays quiet reports success having recorded nothing.
+- **Keep testing.** A capture failure is an instrumentation problem, not a test result: it
+  never changes a step's PASS/FAIL and never blocks the scenario.
 
 
 ## Environment
@@ -161,10 +180,12 @@ cat > /tmp/finding.json <<'JSON'
   "why": "why this matters for future runs"
 }
 JSON
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > /tmp/finding.json.out 2>&1
+grep -q '"stored":true' /tmp/finding.json.out || { echo "FINDING NOT STORED"; cat /tmp/finding.json.out; }
 \`\`\`
 
 One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
+The \`grep\` line is not optional — see the Preflight block for what \`FINDING NOT STORED\` obliges.
 
 Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
 (\`scenario-01:local:1:1\`, \`scenario-01:local:1:2\`, …). The
@@ -195,7 +216,8 @@ cat > /tmp/finding.json <<'JSON'
   "snippet": "command or selector that shows the contradiction"
 }
 JSON
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > /tmp/finding.json.out 2>&1
+grep -q '"stored":true' /tmp/finding.json.out || { echo "FINDING NOT STORED"; cat /tmp/finding.json.out; }
 \`\`\`
 
 Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned

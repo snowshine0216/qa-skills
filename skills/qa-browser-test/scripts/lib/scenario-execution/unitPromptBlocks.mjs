@@ -1,3 +1,9 @@
+// The asserted capture recipe, shared with the Preflight preamble so one prompt cannot
+// teach two forms of the same command. The CONTRACT paragraph (what the marker obliges)
+// is deliberately NOT repeated here: buildPreamble renders it, and buildPreamble is
+// prepended to every unit prompt in every stage, while these two blocks are Stage 6 only.
+import { captureFindingCommand, CAPTURE_FAILURE_MARKER } from '../browser-session/captureFindingCommand.mjs'
+
 // Pure: splice the loaded exec_briefing.md template's `{{SCRATCH_DIR}}` placeholder with
 // the literal per-attempt scratch dir path (Task 2, checklist 3, A8). The caller —
 // buildScenarioPrompt via loadExecBriefing() — owns reading the template file; this
@@ -96,10 +102,11 @@ cat > ${findingPath} <<'JSON'
   "why": "why this matters for future runs"
 }
 JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file ${findingPath} --json
+${captureFindingCommand({ runDir: strategyTestRunDir, findingPath })}
 \`\`\`
 
 One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
+The \`grep\` line is not optional — see the Preflight block for what \`${CAPTURE_FAILURE_MARKER}\` obliges.
 
 Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
 (\`${scenarioId}:local:${generation}:1\`, \`${scenarioId}:local:${generation}:2\`, …). The
@@ -136,7 +143,7 @@ cat > ${findingPath} <<'JSON'
   "snippet": "command or selector that shows the contradiction"
 }
 JSON
-bin/strategy-test-run capture-finding "${strategyTestRunDir}" --from-file ${findingPath} --json
+${captureFindingCommand({ runDir: strategyTestRunDir, findingPath })}
 \`\`\`
 
 Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned
