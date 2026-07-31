@@ -89,7 +89,6 @@ async function buildSerialDispatch(ctx) {
     scenarioId: scenario.id,
     position: testable.indexOf(scenario) + 1,
     c3Enabled: promptOpts.c3Enabled,
-    persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
     boundInvariants: promptOpts.boundInvariants.length,
   }))
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
@@ -98,9 +97,16 @@ async function buildSerialDispatch(ctx) {
 /**
  * I/O: build and persist this round's spawn manifest; returns its path.
  *
- * NOTE: run.preflight / run.capture are populated by the LIVE preflight +
- * capture-capability steps, deferred to a live-agent session (SKILL.md / SKIPPED.md).
- * Until then they are absent → every Phase-2 feature is OFF.
+ * NOTE — read this as the CURRENT state, not a promise. `run.preflight` is GONE: nothing ever
+ * wrote it, and its consumers are retired (see ../browser-session/lanePreflight.mjs). This
+ * comment used to claim a "LIVE preflight" populated both keys; it never did, for either.
+ * `run.capture` SURVIVES and is likewise written by nothing today, so `c3Enabled` is false in
+ * every run that has ever executed and the C3 error-channel block reaches no prompt. It is
+ * kept — not retired with the preflight — because nothing else in the pipeline reads the
+ * runtime console/network channels at all (measured: 0 of 119 dispatched scenario prompts on
+ * this host instruct any such read), and unlike the preflight's hand-counted confirmations its
+ * inputs are machine-derivable — `playwright-cli` 0.1.8 ships both `console` and `network`.
+ * Feeding it is the next item; until then this is a known-dead flag, stated as dead.
  *
  * Task 3 (checklist 3, A8): the exec_briefing.md template is loaded ONCE per stage
  * invocation (not per unit) — loadExecBriefing() is a real file read, and every

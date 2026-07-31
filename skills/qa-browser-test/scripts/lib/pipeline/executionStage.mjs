@@ -108,7 +108,7 @@ export async function runExecution(state, opts) {
 
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({
-      state, runDir, task: stagedTask, stagedRun, preflight: run.preflight,
+      state, runDir, task: stagedTask, stagedRun,
       blocked: batch.blocked, coverageManifest,
     })
   }

@@ -1,21 +1,25 @@
 // skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs
 // Plan-D live-dispatch wiring helpers (pure; no I/O). They compose the Phase-2 signal
-// sources (lane preflight, capture capability, invariants.json) into the opts/commands
-// the live runExecution I/O layer applies at the scenario dispatch + end-of-run.
+// sources (capture capability, invariants.json) into the opts the live runExecution I/O
+// layer applies at the scenario dispatch.
 //
 // Every feature is default-OFF when its producing signal is absent, so a run with no live
-// preflight/capture/invariants yields opts byte-identical to the pre-Plan-D
+// capture/invariants yields opts byte-identical to the pre-Plan-D
 // `buildScenarioPrompt(..., { strategyTestRunDir })` call — the additive-safety contract.
+//
+// `preflight` / `persistenceProbeEnabled` are GONE (eleventh pass). Only `invariants` is
+// actually fed today: it is read from the run dir's invariants.json by `loadInvariantsDoc`.
+// `capture` still has NO writer anywhere in this repo, so `c3Enabled` is false in every run
+// that has ever executed — see the note on `decideCaptureCapability` (captureAdapter.mjs)
+// for why that one is kept rather than retired alongside the preflight channel.
 
 import { bindInvariants } from './invariantOracle.mjs'
-import { buildScratchGcCommands } from '../browser-session/lanePreflight.mjs'
 
 // Pure: derive the Phase-2 buildScenarioPrompt opts.
-//   - c3Enabled               ← capture.c3Enabled (decideCaptureCapability output)
-//   - persistenceProbeEnabled ← preflight.persistenceProbeEnabled (decidePreflightOutcome output)
-//   - boundInvariants         ← bindInvariants(scenario, invariants.json)
+//   - c3Enabled       ← capture.c3Enabled (decideCaptureCapability output)
+//   - boundInvariants ← bindInvariants(scenario, invariants.json)
 // `invariants` accepts either the raw array or the full invariants.json document.
-export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariants, preflight, capture } = {}) {
+export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariants, capture } = {}) {
   if (!strategyTestRunDir) throw new Error('derivePhase2PromptOpts: strategyTestRunDir is required')
   // Total on every input shape: array → as-is; { invariants: array } → unwrap; anything else
   // (null/undefined/missing key/non-array payload) → []. The I/O caller (runExecution) is
@@ -26,19 +30,14 @@ export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariant
   return {
     strategyTestRunDir,
     c3Enabled: capture?.c3Enabled === true,
-    persistenceProbeEnabled: preflight?.persistenceProbeEnabled === true,
     boundInvariants: bindInvariants(scenario ?? {}, invList),
   }
 }
 
-// Pure: decide the end-of-run scratch GC. Scratch objects only exist if the persistence
-// probe ran, so GC is emitted only then. Returns { emit, commands } — the commands are the
-// idempotent, prefix-scoped GC the live orchestrator executes (no-op if no scratch survives).
-export function planEndOfRunScratchGc({ runDir, preflight } = {}) {
-  if (!runDir) throw new Error('planEndOfRunScratchGc: runDir is required')
-  if (preflight?.persistenceProbeEnabled !== true) return { emit: false, commands: [] }
-  return { emit: true, commands: buildScratchGcCommands(runDir) }
-}
+// `planEndOfRunScratchGc` is RETIRED with the persistence probe it existed to clean up after
+// (eleventh pass). It emitted commands only when `preflight.persistenceProbeEnabled` was true,
+// which nothing ever set, so it wrote scratch_gc.json in exactly zero of the runs on this host
+// — and with the probe gone nothing creates a scratch object for it to collect.
 
 // Pure: the commitUnit `parallel` flag is true iff more than one lane is active.
 export function resolveCommitParallel(lanes) {

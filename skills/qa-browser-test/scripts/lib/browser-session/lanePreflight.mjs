@@ -1,9 +1,7 @@
 // skills/qa-browser-test/scripts/lib/browser-session/lanePreflight.mjs
-// Pure Stage-5.5 lane-preflight command builders + fallback decision. The orchestrator
-// (live-golden run) executes the commands; this module only builds them and decides the
-// outcome from observed confirmations. No I/O. (§6.1 / §8.)
-
-import { scratchPrefix } from './sessionName.mjs'
+// What survives of the Stage-5.5 lane preflight: the pure lane-credential var namer and the
+// idle-lapse login-block classifier. The Stage-5.5 preflight ITSELF is fully retired — the
+// hand-open builders (Task 9) and now the outcome decision + scratch GC (eleventh pass). No I/O.
 
 // `buildEditorOpenCommands` / `buildSaveAsProbeCommands` — the Stage-5.5 hand-open builders
 // that emitted `playwright-cli -s=<lane> open <editUrl>` argv for the ORCHESTRATOR to paste —
@@ -25,51 +23,45 @@ import { scratchPrefix } from './sessionName.mjs'
 // Same disposition and the same evidence as Task 9's buildLaneAuthBlock/
 // buildEnsureLanesAuthedBlock, retired from this very module for this very reason.
 //
-// What did NOT come with them: `decidePreflightOutcome` below. It opens nothing, and its shape
-// is still read by live code (`derivePhase2PromptOpts`, `planEndOfRunScratchGc` via
-// `run.preflight`). Note, though, that NOTHING IN THIS REPO WRITES `run.preflight` — so its
-// `persistenceProbeEnabled` signal is `false` in every run that has ever executed, and the
-// degraded-lane count it computes has nowhere to go. That is a real, separate gap; it is
-// recorded here rather than absorbed, because closing it means deciding where a live
-// observation enters the pipeline, which is a design question of its own.
-
-// Pure: end-of-run GC command-builder for scratch objects (Phase-2 §8).
-// Returns the playwright-cli call(s) a live orchestrator runs at end-of-run to list
-// dashboards and delete any matching the qa-<run>-scratch- prefix (orphans from
-// delete-failed / zombie mid-Save-As). Prefix-scoped so it can NEVER touch lane
-// sessions or the canonical object.
+// `decidePreflightOutcome` and `buildScratchGcCommands` are RETIRED as of the eleventh pass,
+// and with them the whole `run.preflight` channel: the `preflight` parameter on
+// `derivePhase2PromptOpts`, `planEndOfRunScratchGc`, `renderPersistenceProbeBlock`,
+// `scenarioPersists`, and `scratchPrefix`/`deriveScratchObjectName`.
 //
-// Plan-D wiring (now landed): runExecution's end-of-run branch calls this builder via
-// phase2Wiring.planEndOfRunScratchGc and persists the commands to scratch_gc.json for the
-// live orchestrator to execute (only when the persistence probe ran). EXECUTING the commands
-// still needs a live browser, so it stays a hand-off artifact, not an inline call. The GC is
-// idempotent + prefix-scoped: no-op when no scratch objects matching the prefix exist.
-export function buildScratchGcCommands(runDir) {
-  const prefix = scratchPrefix(runDir)
-  return [
-    ['playwright-cli', 'eval', `/* GC: list dashboards; delete all whose name starts with "${prefix}" */`],
-  ]
-}
-
-// Pure: decide the lane count + persistence-probe flag from observed confirmations.
-//   - editorsConfirmed < requestedLanes -> fall back to max(1, editorsConfirmed), reported
-//   - saveAsConfirmed < 2               -> persistence probe disabled, reported
-// Never silent: a degraded outcome always carries a reason.
-export function decidePreflightOutcome({ requestedLanes, editorsConfirmed, saveAsConfirmed }) {
-  const lanes = Math.max(1, Math.min(requestedLanes, editorsConfirmed))
-  const editorDegraded = editorsConfirmed < requestedLanes
-  const persistenceProbeEnabled = saveAsConfirmed >= 2
-  const reasons = [
-    editorDegraded ? `only ${editorsConfirmed}/${requestedLanes} concurrent editors confirmed — falling back to ${lanes} lane(s)` : null,
-    !persistenceProbeEnabled ? `only ${saveAsConfirmed}/2 concurrent Save-As confirmed — Phase-2 persistence probe disabled` : null,
-  ].filter(Boolean)
-  return {
-    lanes,
-    persistenceProbeEnabled,
-    degraded: reasons.length > 0,
-    reason: reasons.length > 0 ? reasons.join('; ') : null,
-  }
-}
+// The tenth pass filed this as "wired, never fed": two consumers read `run.preflight` and a
+// comment claimed a LIVE preflight populated it, but no code path ever assigned it. Measured,
+// not reasoned — across all 182 `run.json` on this host the key is present in ZERO, and
+// rebuilding all 153 scenario prompts of the BCED-4819 xverify run through the production
+// path (derivePhase2PromptOpts -> buildScenarioPrompt) yields the persistence probe block in
+// ZERO of them.
+//
+// Retired, not fed, because the retirement rule is satisfied for BOTH halves of what it
+// decided — something else already does each job, in code, behind the guard:
+//
+//   - The degraded-LANE half. `ensureLanesAuthed` already decides the effective lane count
+//     from real state: `resolveLaneAccounts` (laneAuth.mjs) falls LOUD to one serial lane on
+//     missing/duplicate lane accounts, and `assertSessionNameFits` refuses the whole plan
+//     before the first CLI call. `decidePreflightOutcome`'s count was computed from a number
+//     a human typed and consumed by nothing.
+//
+//   - The PERSISTENCE half. `scenarioPersists` gated the probe on the scenario's own save
+//     steps, and in the one real corpus exactly 2 of 115 dispatched scenarios matched —
+//     scenario-72 and scenario-74 of BCED-4819. Both ALREADY carry the assertion the probe
+//     would have added, in the plan's own steps: "save the dashboard, reload, and re-read"
+//     and "save, close, and reopen from a fresh session and re-read". The plan text reaches
+//     the executor through the same prompt, off the same disk. The dirty-flag half is
+//     additionally covered by the C1 invariant oracle — the reservoir article
+//     `xf_post_save_dirty_flag_clearing_atomic_with_persistence` is emitted as 6 APPLIED
+//     invariants into real `invariants.json` files, on the one Phase-2 channel that IS fed at
+//     both ends.
+//
+// The probe's isolation premise is also gone: it Save-As'd a scratch copy so concurrent
+// same-account lanes could not corrupt the canonical object, and lanes now hold DISTINCT
+// accounts by construction (Workstream B, below). The one real persistence defect this area
+// ever found — BCED-4819 xverify, "Ctrl+S reported success but a fresh reload showed only 26
+// pages" — was found by a hand-driven probe whose prompt contained none of this code's text,
+// and its lesson lives on where it belongs: in the plan-authoring knowledge, and in the
+// `Ctrl+S is unreliable, use the File menu` repo memory.
 
 // ── Workstream B (#2/#3, BCIN-8171): first-class per-lane auth + liveness ─────
 //

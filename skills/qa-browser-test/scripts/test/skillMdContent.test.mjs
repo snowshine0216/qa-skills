@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const skillMd = () => readFileSync(resolve(process.cwd(), 'skills/qa-browser-test/SKILL.md'), 'utf8')
@@ -303,5 +303,39 @@ describe('SKILL.md Coverage Contract v3 — enforce rollout', () => {
     ]) {
       expect(section).toContain(symbol)
     }
+  })
+})
+
+// SKILL.md named `buildSessionPreflightBlock()` as living in `sessionBootstrap.mjs` for two
+// passes after it moved to `sessionPreflight.mjs` — the tenth pass's third shape (documented,
+// never run) in its cheapest form: a reader following the prose greps a module that does not
+// define the function. A path-EXISTS check does not catch this and was tried first: the cited
+// module is real, it just no longer defines the function. So the assertion is on the pairing —
+// every `fn()` in `path.mjs` citation must find `fn` defined in that module.
+describe('SKILL.md source citations resolve', () => {
+  const md = skillMd()
+  const SKILL_ROOT = resolve(process.cwd(), 'skills/qa-browser-test')
+  const paths = [...new Set([...md.matchAll(/`(scripts\/[A-Za-z0-9_\-/.]+\.mjs)`/g)].map((m) => m[1]))]
+  // `fnName(...)` in `scripts/....mjs` — the shape the prose uses to hand a reader a builder.
+  const pairs = [...md.matchAll(/`([A-Za-z_$][\w$]*)\([^`]*\)`\s+in\s+`(scripts\/[A-Za-z0-9_\-/.]+\.mjs)`/g)]
+    .map((m) => ({ fn: m[1], path: m[2] }))
+
+  it('the citation regexes still match the prose (guard against a silent empty slice)', () => {
+    expect(paths.length).toBeGreaterThan(0)
+    expect(pairs.length).toBeGreaterThan(0)
+  })
+
+  it('every cited scripts/**.mjs path exists', () => {
+    expect(paths.filter((p) => !existsSync(resolve(SKILL_ROOT, p)))).toEqual([])
+  })
+
+  it('every cited function is defined in the module the prose names', () => {
+    const wrong = pairs.filter(({ fn, path }) => {
+      const abs = resolve(SKILL_ROOT, path)
+      if (!existsSync(abs)) return true
+      return !new RegExp(`(?:export\\s+)?(?:async\\s+)?function\\s+${fn}\\b|(?:const|let)\\s+${fn}\\s*=`)
+        .test(readFileSync(abs, 'utf8'))
+    })
+    expect(wrong).toEqual([])
   })
 })

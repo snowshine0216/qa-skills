@@ -7,12 +7,10 @@
 import { join } from 'node:path'
 import { saveState, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
-import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
 import { appendProgressEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { scenarioContainerDir, unitResultPath } from '../unit-commit/unitContainer.mjs'
 import { findJustCompletedZeroFindingsScenario } from '../unit-commit/findingsSummary.mjs'
 import { persistBlockedReasons } from '../coverage-contract/blockedReasons.mjs'
-import { planEndOfRunScratchGc } from '../scenario-execution/phase2Wiring.mjs'
 import { clearStaleSchedulingBlocks } from '../scenario-execution/executionBatchSelection.mjs'
 import {
   assertStrategyTestRunDir, loadInvariantsDoc, prepareDispatchManifest,
@@ -73,20 +71,15 @@ export async function maybeSpawnFindingsPrompt({ runDir, state, task, run, env }
  * later resume or the final report can read machine-readable reasons instead of
  * re-deriving "no result.json produced" from nothing.
  *
- * Plan-D end-of-run wiring: if the persistence probe ran, persist the prefix-scoped
- * scratch GC commands for the live orchestrator to execute. Idempotent + prefix-scoped
- * (can never touch lane sessions or the canonical object). No-op when the probe was off.
+ * The Plan-D end-of-run scratch GC that used to hang off this function is retired with the
+ * persistence probe whose leftovers it collected — see ../browser-session/lanePreflight.mjs.
+ * It was gated on `preflight.persistenceProbeEnabled`, which nothing ever wrote, so it wrote
+ * scratch_gc.json in zero runs; nothing now creates a scratch object to collect either.
  */
 export async function completeExecutionWithNoSelection({
-  state, runDir, task, stagedRun, preflight, blocked, coverageManifest,
+  state, runDir, task, stagedRun, blocked, coverageManifest,
 }) {
   const taskWithBlockedReasons = await persistBlockedReasons({ task, runDir, blocked, coverageManifest })
-
-  const gc = planEndOfRunScratchGc({ runDir, preflight })
-  if (gc.emit) {
-    await writeJson(join(runDir, 'scratch_gc.json'), { generated_at: nowIso(), commands: gc.commands })
-    await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:scratch-gc', { commandCount: gc.commands.length }))
-  }
 
   const { task: completedTask, run: completedRun } =
     await finishStageWithEvent(taskWithBlockedReasons, stagedRun, 'execution', { runDir })
