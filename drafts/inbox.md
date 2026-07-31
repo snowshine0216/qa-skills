@@ -1436,3 +1436,117 @@ this decider was waiting on has been available all along; only the probe is miss
 
 Also worth recording: the `--version` check in that decider is a truthiness test, not a minimum —
 any non-empty version passes.
+
+---
+
+## osk33's CR name is NOT its namespace — eks-env helper scripts silently fail on it (2026-07-31)
+
+Every env in the `eks-env` inventory has `mstrenvironment` CR name == namespace, **except `osk33`**:
+
+| alias | namespace | CR name |
+|---|---|---|
+| pq2sm / u6btx / pqc3c / … | `env-<id>` | `env-<id>` |
+| **osk33** | `env-sjqgjxjkk9az583p` | **`mci-osk33-dev`** |
+
+Consequence: `get-version.sh`, `eks-doctor.sh`, and `apply-jfrog-images.sh` all hard-code
+`kubectl get mstrenvironment "$ns" -n "$ns"` and therefore break on osk33.
+
+The failure is **silent** in `get-version.sh`: `set -euo pipefail` + `desired=$(kubectl ... 2>/dev/null)`
+means the failed assignment aborts the function before any echo, so the script exits 1 printing
+**nothing at all**. `eks-doctor.sh` at least prints `Error: cannot fetch mstrenvironment/<ns> in <ns>`.
+
+`apply-jfrog-images.sh` has a second osk33 blocker: it requires `$EKS_DIR/<ns>.yaml` to exist on
+disk and patches that file. No such YAML exists for osk33 (only the kubeconfig), so `eks-jfrog`
+cannot be used on this env at all without first dumping the live CR to that path.
+
+**Candidate fixes:** resolve the CR name at runtime
+(`kubectl get mstrenvironment -n "$ns" -o jsonpath='{.items[0].metadata.name}'`) instead of assuming
+`$ns`, and drop the `2>/dev/null` on those assignments so kubectl's real error survives.
+
+## The operator's version→tags configmap tops out at 26.08; setting 26.09 wedges an env into OUTAGE (2026-07-31)
+
+`spec.microstrategyVersion: "26.09"` on osk33 produced:
+
+```
+[OPERATOR_ERROR] /etc/config/tags-cmc-26.09.json (No such file or directory)
+```
+
+with **every** service reported `NOT_FOUND` and `controllerState: OUTAGE` — while the pods were all
+`Running` and healthy on m2608 images the whole time. The service list is a red herring; the
+operator simply cannot resolve any image tag without the per-version tags file.
+
+Source of truth for supported versions is a cluster-admin read:
+
+```bash
+kubectl --context sa-context-Cluster-CTC -n mstr-operator get cm mstr-env-config \
+  -o json | python3 -c 'import json,sys; print("\n".join(sorted(json.load(sys.stdin)["data"])))'
+```
+
+As of 2026-07-31 the newest is `tags-cmc-26.08.json` (`BuildNumber: 11.6.0800.0163`). There is no
+26.09. **Check this configmap before setting `microstrategyVersion` to a version you have not
+deployed before** — the CRD/webhook accept the value happily and the breakage only shows up as an
+OPERATOR_ERROR afterwards.
+
+Corollary: the cluster-infra images (istio `pilot`/`proxyv2`, cert-manager, keda, prometheus,
+`redis-cluster`, `mstr-operator`) are in that tags file but are **not** in the devops-api
+`docker/tags` set that `eks-jfrog` pins (45 images vs the operator's 62 services). So a pinned
+`spec.imageTags` block does not remove the need for a valid `microstrategyVersion` — infra images
+still resolve through `tags-cmc-<version>.json`.
+
+**Candidate `eks-doctor` check:** flag any env whose `spec.microstrategyVersion` has no matching
+`tags-cmc-<ver>.json` key in `mstr-operator/mstr-env-config`.
+
+## operator 26.08.228 ships a BROKEN autobot-26.07 chart — any env with `spec.autoBot.version: "26.07"` fails helm render (2026-07-31)
+
+Symptom — env goes `OPERATOR_ERROR` mid-upgrade with:
+
+```
+Exec helm upgrade mstr-env-<id>-autobot2 /home/mstr/operator/helm/autobot-26.07.tgz ... failed:
+[Error: UPGRADE FAILED: template: autobot/charts/ai-engine-ingestion-service/templates/deployment.yaml:162:120:
+ executing ... at <.Values.global.existingIngressGateway.enabled>: nil pointer evaluating interface {}.enabled]
+```
+
+Root cause is a **chart packaging regression**, not env config. In operator image
+`acrmstreastus2qa.azurecr.io/mstr-operator:26.08.228`:
+
+- `autobot-26.07.tgz` (file dated Jul 28) — `ai-engine-ingestion-service/templates/deployment.yaml`
+  lines 162 & 172 dereference `.Values.global.existingIngressGateway.enabled`, but
+  **no `values.yaml` anywhere in the chart defines `existingIngressGateway`** → guaranteed nil pointer.
+- `autobot-26.08.tgz` (file dated Jul 31) — same template refs (now negated, `not ...enabled`) **plus**
+  the missing default in `charts/ai-engine-ingestion-service/values.yaml`:
+  `global.existingIngressGateway.enabled: false`. Renders fine.
+
+Confirmed the operator's own values file does NOT supply the key either — decoding the last
+*successful* release (`sh.helm.release.v1.<rel>-autobot2.v53`, chart autobot 26.07) shows
+`existingIngressGateway` absent from both `config.global` and the chart defaults. That release
+succeeded only because it ran at 01:38Z under the **previous** operator pod, which carried an older
+autobot-26.07.tgz. The current operator pods started 03:45Z; the first reconcile after that is when
+the breakage appears — so it looks like "my upgrade broke it" when the trigger is merely *any*
+reconcile after the operator rollout.
+
+**Fix:** bump `spec.autoBot.version` to `"26.08"` (chart has the default; `tags-autobot-cmc-26.08.json`
+exists, images are m2608 and match the 11.6.0800.x line). There is no values-level workaround —
+the CR has no field to inject arbitrary autobot chart values.
+
+**Blast radius — checked, and it is narrow.** A sweep of all 22 kubeconfigs on 2026-07-31 found
+**osk33 is the only env with `spec.autoBot` set at all**; every other env has no autoBot block, so
+none of them can hit this. The pattern still matters for the next env that enables autoBot: it looks
+healthy until something triggers a reconcile, then it wedges in `OPERATOR_ERROR`. Re-run the sweep
+before blaming an autobot wedge on env config:
+
+```bash
+for kc in /Users/xuyin/Documents/Repository/eks/env-*.kubeconfig; do
+  ns=$(basename "$kc" .kubeconfig)
+  KUBECONFIG=$kc kubectl get mstrenvironment -n "$ns" \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"  autoBot="}{.spec.autoBot.version}{"\n"}{end}' 2>/dev/null
+done
+```
+
+**Useful technique** — decode a helm release's stored values to prove what the operator actually passed:
+
+```bash
+kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data.release}' \
+  | base64 -d | base64 -d | gunzip | python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps(r["config"],indent=1))'
+```
+
+(the double base64 is not a typo — helm base64-encodes the gzipped release, and k8s base64-encodes the secret)
