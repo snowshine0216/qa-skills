@@ -1142,51 +1142,9 @@ before deciding the attempt failed. Candidate for
 `skills/strategy-test/interaction-skills/login.md`.
 ## 2026-07-30 — k3s leaf certificates expire after 1 year on tec-l-* MSTR envs
 
-`tec-l-1235033` (10.23.37.185) is a **single-node k3s** cluster (v1.32.6+k3s1), not kubeadm and not
-EKS Anywhere — so `~/.claude/playbooks/eks-env-ops.md` does not apply to it. On that host `kc` is
-`alias kc="kubectl -n microstrategy"` defined in `~/.bash_profile`, and `~/.kube/config` is a plain
-copy of `/etc/rancher/k3s/k3s.yaml`.
-
-k3s issues **leaf** certs with 1-year validity while the three CAs (`client-ca`, `server-ca`,
-`request-header-ca`) last 10 years. k3s only auto-rotates leaves on **restart, and only when they
-are already within 90 days of expiry**. A node that restarts outside that window (this one restarted
-2025-12-18, ~218 days before a 2026-07-24 expiry) rotates nothing and then silently lapses while
-still running.
-
-Symptom on the client: `kc get po` fails with `couldn't get current server API group list: the
-server has asked for the client to provide credentials` / `You must be logged in to the server`.
-
-The trap: this error reads as a client/kubeconfig problem, but **every leaf cert expires at the same
-instant**, so the control plane is already broken internally. `journalctl -u k3s` shows
-controller-manager, scheduler, HPA, helm-controller and storage all failing TLS to
-`https://127.0.0.1:6444` with `x509: certificate has expired`. Effect: no pod rescheduling, no HPA,
-no self-healing. MSTR workload pods keep running because containerd is a separate process, so the
-env still serves traffic and looks fine from the outside. Repeated `metrics-server` / `coredns`
-restart counts are a tell.
-
-Copying `/etc/rancher/k3s/k3s.yaml` over `~/.kube/config` does **not** fix it — the two files are
-byte-identical and carry the same expired cert. The certs must be reissued.
-
-Fix (~90s; control plane down ~30-60s, workload pods survive and are re-adopted by containerd):
-
-```bash
-sudo cp -a /var/lib/rancher/k3s/server/tls "/var/lib/rancher/k3s/server/tls.bak-$(date +%F-%H%M%S)"
-sudo systemctl stop k3s
-sudo /usr/local/bin/k3s certificate rotate     # NOTE: full path; sudo secure_path lacks /usr/local/bin
-sudo systemctl start k3s
-sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown "$(id -u):$(id -g)" ~/.kube/config
-```
-
-Two gotchas when verifying:
-- `certificate rotate` **deletes** the leaf certs (moves them to `/var/lib/rancher/k3s/server/tls-<epoch>`)
-  and regenerates them only on the next start. Checking cert dates between rotate and start correctly
-  reports "No such file" — that is not a failure.
-- `/var/lib/rancher/k3s/server/` is root-only, so a glob in `sudo ls /var/lib/rancher/k3s/server/tls/*.crt`
-  expands as the unprivileged user and silently fails. Wrap it: `sudo bash -c 'for f in .../*.crt; do ...; done'`.
-
-Next expiry on this host: **2027-07-30**. Other `tec-l-*` MSTR envs built from the same image around
-2025-07-24 carry the same 1-year time bomb — worth a sweep of
-`openssl x509 -in /var/lib/rancher/k3s/server/tls/client-admin.crt -noout -enddate` across them.
+Promoted 2026-07-31 → `~/.claude/playbooks/k3s-mstr-envs.md`, section
+"k3s leaf certificates expire after 1 year". Deliberately **not** in the `eks-env`
+skill: `tec-l-1235033` is single-node k3s (v1.32.6+k3s1), not EKS Anywhere.
 
 ---
 

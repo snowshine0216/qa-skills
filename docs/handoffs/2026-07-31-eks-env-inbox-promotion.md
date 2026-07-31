@@ -11,12 +11,15 @@ currently misreads, and promoting the prose into the runbooks — so the inbox c
 - Plan: `docs/plans/2026-07-31-eks-env-inbox-promotion.md`
 - Just closed: **Stage 3 — knowledge promoted, inbox streamlined**
   (PR #573, squashed into `eks-env-inbox-promotion` as `570bd4dc`, 2026-07-31)
-- Next: **none — Stage 3 was the last stage.** What remains is the final
-  `eks-env-inbox-promotion` → `main` PR, and moving entry D to `~/.claude/playbooks/`.
+- Next: **none — the workstream is complete.** PR #574 merged to `main` as `41d9cd18`
+  (2026-07-31); entry D moved to `~/.claude/playbooks/k3s-mstr-envs.md` the same day
+  (PR #576). No open items remain — only the four non-blocking follow-ups below.
 - Integration branch: `eks-env-inbox-promotion`
   (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills-eks-inbox`)
 
-**All three stages are implemented and merged into the integration branch.**
+**All three stages are implemented and merged, and the workstream has landed on `main`.**
+The worktree and integration branch are kept, per standing preference; cleaning them up is
+a separate explicit ask.
 
 ## Branch + PR
 
@@ -25,9 +28,14 @@ currently misreads, and promoting the prose into the runbooks — so the inbox c
 - PR #568 (Stage 2) — **MERGED** 2026-07-31, squash `0f92135a`. Sub-branch deleted.
 - PR #573 (Stage 3) — **MERGED** 2026-07-31, squash `570bd4dc`. Sub-branch deleted
   (local and remote).
-- **PR #574 (final, `eks-env-inbox-promotion` → `main`) — OPEN, NOT merged.** Merging the
-  workstream into its base is always an explicit human call.
-  https://github.com/xuyin_mstr/qa-skills/pull/574
+- **PR #574 (final, `eks-env-inbox-promotion` → `main`) — MERGED** 2026-07-31 on explicit
+  instruction, merge commit `41d9cd18`. https://github.com/xuyin_mstr/qa-skills/pull/574
+  It conflicted first: `main` had moved 43 commits ahead and had **independently resolved the
+  same committed conflict markers in `drafts/inbox.md`**, adding two non-eks entries in the
+  process. Resolved per hunk, then the full gate was re-run because a conflict resolution
+  invalidates the prior verification.
+- **PR #576 (entry D → `~/.claude/playbooks/`, branch `eks-env-entry-d-k3s-playbook` off
+  `main`) — OPEN.** https://github.com/xuyin_mstr/qa-skills/pull/576
 
 ## Environment & ports
 
@@ -92,10 +100,17 @@ A10 no output; A11 **59 passed, 0 failed**, exit 0; A12 `0`; A13 `npm test` **ex
 
 - [ ] **Merge PR #574** (`eks-env-inbox-promotion` → `main`), opened 2026-07-31 and
       deliberately left unmerged. This is the only thing between the workstream and `main`.
-- [ ] Entry D (k3s cert expiry, still at `drafts/inbox.md`) → `~/.claude/playbooks/`, **not**
-      the eks-env skill (operator decision, 2026-07-31). Not yet done. Doing it before the
-      final merge would let the inbox's eks section close out completely; doing it after is
-      equally fine, since it touches no file in this branch.
+- [x] Entry D (k3s cert expiry) → `~/.claude/playbooks/k3s-mstr-envs.md`, **not** the eks-env
+      skill (operator decision, 2026-07-31). **Done 2026-07-31** on branch
+      `eks-env-entry-d-k3s-playbook` (off `main`), PR #576. The inbox keeps the heading plus a
+      `promoted → <path>` pointer; the body is gone. `npm test` exit 0 (16187 passed, 4/4
+      gates). The handoff's `grep -c 'k3s leaf certificates expire'` row expected `0` and
+      returns **2** — both hits are the retained heading and the pointer's quote of the
+      destination section title, not body text. Body-content probes (`certificate rotate`,
+      `218 days`, `tls.bak-`, `request-header-ca`, `client-admin.crt`) each return 0; those
+      are the real check. The playbook itself is committed to `~/.claude` (`314ca08`), which
+      also adds a two-line "these hosts are k3s, not EKS Anywhere" scope check to the top of
+      `eks-env-ops.md`.
 - [ ] **Follow-up, not blocking:** no eks-env bash test is wired into `npm test` — including
       the new `known_issues_links_test.sh`. Until they are, a heading rename still breaks
       `eks-doctor`'s mid-incident runbook pointers unless someone runs the script by hand.
@@ -208,14 +223,11 @@ open questions carried across stages, not blockers on a closed gate.
 
 ## Next command to run
 
-Review the final PR (opened by `/stage-done`, deliberately unmerged):
+Review and merge the entry-D PR — the last piece of the workstream:
 
 ```
-cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 574 --web
+cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 576 --web
 ```
 
-Then, independently of it, the entry-D playbook move:
-
-```
-cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && sed -n '1143,1200p' drafts/inbox.md
-```
+Nothing else is outstanding. Everything under "Remaining" beyond entry D is a non-blocking
+follow-up that can be picked up independently, in any order.
