@@ -57,12 +57,12 @@ Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable
 ## Two compounding session traps in a lane-parallel qa-browser-test run. (1) The documented bootstrap guard `playwright-cli list | grep -qw "$QA_BROWSER_PW_SESSION"` gives a FALSE POSITIVE when per-lane sessions exist: '-' is not a word character, so grep -w matches 'qa-an earlier run' inside 'qa-an earlier run-w1' and the guard skips the open, after which every command against the bare name fails with 'is not open'. Anchor the match instead. (2) Lanes do NOT share the credential-slot user - read lane_auth.json before assuming whose data you are looking at, because subscriptions, bookmarks and personal views are per-user: a fixture created under the slot user (mstr1) is INVISIBLE from every lane, and the lane's own grid looks like the fixture silently vanished.
 
 ```text
-# (1) anchor the guard - grep -w is not enough when lanes are '<name>-w1'..'<name>-wN'
-if ! playwright-cli list 2>/dev/null | grep -qE "^- ${QA_BROWSER_PW_SESSION}:\$"; then
-  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
-fi
-# ALWAYS prove the socket bound before trusting the name:
-playwright-cli -s="$QA_BROWSER_PW_SESSION" --raw eval '() => 1' || echo 'name registered but unusable'
+HISTORICAL ANTI-PATTERN — DO NOT EXECUTE
+
+BAD: playwright-cli list 2>/dev/null | grep <session> || playwright-cli open
+     (a list failure is misclassified as an absent session)
+BAD: playwright-cli --raw eval '() => 1' || echo 'name registered but unusable'
+     (a dead socket is converted into a successful shell step)
 
 # (2) resolve WHO the lane is before hunting for a missing per-user row
 cat "$RUN_DIR/lane_auth.json"   # -> [{lane:1, session:'qa-...-w1', user:'ai-admin-1'}, ...]
@@ -77,10 +77,20 @@ Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master. QA_BROWS
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:
 
 ```bash
-if ! playwright-cli list 2>/dev/null | grep -qw "$QA_BROWSER_PW_SESSION"; then
-  playwright-cli -s="$QA_BROWSER_PW_SESSION" open
+: "${QA_BROWSER_PW_SESSION:?set QA_BROWSER_PW_SESSION}"; SESSION="$QA_BROWSER_PW_SESSION"
+SESSION_LIST="$(playwright-cli list 2>/dev/null)" || {
+  echo "playwright-cli list failed; do not launch a replacement session" >&2
+  exit 3
+}
+if ! printf '%s\n' "$SESSION_LIST" \
+  | awk -v wanted="$SESSION" '/^[[:space:]]*-[[:space:]]+/ { name=$0; sub(/^[[:space:]]*-[[:space:]]+/, "", name); sub(/:.*/, "", name); if (name == wanted) found=1 } END { exit(found ? 0 : 1) }'; then
+  playwright-cli -s="$SESSION" open
 fi
-export PLAYWRIGHT_CLI_SESSION="$QA_BROWSER_PW_SESSION"
+playwright-cli -s="$SESSION" --raw eval '() => 1' >/dev/null 2>&1 || {
+  echo "socket probe failed; do not continue" >&2
+  exit 3
+}
+export PLAYWRIGHT_CLI_SESSION="$SESSION"
 ```
 
 After step 2 every bare `playwright-cli <cmd>` targets the shared browser. No CDP attach, no Chrome remote-debugging port.

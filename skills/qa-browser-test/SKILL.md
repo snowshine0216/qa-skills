@@ -520,7 +520,8 @@ When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt 
 
 ## Shared Browser Session
 
-This skill reuses a single `playwright-cli` named session across every Stage 5 object-creator and Stage 6 scenario in a run.
+This skill reuses a single `playwright-cli` named session across every Stage 5 object-creator and Stage 6 scenario in a run. Start with [browser-session-routing.md](../strategy-test/interaction-skills/browser-session-routing.md) for driver choice and ordered recovery;
+the lane-specific rules below remain authoritative.
 
 - **Name:** `qa-<basename(runDir)>` — e.g. `qa-BCIN-2681`. Derived in Stage 1, written to `run.json.pw_session_name`, and carried in every Stage 5/6 spawn manifest as `requests[].openclaw.env.QA_BROWSER_PW_SESSION` — which reaches a subagent only under `SUBAGENT_RUNTIME=copilot`, where `runSubagent` applies it. **Under `claude` it reaches nothing:** the dispatch contract forwards `task` verbatim and the Agent tool takes no env, so the manifest env is orchestrator-side bookkeeping (lane validation, lane auth, `distinctLaneSessions`), never a channel to the unit.
 - **First unit launches it.** Each unit's prompt begins with a bootstrap snippet naming its session as a **literal** — `unitSessionName(runDir, laneSession)`, resolved before the prompt is built and byte-equal to that request's own env value: if `playwright-cli list` shows the session (anchored whole-row match) the unit reuses it, otherwise it opens it (headed flag follows `--headless` config) and exports `PLAYWRIGHT_CLI_SESSION` so all later bare `playwright-cli` calls hit that browser. Nothing in a unit prompt reads `$QA_BROWSER_PW_SESSION`; a prompt that did aborted every Claude-dispatched unit on its own `${VAR:?}` guard, and a `:=` default would have bound each lane to the base session step 1 below deliberately closes.
