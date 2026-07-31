@@ -93,7 +93,7 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 
 **Seventh pass** — one PR, closing the unverified `capture-finding`:
 
-- **PR #556** `claude/session-pin-literal` — the taught capture asserts that it stored, and
+- **PR #557** `claude/session-pin-literal` — the taught capture asserts that it stored, and
   says what a failure obliges. Also gives `RUN_NOT_ACTIVE` a message worth reading.
 
 `main` had moved 5 commits by the time this was ready (qa-plan-orchestrator's collapse gate
@@ -834,7 +834,12 @@ the ~5-failure lockout budget.
 
 **Suites, on the merged tree in `.claude/worktrees/scratch-capture-check`** — a scratch
 worktree, for the documented reason that this worktree's own `.env` breaks a
-qa-plan-orchestrator test. Scoped batches over the branch beforehand: `skills/qa-browser-test`
+qa-plan-orchestrator test. `npm test` there: **16,032 vitest passed / 7 failed**, plus the
+isolation gate and 105 bats assertions. All seven failures are the documented
+`qa-plan-gap-miner` load pair (`run.boundaryProposals` ×4, `run.missingFindings` ×3), every one
+a 20-second timeout; re-run alone on the same tree that scope is **153/153**. `runPhase0`'s
+`CONCURRENT_RUN_BLOCKED` passes there, as the gotcha predicts for a worktree with no `.env`.
+Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa-browser-test`
 + `lib` + `test-support` **8,045 passed / 0 failed** (521 files), skills-minus-four-heavy-scopes
 **1,947 passed / 0 failed**, `ocu-sanity-test` alone **153/153**.
 
