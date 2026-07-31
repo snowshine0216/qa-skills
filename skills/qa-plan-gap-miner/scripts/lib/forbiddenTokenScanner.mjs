@@ -6,11 +6,34 @@
 // Token semantics:
 //   bare token (e.g. a feature-slug string) → case-insensitive substring match
 //   sigil token (e.g. "\bios\b") → case-insensitive whole-word match
+//
+// Escape hatch:
+//   `// forbidden-token-allow: <token> <reason>` exempts <token> on that line only.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const isLibFile = (name) => name.endsWith('.mjs') || name.endsWith('.sh')
 const SIGIL = '\\b'
+
+// A banned word can also be the product's canonical, cross-feature vocabulary —
+// a Surface-coordinate platform name, say — in which case the seed list is
+// simply blind: it cannot tell the coupling it exists to catch from the domain
+// language the code must speak. Without a way to say so, the only route past
+// the guard is to hide the string (a concat, a charcode), which defeats the
+// guard silently AND hides the token from grep. So: name the token exactly as
+// forbidden-tokens.txt spells it, then say why. Both are required — an
+// exemption a reviewer cannot read is not worth having, and one that names no
+// token would wave through every other token on the line.
+const PRAGMA = 'forbidden-token-allow:'
+
+/** Pure: does this line exempt this token (named verbatim, then justified)? */
+const isAllowedOn = (line, rawToken) =>
+  line
+    .toLowerCase()
+    .split(PRAGMA)
+    .slice(1)
+    .map((rest) => rest.trimStart())
+    .some((rest) => rest.startsWith(rawToken) && /^\s+\S/.test(rest.slice(rawToken.length)))
 
 function loadTokens(tokensFile) {
   if (!existsSync(tokensFile)) return []
@@ -56,7 +79,9 @@ export function scanForForbiddenTokens(libDir, tokensFile) {
       const lower = lines[i].toLowerCase()
       for (const tok of tokens) {
         const hit = tok.kind === 'word' ? tok.regex.test(lines[i]) : lower.includes(tok.raw)
-        if (hit) findings.push({ file, line: i + 1, token: tok.raw })
+        if (hit && !isAllowedOn(lines[i], tok.raw.toLowerCase())) {
+          findings.push({ file, line: i + 1, token: tok.raw })
+        }
       }
     }
   }
