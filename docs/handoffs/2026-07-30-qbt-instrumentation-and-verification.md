@@ -6,9 +6,11 @@ FINDING two more. A third pass closed those two, a fourth closed the two filed-n
 a fifth closed the session pin, a sixth closed the credentials line and the
 secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, an
 eighth closed the parallel-mode screenshot-dir divergence, and a **ninth** has closed the
-one item that pass left behind. **NOTHING IS OPEN.** The ninth enforced the session-name
-budget — declared and documented for two passes with nothing checking it, so every lane of a
-long-named run silently half-failed.
+one item that pass left behind. **ONE item is open**, filed by the ninth
+pass's own closing sweep. The ninth enforced the session-name budget — declared and documented
+for two passes with nothing checking it, so every lane of a long-named run silently half-failed
+— and then found that Stage 5.5's three orchestrator-run builders open sessions no guard can
+reach. Read Remaining before assuming the budget is closed everywhere.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -246,10 +248,37 @@ open since the fourth pass. Its filed description said the divergence "only matt
 `SUBAGENT_RUNTIME=copilot`"; measuring it showed the attempt directory was a dead end under
 every runtime, which is why the fix was to move the env rather than the prompt.
 
-**NOTHING IS OPEN. The ninth pass closed the last item — see "Ninth pass" below.** Its filed
-description is kept intact underneath because the measurement in it is the only end-to-end
-observation of this failure, and because the "why it was not fixed here" paragraph is what
-made the ninth pass's placement decision cheap.
+**The ninth pass closed the last item — see "Ninth pass" below — and its own closing sweep
+found ONE new one, filed honestly rather than shipped as "nothing is open".** The original
+item's filed description is kept intact underneath because the measurement in it is the only
+end-to-end observation of this failure, and because the "why it was not fixed here" paragraph
+is what made the ninth pass's placement decision cheap.
+
+- [ ] **Stage 5.5's three ORCHESTRATOR-RUN builders open sessions that no guard can reach.**
+      The ninth pass's budget guard covers every *code* path that opens a session. It does not
+      cover the *prose* path: `SKILL.md:546` tells the orchestrator to open each `lane_sessions[]`
+      entry by hand via `buildEditorOpenCommands` / `buildSaveAsProbeCommands` (lanePreflight.mjs),
+      and `SKILL.md:576` to run `buildSessionPreflightBlock` (sessionBootstrap.mjs) once before
+      Stage 6. All three have **no production code caller** — only their own tests — so the
+      orchestrator is the executor, and Stage 5.5 runs **before** `ensure-lanes-authed` (step 2),
+      which is the first thing that would refuse an over-budget name. So a run whose feature
+      segment exceeds 11 chars still gets over-budget lane browsers opened at Stage 5.5, in the
+      exact half-failed state this document spent a pass on; the guard just means the run dies
+      loudly a step later instead of grinding on.
+      **`buildSessionPreflightBlock` is the sharper half of it.** It takes no `sessionName`
+      parameter at all — it interpolates `$QA_BROWSER_PW_SESSION`, the last block in the skill
+      that names an env var — so there is nothing for `assertSessionNameFits` to check even in
+      principle. The fifth pass documented that env var as deliberate (the ORCHESTRATOR runs the
+      block, so the "no channel to a subagent" argument does not apply), and that reasoning still
+      holds; what it did not consider is that the same absence makes the block unbudgetable.
+      It is also an accepted-frozen 74-line function, so a `sessionName` parameter is not a
+      one-liner.
+      **Decide the shape before writing:** these three are the same cluster — builders whose
+      output a human pastes — and the choice is whether to give them a real code caller (which
+      routes them through the guards for free), to guard their inputs where SKILL.md's prose
+      hands them over, or to retire them the way the eighth pass retired `attemptScreenshotsDir`
+      and Task 9 retired `buildLaneAuthBlock`. Check first whether Stage 5.5 is still run at all:
+      a builder with no caller and no recent run may be documentation of a retired step.
 
 - [x] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
       a long-named run silently half-fails.** `sessionName.mjs` exports the constant (17) and
@@ -1163,11 +1192,19 @@ authenticated against the live Library.
   nothing was added there, deliberately: the guard's own message is the actionable text, and
   duplicating an enforced gate in prose adds a second place to be wrong (the sixth pass's
   reasoning, applied again).
-- **`buildEditorOpenCommands` (lanePreflight.mjs) builds `playwright-cli … open` command arrays
-  and was NOT guarded** — it has no production caller at all, only its own test, like the
-  retired lane blocks beside it. Recorded rather than absorbed: it is a callerless builder of
-  the exact shape the eighth pass deleted `attemptScreenshotsDir` for, and it should probably
-  go the same way, but deleting it is not this change.
+- **The closing sweep found a residual and it is FILED, not swept under the result.** Three
+  builders — `buildEditorOpenCommands`, `buildSaveAsProbeCommands` (lanePreflight.mjs) and
+  `buildSessionPreflightBlock` (sessionBootstrap.mjs) — have no production code caller, but
+  SKILL.md tells the ORCHESTRATOR to run their output by hand at Stage 5.5 and before Stage 6.
+  The guard cannot reach a human pasting a command, and Stage 5.5 runs *before*
+  `ensure-lanes-authed`. So "every code path that opens a session is guarded" is true and is
+  NOT the same claim as "no over-budget session can be opened". See Remaining.
+- **The theme's own question was turned on the rest of the repo, and it does not repeat.** Every
+  other exported limit in `skills/` and `lib/` — 22 of them, `HARD_*_CEILING_BYTES`,
+  `MAX_UNITS_PER_SHARD`, `TOTAL_MAX_BYTES`, `INVARIANT_ASSERTION_CAP` and the rest — was checked
+  by grepping its call sites, and every one is enforced at one. `MAX_SESSION_NAME_LENGTH` was
+  the only declared-and-unexecuted constant in the tree. Worth knowing so the next pass does not
+  re-run that sweep expecting a harvest.
 
 ## Gotchas & landmines
 
