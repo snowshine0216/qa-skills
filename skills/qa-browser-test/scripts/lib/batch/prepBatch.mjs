@@ -33,6 +33,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
+import { ensureRunCapture } from '../defect-detection/captureProbe.mjs'
 import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
 import { reconcileProgress } from '../progress-tracking/progressReconciler.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
@@ -114,9 +115,8 @@ export async function prepBatch({ runDir }) {
   // re-prep override all read from it (see resolveLanePlan for why that matters).
   const envConfig = mergeConfig(process.env, loadDotenv())
 
-  // Disk is the source of truth (per-unit rework invariant 2) — same reconcile-on-entry
-  // every other stage already runs before reading task.json. A clean run (nothing new to
-  // fold in since the last commit) is a true no-op here.
+  // Disk is the source of truth (per-unit rework invariant 2) — the same reconcile-on-entry every
+  // other stage runs before reading task.json. A clean run (nothing new to fold in since the last commit) is a true no-op.
   await reconcileFromDisk(runDir)
 
   // CRITICAL 2: refuse to overwrite a prepared batch that is still in flight. Runs directly
@@ -125,7 +125,7 @@ export async function prepBatch({ runDir }) {
   await assertNoInFlightBatch({ runDir, envConfig })
 
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
-  const { task, run } = state
+  const { task } = state
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
@@ -163,7 +163,7 @@ export async function prepBatch({ runDir }) {
   const briefingText = loadExecBriefing()
 
   const { entries } = selected.length > 0
-    ? await buildExecutionRequests({ run }, {
+    ? await buildExecutionRequests({ run: await ensureRunCapture(state) }, {
         runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions,
       })
     : { entries: [] }

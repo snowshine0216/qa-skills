@@ -43,7 +43,8 @@ export async function buildExecutionRequests({ run }, opts) {
   const buildEntry = (scenario, rawGeneration, laneSession) => {
     const generation = rawGeneration ?? 1
     const promptOpts = derivePhase2PromptOpts({
-      scenario, strategyTestRunDir, invariants: invariantsDoc, capture: run.capture,
+      scenario, strategyTestRunDir, invariants: invariantsDoc,
+      capture: run.capture, probes: run.probes,
     })
     const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
     // The session this unit will dispatch on, resolved BEFORE the prompt is built because the
