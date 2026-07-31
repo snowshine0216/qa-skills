@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildSessionBootstrapBlock, buildSessionPreflightBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionPreflightBlock } from '../../lib/browser-session/sessionPreflight.mjs'
 
 // The block names its session as a LITERAL now, not via `$QA_BROWSER_PW_SESSION` — a
 // Claude-dispatched subagent inherits no env, so the variable was never set and the block's
@@ -84,7 +85,7 @@ describe('buildSessionBootstrapBlock', () => {
 // the preflight hard-fails on but nobody declares is exactly the gap item 6 fixed.
 describe('BROWSER_UNIT_REQUIRED_ENV', () => {
   it('declares every credential the preflight block guards with ${VAR:?}', () => {
-    const md = buildSessionPreflightBlock({ headless: true, dashboardUrl: 'https://example/app/x/y/edit' })
+    const md = buildSessionPreflightBlock({ headless: true, sessionName: 'qa-BCIN-8194', dashboardUrl: 'https://example/app/x/y/edit' })
     const guarded = [...md.matchAll(/\$\{(QA_LIBRARY_[A-Z_]+):\?/g)].map((m) => m[1])
     expect(guarded.length).toBeGreaterThan(0)
     for (const name of guarded) expect(BROWSER_UNIT_REQUIRED_ENV).toContain(name)
@@ -92,5 +93,29 @@ describe('BROWSER_UNIT_REQUIRED_ENV', () => {
 
   it('is frozen — callers embed it in manifests and must not mutate it', () => {
     expect(Object.isFrozen(BROWSER_UNIT_REQUIRED_ENV)).toBe(true)
+  })
+})
+
+// The block renders `playwright-cli -s="<name>" open` for the unit to run, so this is the
+// last orchestrator-side moment before a browser is opened on that name — and it is the ONE
+// site every browser-driving unit prompt routes through (Stage 5 object-creator, Stage 5
+// page-builder, Stage 6 scenario executor). It already refuses a name that is absent and one
+// that is not shell-safe; length is the third property of the same value.
+describe('buildSessionBootstrapBlock refuses an over-budget session name', () => {
+  it('throws rather than rendering a name that cannot bind its socket', () => {
+    expect(() => buildSessionBootstrapBlock({ sessionName: 'qa-lane-probe-run-w1' }))
+      .toThrow(/buildSessionBootstrapBlock.*20 chars.*17-char/s)
+  })
+
+  it('accepts a name at exactly the budget', () => {
+    expect(() => buildSessionBootstrapBlock({ sessionName: 'q'.repeat(17) })).not.toThrow()
+  })
+
+  it('the failure lands at prompt-BUILD time, not in the executor shell', () => {
+    // The whole point: an over-budget name must stop the orchestrator, not produce a runnable
+    // block whose `open` exits 0 and whose every later call answers "is not open".
+    let block = null
+    try { block = buildSessionBootstrapBlock({ sessionName: 'qa-lane-probe-run-w1' }) } catch { /* expected */ }
+    expect(block).toBeNull()
   })
 })

@@ -36,7 +36,7 @@ async function captureManifest(state, runDir) {
 describe('Stage 5 (object_creation) — per-object manifest', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-'))
+    runDir = mkdtempSync(join(tmpdir(), 'stag-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'task.json'), '{}')
@@ -130,7 +130,7 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
 describe('Stage 5 — D2 re-entry status', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-d2-'))
+    runDir = mkdtempSync(join(tmpdir(), 'd2-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'task.json'), '{}')
@@ -167,7 +167,7 @@ describe('Stage 5 — D2 re-entry status', () => {
 const MATRIX = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
 
 async function setupMatrixRunDir(matrixPath) {
-  const runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-mx-'))
+  const runDir = mkdtempSync(join(tmpdir(), 'mx-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
   writeFileSync(join(runDir, 'task.json'), '{}')
@@ -205,7 +205,7 @@ describe('runObjectCreation — matrix per-page manifest', () => {
 describe('Stage 5 — handoff completeness guard', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-hcg-'))
+    runDir = mkdtempSync(join(tmpdir(), 'hcg-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'task.json'), '{}')
@@ -279,7 +279,7 @@ function buildCompletedMatrix(objectStatuses) {
 describe('Stage 5 — matrix handoff completeness guard', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-mx-hcg-'))
+    runDir = mkdtempSync(join(tmpdir(), 'smhc-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'task.json'), '{}')
@@ -352,7 +352,7 @@ function writeObjectStartEvents(runDir, objectName, count) {
 describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-retry-'))
+    runDir = mkdtempSync(join(tmpdir(), 'retr-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'task.json'), '{}')
@@ -545,7 +545,7 @@ function v3ObjectsToCreate(overrides = {}) {
 describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194 Phase 3a)', () => {
   let runDir
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-stage5-v3-'))
+    runDir = mkdtempSync(join(tmpdir(), 'v3-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V3_PLAN_TEXT)

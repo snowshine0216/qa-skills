@@ -253,7 +253,7 @@ afterEach(() => {
 
 describe('dispatchBatch — happy path', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'disp-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('books exactly one scenario_start+spawn per request and writes the launch manifest (parallel, lane auth invoked once)', async () => {
@@ -294,7 +294,7 @@ describe('dispatchBatch — happy path', () => {
 
 describe('dispatchBatch — idempotent: second call books zero more', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-idem-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'idem-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('reports already_dispatched, appends no new events, and never re-invokes lane auth', async () => {
@@ -322,7 +322,7 @@ describe('dispatchBatch — idempotent: second call books zero more', () => {
 
 describe('dispatchBatch — staleness: tampered prompt body', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-tamper-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'tamp-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a prompt body that disagrees with its own stored prompt_sha256 → PREPARED_BATCH_STALE, zero events', async () => {
@@ -342,7 +342,7 @@ describe('dispatchBatch — staleness: tampered prompt body', () => {
 
 describe('dispatchBatch — staleness: manifest content_hash mismatch', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-manifesthash-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'dman-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('coverage_execution_manifest.json drifting since prep → PREPARED_BATCH_STALE, zero events', async () => {
@@ -360,7 +360,7 @@ describe('dispatchBatch — staleness: manifest content_hash mismatch', () => {
 
 describe('dispatchBatch — staleness: output_path/scratch_dir attempt-correctness', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-paths-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'path-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('output_path edited to a non-attempt-correct path → PREPARED_BATCH_STALE, zero events', async () => {
@@ -390,7 +390,7 @@ describe('dispatchBatch — staleness: output_path/scratch_dir attempt-correctne
 
 describe('dispatchBatch — staleness: a request made ineligible after prep', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-ineligible-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'inel-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('the ONLY request commits between prep and dispatch → PREPARED_BATCH_STALE, zero scenario_start/spawn', async () => {
@@ -429,7 +429,7 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
 
 describe('dispatchBatch — lane auth', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneauth-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'lane-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a failed lane aborts the whole batch: LANE_AUTH_FAILED, zero events', async () => {
@@ -462,7 +462,7 @@ describe('dispatchBatch — lane auth', () => {
 
 describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never recomputed from pending.length', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-lanefreeze-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'lan2-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a partial replay dispatches each remaining unit on its ORIGINAL prep-time lane, not a freshly reassigned one (reviewer probe)', async () => {
@@ -520,7 +520,7 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
 
 describe('dispatchBatch — CRITICAL 1 defense-in-depth: stored-lane internal consistency', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneconsistency-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'lan1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('two currently-pending requests sharing the same stored lane -> PREPARED_BATCH_STALE, zero events', async () => {
@@ -579,7 +579,7 @@ describe('dispatchBatch — CRITICAL 1 defense-in-depth: stored-lane internal co
 
 describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reversible-part-first)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-manifestfirst-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'mani-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('the launch manifest already exists on disk at the moment the FIRST scenario_start is booked', async () => {
@@ -621,7 +621,7 @@ describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reve
 
 describe('dispatchBatch — lane-auth scope: only the lanes THIS round is pending on are authenticated', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneauthscope-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'dlan-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a partial replay auths only the pending units\' lanes, not the full configured laneCount', async () => {
@@ -662,7 +662,7 @@ describe('dispatchBatch — CRITICAL 1: a serial-fallback batch can never fan ou
   let runDir
   let warnSpy
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-fallback-'))
+    runDir = mkdtempSync(join(tmpdir(), 'fall-'))
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
@@ -717,7 +717,7 @@ describe('dispatchBatch — CRITICAL 1: a serial-fallback batch can never fan ou
 // every non-ENOENT error (ESTALE/EIO on a wedged NFS dir is a documented failure mode here).
 describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans a booked attempt', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-orphan-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'orph-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('the booked-but-unlaunched unit keeps its launch request on disk and is reported distinctly', async () => {
@@ -782,7 +782,7 @@ describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans 
 // units with NO scenario_end at all, so a legitimate retry-after-commit is untouched.
 describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncommitted finished attempt', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-uncommitted-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'unco-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('refuses UNCOMMITTED_PRIOR_ATTEMPT and books zero new events', async () => {
@@ -817,7 +817,7 @@ describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncom
 
 describe('dispatchBatch — no prepared batch', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-noprep-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'nopr-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('throws NO_PREPARED_BATCH before touching events.jsonl', async () => {
@@ -837,8 +837,8 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
   let runDir
   let envHome
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-dotenv-'))
-    envHome = mkdtempSync(join(tmpdir(), 'qabt-dispatch-dotenv-home-'))
+    runDir = mkdtempSync(join(tmpdir(), 'dote-'))
+    envHome = mkdtempSync(join(tmpdir(), 'home-'))
   })
   afterEach(() => {
     rmSync(runDir, { recursive: true, force: true })
@@ -870,7 +870,7 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
 
 describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-cli-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
@@ -908,7 +908,7 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
 
 describe('run.sh dispatch-batch dispatch (bash)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-dispatch-runsh-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'runs-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('dispatches to the node CLI and books events', { timeout: TWO_SPAWN_BUDGET_MS }, () => {

@@ -79,7 +79,7 @@ function contractFixture() {
 }
 
 function seedRunDir(runId) {
-  const runDir = mkdtempSync(join(tmpdir(), 'runstage-gate-waiver-'))
+  const runDir = mkdtempSync(join(tmpdir(), 'waiv-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), PLAN_TEXT)
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ project: runId, envs: {} }))

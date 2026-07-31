@@ -15,7 +15,8 @@ import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildSessionBootstrapBlock, buildSessionPreflightBlock } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionBootstrapBlock } from '../../lib/browser-session/sessionBootstrap.mjs'
+import { buildSessionPreflightBlock } from '../../lib/browser-session/sessionPreflight.mjs'
 
 // Measured, not guessed: these children were timed across a full idle run and
 // three concurrent full-suite runs. The slowest sample in the repo was 13.6s and
@@ -61,10 +62,10 @@ function runGuard(snippet, listOutput) {
   const stub = join(binDir, 'playwright-cli')
   writeFileSync(stub, `#!/bin/bash\nif [ "$1" = "list" ]; then printf '%s' "$LIST_FIXTURE"; exit 0; fi\necho "OPEN_CALLED"\n`)
   chmodSync(stub, 0o755)
-  // No `QA_BROWSER_PW_SESSION=` line: the bootstrap guard names its session as a literal now
-  // (the preflight guard still interpolates the var, and its build call below supplies it), so
-  // the script under test is byte-identical to what the subagent is handed, env and all.
-  const script = `set -u\nQA_BROWSER_PW_SESSION="qa-BCIN-8194"\n${snippet}\n`
+  // No `QA_BROWSER_PW_SESSION=` seed: BOTH guards name their session as a literal now — the
+  // preflight was the last one interpolating the var, and a seed line here would keep passing
+  // if it ever came back. `set -u` is what makes that stick: an unset var would abort.
+  const script = `set -u\n${snippet}\n`
   return spawnResilient('bash', ['-c', script], {
     timeout: SPAWN_TIMEOUT_MS,
     encoding: 'utf8',
@@ -83,7 +84,7 @@ function extractGuard(md) {
 describe('session-liveness guard vs. lane session names', () => {
   for (const [label, build] of [
     ['bootstrap', () => buildSessionBootstrapBlock({ headless: true, sessionName: 'qa-BCIN-8194' })],
-    ['preflight', () => buildSessionPreflightBlock({ headless: true, dashboardUrl: 'https://example/app/x/edit' })],
+    ['preflight', () => buildSessionPreflightBlock({ headless: true, sessionName: 'qa-BCIN-8194', dashboardUrl: 'https://example/app/x/edit' })],
   ]) {
     describe(label, () => {
       it('opens the base session when ONLY lane sessions are listed', { timeout: ONE_SPAWN_BUDGET_MS }, () => {

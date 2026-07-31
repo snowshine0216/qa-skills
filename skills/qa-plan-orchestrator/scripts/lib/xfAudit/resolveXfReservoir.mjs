@@ -15,6 +15,7 @@ import { applyXfAudit, summarizeAudit } from './xfAuditTransformer.mjs'
 import { emitInvariantsJson } from './xfInvariants.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
+import { applyBacktestArticleFilter } from './backtestReservoirFilter.mjs'
 
 /**
  * Retrieves + projects + partitions the XF reservoir for this feature.
@@ -30,7 +31,13 @@ import { saveState } from '../workflowState/runStateIO.mjs'
 export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log }) {
   // Reservoir retrieval — programmatic facade.
   const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
-  const reservoirResult = await safeReservoirRetrieve(loadRelevantKnowledge, featureContextBundle.feature_keyword_bag)
+  const retrieved = await safeReservoirRetrieve(loadRelevantKnowledge, featureContextBundle.feature_keyword_bag)
+
+  // Backtest lane (insertion point 3): qa-plan-gap-miner mines XF articles from
+  // a feature's QA plan AND its defect report, so an exclusion applied at phase
+  // 1 alone still lets the same defects' lessons back in here, laundered
+  // through the wiki. Inert on a normal run.
+  const reservoirResult = await applyBacktestArticleFilter({ retrieved, featureId, runDir, task: state.task, log })
 
   // Empty/failed reservoir → degenerate happy path, NO LLM dispatch.
   // Status values: 'ok'|'degraded' with zero articles -> 'empty';

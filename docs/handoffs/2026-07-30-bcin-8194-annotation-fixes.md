@@ -297,10 +297,151 @@ blocked on the same unperformed end-to-end run; 5.6 is still an open cost call.
   surfaces" claim is confirmed from both sides — which is direct evidence AGAINST the
   cross-surface collapse whose halt document 6.7 examines.
 - [ ] The Stage 5 EYE check 5.6 below is unchanged and still owed.
-- [ ] **1.6, 3.7 and 3.9 are all blocked on one thing: an end-to-end run that has not been
-  performed.** Budget, measured from the 2026-07-28 run: ~6.4 hours wall clock, ~270k
-  tokens, and 5 of its 14 stage attempts errored and needed intervention. **This is not an
-  unattended run**, and the feature to use is an operator decision.
+- [x] **DONE 2026-07-31 — the backtest look-ahead leak is closed. NO LONGER BLOCKS THE RUN.**
+  Branch `claude/backtest-asof-cutoff`, worktree
+  `.claude/worktrees/backtest-asof-cutoff` (preserved), commit `d06fd6c2`. Brief:
+  [`docs/prompts/bcin-8194-annotation-fixes/fix-backtest-leakage.md`](../prompts/bcin-8194-annotation-fixes/fix-backtest-leakage.md).
+  Two operator switches, **both OFF by default** — a normal run must keep seeing defects,
+  which are legitimate evidence about a live feature:
+  - `--as-of <ISO date>` — excludes every tree member whose `fields.created` is later.
+  - `--exclude-defects` — the fallback for a replay with no known date. Blunter in both
+    directions, and the live run below shows it: it retains `DOC-832`.
+
+  **All three insertion points are closed, and the second is the one that mattered most.**
+  1. *The search set.* The cutoff is resolved from **live Jira**, not from the phase-1
+     artifact. `buildPhase1Agents` builds every phase-1 prompt BEFORE any phase-1 agent
+     runs, so on a first run `jira_related_issues_<KEY>.md` does not exist yet and cannot
+     be the source of the exclusion on the only run that matters. One JQL —
+     `key = X OR parent = X OR issue in linkedIssues(X)` — reaches the whole tree; both
+     clauses are required, since `linkedIssues(BCIN-8194)` returns only `DOC-832`.
+  2. *The artifact prose.* `phase1JiraRequirements.mjs:20` orders each linked defect's root
+     cause and regression risk into the artifact every drafting agent reads — the more
+     direct leak. Under a cutoff that instruction is suspended for the excluded keys only.
+     Separately, `phase1GithubRequirements.mjs:25` licenses the agent to treat the dispatch
+     key set as *"the floor, not the ceiling"* and to search any extra key the inventory
+     names, so **a narrowed dispatch list alone is re-widened by the next sentence**. That
+     licence is now revoked BY NAME for the excluded keys.
+  3. *The knowledge lane.* Filtered at BOTH retrieval sites (phase 0's wiki retrieval,
+     phase 4.5's XF reservoir). Existing articles carry no structured provenance — only a
+     free-text `source_evidence` line — so the filter text-scans the whole article on a word
+     boundary; `qa-plan-gap-miner` now also stamps `source_feature` on new ones.
+
+  **`relation` is deliberately NOT the filter axis** — both defects are `child` rows, so it
+  catches neither. Every match is on normalized values, never literals.
+
+  **Acceptance evidence, run against the LIVE tree on 2026-07-31, not a stub:**
+
+  ```
+  $ node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs BCIN-8194 \
+      --as-of 2026-07-19 --expect-excluded BCIN-9138,BCIN-9165,DOC-832
+  included: BCDA-10608, BCDS-3814, BCIN-7815, BCIN-8194, BCIN-9107
+  excluded: BCIN-9138, BCIN-9165, DOC-832
+  PASS — excluded exactly [BCIN-9138, BCIN-9165, DOC-832]; 5 key(s) retained   (exit 0)
+  ```
+
+  The same probe with `--exclude-defects` excludes only `BCIN-9138` and `BCIN-9165` and
+  **retains `DOC-832`** — the fallback's predicted blind spot, demonstrated rather than
+  asserted. Gates: full `qa-plan-orchestrator` suite 5678 passed / 1 skipped (542 files),
+  `qa-plan-gap-miner` 164 passed, `ratchet:qpo` and `ratchet:trace` both clean.
+
+  **Check 3.7 was taught the mode rather than having its fixture edited.**
+  `compareChangeSetRecall` takes `mode: 'backtest'` + `excludedChangeIds`; the shrink stops
+  being a false recall regression, and **finding an excluded id is now a FAILURE** reported
+  as `leaked` — the check became a leak detector instead of merely being relaxed. The 21-id
+  `github_change_set_BCIN-8194.golden.json` is **byte-identical**; the 19-id backtest variant
+  is a separate fixture derived from the pilot's own traceability table (only `PR-23950` and
+  `PR-23969` are attributed to `BCIN-9138`; `BCIN-9165` and `DOC-832` attribute no rows).
+
+  **Failure modes are loud, never silent.** An unresolvable tree reports `status: failed`,
+  excludes nothing, and prints `BACKTEST INTEGRITY WARNING`; a member with no creation date
+  is RETAINED and listed as `unresolved` with `status: partial`. Every tree member — excluded
+  or not — is recorded with its date and verdict in
+  `context/backtest_cutoff_<KEY>.{json,md}`, so a leaky run and a clean run are
+  distinguishable after the fact. The mode is stamped once into `task.backtest` at first
+  phase-1 entry and read from that stamp thereafter, so a `--resume` whose shell lost the
+  flag cannot finish a backtest as a normal run.
+- [ ] **TWO end-to-end runs are left** — Arm A exhaustive, Arm B legacy — closing 1.6, 3.7, 3.9,
+  a new phase-by-phase dashboard eyeball, and an exhaustive-vs-legacy outcome comparison.
+  **Decisions already made: feature BCIN-8194, `--dry-run`, operator-supplied Figma frames, and
+  `--figma-url` passed on BOTH arms** (the URL gates phase 0.5; the frames feed phase 1; without
+  the URL `figma` never enters `requested_source_families` and the frames are never read).
+  Arm B uses `--reuse-evidence-from <Arm A>` so the arms differ by the flag rather than by two
+  fetches. ~13h total. **Two arms give no noise floor** — a large directional difference is
+  signal, a small one is unresolved. Brief:
+  [`docs/prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md`](../prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md).
+  Budget from the 2026-07-28 run: ~6.4 hours wall clock, ~270k tokens, 5 of 14 stage attempts
+  errored. **Not an unattended run**; the feature is an operator decision. It runs BEFORE the
+  5.6 model A/B — scoring two model arms on a page that misreports what each arm consumed
+  would measure the page, not the models.
+
+  **SHOULD THE E2E RUN USE THE FLAG? YES — `--as-of 2026-07-19` on BOTH arms.** Asked and
+  answered plainly, per the brief. The reasoning and the three things that follow from it:
+
+  - **Why yes.** The brief's own framing is that this run is *"the artifact every later
+    calibration is scored against"*, and BCIN-8194 is a shipped feature whose tree has grown
+    three post-release members. Producing that baseline with the leak open bakes post-release
+    knowledge into it, and every backtest afterwards inherits the contamination. The cost of
+    being wrong is asymmetric: a cutoff that was unnecessary costs two defects' worth of
+    evidence on one run, while a baseline that leaked costs every calibration built on it.
+  - **Why it does not damage the comparison.** The run's primary job is an exhaustive-vs-legacy
+    comparison plus a dashboard eyeball. Both arms share one evidence base, so a shared cutoff
+    shifts both arms identically and the between-arm difference — the only quantity the two
+    arms can actually resolve — is unaffected. The dashboard eyeball is indifferent to it.
+  - **`2026-07-19` specifically**, because it is the last date before the first post-release
+    member (`BCIN-9138`, 2026-07-20) and after the last implementing story (`BCIN-9107`,
+    2026-07-15). It keeps all four implementing stories. Confirm it with the probe before
+    spending 13 hours on the run — the tree may have grown again since 2026-07-31.
+  - **ARM B NEEDS THE FLAG ON ITS OWN COMMAND LINE.** This is the trap. `--reuse-evidence-from`
+    carries jira/confluence/figma forward but ALWAYS re-runs the GitHub leg, and the excluded
+    keys are deliberately still present as marked rows in the carried-forward inventory table.
+    The mode is stamped per-run into `task.backtest`, and Arm B is a new run with a new
+    `task.json` — so an Arm B launched without `--as-of` would re-admit `BCIN-9138`,
+    `BCIN-9165` and `DOC-832` into its GitHub search and produce a leaky arm next to a clean
+    one. Pass `--as-of 2026-07-19` on both, and verify on each arm by opening
+    `context/backtest_cutoff_BCIN-8194.md` before reading any result.
+  - **Check 3.7 must then be scored against the backtest fixture**
+    (`github_change_set_BCIN-8194.backtest.golden.json`, 19 ids, `mode: 'backtest'`), not the
+    21-id live one. Under the cutoff, rediscovering `PR-23950` or `PR-23969` is not extra
+    recall — it means the exclusion did not hold, and the comparator now reports it as
+    `leaked`.
+  - **If the run is launched WITHOUT the flag anyway** — a legitimate choice if the goal is
+    purely the dashboard eyeball and the exhaustive/legacy delta — then say so explicitly in
+    the run record and do NOT reuse the result as a calibration baseline afterwards. The
+    failure this whole change exists to prevent is a contaminated run being quietly promoted
+    into a baseline later, when nobody remembers which mode produced it.
+
+  The eyeball was added 2026-07-31 and is NOT from the original plan: the six stages fixed the
+  declaration machinery, and every number they report was measured by REPLAYING a finished run
+  through the current code (Gotcha 21). Nobody has watched all fourteen phases render live. It
+  asks four things of each phase — inputs shown, raw prompt on disk and openable, declared
+  artifacts saved and browsable, and whether the page documents HOW the evidence was used.
+
+  **Five specifics worth carrying, each verified in source on 2026-07-31:**
+  1. **`phase0_5`'s `no --figma-url` path records NO step** (`runPhase0_5.mjs:51-55` logs
+     `PHASE_0_5_SKIPPED` and returns without `recordStep`), so on the dashboard that phase
+     reads as never having run. The carried-forward-evidence path DOES record one, and
+     correctly short-circuits before the probe. Confirm on screen; the fix is one
+     `recordStep(..., 'skipped', ...)`.
+  2. **The drafting-mode default is `legacy`, NOT exhaustive.** `resolveExhaustiveDraft`
+     requires `FQPO_EXHAUSTIVE_DRAFT === '1'`; it is unset in `.env` and defaulted nowhere,
+     and the code comment reads "until item 005 flips the default". **Export the flag before
+     phase 3**, which stamps `task.drafting_mode` once and makes it sticky, or phase 4c never
+     runs and cannot be checked.
+  3. **Phase 7 emits three things, not one** — `qa_plan_final.md`, the
+     `qa_execution_contract.json` sidecar (skipped entirely on a legacy run with no
+     `risk_vectors[]`), and the wiki candidate under
+     `knowledge/raw/qa-plan-orchestrator/<KEY>/`. The compile is skipped by default when the
+     article is already current (`article_already_current:`), which is deliberate anti-
+     self-citation behavior, not a bug.
+  4. **Retrieval quality has never been scored at either phase that retrieves.** Phase 0
+     records `run.wiki_query_texts` and `run.wiki_knowledge_matches[]` (`{slug, score,
+     matchedTerms}`, `score: null` meaning unscored, never zero); phase 4.5 writes
+     `xf_feature_keyword_bag.json` and a `reservoir_status` of ok/empty/failed. Both expose
+     enough to judge relevance. If they turn out not to, the fix is to extend the retrieval
+     tests to score relevance rather than assert connectivity. Phase 3 is gated on
+     dispositioning exactly the slugs phase 0 returns.
+  5. **`--request-file` is the run's "prompt"** and SKILL.md says always pass it. First
+     capture wins, so it must be written before the run starts.
 
 ### EYE check 5.6 still owed — the model tiers are a cost call, not a correctness one
 
@@ -608,6 +749,36 @@ reversible and both are recorded in the plan file's Stage 1 section:
     cap — the assertion holds and the child was simply starved. That one manual run is what
     proved the `run.sh` edit innocent; no amount of suite re-running would have.
 
+29. **The phase-1 key set is resolved BEFORE any phase-1 agent runs, and the comment in
+    `linkedKeySetIO.mjs` reads as though it is not.** That comment says it is read "at
+    PROMPT-BUILD time, which is the only moment the true key set exists: the Jira leg has
+    already written `jira_related_issues_<KEY>.md`" — but `buildPhase1Agents` builds EVERY
+    family's prompt in one pass, before `runSourceFamilyAgents` dispatches any of them. On a
+    first run the artifact does not exist and the rendered key list is `(none resolved)`; it
+    is only populated on a re-entry, a `--resume`, or under `--reuse-evidence-from`. Anything
+    that must hold on a first run cannot be built on that artifact. This is why the backtest
+    cutoff resolves the tree from live Jira instead.
+
+30. **The github prompt licenses the agent to UNDO a narrowed key set.**
+    `phase1GithubRequirements.mjs:24-25` orders it to read the inventory table from the file
+    and treat the dispatch list as *"the floor, not the ceiling — if the artifact names keys
+    this list does not, search those too"*. So filtering `linkedKeys` alone changes nothing
+    the agent is obliged to respect. Any future control on the key set has to be stated as a
+    prompt-level prohibition naming the keys, not merely applied to the list.
+
+31. **`getJiraConfig()` merges `process.env` OVER the repo `.env`, and an EMPTY value falls
+    through to the real credentials.** A subprocess test that sets `JIRA_BASE_URL: ''` to
+    simulate absent credentials silently hits LIVE Jira and passes for the wrong reason —
+    which cost a green test that was asserting nothing. Use a non-empty bogus value
+    (`http://127.0.0.1:9`) to force the failure path.
+
+32. **The XF corpus has no structured provenance.** All 43 articles in
+    `knowledge/cross_functional/` carry `created_by: qa-plan-gap-miner` and a free-text
+    `source_evidence` line naming the defects a pattern was mined from, but no field naming
+    the feature. `source_feature` is stamped from this commit onward; anything that must work
+    against the EXISTING corpus has to text-scan, on a word boundary — a bare substring match
+    makes `BCIN-8194` match `BCIN-81940`, a different issue.
+
 ## Next command to run
 
 The scoped gate — this is the one to trust, and it completes in ~70s:
@@ -622,6 +793,16 @@ The broader net, when the machine is actually idle (check with
 ```bash
 npm ci && npx vitest run tests/ lib/ tools/ && npm run ratchet:qpo && npm run ratchet:trace
 ```
+
+Before launching either e2e arm, re-run the backtest cutoff against the LIVE tree — it takes
+about a second, and the tree has grown twice already:
+
+```bash
+node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs BCIN-8194 --as-of 2026-07-19 --expect-excluded BCIN-9138,BCIN-9165,DOC-832
+```
+
+It exits 0 only if the excluded set matches exactly. A non-zero exit means the tree changed
+and the cutoff needs re-deciding — NOT that the expectation should be edited to match.
 
 ---
 
@@ -643,6 +824,10 @@ EYE checks listed under "Remaining" above — judgment calls a person has to mak
   a run that has actually emitted a `.patch` to view (3.9), and a phase-1 GitHub dispatch to
   feed `compareChangeSetRecall` against the landed golden fixture (3.7). Budget ~6.4h and
   ~270k tokens, with intervention expected — get the feature choice from the operator first.
+  **The backtest leak that blocked this run is fixed** (details under "Remaining"); the
+  recommendation is `--as-of 2026-07-19` **on both arms**, and if you take it, 3.7 scores
+  against the *backtest* fixture and Arm B needs the flag on its own command line even though
+  it reuses Arm A's evidence.
 
 Before trusting ANY test result in this repo, read the "Gotchas & landmines" section above —
 particularly **13** (subprocess suites really are flaky under concurrent load; confirm every

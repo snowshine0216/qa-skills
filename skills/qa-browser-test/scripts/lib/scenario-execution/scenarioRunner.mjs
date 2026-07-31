@@ -16,11 +16,11 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptScreenshotsDir, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
 import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
@@ -180,14 +180,20 @@ blocks the remaining checks in this unit; a single check's own failure never doe
 }
 
 // Pure: the opt-in executor probe sections, concatenated in their fixed order. Each is
-// empty unless its own flag (and, for persistence, the scenario itself) asks for it.
-function renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants }) {
-  const probes = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n` : ''
-  const persistence = (persistenceProbeEnabled && scenarioPersists(scenario))
-    ? `\n${renderPersistenceProbeBlock()}\n` : ''
+// empty unless its OWN flag asks for it. The persistence probe that sat between them is
+// retired — see ../browser-session/lanePreflight.mjs.
+//
+// C3 and C2 have separate flags because they answer separate questions — see
+// derivePhase2PromptOpts (phase2Wiring.mjs). Concatenating the two independently rendered
+// sections is byte-identical to the single-flag layout when both are on, so the split costs
+// no snapshot churn on the both-enabled path.
+function renderProbeSections({ c3Enabled, c2Enabled, boundInvariants }) {
+  const c3 = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n` : ''
+  const c2 = c2Enabled ? `\n${renderC2ProbesBlock()}\n` : ''
+  const probes = `${c3}${c2}`
   const invariants = boundInvariants.length > 0
     ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n` : ''
-  return `${probes}${persistence}${invariants}`
+  return `${probes}${invariants}`
 }
 
 // Pure: the scenario heading plus its body. Task 10 (Gap A): a v2 scenario
@@ -243,7 +249,7 @@ export function loadExecBriefing() {
 // forgot to pass it would render a prompt with NO credentials section — the silent-promise
 // failure that block exists to end. See credentialsSource.mjs.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], scratchDir, briefingText } = opts
+  const { strategyTestRunDir, c3Enabled = false, c2Enabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
   // on `undefined`, so at `generation: null` this taught ids like `<id>:local:null:1` while
   // the manifest it was dispatched with said `1` — the prompt and the container disagreeing
@@ -280,7 +286,7 @@ ${execBriefingSection}
 ${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants })}${transientErrorsBlock()}
+${renderProbeSections({ c3Enabled, c2Enabled, boundInvariants })}${transientErrorsBlock()}
 
 ${executionInstructionsBlock()}
 
@@ -295,6 +301,23 @@ ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir })}`
 // Plan C: when opts.laneSession is set, route this (re)dispatch to a per-lane session and
 // write only to scenarios/<id>/attempts/<gen>/ (Plan-B fenced container). Default (no opts)
 // keeps the canonical container + shared session — byte-identical to the serial path.
+//
+// SCREENSHOTS ARE NOT FENCED, and that is the fix rather than an oversight. The parallel
+// branch used to pin QA_BROWSER_SCREENSHOT_DIR to attempts/<gen>/screenshots while the
+// prompt rendered the CANONICAL scenarios/<id>/screenshots as a literal — two channels to
+// one unit naming two directories. Measured across the repo, the attempt directory was a
+// dead end: `buildExecutionRequests` mkdirs only attempts/<gen>/scratch, `promoteFencedAttempt`
+// copies only result.json to canonical, `auditScreenshots` sweeps into canonical in its
+// parallel branch too, and `unitRelativePaths` — the citation prefix — is generation-blind.
+// So a unit that OBEYED the env would have written into a directory nothing creates, sweeps,
+// promotes or cites, and every screenshot would have vanished at commit with no error.
+// Under `claude` the env reaches no subagent at all; under `copilot` the agent's own system
+// prompt (.github/agents/qa-scenario-executor.agent.md) tells it to use the prompt's literal
+// and NOT to expect this variable — so the value was most likely already inert, but it was a
+// promise the dispatch path could not keep either way. The env now names what the prompt
+// names. Fencing still covers result.json (a zombie write there is a wrong VERDICT), usage
+// and scratch; a screenshot is evidence, and redispatch runs closeAndVerifyGone first, so
+// the zombie has no browser left to capture with.
 export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   const { laneSession, generation } = opts
   const parallel = typeof laneSession === 'string' && laneSession.length > 0
@@ -303,9 +326,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   const outputFile = parallel
     ? attemptResultPath(runDir, 'scenario', scenario.id, gen)
     : unitResultPath(containerDir)
-  const screenshotDir = parallel
-    ? attemptScreenshotsDir(runDir, 'scenario', scenario.id, gen)
-    : unitScreenshotsDir(containerDir)
+  const screenshotDir = unitScreenshotsDir(containerDir)
   const usagePath = parallel
     ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
     : unitUsagePath(containerDir)

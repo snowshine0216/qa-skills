@@ -1392,6 +1392,24 @@ the Platform Analytics false-positive suppression, now live in
   300s` from a MOCKED handler.** It reads like a suite blocked on a real browser login; the
   scope passes 153/153 in ~32s alone. Split an over-large vitest batch rather than chasing it.
 
+## 2026-07-31 (2) — the session-name budget, and a dead attempt directory
+
+- **A playwright-cli session name over 17 characters registers as `status: open` and never binds
+  its socket.** `$TMPDIR/pw-<id>/cli/<16hex>-<name>.sock` against a 104-byte `sun_path` cap.
+  `open` dies with `listen EINVAL`, `list` reports the session as healthy anyway, and every later
+  command answers "is not open". qa-browser-test EXPORTS `MAX_SESSION_NAME_LENGTH = 17` and
+  documents it in `named-session.md`, but nothing enforces it — measured with two real executors
+  on `qa-lane-probe-run-w1` (20 chars), both blocked without reaching a login. Budget for a lane:
+  `qa-` + feature segment + `-w<k>` ≤ 17, i.e. feature ≤ 11 chars.
+- **`list` saying `status: open` is never proof a session works.** Verify with a real command
+  (`playwright-cli -s=<name> --raw eval '() => 1'`) before trusting it.
+- **Only `result.json` is promoted from a parallel attempt to canonical.** `promoteFencedAttempt`
+  copies that one file; screenshots, findings and usage are not promoted. Anything a unit writes
+  under `attempts/<gen>/` other than `result.json` is invisible to the rest of the pipeline.
+- **Working directory persists between Bash tool calls.** A `cd` inside a compound command leaks
+  into the next call; vitest then reports "No test files found" while echoing the filter back,
+  which looks exactly like a filter-syntax bug. Its `RUN v<ver> <cwd>` line names the real cwd.
+
 ---
 
 ## 2026-07-31 — eks: `integrity-service` CrashLoopBackOff is a Test Center migrator defect
@@ -1399,3 +1417,22 @@ the Platform Analytics false-positive suppression, now live in
 Promoted 2026-07-31 → `skills/eks-env/references/debug.md`, section
 "Common failure: integrity-service CrashLoopBackOff (Test Center migrator skipped
 upgrade DDL)", indexed from `skills/eks-env/references/known-issues.md`.
+
+---
+
+## playwright-cli 0.1.8 ships the console/network error channels (2026-07-31)
+
+`playwright-cli --help` on this host (0.1.8, `~/.nvm/versions/node/v25.8.1/bin/playwright-cli`)
+lists under **DevTools**: `console [min-level]` (list console messages) and `network` (list all
+network requests since loading the page), alongside `run-code`, `tracing-start/stop` and
+`video-*`. There is still no console/network `--clear` — only a ts high-water-mark, which is what
+the C3 read loop's watermark discipline exists for.
+
+Why this matters: `decideCaptureCapability({ cliVersion, channels })` in
+`skills/qa-browser-test/scripts/lib/defect-detection/captureAdapter.mjs` gates the whole C3
+error-channel block on exactly these two channels being present, and nothing has ever probed for
+them — so `run.capture` is unwritten and `c3Enabled` is false in every run to date. The capability
+this decider was waiting on has been available all along; only the probe is missing.
+
+Also worth recording: the `--version` check in that decider is a truthiness test, not a minimum —
+any non-empty version passes.

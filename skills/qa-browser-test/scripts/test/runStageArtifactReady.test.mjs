@@ -108,7 +108,7 @@ function spawnManifestFromStdout(runDir, stdout) {
 
 describe('runExecution (subprocess, temp dir) — typed-dependency gate blocks a requires_artifact consumer', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-artifact-ready-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('dispatches only the producer while no artifact_ready event exists — the consumer stays blocked', () => {
@@ -125,7 +125,7 @@ describe('runExecution (subprocess, temp dir) — typed-dependency gate blocks a
 
 describe('runExecution (subprocess, temp dir) — artifact_ready unblocks the consumer (Task 7 Step 5 proof)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-artifact-ready-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('emits artifact_ready when the producer\'s result appears (even with status fail — a later value assertion), then dispatches the consumer', () => {
@@ -218,7 +218,7 @@ function writeJournal(runDir, unitId, events) {
 
 describe('runExecution (subprocess, temp dir) — a setup-check failure blocks further dispatch of the same unit', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-setup-block-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'bloc-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('does NOT re-dispatch a unit whose journal shows a setup-kind fail — even though its task status still looks retryable', () => {
@@ -326,7 +326,7 @@ function setupSerialParityRunDir(runDir) {
 
 describe('runExecution (subprocess, temp dir) — serial refuses unit with unmet requires_pass dependency exactly like parallel (Task 4 fix A2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-serial-parity-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'pari-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('parallel (default lanes) refuses to dispatch the consumer — established baseline', () => {
@@ -348,7 +348,7 @@ describe('runExecution (subprocess, temp dir) — serial refuses unit with unmet
 
 describe('isUnitEligibleInRun (direct, temp dir) — the same composition runExecution wires live', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-eligible-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'elig-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('is false before any artifact_ready event, true after one with the matching fingerprint arrives', async () => {

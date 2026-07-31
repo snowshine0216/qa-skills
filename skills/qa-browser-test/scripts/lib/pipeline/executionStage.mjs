@@ -22,6 +22,7 @@ import { hasReopenableBlockedUnit } from '../coverage-contract/eligibilityInputs
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 import { runV3Execution } from '../coverage-contract/v3ExecutionDispatch.mjs'
 import { consumeScenarioResults } from '../scenario-execution/consumeScenarioResults.mjs'
+import { ensureRunCapture } from '../defect-detection/captureProbe.mjs'
 import { selectExecutionBatch } from '../scenario-execution/executionBatchSelection.mjs'
 import { prepareExecutionState } from './executionStatePreparation.mjs'
 import {
@@ -72,6 +73,13 @@ async function shouldReopenCompletedExecution({ task, runDir }) {
 
 // Exported for in-process regression coverage of the execution loop, matching the other
 // stage handlers. STAGE_HANDLERS (stageDispatch.mjs) is the production caller.
+//
+// `ensureRunCapture` probes the playwright-cli capture capability ONCE per run and persists
+// run.capture, so the C3 error-channel block reaches the prompts this stage is about to build
+// — the channel's missing writer (see ../defect-detection/captureProbe.mjs). It is idempotent
+// on run.capture's presence, so a resumed run reuses the decision its earlier prompts were
+// built against rather than re-deciding mid-run, and `capturedRun` replaces `stagedRun` on
+// BOTH exits so the saveState on either path persists the probe rather than clobbering it.
 export async function runExecution(state, opts) {
   const { task, run } = state
   const { runDir } = opts
@@ -100,6 +108,8 @@ export async function runExecution(state, opts) {
   const { task: stagedTask, run: stagedRun } =
     await beginStageWithEvent(consumedTask, run, 'execution', { runDir })
 
+  const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
+
   // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
   const batch = await selectExecutionBatch({
     runDir, task: stagedTask, scenarios, coverageManifest,
@@ -108,13 +118,13 @@ export async function runExecution(state, opts) {
 
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({
-      state, runDir, task: stagedTask, stagedRun, preflight: run.preflight,
+      state, runDir, task: stagedTask, stagedRun: capturedRun,
       blocked: batch.blocked, coverageManifest,
     })
   }
 
   return await dispatchSelectedBatch({
-    state, runDir, task, run, stagedTask, stagedRun, batch,
+    state, runDir, task, run: capturedRun, stagedTask, stagedRun: capturedRun, batch,
     envInfo, scenarios, coverageManifest, env: process.env,
   })
 }

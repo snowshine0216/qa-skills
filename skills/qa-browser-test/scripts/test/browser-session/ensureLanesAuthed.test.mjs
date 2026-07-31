@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensureLanesAuthed } from '../../lib/browser-session/ensureLanesAuthed.mjs'
 import { classifyLaneOrigin, buildAuthPlan } from '../../lib/browser-session/ensureLanesAuthedPlan.mjs'
-import { deriveLaneSessionName } from '../../lib/browser-session/sessionName.mjs'
+import { deriveLaneSessionName, deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
 
 const APP_URL = 'https://tec.labs/MicroStrategyLibrary'
 const DASHBOARD_HREF = `${APP_URL}/#/dashboards`
@@ -317,7 +317,11 @@ describe('ensureLanesAuthed (I/O, stubbed runCli)', () => {
 describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () => {
   let runDir
 
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-fallback-')) })
+  // `elf-` + mkdtemp's 6 random chars = 10, so `qa-<dir>-w1` is 16 and fits the session-name
+  // budget buildAuthPlan now enforces (a prefix over 5 chars does NOT — mkdtemp's suffix eats
+  // 6 of the 11 available). Not a test-harness detail: a longer prefix names a run dir whose
+  // every lane session would half-fail against a real playwright-cli.
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'elf-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('username selector fallback: primary selector fails -> fallback fill(input[type=text]) is invoked, lane still reaches origin verification, sentinel never leaks', async () => {
@@ -415,7 +419,7 @@ describe('defaultRunCli — a NUL-bearing password never reaches an error messag
   let savedBin
 
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'ela-nul-run-'))
+    runDir = mkdtempSync(join(tmpdir(), 'elr-'))  // short: see the elf- note above
     binDir = mkdtempSync(join(tmpdir(), 'ela-nul-bin-'))
     // A fake playwright-cli that always reports a login page, so fillCredentials actually
     // runs and the password value reaches argv.
@@ -449,5 +453,45 @@ describe('defaultRunCli — a NUL-bearing password never reaches an error messag
     expect(thrown).toBeNull()
     expect(JSON.stringify(result)).not.toContain(SENTINEL)
     expect(readFileSync(join(runDir, 'lane_auth.json'), 'utf8')).not.toContain(SENTINEL)
+  })
+})
+
+// The second place a session is actually OPENED (authenticateLane's `open`), and the only one
+// that spends a real login attempt against the ~5-failure lockout. The guard sits in the PURE
+// planner rather than in authenticateLane so the WHOLE plan is refused before the first CLI
+// call — a 4-lane run must not open lane 1 and then discover lane 2's name is too long,
+// leaving one orphan browser that `list` keeps reporting as healthy.
+describe('over-budget lane session names are refused before any browser is opened', () => {
+  const LONG_RUN_DIR = '/output/qa-browser-test/lane-probe-run'
+
+  it('buildAuthPlan refuses a parallel plan whose lane names blow the budget', () => {
+    const decision = { mode: 'parallel', lanes: [{ lane: 1, user: 'alice', passVar: 'QA_LANE_1_PASS' }] }
+    expect(() => buildAuthPlan(LONG_RUN_DIR, decision, {}))
+      .toThrow(/buildAuthPlan.*qa-lane-probe-run-w1.*20 chars.*17-char/s)
+  })
+
+  it('buildAuthPlan refuses the serial single-lane plan too', () => {
+    expect(() => buildAuthPlan(LONG_RUN_DIR, { mode: 'serial' }, { QA_LIBRARY_DEFAULT_USER: 'mstr1' }))
+      .toThrow(/17-char/)
+  })
+
+  it('a base name that fits is still refused once the lane suffix is added', () => {
+    // The exact shape that made this silent: deriveSessionName('/x/lane-probe-run') is 17 and
+    // passes, and every lane built on it is 20. Enforcing on the BASE alone would miss it.
+    expect(deriveSessionName(LONG_RUN_DIR)).toHaveLength(17)
+    expect(() => buildAuthPlan(LONG_RUN_DIR, { mode: 'serial' }, {})).toThrow(/20 chars/)
+  })
+
+  it('ensureLanesAuthed makes ZERO playwright-cli calls when a lane name is over budget', async () => {
+    const calls = []
+    const runCli = async (args) => { calls.push(args); return { code: 0, stdout: '', stderr: '' } }
+    await expect(ensureLanesAuthed({ runDir: LONG_RUN_DIR, envInfo: parallelEnv(), lanes: 2, runCli }))
+      .rejects.toThrow(/17-char/)
+    expect(calls).toEqual([])
+  })
+
+  it('a conforming run dir is unaffected', () => {
+    const decision = { mode: 'parallel', lanes: [{ lane: 1, user: 'alice', passVar: 'QA_LANE_1_PASS' }] }
+    expect(buildAuthPlan('/output/qa-browser-test/BCIN-8194', decision, {})[0].session).toBe('qa-BCIN-8194-w1')
   })
 })

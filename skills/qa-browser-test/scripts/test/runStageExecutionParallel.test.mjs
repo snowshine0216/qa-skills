@@ -96,7 +96,7 @@ function runExec(runDir, env) {
 
 describe('runExecution — parallel lane batching (default 5)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'par-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('default (lanes unset → 5): emits one batch manifest with one lane-pinned request per scenario', () => {
@@ -190,7 +190,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
 // scan, and the batch still fills up to the lane count from the candidates after it.
 describe('runExecution — parallel batch selection skips a dependency-blocked candidate without stopping the scan (Task 4 fix A2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-dep-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'dep-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   // No test_progress.md — the LEGACY_RESUME path preserves task.json's scenario fields
@@ -283,7 +283,7 @@ function writeShardedResult(runDir, unitId, result) {
 
 describe('runExecution — sharded (v2) parallel result ingestion loses no updates (Task 17)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-shard-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'shar-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('ingests both units\' results from a completed parallel batch into their respective owning shards, in one pass', async () => {
@@ -318,7 +318,7 @@ describe('runExecution — sharded (v2) parallel result ingestion loses no updat
 // (no shared /tmp/finding.json survives once a real run dispatches).
 describe('runExecution — attempt scratch dir created + wired through a real dispatch (Task 3, A8, parallel)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-par-scratch-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'scra-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('creates each dispatched scenario\'s scratch dir on disk before/as the batch manifest is emitted', () => {
@@ -377,7 +377,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
 // serial request gets the exact same per-attempt scratch treatment, not a shared fallback.
 describe('runExecution — attempt scratch dir created + wired through a real dispatch (Task 3, A8, serial)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ser-scratch-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'sscr-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('creates the dispatched scenario\'s scratch dir on disk before/as the serial manifest is emitted', () => {

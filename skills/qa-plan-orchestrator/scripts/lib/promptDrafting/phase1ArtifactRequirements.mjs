@@ -98,11 +98,11 @@ function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisio
 
 // Pure: dispatches to the per-source-family artifact requirements text used in the
 // phase-1 subagent prompt. Batch-5 split of the original single 125-line function.
-export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [] } = {}) {
+export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [], backtestExclusions = null } = {}) {
   const normalized = String(sourceFamily || '').trim().toLowerCase()
-  if (normalized === 'jira') return buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts)
+  if (normalized === 'jira') return buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, backtestExclusions)
   if (normalized === 'confluence') return buildConfluencePhase1ArtifactRequirements(featureId, runDir)
-  if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys)
+  if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys, backtestExclusions)
   if (normalized === 'figma') return buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional)
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }

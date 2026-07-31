@@ -4,9 +4,22 @@ Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`.
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
 a fifth closed the session pin, a sixth closed the credentials line and the
-secret-exposure surface beside it, and a **seventh** has closed the unverified
-`capture-finding`. **ONE item is open** — the parallel-mode screenshot-dir divergence,
-carried unchanged since the fourth pass and not re-probed since.
+secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, an
+eighth closed the parallel-mode screenshot-dir divergence, a **ninth** closed the one item that
+pass left behind, a **tenth** closed the one the ninth's own sweep filed, an **eleventh** closed
+the tenth's, and a **twelfth** has closed the eleventh's — `run.capture` now has a writer, and on
+this host it turns the C3 error-channel block ON in every future run.
+**TWO items are open, and NEITHER is a code change.** One needs a working credential (the value
+in this worktree's `.env` is rejected by the live host, and one failed login is already spent
+against the ~5-failure lockout); the other is a design question about what should feed C2. Both
+are specified at the end of this document under "Remaining after the twelfth pass". The ninth enforced the
+session-name budget (declared and documented for two passes with nothing checking it, so every
+lane of a long-named run silently half-failed) and then found that Stage 5.5's three
+orchestrator-run builders open sessions no guard could reach; the tenth **retired two of the three
+and guarded the third**, and found while doing so that nothing writes `run.preflight` at all; the
+eleventh **retired the whole `run.preflight` channel** and proved the retirement is a byte-for-byte
+no-op on every prompt a real run produces. Read Remaining before assuming the C3 capture signal
+works — it does not, and that is now stated in the code rather than contradicted by it.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -96,8 +109,39 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 - **PR #557** `claude/session-pin-literal` — the taught capture asserts that it stored, and
   says what a failure obliges. Also gives `RUN_NOT_ACTIVE` a message worth reading.
 
-`main` had moved 5 commits by the time this was ready (qa-plan-orchestrator's collapse gate
-plus an inbox append) and did not touch anything this pass changed. Merged in — auto-merged
+**Eighth pass** — one PR, closing the last carried item:
+
+- **PR #558** `claude/session-pin-literal` — the manifest names the same screenshots directory
+  the prompt does, and the attempt-scoped helper that named the other one is deleted.
+
+**Ninth pass** — one PR, closing the last item in this document:
+
+- **PR #562** `claude/session-pin-literal` — the session-name budget stops being a declaration.
+
+**Tenth pass** — one PR, closing the item the ninth pass filed:
+
+- **PR #569** `claude/session-pin-literal` — the session-name budget reaches the PROSE paths too.
+
+`main` had moved **10 commits** by the time this was ready and every one of them was under
+`docs/prompts/` (BCIN-8194 eyeball/backtest prompts) — nothing this pass changed, and for the
+first time in this document's history `drafts/inbox.md` did not even appear in the merge. Merged
+in with no conflict, then re-verified on the merged tree in
+`.claude/worktrees/scratch-prose-budget`.
+
+`main` had moved 8 commits by the time the NINTH pass was ready (qa-plan-orchestrator traceability +
+BCIN-8194 eyeball prompts) and touched nothing this pass changed; the merge auto-resolved with
+no conflict, `drafts/inbox.md` included for once. Re-verified on the merged tree in
+`.claude/worktrees/scratch-budget-check`: `npm test` there is **16,080 vitest passed / 0
+failed** (1,318 files) plus the isolation gate, bats and cleanup-strays — **all four gates
+green**, the second fully clean full run in this document's history. Both ratchet scopes clean.
+
+`main` had moved 6 commits by the time the EIGHTH pass was ready and touched none of the same files;
+`drafts/inbox.md` conflicted append-vs-append (both sides kept, plus a nested stash artifact
+from the pre-push hook that had to be unwound by hand). Re-verified on the merged tree in
+`.claude/worktrees/scratch-lane-check`.
+
+`main` had moved 5 commits by the seventh pass (qa-plan-orchestrator's collapse gate
+plus an inbox append) and did not touch anything that pass changed. Merged in — auto-merged
 clean, no conflict — then re-verified on the merged tree in
 `.claude/worktrees/scratch-capture-check`.
 
@@ -218,17 +262,200 @@ alongside PR #545, which touched the same snapshot from the other side.
 
 ## Remaining
 
-**ONE item is open.** The seventh pass closed the `capture-finding` item — and the premise it
-was filed on held: Stage 1 really does begin the run, so the fix was to make the unit LOOK at
-its own capture, not to begin a run anywhere else. See the seventh pass below. The item below
-is carried unchanged and has not been probed since it was filed.
+The eighth pass closed the last CARRIED item — the parallel-mode screenshot-dir divergence,
+open since the fourth pass. Its filed description said the divergence "only matters under
+`SUBAGENT_RUNTIME=copilot`"; measuring it showed the attempt directory was a dead end under
+every runtime, which is why the fix was to move the env rather than the prompt.
 
-- [ ] **Still not done, carried from the fourth pass:** the parallel-mode divergence where the
-      manifest's env pins `attempts/<gen>/screenshots` while the prompt's citation contract
-      names canonical `scenarios/<id>/screenshots`. The fifth pass's probe ran the parallel
-      shape and its two units cited `scenarios/<id>/screenshots/…`, both resolving to real
-      files — so the prompt half is self-consistent; it is the env half that disagrees, and it
-      only matters under `SUBAGENT_RUNTIME=copilot`.
+**The ninth pass closed the last item — see "Ninth pass" below — and its own closing sweep
+found ONE new one, filed honestly rather than shipped as "nothing is open".** The original
+item's filed description is kept intact underneath because the measurement in it is the only
+end-to-end observation of this failure, and because the "why it was not fixed here" paragraph
+is what made the ninth pass's placement decision cheap.
+
+- [x] **Stage 5.5's three ORCHESTRATOR-RUN builders open sessions that no guard can reach.**
+      *Closed by the tenth pass — see "Tenth pass" below. The answer was NOT uniform across the
+      three: two were retired and one guarded, and the item's own framing ("these three are the
+      same cluster") is what made that worth stating. The filed description is kept intact
+      underneath because its placement reasoning is what made the decision cheap.*
+      The ninth pass's budget guard covers every *code* path that opens a session. It does not
+      cover the *prose* path: `SKILL.md:546` tells the orchestrator to open each `lane_sessions[]`
+      entry by hand via `buildEditorOpenCommands` / `buildSaveAsProbeCommands` (lanePreflight.mjs),
+      and `SKILL.md:576` to run `buildSessionPreflightBlock` (sessionBootstrap.mjs) once before
+      Stage 6. All three have **no production code caller** — only their own tests — so the
+      orchestrator is the executor, and Stage 5.5 runs **before** `ensure-lanes-authed` (step 2),
+      which is the first thing that would refuse an over-budget name. So a run whose feature
+      segment exceeds 11 chars still gets over-budget lane browsers opened at Stage 5.5, in the
+      exact half-failed state this document spent a pass on; the guard just means the run dies
+      loudly a step later instead of grinding on.
+      **`buildSessionPreflightBlock` is the sharper half of it.** It takes no `sessionName`
+      parameter at all — it interpolates `$QA_BROWSER_PW_SESSION`, the last block in the skill
+      that names an env var — so there is nothing for `assertSessionNameFits` to check even in
+      principle. The fifth pass documented that env var as deliberate (the ORCHESTRATOR runs the
+      block, so the "no channel to a subagent" argument does not apply), and that reasoning still
+      holds; what it did not consider is that the same absence makes the block unbudgetable.
+      It is also an accepted-frozen 74-line function, so a `sessionName` parameter is not a
+      one-liner.
+      **Decide the shape before writing:** these three are the same cluster — builders whose
+      output a human pastes — and the choice is whether to give them a real code caller (which
+      routes them through the guards for free), to guard their inputs where SKILL.md's prose
+      hands them over, or to retire them the way the eighth pass retired `attemptScreenshotsDir`
+      and Task 9 retired `buildLaneAuthBlock`. Check first whether Stage 5.5 is still run at all:
+      a builder with no caller and no recent run may be documentation of a retired step.
+
+- [x] **NOTHING IN THIS REPO WRITES `run.preflight` — CLOSED by RETIRING the channel, eleventh
+      pass.** Filed by the tenth; the eleventh checked `run.capture` in the same breath as
+      instructed, and the answer turned on what it found there.
+      **There is no asymmetry in the writers — neither key has one.** `decidePreflightOutcome`
+      AND `decideCaptureCapability` both have zero production callers; across all 182 `run.json`
+      on this host, `preflight` and `capture` are present in ZERO. So `c3Enabled` is false in
+      every run too, and the C3 error-channel block has never reached a prompt either. The
+      asymmetry is elsewhere, and it is what decided the shape: **the preflight's inputs are
+      hand-counted live observations (how many concurrent editors opened, whether two concurrent
+      Save-As succeeded) that no automated step can produce; the capture's inputs are
+      machine-derivable** — `playwright-cli` 0.1.8 ships both a `console` and a `network` verb.
+      **Retired, and the rule was satisfied for BOTH halves of what it decided** — something else
+      already does each job, in code, behind the guard:
+      - *degraded lanes*: `resolveLaneAccounts` falls LOUD to one serial lane and
+        `assertSessionNameFits` refuses the whole plan before the first CLI call.
+      - *persistence*: `scenarioPersists` would have gated the probe on the scenario's own save
+        steps, and in the one real corpus that is **2 of 115** dispatched scenarios — BCED-4819's
+        scenario-72 and scenario-74. Both already carry the assertion the probe would have added,
+        in the QA plan's own steps: *"save the dashboard, reload, and re-read"* and *"save, close,
+        and reopen from a fresh session and re-read"*. The dirty-flag half is additionally carried
+        by the C1 invariant oracle — the reservoir article
+        `xf_post_save_dirty_flag_clearing_atomic_with_persistence` is emitted as 6 APPLIED
+        invariants into real `invariants.json` files, on the one Phase-2 channel fed at both ends.
+      The probe's isolation premise is gone too: it Save-As'd a scratch copy so concurrent
+      same-account lanes could not corrupt the canonical object, and lanes now hold DISTINCT
+      accounts by construction.
+      **The one real persistence defect this area ever found was NOT found by this code.** The
+      BCED-4819 xverify run's *"Ctrl+S reported success but a fresh reload showed only 26 pages"*
+      came from a hand-driven probe; grep its `.dispatch/*.task.txt` and not one contains the
+      probe block. Its lesson lives where it belongs — in the plan-authoring knowledge and the
+      "Ctrl+S is unreliable, use the File menu" repo memory.
+      **Gone:** `decidePreflightOutcome`, `buildScratchGcCommands`, `planEndOfRunScratchGc`,
+      `renderPersistenceProbeBlock`, `scenarioPersists`, `scratchPrefix`,
+      `deriveScratchObjectName`, the `preflight` params, both `run.preflight` reads, and the
+      `scratch_gc.json` write (present in 0 run dirs on this host). Retirement guards in the
+      style of Task 9's now assert each export is `undefined`.
+      **Verified as a retirement, deliberately without a browser probe** (the bar the operator
+      set): all 153 scenario prompts of the BCED-4819 xverify run were rebuilt through the
+      production path (`derivePhase2PromptOpts` -> `buildScenarioPrompt`) before and after, and
+      the two corpora are **byte-for-byte identical** — including for a caller still passing the
+      dead `persistenceProbeEnabled` flag, which is pinned by a test. The documented behaviour
+      still happens: scenario-72/74's rebuilt prompts still carry their save/reload steps.
+      16,168 vitest passed / 0 failed, 4 gates green, from a scratch worktree on the merged tree.
+
+- [x] **`run.capture` is dead in exactly the way `run.preflight` was — and it must be FED, not
+      retired. CLOSED by the twelfth pass; see "Twelfth pass" below.** The filed description is
+      kept intact underneath because its disposition reasoning is what made the decision cheap,
+      and because the C2 question it raised turned out to be the load-bearing half.
+      Same shape, opposite disposition, and the difference is the whole point of the
+      tenth pass's rule. `derivePhase2PromptOpts` reads `capture?.c3Enabled`; nothing writes
+      `run.capture`; therefore the C3 error-channel block and the C2 adversarial probes reach
+      **zero** prompts.
+      **Do not retire it.** Measured: **0 of 119** dispatched scenario prompts on this host
+      instruct any console/network error-channel read — not the always-on
+      `executionInstructionsBlock`, not `findingsCaptureBlock`, not `transientErrorsBlock`, not
+      the exec briefing. Nothing else in the pipeline does this job at all. This is
+      `buildSessionPreflightBlock` again: no caller, and still the only thing asserting its
+      surface. Deleting it would delete the only runtime error-channel capture the skill has.
+      **The work is a capability probe, and it is well-specified**: run `playwright-cli --version`
+      and detect the `console`/`network` verbs, call the already-built `decideCaptureCapability`,
+      persist the result to `run.json.capture` at execution-stage start. On 0.1.8 both verbs
+      exist, so this turns `c3Enabled` TRUE — a real behaviour change in every run, which is why
+      it was not bundled into a retirement PR.
+      **Decide one thing before writing: C2 is gated on `c3Enabled` and should not be.**
+      `renderProbeSections` emits `renderC3ReadLoopBlock()` **and** `renderC2ProbesBlock()` off
+      the one flag. C3 is read-only (record console/network errors, report-only). C2 DRIVES THE
+      BROWSER — undo/redo, residual sweep of the source, config-dialog open+save — and needs no
+      capture capability whatsoever. Feeding `run.capture` as it stands turns both on at once.
+      Split them first, or say explicitly why not.
+      **This one DOES need the live bar**, unlike the retirement above: dispatch real
+      `qa-scenario-executor`s and read the run directory from disk to confirm the C3 block reached
+      the prompt AND that an executor actually recorded a console/network defect candidate.
+      A prompt that merely CONTAINS the block proves only what the corpus diff above proves.
+
+- [x] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
+      a long-named run silently half-fails.** `sessionName.mjs` exports the constant (17) and
+      `named-session.md` has a whole section on it, but neither `deriveSessionName` nor
+      `deriveLaneSessionName` checks it, and the only assertion is for ONE fixture that happens
+      to fit. **Measured, not reasoned:** a run dir named `lprobe`-but-longer produced
+      `qa-lane-probe-run-w1` (20 chars → 107-byte socket path), and TWO real
+      `qa-scenario-executor`s were dispatched on it through the production request path. Both
+      got `listen EINVAL` from `open`, both saw `playwright-cli list` report `status: open`
+      anyway, both had every later call answer "is not open", and both burned their entire
+      budget and reported `blocked`. It is the exit-0 family again — fifth member, after a
+      refused `--filename`, `cd ""`, `--no-headless` and `key`.
+      **Why it was not fixed here:** the obvious guard — throw in `deriveSessionName` — was
+      written, and it turned **340 tests across 45 files red**, because that function is a pure
+      path helper hundreds of fixtures call with long `mkdtemp` names. That is a separate change
+      with its own design question (throw at the pure deriver vs at the dispatch boundary that
+      actually opens a browser; refuse vs deterministically shorten), and folding it into a
+      screenshot-directory PR would have made both unreviewable. The guard was reverted whole;
+      `git show` the eighth pass's commit for nothing, it is not in the tree.
+      **Start by deciding WHERE**, not whether: `ensureLanesAuthed` and `buildSessionBootstrapBlock`
+      are the two places a session is actually opened, and neither is on a fixture's hot path.
+
+This document's arc is finished. Nine passes; the first eight were all the same defect —
+**a prompt or a manifest promising something the dispatch path cannot keep.** The answer has
+three shapes: render the literal (screenshot dir, session name ×2), render where the value
+lives (credentials), or delete the second channel entirely (the attempt screenshots dir). Pick
+by asking whether naming the value is itself the harm, and whether anything downstream actually
+consumes the channel.
+
+**The ninth pass is the FIRST that is not that defect, and it names the next theme.** Nothing
+was promised; a budget was *declared and never executed*. The question it leaves behind is
+**"this constant or rule is exported and documented — what calls it, and on which input?"**
+An exported limit with no call site reads exactly like enforcement and is indistinguishable
+from it until something over the line reaches production. `MAX_SESSION_NAME_LENGTH` had a doc
+section, a comment deriving the socket arithmetic, and one green test — and enforced nothing
+for two passes. Grep for the others before assuming this was the only one (the ninth already
+swept `skills/` and `lib/`: 22 other limits, all enforced at a call site — do not re-run it).
+
+**The tenth generalises that theme into the one worth carrying forward: a CHANNEL open at one
+end reads as working from either end alone.** Three shapes of it are now on record, and the
+question that finds each is different:
+
+1. *Declared, never executed* (ninth) — an exported rule with no call site. Ask: **what calls
+   this, on which input?**
+2. *Wired, never fed* (tenth, and the open item) — consumers read `run.preflight`, a comment
+   asserts a writer, no code assigns it. Ask: **who writes this?** The readers all look correct.
+3. *Documented, never run* (tenth) — SKILL.md instructing the orchestrator to execute a builder
+   that nothing calls, at a step whose output nothing can receive. Ask: **who runs this, and
+   where does its result go?**
+
+The tenth also adds a rule for what to DO once you find one, because the ninth pass's item
+assumed a single answer for three symptoms and there were two: **retire only when something
+else already does the job, in code, behind the guard.** No caller is not by itself grounds to
+delete — `buildSessionPreflightBlock` had no caller and was the one worth keeping, because it
+was the only thing asserting the editor canvas. "Is this reachable by a guard?" is the wrong
+question; "does anything else already do this?" is the right one.
+
+**The eleventh pass is the first to apply that rule to a pair, and the pair split.** `run.preflight`
+and `run.capture` are the same defect by every structural test — same path, same absent writer, same
+silently-false flag — and the right answer for one is deletion and for the other is emphatically not.
+What separated them was not "who writes this?" but the two questions that follow it: **can anything
+produce this signal automatically, and does anything else already do the consumer's job?** The
+preflight failed both (hand-counted confirmations; lane fallback and persistence both covered
+elsewhere). The capture passes the first and fails the second in the direction that means KEEP
+(a `--version` probe can produce it; nothing else reads the runtime error channels at all).
+So: **never dispose of a channel by analogy to its neighbour.** Ask both questions of each end.
+
+**A method note that cost this pass a false green.** The guard written for SKILL.md's stale
+`sessionBootstrap.mjs` citation was, on the first try, "every `scripts/**.mjs` path the prose cites
+exists on disk". It passed on the actual drift, because the cited module DOES exist — it had simply
+stopped defining the function. The assertion has to be on the PAIRING (`fn()` in `path.mjs` → `fn`
+is defined there), and that version goes red on the real drift and green after the fix. Both
+directions were run. A guard written against a defect you have already fixed will happily assert
+nothing; re-break the defect and watch it fail before believing it.
+
+Finally, a method note that earned its place twice in this document: **run the block, do not
+read it.** The unscoped-login-selector defect had survived every pass that read this code —
+including the fifth, which edited the very same login branch to fix `--headed` — and fell out
+in one execution against the live host. The block was not subtly wrong; it completed, printed a
+diagnostic, and left the session on the login page.
 
 ## Third pass (with evidence)
 
@@ -897,7 +1124,385 @@ Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa
   existed. A sweep whose result you intend to quote must be run once against a tree you KNOW
   is dirty.
 
+## Eighth pass (with evidence)
+
+Closes the parallel-mode screenshot-dir divergence, carried since the fourth pass. The filed
+question — "which half moves, the env or the sweep?" — had a third answer neither option
+named: the directory the env pointed at was **a dead end nothing in the repo touched**, so the
+env moved and the helper that produced it was deleted.
+
+- [x] **Measured before designing, and the filed premise was too generous.** The item said the
+      divergence "only matters under `SUBAGENT_RUNTIME=copilot`". Across the whole repo:
+      `buildScenarioManifest` was the ONLY production caller of `attemptScreenshotsDir`;
+      `buildExecutionRequests` mkdirs `attempts/<gen>/scratch` and nothing else, so nothing
+      CREATED it; `promoteFencedAttempt` copies only `result.json` to canonical, so nothing
+      PROMOTED it; `auditScreenshots` targets `unitScreenshotsDir` in its parallel branch too
+      (`opts.parallel` only skips the repo-root half), so nothing SWEPT into it; and
+      `unitRelativePaths` is generation-blind, so nothing CITED it. A unit that obeyed the env
+      under ANY runtime would have lost every screenshot at commit, silently.
+- [x] **What a copilot run does today, stated with the uncertainty intact.** `runSubagent` sets
+      the variable; the unit's own system prompt — `.github/agents/qa-scenario-executor.agent.md`
+      (byte-identical to the `.claude/` mirror) — tells it the task prompt's `## Screenshot
+      Location` literal is the source and *"Do NOT expect `$QA_BROWSER_SCREENSHOT_DIR` … to be
+      set."* `strategy-test/interaction-skills/screenshots.md` says the same. So a copilot
+      parallel run most likely already wrote canonical, exactly like a claude one — **that is
+      reasoning from the contracts, not a measurement, and it is not measurable on this machine;
+      there is no copilot runtime here.** The hazard was real regardless of which way it
+      resolved, which is why the fix did not wait on being able to run copilot.
+- [x] **The env half moved.** `buildScenarioManifest` names `unitScreenshotsDir(containerDir)`
+      in BOTH branches — byte-equal to the literal the prompt renders, the prefix
+      `scenarioOutputBlock` cites, and the directory `auditScreenshots` sweeps into. Three of
+      the four already agreed. **The prompt did not change at all**, which is the point: the
+      byte-stability snapshot is untouched.
+- [x] **`attemptScreenshotsDir` is deleted, not left callerless.** An exported path helper with
+      no caller is how the next person wiring parallel artifacts re-creates the divergence, so a
+      comment stands where it did explaining why there is no such directory. Fencing still
+      covers `result.json`, `usage.json` and `scratch/` — a zombie write to result.json is a
+      wrong VERDICT, whereas redispatch runs `closeAndVerifyGone` first, so a zombie has no
+      browser left to capture with. `SKILL.md`'s dispatch-contract line, which claimed the env
+      is pinned to the attempt dir, was corrected in place at its 620-line cap.
+
+### How it was verified
+
+Same standard as the six contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the current `buildScenarioPrompt`, then the run directory read from disk rather
+than the agents' reports taken on trust. **TWO units on TWO lanes**, because a single unit
+cannot show a lane divergence, and the requests were built through the PRODUCTION path
+(`buildExecutionRequests` → `assignLanes` → `buildScenarioManifest`), not hand-rolled.
+
+- Both units `status: pass`, one login attempt each on its own browser (`qa-lprobe-w1`,
+  `qa-lprobe-w2`). Unit 1 saw the documented benign `TimeoutError` on the password submit and
+  correctly probed `location.href` instead of retrying; unit 2 saw none.
+- **Read from disk, not reported:** every file under `scenarios/` enumerated. Each lane's PNG
+  sits at `scenarios/<id>/screenshots/001-authenticated-home.png` — the exact directory the
+  manifest's env now declares — and `find … -path '*attempts*screenshots*'` returns **0 files**.
+  All three citations across both result.json files resolve run-relative to real bytes
+  (274,966 and 351,930). `output_file` is still fenced at `attempts/1/result.json` and both
+  exist, so the fencing that matters survived.
+- `002`-equivalent PNG opened and inspected: `mstr1`'s own Favorites (37) and the navbar
+  account control, so the session is genuinely authenticated rather than a cached shell.
+
+**Suites, on the merged tree in `.claude/worktrees/scratch-lane-check`** — `npm test` there is
+**16,050 vitest passed / 0 failed** (1,317 files) plus the isolation gate, 105 bats assertions
+and the cleanup-stray checks: **all four gates green, the first fully clean full run in this
+document's history.** The `qa-plan-gap-miner` load pair passed on this host without needing an
+isolated re-run, and `runPhase0`'s `CONCURRENT_RUN_BLOCKED` passed as the gotcha predicts for a
+worktree with no `.env`. Both ratchet scopes clean. Over the branch beforehand:
+`skills/qa-browser-test` **4,887 passed / 0 failed**.
+
+### Deviations
+
+- **The first probe run BLOCKED both lanes, and the cause is a real defect rather than a probe
+  artifact** — see the new Remaining item. The run dir was named `lane-probe-run`, which
+  produced `qa-lane-probe-run-w1` (20 chars against a 17-char budget); both executors got
+  `listen EINVAL`, both saw `list` report `status: open` anyway, and both reported `blocked`
+  without ever reaching a login. Re-run under `output/lprobe` (`qa-lprobe-w1`, 12 chars) both
+  lanes passed first time. **The blocked run is the measurement**, not a wasted cycle: it is
+  the only time this failure has been observed end-to-end through the production request path.
+- **A guard for it was written and reverted whole.** Throwing in `deriveSessionName` /
+  `deriveLaneSessionName` turned **340 tests across 45 files** red — that function is a pure
+  path helper and hundreds of fixtures hand it long `mkdtemp` names. Reverted rather than
+  chased: it is a separate change with its own design question, and folding it in would have
+  made both unreviewable. Filed with the measurement attached.
+- **Two units, two lanes, two logins — and the lockout budget was never at risk.** The cap is
+  ~5 CONSECUTIVE FAILED logins; four successful logins across the two probe rounds reset
+  nothing and consumed nothing. The first round's two units never attempted a login at all,
+  because the session never opened.
+- **Orphaned browsers from the blocked round were closed BY NAME**, never `kill-all`, per
+  `named-session.md` — though `close` answers "is not open" for exactly the reason the lane
+  failed, so `list` still shows them. That is the half-failure's signature, not a leak this
+  pass introduced.
+- **A `cd` inside a `sed` call persisted into the next Bash call** and made `npx vitest run
+  skills/qa-browser-test` report *"No test files found"* while echoing the filter back — which
+  reads exactly like the zsh word-splitting trap in the gotchas and is a different cause. The
+  giveaway is vitest's own `RUN v4.1.10 <cwd>` line naming a subdirectory. Working directory
+  persists between Bash calls; `cd` in a compound command is not scoped to it.
+- **No ratchet fired and the prompt snapshot is untouched.** `scenarioRunner.mjs` went 525 →
+  540 against its frozen 592, with the whole explanation ABOVE `buildScenarioManifest` so its
+  accepted 59-line budget is unchanged; `unitContainer.mjs` 146 → 152 against the plain 200.
+  `SKILL.md` stayed at exactly 620.
+
+## Ninth pass (with evidence)
+
+Closes the last item. The prompt for this pass insisted on deciding **where** before writing
+anything, and that was the whole difficulty — the guard itself is four lines.
+
+- [x] **The budget is enforced at the two places a session is actually OPENED, and nowhere
+      else.** `assertSessionNameFits` lives in `sessionName.mjs` beside the constant, so the
+      definition and the enforcement cannot drift, and is called from
+      **`buildSessionBootstrapBlock`** (the `open` rendered into every browser-driving unit
+      prompt — Stage 5 object-creator, Stage 5 page-builder and Stage 6 scenario executor all
+      route through it) and **`buildAuthPlan`** (every lane `ensureLanesAuthed` is about to open
+      and log in). The bootstrap block already refused a name that was absent and one that was
+      not shell-safe; length is the third property of the same value, and it sits with them.
+- [x] **The lane guard is in the PURE planner, not in `authenticateLane`, and that is the
+      difference between refusing and half-refusing.** Guarding at the CLI call would open lane
+      1, discover lane 2's name is too long, and leave exactly the orphan browser this whole
+      item is about. In `buildAuthPlan` the entire plan is refused before the first call.
+      Measured with a recording `runCli`: **0 playwright-cli calls, 0 login attempts, 0 browsers
+      opened.** It also had to go there for a second reason — `ensureLanesAuthed.mjs` is at
+      exactly **200/200** lines with no baseline entry, so it has no room at all;
+      `ensureLanesAuthedPlan.mjs` had 80.
+- [x] **NOT in the pure derivers, confirmed rather than assumed.** `deriveSessionName`,
+      `deriveLaneSessionName`, `unitSessionName` and `laneSessionNames` are path helpers whose
+      results often never reach a browser. The eighth pass measured a `deriveSessionName` throw
+      at 340 tests / 45 files; this pass did not re-run that experiment, it took the number and
+      designed around it, which is what the filed item was for.
+- [x] **Refuse, not shorten — and the argument is uniqueness, not taste.** Eleven characters
+      must encode both *which feature* and *which concurrent run*. A collision-safe truncation
+      needs a hash, and a 6-char hash leaves 5 readable characters in the one string a human
+      reads out of `playwright-cli list`. The name is also matched byte-for-byte by the prompt
+      literal, the manifest env, `run.json.pw_session_name`, the scratch-GC prefix and the
+      liveness grep — `assertPromptSessionMatches` exists precisely because two of those
+      disagreeing is a live bug class, and a truncation scheme would add a third way for them
+      to disagree. Real feature keys are Jira keys (`qa-BCIN-8194-w1`, 15), so refusing costs
+      nothing in production; the failure only appears for hand-made run dirs, which is exactly
+      how the eighth pass's probe hit it.
+- [x] **`MAX_SESSION_FEATURE_LENGTH` (11) is exported because 17 is not actionable.** A base
+      name fitting is not enough: `qa-lane-probe-run` is exactly **17** and every one of its
+      lanes is **20**. The number a caller can act on is what is left for the run dir's feature
+      segment after `qa-` and the widest `-w<k>` suffix, and the error message names it.
+- [x] **Neither forbidden shape was used.** `list` reporting `status: open` is not made a
+      success signal anywhere, and no retry was added around a session that failed to bind —
+      the socket never binds, so a retry only leaks another orphan that `list` calls healthy.
+
+### How it was verified
+
+Same standard as the eight contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the **current** `buildScenarioPrompt`, requests built through the PRODUCTION path
+(`buildExecutionRequests` → `assignLanes` → `buildScenarioManifest`), then the run directory
+read from disk rather than the agents' reports taken on trust. The bar had two halves and they
+were measured differently; stating plainly which is which:
+
+**Half 2 — the refusal — measured at the BUILDER, spending no unit at all.** A recording
+`runCli` makes "no browser was opened" an observation rather than an assertion:
+
+| path | result |
+|---|---|
+| `buildExecutionRequests` on `.../lane-probe-run` | REFUSED at build time — `buildSessionBootstrapBlock: session name 'qa-lane-probe-run-w1' is 20 chars, over the 17-char macOS budget` |
+| `ensureLanesAuthed` on the same dir | REFUSED before dispatch — 0 CLI calls, 0 logins, 0 browsers |
+| `buildExecutionRequests` on `.../qbtbud` | 2 requests built; `promptSession` == manifest env for both lanes |
+
+**Half 1 — a conforming name end to end — measured with TWO real executors on TWO lanes**,
+authenticated against the live Library.
+
+- Both `status: pass`, **5/5 steps**. Lane 1 spent one login; lane 2 found its session already
+  authenticated and spent none.
+- Both quoted their session **verbatim** (`qa-qbtbud-w1`, `qa-qbtbud-w2`) and, asked directly,
+  said they shortened, derived, guessed and invented nothing.
+- **Read from disk:** every file under `scenarios/` enumerated — one PNG per lane at
+  `scenarios/<id>/screenshots/001-authenticated-home.png`, **354,780** and **378,349** real
+  bytes; `find … -path '*attempts*screenshots*'` returns **0**; no strays at the worktree root.
+  The lane-1 PNG was opened and inspected: `mstr1`'s own Favorites (37) and the navbar account
+  control, so genuinely authenticated rather than a cached shell.
+- **The sockets actually BOUND**, checked the way `named-session.md` prescribes and the eighth
+  pass's blocked round could not: a real command, not `list`.
+  `playwright-cli -s=<lane> --raw eval '() => location.href'` returned **exit 0** and
+  `/MicroStrategyLibrary/app` for both lanes.
+- Sessions closed **by name**, never `kill-all`.
+
+### Deviations
+
+- **The first probe round produced no measurement, because the probe's own scenario fixture was
+  malformed.** `renderScenarioSection` takes `{action, expected_result, blocking}` objects and
+  `title`/`priority`; the fixture passed plain strings and `name`/`expected`, so every step
+  rendered as the literal `Action: undefined` and the heading as `undefined (undefined)`. Both
+  executors correctly refused to invent steps and reported `blocked` — **the right behavior on
+  a bad input, and it cost a round.** They still bootstrapped their sessions, which is how the
+  round was not a total loss. Copy the shape from a real `test_progress` unit before hand-rolling
+  a scenario for a probe.
+- **The fixture churn was 101 sites across 18 files, and every one was a real violation.**
+  `mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneconsistency-'))` names a run dir a real
+  `playwright-cli` cannot open; the suite never noticed because it stubs the browser. Not
+  test-harness noise — the fixtures had quietly diverged from a constraint production has.
+- **The prefix budget is 5 chars INCLUDING the trailing dash, and the first rename got it
+  wrong.** `mkdtemp` appends exactly 6 random chars, so a 5-letter mnemonic plus a dash is 12
+  dir chars → `qa-…-w1` = 18. The first pass renamed to 5-letter mnemonics, dropped 128 failures
+  to 35, and every survivor was a `-w1` name one char over. Second pass at 4 letters: green.
+  **Only the lane names failed** at 5 — base names at 15 fit — which is exactly the trap that
+  made the original bug survive, reproduced inside the fix.
+- **The blast radius is a poor guide to placement here, and measuring it was still worth it.**
+  Any orchestrator-side guard has ~this radius, because the qbt suite genuinely drives the
+  orchestrator with long run-dir names; the alternative is the executor's shell, which the
+  prompt for this pass ruled out. So the 128 was a cost to pay, not a signal to move the guard.
+  What it did decide is that the guard could NOT go one level lower (`unitSessionName`,
+  `laneSessionNames`) for free — the radius there is the same or worse for no extra coverage.
+- **No ratchet fired and no baseline moved.** `sessionName.mjs` 119 → 145, `sessionBootstrap.mjs`
+  179 → 188, `ensureLanesAuthedPlan.mjs` 80 → 92, all against the plain 200.
+  `ensureLanesAuthed.mjs` untouched at its exact 200. `SKILL.md` untouched at exactly 620 —
+  nothing was added there, deliberately: the guard's own message is the actionable text, and
+  duplicating an enforced gate in prose adds a second place to be wrong (the sixth pass's
+  reasoning, applied again).
+- **The closing sweep found a residual and it is FILED, not swept under the result.** Three
+  builders — `buildEditorOpenCommands`, `buildSaveAsProbeCommands` (lanePreflight.mjs) and
+  `buildSessionPreflightBlock` (sessionBootstrap.mjs) — have no production code caller, but
+  SKILL.md tells the ORCHESTRATOR to run their output by hand at Stage 5.5 and before Stage 6.
+  The guard cannot reach a human pasting a command, and Stage 5.5 runs *before*
+  `ensure-lanes-authed`. So "every code path that opens a session is guarded" is true and is
+  NOT the same claim as "no over-budget session can be opened". See Remaining.
+- **The theme's own question was turned on the rest of the repo, and it does not repeat.** Every
+  other exported limit in `skills/` and `lib/` — 22 of them, `HARD_*_CEILING_BYTES`,
+  `MAX_UNITS_PER_SHARD`, `TOTAL_MAX_BYTES`, `INVARIANT_ASSERTION_CAP` and the rest — was checked
+  by grepping its call sites, and every one is enforced at one. `MAX_SESSION_NAME_LENGTH` was
+  the only declared-and-unexecuted constant in the tree. Worth knowing so the next pass does not
+  re-run that sweep expecting a harvest.
+
+## Tenth pass (with evidence)
+
+Closes the ninth pass's filed residual. **The item framed the three builders as one cluster with
+one answer; they are not, and saying so is the result.** Two were retired, one was guarded, and
+the deciding question was not "is this reachable by a guard?" but **"does anything else already
+do this, in code, behind the guard?"**
+
+- [x] **`buildEditorOpenCommands` / `buildSaveAsProbeCommands` are RETIRED, not guarded.**
+      Confirmed first, as the item asked: repo-wide grep found no production caller — only their
+      own tests, historical `docs/` plans, one CHANGELOG line and SKILL.md's prose. The reason
+      to delete rather than guard is that **`ensureLanesAuthed` already opens those exact lane
+      sessions in code**: `authenticateLane` runs `list` / `open` / `goto` per lane, and its
+      names come from `buildAuthPlan` → `laneTargetSession` → `assertSessionNameFits`, which
+      refuses the WHOLE plan before the first CLI call (its own comment explains why: otherwise
+      a 4-lane run opens lane 1, discovers lane 2 is too long, and leaves an orphan). So Stage
+      5.5 was a second way to open the same browsers, one step ahead of the guard — guarding it
+      would have meant a second place to remember the budget for no coverage. Deleting it makes
+      lane auth the first and only thing that opens a lane, which puts every lane open behind
+      `assertSessionNameFits` **by construction rather than by discipline**. Exactly Task 9's
+      disposition of `buildLaneAuthBlock` / `buildEnsureLanesAuthedBlock`, from this same module.
+- [x] **`buildSessionPreflightBlock` is GUARDED, because it is not redundant — it is unwired.**
+      It is the one of the three that does something nothing else does: it asserts the authoring
+      canvas on the dashboard `/edit` URL. Retiring it would have deleted behaviour with no
+      replacement, so "no caller ⇒ retire" would have been the wrong inference here. It took no
+      `sessionName` at all — it interpolated `$QA_BROWSER_PW_SESSION`, which is what made it
+      **unbudgetable**: there was no value for `assertSessionNameFits` to check even in
+      principle. It is now a required parameter rendered as a literal, sourced from
+      `run.json.pw_session_name`. **Measured:** the builder refuses `qa-lane-probe-run-w1` —
+      the exact 20-char name whose orphaned browsers `playwright-cli list` on this host STILL
+      reports as `status: open`, two passes later — and refuses it before the block is built, so
+      there is no browser to orphan. Absent and non-shell-safe names refuse too.
+- [x] **One gate, three checks, still ONE definition of the budget.** `requireSessionName(name,
+      where)` in `sessionName.mjs` does present / shell-safe / fits and delegates length to
+      `assertSessionNameFits` — a second CALLER, never a second copy, which the prompt for this
+      pass forbade. `buildSessionBootstrapBlock` routes through it too, and that is what bought
+      the room to add the preflight's guard without a baseline bump.
+- [x] **A defect found only by RUNNING the block: every login fill was unscoped.** The Library
+      login page serves **three** forms at once. Measured live on `tec-l-1183620`:
+      `input[name=username], input[name=login]` matches **3** nodes and `input[type=password]`
+      matches **5**; scoped to `#loginForm` each matches **1**. The fill landed on a HIDDEN form
+      and the submit did nothing, so the block ran to completion, printed `[PREFLIGHT FAIL] …
+      the URL may be wrong, or login failed`, and left the session on `/auth/ui/loginPage` —
+      indistinguishable from a bad password, which is precisely how a selector bug burns the
+      ~5-attempt lockout budget. `ensureLanesAuthed.mjs` learned this in the BCIN-8194 pilot and
+      scoped its three selectors; **the knowledge was never ported back to the other place in
+      this skill where a login is typed.** Before/after on the live host: `/auth/ui/loginPage`
+      → `/MicroStrategyLibrary/app`.
+
+### How it was verified
+
+The item's own instruction was that a retirement carries a different bar than a guard, and the
+outcome was BOTH, so both bars were met rather than one substituted for the other.
+
+**For the retirements — static, because a browser probe would measure nothing.** Repo-wide grep
+shows no production caller (only the retirement notes, the tests asserting retirement, and
+historical docs); `lanePreflight.test.mjs` now asserts both exports are `undefined`, mirroring
+`unitContainer.test.mjs`'s guard for `attemptScreenshotsDir`; and SKILL.md is CORRECTED rather
+than left claiming a step that no longer happens — the Stage-5.5 bullet is gone, the Parallel
+Dispatch list renumbered 1–5, and `skillMdContent.test.mjs` pins that the prose never
+reintroduces either builder.
+
+**For the guard — a real `qa-scenario-executor` on a prompt from the current
+`buildScenarioPrompt`, run directory read from disk.** Authenticated against the live Library.
+`status: pass` 5/5, ONE login attempt, 3 `verification[]` entries across `dom_probe` ×2 and
+`screenshot`. Read from disk rather than taken on trust: the cited PNG is a real
+`1400x900` 277,629-byte file at its run-relative path, opened and inspected (it shows `mstr1`'s
+own 37-item Favorites grid), and **no strays at the worktree root**. `playwright-cli list` during
+the run showed the session as `qa-PFPROBE` — the literal the builder rendered.
+
+**Then the changed block itself, run the way SKILL.md says the orchestrator runs it** — because
+the executor exercises `buildSessionBootstrapBlock`, not the preflight, and the preflight is
+what this pass changed. Both branches:
+
+- **Reuse.** Against the already-open session, traced: the `open` line **never executed**, the
+  literal-name liveness grep matched the real row, `LOGIN_DETECTED=false`, so **no second login
+  was spent**. Canvas check then failed `exit 2` — correct, and unchanged: the probe pointed
+  `dashboardUrl` at the app URL, not a dashboard `/edit` URL.
+- **Open.** Against a session that did not exist, `playwright-cli -s=qa-PFPRE3 open` fired with
+  the literal, the login branch ran once, and `location.href` afterwards was
+  `/MicroStrategyLibrary/app`. The same block before the selector fix left it on
+  `/auth/ui/loginPage`, which is the before/after above.
+
+Suites on the merged tree, run in `.claude/worktrees/scratch-prose-budget`: `npm test` there is
+**16,087 vitest passed / 0 failed** (1,318 files) plus the isolation gate, 105 bats assertions
+and 13 cleanup-stray checks — **all four gates green, exit 0**, the third fully clean full run
+in this document's history and the first achieved while an UNRELATED full suite was running
+concurrently in another checkout (`qa-skills-eks-inbox`, seen in `ps` and deliberately not
+killed). That makes the load-sensitivity gotchas below look softer than they are: this host can
+take a competing sweep and still come back clean, so a failure under load is worth re-running
+alone before believing it, but is not automatically load. Scoped numbers from the branch:
+`skills/qa-browser-test` + `test-support` **5,286 passed / 0 failed** (339 files, both ratchet
+scopes included), `lib` + `test-support` **3,161 passed / 0 failed**.
+
+### Deviations
+
+- **The item's premise held, but its "same cluster" framing did not, and that was the whole
+  decision.** It offered three shapes (code caller / guard the inputs / retire) as if one would
+  apply to all three builders. Asking "does something else already do this in code, behind the
+  guard?" splits them cleanly: yes for the two lane builders (`ensureLanesAuthed`), no for the
+  preflight (nothing else asserts the canvas). A uniform answer would have been wrong either
+  way — retiring all three deletes the canvas assertion; guarding all three keeps a redundant
+  hand-open permanently in front of the guard.
+- **"Give them a real code caller" was considered and rejected for all three.** For the lane
+  builders it would have meant wiring a second opener in front of `ensureLanesAuthed`, which is
+  the defect. For the preflight it would have meant deciding where a canvas assertion belongs in
+  the pipeline — real work, but a different item, and one that cannot be settled while
+  `run.preflight` has no writer (see Remaining).
+- **The `set -x` disclosure trap, learned the hard way and now documented in the module.**
+  Tracing the preflight to prove which branch ran printed `fill '#loginForm input[type=password]'
+  <the real password>` into the session transcript: `--raw` stops the CLI ECHOING the value, but
+  `set -x` echoes the ARGV before the process ever starts, so the block's own "`--raw` is what
+  keeps the value out of your own Bash transcript" note is true of the CLI and false of the
+  caller. The second, corrected run used no `set -x`. **Never trace a block that fills a
+  password.** The operator was told; rotating `QA_LIBRARY_DEFAULT_PASS` is their call.
+- **A number-keyed test slice went SILENTLY EMPTY when the list renumbered.**
+  `skillMdContent.test.mjs` sliced the parallel-dispatch section between `'3. **Book the
+  attempt'` and `'4. **'`; retiring Stage 5.5 shifted every number by one, and the slice became
+  `''`. That direction fails loudly (`''.match` misses), but the mirror-image case — a slice that
+  widens instead of emptying — passes while asserting nothing. Both slices are re-anchored on the
+  steps' own prose so the next renumber cannot hollow them out.
+- **The module ratchet fired, not the function one, and the fix was a split rather than a trim.**
+  `buildSessionPreflightBlock` stayed under its frozen 74 (73 lines), but the rationale for the
+  new parameter and the selector measurement pushed `sessionBootstrap.mjs` to **209 of 200** —
+  comment lines count, exactly as the gotchas say. `buildSessionPreflightBlock` +
+  `DEFAULT_CANVAS_SELECTOR` moved to `browser-session/sessionPreflight.mjs`, which is an honest
+  boundary rather than a size dodge: the two blocks have **different runners** (orchestrator vs
+  dispatched subagent), which is exactly why one may name credential env vars and the other must
+  not. `sessionBootstrap.mjs` 209 → 86. The baseline entry moved with the function **at 73, one
+  line UNDER its frozen 74 — a move, not a bump**; `assignments.json` gained the new module.
+- **`BROWSER_UNIT_REQUIRED_ENV` stayed in `sessionBootstrap.mjs` and its header comment was
+  corrected.** It said "This module emits the `${VAR:?}` guards … so it owns the list", which the
+  split made false — the preflight next door emits them now. Left in place (every browser-driving
+  prompt path already imports that module) with the comment naming where the guards actually are
+  and which test keeps the two in step.
+- **`sessionGuardLaneCollision.test.mjs` was seeding `QA_BROWSER_PW_SESSION="qa-BCIN-8194"` into
+  the shell it tests.** Harmless while the preflight interpolated the var; now dead, and worse
+  than dead — it would keep the test green if the var ever came back. Removed, leaving `set -u`
+  to abort on any reintroduced variable.
+- **`lib/env.mjs`'s `loadDotenv` really does miss this worktree's `.env`.** Measured while
+  building the probe: it returned no `QA_LIBRARY_*` keys at all here. The gotcha below is
+  correct, and note the asymmetry — the prompt's own `credentialsSource` resolver DOES find the
+  file and names it correctly. Two lookup orders, and only one of them works from a worktree.
+
 ## Gotchas & landmines
+
+- **Eleventh pass, two that cost real time.**
+  - *A retirement's proof is a corpus diff, not a browser.* Rebuilding every scenario prompt of a
+    real run through `derivePhase2PromptOpts` -> `buildScenarioPrompt` before and after, and
+    diffing, proves in seconds what a live dispatch cannot prove at all: that the change is a
+    byte-for-byte no-op on everything the repo has ever produced. Recipe: parse the run's
+    `test_progress.md` with `parseTestProgress` (it returns `{ scenarios, status_summary }`, NOT
+    an array — destructure or you get "scenarios is not iterable"), feed the run's own
+    `invariants.json`, `context/environment.json` and `run.json`, and write one file per scenario.
+  - *`grep -rn --include="*.mjs"` dies in zsh* with "no matches found" before grep ever runs —
+    the glob is expanded by the shell. Quote it: `--include="*.mjs"`. Distinct from the
+    word-splitting trap below, same first impression.
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
   - *Module-size ratchet (200 lines).* Permits **no** growth in an already-oversized module and
@@ -913,6 +1518,24 @@ Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa
     (`finalReportBuilder` imports `formatCoverageEvidenceSection` from `coverageEvidence.mjs`,
     not through `verificationEvidence.mjs`).
   - *`SKILL.md` line budget (620).*
+- **NEVER `set -x` a block that fills a password.** `--raw` keeps the value out of the CLI's own
+  stdout; it does nothing about `set -x`, which echoes the ARGV before the process starts. The
+  tenth pass printed a live credential into its own transcript this way while trying to prove
+  which branch of the preflight ran. If you need to know which branch ran, read `location.href`
+  afterwards, or trace only the lines above the login. A redaction `sed` on the output is not a
+  fix and did not work: `set -x` re-quotes with single quotes, so a pattern written for the
+  block's double-quoted source misses.
+- **Two `.env` lookup orders coexist, and only one works from a worktree.** `lib/env.mjs`'s
+  `loadDotenv` resolves against the MAIN checkout only — measured from this worktree it returns
+  no `QA_LIBRARY_*` keys at all, so anything built on it silently gets blank URL/user fields
+  (which render as empty lines in a prompt, not as an error). `credentialsSource.mjs`, which the
+  unit prompt uses, DOES walk worktree → main → `~/.qa-skills` and names the right file. When a
+  generated prompt comes out with empty `- URL:` / `- User:` lines, this is why.
+- **A test slice keyed on a NUMBERED list item goes silently empty when the list renumbers.**
+  `skillMdContent.test.mjs` sliced between `'3. **Book the attempt'` and `'4. **'`; retiring one
+  step shifted everything and the slice became `''`. Empty fails loudly; the mirror case — a
+  slice that widens past its intended end — passes while asserting nothing at all. Anchor
+  document slices on the section's own prose, never on its number.
 - **`lib/run-trace/` is NOT under the module-size or trace ratchets.** Their scopes are
   `skills/qa-plan-orchestrator/scripts` and `skills/qa-browser-test/scripts` only
   (`test-support/qpo-ratchet/scopes.mjs`). Budget for extraction in the skills; `lib/` is free.
@@ -1053,6 +1676,26 @@ Both ratchet scopes clean. Scoped batches over the branch beforehand: `skills/qa
   300s` from a MOCKED handler.** It reads exactly like a suite blocked on a real browser login
   and it is not — the scope passes 153/153 in ~32s alone. Seen while a 34-scope batch hit a
   10-minute wall on a loaded host; split the batch instead of chasing the message.
+- **A session name over 17 chars registers in `playwright-cli list` as `status: open` and never
+  binds its socket.** Fifth member of the exit-0/reads-as-success family. **Now ENFORCED** (ninth
+  pass): `assertSessionNameFits` throws from `buildSessionBootstrapBlock` and `buildAuthPlan`,
+  the two places a session is opened, so an over-budget run dir fails at prompt-build / lane-plan
+  time instead of half-failing in a unit's shell. Budget: `qa-` + feature + `-w<k>` ≤ 17, i.e.
+  **feature ≤ 11** (`MAX_SESSION_FEATURE_LENGTH`). The derivers still do NOT check, by design.
+  `list` saying `open` is still not proof of anything — a real command is.
+- **A `mkdtemp` prefix in a qbt test is capped at 5 chars INCLUDING its trailing dash.** mkdtemp
+  appends exactly 6 random chars, and `qa-` + dir + `-w1` ≤ 17 leaves 11 for the dir. A 5-LETTER
+  mnemonic (6 with the dash) fails on lane names only — base names still fit — which reads as a
+  flaky subset and is really an off-by-one. 101 fixtures across 18 files were renamed for this;
+  a new pipeline test with a descriptive prefix will fail the same way, loudly, at prompt build.
+- **An exported constant is not a rule until something calls it.** `MAX_SESSION_NAME_LENGTH` had
+  a doc section, a comment deriving the socket arithmetic, and a green test — and enforced
+  nothing for two passes, because the test asserted a fixture that happened to fit. When you meet
+  an exported limit, grep for its call sites before believing it does anything.
+- **A `cd` inside one Bash call persists into the NEXT one.** After a `cd skills/…/test/x && sed …`,
+  `npx vitest run skills/qa-browser-test` printed *"No test files found"* and echoed the filter
+  back — indistinguishable from the zsh word-splitting trap below, and a different cause. Read
+  vitest's own `RUN v4.1.10 <cwd>` line: it names the directory it actually started in.
 - **A stale vitest SNAPSHOT can sit red on `main` unnoticed** — PR #532 changed the prompt and
   never regenerated `scenarioRunnerV2.test.mjs.snap`. Before assuming a failure is yours, stash
   and run the test on a clean HEAD.
@@ -1082,15 +1725,18 @@ sixth pass documented as deliberate — the ORCHESTRATOR runs it and it has no p
 site. No generated unit prompt names an env var. **Apply the same correction to any
 `| grep -v test` in this document before quoting its result.**
 
-The one remaining item is unrelated to it. It is the parallel-mode screenshot-dir divergence,
-and it only bites under `SUBAGENT_RUNTIME=copilot`: the manifest's env pins
-`attempts/<gen>/screenshots` while the prompt's citation contract names canonical
-`scenarios/<id>/screenshots`. Both halves are self-consistent on their own — the fifth pass's
-probe ran the parallel shape and both units cited the canonical path to real files — so the
-question is which one to move, and the answer changes behavior for a copilot-runtime parallel
-run. Start by reading `buildScenarioManifest`'s `parallel` branch beside
-`outputAndScreenshotBlocks`, and decide whether the env should follow the prompt or the sweep
-(`auditScreenshots`) should follow the env.
+**Nothing in this document is open.** The session-name budget — the last item — is enforced as
+of the ninth pass. The state to preserve is that the refusal happens at the BUILDER, so it is
+checkable without opening a browser or spending a unit:
+
+```bash
+node -e "const {buildSessionBootstrapBlock}=await import('./skills/qa-browser-test/scripts/lib/browser-session/sessionBootstrap.mjs'); try{buildSessionBootstrapBlock({sessionName:'qa-lane-probe-run-w1'});console.log('NOT ENFORCED')}catch(e){console.log('refused:',e.message.split('.')[0])}"
+```
+
+It must print `refused: buildSessionBootstrapBlock: session name 'qa-lane-probe-run-w1' is 20
+chars, over the 17-char macOS budget`. The derivers deliberately still do NOT check —
+`deriveLaneSessionName('/x/lane-probe-run', 1)` returning a 20-char name is correct behavior
+now, not the bug; the bug was that nothing downstream refused it.
 
 **The capture-finding contract is now asserted at the unit and that is the state to preserve.**
 The check that means something is over a RENDERED prompt, not over source — a source grep finds
@@ -1106,3 +1752,189 @@ and `scenarioRunnerV2.test.mjs` pins exactly that, plus the obligation paragraph
 The dashboard is unchanged by this pass. If you need it, check nothing already owns the port
 before believing what the page shows (`ps aux | grep '[r]un-dashboard'`), then start on a port
 nothing has ever used: `node tools/run-dashboard/server.mjs --port 4331`.
+
+## Twelfth pass (with evidence)
+
+Closes the last open item — `run.capture`. **One item remains open, and it is a CREDENTIAL,
+not code:** see "Remaining after the twelfth pass" at the end of this section.
+
+- [x] **`run.capture` has a writer, and on this host it turns C3 ON.**
+      `captureProbe.mjs` runs `playwright-cli --version` and `--help`, detects the DevTools
+      `console`/`network` verbs, calls the already-built `decideCaptureCapability`, and persists
+      the decision to `run.json` at execution-stage start. Measured against the real binary:
+      `{"c3Enabled":true,"cliVersion":"0.1.8","channels":{"console":true,"network":true},
+      "reason":null}`. This is a **real behaviour change in every future run** — the C3
+      error-channel block now reaches every dispatched scenario prompt, where it reached zero
+      before.
+      **Two entry points, not one.** `prep-batch` selects its own batch and never passes through
+      `runExecution`, so wiring only the stage would have left a batch-driven run building every
+      prompt with C3 off — the same half-fed channel, relocated. `ensureRunCapture` is called
+      from both and is idempotent on `run.capture`'s presence, so whichever runs first probes and
+      a resumed run reuses the decision its earlier prompts were built against. `probed_at` is
+      the tell a resume did not re-decide, and a test asserts it.
+      **A probe failure is RECORDED, never thrown.** A missing or broken CLI degrades the run to
+      exactly today's behaviour (C3 off) and states the cause in `run.capture.reason`, rather
+      than taking down a stage over a capability question.
+      **`--version` parsing is the trap, and it is guarded.** `decideCaptureCapability` tests
+      `!cliVersion` — a truthiness test, not a minimum — so ANY truthy string enables C3. A
+      shell's "command not found" banner is truthy. `parseCliVersion` therefore returns `null`
+      rather than the raw text when there is no version in it, and a test pins that.
+      **Verb detection is anchored, not a substring test.** The Network section lists
+      `network-state-set` and `route-list`; a bare `includes('network')` reports the capture verb
+      present on a CLI that only offers request mocking. The regex requires the verb as a whole
+      word at the start of an indented help line, and a fixture of the real 0.1.8 help pins both
+      directions.
+
+- [x] **THE DECISION THE ITEM ASKED FOR: C2 is split off `c3Enabled`, and it had to come first.**
+      `renderProbeSections` emitted `renderC3ReadLoopBlock()` AND `renderC2ProbesBlock()` off the
+      one flag, so feeding the capture channel as it stood would have switched on browser-driving
+      probes across every scenario as a side effect of a `--version` result.
+      **Why they are different questions, stated once so it does not have to be re-derived:**
+      `c3Enabled` asks what the TOOL can observe — read-only, report-only, never STOP — so a
+      capability probe is exactly the right feeder and enabling it everywhere is additive.
+      `c2Enabled` asks whether the executor should DRIVE undo/redo, a residual sweep of the
+      source, and a config-dialog open+SAVE, inside the scenario's own budget and against real
+      product state. A `playwright-cli --version` result is not evidence for that. The coupling
+      was also wrong in the other direction: on a CLI missing a DevTools verb, C2 would have been
+      suppressed for a channel it never uses.
+      **C2 is NOT enabled here, and it is not left dark either.** It gets an explicit recorded
+      decision — `run.probes = {c2Enabled:false, reason}` — written by the same step, so it is
+      an off switch with a stated rationale rather than the wired-never-fed defect this channel
+      just came out of. An operator can opt a run in by setting `probes.c2Enabled` in its
+      `run.json`; the writer never overrides that, and a test pins the opt-in path. Turning C2 on
+      for real is a distinct behaviour change that needs its own live verification.
+      **Neither probe may be RETIRED — measured, not assumed.** The tenth pass's rule cuts both
+      ways here: across the dispatched scenario prompts on this host, the C2 probes' job is done
+      by nothing else either — **residual sweep 0 of 115, config dialog 0 of 115**, undo/redo in
+      only 6. Deleting C2 would delete real coverage, exactly as deleting C3 would.
+      **Byte-stability:** two independently rendered sections concatenate to exactly the old
+      single-flag layout when both are on, so the split costs no snapshot churn on that path.
+
+- [x] **The second-reader question was RE-CONFIRMED before designing, and it survived — but
+      the measurement is not "0 hits".** A broad sweep for console/network reads over the 119
+      dispatched prompts returns **5** files, and every one is a false positive on inspection:
+      four are a QA plan's own step text (*"…in design mode with network inspection enabled"*),
+      which names no way to read a channel and no way to report what it sees, and the fifth is
+      the `final_report` prompt quoting an executor's own prose back at it. **Nothing in the
+      pipeline instructs an error-channel read.** The disposition (feed, do not retire) holds.
+      Worth noting the four plan-authored hits *strengthen* it: the plan asks for network
+      inspection and the pipeline never told the executor how.
+
+### How it was verified
+
+**The live bar was attempted properly and is PARTLY met. Read this before quoting it.**
+
+Disk-level, through the production path — `run.json` and the dispatched manifests read FROM
+DISK in four real run directories, not taken from any agent's report:
+
+- `run.capture` = `c3Enabled:true` with the real `0.1.8` version and both channels, in **4 of 4**
+  run dirs. `run.probes.c2Enabled` = `false` with its reason in all four.
+- The **C3 block is present in 4 of 4** dispatched scenario prompts; the **C2 block in 0 of 4**.
+- **Four real `qa-scenario-executor`s** were dispatched against the live host with prompts from
+  the current `buildScenarioPrompt`, forwarded verbatim, each booked with
+  `mark-scenario-dispatched` first.
+
+**What the executors actually did with it — the part a corpus diff cannot show.** All four read
+the console/network channels and reported channel state in `verification[]`/`observations[]`.
+The instruction changed behaviour, not just prompt bytes. The strongest single data point: the
+404 probe's executor recorded *"Console logged 'Failed to load resource: the server responded
+with a status of 404 () @ .../static/c3probe-missing-2026.js'"* in its result — a real
+`status>=400` network entry, surfaced by the C3 loop.
+
+**What is NOT proven, stated plainly:** no executor emitted a console/network **defect
+candidate**, because none of the surfaces reachable in this session had an unexpected error to
+find. Three of the four ran clean (the login page and the SPA's catch-all both produce no error
+channel traffic worth reporting), and the fourth's 404 was *requested by its own scenario*, so
+the executor correctly declined to call it a defect. The known console errors on this build —
+the MIME-type script-bundle errors and the 404 lazy-chunk fetches the BCED-4819 report
+documents — live **behind the login**, and the login is blocked (below).
+
+**A method note worth keeping: the SPA does not 404 its own routes.** A missing *page* path
+under `/MicroStrategyLibrary/` answers **303** and redirects to the login page; only a missing
+*static asset* (`/static/…`, `/javascript/…`) gives a real **404**, and `/api/…` gives **401**.
+Two dispatches were spent discovering that. Probe with `curl -k -o /dev/null -w '%{http_code}'`
+before spending an executor on a negative-path scenario.
+
+### Deviations
+
+- **The credential in this worktree's `.env` is REJECTED by the live host, and that is the one
+  thing blocking the last inch of the bar.** The first dispatch got a hard
+  *"Authentication Error — Incorrect username and/or password"* modal for `mstr1`, confirmed by
+  screenshot. **One failed login is now spent** against the ~5-consecutive-failure lockout, and
+  nothing was retried — not by the executor (its cap held) and not by hand. The `.env` file is
+  present and well-formed (all four keys, no quoting, no trailing whitespace), so this is a
+  stale or wrong VALUE, not a loading problem. **Do not retry it. Do not vary it. Get a fresh
+  one from the operator first.**
+- **Both ratchet scopes fired and were paid for, not rebaselined.** `runExecution` went to 52
+  against a limit of 50, and `prepBatch.mjs` to 227 against its accepted 222. There is **no
+  growth path** — `--update` only PRUNES and refuses outright while the tree has a regression —
+  so: `runExecution`'s explanation moved ABOVE the function (which the function count excludes
+  but the module count does not), and prep-batch's call was inlined at its single use site with
+  a three-line comment folded into two, paying for the one line the new import costs. Final:
+  `prepBatch.mjs` back to **exactly 222**, both scopes clean.
+- **The guards were re-broken before being believed**, per the eleventh pass's method note. With
+  `c2Enabled` re-coupled to `capture?.c3Enabled` and the C2 section re-ORed onto `c3Enabled`,
+  **3 guards go red** (both `phase2Wiring` split assertions and the prompt-level one); restoring
+  turns them green. A guard written against a defect you have already fixed asserts nothing.
+- **The #374 spawn-timeout-budget guard caught a real defect in this pass's own tests**, and it
+  is the reason to run `npm test` rather than a scoped batch. 30s spawn timeouts DOUBLE under
+  `spawnResilient`'s retry to 60s, against a 35s default per-test budget — the tests could not
+  survive their own worst case and would have failed under load regardless of correctness.
+  Fixed to 15s with explicit `ONE_SPAWN_MS`/`TWO_SPAWN_MS` budgets.
+- **A scratch worktree sharing the branch goes STALE without saying so.** `scratch-capture-feed`
+  was created on `claude/session-pin-literal`, the same branch the main worktree commits to. When
+  the branch ref moved, the scratch worktree's HEAD followed but its FILES did not — so `git
+  merge --ff-only` said *"Already up to date"*, `git log` showed the right commit, and the suite
+  ran the OLD file, reproducing a failure that was already fixed. The tell is `git status` in the
+  scratch worktree showing the file as staged-modified against HEAD. `git checkout HEAD -- <file>`
+  syncs it. Check `git status` there before believing a scratch-worktree failure.
+- **`lib/eval-harness/tests/runBatch.test.mjs > concurrency > 1 — faster than serial` failed in
+  the first full run and passed alone and in the second full run.** It is a wall-clock
+  "parallel beats serial" assertion — precisely the load-dependent class this document already
+  documents. Not caused by this pass; re-run alone before believing it.
+- **Neither executor wrote `result.json`.** That is NOT a defect of this change: the
+  orchestrator's per-unit commit step is what persists a result, and these probe dispatches
+  deliberately stopped after the executor returned. Noted so the next pass does not read the
+  empty `scenarios/<id>/` as an executor contract failure.
+- **`playwright-cli list` orphans, unchanged.** The four sessions this pass opened
+  (`qa-C3LIVE`…`qa-C3LIVE4`) closed cleanly. The two pre-existing `qa-lane-probe-run-w1/w2`
+  orphans still report `status: open` and were left alone, as evidence.
+- **SKILL.md was NOT touched** — it mentions neither C3 nor the capture channel, so its 619/620
+  cap and its citation guard were never in play.
+- **`main` had moved by exactly one commit** (the merge of this branch's own eleventh-pass PR
+  #572), so the merge was a content no-op. Full verification still ran on the merged tree in
+  `.claude/worktrees/scratch-capture-feed`: **16,187 vitest passed / 0 failed** (1,330 files),
+  plus the isolation gate, bats and cleanup-strays — **all four gates green** — and both ratchet
+  scopes clean there.
+
+### Remaining after the twelfth pass
+
+- [ ] **Close the last inch of the C3 live bar — needs a WORKING credential, not code.**
+      Everything code-side is done and verified; what is missing is one authenticated dispatch
+      in which an executor records a console/network **defect candidate** it did not ask for.
+      The recipe is exact and cheap once the credential works:
+      1. Get a fresh `QA_LIBRARY_DEFAULT_PASS` for `mstr1` on `tec-l-1183620` from the operator
+         and put it in this worktree's gitignored `.env`. **Remember one failed login is already
+         spent** against the ~5-consecutive-failure cap — verify the new value with a SINGLE
+         attempt and stop if it fails.
+      2. Build a run dir whose basename is <= 11 chars (the session-name budget), point a
+         scenario at the authenticated Library home, and run
+         `QA_BROWSER_LANES=1 RUN_ID=<key> node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs execution <runDir>`.
+      3. Dispatch the manifest's `task` verbatim to a real `qa-scenario-executor` and read
+         `run.json` + the result FROM DISK.
+      The authenticated Library is where the known console errors live — the BCED-4819 xverify
+      report documents MIME-type script-bundle errors and 404 lazy-react-chunk fetches on that
+      surface, so the C3 loop should have something real to emit there.
+      **Do NOT weaken the bar to close it.** A scenario that requests its own error (this pass's
+      404 probe) proves the loop reads the channel but cannot prove it emits a defect candidate,
+      because declining to call a requested error a defect is the correct behaviour.
+
+- [ ] **C2 is recorded OFF and has no automatic feeder — decide its shape when it comes up.**
+      Not a defect and not dark: `run.probes` has a writer, the decision is in every run dir, and
+      an operator can opt in per run. But nothing derives it. **Decide WHAT SHOULD FEED IT before
+      writing:** the honest candidate is the scenario itself — these probes only make sense after
+      a mutating operation, which is a `scenarioMutates(scenario)` predicate in the shape of the
+      retired `scenarioPersists`. Whatever the feeder, C2 needs the live bar in its own right
+      (it drives the browser and mutates product state), and its three probes are written against
+      one feature's defect numbers, so **check their generality across features first** — that
+      is the open question this pass deliberately did not answer.

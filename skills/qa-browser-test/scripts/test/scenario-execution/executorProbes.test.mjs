@@ -1,6 +1,7 @@
 // skills/qa-browser-test/scripts/test/executorProbes.test.mjs
 import { describe, it, expect } from 'vitest'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, scenarioPersists, renderInvariantAssertionsBlock } from '../../lib/scenario-execution/executorProbes.mjs'
+import * as executorProbes from '../../lib/scenario-execution/executorProbes.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from '../../lib/scenario-execution/executorProbes.mjs'
 
 describe('renderC3ReadLoopBlock', () => {
   it('instructs a ts watermark -> act -> read console+network with ts>watermark via page.on (no --clear)', () => {
@@ -26,17 +27,12 @@ describe('renderC2ProbesBlock', () => {
   })
 })
 
-describe('renderPersistenceProbeBlock', () => {
-  it('drives scratch Save-As -> direct-Save -> assert persist+dirty-clear -> delete -> reload canonical', () => {
-    const b = renderPersistenceProbeBlock()
-    expect(b).toMatch(/save[- ]as/i)
-    expect(b).toMatch(/scratch/i)
-    expect(b).toMatch(/direct[- ]save/i)
-    expect(b).toMatch(/dirty/i)
-    expect(b).toMatch(/File menu/i)              // direct-Save via File menu, not Ctrl+S
-    expect(b).toMatch(/reload .*canonical|reload .*\/edit/i)
-    expect(b).toMatch(/delete/i)                  // scratch is deleted
-    expect(b).toMatch(/never .*canonical|do not save the canonical/i) // isolation invariant
+// The persistence probe and its `scenarioPersists` gate are retired with the `run.preflight`
+// channel that decided whether to inject them — see ../../lib/browser-session/lanePreflight.mjs.
+describe('retired persistence probe', () => {
+  it('exports neither the probe block nor its scenario gate', () => {
+    expect(executorProbes.renderPersistenceProbeBlock).toBeUndefined()
+    expect(executorProbes.scenarioPersists).toBeUndefined()
   })
 })
 
@@ -70,15 +66,3 @@ describe('renderInvariantAssertionsBlock', () => {
   })
 })
 
-describe('scenarioPersists', () => {
-  it('true when a step action mentions a save', () => {
-    expect(scenarioPersists({ steps: [{ action: 'Copy group to Chapter 7' }, { action: 'Save the dashboard' }] })).toBe(true)
-  })
-  it('false when no step mentions a save', () => {
-    expect(scenarioPersists({ steps: [{ action: 'Duplicate the filter' }, { action: 'Inspect the copy' }] })).toBe(false)
-  })
-  it('is safe on a scenario with no steps', () => {
-    expect(scenarioPersists({})).toBe(false)
-    expect(scenarioPersists({ steps: [] })).toBe(false)
-  })
-})

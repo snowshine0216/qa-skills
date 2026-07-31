@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
-import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH } from '../../lib/browser-session/sessionName.mjs'
+import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH, MAX_SESSION_FEATURE_LENGTH, assertSessionNameFits } from '../../lib/browser-session/sessionName.mjs'
 
 describe('deriveSessionName', () => {
   it('returns qa-<basename> for a typical absolute runDir', () => {
@@ -93,32 +93,63 @@ describe('laneSessionNames', () => {
   })
 })
 
-import { scratchPrefix, deriveScratchObjectName } from '../../lib/browser-session/sessionName.mjs'
+import * as sessionName from '../../lib/browser-session/sessionName.mjs'
 
-describe('scratchPrefix', () => {
-  it('is qa-<run>-scratch- built on the run session token', () => {
-    expect(scratchPrefix('docs/2026-06-11-run')).toBe('qa-2026-06-11-run-scratch-')
+// `scratchPrefix` / `deriveScratchObjectName` named and swept the persistence probe's scratch
+// dashboards. Retired with that probe (eleventh pass): nothing creates a scratch object any
+// more, so a namer and a GC prefix for one are declared-never-executed. Not to be confused with
+// `attemptScratchDir` (unit-commit/unitContainer.mjs) — a filesystem dir, alive and unrelated.
+describe('retired scratch-object naming', () => {
+  it('exports neither the scratch prefix nor the scratch object namer', () => {
+    expect(sessionName.scratchPrefix).toBeUndefined()
+    expect(sessionName.deriveScratchObjectName).toBeUndefined()
   })
 })
 
-describe('deriveScratchObjectName', () => {
-  it('formats qa-<run>-scratch-<sid>-<gen>-<rand> and starts with scratchPrefix', () => {
-    const name = deriveScratchObjectName('docs/2026-06-11-run', 'c8p1-move', 2, 'ab12')
-    expect(name).toBe('qa-2026-06-11-run-scratch-c8p1-move-2-ab12')
-    expect(name.startsWith(scratchPrefix('docs/2026-06-11-run'))).toBe(true)
+// The budget was DECLARED (MAX_SESSION_NAME_LENGTH) and documented in
+// interaction-skills/named-session.md for two passes without a single call site checking it,
+// and the one assertion above covers a fixture that happens to fit. Measured end-to-end on
+// 2026-07-30: a run dir named `lane-probe-run` yields `qa-lane-probe-run-w1` (20 chars), and
+// two real qa-scenario-executors dispatched on it both got `listen EINVAL` from `open`, both
+// saw `playwright-cli list` report `status: open` anyway, and both burned their whole budget
+// answering "is not open". These pin the enforcement, not the constant.
+describe('assertSessionNameFits', () => {
+  it('accepts a name at exactly the budget', () => {
+    const name = 'q'.repeat(MAX_SESSION_NAME_LENGTH)
+    expect(() => assertSessionNameFits(name, 'test')).not.toThrow()
   })
-  it('sanitizes scenario id + rand to shell-safe tokens', () => {
-    const name = deriveScratchObjectName('docs/run', 'c8 p1/move!', 1, 'A/b 2')
-    expect(name).toMatch(/^qa-run-scratch-[A-Za-z0-9_-]+-1-[A-Za-z0-9_-]+$/)
+
+  it('refuses a name one char over the budget, naming the length, the budget and the caller', () => {
+    const name = 'q'.repeat(MAX_SESSION_NAME_LENGTH + 1)
+    expect(() => assertSessionNameFits(name, 'buildSessionBootstrapBlock')).toThrow(
+      new RegExp(`buildSessionBootstrapBlock.+${name}.+${MAX_SESSION_NAME_LENGTH + 1}.+${MAX_SESSION_NAME_LENGTH}`, 's'),
+    )
   })
-  it('rejects a non-positive-integer generation', () => {
-    expect(() => deriveScratchObjectName('docs/run', 'c1', 0, 'x')).toThrow(/generation/)
+
+  it('tells the caller what to shorten — the run dir feature segment, with its own budget', () => {
+    expect(() => assertSessionNameFits('qa-lane-probe-run-w1', 'x'))
+      .toThrow(new RegExp(`feature segment.+${MAX_SESSION_FEATURE_LENGTH}`, 's'))
   })
-  it('rejects a scenarioId that sanitizes to empty (no malformed double-dash name)', () => {
-    // Guard parity with deriveSessionName: distinct all-symbol ids must not collide on `qa-run-scratch--1-…`.
-    expect(() => deriveScratchObjectName('docs/run', '!!!', 1, 'ab')).toThrow(/name-safe/)
+
+  it('says WHY it refuses rather than shortening — the failure is silent, not loud', () => {
+    // A truncating fix would have to stay unique across lanes AND concurrent features on
+    // 11 characters; refusing keeps one name shape that the prompt, the manifest env,
+    // run.json.pw_session_name and the liveness grep all agree on.
+    const message = (() => { try { assertSessionNameFits('qa-lane-probe-run-w1', 'x') } catch (e) { return e.message } })()
+    expect(message).toMatch(/list/)
+    expect(message).toMatch(/EINVAL|never binds|socket/i)
   })
-  it('rejects a rand that sanitizes to empty', () => {
-    expect(() => deriveScratchObjectName('docs/run', 'c1', 1, '   ')).toThrow(/name-safe/)
+
+  it('refuses a non-string rather than passing it through', () => {
+    expect(() => assertSessionNameFits(undefined, 'x')).toThrow(/must be a string/)
+  })
+
+  it('MAX_SESSION_FEATURE_LENGTH leaves room for `qa-` and the widest lane suffix', () => {
+    // The base name fitting is NOT enough: `qa-lane-probe-run` is exactly 17 and every one of
+    // its lanes is 20. The feature budget is what a caller can act on.
+    expect(MAX_SESSION_FEATURE_LENGTH).toBe(MAX_SESSION_NAME_LENGTH - 'qa-'.length - `-w${MAX_LANES}`.length)
+    const widest = deriveLaneSessionName(`/output/${'f'.repeat(MAX_SESSION_FEATURE_LENGTH)}`, MAX_LANES)
+    expect(widest.length).toBe(MAX_SESSION_NAME_LENGTH)
+    expect(() => assertSessionNameFits(widest, 'x')).not.toThrow()
   })
 })

@@ -13,7 +13,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { loadCoverageSpine } from '../spine/coverageLedgerMapping.mjs'
-import { parseTraceabilityChangeIds } from '../context/traceabilityRowContract.mjs'
+import { mergedChangeIds } from '../context/traceabilityChangeState.mjs'
 import { parseDesignContractIds } from './phase3RiskGate.mjs'
 import { collectFixtureErrors } from '../execution/fixtureFeasibilityContract.mjs'
 import { collectObservabilityErrors } from '../execution/observabilityContract.mjs'
@@ -41,7 +41,15 @@ async function readArtifactContents(contextDir, fileNames) {
 export async function buildFrozenEvidenceResolver(contextDir, featureId) {
   const names = await readdir(contextDir).catch(() => [])
   const contents = await readArtifactContents(contextDir, names)
-  const changeIds = new Set(parseTraceabilityChangeIds(contents.get(`github_traceability_${featureId}.md`) ?? ''))
+  // MERGED changes only. An unmerged pull request describes code that is not in
+  // the product, so it can never prove that two values behave alike — and the
+  // BCIN-8194 spine cited exactly such a PR (`PR-16260`, still open) as the
+  // evidence for a cross-surface collapse. Keeping it out of the inventory is
+  // the whole enforcement: every citation resolves through here, so the
+  // existing fail-closed paths (equivalenceIssues below, valueEquivalence's
+  // classPlan, the phase-7 promotion) reject it without a new gate.
+  // Legacy-tolerant — an artifact with no `state` column still yields every id.
+  const changeIds = mergedChangeIds(contents.get(`github_traceability_${featureId}.md`) ?? '')
   const contractIds = new Set(parseDesignContractIds(contents.get(`design_contracts_${featureId}.md`) ?? ''))
   return (id) => {
     if (typeof id !== 'string' || id.trim().length === 0) return false

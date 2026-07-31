@@ -1,0 +1,135 @@
+// Pure contract for the phase-1 GitHub traceability table's `state` column, and
+// for the distinctness of the rows around it.
+//
+// Two defects from the BCIN-8194 backtest, both found by checking the rows
+// against live GitHub rather than by any gate:
+//
+// 1. `PR-16260` was cited as `evidence_ids` for a CROSS-SURFACE collapse while
+//    it was never merged. An unmerged pull request describes code that is not
+//    in the product, so it cannot prove that two values behave alike — and a
+//    collapse accepted on it removes real coverage. Its own duplicate,
+//    `PR-16262`, carried the identical string and did merge, so the row's
+//    locale oracle was false as well. `mergedChangeIds` is what keeps an
+//    unmerged id out of the frozen evidence inventory; everything that
+//    resolves against that inventory (fixtureFeasibilityGate, valueEquivalence,
+//    the phase-7 promotion) then rejects the citation through its existing
+//    fail-closed path, with no new gate.
+//
+// 2. `PR-16224`'s row carried `PR-16279`'s description. The run's own
+//    `.bak-pre-rowsplit` artifact shows why: it held ONE row reading
+//    `PR-16224 + PR-16279` whose prose described the PAIR, and the repair that
+//    split it (traceabilityRowContract's cardinality rule) copied every other
+//    cell verbatim. Byte-identical non-id cells across two rows is the
+//    mechanical signature of that split, which is what
+//    `validateTraceabilityRowDistinctness` looks for.
+//
+// `phase3RiskGate` deliberately keeps using `parseTraceabilityChangeIds` (every
+// id, whatever its state). The ban is on PROVING equivalence, not on mentioning
+// a change: "this regresses unless PR-16260 lands" is a legitimate risk row
+// about an open pull request, while "these two values are interchangeable
+// because PR-16260 says so" is not. Do not converge the two on sight.
+//
+// The asymmetry between reading and writing is deliberate: `mergedChangeIds`
+// TOLERATES an artifact with no `state` column (every run written before the
+// column existed still has to resolve), while the validators REQUIRE it. We
+// hold what phase 1 writes to the new contract and keep reading what is
+// already on disk.
+
+/** The two states a row may carry. `closed` is excluded at the source. */
+export const CHANGE_STATES = Object.freeze(['merged', 'open'])
+
+const STATE_COLUMN = 'state'
+const ID_COLUMN = 'change_id'
+const TABLE_ROW_RE = /^\|(.*)\|\s*$/
+const SEPARATOR_CELL_RE = /^:?-{3,}:?$/
+
+const splitCells = (line) => line.match(TABLE_ROW_RE)?.[1].split('|').map((cell) => cell.trim()) ?? null
+
+const isSeparator = (cells) => cells.every((cell) => SEPARATOR_CELL_RE.test(cell))
+
+/**
+ * Pure: the table's header cells and its data rows, or null when the artifact
+ * carries no `change_id` table at all.
+ *
+ * Tolerant of extra columns in any position — the real artifacts carry a
+ * `jira_key` column the schema never named — because rows are read by header
+ * NAME, never by index.
+ */
+export function parseTraceabilityTable(text) {
+  const lines = String(text ?? '').split('\n')
+  const rows = lines.map(splitCells).filter((cells) => cells !== null && cells.length > 1)
+  const headerIndex = rows.findIndex((cells) => cells.includes(ID_COLUMN))
+  if (headerIndex < 0) return null
+  const header = rows[headerIndex]
+  const data = rows.slice(headerIndex + 1).filter((cells) => !isSeparator(cells))
+  return { header, rows: data.map((cells) => ({ cells, get: (name) => cells[header.indexOf(name)] ?? '' })) }
+}
+
+/** Pure: does the artifact declare a `state` column? */
+export function hasStateColumn(text) {
+  return parseTraceabilityTable(text)?.header.includes(STATE_COLUMN) ?? false
+}
+
+/**
+ * Pure: the change ids whose evidence may be cited — merged changes only.
+ *
+ * Legacy-tolerant: an artifact with no `state` column yields EVERY id, which is
+ * exactly the behavior before the column existed.
+ */
+export function mergedChangeIds(text) {
+  const table = parseTraceabilityTable(text)
+  if (table === null) return new Set()
+  const stateless = !table.header.includes(STATE_COLUMN)
+  return new Set(table.rows
+    .filter((row) => stateless || row.get(STATE_COLUMN).toLowerCase() === 'merged')
+    .map((row) => row.get(ID_COLUMN))
+    .filter((id) => id !== '' && id !== '—'))
+}
+
+function stateFailure(id, state) {
+  if (state === 'closed') {
+    return `GitHub traceability row \`${id}\` is \`closed\` and unmerged. A closed-unmerged pull request is abandoned code that never reached the product, so it is not this feature's change — drop the row entirely rather than carrying it. Only \`merged\` and \`open\` are reportable states.`
+  }
+  return `GitHub traceability row \`${id}\` carries state \`${state || '(empty)'}\`, which is not one of ${CHANGE_STATES.join('/')}. The state decides whether the change may be cited as evidence, so it is never guessed: read it from GitHub (\`merged\` when the PR merged, \`open\` when it is still open) and exclude closed-unmerged changes.`
+}
+
+/** Pure: failures for a missing `state` column, a closed row, or an unknown state. */
+export function validateTraceabilityChangeStates(text) {
+  const table = parseTraceabilityTable(text)
+  if (table === null || table.rows.length === 0) return { failures: [] }
+  if (!table.header.includes(STATE_COLUMN)) {
+    return { failures: [`GitHub traceability table has no \`${STATE_COLUMN}\` column. Every row needs one (\`merged\` or \`open\`): an unmerged change describes code that is not in the product and must never resolve as collapse or promotion evidence, and without the column nothing downstream can tell the difference.`] }
+  }
+  const failures = table.rows
+    .map((row) => ({ id: row.get(ID_COLUMN), state: row.get(STATE_COLUMN).toLowerCase() }))
+    .filter(({ state }) => !CHANGE_STATES.includes(state))
+    .map(({ id, state }) => stateFailure(id, state))
+  return { failures }
+}
+
+// Joined on an escaped NUL, never a space: a separator that can occur inside a
+// cell would make ["a b", "c"] and ["a", "b c"] the same fingerprint and report
+// two distinct rows as duplicates. The escape is required — lib/tests/
+// source-hygiene.test.mjs rejects a literal NUL in any tracked source.
+const rowFingerprint = (row, header) => header
+  .map((name, index) => (name === ID_COLUMN ? null : row.cells[index] ?? ''))
+  .filter((cell) => cell !== null)
+  .join('\u0000')
+
+/**
+ * Pure: failures for two or more rows whose every non-`change_id` cell is
+ * byte-identical — one description standing in for several changes.
+ */
+export function validateTraceabilityRowDistinctness(text) {
+  const table = parseTraceabilityTable(text)
+  if (table === null) return { failures: [] }
+  const byFingerprint = new Map()
+  for (const row of table.rows) {
+    const key = rowFingerprint(row, table.header)
+    byFingerprint.set(key, [...(byFingerprint.get(key) ?? []), row.get(ID_COLUMN)])
+  }
+  const failures = [...byFingerprint.values()]
+    .filter((ids) => ids.length > 1)
+    .map((ids) => `GitHub traceability rows ${ids.map((id) => `\`${id}\``).join(', ')} are identical in every cell but \`${ID_COLUMN}\` — one description is standing in for ${ids.length} different changes. This is what splitting a combined \`PR-a + PR-b\` cell produces when the other cells are copied instead of re-derived. Describe each change from its OWN diff: the changed condition, boundary and oracle of one change are not those of another, and a reader following the wrong row tests the wrong thing.`)
+  return { failures }
+}

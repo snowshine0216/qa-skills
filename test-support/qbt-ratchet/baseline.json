@@ -181,9 +181,9 @@
       "lines": 83
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/browser-session/sessionBootstrap.mjs",
+      "path": "skills/qa-browser-test/scripts/lib/browser-session/sessionPreflight.mjs",
       "name": "buildSessionPreflightBlock",
-      "lines": 74
+      "lines": 73
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",

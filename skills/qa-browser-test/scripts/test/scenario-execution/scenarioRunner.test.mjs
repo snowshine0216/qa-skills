@@ -12,8 +12,9 @@ import {
   buildExecutionPlan,
   filterByIds,
 } from '../../lib/scenario-execution/scenarioRunner.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock } from '../../lib/scenario-execution/executorProbes.mjs'
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
-import { attemptResultPath, attemptScreenshotsDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { attemptResultPath, unitScreenshotsDir, scenarioContainerDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { deriveLaneSessionName } from '../../lib/browser-session/sessionName.mjs'
 import { batchSecondaryCanaries } from '../../lib/coverage-contract/scheduler.mjs'
 
@@ -586,7 +587,38 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
     const req = m.requests[0].openclaw
     expect(req.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-01', 3))
     expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
-    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe(attemptScreenshotsDir('/runs/r', 'scenario', 'scenario-01', 3))
+  })
+
+  // Eighth pass. The parallel branch used to pin this to
+  // scenarios/<id>/attempts/<gen>/screenshots — a directory NOTHING creates, sweeps,
+  // promotes or cites, while the prompt rendered the canonical one literally. A unit that
+  // honoured the env would have lost every screenshot silently at commit.
+  it('names the SAME screenshots directory in both branches — the one the prompt renders', () => {
+    const canonical = unitScreenshotsDir(scenarioContainerDir('/runs/r', 'scenario-01'))
+    const serial = buildScenarioManifest('/runs/r', scenario, undefined)
+    const parallel = buildScenarioManifest('/runs/r', scenario, undefined, {
+      laneSession: deriveLaneSessionName('/runs/r', 2),
+      generation: 3,
+    })
+    expect(serial.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+    expect(parallel.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+  })
+
+  // The env and the prompt are two channels to one unit; they disagreeing is the defect
+  // class the fourth through eighth passes all closed. Pinned against the real prompt so a
+  // future edit to either side cannot re-open it.
+  it('the env directory is the one the prompt tells the unit to write into', () => {
+    const m = buildScenarioManifest('/runs/r', scenario, undefined, {
+      laneSession: deriveLaneSessionName('/runs/r', 2),
+      generation: 3,
+    })
+    const prompt = buildScenarioPrompt(scenario, { url: 'https://h', user: 'u' }, '', true, '/runs/r', {
+      strategyTestRunDir: '/runs/st',
+      sessionName: 'qa-r-w2',
+      generation: 3,
+      credentials: { path: '/fixture/.env', defines: true },
+    })
+    expect(prompt).toContain(`mkdir -p "${m.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR}"`)
   })
 })
 
@@ -601,31 +633,46 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
     expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
   })
 
-  it('ON: with opts.c3Enabled it injects the C3 read loop and the C2 probes', () => {
+  it('ON: opts.c3Enabled injects the C3 read loop — and NOT the C2 probes', () => {
+    // The split. C3 is read-only and report-only, so the capability probe that feeds it may
+    // turn it on for every scenario. C2 drives the browser and mutates product state, so it
+    // must not ride in on a `playwright-cli --version` result.
     const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true })
     expect(prompt).toMatch(/C3 — Error-channel capture/)
-    expect(prompt).toMatch(/C2 — Simple adversarial probes/)
     expect(prompt).toMatch(/watermark/i)
+    expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
+  })
+
+  it('ON: opts.c2Enabled injects the C2 probes with no capture capability whatsoever', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c2Enabled: true })
+    expect(prompt).toMatch(/C2 — Simple adversarial probes/)
+    expect(prompt).not.toMatch(/C3 — Error-channel capture/)
+  })
+
+  // Byte-stability of the pair: the old single flag rendered `\n<C3>\n\n<C2>\n`. Two
+  // independent sections must concatenate to exactly that, so enabling both is not a
+  // whitespace change against every snapshot taken before the split.
+  it('both ON renders byte-identically to the pre-split single-flag layout', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true, c2Enabled: true })
+    expect(prompt).toContain(`\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`)
   })
 })
 
-describe('buildScenarioPrompt — persistence probe flag wiring (Phase 2, 001)', () => {
+// The persistence probe is retired with the `run.preflight` channel that gated it (see
+// ../../lib/browser-session/lanePreflight.mjs). This guards the retirement where it is
+// OBSERVABLE — in the prompt — including for a caller still passing the dead flag, which is
+// how the block would silently come back.
+describe('buildScenarioPrompt — retired persistence probe', () => {
   const base = { id: 'c8p1-move', title: 'Move group', priority: 'P1',
     steps: [{ action: 'Move group to Chapter 7' }, { action: 'Save the dashboard' }] }
   const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', sessionName: 'qa-st', ...extra })
 
-  it('omits the persistence probe when persistenceProbeEnabled is false (default — back-compat)', () => {
-    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
-    expect(p).not.toMatch(/In-place persistence probe/i)
-  })
-  it('injects the persistence probe when enabled AND the scenario has a Save step', () => {
-    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
-    expect(p).toContain('In-place persistence probe')
-  })
-  it('omits the persistence probe when enabled but the scenario has no Save step', () => {
-    const noSave = { ...base, steps: [{ action: 'Duplicate the filter' }] }
-    const p = buildScenarioPrompt(noSave, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
-    expect(p).not.toMatch(/In-place persistence probe/i)
+  it('never injects the probe, on a save scenario, with or without the retired flag', () => {
+    const plain = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
+    const withDeadFlag = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
+    expect(plain).not.toMatch(/In-place persistence probe/i)
+    expect(withDeadFlag).not.toMatch(/In-place persistence probe/i)
+    expect(withDeadFlag).toBe(plain)
   })
 })
 
@@ -648,17 +695,18 @@ describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 
     const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ boundInvariants }))
     expect(p).toContain('x42')
   })
-  it('injects the invariant block after the persistence section', () => {
+  it('injects the invariant block after the C3/C2 probe sections (the order the probes keep)', () => {
     const saveBase = { ...base, steps: [{ action: 'Copy and Save' }] }
     const boundInvariants = [{ inv_id: 'y99', invariant_text: 'parity check', runtime_predicate: 'co_copied' }]
     const p = buildScenarioPrompt(saveBase, { url: 'u' }, '', true, '', opts({
-      persistenceProbeEnabled: true,
+      c3Enabled: true,
+      c2Enabled: true,
       boundInvariants,
     }))
-    const persIdx = p.indexOf('In-place persistence probe')
+    const c2Idx = p.indexOf('C2 — Simple adversarial probes')
     const invIdx = p.indexOf('y99')
-    expect(persIdx).toBeGreaterThan(-1)
-    expect(invIdx).toBeGreaterThan(persIdx)
+    expect(c2Idx).toBeGreaterThan(-1)
+    expect(invIdx).toBeGreaterThan(c2Idx)
   })
 })
 

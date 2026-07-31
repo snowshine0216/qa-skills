@@ -89,7 +89,6 @@ async function buildSerialDispatch(ctx) {
     scenarioId: scenario.id,
     position: testable.indexOf(scenario) + 1,
     c3Enabled: promptOpts.c3Enabled,
-    persistenceProbeEnabled: promptOpts.persistenceProbeEnabled,
     boundInvariants: promptOpts.boundInvariants.length,
   }))
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
@@ -98,9 +97,16 @@ async function buildSerialDispatch(ctx) {
 /**
  * I/O: build and persist this round's spawn manifest; returns its path.
  *
- * NOTE: run.preflight / run.capture are populated by the LIVE preflight +
- * capture-capability steps, deferred to a live-agent session (SKILL.md / SKIPPED.md).
- * Until then they are absent → every Phase-2 feature is OFF.
+ * NOTE — read this as the CURRENT state, not a promise. `run.preflight` is GONE: nothing ever
+ * wrote it, and its consumers are retired (see ../browser-session/lanePreflight.mjs). This
+ * comment used to claim a "LIVE preflight" populated both keys; it never did, for either.
+ * `run.capture` was dead the same way and is now FED rather than retired: `ensureRunCapture`
+ * (../defect-detection/captureProbe.mjs) probes the CLI once per run at execution-stage start
+ * — and on prep-batch's own path — and persists the decision, so `c3Enabled` is true wherever
+ * playwright-cli offers both DevTools capture verbs (0.1.8 does) and the C3 error-channel block
+ * reaches the prompt. It was kept rather than retired because nothing else in the pipeline reads
+ * the runtime console/network channels at all. `c2Enabled` is a SEPARATE flag off `run.probes`,
+ * never off the capture capability — see derivePhase2PromptOpts (phase2Wiring.mjs).
  *
  * Task 3 (checklist 3, A8): the exec_briefing.md template is loaded ONCE per stage
  * invocation (not per unit) — loadExecBriefing() is a real file read, and every

@@ -155,9 +155,9 @@ describe('postValidatePhase1 — rejects a multi-id change_id cell in the github
   const traceabilityTable = (changeIdCell) => [
     '## GitHub Traceability',
     '',
-    '| change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
-    `| ${changeIdCell} | pull_request | subscription editor | — | — | — | — | Library | Assert the editor reopens |`,
+    '| change_id | source | state | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    `| ${changeIdCell} | pull_request | merged | subscription editor | — | — | — | — | Library | Assert the editor reopens |`,
     '',
   ].join('\n')
 
