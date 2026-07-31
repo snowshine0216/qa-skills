@@ -70,6 +70,18 @@ Output a JSON summary:
   "lessons_out": [{ "summary": "...", "capture_mid_run": true }],
   "observations": ["observation 1"],
 
+  "defect_candidates": [
+    {
+      "source": "network",
+      "channel": "network",
+      "level": "error",
+      "url": "https://env.example/MicroStrategyLibrary/static/mstr-vi-react-105.js",
+      "status": 404,
+      "message": "Not Found",
+      "ts": 12
+    }
+  ],
+
   "verification": [
     {
       "step": "<what you checked>",
@@ -93,6 +105,14 @@ Output a JSON summary:
   ]
 }
 ```
+
+`defect_candidates[]` appears **only when your prompt carries a `## C3 — Error-channel
+capture` block**, which is what tells you to read the runtime console/network channels. When it
+does, put every surviving error there — one entry per error, `source` and `channel` both being
+`console` or `network` and carrying the same value — and never in `errors[]`, whose closed
+`code` enum has nowhere to keep the channel and whose entries decide the scenario's status.
+These are report-only: they never fail a step. Emit them undeduped; triage happens at Stage 8/9.
+When your prompt has no C3 block, omit the field entirely rather than inventing entries.
 
 `verification[]` is HOW you checked each thing, and it is what the final report's
 Verification Detail section is built from. Record the method you ACTUALLY used — never

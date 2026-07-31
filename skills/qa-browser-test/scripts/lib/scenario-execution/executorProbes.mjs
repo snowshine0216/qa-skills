@@ -1,6 +1,15 @@
 // skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs
 // Pure renderers for the Phase-1 C3 error-channel read loop and the simple C2 adversarial
 // probes injected into the Stage-6 executor prompt under a flag. No I/O. (§6.4 / §6.5.)
+//
+// The C3 block's step 4 names `defect_candidates[]` because that field now EXISTS — it is
+// rendered into the same prompt's Output contract whenever this block is (see
+// ../defect-detection/defectCandidateContract.mjs). It previously named a `source` field
+// that the result contract did not define, so a conforming executor could not obey it: two
+// real dispatches read the channels, found real unrequested 404s, and had to put them in
+// free-text `observations[]`. The field name is imported rather than retyped so the block
+// and the contract cannot come apart again.
+import { DEFECT_CANDIDATE_FIELD } from '../defect-detection/defectCandidateContract.mjs'
 
 // Pure: the C3 console/network read loop. Reality (verified): there is NO console/network
 // `--clear` — only a ts high-water-mark. Record watermark -> act -> read entries with
@@ -14,9 +23,12 @@ For each scenario step that performs an action:
 2. **Perform the action.**
 3. **Read** console errors + network entries that arrived after the watermark, via the structured
    \`page.on('console'|'pageerror'|'requestfinished'|'requestfailed')\` capture (NOT CLI text-parsing).
-4. Emit any surviving error as a **product-defect candidate** (report-only; never STOP here).
-   A console JS exception → \`source: "console"\`; a network \`status>=400\` or refused request →
-   \`source: "network"\`. Do not dedup during capture — dedup happens only at Stage 8/9 triage.`
+4. Emit any surviving error into **\`${DEFECT_CANDIDATE_FIELD}[]\`** of your result JSON
+   (report-only; never STOP here, and never move one into \`errors[]\`). A console JS exception →
+   \`source: "console", channel: "console"\`; a network \`status>=400\` or refused request →
+   \`source: "network", channel: "network"\`.
+   The full entry shape is in the Output contract below. Do not dedup during capture — dedup
+   happens only at Stage 8/9 triage.`
 }
 
 // Pure: the simple C2 adversarial probes (no oracle needed). Known-gaps split: keep the
@@ -70,4 +82,3 @@ For each bound invariant below:
 
 ${lines.join('\n\n')}`
 }
-

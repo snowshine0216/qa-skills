@@ -24,12 +24,39 @@ import { materializeFinalReportSnapshots } from './finalReportSnapshots.mjs'
 import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
+import { runCandidateTriage } from '../defect-detection/candidateTriageRun.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
 
 async function maybeWriteDerivedRunUsage(runDir) {
   if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
   const { canonical } = await aggregateRunUsage({ runDir })
   await writeJson(join(runDir, 'run_usage.json'), canonical)
+}
+
+// THE C3 DETECTION CHAIN'S ONE PRODUCTION CALL SITE.
+//
+// `dedupeSignals` / `applyAllowlist` / `classifyIntermittency` were implemented, tested,
+// and imported by nothing but a benchmark, so every executor observation of a runtime
+// console/network error stopped at the result file. This reads those observations back,
+// runs them through that chain, and writes `product_defects.jsonl` — the store Stage 9's
+// triage pass already reads and which nothing had ever written.
+//
+// Stage 8 rather than Stage 9 because the C3 block PROMISES the executor "dedup happens
+// only at Stage 8/9 triage", and Stage 9 is opt-in (`QA_BROWSER_AUTO_FILE_ISSUES`): a run
+// that never reaches it would leave the promise unkept and the candidates unread. Placed
+// beside maybeWriteDerivedRunUsage, in the same band — after the completed short-circuit
+// (a post-completion CLI invocation must not rewrite a finished run's store) and before
+// the resume one (a resumed stage must still derive it).
+//
+// The summary is always written so malformed candidates and unreadable results remain
+// visible. The defect store is observed only when it exists.
+async function triageC3Candidates(runDir) {
+  const summary = await runCandidateTriage({ runDir })
+  await recordObservedOutputs(runDir, {
+    stage: 'final_report',
+    attempt: await resolveStageAttempt(runDir, 'final_report'),
+    paths: [summary.reportPath, ...(summary.written ? [summary.path] : [])],
+  })
 }
 
 // The run-level reporting artifacts, observed on the resume that finds them.
@@ -61,6 +88,7 @@ export async function runFinalReport(state, opts) {
   }
 
   await maybeWriteDerivedRunUsage(opts.runDir)
+  await triageC3Candidates(opts.runDir)
 
   const reportPath = join(opts.runDir, 'final_report.md')
 

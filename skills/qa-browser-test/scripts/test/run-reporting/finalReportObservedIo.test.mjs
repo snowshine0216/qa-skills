@@ -55,6 +55,7 @@ describe('runFinalReport — the report artifacts as observed output', () => {
       join(runDir, 'cost_report.json'),
       join(runDir, 'cost_report.md'),
       join(runDir, 'run_usage.json'),
+      join(runDir, 'defect_candidates_triage.json'),
     ]))
   })
 
