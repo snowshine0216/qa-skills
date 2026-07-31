@@ -69,8 +69,11 @@ export KUBECONFIG="$KUBECONFIG_PATH"
 # Cache the CR JSON once. --show-managed-fields is required: kubectl strips
 # managedFields from -o json by default since v1.28, and we need them to
 # detect operator status freshness.
-CR_JSON=$(kubectl get mstrenvironment "$NS" -n "$NS" --show-managed-fields -o json 2>/dev/null) || {
-  echo "Error: cannot fetch mstrenvironment/$NS in $NS" >&2
+# The CR name is derived, never assumed equal to the namespace — 45 of 76 envs
+# name it something else (osk33 -> mci-osk33-dev). See resolve-ns.sh.
+CR_NAME=$(resolve_cr_name "$NS") || exit 1
+CR_JSON=$(kubectl get mstrenvironment "$CR_NAME" -n "$NS" --show-managed-fields -o json 2>/dev/null) || {
+  echo "Error: cannot fetch mstrenvironment/$CR_NAME in $NS" >&2
   exit 1
 }
 
@@ -93,7 +96,13 @@ SPEC_REGISTRY=$(jq_get '.spec.imageRegistry')
 OVERALL_OK=1
 
 # --- 1. CR header ------------------------------------------------------------
-hdr "MstrEnvironment $NS"
+# Show the CR name explicitly when it differs from the namespace, so the header
+# matches what you would type in a kubectl command for this env.
+if [[ "$CR_NAME" == "$NS" ]]; then
+  hdr "MstrEnvironment $NS"
+else
+  hdr "MstrEnvironment $CR_NAME (namespace $NS)"
+fi
 info "uid              $CR_UID"
 info "spec.version     ${SPEC_VER:-<unset>}"
 info "spec.build       ${SPEC_BUILD:-<unset>}"
@@ -159,7 +168,7 @@ else
   info "  you can override status to RUNNING to unblock applies. The operator will overwrite it back"
   info "  to the real value on its next reconcile, so apply your spec change immediately after:"
   info ""
-  info "    kubectl patch mstrenvironment $NS -n $NS \\"
+  info "    kubectl patch mstrenvironment $CR_NAME -n $NS \\"
   info "      --field-manager=fabric8-kubernetes-client \\"
   info "      --type=merge --subresource status \\"
   info "      --patch '{\"status\":{\"controllerState\":\"RUNNING\",\"environmentStatus\":\"RUNNING\",\"serviceStatuses\":null}}'"

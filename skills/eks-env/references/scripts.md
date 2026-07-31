@@ -237,13 +237,48 @@ The script preflights `metadata.managedFields`. If stale `kubectl-patch` or
 
 ---
 
-## resolve-ns.sh — resolve alias to full namespace
+## resolve-ns.sh — resolve alias to namespace, and namespace to CR name
+
+Sourced, not executed. Provides two functions used by every other script.
 
 ```bash
-bash skills/eks-env/scripts/resolve-ns.sh <alias-or-namespace>
+source skills/eks-env/scripts/resolve-ns.sh
+ns=$(resolve_ns u6btx)                 # -> env-ar1sr7v6ys5jhq96
+cr=$(resolve_cr_name "$ns")            # -> the CR's real metadata.name
 ```
 
-Prints the full namespace name for a given short alias. Used internally by other scripts.
+### `resolve_ns <alias|namespace>`
+
+Prints the full namespace for a short alias, or echoes back a namespace already
+in the alias table. **Deliberately strict:** anything not in the table is
+rejected with a non-zero exit, before any caller touches a kubeconfig or the
+cluster. That is a safety guard, not an oversight — `migrate-nfs.sh` deletes an
+entire environment, so a mistyped alias has to fail at this point. Adding an env
+means adding it to the table *and* generating `$EKS_DIR/<ns>.kubeconfig` (see
+[gen-kubeconfig.sh](#gen-kubeconfigsh--generate-a-kubeconfig-from-a-service-account-token)).
+
+### `resolve_cr_name <namespace>`
+
+Prints the `MstrEnvironment` CR's real `metadata.name` for a namespace. Requires
+`KUBECONFIG` to already point at the right cluster. Non-zero (with a message
+naming the namespace) when the namespace holds no CR.
+
+**Always use this instead of assuming the CR is named after its namespace.**
+It usually is — but **45 of 76 envs on this cluster are named something else**,
+and the names follow no pattern:
+
+| Namespace | CR name |
+|---|---|
+| `env-sjqgjxjkk9az583p` (osk33) | `mci-osk33-dev` |
+| `env-yi0xg96n` | `agent-mizhu` |
+| `env-3z781ckg` | `source` |
+| `env-9ov42y4b` | `backup` |
+| `env-guz7gw9m` | `target` |
+
+Before this function existed, `kubectl get mstrenvironment <ns> -n <ns>` was
+wired into eight scripts, so on those envs `eks-doctor` aborted with
+`cannot fetch mstrenvironment/...` and `get-version.sh` silently printed nothing
+at all. Discovered on osk33 (2026-07-27), fixed 2026-07-31.
 
 ---
 

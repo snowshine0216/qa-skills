@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # update-env.sh <namespace> [--version <microstrategyVersion>] [--revision <internalRevision>] [--restore-mysql]
 #
-# Updates an MstrEnvironment YAML and applies it.
+# Updates an MstrEnvironment and applies it. Uses $EKS_DIR/<ns>.yaml when that
+# manifest exists; otherwise patches the live CR directly.
 #   Cross-version upgrade:         --version 26.06
 #   Same-version upgrade:          --revision 2   (increments internalRevision)
 #   With MySQL ODBC auto-restore:  add --restore-mysql (waits for RUNNING then patches odbcinst.ini)
@@ -10,7 +11,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/resolve-ns.sh"
-EKS_DIR="/Users/xuyin/Documents/Repository/eks"
+EKS_DIR="${EKS_DIR:-/Users/xuyin/Documents/Repository/eks}"
 
 usage() {
   echo "Usage: update-env.sh <namespace> [--version <version>] [--revision <revision>] [--restore-mysql] [--restore-sap]"
@@ -55,27 +56,63 @@ update_env() {
   local yaml="$EKS_DIR/$ns.yaml"
   local kubeconfig="$EKS_DIR/$ns.kubeconfig"
 
-  if [[ ! -f "$yaml" ]];       then echo "Error: YAML not found: $yaml" >&2;             return 1; fi
   if [[ ! -f "$kubeconfig" ]]; then echo "Error: kubeconfig not found: $kubeconfig" >&2; return 1; fi
 
-  # Apply version change
-  if [[ -n "$new_version" ]]; then
-    sed -i '' "s|microstrategyVersion:.*|microstrategyVersion: \"$new_version\"|" "$yaml"
-    echo "Set microstrategyVersion = $new_version"
-  fi
+  # The CR name is derived, never assumed equal to the namespace — 45 of 76 envs
+  # name it something else (osk33 -> mci-osk33-dev). See resolve-ns.sh.
+  # Resolved lazily: the YAML path must stay usable for re-creating a CR that
+  # does not exist yet, so it resolves AFTER the apply instead of before.
+  local cr_name=""
 
-  # Apply internalRevision change (add if missing, update if present)
-  if [[ -n "$new_revision" ]]; then
-    if grep -q "internalRevision:" "$yaml"; then
-      sed -i '' "s|internalRevision:.*|internalRevision: \"$new_revision\"|" "$yaml"
-    else
-      sed -i '' "s|microstrategyVersion:.*|&\n  internalRevision: \"$new_revision\"|" "$yaml"
+  if [[ -f "$yaml" ]]; then
+    # Apply version change
+    if [[ -n "$new_version" ]]; then
+      sed -i '' "s|microstrategyVersion:.*|microstrategyVersion: \"$new_version\"|" "$yaml"
+      echo "Set microstrategyVersion = $new_version"
     fi
-    echo "Set internalRevision = $new_revision"
+
+    # Apply internalRevision change (add if missing, update if present)
+    if [[ -n "$new_revision" ]]; then
+      if grep -q "internalRevision:" "$yaml"; then
+        sed -i '' "s|internalRevision:.*|internalRevision: \"$new_revision\"|" "$yaml"
+      else
+        sed -i '' "s|microstrategyVersion:.*|&\n  internalRevision: \"$new_revision\"|" "$yaml"
+      fi
+      echo "Set internalRevision = $new_revision"
+    fi
+
+    echo "Applying $yaml ..."
+    KUBECONFIG="$kubeconfig" kubectl apply -f "$yaml"
+  else
+    # No local manifest for this env. Previously a hard error, which made
+    # `eks-update` unusable on every env created outside this repo (osk33).
+    # Patch the live CR instead — narrower than an apply, and it cannot lose the
+    # resource-version race that a full `kubectl apply` can.
+    # --field-manager=fabric8-kubernetes-client reuses the operator's own
+    # manager, so this does not leave a stale `kubectl-patch` entry in
+    # managedFields and trip the FieldManagerConflict cascade.
+    cr_name=$(KUBECONFIG="$kubeconfig" resolve_cr_name "$ns") || return 1
+    echo "No local manifest at $yaml — patching the live CR $cr_name instead."
+    # Built with jq, not string concatenation: a value containing a quote would
+    # otherwise inject arbitrary keys into the spec patch.
+    local patch
+    patch=$(jq -nc \
+      --arg version "$new_version" \
+      --arg revision "$new_revision" \
+      '{spec: ({}
+         + (if $version  != "" then {microstrategyVersion: $version}  else {} end)
+         + (if $revision != "" then {internalRevision:     $revision} else {} end))}')
+    echo "Patching spec: $patch"
+    KUBECONFIG="$kubeconfig" kubectl patch mstrenvironment "$cr_name" -n "$ns" \
+      --field-manager=fabric8-kubernetes-client \
+      --type=merge --patch "$patch"
   fi
 
-  echo "Applying $yaml ..."
-  KUBECONFIG="$kubeconfig" kubectl apply -f "$yaml"
+  # The YAML path resolves here, after the apply, so it also works when the
+  # manifest just created the CR.
+  if [[ -z "$cr_name" ]]; then
+    cr_name=$(KUBECONFIG="$kubeconfig" resolve_cr_name "$ns") || return 1
+  fi
   echo ""
 
   if [[ "$restore_mysql" -eq 1 || "$restore_sap" -eq 1 ]]; then
@@ -83,8 +120,12 @@ update_env() {
     local timeout=600 elapsed=0
     while [[ $elapsed -lt $timeout ]]; do
       local phase
-      phase=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$ns" -n "$ns" \
-        -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
+      # .status.environmentStatus, NOT .status.phase — MstrEnvironment has no
+      # `phase` field (that is a Pod field), so the old jsonpath always returned
+      # empty and this loop could only ever time out, defeating --restore-mysql
+      # and --restore-sap entirely.
+      phase=$(KUBECONFIG="$kubeconfig" kubectl get mstrenvironment "$cr_name" -n "$ns" \
+        -o jsonpath='{.status.environmentStatus}' 2>/dev/null || echo "")
       if [[ "$phase" == "RUNNING" ]]; then
         echo "Environment reached RUNNING after ${elapsed}s."
         break
@@ -113,7 +154,7 @@ update_env() {
   else
     echo "Monitor status:"
     echo "  export KUBECONFIG=$kubeconfig"
-    echo "  kubectl get mstrenvironment $ns -n $ns -w"
+    echo "  kubectl get mstrenvironment $cr_name -n $ns -w"
     echo ""
     echo "Tip: re-run with --restore-mysql / --restore-sap to auto-restore drivers after upgrade:"
     echo "  bash $SCRIPT_DIR/update-env.sh $ns ${new_version:+--version $new_version }${new_revision:+--revision $new_revision }--restore-mysql"

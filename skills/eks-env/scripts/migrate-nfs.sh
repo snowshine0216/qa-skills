@@ -156,17 +156,25 @@ command -v aws >/dev/null 2>&1 || die "aws CLI not found on PATH"
 OUT_DIR="$EKS_DIR/${NS}-nfs-migrate"
 mkdir -p "$OUT_DIR"
 
+# The CR name is derived, never assumed equal to the namespace — 45 of 76 envs
+# name it something else (osk33 -> mci-osk33-dev). Resolving once here is enough
+# for the whole run: render-recreate-yaml.py preserves metadata.name, so the
+# recreated CR comes back under this same name. See resolve-ns.sh.
+CR_NAME=$(KUBECONFIG="$KUBECONFIG_PATH" resolve_cr_name "$NS") \
+  || die "No MstrEnvironment CR in namespace $NS (or cluster unreachable)"
+log "Resolved CR name: $CR_NAME (namespace $NS)"
+
 # ----- 1) capture current state ---------------------------------------------
 log "Capturing current CR + config into $OUT_DIR"
-kc get mstrenvironment "$NS" -o json > "$OUT_DIR/cr.current.json" 2>/dev/null \
-  || die "Environment $NS not found (or cluster unreachable)"
+kc get mstrenvironment "$CR_NAME" -o json > "$OUT_DIR/cr.current.json" 2>/dev/null \
+  || die "Environment $NS (CR $CR_NAME) not found (or cluster unreachable)"
 PVC_CLAIM=$(kc get pvc -o name 2>/dev/null | sed 's#persistentvolumeclaim/##' \
   | grep -E -- '-persistent-storage$' | grep -v -- '-worker-node-' | head -1)
 [[ -n "$PVC_CLAIM" ]] || die "Could not find the shared -persistent-storage PVC in $NS"
 RELEASE="${PVC_CLAIM%-persistent-storage}"
 CUR_SC=$(kc get pvc "$PVC_CLAIM" -o jsonpath='{.spec.storageClassName}' 2>/dev/null)
 PV=$(kc get pvc "$PVC_CLAIM" -o jsonpath='{.spec.volumeName}' 2>/dev/null)
-DNS=$(kc get mstrenvironment "$NS" -o jsonpath='{.spec.dnsEntry}' 2>/dev/null)
+DNS=$(kc get mstrenvironment "$CR_NAME" -o jsonpath='{.spec.dnsEntry}' 2>/dev/null)
 LB_IP=$(kc get svc "${RELEASE}-istio-ingressgateway" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null)
 log "release=$RELEASE pvc=$PVC_CLAIM pv=$PV currentSC=$CUR_SC dns=$DNS lbIP=${LB_IP:-?}"
 [[ "$CUR_SC" != "$TO_SC" ]] || die "Already on storage class $TO_SC — nothing to migrate."
@@ -293,9 +301,9 @@ fi
 
 # ----- delete CR -> PVC -> leftover record ----------------------------------
 log "Deleting MstrEnvironment $NS ..."
-kc delete mstrenvironment "$NS" --wait=false >/dev/null 2>&1 || true
+kc delete mstrenvironment "$CR_NAME" --wait=false >/dev/null 2>&1 || true
 for i in $(seq 1 40); do
-  kc get mstrenvironment "$NS" >/dev/null 2>&1 || break
+  kc get mstrenvironment "$CR_NAME" >/dev/null 2>&1 || break
   sleep 10
 done
 log "Deleting PVC $PVC_CLAIM (old PV stays Released/Retain) ..."
@@ -321,7 +329,7 @@ log "New PVC storage class: ${NEW_PVC_SC:-<provisioning>}"
 if [[ "$NO_WAIT" -ne 1 ]]; then
   log "Waiting for RUNNING (up to $((WAIT_MAX/2)) min)..."
   for ((i = 1; i <= WAIT_MAX; i++)); do
-    es=$(kc get mstrenvironment "$NS" -o jsonpath='{.status.environmentStatus}' 2>/dev/null)
+    es=$(kc get mstrenvironment "$CR_NAME" -o jsonpath='{.status.environmentStatus}' 2>/dev/null)
     [[ "$es" == "RUNNING" ]] && { log "Environment RUNNING"; break; }
     sleep 30
   done
@@ -337,7 +345,7 @@ fi
 cat <<DONE
 
 =========================== POST-RESTORE CHECKLIST ========================
- env status : $(kc get mstrenvironment "$NS" -o jsonpath='{.status.controllerState}/{.status.environmentStatus}' 2>/dev/null)
+ env status : $(kc get mstrenvironment "$CR_NAME" -o jsonpath='{.status.controllerState}/{.status.environmentStatus}' 2>/dev/null)
  new LB IP  : ${NEW_LB_IP:-?}  (was $LB_IP — if different, ask admin to re-point DNS $DNS)
 
  Reapply the env-specific bits that the backup does NOT restore:

@@ -64,6 +64,9 @@ set_aiconfig_v2() {
   [[ -f "$ai_path"    ]] || { echo "Error: aiConfig.json not found: $ai_path" >&2; return 1; }
   [[ -f "$llm_path"   ]] || { echo "Error: llm_cloud_config.json not found: $llm_path" >&2; return 1; }
 
+  local cr_name
+  cr_name=$(KUBECONFIG="$kubeconfig" resolve_cr_name "$ns") || return 1
+
   # Validate inputs are JSON, and llm_cloud_config is an array
   if ! jq -e . "$ai_path" >/dev/null 2>&1; then
     echo "Error: $ai_path is not valid JSON" >&2; return 1
@@ -96,7 +99,7 @@ set_aiconfig_v2() {
 
   echo "[$ns] Checking spec.aiConfigSecret on MstrEnvironment ..."
   local current
-  current=$(kubectl --kubeconfig "$kubeconfig" get mstrenvironment "$ns" -n "$ns" \
+  current=$(kubectl --kubeconfig "$kubeconfig" get mstrenvironment "$cr_name" -n "$ns" \
     -o jsonpath='{.spec.aiConfigSecret}' 2>/dev/null || true)
 
   if [[ "$current" == "$secret_name" ]]; then
@@ -107,7 +110,7 @@ set_aiconfig_v2() {
     err_file=$(mktemp -t eks-aiconfig-v2.err.XXXXXX)
     # shellcheck disable=SC2064  # expand err_file at trap-install time
     trap "rm -f '$err_file'" RETURN
-    if ! kubectl --kubeconfig "$kubeconfig" patch mstrenvironment "$ns" -n "$ns" \
+    if ! kubectl --kubeconfig "$kubeconfig" patch mstrenvironment "$cr_name" -n "$ns" \
         --field-manager="$CR_FIELD_MANAGER" \
         --type=merge \
         --patch "{\"spec\":{\"aiConfigSecret\":\"$secret_name\"}}" 2>"$err_file"; then
@@ -121,7 +124,7 @@ Hint: admission webhook blocked the spec patch because controllerState/environme
 is not RUNNING. If you are confident the operator is healthy (eks-doctor green except
 for the disruption), override status briefly and retry:
 
-  kubectl --kubeconfig "$kubeconfig" patch mstrenvironment "$ns" -n "$ns" \\
+  kubectl --kubeconfig "$kubeconfig" patch mstrenvironment "$cr_name" -n "$ns" \\
     --field-manager=fabric8-kubernetes-client \\
     --type=merge --subresource status \\
     --patch '{"status":{"controllerState":"RUNNING","environmentStatus":"RUNNING","serviceStatuses":null}}'

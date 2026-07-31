@@ -39,6 +39,8 @@ mkdir -p "$STUB"
 cat > "$STUB/kubectl" <<EOF
 #!/usr/bin/env bash
 case "\$*" in
+  *"get mstrenvironment"*"-o jsonpath={.items[*].metadata.name}"*)
+    echo "env-h3j8i7mvvjo85j7g"; exit 0 ;;
   *"get mstrenvironment"*"-o json"*)
     cat <<'JSON'
 {"apiVersion":"cloud.microstrategy.com/v1","kind":"MstrEnvironment",
