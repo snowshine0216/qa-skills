@@ -12,9 +12,14 @@
 //   2. the contract that sends drafters to the checklist says what it is NOT a source of.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
 
-const REFERENCES = join(process.cwd(), 'skills/qa-plan-orchestrator/references')
+// Resolved from this file, not process.cwd() — the skill-local vitest runs with
+// cwd at skills/qa-plan-orchestrator, so a repo-root-relative join doubled the
+// path and every assertion below silently never ran.
+const TEST_DIR = dirname(fileURLToPath(import.meta.url))
+const REFERENCES = resolve(TEST_DIR, '../../..', 'references')
 const CHECKLIST = join(REFERENCES, 'standard-qa-checklist.md')
 const CONTRACT = join(REFERENCES, 'phase4b-contract.md')
 
@@ -29,13 +34,17 @@ describe('standard-qa-checklist.md carries no quantitative thresholds', () => {
 })
 
 describe('phase4b-contract.md bounds what the checklist may be cited FOR', () => {
-  const contract = readFileSync(CONTRACT, 'utf8')
+  // Read inside each `it`, never at describe level: a describe-level read turns
+  // an unreadable file into a collection error, which vitest reports as "0 test"
+  // rather than as a failure — the whole describe's coverage disappears instead
+  // of going red. That is how the doubled path above survived unnoticed.
+  const contract = () => readFileSync(CONTRACT, 'utf8')
 
   it('tells drafters the checklist defines sections, not thresholds', () => {
-    expect(contract).toMatch(/standard-qa-checklist\.md[\s\S]{0,600}?(no|never)[\s\S]{0,200}?(threshold|budget|numeric)/i)
+    expect(contract()).toMatch(/standard-qa-checklist\.md[\s\S]{0,600}?(no|never)[\s\S]{0,200}?(threshold|budget|numeric)/i)
   })
 
   it('forbids citing it as the source of a number', () => {
-    expect(contract.toLowerCase()).toContain('response-time budget')
+    expect(contract().toLowerCase()).toContain('response-time budget')
   })
 })

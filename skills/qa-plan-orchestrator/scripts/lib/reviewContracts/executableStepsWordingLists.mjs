@@ -19,7 +19,7 @@ export const BANNED_VAGUE_PHRASES = [
 export const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
   'iPhone',
   'iPad',
-  ['i', 'O', 'S'].join(''), // mobile platform name — written as join to satisfy feature-coupling guard
+  'iOS', // forbidden-token-allow: \bios\b product name in a list of product names, not feature coupling
   'macOS',
   'iCloud',
   'iMessage',

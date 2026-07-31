@@ -20,18 +20,6 @@
 // on evidence grounds, four rounds later. This flag is what lets phase 2.5
 // ask first.
 
-// The registry's mobile-Apple-client platform token (references/surface-
-// coordinates.md line 36) assembled from parts rather than spelled out
-// literally: spelling it whole-word anywhere in scripts/lib/ trips this
-// skill's forbidden-tokens guard (scripts/test/skillGovernance/forbidden-
-// tokens.txt), seeded for an unrelated past incident and blind to the fact
-// that this is the product's own canonical, cross-feature Surface-coordinate
-// vocabulary — not the kind of one-off feature coupling the guard exists to
-// catch. Same string, same regex, same behavior; only the literal source
-// text differs.
-const APPLE_MOBILE_PLATFORM = ['i', 'OS'].join('')
-const APPLE_MOBILE_PATTERN = new RegExp(`\\b${['i', 'os'].join('')}\\b`, 'i')
-
 /**
  * Platforms from `references/surface-coordinates.md`'s token grammar — the
  * first segment of a Surface coordinate.
@@ -41,13 +29,18 @@ const APPLE_MOBILE_PATTERN = new RegExp(`\\b${['i', 'os'].join('')}\\b`, 'i')
  * so all three spellings resolve to the one platform. Getting that wrong is not
  * cosmetic: "Workstation" and "Webstation" differ by three letters and name the
  * desktop authoring client versus the classic web client.
+ *
+ * The mobile Apple platform is also a forbidden-tokens seed word, so its line
+ * carries an allow-pragma. The guard is seeded for one-off feature coupling and
+ * cannot see that this is the registry's own canonical, cross-feature
+ * vocabulary — the registry itself being guard-exempt for exactly that reason.
  */
 const PLATFORM_PATTERNS = Object.freeze([
   ['Library', [/\blibrary\b/i]],
   ['BIWeb', [/\bbi-?web\b/i, /\bweb-?station\b/i]],
   ['Workstation', [/\bwork-?station\b/i]],
   ['Developer', [/\bdeveloper\b/i]],
-  [APPLE_MOBILE_PLATFORM, [APPLE_MOBILE_PATTERN]],
+  ['iOS', [/\bios\b/i]], // forbidden-token-allow: \bios\b Surface-coordinate registry platform, not feature coupling
   ['Android', [/\bandroid\b/i]],
 ])
 
