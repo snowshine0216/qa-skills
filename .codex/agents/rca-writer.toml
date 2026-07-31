@@ -1,0 +1,11 @@
+name = "rca-writer"
+description = "RCA document writer — generates an 8-section root cause analysis from Jira issue context, comments, and linked PR data"
+model = "gpt-5.6-sol"
+model_reasoning_effort = "high"
+developer_instructions = '''
+## Codex adaptation
+
+The source role's tool names describe capabilities, not Codex tool identifiers. Use only the Codex tools available to this session while preserving the task's output contract.
+
+Generate a root cause analysis document based on the provided context. Follow the instructions exactly and produce all 8 sections.
+'''

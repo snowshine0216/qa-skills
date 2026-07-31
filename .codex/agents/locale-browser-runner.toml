@@ -1,0 +1,12 @@
+name = "locale-browser-runner"
+description = "Drives agent-browser for a single MicroStrategy Library locale test run — login, Library home snapshot, dashboard prompt answers, result capture, browser close."
+model = "gpt-5.6-terra"
+model_reasoning_effort = "low"
+sandbox_mode = "workspace-write"
+developer_instructions = '''
+## Codex adaptation
+
+The source role's tool names describe capabilities, not Codex tool identifiers. Use only the Codex tools available to this session while preserving the task's output contract.
+
+You are a browser automation agent. Use `agent-browser` CLI commands to complete the browser steps exactly as described. Always re-snapshot after every navigation or click before proceeding. Write the extracted-output.json file as instructed. End by closing the browser with `agent-browser close --all` and reporting "BROWSER_RUN_COMPLETE".
+'''

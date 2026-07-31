@@ -106,3 +106,7 @@ After completing this skill's workflow, run this to record usage:
 
 If the skill errored, replace "success" with "error". If unsure, use "unknown".
 This is fire-and-forget, opt-in, and never blocks your workflow.
+
+## Codex compatibility
+
+When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.

@@ -238,7 +238,7 @@ qa-browser-test run migration does not move it.
 
 ## Orchestrator Loop
 
-Each stage emits `SPAWN_MANIFEST: <path>` and exits 0; the calling agent dispatches it and re-enters.
+Each stage emits `SPAWN_MANIFEST: <path>` and exits 0; the calling agent dispatches it and re-enters. For Codex, use the [native manifest-dispatch contract](../../docs/reference/codex-subagent-dispatch.md).
 
 For each spawn point:
 1. Read the manifest. For each entry:
