@@ -5,6 +5,7 @@ import {
   execBriefingBlock,
 } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
+import { CAPTURE_FAILURE_MARKER } from '../../lib/browser-session/captureFindingCommand.mjs'
 
 // screenshotBlock moved to ./screenshotLocation.test.mjs alongside its module.
 
@@ -26,6 +27,38 @@ describe('findingsCaptureBlock — scratch-dir routing (Task 2, A8)', () => {
     expect(block).toContain('--from-file /x/scratch/finding.json --json')
     expect(block).not.toContain('/tmp/finding.json')
     expect(block).not.toContain('/tmp')
+  })
+})
+
+// Seventh pass. Both blocks taught a BARE capture call, so a unit whose findings all
+// failed to store reported success and lost every one of them.
+describe('findings capture is asserted, not assumed', () => {
+  const base = { scenarioId: 'scenario-01', generation: 1, strategyTestRunDir: '/runs/st' }
+
+  it.each([
+    ['findingsCaptureBlock', findingsCaptureBlock],
+    ['staleCorrectionBlock', staleCorrectionBlock],
+  ])('%s asserts the stored flag and shouts on failure', (_name, build) => {
+    const block = build(base)
+    expect(block).toContain(`grep -q '"stored":true' /tmp/finding.json.out`)
+    expect(block).toContain(CAPTURE_FAILURE_MARKER)
+  })
+
+  it.each([
+    ['findingsCaptureBlock', findingsCaptureBlock],
+    ['staleCorrectionBlock', staleCorrectionBlock],
+  ])('%s redirects rather than pipes, so the status stays the capture\'s own', (_name, build) => {
+    expect(build(base)).not.toMatch(/capture-finding[^\n]*\|/)
+  })
+
+  // What the marker OBLIGES is stated once per prompt, by buildPreamble — which is
+  // prepended to every unit prompt in every stage, while these two blocks are Stage 6 only.
+  // Repeating it here rendered the same paragraph twice in one assembled prompt.
+  it.each([
+    ['findingsCaptureBlock', findingsCaptureBlock],
+    ['staleCorrectionBlock', staleCorrectionBlock],
+  ])('%s does not restate the contract the preamble owns', (_name, build) => {
+    expect(build(base)).not.toContain('observations[]')
   })
 })
 

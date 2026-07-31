@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildPreamble } from '../../lib/browser-session/strategyTestPreamble.mjs'
+import { CAPTURE_FAILURE_MARKER } from '../../lib/browser-session/captureFindingCommand.mjs'
 
 describe('strategyTestPreamble.buildPreamble', () => {
   const RUN_DIR = '/tmp/output/strategy-test/runs/abc-123'
@@ -44,6 +45,26 @@ describe('strategyTestPreamble.buildPreamble', () => {
     expect(out).toContain(`"${RUN_DIR}"`)
     expect(out).toContain('--from-file')
     expect(out).toContain('--json')
+  })
+
+  // Seventh pass. The block used to hand every unit a BARE capture-finding call: a unit
+  // whose findings all failed to store reported success and lost every one of them.
+  it('asserts the capture landed instead of teaching a bare call', () => {
+    const out = buildPreamble({ runDir: RUN_DIR })
+    expect(out).toContain(`grep -q '"stored":true'`)
+    expect(out).toContain(CAPTURE_FAILURE_MARKER)
+  })
+
+  it('never pipes the capture — a pipe would report the pipe\'s status, not the capture\'s', () => {
+    expect(buildPreamble({ runDir: RUN_DIR })).not.toMatch(/capture-finding[^\n]*\|/)
+  })
+
+  // Stage 1 already begins the run and five stage boundaries re-assert it is active. A unit
+  // told to begin one would open a second store that knowledge_save never finalizes.
+  it('forbids the unit from beginning the run and names Stage 1 as the owner', () => {
+    const out = buildPreamble({ runDir: RUN_DIR })
+    expect(out).toMatch(/do NOT run `strategy-test-run begin`/i)
+    expect(out).toMatch(/Stage 1/)
   })
 
   it('throws when runDir is missing or not a string', () => {
