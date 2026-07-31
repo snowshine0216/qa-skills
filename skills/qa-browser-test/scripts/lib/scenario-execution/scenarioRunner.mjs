@@ -180,10 +180,17 @@ blocks the remaining checks in this unit; a single check's own failure never doe
 }
 
 // Pure: the opt-in executor probe sections, concatenated in their fixed order. Each is
-// empty unless its own flag asks for it. The persistence probe that sat between them is
+// empty unless its OWN flag asks for it. The persistence probe that sat between them is
 // retired — see ../browser-session/lanePreflight.mjs.
-function renderProbeSections({ c3Enabled, boundInvariants }) {
-  const probes = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n` : ''
+//
+// C3 and C2 have separate flags because they answer separate questions — see
+// derivePhase2PromptOpts (phase2Wiring.mjs). Concatenating the two independently rendered
+// sections is byte-identical to the single-flag layout when both are on, so the split costs
+// no snapshot churn on the both-enabled path.
+function renderProbeSections({ c3Enabled, c2Enabled, boundInvariants }) {
+  const c3 = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n` : ''
+  const c2 = c2Enabled ? `\n${renderC2ProbesBlock()}\n` : ''
+  const probes = `${c3}${c2}`
   const invariants = boundInvariants.length > 0
     ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n` : ''
   return `${probes}${invariants}`
@@ -242,7 +249,7 @@ export function loadExecBriefing() {
 // forgot to pass it would render a prompt with NO credentials section — the silent-promise
 // failure that block exists to end. See credentialsSource.mjs.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, boundInvariants = [], scratchDir, briefingText } = opts
+  const { strategyTestRunDir, c3Enabled = false, c2Enabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
   // on `undefined`, so at `generation: null` this taught ids like `<id>:local:null:1` while
   // the manifest it was dispatched with said `1` — the prompt and the container disagreeing
@@ -279,7 +286,7 @@ ${execBriefingSection}
 ${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${renderProbeSections({ c3Enabled, boundInvariants })}${transientErrorsBlock()}
+${renderProbeSections({ c3Enabled, c2Enabled, boundInvariants })}${transientErrorsBlock()}
 
 ${executionInstructionsBlock()}
 

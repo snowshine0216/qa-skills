@@ -15,6 +15,7 @@ describe('derivePhase2PromptOpts', () => {
     expect(opts).toEqual({
       strategyTestRunDir: STR,
       c3Enabled: false,
+      c2Enabled: false,
       boundInvariants: [],
     })
   })
@@ -23,6 +24,24 @@ describe('derivePhase2PromptOpts', () => {
     expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: true } }).c3Enabled).toBe(true)
     expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: false } }).c3Enabled).toBe(false)
     expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, capture: {} }).c3Enabled).toBe(false)
+  })
+
+  // THE SPLIT. C3 asks "can the CLI observe the error channels?" — a property of the tool.
+  // C2 asks "should the executor drive adversarial follow-up interactions?" — a policy about
+  // scenario budget and product mutation. A `--version` probe is not evidence for the second,
+  // and while the two shared one flag, feeding the capture channel would have turned
+  // browser-driving probes on across every scenario as a side effect.
+  it('takes c2Enabled from `probes`, NOT from the capture capability', () => {
+    const capable = { scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: true } }
+    expect(derivePhase2PromptOpts(capable).c2Enabled).toBe(false)
+    expect(derivePhase2PromptOpts({ ...capable, probes: { c2Enabled: true } }).c2Enabled).toBe(true)
+  })
+
+  it('runs C2 with NO capture capability at all — the probes need none', () => {
+    const opts = derivePhase2PromptOpts({
+      scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: false }, probes: { c2Enabled: true },
+    })
+    expect(opts).toMatchObject({ c3Enabled: false, c2Enabled: true })
   })
 
   // The retired `preflight` input must not quietly come back as an accepted-and-ignored key:

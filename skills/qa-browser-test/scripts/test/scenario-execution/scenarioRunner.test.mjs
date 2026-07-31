@@ -12,6 +12,7 @@ import {
   buildExecutionPlan,
   filterByIds,
 } from '../../lib/scenario-execution/scenarioRunner.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock } from '../../lib/scenario-execution/executorProbes.mjs'
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
 import { attemptResultPath, unitScreenshotsDir, scenarioContainerDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { deriveLaneSessionName } from '../../lib/browser-session/sessionName.mjs'
@@ -632,11 +633,28 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
     expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
   })
 
-  it('ON: with opts.c3Enabled it injects the C3 read loop and the C2 probes', () => {
+  it('ON: opts.c3Enabled injects the C3 read loop — and NOT the C2 probes', () => {
+    // The split. C3 is read-only and report-only, so the capability probe that feeds it may
+    // turn it on for every scenario. C2 drives the browser and mutates product state, so it
+    // must not ride in on a `playwright-cli --version` result.
     const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true })
     expect(prompt).toMatch(/C3 — Error-channel capture/)
-    expect(prompt).toMatch(/C2 — Simple adversarial probes/)
     expect(prompt).toMatch(/watermark/i)
+    expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
+  })
+
+  it('ON: opts.c2Enabled injects the C2 probes with no capture capability whatsoever', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c2Enabled: true })
+    expect(prompt).toMatch(/C2 — Simple adversarial probes/)
+    expect(prompt).not.toMatch(/C3 — Error-channel capture/)
+  })
+
+  // Byte-stability of the pair: the old single flag rendered `\n<C3>\n\n<C2>\n`. Two
+  // independent sections must concatenate to exactly that, so enabling both is not a
+  // whitespace change against every snapshot taken before the split.
+  it('both ON renders byte-identically to the pre-split single-flag layout', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true, c2Enabled: true })
+    expect(prompt).toContain(`\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`)
   })
 })
 
@@ -682,6 +700,7 @@ describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 
     const boundInvariants = [{ inv_id: 'y99', invariant_text: 'parity check', runtime_predicate: 'co_copied' }]
     const p = buildScenarioPrompt(saveBase, { url: 'u' }, '', true, '', opts({
       c3Enabled: true,
+      c2Enabled: true,
       boundInvariants,
     }))
     const c2Idx = p.indexOf('C2 — Simple adversarial probes')
