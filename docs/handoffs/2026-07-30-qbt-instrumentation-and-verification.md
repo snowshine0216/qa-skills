@@ -2268,6 +2268,13 @@ feeders are complete; the exact live blocker is recorded below.
       allowlist, cross-channel dedup, intermittency classification, durable triage artifacts,
       and final-report stage ordering alongside the new C2 tests. No C3 production module,
       allowlist entry, executor schema, or Stage 8/9 policy changed.
+- [x] **Corpus-backed review tightened P1 and P2 before handoff.** P1 mutation intent now comes
+      from executable scenario actions, falling back to the structured `operation` only when
+      there are no actions. This keeps scenario-117-style “verify Copy Group is absent” checks
+      out of undo/redo while recognizing `report editor` as a real authoring surface. P2 now
+      requires the relocation/deletion verb, relocatable object, and source-container relation
+      in the same action clause, so unrelated pagination, object inspection, and “from the
+      folder” navigation cannot combine into a residual-sweep false positive.
 
 ### TDD evidence
 
@@ -2280,6 +2287,11 @@ feeders are complete; the exact live blocker is recorded below.
 - Real prompt/stage integration then failed **3** old shared-gate expectations; the prompt
   assembly now consumes only `c2Probes`, and an opted-in authoring-format scenario receives P1
   while P2/P3 remain absent.
+- Independent review supplied three corpus-backed regressions. Before the correction,
+  `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/c2ProbeSelection.test.mjs`
+  reported **3 failed / 20 passed**: the negated Copy Group scenario selected P1, report-editor
+  authoring was missed, and three unrelated P2 clauses combined into one false positive. The
+  action-first, same-clause implementation made that exact file **23/23 green**.
 
 ### Authenticated live bar — not run, default remains OFF
 
@@ -2299,7 +2311,7 @@ unit/integration evidence below.
 
 ### Verification
 
-- Focused C2 + C3 contract/triage suite: **199 passed / 0 failed** across 11 files.
+- Focused C2 + C3 contract/triage suite: **202 passed / 0 failed** across 11 files.
 - `npm run ratchet:qbt`: no regressions.
 - `npm run ratchet:trace`: 27 trace calls across 13 modules, no improvable baseline entries.
 - The first full `npm test` attempt ran during three concurrent full suites in other worktrees:
@@ -2307,9 +2319,12 @@ unit/integration evidence below.
   their 20-second caps before creating run directories; isolation (12 suites), bats (105), and
   cleanup (13) were green. Both failed files passed alone immediately afterward: **7/7**.
   This contention run is diagnostic evidence, not the required final green full-suite result.
-- Fresh uncontended `npm test`: **16,263 Vitest passed** (1,335 files; 12 tests and 1 file
+- Fresh uncontended `npm test` before review: **16,263 Vitest passed** (1,335 files; 12 tests and 1 file
   skipped), isolation gate **12 suites green**, bats **105 passed / 0 failed** (2 skipped),
   cleanup **13 passed / 0 failed** — all four gates green.
+- Final attached `npm test` after the review corrections: **16,266 Vitest passed** (1,335 files;
+  12 tests and 1 file skipped), isolation gate **12 suites green**, bats **105 passed /
+  0 failed** (2 skipped), cleanup **13 passed / 0 failed** — all four gates green.
 - `git diff --check`: clean.
 
 ### Remaining after the fifteenth pass

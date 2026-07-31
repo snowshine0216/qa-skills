@@ -13,6 +13,13 @@ describe('scenarioMutates', () => {
     [{ steps: [{ action: 'Delete the selector from the dashboard' }] }, true],
     [{ steps: [{ action: 'Verify the dashboard renders' }] }, false],
     [{ steps: [{ action: 'Move to the next page of results' }] }, false],
+    [{
+      operation: 'Copy Group',
+      steps: [
+        { action: 'Right-click the standalone visualization' },
+        { action: 'Verify Copy Group is absent from the context menu' },
+      ],
+    }, false],
   ])('classifies mutation intent without treating pagination as authoring', (scenario, expected) => {
     expect(scenarioMutates(scenario)).toBe(expected)
   })
@@ -24,6 +31,7 @@ describe('scenarioIsAuthoring', () => {
     [{ mode: ' Authoring ' }, true],
     [{ id: 'scenario-01--Library-Dashboard--authoring' }, true],
     [{ setup_steps: [{ action: 'Open the dashboard in edit mode' }] }, true],
+    [{ steps: [{ action: 'Open the report editor' }] }, true],
     [{ mode: 'consumption', title: 'View the configured dashboard' }, false],
   ])('requires an explicit authoring surface', (scenario, expected) => {
     expect(scenarioIsAuthoring(scenario)).toBe(expected)
@@ -37,6 +45,13 @@ describe('scenarioRelocatesOrDeletesFromSource', () => {
     [{ steps: [{ action: 'Move to the next page of results' }] }, false],
     [{ operation: 'Move', steps: [{ action: 'Move the widget to Chapter 2' }] }, false],
     [{ steps: [{ action: 'Delete the search text and submit' }] }, false],
+    [{
+      steps: [
+        { action: 'Move to the next page of results' },
+        { action: 'Inspect the widget' },
+        { action: 'Navigate from the folder to the dashboard' },
+      ],
+    }, false],
   ])('requires relocation/deletion from a named source container', (scenario, expected) => {
     expect(scenarioRelocatesOrDeletesFromSource(scenario)).toBe(expected)
   })
