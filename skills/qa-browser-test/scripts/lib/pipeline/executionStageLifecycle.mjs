@@ -110,7 +110,7 @@ export async function dispatchSelectedBatch({
   const manifestPath = await prepareDispatchManifest({
     runDir, run, envInfo, invariantsDoc,
     selected: batch.selected, generationFor: batch.generationFor,
-    laneCount: batch.laneCount, testable: batch.testable, env,
+    laneCount: batch.laneCount, testable: batch.testable, env, coverageManifest,
   })
 
   // Emitting a manifest is not a dispatch and books no attempt — see #374 in

@@ -21,14 +21,16 @@
 // default-off master switch until the mutating probes clear their authenticated live bar.
 
 import { bindInvariants } from './invariantOracle.mjs'
-import { selectC2Probes } from './c2ProbeSelection.mjs'
+import { hydrateC2CheckSemantics, selectC2Probes } from './c2ProbeSelection.mjs'
 
 // Pure: derive the Phase-2 buildScenarioPrompt opts.
 //   - c3Enabled       ← capture.c3Enabled (decideCaptureCapability output, via run.capture)
 //   - c2Probes        ← independent scenario predicates, behind run.probes.c2Enabled
 //   - boundInvariants ← bindInvariants(scenario, invariants.json)
 // `invariants` accepts either the raw array or the full invariants.json document.
-export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariants, capture, probes } = {}) {
+export function derivePhase2PromptOpts({
+  scenario, strategyTestRunDir, invariants, capture, probes, coverageManifest,
+} = {}) {
   if (!strategyTestRunDir) throw new Error('derivePhase2PromptOpts: strategyTestRunDir is required')
   // Total on every input shape: array → as-is; { invariants: array } → unwrap; anything else
   // (null/undefined/missing key/non-array payload) → []. The I/O caller (runExecution) is
@@ -36,10 +38,11 @@ export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariant
   const invList = Array.isArray(invariants)
     ? invariants
     : (Array.isArray(invariants?.invariants) ? invariants.invariants : [])
+  const c2Scenario = hydrateC2CheckSemantics(scenario ?? {}, coverageManifest)
   return {
     strategyTestRunDir,
     c3Enabled: capture?.c3Enabled === true,
-    c2Probes: selectC2Probes(scenario ?? {}, probes?.c2Enabled === true),
+    c2Probes: selectC2Probes(c2Scenario, probes?.c2Enabled === true),
     boundInvariants: bindInvariants(scenario ?? {}, invList),
   }
 }

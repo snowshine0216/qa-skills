@@ -33,7 +33,7 @@ import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 export async function buildExecutionRequests({ run }, opts) {
   const {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
-    laneSessions = [], laneSessionFor,
+    laneSessions = [], laneSessionFor, coverageManifest,
   } = opts
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
@@ -44,7 +44,7 @@ export async function buildExecutionRequests({ run }, opts) {
     const generation = rawGeneration ?? 1
     const promptOpts = derivePhase2PromptOpts({
       scenario, strategyTestRunDir, invariants: invariantsDoc,
-      capture: run.capture, probes: run.probes,
+      capture: run.capture, probes: run.probes, coverageManifest,
     })
     const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
     // The session this unit will dispatch on, resolved BEFORE the prompt is built because the

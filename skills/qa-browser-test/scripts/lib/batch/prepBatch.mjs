@@ -161,10 +161,10 @@ export async function prepBatch({ runDir }) {
   const parallel = lanePlan.lanes > 1 && selected.length > 0
   const laneSessions = parallel ? laneSessionNames(runDir, Math.min(lanePlan.lanes, selected.length)) : []
   const briefingText = loadExecBriefing()
-
   const { entries } = selected.length > 0
     ? await buildExecutionRequests({ run: await ensureRunCapture(state) }, {
-        runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel, laneSessions,
+        runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
+        laneSessions, coverageManifest,
       })
     : { entries: [] }
 

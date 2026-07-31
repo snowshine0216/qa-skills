@@ -11,6 +11,8 @@ describe('scenarioMutates', () => {
   it.each([
     [{ operation: 'Copy Group' }, true],
     [{ steps: [{ action: 'Delete the selector from the dashboard' }] }, true],
+    [{ steps: [{ action: 'Change the option to disabled' }] }, true],
+    [{ steps: [{ action: 'Change the option, but it is unavailable' }] }, false],
     [{ steps: [{ action: 'Verify the dashboard renders' }] }, false],
     [{ steps: [{ action: 'Move to the next page of results' }] }, false],
     [{
@@ -20,6 +22,18 @@ describe('scenarioMutates', () => {
         { action: 'Verify Copy Group is absent from the context menu' },
       ],
     }, false],
+    [{
+      steps: [
+        { action: 'Open the dossier in Edit (authoring) mode' },
+        { action: 'Open the Format properties panel' },
+        { action: 'Attempt to change the display style and verify the option is unavailable' },
+      ],
+    }, false],
+    [{
+      id: 'scenario-01--Library-Report--authoring',
+      setup_steps: [{ action: 'Rename the report and save it' }],
+      checks: [{ check_id: 'check-01', status: 'pending' }],
+    }, true],
   ])('classifies mutation intent without treating pagination as authoring', (scenario, expected) => {
     expect(scenarioMutates(scenario)).toBe(expected)
   })
@@ -45,6 +59,20 @@ describe('scenarioRelocatesOrDeletesFromSource', () => {
     [{ steps: [{ action: 'Move to the next page of results' }] }, false],
     [{ operation: 'Move', steps: [{ action: 'Move the widget to Chapter 2' }] }, false],
     [{ steps: [{ action: 'Delete the search text and submit' }] }, false],
+    [{
+      steps: [
+        { action: 'Open the group-header kebab and choose Move to New Page' },
+        { action: 'Verify the group is removed from the source and appears at the destination' },
+      ],
+    }, true],
+    [{
+      id: 'scenario-01--Library-Dashboard--authoring',
+      setup_steps: [
+        { action: 'Choose Move to New Page for the group' },
+        { action: 'Verify it is removed from the source' },
+      ],
+      checks: [{ check_id: 'check-01', status: 'pending' }],
+    }, true],
     [{
       steps: [
         { action: 'Move to the next page of results' },

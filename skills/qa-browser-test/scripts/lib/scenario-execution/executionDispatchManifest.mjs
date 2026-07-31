@@ -62,6 +62,7 @@ async function buildParallelDispatch(ctx) {
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
+    coverageManifest: ctx.coverageManifest,
   })
   const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: effectiveLanes, laneSessions })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
@@ -82,6 +83,7 @@ async function buildSerialDispatch(ctx) {
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: false,
+    coverageManifest: ctx.coverageManifest,
   })
   const { scenario, prompt, promptOpts, generation } = entries[0]
   const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
@@ -129,10 +131,11 @@ async function buildSerialDispatch(ctx) {
  */
 export async function prepareDispatchManifest({
   runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
+  coverageManifest,
 }) {
   const ctx = {
     runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
-    briefingText: loadExecBriefing(),
+    briefingText: loadExecBriefing(), coverageManifest,
   }
   const { manifest, manifestPath } = laneCount > 1
     ? await buildParallelDispatch(ctx)

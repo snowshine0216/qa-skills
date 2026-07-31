@@ -2269,12 +2269,16 @@ feeders are complete; the exact live blocker is recorded below.
       and final-report stage ordering alongside the new C2 tests. No C3 production module,
       allowlist entry, executor schema, or Stage 8/9 policy changed.
 - [x] **Corpus-backed review tightened P1 and P2 before handoff.** P1 mutation intent now comes
-      from executable scenario actions, falling back to the structured `operation` only when
-      there are no actions. This keeps scenario-117-style “verify Copy Group is absent” checks
-      out of undo/redo while recognizing `report editor` as a real authoring surface. P2 now
-      requires the relocation/deletion verb, relocatable object, and source-container relation
-      in the same action clause, so unrelated pagination, object inspection, and “from the
-      folder” navigation cannot combine into a residual-sweep false positive.
+      from executable v1/v2 actions, falling back to the structured `operation` only when there
+      are no actions. Imperative mutations and invoked mutation commands count; assertions,
+      unavailable/disabled operations, and noun phrases such as “open the Format properties
+      panel” do not. `report editor` is recognized as a real authoring surface. P2 accepts a
+      direct source relocation or an adjacent relocation-action/source-removal assertion pair;
+      it does not combine unrelated pagination, object inspection, and folder navigation.
+- [x] **Coverage-contract v2 keeps its action semantics.** Parsed v2 units carry only
+      `setup_steps` and check IDs. Before C2 selection, the dispatch path now rejoins each check
+      ID with its frozen manifest-owned `action`/`expected` fields. Both serial/parallel
+      execution and prep-batch pass the same frozen manifest into this pure normalization.
 
 ### TDD evidence
 
@@ -2292,6 +2296,23 @@ feeders are complete; the exact live blocker is recorded below.
   reported **3 failed / 20 passed**: the negated Copy Group scenario selected P1, report-editor
   authoring was missed, and three unrelated P2 clauses combined into one false positive. The
   action-first, same-clause implementation made that exact file **23/23 green**.
+- Re-review then exposed the missing adjacent-step and v2 shapes. Four added corpus-shaped
+  cases first reported **4 failed / 23 passed**: BCDA-8653-style unsuccessful configuration,
+  a v2 setup mutation, and v1/v2 move-then-source-removal scenarios. After the predicate fix,
+  the same file is **27/27 green**. A separate v2-manifest hydration test first reported
+  **1 failed / 14 passed** in `phase2Wiring.test.mjs`; it is now **15/15 green**.
+
+### Corpus replay after review
+
+- From the real BCDA-8653 run on disk, scenarios 18 and 19 now select
+  `undoRedo:false` and retain `configDialog:true`.
+- From the real BCED-4819 move run on disk, scenarios 065, 067, 069, and 071 now select
+  `residualSweep:true`; each expresses “Move to New Page/Chapter” followed by removal from
+  “the source.”
+- The current 1,082-scenario host list that uses the later BCED xverify plan has zero P2
+  selections because that xverify plan contains copy/undo scenarios, not the four move
+  scenarios above. The explicit move run is therefore retained as the positive corpus bar
+  rather than weakening P2 until unrelated copy/navigation text matches.
 
 ### Authenticated live bar — not run, default remains OFF
 
@@ -2311,7 +2332,8 @@ unit/integration evidence below.
 
 ### Verification
 
-- Focused C2 + C3 contract/triage suite: **202 passed / 0 failed** across 11 files.
+- Focused C2/C3 plus serial, parallel, and prep-batch dispatch suite:
+  **250 passed / 0 failed** across 13 files.
 - `npm run ratchet:qbt`: no regressions.
 - `npm run ratchet:trace`: 27 trace calls across 13 modules, no improvable baseline entries.
 - The first full `npm test` attempt ran during three concurrent full suites in other worktrees:
@@ -2325,6 +2347,15 @@ unit/integration evidence below.
 - Final attached `npm test` after the review corrections: **16,266 Vitest passed** (1,335 files;
   12 tests and 1 file skipped), isolation gate **12 suites green**, bats **105 passed /
   0 failed** (2 skipped), cleanup **13 passed / 0 failed** — all four gates green.
+- Final attached, uncontended `npm test` after corpus replay and v2 wiring:
+  **16,273 Vitest passed**
+  (1,335 files; 12 tests and 1 file skipped), isolation gate **12 suites green**, bats
+  **105 passed / 0 failed** (2 skipped), cleanup **13 passed / 0 failed** — all four gates
+  green.
+- One preceding full run overlapped a separate `aa2c` worktree suite and timed out three
+  pre-existing `qa-plan-gap-miner` subprocess cases at their 20-second caps. After the other
+  process ended, the affected file passed **3/3 in 3.45s**, then the uncontended full result
+  above passed. This was host contention, not accepted as the final gate.
 - `git diff --check`: clean.
 
 ### Remaining after the fifteenth pass

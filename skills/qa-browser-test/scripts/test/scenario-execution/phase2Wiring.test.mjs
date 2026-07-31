@@ -91,6 +91,32 @@ describe('derivePhase2PromptOpts', () => {
     })
   })
 
+  it('hydrates v2 check semantics from the frozen manifest before selecting C2 probes', () => {
+    const unitId = 'scenario-01--Library-Dashboard--authoring'
+    const opts = derivePhase2PromptOpts({
+      scenario: {
+        id: unitId,
+        setup_steps: [{ action: 'Open the dashboard in report editor' }],
+        checks: [{ check_id: 'check-move', status: 'pending', done: false }],
+      },
+      coverageManifest: {
+        checks: [{
+          check_id: 'check-move',
+          unit_id: unitId,
+          action: 'Choose Move to New Page for the group',
+          expected: 'It is removed from the source and present at the destination',
+        }],
+      },
+      strategyTestRunDir: STR,
+      probes: { c2Enabled: true },
+    })
+    expect(opts.c2Probes).toEqual({
+      undoRedo: true,
+      residualSweep: true,
+      configDialog: false,
+    })
+  })
+
   // The retired `preflight` input must not quietly come back as an accepted-and-ignored key:
   // a caller still passing it gets the same opts as one that does not, and NO probe flag.
   it('ignores a legacy `preflight` argument entirely — no persistenceProbeEnabled key is derived', () => {
