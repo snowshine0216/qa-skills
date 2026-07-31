@@ -145,11 +145,38 @@ export async function recordRawDiffArtifacts({ runDir, featureId, phaseId = 'pha
  * comes from the 2026-07-28 pilot, whose key expansion searched child DEFECTS
  * and not child STORIES, so a run built on the widened key set can legitimately
  * find changes the pilot never looked for. Only a DROP is a regression.
+ *
+ * `mode: 'backtest'` compares a run made under an `--as-of` cutoff, where the
+ * change set legitimately SHRINKS: ids the pilot reached only through a key
+ * created after the replay date are unreachable by design. Two things change,
+ * and the second is the point of doing this rather than just relaxing the
+ * check —
+ *
+ *   1. `excludedChangeIds` are removed from the golden set, so their absence is
+ *      no longer a false recall regression.
+ *   2. Finding one of them is a FAILURE, reported as `leaked`. In live mode an
+ *      unexpected id means a wider search; under a cutoff it means the
+ *      exclusion did not hold, and the run's whole baseline is contaminated.
+ *
+ * The live-mode golden fixture is never edited to match a backtest — it is the
+ * record of what the pilot actually found. The backtest variant is a separate
+ * fixture derived from the pilot's own traceability table.
  */
-export function compareChangeSetRecall({ goldenChangeIds = [], traceabilityText = '' } = {}) {
+export function compareChangeSetRecall({ goldenChangeIds = [], traceabilityText = '', mode = 'live', excludedChangeIds = [] } = {}) {
   const found = new Set(firstColumnValues(traceabilityText))
-  const golden = [...new Set(goldenChangeIds)]
+  const backtest = mode === 'backtest'
+  const excluded = new Set(backtest ? excludedChangeIds : [])
+  const golden = [...new Set(goldenChangeIds)].filter((id) => !excluded.has(id))
   const missing = golden.filter((id) => !found.has(id))
-  const extra = [...found].filter((id) => !golden.includes(id) && /^(PR|COMMIT)-/i.test(id))
-  return { ok: missing.length === 0, missing, extra, goldenCount: golden.length, foundCount: found.size }
+  const leaked = [...excluded].filter((id) => found.has(id))
+  const extra = [...found].filter((id) => !golden.includes(id) && !excluded.has(id) && /^(PR|COMMIT)-/i.test(id))
+  return {
+    ok: missing.length === 0 && leaked.length === 0,
+    missing,
+    extra,
+    leaked,
+    mode: backtest ? 'backtest' : 'live',
+    goldenCount: golden.length,
+    foundCount: found.size,
+  }
 }

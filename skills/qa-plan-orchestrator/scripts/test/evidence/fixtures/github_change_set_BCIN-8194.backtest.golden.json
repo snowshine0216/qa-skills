@@ -1,0 +1,21 @@
+{
+  "feature_id": "BCIN-8194",
+  "mode": "backtest",
+  "as_of": "2026-07-19",
+  "derived_from": "github_change_set_BCIN-8194.golden.json",
+  "source_run_id": "20260728T034041Z-020d2b9d",
+  "captured_from": "context/github_traceability_BCIN-8194.md",
+  "note": "The backtest variant of check 3.7's recall set: the 2026-07-28 pilot's 21 ids MINUS the ids that pilot reached only through a key created after 2026-07-19. Derived by reading the pilot's own traceability table, NOT by editing the live-mode fixture — that file is the record of what the pilot found and stays byte-identical. A run with --as-of 2026-07-19 must still rediscover all 19 ids below; rediscovering anything in excluded_change_ids means the cutoff did not hold.",
+  "derivation": "Rows in the pilot traceability table whose key attribution column names BCIN-9138 (created 2026-07-20) and no retained key. BCIN-9165 and DOC-832 attributed no rows at all, so they remove nothing.",
+  "change_ids": [
+    "PR-1900", "PR-2964", "PR-2972", "PR-2984", "PR-3812", "PR-3813", "PR-3814",
+    "PR-11062", "PR-12863", "PR-16224", "PR-16240", "PR-16244", "PR-16260",
+    "PR-16262", "PR-16279", "PR-23849", "PR-23871",
+    "PR-24100", "PR-33402"
+  ],
+  "excluded_change_ids": ["PR-23950", "PR-23969"],
+  "excluded_by_key": {
+    "PR-23950": "BCIN-9138",
+    "PR-23969": "BCIN-9138"
+  }
+}

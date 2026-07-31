@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -57,6 +57,24 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          version.when) and any drift is recorded as a failed step naming both
                          dates. It NEVER blocks either way; this flag only silences the alarm,
                          for a backtest cohort that wants the old evidence on purpose.
+  --as-of <ISO date>     BACKTEST MODE. Plan the feature as it stood on this date: every member of
+                         its Jira tree created after the date is excluded from the key set, from
+                         the jira artifact's prose, and from the GitHub change search, and wiki
+                         articles mined from those keys are withheld from phase 0 and phase 4.5.
+                         Defects filed against a shipped feature are the things the plan was
+                         supposed to predict; feeding them to a replay hands it the answer key.
+                         Operator-supplied and never inferred — guessing a ship date from
+                         fixVersion or a last-merge date silently changes what the backtest
+                         measures. Excluded keys are still RECORDED, in
+                         context/backtest_cutoff_<KEY>.{json,md}. OFF by default: a normal run
+                         must keep seeing defects, which are legitimate evidence about a live
+                         feature. Verify a cutoff before spending a run on it:
+                           node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs <KEY> --as-of <date>
+  --exclude-defects      BACKTEST FALLBACK, for a replay with no known cutoff date: exclude
+                         defect-typed tree members instead of post-cutoff ones. Blunter — it
+                         misses post-release STORIES and misfires on a feature whose
+                         implementation genuinely is keyed to a defect. Prefer --as-of. Also OFF
+                         by default.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
                          one already covers the collected raw content unchanged. Phase 7 skips
@@ -206,6 +224,8 @@ DRY_RUN=""
 NO_XF_AUDIT=""
 NO_DESIGN=""
 REUSE_EVIDENCE_FROM=""
+AS_OF=""
+EXCLUDE_DEFECTS=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
 RESUME=""
@@ -244,6 +264,19 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    # Validated HERE, at the front door. A malformed cutoff must not reach the
+    # pipeline: it would either halt mid-run or, far worse, be read as "no
+    # cutoff" and produce a contaminated baseline that looks like a clean one.
+    --as-of)
+      shift
+      AS_OF="${1:-}"
+      if [[ ! "${AS_OF}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ].*)?$ ]]; then
+        printf 'Error: --as-of requires an ISO date (YYYY-MM-DD or a full ISO timestamp), got %s\n\n' "${AS_OF:-<empty>}" >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --exclude-defects) EXCLUDE_DEFECTS="1" ;;
     --confluence-url)
       shift
       CONFLUENCE_URL="${1:-}"
@@ -326,6 +359,15 @@ export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
 export FQPO_DESIGN_INGESTION="${NO_DESIGN:+skipped}"
 export FQPO_REUSE_EVIDENCE_FROM="${REUSE_EVIDENCE_FROM:-}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
+# The backtest switches. Read ONCE, at the first phase-1 entry, and stamped into
+# task.backtest — every later site reads the stamp, so a resume whose shell lost
+# these cannot finish a backtest as a normal run.
+export FQPO_AS_OF="${AS_OF:-}"
+export FQPO_EXCLUDE_DEFECTS="${EXCLUDE_DEFECTS:-}"
+if [[ -n "${AS_OF}" || -n "${EXCLUDE_DEFECTS}" ]]; then
+  printf 'BACKTEST MODE: as-of=%s exclude-defects=%s — post-cutoff tree members are excluded from evidence. This run is NOT comparable to a normal run.\n' \
+    "${AS_OF:-none}" "${EXCLUDE_DEFECTS:-no}"
+fi
 
 # Guarded on length BEFORE expanding the array (see the CONFIRM_COLLAPSE
 # declaration above) — an unanswered run never exports this at all, which is

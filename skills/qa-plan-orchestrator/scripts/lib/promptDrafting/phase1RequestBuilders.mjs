@@ -7,6 +7,8 @@ import { hasFigmaPendingMarker } from '../uxEvidence/captureArrivalRecognizer.mj
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { normalizeRequestedSourceFamilies, normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { readLinkedKeys } from '../evidence/linkedKeySetIO.mjs'
+import { applyKeyExclusions } from '../evidence/backtestCutoff.mjs'
+import { resolvePhase1Exclusions } from '../evidence/backtestCutoffPhase1.mjs'
 import { agentNameForSourceFamily, SUPPORTING_ISSUE_AGENT_NAME } from '../spawn/agentNames.mjs'
 import { buildSupportingIssueSpawnRequest } from './supplementalSpawnRequests.mjs'
 import { buildKnowledgePackSource, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
@@ -82,6 +84,27 @@ export function buildFigmaRecapturePrompt(featureId, runDir, task = {}, run = {}
   return buildPhase1Task('figma', featureId, runDir, Boolean(run.has_supporting_artifacts), nonProvisional)
 }
 
+// The key set every phase-1 family is dispatched with, and the backtest
+// exclusion that produced it.
+//
+// Read ONCE, before the agent map: every family gets the same key set, and the
+// github leg is the only one that renders it. Reading inside the map would
+// re-read the same artifact per family for no gain.
+//
+// The cutoff is resolved from LIVE Jira rather than from the artifact. On a
+// first run that artifact does not exist yet — every phase-1 prompt is built
+// before any phase-1 agent has run — so the artifact cannot be the source of
+// the exclusion on the only run that matters. Inert, and network-free, unless
+// the run carries a backtest stamp.
+async function resolvePhase1KeySet(featureId, runDir, task) {
+  const artifactKeys = await readLinkedKeys({ featureId, runDir })
+  const backtestExclusions = await resolvePhase1Exclusions({ featureId, runDir, task, linkedKeys: artifactKeys })
+  return {
+    linkedKeys: applyKeyExclusions(artifactKeys, backtestExclusions.excludedKeys),
+    backtestExclusions,
+  }
+}
+
 // Build a list of agent descriptors for phase1 (source-family + supporting agents)
 export async function buildPhase1Agents(featureId, runDir, run, task) {
   const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families)
@@ -100,13 +123,10 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     console.log(`[phase1] ${family}: evidence carried forward from ${run.evidence_reused_from} — not dispatched`)
   }
 
-  // Read ONCE, before the map: every family gets the same key set, and the
-  // github leg is the only one that renders it. Reading inside the map would
-  // re-read the same artifact per family for no gain.
-  const linkedKeys = await readLinkedKeys({ featureId, runDir })
+  const { linkedKeys, backtestExclusions } = await resolvePhase1KeySet(featureId, runDir, task)
 
   const agents = familiesToRun.map((sourceFamily) => {
-    const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task, { linkedKeys })
+    const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task, { linkedKeys, backtestExclusions })
     return {
       agentId: sourceFamily,
       agentName: agentNameForSourceFamily(sourceFamily),
