@@ -73,6 +73,22 @@ export function deriveSessionName(runDir) {
 // derive one) validate against this instead of escaping.
 export const SESSION_NAME_PATTERN = /^[A-Za-z0-9_-]+$/
 
+// The WHOLE contract a name must satisfy before it is rendered into a block that opens a
+// browser: present, shell/grep-safe, and inside the socket budget. The three checks travel
+// together because every such caller needs all three, and a caller that remembered two of them
+// is exactly how the length check went two passes with no call site at all. Length stays
+// delegated to assertSessionNameFits — this is one more CALLER of the budget, never a second
+// definition of it. `where` names the call site so the error is actionable without a stack.
+export function requireSessionName(sessionName, where) {
+  if (typeof sessionName !== 'string' || sessionName.length === 0) {
+    throw new Error(`${where}: sessionName is required — resolve it with unitSessionName(runDir, laneSession)`)
+  }
+  if (!SESSION_NAME_PATTERN.test(sessionName)) {
+    throw new Error(`${where}: '${sessionName}' is not session-safe — the name is interpolated into a grep -qE pattern and a shell word, so it must match ${SESSION_NAME_PATTERN}`)
+  }
+  assertSessionNameFits(sessionName, where)
+}
+
 export const DEFAULT_LANES = 4
 export const MAX_LANES = 5
 

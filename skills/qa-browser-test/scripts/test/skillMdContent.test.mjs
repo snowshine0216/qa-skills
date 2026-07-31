@@ -127,12 +127,16 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
 
   it('marks dispatch in the spawn step, not the commit-on-return step', () => {
     const spawnStep = parallelSection.slice(
-      parallelSection.indexOf('3. **Book the attempt'),
-      parallelSection.indexOf('4. **'),
+      parallelSection.indexOf('**Book the attempt'),
+      parallelSection.indexOf('**Commit each unit'),
     )
+    // Anchored on the steps' own text, never their NUMBERS: retiring the Stage-5.5 hand-open
+    // shifted every number in this list by one, and a number-keyed slice went silently EMPTY
+    // — `''.match(...)` fails, but a slice that empties in the other direction passes while
+    // asserting nothing. Prose anchors survive the next renumber too.
     const commitStep = parallelSection.slice(
-      parallelSection.indexOf('4. **'),
-      parallelSection.indexOf('5. **'),
+      parallelSection.indexOf('**Commit each unit'),
+      parallelSection.indexOf('**On a lane timeout'),
     )
     expect(spawnStep).toMatch(/mark-scenario-dispatched/)
     expect(commitStep).not.toMatch(/mark-scenario-dispatched/)
@@ -143,12 +147,12 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
       .toBeLessThan(parallelSection.indexOf('write-meta'))
   })
 
-  // Without the rationale on the page the next editor reads step 3/step 4 as an
-  // arbitrary ordering and moves it back. Bind the test to the causal chain itself.
+  // Without the rationale on the page the next editor reads the booking step and the commit
+  // step as an arbitrary ordering and moves it back. Bind the test to the causal chain itself.
   it('says WHY the mark precedes the spawn, so the order is not re-sorted as cosmetic', () => {
     const spawnStep = parallelSection.slice(
-      parallelSection.indexOf('3. **Book the attempt'),
-      parallelSection.indexOf('4. **'),
+      parallelSection.indexOf('**Book the attempt'),
+      parallelSection.indexOf('**Commit each unit'),
     )
     expect(spawnStep).toMatch(/never returns/i)
     expect(spawnStep).toMatch(/attemptCount/)
@@ -235,6 +239,29 @@ describe('SKILL.md lane auth — ensure-lanes-authed verb + loud fallback (Task 
 
   it('no longer describes the silent per-lane default-account fallback', () => {
     expect(md).not.toMatch(/falls? back to (the )?(shared )?(default account|QA_LIBRARY_DEFAULT_USER)\/PASS when a lane('s| has no)/i)
+  })
+
+  // The Stage-5.5 hand-open was the last PROSE path that opened a session. It ran one step
+  // BEFORE ensure-lanes-authed, the only thing that refuses an over-budget name, so a
+  // long-named run got its lane browsers opened in the half-failed state before any guard
+  // could see them. Retired: lane auth already opens the same sessions in code, behind
+  // assertSessionNameFits. SKILL.md must not tell the orchestrator to open them by hand again.
+  it('no longer tells the orchestrator to hand-open the lanes at Stage 5.5', () => {
+    expect(md).not.toMatch(/buildEditorOpenCommands/)
+    expect(md).not.toMatch(/buildSaveAsProbeCommands/)
+  })
+
+  // The Stage 6 preflight block still exists and is still orchestrator-run, so its session
+  // must be a name the orchestrator SUPPLIES (and the builder can therefore budget-check),
+  // not an env var interpolated into a browser-opening command with nothing to check.
+  it('documents the preflight session name as a supplied parameter, not an env var', () => {
+    const section = md.slice(md.indexOf('### Stage 6 Preflight Warm-Up'))
+    expect(section).toMatch(/sessionName/)
+    expect(section).toMatch(/pw_session_name/)
+    // Pin the env var never being USED, not the word never appearing: the paragraph names
+    // `$QA_BROWSER_PW_SESSION` on purpose, to say what it replaced. Same trap the fifth pass
+    // hit banning the word `--no-headless` from a warning that exists to forbid the flag.
+    expect(section).not.toMatch(/-s="\$QA_BROWSER_PW_SESSION"|\$\{QA_BROWSER_PW_SESSION/)
   })
 })
 
