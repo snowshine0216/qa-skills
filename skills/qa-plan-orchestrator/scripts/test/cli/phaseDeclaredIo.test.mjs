@@ -16,18 +16,14 @@ const FEATURE = 'BCIN-1234'
 const outs = (io) => io.filter((entry) => entry.direction === 'out').map((entry) => entry.path)
 const ins = (io) => io.filter((entry) => entry.direction === 'in').map((entry) => entry.path)
 
-describe('declaredPhaseIo — outputs come from the pipeline\'s own resolver', () => {
-  // phase1 is excluded from the exact-equality form on purpose: Stage 3 added
-  // its context evidence artifacts on TOP of the resolver's session-summary
-  // files (see phaseDeclaredIo.phase1Evidence.test.mjs). The property that
-  // matters here — no output is a hand-written path the resolver does not know
-  // about — is asserted for phase1 as a prefix below.
-  it.each([...SPAWN_OUTPUT_PHASES].filter((phaseId) => phaseId !== 'phase1'))(
-    '%s declares exactly resolvePhaseSpawnOutputFiles, not a hand-written path',
+describe('declaredPhaseIo — cached spawn outputs stay distinct from material outputs', () => {
+  it.each(SPAWN_OUTPUT_PHASES)(
+    '%s keeps resolvePhaseSpawnOutputFiles as the output prefix',
     (phaseId) => {
       const task = { requested_source_families: ['jira'], phase4a_shards: [], compress_groups: [] }
-      expect(outs(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, task)))
-        .toEqual(resolvePhaseSpawnOutputFiles(phaseId, FEATURE, RUN_DIR, task))
+      const spawned = resolvePhaseSpawnOutputFiles(phaseId, FEATURE, RUN_DIR, task)
+      expect(outs(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, task)).slice(0, spawned.length))
+        .toEqual(spawned)
     },
   )
 
@@ -43,7 +39,15 @@ describe('declaredPhaseIo — outputs come from the pipeline\'s own resolver', (
     expect(outs(declaredPhaseIo('phase4a', FEATURE, RUN_DIR, task))).toEqual([
       join(RUN_DIR, 'drafts', 'qa_plan_phase4a_shard_grid_r2.md'),
       join(RUN_DIR, 'drafts', 'qa_plan_phase4a_shard_export_r2.md'),
+      join(RUN_DIR, 'drafts', 'qa_plan_phase4a_shard_grid_r2.md.usage.json'),
+      join(RUN_DIR, 'drafts', 'qa_plan_phase4a_shard_export_r2.md.usage.json'),
     ])
+  })
+
+  it('declares the recovered review round when task counters are stale', () => {
+    const declared = outs(declaredPhaseIo('phase5a', FEATURE, RUN_DIR, {}, { round: 2 }))
+    expect(declared).toContain(join(RUN_DIR, 'phase5a_review_output_r2.md'))
+    expect(declared.every((path) => !path.includes('_r1.'))).toBe(true)
   })
 })
 
@@ -63,17 +67,13 @@ describe('declaredPhaseIo — the non-spawn branches, each grounded in its write
       .toEqual([join(RUN_DIR, 'qa_plan_final.md')])
   })
 
-  it('phase0 declares the state files it creates', () => {
-    expect(outs(declaredPhaseIo('phase0', FEATURE, RUN_DIR, {})))
+  it('phase0 leads with the state files it creates', () => {
+    expect(outs(declaredPhaseIo('phase0', FEATURE, RUN_DIR, {})).slice(0, 2))
       .toEqual([join(RUN_DIR, 'task.json'), join(RUN_DIR, 'run.json')])
   })
 
-  // phase0_5 authenticates a Figma session and phase4_5 delegates to the xf
-  // audit gate; neither writes a run-dir artifact of its own. An empty
-  // declaration is the honest answer — a phase with no io rows is not a
-  // violation, a phase with a WRONG io row is.
-  it.each(['phase0_5', 'phase4_5'])('%s declares no output rather than a guessed one', (phaseId) => {
-    expect(outs(declaredPhaseIo(phaseId, FEATURE, RUN_DIR, {}))).toEqual([])
+  it('phase0_5 declares no output rather than a guessed one', () => {
+    expect(outs(declaredPhaseIo('phase0_5', FEATURE, RUN_DIR, {}))).toEqual([])
   })
 
   it('an unknown phase declares nothing at all', () => {

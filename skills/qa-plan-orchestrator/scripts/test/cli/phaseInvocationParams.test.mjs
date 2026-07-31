@@ -45,6 +45,10 @@ describe('phaseInvocationParams — the parameters', () => {
     expect(call({ phaseId: 'phase5a', task: { phase5a_round: 1 } }).params.round).toBe(2)
   })
 
+  it('uses the recovered lifecycle round when task counters are stale', () => {
+    expect(call({ phaseId: 'phase5a', task: { phase5a_round: 0 }, round: 2 }).params.round).toBe(2)
+  })
+
   it('omits the round for a phase that has no rounds, rather than reporting a null one', () => {
     expect(call({ phaseId: 'phase2' }).params).not.toHaveProperty('round')
   })

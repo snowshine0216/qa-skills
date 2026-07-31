@@ -11,6 +11,7 @@ import { decidePreflight, isCarriedForwardUxEvidence, stampProvisional } from '.
 import { probeUxAccess } from './uxEvidence/uxAccessProbe.mjs'
 import { renderUxPreflightHalt } from './uxEvidence/uxPreflightHalt.mjs'
 import { recordStep } from './trace/stepTrace.mjs'
+import { clearPhaseHalt, persistPhaseHalt } from './workflowState/phaseHaltPersistence.mjs'
 
 const GATE = 'phase_0_5_ux_preflight'
 const EVIDENCE_STEP = 'ux_evidence_carried_forward'
@@ -37,6 +38,7 @@ async function completeOnCarriedForwardEvidence({ state, runDir, uxEvidence }) {
   const reason = `evidence_carried_forward: figma reused from ${sourceRunId}` +
     ` (${uxEvidence.metadataBytes} bytes of figma metadata on disk); live figma access not required`
   state.task.current_phase = GATE
+  clearPhaseHalt({ phaseId: 'phase0_5', state })
   await saveState(state)
   await recordStep(runDir, { phaseId: 'phase0_5', name: EVIDENCE_STEP, status: 'ok', reason })
   console.log(`PHASE_0_5_COMPLETE: ${reason}`)
@@ -49,6 +51,7 @@ export async function runPhase0_5(featureId, runDir) {
 
   if (!figmaUrl) {
     task.current_phase = GATE
+    clearPhaseHalt({ phaseId: 'phase0_5', state })
     await saveState(state)
     console.log('PHASE_0_5_SKIPPED: no --figma-url')
     return
@@ -65,6 +68,11 @@ export async function runPhase0_5(featureId, runDir) {
     return
   }
 
+  await runLivePreflight({ featureId, runDir, state, figmaUrl, uxEvidence })
+}
+
+async function runLivePreflight({ featureId, runDir, state, figmaUrl, uxEvidence }) {
+  const { task } = state
   const allowProvisional = process.env.FQPO_ALLOW_PROVISIONAL_UX === 'true'
   // probeUxAccess resolves every browser-side failure to a { probe: null, failure }
   // value already logged at the source — no outer .catch() here; one used to sit here
@@ -76,17 +84,26 @@ export async function runPhase0_5(featureId, runDir) {
   const decision = decidePreflight({ figmaUrl, probe, allowProvisional, uxEvidence })
 
   if (decision.action === 'halt') {
-    console.log(renderUxPreflightHalt({ phaseId: 'phase0_5', figmaUrl, probe, failure }))
+    const haltText = renderUxPreflightHalt({ phaseId: 'phase0_5', figmaUrl, probe, failure })
+    const error = new Error(haltText)
+    await persistPhaseHalt({
+      featureId, runDir, phaseId: 'phase0_5', state, error,
+      blockingIssues: [failure || 'Figma design is not authenticated'],
+      feedback: haltText,
+    })
+    console.log(haltText)
     process.exit(3)
   }
   if (decision.action === 'provisional') {
     state.task = stampProvisional(task, new Date().toISOString())
     state.task.current_phase = GATE
+    clearPhaseHalt({ phaseId: 'phase0_5', state })
     await saveState(state)
     console.log('PHASE_0_5_PROVISIONAL: figma evidence pending (--allow-provisional-ux)')
     return
   }
   task.current_phase = GATE
+  clearPhaseHalt({ phaseId: 'phase0_5', state })
   await saveState(state)
   console.log('PHASE_0_5_COMPLETE: figma session authenticated')
 }

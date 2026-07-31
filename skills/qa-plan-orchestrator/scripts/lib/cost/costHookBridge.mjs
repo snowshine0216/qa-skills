@@ -83,6 +83,18 @@ function phaseEntry(phaseId, attempt) {
   return null
 }
 
+function addPhase4aShardEntries(map, task) {
+  for (const slug of task.phase4a_shards || []) {
+    for (const attempt of completedRounds(task, 'phase4a')) {
+      map[`phase4a::shard::${slug}::attempt::${attempt}`] = {
+        stage: `phase4a::shard::${slug}`,
+        attempt,
+        path: `drafts/qa_plan_phase4a_shard_${slug}_r${attempt}.md.usage.json`,
+      }
+    }
+  }
+}
+
 export function buildStageFileMap({ featureId, task = {} }) {
   const map = {}
 
@@ -92,11 +104,14 @@ export function buildStageFileMap({ featureId, task = {} }) {
   }
 
   for (const phaseId of ROUND_TRACKED) {
+    if (phaseId === 'phase4a' && Array.isArray(task.phase4a_shards) && task.phase4a_shards.length > 0) continue
     for (const attempt of completedRounds(task, phaseId)) {
       const entry = phaseEntry(phaseId, attempt)
       if (entry) map[`${phaseId}::attempt::${attempt}`] = entry
     }
   }
+
+  addPhase4aShardEntries(map, task)
 
   map.phase3 = {
     stage: 'phase3',

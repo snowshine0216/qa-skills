@@ -281,18 +281,26 @@ describe('assemblePhase4aCandidateDraft: cross-shard title collision disambiguat
 // to a whole ledger section just as much as to one candidate scenario.
 describe('validateShardResults', () => {
   const shards = [{ slug: 'core' }, { slug: 'errors' }]
+  const validFragment = (name) => [
+    `- ${name} flows`,
+    `    * <P1> ${name} scenario`,
+    '        - Applies to: Library-Dashboard/history',
+    `        - Iterates: scenario-kind = ${name.toLowerCase()}`,
+    `            - perform ${name.toLowerCase()} action`,
+    `                - ${name} outcome is visible`,
+  ].join('\n')
 
   it('passes when every result is completed with non-empty output', () => {
     const results = [
-      { agentId: 'phase4a-shard-core', status: 'completed', output: '- core body' },
-      { agentId: 'phase4a-shard-errors', status: 'completed', output: '- errors body' },
+      { agentId: 'phase4a-shard-core', status: 'completed', output: validFragment('Core') },
+      { agentId: 'phase4a-shard-errors', status: 'completed', output: validFragment('Errors') },
     ]
     expect(validateShardResults(results, shards)).toEqual({ ok: true, error: null })
   })
 
   it('fails naming the shard slug + agentId + error when a shard failed', () => {
     const results = [
-      { agentId: 'phase4a-shard-core', status: 'completed', output: '- core body' },
+      { agentId: 'phase4a-shard-core', status: 'completed', output: validFragment('Core') },
       { agentId: 'phase4a-shard-errors', status: 'failed', error: 'bridge timeout', output: '' },
     ]
     const result = validateShardResults(results, shards)
@@ -304,7 +312,7 @@ describe('validateShardResults', () => {
 
   it('fails when a "completed" result nonetheless has empty output', () => {
     const results = [
-      { agentId: 'phase4a-shard-core', status: 'completed', output: '- core body' },
+      { agentId: 'phase4a-shard-core', status: 'completed', output: validFragment('Core') },
       { agentId: 'phase4a-shard-errors', status: 'completed', output: '   ' },
     ]
     const result = validateShardResults(results, shards)
@@ -316,7 +324,7 @@ describe('validateShardResults', () => {
   it('fails on the FIRST bad result, naming that shard (not a later one)', () => {
     const results = [
       { agentId: 'phase4a-shard-core', status: 'failed', error: 'boom', output: '' },
-      { agentId: 'phase4a-shard-errors', status: 'completed', output: '- errors body' },
+      { agentId: 'phase4a-shard-errors', status: 'completed', output: validFragment('Errors') },
     ]
     const result = validateShardResults(results, shards)
     expect(result.ok).toBe(false)

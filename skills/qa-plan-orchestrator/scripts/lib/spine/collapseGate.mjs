@@ -17,6 +17,7 @@ import { renderCollapseHalt } from './collapseHaltDocument.mjs'
 import { persistCollapseDecisions, readCollapseShard, resolveCollapseMapDir } from './collapseMapStore.mjs'
 import { parseConfirmDeclarations, readConfirmDeclarations } from './collapseConfirmations.mjs'
 import { emitCollapseKnowledgeArticles } from './collapseKnowledgeEmission.mjs'
+import { collapseSemanticId } from './collapseDecisionIdentity.mjs'
 
 /**
  * Exit code 8. Codes 0-7 are already spoken for elsewhere in the pipeline —
@@ -54,7 +55,7 @@ function resolveDecidedBy(env) {
  * the caller can emit a knowledge article for exactly the ones THIS
  * invocation answered, not the whole map.
  */
-export async function applyDeclaredCollapseConfirmations({ mapDir, featureId, env = process.env }) {
+export async function applyDeclaredCollapseConfirmations({ mapDir, featureId, proposals = [], env = process.env }) {
   const declarations = readConfirmDeclarations(env)
   if (declarations.length === 0) return {}
   const { decisions, errors } = parseConfirmDeclarations(declarations, {
@@ -64,8 +65,13 @@ export async function applyDeclaredCollapseConfirmations({ mapDir, featureId, en
   if (errors.length > 0) {
     throw new Error(`--confirm-collapse rejected ${errors.length} declaration(s):\n${errors.map((e) => `  - ${e}`).join('\n')}`)
   }
-  await persistCollapseDecisions(mapDir, featureId, decisions)
-  return decisions
+  const proposalByKey = new Map(proposals.map((proposal) => [proposal.key, proposal]))
+  const stamped = Object.fromEntries(Object.entries(decisions).map(([key, decision]) => {
+    const proposal = proposalByKey.get(key)
+    return [key, proposal ? { ...decision, semantic_id: collapseSemanticId(proposal) } : decision]
+  }))
+  await persistCollapseDecisions(mapDir, featureId, stamped)
+  return stamped
 }
 
 /**
@@ -77,9 +83,8 @@ export async function applyDeclaredCollapseConfirmations({ mapDir, featureId, en
  */
 export async function enforceCollapseConfirmation({ spine, featureId, runDir, env = process.env }) {
   const mapDir = resolveCollapseMapDir(env)
-  const justDecided = await applyDeclaredCollapseConfirmations({ mapDir, featureId, env })
-
   const proposals = collectCollapseProposals(spine)
+  const justDecided = await applyDeclaredCollapseConfirmations({ mapDir, featureId, proposals, env })
   if (Object.keys(justDecided).length > 0) {
     await emitCollapseKnowledgeArticles({ featureId, justDecided, proposals, env })
   }

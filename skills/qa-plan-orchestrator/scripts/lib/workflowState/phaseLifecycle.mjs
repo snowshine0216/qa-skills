@@ -7,19 +7,21 @@ import { isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
 // drift into a silently unjoinable expectation.
 import { PHASE_TO_GATE } from './phasePipeline.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
+import { resolveNextReviewRound } from '../reviewLoop/reviewRoundPaths.mjs'
 
 // Item 003 fix round 3 (finding 1): phase4c is round-tracked — omitting it pinned the
 // cost-tracker attempt number for phase4c at 1 across every round.
 const ROUND_TRACKED = new Set(['phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
 
-export function resolveLifecycleAttempt({ phaseId, task = {}, openAttempt = null }) {
+export function resolveLifecycleAttempt({ phaseId, task = {}, openAttempt = null, round = null }) {
   if (openAttempt) return Number(openAttempt)
   if (!ROUND_TRACKED.has(phaseId)) return 1
+  if (round) return Number(round)
   return getNextPhaseRound(task, phaseId)
 }
 
-export function decidePhaseLifecycle({ phaseId, task = {}, openAttempt = null }) {
-  const attempt = resolveLifecycleAttempt({ phaseId, task, openAttempt })
+export function decidePhaseLifecycle({ phaseId, task = {}, openAttempt = null, round = null }) {
+  const attempt = resolveLifecycleAttempt({ phaseId, task, openAttempt, round })
   if (openAttempt) return { action: 'resume', attempt }
 
   const gate = PHASE_TO_GATE[phaseId]
@@ -48,10 +50,14 @@ async function readEvents(runDir) {
 export async function decidePhaseLifecycleFromRunDir({ runDir, phaseId }) {
   const task = await readJsonFile(join(runDir, 'task.json'), {})
   const events = await readEvents(runDir)
+  const round = phaseId === 'phase5a' || phaseId === 'phase5b'
+    ? await resolveNextReviewRound({ phaseId, runDir, task })
+    : null
   return decidePhaseLifecycle({
     phaseId,
     task,
     openAttempt: findOpenAttempt(events, phaseId),
+    round,
   })
 }
 

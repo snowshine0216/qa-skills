@@ -61,6 +61,14 @@ describe('buildBacktestJiraBlock — insertion point 2, the prose leak', () => {
     expect(block).toContain('created')
     expect(block).toContain('excluded')
   })
+
+  it('requires mutable Jira content to carry time/provenance and quarantines post-cutoff rows', () => {
+    expect(block).toContain('observed_at')
+    expect(block).toContain('provenance')
+    expect(block).toMatch(/quarantine/i)
+    expect(block).toMatch(/description revision/i)
+    expect(block).toMatch(/comment/i)
+  })
 })
 
 describe('buildBacktestGithubBlock — insertion point 1, the search set', () => {
@@ -84,6 +92,13 @@ describe('buildBacktestGithubBlock — insertion point 1, the search set', () =>
     expect(block).toContain('## Keys Searched')
     expect(block).toMatch(/searched\s*=\s*`?no`?|`no`/)
     expect(block).toMatch(/backtest_excluded/)
+  })
+
+  it('requires code-adjacency evidence to carry its source key creation date', () => {
+    expect(block).toContain('source_key')
+    expect(block).toContain('source_key_created')
+    expect(block).toMatch(/code.adjacency/i)
+    expect(block).toMatch(/quarantine/i)
   })
 })
 

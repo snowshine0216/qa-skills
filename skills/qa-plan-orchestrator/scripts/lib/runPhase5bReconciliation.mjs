@@ -57,7 +57,8 @@ export async function runPhase5bReconciliation(featureId, runDir, ctx) {
   const mergedDraftMarkdown = await readFile(draftPath, 'utf8')
 
   // Forward-compat: scrape the checkpoint-delta for `## Removed XF Injections`.
-  const checkpointDeltaPath = join(runDir, 'context', `checkpoint_delta_${featureId}.md`)
+  const checkpointDeltaPath =
+    ctx.checkpointDeltaPath || join(runDir, 'context', `checkpoint_delta_${featureId}.md`)
   const checkpointDeltaContent = existsSync(checkpointDeltaPath) ? await readFile(checkpointDeltaPath, 'utf8') : ''
   const removedInjectionsHints = parseRemovedInjectionsHints(checkpointDeltaContent)
 

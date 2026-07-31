@@ -17,7 +17,7 @@ import { mergedChangeIds } from '../context/traceabilityChangeState.mjs'
 import { parseDesignContractIds } from './phase3RiskGate.mjs'
 import { collectFixtureErrors } from '../execution/fixtureFeasibilityContract.mjs'
 import { collectObservabilityErrors } from '../execution/observabilityContract.mjs'
-import { COLLAPSE_SUPPORTS } from '../spine/valueEquivalence.mjs'
+import { COLLAPSE_SUPPORTS, hasGroundedCollapseMechanism } from '../spine/collapseMechanism.mjs'
 
 const isIdToken = (id) => typeof id === 'string' && id.length > 0 && !/\s/.test(id)
 
@@ -51,7 +51,7 @@ export async function buildFrozenEvidenceResolver(contextDir, featureId) {
   // Legacy-tolerant — an artifact with no `state` column still yields every id.
   const changeIds = mergedChangeIds(contents.get(`github_traceability_${featureId}.md`) ?? '')
   const contractIds = new Set(parseDesignContractIds(contents.get(`design_contracts_${featureId}.md`) ?? ''))
-  return (id) => {
+  const resolves = (id) => {
     if (typeof id !== 'string' || id.trim().length === 0) return false
     if (isIdToken(id) && (changeIds.has(id) || contractIds.has(id))) return true
     const { base, fragment } = splitArtifactReference(id)
@@ -59,6 +59,13 @@ export async function buildFrozenEvidenceResolver(contextDir, featureId) {
     if (content === undefined || content === '') return false
     return fragment === undefined || content.includes(fragment)
   }
+  resolves.mechanismMatches = ({ evidence_id, locator, quote }) => {
+    const { base } = splitArtifactReference(evidence_id)
+    const direct = contents.get(base) ?? contents.get(`${base}.md`)
+    const content = direct ?? [...contents.values()].find((body) => body.includes(evidence_id)) ?? ''
+    return content.includes(locator) && content.includes(quote)
+  }
+  return resolves
 }
 
 function equivalenceIssues(dimId, v, resolves) {
@@ -76,6 +83,14 @@ function equivalenceIssues(dimId, v, resolves) {
     // unknown value) blocks with an actionable message naming the dimension.
     if (v.role === 'collapsed' && !COLLAPSE_SUPPORTS.includes(v.collapse_supports)) {
       return [`dimension "${dimId}" value "${v.value}" claims a verified collapse but is missing collapse_supports (allowed: ${COLLAPSE_SUPPORTS.join('/')}) — the resolver must stamp collapse_supports on every collapsed value`]
+    }
+    const mechanismEvidence = {
+      supports: v.collapse_supports,
+      evidence_ids: ids,
+      mechanism: v.collapse_mechanism,
+    }
+    if (v.role === 'collapsed' && !hasGroundedCollapseMechanism(mechanismEvidence, resolves)) {
+      return [`dimension "${dimId}" value "${v.value}" claims a verified collapse but its collapse mechanism locator and quote do not resolve against the cited evidence`]
     }
     return []
   }

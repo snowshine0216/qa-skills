@@ -126,13 +126,13 @@ async function markAttemptInvalid(paths, errors) {
 // This function NEVER writes coverage_spine.json itself — "a failed
 // re-resolution never deletes/truncates the last valid spine" (spec §8) holds
 // structurally, not by special-casing the write site.
-async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory, roundFeedbackPath = null }) {
+async function dispatchAttempt({ featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory, roundFeedbackPath = null }) {
   const generationId = manifestState?.manifest?.generation_id || 'no-generation'
   const rejectedCount = await rejectedAttemptCount({ runDir, manifestState })
   const attemptId = attemptIdFactory({ manifestDigest: manifestState.digest, generationId, rejectedCount: rejectedCount + (roundFeedbackPath ? 1 : 0) })
   const paths = attemptPaths({ runDir, manifestState, attemptId })
   const prompt = buildSpineResolverPrompt({
-    featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug,
+    featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug,
     siblingManifest: manifestState.manifest,
     outputPath: paths.path,
     roundFeedbackPath,
@@ -174,7 +174,7 @@ async function dispatchAttempt({ featureId, runDir, decision, capabilityMatrixPa
 // the spine to carry forward into the caller's existing
 // sanitize/expand/validate/write pipeline; never writes coverage_spine.json.
 export async function resolveSiblingSpine({
-  featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env = process.env, refine, siblingFeedbackRedispatch = false,
+  featureId, runDir, decision, collapseDecisions = {}, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env = process.env, refine, siblingFeedbackRedispatch = false,
   attemptIdFactory = deterministicAttemptId,
 }) {
   const force = Boolean(env.FQPO_FORCE_SIBLING_FETCH)
@@ -191,7 +191,7 @@ export async function resolveSiblingSpine({
   }
   if (gate === 'reuse' || gate === 'grandfather') return spine
   return dispatchAttempt({
-    featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory,
+    featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug, manifestState, attemptIdFactory,
     roundFeedbackPath: siblingFeedbackRedispatch ? join(runDir, 'context', 'phase2_5_round_feedback.md') : null,
   })
 }

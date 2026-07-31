@@ -155,6 +155,21 @@ describe('resolvePreviousDraftPath', () => {
     expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'))
   })
 
+  it('uses the accepted reconciled phase5b draft as the phase6 baseline', async () => {
+    const runDir = makeRunDir()
+    const plain = join(runDir, 'drafts', 'qa_plan_phase5b_r2.md')
+    const reconciled = join(runDir, 'drafts', 'qa_plan_phase5b_r2_reconciled.md')
+    writeFileSync(plain, '# before reconciliation')
+    writeFileSync(reconciled, '# accepted reconciliation')
+    const task = {
+      latest_draft_phase: 'phase5b',
+      latest_draft_path: reconciled,
+      phase5b_round: 2,
+    }
+
+    await expect(resolvePreviousDraftPath(task, runDir, 'phase6')).resolves.toBe(reconciled)
+  })
+
   it('throws for a phaseId with no configured previous-phase mapping', async () => {
     const runDir = makeRunDir()
     await expect(resolvePreviousDraftPath({}, runDir, 'phase1')).rejects.toThrow(/No previous draft mapping configured for phase1/)

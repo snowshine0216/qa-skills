@@ -64,6 +64,15 @@ describe('buildPhase4aShardDescription (flag-on exhaustive 4a)', () => {
     expect(p).toMatch(/bare/i)
     expect(p).toMatch(/collis/i)
   })
+  it('states the exact fragment depths, indented setup rule, and real-validator preflight', () => {
+    expect(p).toMatch(/indent 0.*subcategory/is)
+    expect(p).toMatch(/indent 4.*scenario/is)
+    expect(p).toMatch(/indent 8.*Applies to/is)
+    expect(p).toMatch(/indent 12.*action/is)
+    expect(p).toMatch(/indent 16.*expected/is)
+    expect(p).toMatch(/Common Setup.*4 spaces/is)
+    expect(p).toMatch(/validatePhase4aFragment/)
+  })
 })
 
 describe('shardCommonSetupPrefix', () => {

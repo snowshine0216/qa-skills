@@ -159,21 +159,15 @@ describe('runPhase2_5 gate + state', () => {
 
   // ADR 0025 replaces the T3 "stamp a guess and nag" behavior outright: weak/no
   // evidence is not a low-confidence answer, it is NO answer, and the run halts
-  // (exit 5) instead of proceeding on it. The nag line and type_unconfirmed have
+  // (typed code 5) instead of proceeding on it. The nag line and type_unconfirmed have
   // no successor — the halt IS the operator-visible signal. Full halt coverage
   // lives in runPhase2_5.routingHalt.test.mjs.
   it('halts instead of stamping a low-confidence guess when nothing is declared and no shard exists', async () => {
     const runDir = makeRunDir(base, 'BCIN-U3')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => { throw new Error(`EXIT_${code}`) })
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      await expect(runPhase2_5('BCIN-U3', runDir, env())).rejects.toThrow('EXIT_5')
-      expect(logSpy.mock.calls.flat().join('\n')).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-    } finally {
-      exitSpy.mockRestore()
-      logSpy.mockRestore()
-    }
+    const error = await runPhase2_5('BCIN-U3', runDir, env()).catch((caught) => caught)
+    expect(error).toMatchObject({ code: 5 })
+    expect(error.message).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(readTask(runDir).feature_type).toBeUndefined()
   })
 
@@ -200,6 +194,8 @@ describe('runPhase2_5 spine JSON validation (structurally-invalid -> visible fai
     writeFileSync(join(runDir, 'coverage_spine.json'), '{ not valid json')
     await expect(runPhase2_5('BCIN-U4', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_MALFORMED_SPINE/)
+    expect(readFileSync(join(runDir, 'halt_phase2_5.md'), 'utf8')).toMatch(/PHASE_2_5_MALFORMED_SPINE/)
+    expect(readTask(runDir)).toMatchObject({ current_phase: 'phase_2_5_coverage_spine', overall_status: 'blocked' })
   })
 
   it('throws a clear error when a disposition row is missing a justification reason', async () => {
@@ -370,6 +366,11 @@ describe('runPhase2_5 mechanical per-axis expansion (round 4, finding 1)', () =>
     expect(caught.message).toMatch(/id-mismatch/)
     expect(caught.message).toMatch(/delete[\s\S]*coverage_spine\.json/)
     expect(caught.message).not.toMatch(/re-run with --resume after the resolver produces a corrected file/)
+    expect(existsSync(join(runDir, 'halt_phase2_5.md'))).toBe(true)
+    expect(readTask(runDir)).toMatchObject({
+      current_phase: 'phase_2_5_coverage_spine', overall_status: 'blocked',
+    })
+    expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).blocking_issues).toHaveLength(1)
 
     // Follow the printed remedy: delete the spine, then re-run under the
     // orchestrator bridge — the absent spine re-dispatches the resolver
@@ -582,8 +583,8 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
     expect(caught?.message).not.toMatch(/--resume/)
     expect(caught?.message).toMatch(/capability_applicability=not-applicable/)
     expect(caught?.message).toMatch(/FQPO_FEATURE_TYPE/)
-    // A halted leg must never persist over the last-valid state.
-    expect(readTask(runDir).current_phase).toBe('phase_7_finalization')
+    // The last-valid spine is preserved while terminal phase state becomes explicit.
+    expect(readTask(runDir)).toMatchObject({ current_phase: 'phase_2_5_coverage_spine', overall_status: 'blocked' })
     expect(readSpine(runDir)).toEqual(beforeSpine)
   })
 
@@ -602,7 +603,7 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
 
     // Round 1: halts (same shape as (b)).
     await expect(runPhase2_5(featureId, runDir, env())).rejects.toThrow(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
-    expect(readTask(runDir).current_phase).toBe('phase_7_finalization') // still halted
+    expect(readTask(runDir)).toMatchObject({ current_phase: 'phase_2_5_coverage_spine', overall_status: 'blocked' })
 
     // Round 2: re-declare not-applicable via the declaration channel
     // resolveDecisionContext reads BEFORE any self-heal, on every leg.
@@ -625,7 +626,7 @@ describe('runPhase2_5 fix round 1 (P0-A) — validation context built on every p
     // Round 1: fresh halt (a required declaration, nothing consumed).
     await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: 'parity of Workstation' })))
       .rejects.toThrow(/CAPABILITY_REQUIRED_EVIDENCE_NOT_CONSUMED/)
-    expect(readTask(runDir).current_phase).toBe('phase_2_artifact_index') // halted, nothing persisted
+    expect(readTask(runDir)).toMatchObject({ current_phase: 'phase_2_5_coverage_spine', overall_status: 'blocked' })
 
     // Round 2: same run dir, remedy applied via the declaration channel.
     await runPhase2_5(featureId, runDir, env({

@@ -26,6 +26,10 @@ vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
 })
 
 const FEATURE_ID = 'BCIN-9002'
+const fetchTree = async () => ({
+  members: [{ key: FEATURE_ID, type: 'Feature', created: '2026-07-01T00:00:00Z' }],
+  failures: [],
+})
 
 describe('spawnPhase1Agents', () => {
   let runDir
@@ -51,11 +55,13 @@ describe('spawnPhase1Agents', () => {
     const state = await loadState(FEATURE_ID, runDir)
     expect(state.task.requested_source_families).toEqual(['jira']) // defaultTask's default
 
-    await spawnPhase1Agents(FEATURE_ID, runDir, state)
+    await spawnPhase1Agents(FEATURE_ID, runDir, state, { fetchTree })
 
     const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(savedRun.spawn_history).toHaveLength(1)
     expect(savedRun.spawn_history[0]).toMatchObject({ source_family: 'jira', status: 'completed' })
+    expect(JSON.parse(readFileSync(join(runDir, 'context', `phase1_key_inventory_${FEATURE_ID}.json`), 'utf8')))
+      .toMatchObject({ status: 'ok', retained_keys: [FEATURE_ID], excluded_keys: [] })
   })
 
   it('preserves an unrelated family\'s prior spawn_history entry (only the requested family\'s entries are replaced)', async () => {
@@ -65,7 +71,7 @@ describe('spawnPhase1Agents', () => {
     const state = await loadState(FEATURE_ID, runDir)
     state.run.spawn_history = [{ source_family: 'confluence', status: 'completed' }]
 
-    await spawnPhase1Agents(FEATURE_ID, runDir, state)
+    await spawnPhase1Agents(FEATURE_ID, runDir, state, { fetchTree })
 
     const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     const families = savedRun.spawn_history.map((e) => e.source_family)
@@ -80,7 +86,7 @@ describe('spawnPhase1Agents', () => {
     const state = await loadState(FEATURE_ID, runDir)
     state.run.spawn_history = [{ source_family: 'jira', status: 'failed' }]
 
-    await spawnPhase1Agents(FEATURE_ID, runDir, state)
+    await spawnPhase1Agents(FEATURE_ID, runDir, state, { fetchTree })
 
     const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     const jiraEntries = savedRun.spawn_history.filter((e) => e.source_family === 'jira')
@@ -95,7 +101,7 @@ describe('spawnPhase1Agents', () => {
     // context/jira_related_issues_<id>.md — the two expected 'jira' artifacts.
 
     const state = await loadState(FEATURE_ID, runDir)
-    await spawnPhase1Agents(FEATURE_ID, runDir, state)
+    await spawnPhase1Agents(FEATURE_ID, runDir, state, { fetchTree })
 
     const savedRun = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(savedRun.missing_phase1_artifacts).toEqual([

@@ -13,6 +13,7 @@ import { runSingleAgent } from '../spawnAgents.mjs'
 import { buildXfAuditorPrompt } from './buildXfAuditorPrompt.mjs'
 import { validateAuditShape } from './xfAuditTransformer.mjs'
 import { loadExistingAuditOrThrow } from './xfAuditArtifactIO.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 /**
  * Resumes an already-dispatched, valid xf_audit.json, or dispatches
@@ -45,11 +46,19 @@ export async function resolveAuditJson({ runDir, featureId, task, draftMarkdown,
     auditJson = JSON.parse(await readFile(auditPath, 'utf8'))
   }
 
+  const normalizedAudit = projectedReservoir.length > 0
+    ? { ...auditJson, reservoir_status: 'ok' }
+    : auditJson
+
   // Validate before transforming.
-  const validation = validateAuditShape(auditJson, projectedReservoir)
+  const validation = validateAuditShape(normalizedAudit, projectedReservoir)
   if (!validation.ok) {
     throw new Error(`PHASE_4_5_INVALID_AUDIT: ${validation.errors.join('; ')}\nExpected at ${auditPath}; feature ${featureId}; re-run with --resume after the auditor produces a corrected file.`)
   }
 
-  return auditJson
+  if (normalizedAudit.reservoir_status !== auditJson.reservoir_status) {
+    await writeJsonAtomic(auditPath, normalizedAudit)
+  }
+
+  return normalizedAudit
 }

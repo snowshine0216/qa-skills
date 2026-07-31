@@ -74,6 +74,13 @@ describe('the decision gate halts any feature with no complete decided answer', 
     const res = runPhase('BCIN-9999', dir, mapDir)
     expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
     expect(res.status).toBe(5)
+    expect(readFileSync(join(dir, 'halt_phase2_5.md'), 'utf8')).toContain('HALT_ROUTING_UNCONFIRMED')
+    expect(readTask(dir)).toMatchObject({
+      current_phase: 'phase_2_5_coverage_spine',
+      overall_status: 'blocked',
+    })
+    const run = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8'))
+    expect(run.blocking_issues).toHaveLength(1)
   })
 
   // The exact inference-era false-negative: no "parity signal" anywhere in the
@@ -89,7 +96,7 @@ describe('the decision gate halts any feature with no complete decided answer', 
     expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
   })
 
-  it('halts and modifies nothing — no shard is written for an undecided feature', () => {
+  it('halts without writing a decision shard or inferred feature type', () => {
     const dir = tempDir('p25-nowrite-')
     const mapDir = tempDir('p25-map-')
     seedRun(dir, 'BCIN-9993', { feature_summary: 'Advanced feature', jira_labels: [] })
@@ -218,7 +225,7 @@ describe('finalized refine re-entry self-heals ONLY from a complete valid task a
     const res = runPhase('BCIN-9998', dir, mapDir)
     expect(res.status).toBe(5)
     expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-    // The prior spine is retained byte-for-byte — a halt modifies nothing.
+    // The prior spine is retained byte-for-byte while durable halt state is written.
     expect(readFileSync(join(dir, 'coverage_spine.json'), 'utf8')).toBe(before)
   })
 

@@ -35,7 +35,12 @@ const p1Dimension = (collapsedOverrides = {}) => ({
   priority: 'P1',
   values: [
     { value: 'Integer', class_id: 'numeric', role: 'representative', authorable: true, equivalence_status: 'verified', observability: { status: 'verified', oracle_kind: 'order_delta', required_probe: 'distinct_values', threshold: 2, preflight_evidence_ref: 'fixture-probe/CHK-12' } },
-    { value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric', equivalence_status: 'verified', evidence_ids: ['CHG-7'], collapse_supports: 'shared-path', ...collapsedOverrides },
+    {
+      value: 'Long', class_id: 'numeric', role: 'collapsed', collapsed_into: 'Integer', covered_by_class: 'numeric',
+      equivalence_status: 'verified', evidence_ids: ['CHG-7'], collapse_supports: 'shared-path',
+      collapse_mechanism: { kind: 'shared-path', evidence_id: 'CHG-7', locator: 'comparator.ts', quote: 'shared sort comparator' },
+      ...collapsedOverrides,
+    },
   ],
 })
 
@@ -58,6 +63,17 @@ describe('buildFixtureFeasibilityChecks — Task 4B value-equivalence handoff', 
     const checks = await runGate()
     expect(checks).toHaveLength(1)
     expect(checks[0].result.ok).toBe(true)
+  })
+
+  it('BLOCKS a P1 collapse whose mechanism locator and quote are invented', async () => {
+    const collapse_mechanism = {
+      kind: 'shared-path', evidence_id: 'CHG-7',
+      locator: 'imaginary shared branch', quote: 'File and FTP always use one route',
+    }
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(p1Dimension({ collapse_mechanism })))
+    const checks = await runGate()
+    expect(checks[0].result.ok).toBe(false)
+    expect(checks[0].result.failures.join('\n')).toMatch(/collapse mechanism|locator|quote/i)
   })
 
   it('BLOCKS a P0/P1 collapse whose evidence does not resolve against the frozen inventory', async () => {
@@ -142,7 +158,11 @@ describe('buildFixtureFeasibilityChecks — feasibility and observability gates'
 
   it('resolves artifact#fragment evidence against context artifact contents', async () => {
     writeFileSync(join(runDir, 'context', `design_review_${FEATURE}.md`), '## Sorting\nshared comparator branch for numeric types\n')
-    const dim = p1Dimension({ evidence_ids: [`design_review_${FEATURE}.md#shared comparator branch`] })
+    const evidenceId = `design_review_${FEATURE}.md#shared comparator branch`
+    const dim = p1Dimension({
+      evidence_ids: [evidenceId],
+      collapse_mechanism: { kind: 'shared-path', evidence_id: evidenceId, locator: 'Sorting', quote: 'shared comparator branch' },
+    })
     writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
     const checks = await runGate()
     expect(checks[0].result.ok).toBe(true)
@@ -206,7 +226,10 @@ describe('buildFixtureFeasibilityChecks — collapse_supports axis (Finding 4)',
   })
 
   it('accepts a P1 collapse with collapse_supports stamped and resolving evidence', async () => {
-    const dim = p1Dimension({ collapse_supports: 'common-oracle' })
+    const dim = p1Dimension({
+      collapse_supports: 'common-oracle',
+      collapse_mechanism: { kind: 'common-oracle', evidence_id: 'CHG-7', locator: 'comparator.ts', quote: 'shared sort comparator' },
+    })
     writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dim))
     const checks = await runGate()
     expect(checks[0].result.ok).toBe(true)

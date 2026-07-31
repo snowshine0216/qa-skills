@@ -1,0 +1,85 @@
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileExists } from '../../../../../lib/json-io.mjs'
+import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
+
+export function reviewRoundPaths({ phaseId, featureId, runDir, round }) {
+  const isCheckpoint = phaseId === 'phase5b'
+  const artifactStem = isCheckpoint ? 'checkpoint' : 'review'
+  const notesStem = isCheckpoint ? 'audit' : 'notes'
+
+  return {
+    reviewOutput: join(runDir, `${phaseId}_review_output_r${round}.md`),
+    refactorOutput: join(runDir, `${phaseId}_refactor_output_r${round}.md`),
+    reviewNotes: join(runDir, 'context', `${artifactStem}_${notesStem}_${featureId}_${phaseId}_r${round}.md`),
+    reviewDelta: join(runDir, 'context', `${artifactStem}_delta_${featureId}_${phaseId}_r${round}.md`),
+    draft: join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`),
+    preservationAudit: join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`),
+  }
+}
+
+/** Pure material outputs from one immutable review/refactor round. */
+export function reviewRoundMaterialOutputs({ phaseId, featureId, runDir, round, preservationAuditWritten = false }) {
+  const paths = reviewRoundPaths({ phaseId, featureId, runDir, round })
+  return [
+    paths.refactorOutput,
+    paths.reviewNotes,
+    paths.reviewDelta,
+    paths.draft,
+    ...(preservationAuditWritten ? [paths.preservationAudit] : []),
+  ]
+}
+
+function legacyReviewArtifactPaths({ phaseId, featureId, runDir }) {
+  const isCheckpoint = phaseId === 'phase5b'
+  return {
+    reviewNotes: join(
+      runDir,
+      'context',
+      isCheckpoint ? `checkpoint_audit_${featureId}.md` : `review_notes_${featureId}.md`
+    ),
+    reviewDelta: join(
+      runDir,
+      'context',
+      isCheckpoint ? `checkpoint_delta_${featureId}.md` : `review_delta_${featureId}.md`
+    ),
+  }
+}
+
+export async function resolveReadableReviewRoundPaths(args, options = {}) {
+  const primary = reviewRoundPaths(args)
+  const legacy = legacyReviewArtifactPaths(args)
+  const [hasNotes, hasDelta] = await Promise.all([
+    fileExists(primary.reviewNotes),
+    fileExists(primary.reviewDelta),
+  ])
+  if (hasNotes !== hasDelta || (options.allowLegacy === false && !hasNotes)) {
+    throw new Error(
+      `PARTIAL_REVIEW_ARTIFACTS: round-specific notes/delta are required together: ` +
+      `${primary.reviewNotes}, ${primary.reviewDelta}`
+    )
+  }
+  return {
+    ...primary,
+    reviewNotes: hasNotes ? primary.reviewNotes : legacy.reviewNotes,
+    reviewDelta: hasDelta ? primary.reviewDelta : legacy.reviewDelta,
+  }
+}
+
+export async function resolveNextReviewRound({ phaseId, runDir, task }) {
+  const taskRound = getNextPhaseRound(task, phaseId)
+  const escapedPhase = String(phaseId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const rejectedPattern = new RegExp(`^${escapedPhase}_review_output_r(\\d+)\\.md\\.rejected-`)
+  const rejectedRounds = (await readdir(runDir).catch(() => []))
+    .flatMap((name) => {
+      const match = name.match(rejectedPattern)
+      return match ? [Number(match[1])] : []
+    })
+  const nextAfterRejected = rejectedRounds.length > 0 ? Math.max(...rejectedRounds) + 1 : 1
+  return Math.max(taskRound, nextAfterRejected)
+}
+
+export function parseDraftRound(path) {
+  const match = String(path || '').match(/qa_plan_phase5[ab]_r(\d+)(?:_reconciled)?\.md$/)
+  return match ? Number(match[1]) : 1
+}

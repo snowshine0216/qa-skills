@@ -207,3 +207,69 @@ describe('a phase that dispatched nothing', () => {
     expect(paths).toContain(GITHUB_OUTPUT)
   })
 })
+
+describe('workflow state is legible on the run card', () => {
+  const run = {
+    ...detail().run,
+    flag_values: [
+      { flag: '--as-of', value: '2026-07-19' },
+      { flag: '--exclude-defects', value: true },
+      { flag: '--figma-url', value: '[redacted]' },
+    ],
+    provisional: { fired: true, markers: [{ kind: 'figma-pending', created_at: '2026-07-28T04:00:00.000Z' }] },
+    priority_budget_diagnostic: { candidate_count: 122, compressed_count: 119, band: 'pass', budget: 147, formula: 'f = ledgerRows + spineDimensionValues' },
+    advisories: [{ phaseId: 'phase6', validator: 'journey-type', message: 'manual evidence remains', ts: '2026-07-28T11:00:00.000Z' }],
+    phase_state: {
+      task_current_phase: 'phase_6_quality_refactor', effective_phase: 'phase7', source: 'terminal_trace',
+      terminal_trace: { stage: 'phase7', attempt: 1, lifecycle: 'fail', error: 'phase-7 refuses promotion' },
+    },
+  }
+  const text = () => win.runRecordCard(run, 'on_disk').textContent
+
+  it('shows the effective phase and explains that terminal trace beat stale task state', () => {
+    expect(text()).toContain('phase7')
+    expect(text()).toContain('terminal trace')
+    expect(text()).toContain('phase_6_quality_refactor')
+  })
+
+  it('shows fired provisional state, exact safe values, and redacted sensitive values', () => {
+    expect(text()).toContain('figma-pending')
+    expect(text()).toContain('--as-of=2026-07-19')
+    expect(text()).toContain('--exclude-defects=true')
+    expect(text()).toContain('--figma-url=[redacted]')
+  })
+
+  it('shows the priority diagnostic and advisories even when the run passed', () => {
+    expect(text()).toContain('122')
+    expect(text()).toContain('119')
+    expect(text()).toContain('manual evidence remains')
+  })
+})
+
+describe('failed step details are rendered as failures', () => {
+  const failedCard = () => {
+    const report = {
+      ...REPORT,
+      stages: [{
+        ...REPORT.stages[0],
+        attempts: [{ ...REPORT.stages[0].attempts[0], steps: { ok: 0, failed: 1, skipped: 0 } }],
+      }],
+      errors: {
+        ...REPORT.errors,
+        steps_by_path: [{
+          step: 'ux_preflight', status: 'failed', outcome_code: 'missing_capture', count: 1,
+          stages: ['phase1::1'], sample_reason: 'Figma capture was required but unavailable',
+        }],
+      },
+    }
+    const built = buildRunDetail({ report })
+    return win.phaseRow(built.run, built.phases[0])
+  }
+
+  it('shows the failed step name and reason with a red status tag', () => {
+    const node = failedCard()
+    expect(node.textContent).toContain('ux_preflight')
+    expect(node.textContent).toContain('Figma capture was required but unavailable')
+    expect([...node.querySelectorAll('.tag.red')].map((tag) => tag.textContent)).toContain('failed')
+  })
+})

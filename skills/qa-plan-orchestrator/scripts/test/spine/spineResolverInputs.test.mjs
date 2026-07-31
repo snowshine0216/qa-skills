@@ -188,6 +188,25 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
   })
 })
 
+describe('buildSpineResolverPrompt — recorded collapse decisions', () => {
+  it('puts the exact stored reject and null-rationale fallback into a fresh resolver prompt', () => {
+    const prompt = buildSpineResolverPrompt({
+      featureId: 'BCIN-8194',
+      runDir: '/run',
+      decision: {},
+      collapseDecisions: {
+        'subscription-delivery-type-selector-options:unaffected-sibling-delivery-option': {
+          verdict: 'reject', rationale: null, evidence_refs: [],
+          decided_by: 'xuyin', decided_at: '2026-07-31T06:18:47.543Z',
+        },
+      },
+    })
+    expect(prompt).toContain('subscription-delivery-type-selector-options:unaffected-sibling-delivery-option = reject')
+    expect(prompt).toContain('no rationale supplied')
+    expect(prompt).toMatch(/must not propose/i)
+  })
+})
+
 describe('sanitizeSpineValue (pure — ";" is unrepresentable in the Iterates: grammar)', () => {
   it('replaces a ";" and adjacent whitespace with a single space', () => {
     expect(sanitizeSpineValue('MetricName ; row/path')).toBe('MetricName row/path')

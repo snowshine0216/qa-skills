@@ -43,6 +43,7 @@ async function withoutBacktestLeaks({ retrieved, featureId, runDir, task }) {
 // wiki knowledge retrieval/write. Split out of runPhase0 (batch-8) purely to
 // bring it under the 50-line function limit.
 export async function retrieveWikiKnowledge({ featureId, runDir, task, run, credentials = {} }) {
+  task.wiki_knowledge_artifact_written = false
   try {
     await enrichFeatureSummaryFromJira(task, featureId, runDir, { credentials: credentials.jira })
     await enrichConfluencePageTitle(task, runDir, { credentials: credentials.confluence })
@@ -53,14 +54,16 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
       queryTexts: wikiQueryTexts,
       limit: 5,
       excludeType: 'cross_functional',
+      featureId,
     })
     // Backtest lane. This site excludes cross_functional already, but it can
     // still return a domain/operational article compiled from THIS feature's
     // own earlier run — self-citation, and on a replay it is knowledge from
     // after the date being replayed. Inert on a normal run.
     const wikiKnowledge = await withoutBacktestLeaks({ retrieved, featureId, runDir, task })
+    recordRejectedArticles(run, wikiKnowledge.rejectedArticles)
     if (wikiKnowledge.articles.length > 0) {
-      await writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledge })
+      await writeWikiKnowledgeArtifact({ featureId, runDir, task, run, wikiKnowledge })
     } else {
       console.log(`[wiki] No relevant knowledge found for ${featureId}`)
       // skipped, not failed: an empty catalog hit is a fact about the corpus,
@@ -73,8 +76,30 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
   }
 }
 
+function recordRejectedArticles(run, rejectedArticles = []) {
+  run.wiki_knowledge_rejections = rejectedArticles
+    .filter((article) => article.slug)
+    .map((article) => ({
+      slug: article.slug,
+      score: Number.isFinite(article.score) ? article.score : null,
+      matchedTerms: Array.isArray(article.matchedTerms) ? [...article.matchedTerms] : [],
+      reason: article.reason || 'unspecified',
+    }))
+}
+
+function retrievalMatch(article) {
+  const match = {
+    slug: article.slug,
+    score: Number.isFinite(article.score) ? article.score : null,
+    matchedTerms: Array.isArray(article.matchedTerms) ? [...article.matchedTerms] : [],
+  }
+  return Array.isArray(article.scoreAdjustments) && article.scoreAdjustments.length > 0
+    ? { ...match, scoreAdjustments: article.scoreAdjustments.map((entry) => ({ ...entry })) }
+    : match
+}
+
 // Split out purely to keep retrieveWikiKnowledge under the 50-line limit.
-async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledge }) {
+async function writeWikiKnowledgeArtifact({ featureId, runDir, task, run, wikiKnowledge }) {
   const contextDir = join(runDir, 'context')
   await mkdir(contextDir, { recursive: true })
   await writeFile(
@@ -82,6 +107,7 @@ async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledg
     formatWikiKnowledgeArtifact(featureId, wikiKnowledge),
     'utf8',
   )
+  task.wiki_knowledge_artifact_written = true
   run.wiki_knowledge_loaded_at = new Date().toISOString()
   run.wiki_knowledge_article_count = wikiKnowledge.articles.length
   run.wiki_knowledge_slugs = wikiKnowledge.articles.map((a) => a.slug).filter(Boolean)
@@ -93,11 +119,7 @@ async function writeWikiKnowledgeArtifact({ featureId, runDir, run, wikiKnowledg
   // supplied none — never a guessed 0, which would read as "scored, badly".
   run.wiki_knowledge_matches = wikiKnowledge.articles
     .filter((a) => a.slug)
-    .map((a) => ({
-      slug: a.slug,
-      score: Number.isFinite(a.score) ? a.score : null,
-      matchedTerms: Array.isArray(a.matchedTerms) ? [...a.matchedTerms] : [],
-    }))
+    .map(retrievalMatch)
   console.log(`[wiki] Loaded ${wikiKnowledge.articles.length} articles for ${featureId}`)
   await step(runDir, WIKI_RETRIEVAL_STEP, 'ok', `applied: ${wikiKnowledge.articles.length} articles applied for ${featureId}`)
 }

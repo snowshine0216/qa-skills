@@ -34,6 +34,7 @@ export async function shortCircuitXfAudit({ task, state, PHASE_GATE, env = proce
   if (!isXfAuditEnabled(env) || isXfAuditDisabledByCli(env)) {
     log(`[phase4.5] disabled (FQPO_XF_AUDIT_ENABLED=${env.FQPO_XF_AUDIT_ENABLED ?? '<unset>'}); skipping`)
     task.current_phase = PHASE_GATE
+    task.phase4_5_material_outputs_written = false
     await saveState(state)
     log('PHASE_4_5_COMPLETE')
     return true

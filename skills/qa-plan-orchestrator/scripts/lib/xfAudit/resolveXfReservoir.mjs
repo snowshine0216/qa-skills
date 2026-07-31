@@ -110,6 +110,7 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, PHA
   state.task.latest_draft_path = draftOutPath
   state.task.latest_draft_phase = 'phase4_5'
   state.task[`phase4_5_round`] = round
+  state.task.phase4_5_material_outputs_written = true
   await saveState(state)
   await recordNonLlmUsage('phase4_5', 1, runDir)
   log('PHASE_4_5_COMPLETE')

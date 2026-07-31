@@ -1,3 +1,5 @@
+import { parseStructuredKeyRows } from '../evidence/linkedKeySet.mjs';
+
 const REQUIRED_PHASE5A_ROW_TYPES = new Set([
   'required_capability',
   'required_outcome',
@@ -128,6 +130,19 @@ function parseCandidatesFromLines(lines) {
   return candidates;
 }
 
+function parseCandidatesFromInventory(content) {
+  return parseStructuredKeyRows(content)
+    .filter((row) => /^(defect|bug)$/i.test(row.type) || /defect/i.test(row.relation))
+    .filter((row) => OPEN_STATUS_RE.test(row.status))
+    .map((row) => normalizeCandidate({
+      knowledge_pack_row_id: row.key,
+      row_type: 'analog_gate',
+      required_gate: true,
+      status: 'unmapped',
+      title: row.summary || `${row.key} ${row.type || 'defect'}`,
+    }));
+}
+
 // Deduplicate by issueKey — an issue can appear in multiple sections; keep first occurrence.
 function dedupeByIssueKey(candidates) {
   const seen = new Set();
@@ -146,7 +161,10 @@ export function extractAnalogGateCandidates(content) {
     );
   }
 
-  const dedupedCandidates = dedupeByIssueKey(parseCandidatesFromLines(content.split('\n')));
+  const dedupedCandidates = dedupeByIssueKey([
+    ...parseCandidatesFromInventory(content),
+    ...parseCandidatesFromLines(content.split('\n')),
+  ]);
 
   if (dedupedCandidates.length === 0) {
     console.log(

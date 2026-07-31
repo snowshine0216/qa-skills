@@ -40,6 +40,17 @@ const SOURCE_ORDER = [
   'coverage_ledger',
 ]
 
+function selectRankedKeywords(tokenStats) {
+  return [...tokenStats.values()]
+    .sort((left, right) =>
+      left.sourcePriority - right.sourcePriority
+      || right.frequency - left.frequency
+      || left.token.localeCompare(right.token))
+    .slice(0, FEATURE_KEYWORD_FINAL_CAP)
+    .map(({ token }) => token)
+    .sort()
+}
+
 /**
  * Build the keyword bag AND a per-source report that operators can read from
  * <runDir>/xf_feature_keyword_bag.json.
@@ -71,9 +82,9 @@ export function buildFeatureKeywordBagReport(ctx = {}) {
   }
 
   const sources_used = []
-  const allTokens = new Set()
+  const tokenStats = new Map()
 
-  for (const source of SOURCE_ORDER) {
+  for (const [sourcePriority, source] of SOURCE_ORDER.entries()) {
     const { raw, path, cap } = sourceContents[source]
     const truncated = cap == null ? raw : raw.slice(0, cap)
     const charCount = truncated.length
@@ -85,11 +96,20 @@ export function buildFeatureKeywordBagReport(ctx = {}) {
       token_count_before_dedupe: tokens.size,
       path,
     })
-    for (const tok of tokens) allTokens.add(tok)
+    const occurrences = applyKeywordHygiene(
+      truncated.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
+    )
+    for (const token of occurrences) {
+      const current = tokenStats.get(token) || { token, sourcePriority, frequency: 0 }
+      tokenStats.set(token, {
+        ...current,
+        sourcePriority: Math.min(current.sourcePriority, sourcePriority),
+        frequency: current.frequency + 1,
+      })
+    }
   }
 
-  const sorted = applyKeywordHygiene([...allTokens]).sort()
-  const capped = sorted.slice(0, FEATURE_KEYWORD_FINAL_CAP)
+  const capped = selectRankedKeywords(tokenStats)
 
   return {
     keywords: capped,

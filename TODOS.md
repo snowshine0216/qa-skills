@@ -1,5 +1,9 @@
 # TODOS
 
+## BCIN-8194 dashboard-eyeball fixes — Stage 1 follow-ups (v0.15.86.0)
+
+- [ ] **Claim or lock a Phase 5 review/refactor round before dispatch when two processes resume the same run concurrently.** Stage 1 makes single-process retries immutable and consistent across artifacts, cache, cost, trace, invocation, and declared I/O, but two simultaneous resumes can still both observe the same missing sentinel and dispatch duplicate paid work into one round. Resolve this at a safe local claim boundary with stale-lock recovery; do not infer exclusivity from the presence of a shared manifest alone.
+
 ## Surfaced by the BCIN-8194 annotation pass, Stage 1 (v0.15.76.0) — recorded, not fixed
 
 - [ ] **The dashboard document scrolls sideways, and it is the "Run record" card.** At a 1280px

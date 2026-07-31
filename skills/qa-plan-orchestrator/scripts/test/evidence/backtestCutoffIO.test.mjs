@@ -55,6 +55,41 @@ describe('buildTreeJql', () => {
 })
 
 describe('fetchTreeMembers', () => {
+  it('returns timestamped/provenanced mutable evidence rows and detects truncated comments', async () => {
+    const issue = {
+      key: 'BCIN-8194',
+      fields: {
+        issuetype: { name: 'Feature' },
+        created: '2026-05-07T05:50:08Z',
+        updated: '2026-07-27T08:00:00Z',
+        description: { type: 'doc', content: [{ type: 'paragraph' }] },
+        comment: {
+          total: 2,
+          comments: [{ id: '100', created: '2026-07-18T12:00:00Z', body: { type: 'doc' } }],
+        },
+      },
+    }
+    const { evidenceRows, failures } = await fetchTreeMembers({
+      featureId: 'BCIN-8194', config: CONFIG, fetchImpl: okFetch([issue]),
+    })
+
+    expect(evidenceRows).toEqual([
+      expect.objectContaining({
+        evidence_id: 'BCIN-8194:description', evidence_kind: 'description_revision',
+        observed_at: '2026-07-27T08:00:00Z',
+        provenance: expect.objectContaining({ source: 'jira_issue_updated', source_key: 'BCIN-8194' }),
+      }),
+      expect.objectContaining({
+        evidence_id: 'BCIN-8194:comment:100', evidence_kind: 'jira_comment',
+        observed_at: '2026-07-18T12:00:00Z',
+        provenance: expect.objectContaining({ source: 'jira_comment', source_key_created: '2026-05-07T05:50:08Z' }),
+      }),
+    ])
+    expect(failures).toEqual([
+      expect.objectContaining({ reason: expect.stringMatching(/comment stream truncated.*BCIN-8194/i) }),
+    ])
+  })
+
   it('returns one member per issue, with its type and created date', async () => {
     const { members, failures } = await fetchTreeMembers({
       featureId: 'BCIN-8194',
@@ -70,14 +105,14 @@ describe('fetchTreeMembers', () => {
     })
   })
 
-  it('sends basic auth and asks only for the two fields it needs', async () => {
+  it('sends basic auth and requests key plus mutable evidence fields', async () => {
     const seen = []
     const spyFetch = async (url, options) => {
       seen.push({ url, options })
       return { ok: true, status: 200, json: async () => ({ issues: [], total: 0 }) }
     }
     await fetchTreeMembers({ featureId: 'BCIN-8194', config: CONFIG, fetchImpl: spyFetch })
-    expect(seen[0].url).toContain('fields=created%2Cissuetype')
+    expect(seen[0].url).toContain('fields=created%2Cupdated%2Cissuetype%2Cdescription%2Ccomment')
     expect(seen[0].options.headers.Authorization)
       .toBe(`Basic ${Buffer.from('qa@example.com:t0ken').toString('base64')}`)
   })

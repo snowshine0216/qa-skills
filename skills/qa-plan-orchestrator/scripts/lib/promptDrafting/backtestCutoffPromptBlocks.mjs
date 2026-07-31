@@ -51,6 +51,7 @@ export function buildBacktestJiraBlock(exclusions) {
    — BACKTEST CUTOFF. ${modeLine(exclusions)}
    — Keep an inventory row for EVERY excluded key. Do NOT drop them, and do NOT quietly shorten the table: a run that hides what it excluded cannot be told apart from a run that leaked. Add two columns to \`## Linked Key Inventory\` for this run — \`created\` (the issue's creation date, YYYY-MM-DD) and \`excluded\` (\`yes\` or \`no\`) — and set \`excluded = yes\` on exactly the keys named above.
    — For those excluded keys, write the row and NOTHING ELSE. Do NOT write their root cause, their regression risk, their symptoms, their QA-relevance section, or any other digest of what they revealed. Those issues were filed after the replay date; describing what they taught is exactly the look-ahead this run is measuring the absence of.
+   — Treat every description revision and comment as a structured evidence row with \`observed_at\` and \`provenance\`. Only rows at or before the cutoff may enter the main evidence. Put later or unprovenanced rows in a visible \`## Quarantined Evidence\` inventory by id and reason; do not repeat their content.
    — This suspends, for these keys only, the standing instruction to digest every linked defect. Every key NOT named above is digested as normal.${unresolvedLine(exclusions)}`
 }
 
@@ -63,5 +64,6 @@ export function buildBacktestGithubBlock(exclusions) {
    — BACKTEST CUTOFF. ${modeLine(exclusions)}
    — Do NOT search for these keys. Do NOT open, read, or report any pull request, commit, or branch found through them, and do NOT give such a change a traceability row — even if the \`## Linked Key Inventory\` names the key, and even though the instruction above tells you to treat the dispatch key set as the floor rather than the ceiling. That floor-not-ceiling licence is REVOKED for the keys named here and for no others.
    — Still give each excluded key its own \`## Keys Searched\` row, with \`searched\` = \`no\` and \`source\` = \`backtest_excluded\`. A key that was deliberately not searched is a fact worth recording; a key silently missing from the table is indistinguishable from one nobody thought of.
+   — Every change discovered through code adjacency MUST carry structured \`source_key\` and \`source_key_created\` provenance. Quarantine the change when that source key was created after the cutoff, even if the pull request itself predates the cutoff; adjacency through future Jira state is future evidence.
    — A change reachable BOTH from an excluded key and from a retained one keeps its row, attributed to the retained key. The exclusion is on the key as a discovery route, not on the code.${unresolvedLine(exclusions)}`
 }

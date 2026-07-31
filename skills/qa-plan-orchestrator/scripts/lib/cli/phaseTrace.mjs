@@ -19,7 +19,6 @@
 // "paused for a subagent" apart from "crashed leaving the stage open" without
 // widening the closed four-verb stage lifecycle or touching cost_events, which
 // must stay byte-stable as the gate's independent oracle.
-//
 // Every record is built through lib/run-trace/events.mjs. A hand-rolled object
 // literal that failed validateRecord would be REFUSED by the writer, and the
 // refusal itself counts as a trace loss.
@@ -94,7 +93,8 @@ function pauseRecord(ctx, manifestPath) {
 // missing input. An entry with no explicit flag stays required, so an older
 // table row keeps the behaviour it had.
 async function appendDeclaredIo(ctx, direction) {
-  const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, ctx.task)
+  const task = direction === 'out' ? readTask(ctx.runDir) : ctx.task
+  const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, task, { round: ctx.attempt })
   for (const entry of declared) {
     if (entry.direction !== direction) continue
     const { present, bytes, sha256 } = inspect(entry.path)
@@ -131,6 +131,7 @@ async function appendInvocation(ctx) {
       runDir: ctx.runDir,
       task: ctx.task,
       env: process.env,
+      round: ctx.attempt,
     })
   } catch (error) {
     resolved = {

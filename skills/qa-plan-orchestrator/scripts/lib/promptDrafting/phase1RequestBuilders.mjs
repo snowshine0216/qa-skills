@@ -96,7 +96,26 @@ export function buildFigmaRecapturePrompt(featureId, runDir, task = {}, run = {}
 // before any phase-1 agent has run — so the artifact cannot be the source of
 // the exclusion on the only run that matters. Inert, and network-free, unless
 // the run carries a backtest stamp.
-async function resolvePhase1KeySet(featureId, runDir, task) {
+function exclusionsFromInventory(inventory) {
+  return {
+    status: inventory.status,
+    rows: inventory.rows || [],
+    excludedKeys: inventory.excluded_keys || [],
+    includedKeys: inventory.retained_keys || [],
+    unresolved: (inventory.rows || []).filter((row) => row.note?.includes('not verified')).map(({ key }) => key),
+    failures: (inventory.gaps || []).map((reason) => ({ scope: 'inventory', reason })),
+    asOf: inventory.as_of ?? null,
+    excludeDefects: Boolean(inventory.exclude_defects),
+  }
+}
+
+async function resolvePhase1KeySet(featureId, runDir, task, keyInventory) {
+  if (keyInventory) {
+    return {
+      linkedKeys: [...(keyInventory.retained_keys || [])],
+      backtestExclusions: exclusionsFromInventory(keyInventory),
+    }
+  }
   const artifactKeys = await readLinkedKeys({ featureId, runDir })
   const backtestExclusions = await resolvePhase1Exclusions({ featureId, runDir, task, linkedKeys: artifactKeys })
   return {
@@ -106,7 +125,7 @@ async function resolvePhase1KeySet(featureId, runDir, task) {
 }
 
 // Build a list of agent descriptors for phase1 (source-family + supporting agents)
-export async function buildPhase1Agents(featureId, runDir, run, task) {
+export async function buildPhase1Agents(featureId, runDir, run, task, { keyInventory = null } = {}) {
   const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families)
   if (requestedSources.length === 0) {
     throw new Error('requested_source_families must contain at least one source.')
@@ -123,7 +142,7 @@ export async function buildPhase1Agents(featureId, runDir, run, task) {
     console.log(`[phase1] ${family}: evidence carried forward from ${run.evidence_reused_from} — not dispatched`)
   }
 
-  const { linkedKeys, backtestExclusions } = await resolvePhase1KeySet(featureId, runDir, task)
+  const { linkedKeys, backtestExclusions } = await resolvePhase1KeySet(featureId, runDir, task, keyInventory)
 
   const agents = familiesToRun.map((sourceFamily) => {
     const request = buildPhase1Request(sourceFamily, featureId, runDir, run, task, { linkedKeys, backtestExclusions })

@@ -20,6 +20,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { classifyTreeByCutoff, excludedKeysOf, parseAsOf, renderExclusionTable } from './backtestCutoff.mjs'
 import { resolveBacktestMode } from './backtestCutoffEnv.mjs'
+import { commentTruncationFailures, evidenceRowsFromIssues } from './jiraEvidenceRows.mjs'
 
 const JIRA_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/
 const MAX_RESULTS = 200
@@ -59,7 +60,7 @@ export function buildTreeJql(featureId, extraKeys = []) {
 const treeUrl = (config, jql) =>
   `${String(config.baseUrl).replace(/\/+$/, '')}/rest/api/3/search/jql`
   + `?jql=${encodeURIComponent(jql)}`
-  + `&fields=${encodeURIComponent('created,issuetype')}`
+  + `&fields=${encodeURIComponent('created,updated,issuetype,description,comment')}`
   + `&maxResults=${MAX_RESULTS}`
 
 const memberOf = (issue) => ({
@@ -75,7 +76,7 @@ const memberOf = (issue) => ({
 export async function fetchTreeMembers({ featureId, extraKeys = [], config, fetchImpl = fetch }) {
   const absent = missingCredentials(config)
   if (absent.length > 0) {
-    return { members: [], failures: [{ scope: 'credentials', reason: `jira credentials absent: ${absent.join(', ')}` }] }
+    return { members: [], evidenceRows: [], failures: [{ scope: 'credentials', reason: `jira credentials absent: ${absent.join(', ')}` }] }
   }
   try {
     const response = await fetchImpl(treeUrl(config, buildTreeJql(featureId, extraKeys)), {
@@ -85,7 +86,7 @@ export async function fetchTreeMembers({ featureId, extraKeys = [], config, fetc
       },
     })
     if (!response?.ok) {
-      return { members: [], failures: [{ scope: 'search', reason: `jira search returned HTTP ${response?.status ?? 'unknown'}` }] }
+      return { members: [], evidenceRows: [], failures: [{ scope: 'search', reason: `jira search returned HTTP ${response?.status ?? 'unknown'}` }] }
     }
     const body = await response.json()
     const issues = Array.isArray(body?.issues) ? body.issues : []
@@ -96,12 +97,16 @@ export async function fetchTreeMembers({ featureId, extraKeys = [], config, fetc
       .filter((member) => JIRA_KEY.test(member.key))
       .sort((a, b) => a.key.localeCompare(b.key))
     const total = Number(body?.total)
-    const failures = Number.isFinite(total) && total > issues.length
+    const searchFailures = Number.isFinite(total) && total > issues.length
       ? [{ scope: 'search', reason: `jira search truncated: ${issues.length} of ${total} issues returned` }]
       : []
-    return { members, failures }
+    return {
+      members,
+      evidenceRows: evidenceRowsFromIssues(issues),
+      failures: [...searchFailures, ...commentTruncationFailures(issues)],
+    }
   } catch (error) {
-    return { members: [], failures: [{ scope: 'search', reason: describeError(error) }] }
+    return { members: [], evidenceRows: [], failures: [{ scope: 'search', reason: describeError(error) }] }
   }
 }
 

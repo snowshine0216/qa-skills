@@ -1,0 +1,4 @@
+{"kind":"start","stage":"phase4_5","attempt":1,"timestamp":"2026-07-31T11:01:00.000Z","lifecycle":"open"}
+{"kind":"end","stage":"phase4_5","attempt":1,"timestamp":"2026-07-31T11:06:00.000Z","lifecycle":"close"}
+{"kind":"start","stage":"phase7","attempt":1,"timestamp":"2026-07-31T11:07:00.000Z","lifecycle":"open"}
+{"kind":"end","stage":"phase7","attempt":1,"timestamp":"2026-07-31T11:08:00.000Z","lifecycle":"close"}

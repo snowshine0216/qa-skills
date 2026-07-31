@@ -152,9 +152,13 @@ feature-level `context/` path the old metadata file names — that path no longe
 directory explicitly in the request file**, so the phase-1 figma agent reads frames from disk
 instead of trying to capture live, and cites each claim by filename as the previous run did.
 
-Pass `--allow-provisional-ux` as insurance: if neither auth tier reaches Figma, phase 0.5 stamps
-the run provisional and proceeds instead of halting at exit 3, and phase 1 still reads your frames.
-(The 2026-07-28 run passed the gate cleanly — `provisional: []` — so it may well pass again.)
+Pass `--allow-provisional-ux` only as an explicit fallback: if neither auth tier reaches Figma,
+phase 0.5 stamps the run provisional and proceeds instead of halting at exit 3. In that state the
+phase-1 Figma agent is required to record deferred evidence using only non-visual context; it must
+not capture, read, or reuse frames, even when a prior-run frame directory is named in the request.
+Therefore a provisional Arm A is not valid live visual evidence: record the marker and rerun after
+authentication (or complete the documented `--refine` capture flow). The 2026-07-28 run passed the
+gate cleanly — `provisional: []` — so it may well pass again.
 
 ### Arm A — fresh post-fix exhaustive run, live evidence, full eyeball
 
@@ -180,16 +184,20 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
 ### Arm B — only after the fresh Arm A finalizes; legacy, same evidence, phase-4 band only
 
 Run this AFTER Arm A finishes and is finalized (a fresh start is refused while an unfinalized run
-exists, exit 3, and it prints the resume command).
+exists, exit 3, and it prints the resume command). Record Arm A's exact run ID when it starts and
+use only that ID below; do not infer it from the newest directory. Before starting Arm B, verify
+that the recorded run owns `qa_plan_final.md` and that provisional UX did not fire.
 
 ```bash
+ARM_A_RUN_ID="<exact finalized Arm A run ID recorded when Arm A started>"
+test -f "output/qa-plan-orchestrator/BCIN-8194/runs/$ARM_A_RUN_ID/qa_plan_final.md"
 unset FQPO_EXHAUSTIVE_DRAFT
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
   --request-file output/.requests/BCIN-8194-eyeball.md \
   --figma-url "https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459" \
   --allow-provisional-ux \
   --as-of 2026-07-19 \
-  --reuse-evidence-from <ARM-A-RUN-ID> \
+  --reuse-evidence-from "$ARM_A_RUN_ID" \
   --dry-run
 ```
 
@@ -346,13 +354,22 @@ would let a wrong declaration pass. The anchor facts below are verified in sourc
 | 2.5 | `phase2_5` coverage spine | Writes `coverage_spine.json`. Can halt exit 8 and write `halt_phase2_5_collapse.md`. | If it halted: **is the halt document reachable FROM THE DASHBOARD**, not only from the terminal? Check 6.7 already ruled the document readable on its own; this asks whether a dashboard-dwelling operator ever sees it. |
 | 3 | `phase3` coverage mapping | Writes `coverage_ledger_<KEY>.json` + `.md`. READS `coverage_spine.json`. **Stamps `task.drafting_mode` ONCE** (`postValidatePhase3.mjs:91`) — this is where exhaustive mode becomes sticky for the run. | Does the ledger visibly derive from the spine? Check `coverage_spine.json`'s `touched_by` on the artifact panel — Stage 4 took it from 1 to 9. Also: is the drafting-mode stamp visible anywhere? A run's whole phase-4 shape depends on it. |
 | 4a | `phase4a` subcategory draft | Reads `coverage_spine.json`. Dispatches `qa-subcategory-drafter` — whole-ledger in legacy mode, **one shard per ledger section in exhaustive mode**, so expect several dispatches. | Can a reader see which ledger rows became which scenarios? In exhaustive mode, are the shards distinguishable from one another? |
-| 4c | `phase4c` compress | **The default is `legacy`, NOT exhaustive** — see "Legacy vs exhaustive" below. With the flag exported, 4a shards by ledger section (several parallel dispatches, not one), 4c groups same-behavior candidates at `COMPRESS_GROUP_THRESHOLD=0.8` and merges each group through the `qa-compress` agent, writing `context/coverage_preservation_audit_phase4c_r<round>.json` — one audited row per merged candidate. Nothing is ever dropped, only merged or moved out-of-scope. Its own fatal signals: `HALT_PHASE4A_SHARD_COLLISION`, `HALT_PHASE4C_SURVIVOR_NOT_FOUND`, `PHASE_4C_INVALID_DISPOSITION`. | Is the audit sidecar on the page, and can a reader see WHICH candidates merged into which survivor? That sidecar is the whole "nothing was dropped" claim — if it is written but not rendered, the claim is unverifiable from the dashboard, which is exactly the class of defect this eyeball exists to find. **If you forgot the flag**, do not treat the skip as a defect — but do check that a phase which legitimately did not run says so, rather than rendering as an empty phase that reads like a failure. |
+| 4c | `phase4c` compress | **The default is `legacy`, NOT exhaustive** — see "Legacy vs exhaustive" below. With the flag exported, 4a shards by ledger section (several parallel dispatches, not one). Phase 4c first finds similar titles at `COMPRESS_GROUP_THRESHOLD=0.8`, then dispatches only pairs that satisfy the unchanged merge licence: same subcategory, same `Applies to:` surface, same `Iterates:` dimension, and identical steps/expected results modulo the iterated value. Each accepted group goes to `qa-compress`; the phase writes `context/coverage_preservation_audit_phase4c_r<round>.json`, one audited row per merged candidate. Nothing is ever dropped, only merged or moved out-of-scope. Its own fatal signals: `HALT_PHASE4A_SHARD_COLLISION`, `HALT_PHASE4C_SURVIVOR_NOT_FOUND`, `PHASE_4C_INVALID_DISPOSITION`. | Is the audit sidecar on the page, and can a reader see WHICH candidates merged into which survivor? That sidecar is the whole "nothing was dropped" claim — if it is written but not rendered, the claim is unverifiable from the dashboard, which is exactly the class of defect this eyeball exists to find. **If you forgot the flag**, do not treat the skip as a defect — but do check that a phase which legitimately did not run says so, rather than rendering as an empty phase that reads like a failure. |
 | 4b | `phase4b` top-category draft | Reads `coverage_spine.json`. | Is the regrouping visible as a transformation of 4a's (or 4c's) output, or does 4b look like it started from nothing? |
 | 4.5 | `phase4_5` XF audit | Writes `xf_audit.json`, declared as a shared input for `phase5b` too. Also writes **`xf_feature_keyword_bag.json` at the run-dir root** — the operator-facing retrieval debug artifact. | See "Retrieval quality" below — phase 4.5 is the other half. Also: does the page show one verdict per reservoir pattern (APPLIED / ALREADY_COVERED / SKIPPED), or only that the audit ran? |
 | 5a | `phase5a` review & refactor | Reads `coverage_spine.json` AND `xf_audit.json`. Writes `review_notes_<KEY>.md`, `review_delta_<KEY>.md`, `phase5a_round_feedback.md`. Often MULTIPLE attempts — the 2026-07-28 run had `phase5a::1` and `phase5a::2`. | With more than one attempt, can a reader tell the rounds apart and see what changed between them? Each attempt keeps its own invocation row for exactly this. |
 | 5b | `phase5b` checkpoint refactor | Reads `xf_audit.json`. Writes `checkpoint_audit_<KEY>.md`, `checkpoint_delta_<KEY>.md`, `phase5b_round_feedback.md`. | Same as 5a. Are the checkpoints and their verdicts legible? |
 | 6 | `phase6` quality refactor | Reads `coverage_spine.json`. Writes `quality_delta_<KEY>.md`. | Does the delta show what the layering pass changed, or only that it ran? |
 | 7 | `phase7` finalization | **Three outputs, not one.** (a) `qa_plan_final.md`. (b) the **`qa_execution_contract.json` sidecar**, written atomically beside it and logged as `PHASE_7_COMPLETE_EXECUTION_CONTRACT: <path>` — but **a legacy run with no `risk_vectors[]` skips the sidecar entirely**, so establish which case you are in before calling its absence a bug. (c) the **wiki candidate** under `knowledge/raw/qa-plan-orchestrator/<KEY>/`, via `wikiInjectionHook`. Reads `coverage_spine.json` AND `objects_to_create.json`. Also writes `finalization_record_<KEY>.md` and `final_plan_summary_<KEY>.md`. | Are **all three** on the page, or only the plan? The sidecar and the wiki candidate are the two most likely to be produced and never shown. Note phase 7 **skips the wiki compile by default** when the article already covers the raw content, logging `article_already_current:` — that is deliberate (it stops the run feeding its own prior output back into the next run's retrieval), and `--force-wiki-compile` overrides it. A skipped compile must still be legible as "skipped, because current", not as nothing. And: does the page connect the final plan back to the spine it is supposed to cover? |
+
+The pre-dispatch licence is intentionally conservative. A read-only replay over the immutable
+BCIN-8194 phase-4a artifact (`20260731T052706Z-a69402a8`) found 20 similar-title pairs in 15
+groups, but zero licence-eligible pairs; the old flow paid for 15 agents, 13 of which answered
+`keep-separate`, while two removed three candidates under looser model judgment. A second-feature
+benchmark over the committed BCIN-8337 plan snapshot found two similar-title groups and zero
+licence-eligible groups (that legacy fixture has no `Iterates:` declarations). The cost tradeoff is
+deliberate: dispatch savings are real, while widening the mechanical filter would reintroduce
+cross-surface or divergent-expected-result merges that the licence forbids.
 
 ## Legacy vs exhaustive — what the two arms are measuring
 
@@ -373,9 +390,10 @@ untested prose sentence.
 
 **What the evidence on disk actually is, stated honestly.** Exhaustive has run **once, ever** —
 BCIN-8337 `20260712T024642Z-52d8abcd`, which is the only run in `output/` carrying the stamp and
-the only one that produced a phase-4c audit sidecar. Its plan has 28 scenarios / 48 `Iterates:` /
-77 `Applies to:`; the sibling `-r2` directory has 9 / 0 / 54, matching the ADR's cited loss
-exactly. **But `-r2` shares the same `started_at` and `run_key`, so it is a round of the same run,
+the only one that produced a phase-4c audit sidecar. Its plan has 77 scenarios / 48 `Iterates:` /
+77 `Applies to:`; the sibling `-r2` directory has 56 / 0 / 54. Their `###` fixture/Common Setup
+heading counts are 28 and 9 respectively; those headings are not scenario counts. **But `-r2`
+shares the same `started_at` and `run_key`, so it is a round of the same run,
 not an independent legacy arm.** Treat it as corroboration that the cited artifact is real, not as
 a controlled comparison. There is no clean same-feature A/B on disk.
 
@@ -402,15 +420,17 @@ numbers the design predicts will move:
 
 ```bash
 for f in output/qa-plan-orchestrator/BCIN-8194/runs/<ARM>/qa_plan_final.md; do
-  printf "%s  scen=%s Iterates=%s AppliesTo=%s bytes=%s\n" "$f" \
-    "$(grep -c '^### ' $f)" "$(grep -c 'Iterates:' $f)" "$(grep -c 'Applies to:' $f)" "$(wc -c < $f)"
+  printf "%s  scen=%s h3=%s Iterates=%s AppliesTo=%s bytes=%s\n" "$f" \
+    "$(grep -cE '^[[:space:]]*\* <P[0-9]' "$f")" "$(grep -c '^### ' "$f")" \
+    "$(grep -c 'Iterates:' "$f")" "$(grep -c 'Applies to:' "$f")" "$(wc -c < "$f")"
 done
 ```
 
-For reference, the only exhaustive run that has ever existed (BCIN-8337) scored **28 / 48 / 77**
-against its sibling round's **9 / 0 / 54**. `Iterates:` is the number that matters most: it is the
-per-value coverage carrier, and zero of it means every value on a dimension folded into one prose
-sentence.
+For reference, the only exhaustive run that has ever existed (BCIN-8337) scored
+**77 scenarios / 48 `Iterates:` / 77 `Applies to:`** against its sibling round's
+**56 / 0 / 54**. The separate `###` fixture/Common Setup heading counts were **28 vs 9**.
+`Iterates:` is the number that matters most: it is the per-value coverage carrier, and zero of it
+means every value on a dimension folded into one prose sentence.
 
 Then, beyond the counts:
 

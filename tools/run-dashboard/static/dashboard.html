@@ -1165,7 +1165,7 @@ function phaseRow(run, phase) {
       el('h4', { text: 'steps that did not run to completion' }),
       el('ul', { cls: 'flist' }, phase.steps.map((step) => el('li', {}, [
         el('span', { cls: 'key', text: step.step }),
-        tag(step.status, 'amber'),
+        tag(step.status, step.status === 'failed' ? 'red' : 'amber'),
         // A skipped step without its reason is a shrug. This is where the plan's
         // P0 gap-2b question is answered on screen: confluence credentials absent.
         el('span', { cls: 'muted', text: step.sample_reason || step.outcome_code || 'no reason recorded' }),
@@ -1364,6 +1364,13 @@ function headlineCallout(headline) {
 
 function runRecordCard(run, source) {
   const row = (key, value, cls) => [el('dt', { text: key }), el('dd', { cls: cls || (value ? '' : 'null'), text: value || 'not recorded' })]
+  const flagValues = (run.flag_values || []).map((entry) => entry.flag + '=' + String(entry.value)).join(' ')
+  const provisionalMarkers = ((run.provisional && run.provisional.markers) || []).map((marker) => marker.kind).join(', ')
+  const phaseState = run.phase_state || null
+  const diagnostic = run.priority_budget_diagnostic || null
+  const advisoryText = (run.advisories || []).map((entry) => (
+    (entry.phaseId ? entry.phaseId + ' · ' : '') + (entry.validator ? entry.validator + ': ' : '') + (entry.message || 'no message recorded')
+  )).join(' | ')
   // Every row below is read out of run.json. When that file could not be read
   // they are ALL "not recorded", which reads as a run that wrote nothing —
   // so the card leads with why, and the rows below it mean "could not look".
@@ -1381,8 +1388,18 @@ function runRecordCard(run, source) {
     ]),
     el('div', { cls: 'card-bd' }, [el('dl', { cls: 'kv' }, [].concat(
       unreadable,
+      row('task.json', run.task_state_read_failure
+        ? 'unreadable — ' + (run.task_state_read_failure.reason || 'no reason recorded')
+        : 'readable or absent'),
       row('run_key', run.run_key),
       row('status', run.status),
+      row('effective phase', phaseState && phaseState.effective_phase),
+      row('phase source', phaseState && phaseState.source ? phaseState.source.replace(/_/g, ' ') : null),
+      row('task current phase', phaseState && phaseState.task_current_phase),
+      row('terminal trace', phaseState && phaseState.terminal_trace
+        ? phaseState.terminal_trace.stage + ' attempt ' + phaseState.terminal_trace.attempt + ' ' + phaseState.terminal_trace.lifecycle
+          + (phaseState.terminal_trace.error ? ' — ' + phaseState.terminal_trace.error : '')
+        : null),
       row('started_at', stamp(run.started_at)),
       row('finalized_at', stamp(run.finalized_at)),
       row('feature_type', run.feature_type),
@@ -1400,6 +1417,16 @@ function runRecordCard(run, source) {
           : el('span', { cls: 'null', text: 'unknown — this run is not comparable to any other' }),
       ])],
       row('flags', run.flags.join(' ')),
+      row('flag values', flagValues),
+      row('provisional decision', run.provisional && run.provisional.fired
+        ? 'fired — ' + (provisionalMarkers || 'marker kind not recorded')
+        : 'not fired'),
+      row('priority budget diagnostic', diagnostic
+        ? 'candidates ' + diagnostic.candidate_count + ', compressed ' + diagnostic.compressed_count
+          + ', budget ' + diagnostic.budget + ', band ' + diagnostic.band + (diagnostic.formula ? ', formula ' + diagnostic.formula : '')
+        : null),
+      row('advisories', advisoryText),
+      row('blocking issues', (run.blocking_issues || []).map((issue) => issue.message || issue.reason || JSON.stringify(issue)).join(' | ')),
     ))]),
   ])
 }

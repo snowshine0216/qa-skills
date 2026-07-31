@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLLAPSE_VERDICTS, partitionCollapseProposals } from '../../lib/spine/collapseDecisionGate.mjs'
 import { collectCollapseProposals } from '../../lib/spine/collapseProposals.mjs'
+import { collapseSemanticId } from '../../lib/spine/collapseDecisionIdentity.mjs'
 
 const spineWith = (dimensionId, members, repValue = 'REP') => ({
   dimensions: [{
@@ -23,6 +24,9 @@ const decision = (verdict, extra = {}) => ({
 const parity = () => collectCollapseProposals(
   spineWith('d', ['Workstation column'], 'Library dropdown'))
 const plain = () => collectCollapseProposals(spineWith('delivery', ['File'], 'FTP'))
+const decisionFor = (proposal, verdict, extra = {}) => decision(verdict, {
+  semantic_id: collapseSemanticId(proposal), ...extra,
+})
 
 describe('the verdict vocabulary', () => {
   it('is exactly accept and reject', () => {
@@ -47,8 +51,9 @@ describe('partitionCollapseProposals — no map', () => {
 
 describe('partitionCollapseProposals — an answered proposal', () => {
   it('confirms on an exact key hit with accept', () => {
+    const proposals = plain()
     const result = partitionCollapseProposals({
-      proposals: plain(), decisions: { 'delivery:cls': decision('accept') },
+      proposals, decisions: { 'delivery:cls': decisionFor(proposals[0], 'accept') },
     })
     expect(result.confirmed.map((c) => c.proposal.key)).toEqual(['delivery:cls'])
     expect(result.pending).toEqual([])
@@ -66,6 +71,20 @@ describe('partitionCollapseProposals — an answered proposal', () => {
     expect(result.confirmed).toEqual([])
     expect(result.pending).toEqual([])
     expect(result.halts).toBe(true)
+  })
+
+  it('resolves a renamed File/FTP proposal through its legacy semantic alias', () => {
+    const proposals = collectCollapseProposals(spineWith(
+      'subscription-delivery-type-selector-options', ['File'], 'FTP',
+    ))
+    const result = partitionCollapseProposals({
+      proposals,
+      decisions: {
+        'subscription-type-selector-options:delivery-type-privilege-gated-item': decision('accept'),
+      },
+    })
+    expect(result.confirmed).toHaveLength(1)
+    expect(result.pending).toEqual([])
   })
 
   it('treats an incomplete or unknown-verdict decision as no answer at all', () => {
@@ -120,8 +139,9 @@ describe('6.3 — a parity proposal is pending on first sight, whatever else is 
   })
 
   it('is confirmable only by its own exact key', () => {
+    const proposals = parity()
     const result = partitionCollapseProposals({
-      proposals: parity(), decisions: { 'd:cls': decision('accept') },
+      proposals, decisions: { 'd:cls': decisionFor(proposals[0], 'accept') },
     })
     expect(result.confirmed).toHaveLength(1)
     expect(result.confirmed[0].proposal.parity).toBe(true)
@@ -138,8 +158,9 @@ describe('partitionCollapseProposals — purity and reporting', () => {
   })
 
   it('carries the decision alongside the proposal, so the caller can cite who answered', () => {
+    const proposals = plain()
     const result = partitionCollapseProposals({
-      proposals: plain(), decisions: { 'delivery:cls': decision('accept', { decided_by: 'bill' }) },
+      proposals, decisions: { 'delivery:cls': decisionFor(proposals[0], 'accept', { decided_by: 'bill' }) },
     })
     expect(result.confirmed[0].decision.decided_by).toBe('bill')
   })
@@ -147,7 +168,7 @@ describe('partitionCollapseProposals — purity and reporting', () => {
   it('halts when anything is pending, even alongside a confirmed one', () => {
     const proposals = [...plain(), ...parity()]
     const result = partitionCollapseProposals({
-      proposals, decisions: { 'delivery:cls': decision('accept') },
+      proposals, decisions: { 'delivery:cls': decisionFor(proposals[0], 'accept') },
     })
     expect(result.confirmed).toHaveLength(1)
     expect(result.pending).toHaveLength(1)

@@ -107,10 +107,12 @@ export function taxonomyErrors(spine, context) {
   const errors = dispRows.flatMap((row) => taxonomyRowErrors(row, spine))
   const coverage = computeAxisCoverage(spine, context.taxonomyAxisValues)
   const disposedAxes = new Set(
-    dispRows.filter((r) => r && r.disposition && r.disposition !== 'covered' && r.reason).map((r) => r.axis),
+    dispRows
+      .filter((r) => r && r.disposition && r.disposition !== 'covered' && r.reason)
+      .map((r) => normalizeHeading(r.axis)),
   )
   for (const axis of TAXONOMY_AXES) {
-    if (coverage[axis] || disposedAxes.has(axis)) continue
+    if (coverage[axis] || disposedAxes.has(normalizeHeading(axis))) continue
     errors.push(`taxonomy axis "${axis}" is neither mechanically covered nor disposed (add a covering dimension value or a taxonomy_dispositions row)`)
   }
   return errors
@@ -125,8 +127,8 @@ function taxonomyRowErrors(row, spine) {
     return errors
   }
   if (row.disposition === 'covered') {
-    const dimIds = new Set((Array.isArray(spine.dimensions) ? spine.dimensions : []).map((d) => d?.id).filter(Boolean))
-    if (!(Array.isArray(row.dimensions) ? row.dimensions : []).some((id) => dimIds.has(id))) {
+    const dimIds = new Set((Array.isArray(spine.dimensions) ? spine.dimensions : []).map((d) => normalizeHeading(d?.id)).filter(Boolean))
+    if (!(Array.isArray(row.dimensions) ? row.dimensions : []).some((id) => dimIds.has(normalizeHeading(id)))) {
       errors.push(`taxonomy_dispositions row "${label}" is disposition:covered but names no existing spine dimension id`)
     }
   } else if (!row.reason) {

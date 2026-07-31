@@ -41,9 +41,11 @@ const DUPLICATE_PAIR_DRAFT = [
   '    - Ascending',
   '        - <P1> Sort ascending by currency',
   '            - Applies to: Library-Report/grid',
+  '            - Iterates: metric-data-type = currency',
   '            - apply sort ascending set metric currency confirm result',
   '        - <P1> Sort ascending by date',
   '            - Applies to: Library-Report/grid',
+  '            - Iterates: metric-data-type = date',
   '            - apply sort ascending set metric date confirm result',
   '',
 ].join('\n')

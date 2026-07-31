@@ -14,7 +14,7 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
     task.latest_draft_version = Number(versionMatch[1])
   }
 
-  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)\.md$/)
+  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(?:_reconciled)?\.md$/)
   if (phaseMatch) {
     const normalizedPhase = phaseId || phaseMatch[1]
     task.latest_draft_phase = normalizedPhase
@@ -43,7 +43,7 @@ function normalizeDraftPhase(rawPhase) {
 }
 
 function parseRoundFromDraftName(name) {
-  const match = String(name || '').match(/_r(\d+)\.md$/)
+  const match = String(name || '').match(/_r(\d+)(?:_reconciled)?\.md$/)
   return match ? Number(match[1]) : 0
 }
 
@@ -53,15 +53,18 @@ async function listLatestDraftsByPhase(runDir) {
   const latest = new Map()
 
   for (const name of entries) {
-    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)\.md$/)
+    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(_reconciled)?\.md$/)
     if (!match) continue
     const phaseId = normalizeDraftPhase(match[1])
     const round = Number(match[2])
     const current = latest.get(phaseId)
-    if (!current || round > current.round) {
+    const reconciled = Boolean(match[3])
+    if (reconciled && !(await fileExists(join(draftsDir, `${name}.accepted.json`)))) continue
+    if (!current || round > current.round || (round === current.round && reconciled && !current.reconciled)) {
       latest.set(phaseId, {
         phaseId,
         round,
+        reconciled,
         relativePath: join('drafts', name),
       })
     }
@@ -105,9 +108,14 @@ export async function syncTaskDraftState(task, runDir) {
 
   const latestPhase = String(task?.latest_draft_phase || '').trim()
   if (latestPhase && draftsByPhase.has(latestPhase)) {
-    const currentRound = parseRoundFromDraftName(basename(String(task?.latest_draft_path || '')))
+    const currentName = basename(String(task?.latest_draft_path || ''))
+    const currentRound = parseRoundFromDraftName(currentName)
     const discovered = draftsByPhase.get(latestPhase)
-    if (currentRound < discovered.round && !(rerunPhase && rerunPhase === latestPhase)) {
+    const promoteReconciled = currentRound === discovered.round
+      && discovered.reconciled
+      && !currentName.endsWith('_reconciled.md')
+    if ((currentRound < discovered.round || promoteReconciled)
+      && !(rerunPhase && rerunPhase === latestPhase)) {
       task.latest_draft_path = discovered.relativePath
     }
     return task

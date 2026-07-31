@@ -1,12 +1,11 @@
-// Pure phase-4c compress engine (item 003). Group formation, disposition apply, and the post-compress
-// budget telemetry live here; the block-location/edit primitives are reused from scenarioBlockEngine.mjs. No I/O — the orchestrator edge reads/writes.
+// Pure phase-4c grouping, disposition application, and budget telemetry.
 import { findScenarioBlock, removeScenarioBlock, stripPriorityTag, BULLET_RE } from '../scenarioOps/scenarioBlockEngine.mjs'
 import { countScenarioTags, classifyBudgetBand } from './priorityBudget.mjs'
 
+export { filterCompressEligiblePairs } from './compressEligibility.mjs'
 const COMPRESS_DISPOSITIONS = new Set(['merge', 'keep-separate'])
 
-// Pure: JSON-schema validation for ONE qa-compress group disposition (criterion 8). Runs
-// BEFORE any apply, so a malformed agent output fails loudly with the draft untouched.
+// Validate one disposition before apply so malformed output leaves the draft untouched.
 export function validateCompressDispositionShape(json) {
   if (!json || typeof json !== 'object') return { ok: false, errors: ['compress disposition must be an object'] }
   const errors = []

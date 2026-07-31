@@ -1,8 +1,6 @@
 // I/O module: keyword search over _catalog.json.
-// Three retrieval modes: query (legacy), keywords (token-bag, ADR-0002), query+keywords (both).
-// Scoring: title→3pts, tag→2pts, search_text→1pt. Empty query → score=1 each.
-// Catalog lifecycle: missing→lazy rebuild; present→staleness check; parse error→empty+warn.
-// XF scoring logic extracted into xfReservoirFilter.mjs (AC-X-3).
+// Query, token-bag, and combined modes; scoring is title→3, tag→2, search_text→1.
+// Catalog lifecycle: missing→lazy rebuild; present→staleness check; parse error→empty+warn. XF scoring lives in xfReservoirFilter.mjs.
 
 import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +8,7 @@ import { buildCatalog } from '../catalog/catalogBuilder.mjs'
 import { writeCatalogAndIndex } from '../catalog/catalogWriter.mjs'
 import { tokenize } from './tokenBagOverlap.mjs'
 import { filterByTokenBag, buildScoredEntries } from '../xf-reservoir/xfReservoirFilter.mjs'
-import { scoreEntry } from './wikiScore.mjs'
+import { applySameFeaturePenalty, filterSubstantiveTerms, scoreEntry } from './wikiScore.mjs'
 
 /**
  * Search the knowledge catalog by keyword query.
@@ -29,6 +27,7 @@ import { scoreEntry } from './wikiScore.mjs'
  *   keywords?: string | string[] | Set<string>,
  *   minOverlap?: number,
  *   includeUniversal?: boolean,
+ *   featureId?: string,
  * }} [opts]
  * @returns {Promise<{
  *   articles: Array<{ slug, title, type, tags, body, status, score: number, matchedTerms: string[] }>,
@@ -122,26 +121,32 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   }
 
   // Score entries (three modes: query, keywords, query+keywords) — logic in xfReservoirFilter.mjs
-  const queryTerms = String(query || '')
+  const queryProvided = String(query || '').trim().length > 0
+  const queryTerms = filterSubstantiveTerms(String(query || '')
     .toLowerCase()
     .split(/\s+/)
-    .filter(Boolean)
+    .filter(Boolean))
   const hasQuery = queryTerms.length > 0
   const minScore = !hasQuery ? 0 : (typeof opts.minScore === 'number' ? opts.minScore : 0)
 
-  const { scored, mode } = buildScoredEntries(
+  const built = buildScoredEntries(
     eligible, queryTerms, tokenBagSurvivors, useTokenBag, scoreEntry
   )
+  const baseScored = queryProvided && !hasQuery && !useTokenBag
+    ? eligible.map((entry) => ({ entry, score: 0, matchedTerms: [] }))
+    : built.scored
+  const scored = baseScored.map((row) => applySameFeaturePenalty(row, opts.featureId))
+  const { mode } = built
 
   scored.sort((a, b) => b.score - a.score)
 
-  const retained = scored.filter(({ score }) => score >= minScore)
-  const rejectedScored = scored.filter(({ score }) => score < minScore)
+  const retained = scored.filter(({ score }) => (!queryProvided || score > 0) && score >= minScore)
+  const rejectedScored = scored.filter((row) => !retained.includes(row))
 
   const topEntries = retained.slice(0, limit)
 
   // Load article bodies
-  const articles = topEntries.map(({ entry, score, matchedTerms }) => {
+  const articles = topEntries.map(({ entry, score, matchedTerms, scoreAdjustments = [] }) => {
     let body = ''
     try {
       body = readFileSync(join(knowledgeDir, entry.body_path), 'utf-8')
@@ -157,14 +162,17 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
       status: entry.status,
       score,
       matchedTerms,
+      scoreAdjustments,
     }
   })
 
-  const rejectedArticles = rejectedScored.map(({ entry, score, matchedTerms }) => ({
+  const rejectedArticles = rejectedScored.map(({ entry, score, matchedTerms, scoreAdjustments = [] }) => ({
     slug: entry.slug,
     title: entry.title,
     score,
     matchedTerms,
+    scoreAdjustments,
+    reason: score <= 0 ? 'no_substantive_overlap' : 'below_min_score',
   }))
 
   // Write telemetry (non-fatal)

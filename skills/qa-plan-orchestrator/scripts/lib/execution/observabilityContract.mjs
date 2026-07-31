@@ -100,8 +100,9 @@ function decisionsFromPartitioned(dimension) {
   const collapse_evidence = Object.fromEntries(values
     .filter((value) => value.role === 'collapsed' && value.equivalence_status === 'verified')
     .map((value) => [classOf(value), {
-      supports: /common-oracle/i.test(value.reason ?? '') ? 'common-oracle' : 'shared-path',
+      supports: value.collapse_supports,
       evidence_ids: value.evidence_ids,
+      mechanism: value.collapse_mechanism,
     }]))
   return { priority: dimension.priority, representatives, promotions, boundary_canaries, collapse_evidence }
 }

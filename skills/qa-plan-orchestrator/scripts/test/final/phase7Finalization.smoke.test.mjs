@@ -8,7 +8,7 @@
 // existing coverage of it goes through the runPhase.mjs facade.
 import { describe, it, expect, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,6 +67,40 @@ describe('runPhase7 CLI subprocess smoke test (via the runPhase.mjs dispatcher)'
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain('Missing request fulfillment artifact')
       expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+      expect(existsSync(join(runDir, 'halt_phase7.md'))).toBe(true)
+      expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+        current_phase: 'phase_7_finalization', overall_status: 'blocked',
+      })
+      expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).blocking_issues).toHaveLength(1)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('persists terminal halt state when promotion refuses because no draft exists', () => {
+    const featureId = 'PHASE7-SMOKE-2'
+    const runDir = mkdtempSync(join(tmpdir(), 'phase7-smoke-'))
+    try {
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      mkdirSync(join(runDir, 'drafts'), { recursive: true })
+      writeFileSync(join(runDir, 'context', `request_fulfillment_${featureId}.json`), JSON.stringify({ requirements: [] }))
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: featureId, run_key: 'smoke', overall_status: 'in_progress',
+        current_phase: 'phase_6_quality_refactor', report_state: 'CONTEXT_ONLY',
+      }))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_key: 'smoke' }))
+
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/lib/runPhase.mjs', 'phase7', featureId, runDir, '--dry-run'],
+        { cwd: SKILL_ROOT, timeout: 15_000, encoding: 'utf8', env: { ...process.env, EVAL_FIXTURES_DIR: '1' } },
+      )
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('No draft artifact available for promotion')
+      expect(readFileSync(join(runDir, 'halt_phase7.md'), 'utf8')).toContain('No draft artifact available for promotion')
+      expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+        current_phase: 'phase_7_finalization', overall_status: 'blocked',
+      })
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

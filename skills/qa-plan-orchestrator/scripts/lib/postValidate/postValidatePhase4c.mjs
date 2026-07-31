@@ -29,6 +29,7 @@ import { runValidations } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary, toParseLintValidation } from './draftBoundaryHelpers.mjs'
 import { countLedgerRows, loadCoverageSpine, loadCoverageLedgerDocument, resolveSpineMappingTable } from '../spine/coverageLedgerMapping.mjs'
+import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 
 // Item 003 (criteria 11, 12, 13, 14): 4c post-conditions. Re-prove coverage over the 4a→4c
 // boundary with the EXISTING validators (additive-only). Returns the artifacts
@@ -93,6 +94,7 @@ export async function postValidatePhase4c(featureId, runDir, state) {
   state.task.latest_draft_phase = 'phase4c'
   state.task.phase4c_round = round
   state.run.draft_generated_at = new Date().toISOString()
+  await writeArtifactLookup(featureId, runDir)
   await saveState(state)
   console.log('PHASE_4C_COMPLETE')
 }

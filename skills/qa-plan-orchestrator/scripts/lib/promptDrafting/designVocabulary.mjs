@@ -1,4 +1,4 @@
-// Pure helpers for extracting the per-feature design vocabulary.
+// Pure helpers for extracting the per-feature design vocabulary from structured CT rows.
 //
 // The design vocabulary is the set of identifier tokens that the design author
 // wrapped in backticks inside design_contracts_<feature-id>.md. Those tokens
@@ -38,6 +38,33 @@ import { join } from 'node:path'
 const identTokenPattern = () => /[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*/g
 const backtickSpanPattern = () => /`([^`\n]+)`/g
 
+function tableCells(line) {
+  const protectedPipes = String(line).replace(/\\\|/g, '\u0000')
+  return protectedPipes
+    .replace(/^\s*\|/, '')
+    .replace(/\|\s*$/, '')
+    .split('|')
+    .map((cell) => cell.replace(/\u0000/g, '|').trim())
+}
+
+function structuredAssertions(text) {
+  const lines = String(text || '').split('\n')
+  const assertions = []
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^\s*\|/.test(lines[index])) continue
+    const header = tableCells(lines[index]).map((cell) => cell.toLowerCase())
+    const contractAt = header.indexOf('contract_id')
+    const assertionAt = header.indexOf('testable_assertion')
+    if (contractAt === -1 || assertionAt === -1) continue
+    for (let rowIndex = index + 2; rowIndex < lines.length && /^\s*\|/.test(lines[rowIndex]); rowIndex += 1) {
+      const cells = tableCells(lines[rowIndex])
+      if (/^CT\d+$/i.test(cells[contractAt] || '')) assertions.push(cells[assertionAt] || '')
+      index = rowIndex
+    }
+  }
+  return assertions
+}
+
 // Tokens that already pass the validator's camelCase ban or are too short to
 // usefully constrain. Excluded so the vocabulary stays signal-heavy.
 const VOCAB_STOPWORDS = new Set([
@@ -60,7 +87,8 @@ export function extractDesignVocabulary(text) {
   if (typeof text !== 'string' || text.length === 0) return vocab
   const spanRe = backtickSpanPattern()
   let span
-  while ((span = spanRe.exec(text)) !== null) {
+  const assertions = structuredAssertions(text).join('\n')
+  while ((span = spanRe.exec(assertions)) !== null) {
     const inner = span[1]
     for (const match of inner.match(identTokenPattern()) || []) {
       // Require at least one identifier-like character or a dot — drops bare digits.

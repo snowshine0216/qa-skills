@@ -60,9 +60,15 @@ describe('runPhase5bReconciliation full integration (AC-WIRE-1..3, AC-FEEDBACK-*
     writeFileSync(join(runDir, 'xf_audit_summary.json'), JSON.stringify(priorSummary, null, 2) + '\n')
     const draftPath = join(runDir, 'drafts', 'qa_plan_phase5b_r1.md')
     writeFileSync(draftPath, mergedDraft)
+    const checkpointDeltaPath = join(runDir, 'context', 'checkpoint_delta_TEST-INT-1_phase5b_r1.md')
+    writeFileSync(checkpointDeltaPath, '## Removed XF Injections\n- [XF-xf_removed_tag] — duplicate after review\n')
 
     const state = { task: { latest_draft_path: draftPath, latest_draft_phase: 'phase5b', phase5b_round: 1 } }
-    const result = await runPhase5bReconciliation('TEST-INT-1', runDir, { draftPath, state })
+    const result = await runPhase5bReconciliation('TEST-INT-1', runDir, {
+      draftPath,
+      state,
+      checkpointDeltaPath,
+    })
 
     // (a) feedback jsonl has one row for the removed pattern.
     const jsonl = readFileSync(join(outputDir, 'xf_audit_feedback.jsonl'), 'utf8')
@@ -72,7 +78,7 @@ describe('runPhase5bReconciliation full integration (AC-WIRE-1..3, AC-FEEDBACK-*
       pattern_id: 'xf_removed_tag',
       original_verdict: 'APPLIED',
       post_review_verdict: 'OVERRIDDEN_BY_REVIEW',
-      reviewer_note: 'no reason given',
+      reviewer_note: 'duplicate after review',
     })
 
     // (b) xf_audit.json rewritten with flipped verdict.
@@ -93,6 +99,7 @@ describe('runPhase5bReconciliation full integration (AC-WIRE-1..3, AC-FEEDBACK-*
     const reconciledContent = readFileSync(reconciledPath, 'utf8')
     expect(reconciledContent).toMatch(/### Overridden by review/)
     expect(reconciledContent).toMatch(/\[XF-xf_removed_tag\]/)
+    expect(existsSync(`${reconciledPath}.accepted.json`)).toBe(true)
 
     // (e) state.task.latest_draft_path was updated.
     expect(state.task.latest_draft_path).toBe(reconciledPath)
@@ -151,6 +158,7 @@ describe('runPhase5bReconciliation full integration (AC-WIRE-1..3, AC-FEEDBACK-*
     // failing await. Caller's saveState (postValidatePhase5b) would persist the
     // pre-reconciliation path on resume.
     expect(state.task.latest_draft_path).toBe(originalDraftPath)
+    expect(existsSync(`${draftPath.replace(/\.md$/, '_reconciled.md')}.accepted.json`)).toBe(false)
   })
 
   it('AC-P5B-5: leaves no *.tmp.* files anywhere under runDir after successful reconciliation', async () => {

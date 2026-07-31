@@ -1,11 +1,6 @@
 // Phase-5a post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
-// homed: resolveDraftPath/resolvePreviousDraftPath, requestFulfillmentTracking
-// (batch-8 step 4), coverage-ledger/spine mapping (batch-8 step 7),
-// draftBoundaryHelpers (batch-8 step 13), auditSidecarShapeCheck +
-// reviewDispositionParsing (batch-8 step 15), runValidations (batch-8 step 1),
-// readRequiredText (batch-8 step 2).
-//
+// homed in the adjacent postValidate and workflow modules.
 // Split into postValidatePhase5a (draft resolution + no-diff gate + finalize)
 // and runPhase5aValidations (auxiliary state + the runValidations call) to
 // clear the 50-line function limit — pure structural split, same pattern as
@@ -34,7 +29,13 @@ import { validateExecutableSteps, validateInternalStateInvariants, validateNoDra
 import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
 import { buildVacuityLintCheck } from '../reviewContracts/fixtureVacuityContract.mjs'
+import { stampPreservationAuditState } from './materialOutputState.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
+import {
+  parseDraftRound,
+  resolveReadableReviewRoundPaths,
+  reviewRoundPaths,
+} from '../reviewLoop/reviewRoundPaths.mjs'
 import { isExhaustiveMode } from '../promptDrafting/exhaustiveDraftEnv.mjs'
 import { isDraftOverPriorityBudget } from '../promptDrafting/priorityBudget.mjs'
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
@@ -47,6 +48,7 @@ import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
 import { buildFixtureFeasibilityChecks } from './fixtureFeasibilityGate.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
+import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',
@@ -114,6 +116,8 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
   const designVocab = await loadDesignVocabulary(runDir, featureId)
   const overLensBudget = resolveOverLensBudget(state.task, afterContent)
   const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
+  const round = parseRoundFromDraftPath(afterPath)
+  const roundPaths = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round })
   // Task 4 risk traceability hard gate — legacy-inert; see riskTraceabilityGate.mjs.
   const riskTraceabilityChecks = await buildRiskTraceabilityChecks({ featureId, runDir, phaseId: 'phase5a', scenarios: parseQaPlan(afterContent).scenarios, reviewNotesContent })
   await runValidations('phase5a', runDir, [
@@ -145,15 +149,21 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
     ...buildFixtureCompatibilityCheck('phase5a fixture capability compatibility', afterContent, { run: state.run, phaseId: 'phase5a' }),
     // Task 5 (fix B2): zero-or-one bounded vacuity lint.
     ...buildVacuityLintCheck('phase5a fixture vacuity lint', afterContent, { run: state.run, phaseId: 'phase5a' }),
-  ])
+  ], {
+    failedOutputFiles: Object.values(roundPaths),
+  })
 }
 
 export async function postValidatePhase5a(featureId, runDir, state) {
-  const reviewNotesPath = join(runDir, 'context', `review_notes_${featureId}.md`)
-  const reviewDeltaPath = join(runDir, 'context', `review_delta_${featureId}.md`)
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
   const afterPath = await resolveDraftPath(state.task, runDir, 'phase5a')
-
+  const { reviewNotes: reviewNotesPath, reviewDelta: reviewDeltaPath } =
+    await resolveReadableReviewRoundPaths({
+      phaseId: 'phase5a',
+      featureId,
+      runDir,
+      round: parseDraftRound(afterPath),
+    })
   const reviewNotesContent = await readRequiredText(reviewNotesPath)
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
@@ -164,23 +174,26 @@ export async function postValidatePhase5a(featureId, runDir, state) {
   const afterContent = await applyPendingReviewNoticeAtBoundary(afterPath, await readRequiredText(afterPath), state.task, featureId)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(reviewDeltaContent)) {
+    await archiveReviewRoundMaterials({ phaseId: 'phase5a', featureId, runDir, round: parseDraftRound(afterPath) })
     throw new Error(formatStructuredHalt({
       phaseId: 'phase5a',
       reason: 'phase5a-no-diff',
       expectedInput: beforePath,
       expectedOutput: `${afterPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
-      nextAction: `Either edit ${afterPath} to address findings in context/review_notes_${featureId}.md, or set the Final Disposition in context/review_delta_${featureId}.md to '- accept', then run with --resume.`,
+      nextAction: `Either edit ${afterPath} to address findings in ${reviewNotesPath}, or set the Final Disposition in ${reviewDeltaPath} to '- accept', then run with --resume.`,
     }))
   }
 
   await runPhase5aValidations(featureId, runDir, state, { reviewNotesContent, reviewDeltaContent, beforeContent, afterContent, afterPath })
-
   logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
 
   state.task.current_phase = 'phase_5a_review_refactor'
   state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])
   updateLatestDraftMetadata(state.task, afterPath, 'phase5a')
   state.run.review_completed_at = new Date().toISOString()
+  await stampPreservationAuditState({
+    phaseId: 'phase5a', featureId, runDir, task: state.task, round: parseDraftRound(afterPath),
+  })
   await writeArtifactLookup(featureId, runDir)
   await saveState(state)
   console.log('PHASE_5A_COMPLETE')

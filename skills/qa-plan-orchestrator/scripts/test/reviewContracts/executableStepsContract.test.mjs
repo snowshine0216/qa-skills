@@ -23,9 +23,19 @@ describe('validateExecutableSteps', () => {
   })
 
   it('rejects legacy Setup:/Action:/Expected: labels', () => {
-    const result = validateExecutableSteps('Setup: do a thing\nAction: click it\nExpected: it works')
+    const result = validateExecutableSteps('- Setup: do a thing\n    - Action: click it\n        - Expected: it works')
     expect(result.failures.some((f) => f.includes('Setup sections are not allowed'))).toBe(true)
     expect(result.failures.some((f) => f.includes('Legacy Action:/Expected:'))).toBe(true)
+  })
+
+  it('does not reject ordinary prose that merely mentions an expected result', () => {
+    const result = validateExecutableSteps([
+      '- Delivery',
+      '    * <P1> preserve the contract',
+      '            - Read the documented expected-result note.',
+      '                - The rendered value matches the note labelled Expected: in the source.',
+    ].join('\n'))
+    expect(result.failures).not.toContain('Legacy Action:/Expected: labels are not allowed in script-driven XMindMark plans.')
   })
 
   it('flags banned vague phrases', () => {

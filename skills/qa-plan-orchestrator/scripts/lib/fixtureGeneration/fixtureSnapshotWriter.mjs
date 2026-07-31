@@ -43,6 +43,7 @@ export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/context/contextRules.mjs',
   // workflowState.mjs + runtimeEnv.mjs leaves (Batch 4)
   'scripts/lib/workflowState/draftDiscovery.mjs',
+  'scripts/lib/evidence/explicitJiraKeys.mjs',
   'scripts/lib/workflowState/phaseOrder.mjs',
   'scripts/lib/runtimeSetup/repoRootDiscovery.mjs',
   'scripts/lib/workflowState/requestModel.mjs',

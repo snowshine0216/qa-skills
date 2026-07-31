@@ -5,7 +5,7 @@
 // sibling module (rather than kept inline) purely to bring
 // runPhase5bReconciliation.mjs and this file both under the 200-line module
 // limit and applyReconciliationOutcome under the 50-line function limit.
-import { mkdir, readFile, appendFile } from 'node:fs/promises'
+import { mkdir, readFile, appendFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../../lib/json-io.mjs'
@@ -30,6 +30,8 @@ export async function applyReconciliationOutcome({ featureId, runDir, draftPath,
 
   // AC-WIRE-3: write the sibling _reconciled.md.
   const reconciledDraftPath = draftPath.replace(/\.md$/, '_reconciled.md')
+  const completionPath = `${reconciledDraftPath}.accepted.json`
+  await rm(completionPath, { force: true })
   await writeFileAtomic(reconciledDraftPath, reconciledDraftContent)
 
   // Overwrite xf_audit.json + xf_audit_summary.json.
@@ -41,6 +43,7 @@ export async function applyReconciliationOutcome({ featureId, runDir, draftPath,
   // Append jsonl feedback rows.
   const outputDir = resolveOutputDir(featureId)
   await emitFeedbackRows(reconciliation.overriddenPatterns, outputDir)
+  await writeJsonAtomic(completionPath, { status: 'complete' })
 
   // AC-P5B-4 sequencing fix: mutate state ONLY after every artifact write +
   // feedback append has succeeded. If any await above throws, ctx.state is

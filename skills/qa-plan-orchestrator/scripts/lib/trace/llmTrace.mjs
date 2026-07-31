@@ -34,6 +34,7 @@ import {
   classifyTokens,
   deriveCallId,
   promptSidecarPath,
+  usageSidecarPath,
 } from '../../../../../lib/run-trace/llm.mjs'
 import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
 import { recordStep } from './stepTrace.mjs'
@@ -114,7 +115,8 @@ export async function recordLlmCompletion(runDir, call = {}) {
     const base = await identify(runDir, call)
     const promptPath = promptSidecarPath(call.outputFile)
     const promptText = await readIfPresent(promptPath)
-    const { tokens, tokenSource } = classifyTokens({ outputText: call.output, promptText })
+    const usageSidecarText = await readIfPresent(usageSidecarPath(call.outputFile))
+    const { tokens, tokenSource } = classifyTokens({ outputText: call.output, promptText, usageSidecarText })
     await appendTrace(runDir, buildLlmCompletion({
       ...base,
       lifecycle: call.lifecycle,

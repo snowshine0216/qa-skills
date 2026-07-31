@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateCompressDispositionShape, groupDuplicateCandidates, applyCompressGroups, buildPriorityBudgetDiagnostic, parseCompressDispositionResult, validateCompressDispositionMembership } from '../../lib/promptDrafting/compressEngine.mjs'
+import { validateCompressDispositionShape, groupDuplicateCandidates, filterCompressEligiblePairs, applyCompressGroups, buildPriorityBudgetDiagnostic, parseCompressDispositionResult, validateCompressDispositionMembership } from '../../lib/promptDrafting/compressEngine.mjs'
 
 describe('validateCompressDispositionShape', () => {
   const merge = {
@@ -88,6 +88,41 @@ describe('groupDuplicateCandidates', () => {
   })
   it('returns [] when no pairs', () => {
     expect(groupDuplicateCandidates([])).toEqual([])
+  })
+})
+
+describe('filterCompressEligiblePairs — unchanged merge licence', () => {
+  const scenario = ({ title, appliesTo, value, expected, subcategory = 'Delivery' }) => ({
+    title,
+    subcategory,
+    ancestors: ['Core', subcategory],
+    block: [
+      `        * <P1> ${title}`,
+      `            - Applies to: ${appliesTo}`,
+      `            - Iterates: delivery-type = ${value}`,
+      `            - Select ${value}`,
+      `                - ${expected}`,
+    ].join('\n'),
+  })
+
+  const eligibleA = scenario({ title: 'deliver — snapshot', appliesTo: 'Library-Dashboard/history', value: 'snapshot', expected: 'snapshot delivery is saved' })
+  const eligibleB = scenario({ title: 'deliver — email', appliesTo: 'Library-Dashboard/history', value: 'email', expected: 'email delivery is saved' })
+  const crossSurface = scenario({ title: 'deliver — workstation', appliesTo: 'Workstation-Dashboard/history', value: 'workstation', expected: 'workstation delivery is saved' })
+  const divergentExpected = scenario({ title: 'deliver — disabled', appliesTo: 'Library-Dashboard/history', value: 'disabled', expected: 'the delivery control is hidden' })
+
+  it('keeps same-surface pairs whose steps and expected results differ only by iterated value', () => {
+    const pairs = [{ a: eligibleA.title, b: eligibleB.title, ratio: 0.95 }]
+    expect(filterCompressEligiblePairs(pairs, [eligibleA, eligibleB])).toEqual(pairs)
+  })
+
+  it('filters cross-surface and expected-result-incompatible pairs before grouping or dispatch', () => {
+    const pairs = [
+      { a: eligibleA.title, b: eligibleB.title, ratio: 0.95 },
+      { a: eligibleA.title, b: crossSurface.title, ratio: 0.95 },
+      { a: eligibleA.title, b: divergentExpected.title, ratio: 0.95 },
+    ]
+    expect(filterCompressEligiblePairs(pairs, [eligibleA, eligibleB, crossSurface, divergentExpected]))
+      .toEqual([pairs[0]])
   })
 })
 

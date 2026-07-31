@@ -19,10 +19,10 @@ import { runSingleAgent } from '../spawnAgents.mjs'
  * attempt is available); 'fail' throws before any dispatch, preserving the
  * existing spine untouched.
  */
-export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, env, siblingFeedbackRedispatch = false }) {
+export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, decision, collapseDecisions = {}, capabilityMatrixPaths, capabilitySlug, manifestState, env, siblingFeedbackRedispatch = false }) {
   let spine = await loadExistingSpineOrThrow(spinePath, featureId)
   if (!spine) {
-    const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
+    const prompt = buildSpineResolverPrompt({ featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug, siblingManifest: manifestState.manifest })
     await runSingleAgent(`spine-${featureId}`, prompt, spinePath, { phaseId: 'phase2_5', runDir, agentName: 'qa-spine-resolver' })
     // Under orchestrator dispatch this throws OrchestratorSpawnSignal (relayed
     // by runPhaseCli as SPAWN_MANIFEST); control returns here only after --resume.
@@ -34,7 +34,7 @@ export async function resolveOrDispatchSpine({ spinePath, featureId, runDir, dec
     // evidence was requested" — the only signal this integration treats as an
     // explicit evidence-refresh request is FQPO_FORCE_SIBLING_FETCH (spec §8).
     spine = await resolveSiblingSpine({
-      featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env, siblingFeedbackRedispatch,
+      featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug, spine, manifestState, env, siblingFeedbackRedispatch,
     })
   }
   return spine

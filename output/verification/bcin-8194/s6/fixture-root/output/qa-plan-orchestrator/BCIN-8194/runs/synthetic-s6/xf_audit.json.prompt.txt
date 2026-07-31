@@ -1,0 +1,2 @@
+Audit the cross-functional reservoir against the BCIN-8194 coverage ledger. Preserve CT39 as an
+independent wire-contract scenario and explain every APPLIED, ALREADY_COVERED, or SKIPPED verdict.

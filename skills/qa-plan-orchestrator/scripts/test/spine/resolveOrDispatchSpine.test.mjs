@@ -10,7 +10,7 @@
 // pins the SAME behavior at the runPhase2_5 entrypoint and is unchanged by
 // this extraction.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveOrDispatchSpine } from '../../lib/spine/resolveOrDispatchSpine.mjs'
@@ -85,5 +85,32 @@ describe('resolveOrDispatchSpine', () => {
     expect(caught).toBeInstanceOf(OrchestratorSpawnSignal)
     expect(caught.manifestPath).toContain(`spine-${featureId}-manifest.json`)
     expect(caught.message).toMatch(/^SPAWN_MANIFEST: /)
+  })
+
+  it('fresh dispatch includes recorded collapse rejects in the resolver request', async () => {
+    savedEnv = { ...process.env }
+    process.env.SPAWN_BRIDGE = 'orchestrator'
+    const featureId = 'BCIN-8194'
+    const runDir = tempDir('resolve-spine-run-')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const args = {
+      ...await baseArgs(featureId, runDir),
+      collapseDecisions: {
+        'subscription-delivery-type-selector-options:unaffected-sibling-delivery-option': {
+          verdict: 'reject', rationale: null, evidence_refs: [],
+          decided_by: 'xuyin', decided_at: '2026-07-31T06:18:47.543Z',
+        },
+      },
+    }
+    let caught = null
+    try {
+      await resolveOrDispatchSpine(args)
+    } catch (err) {
+      caught = err
+    }
+    const manifest = JSON.parse(readFileSync(caught.manifestPath, 'utf8'))
+    const task = manifest.requests[0].openclaw.args.task
+    expect(task).toContain('subscription-delivery-type-selector-options:unaffected-sibling-delivery-option = reject')
+    expect(task).toContain('no rationale supplied')
   })
 })

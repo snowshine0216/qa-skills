@@ -1,8 +1,8 @@
 // Pure: which proposed collapses may proceed, and which the run has to stop and
 // ask about.
 //
-// There is exactly ONE path to `confirmed`: a complete, valid decision filed
-// under the proposal's own `<dimension>:<class>` key. No confidence signal the
+// There is exactly ONE path to `confirmed`: a complete, valid decision whose
+// semantic identity matches the proposal (or a proven legacy alias). No confidence signal the
 // resolver emits — `equivalence_status: "verified"`, a `collapse_supports` tag,
 // a long evidence list — moves a proposal out of `pending`, and neither does a
 // decision about any other key.
@@ -18,6 +18,8 @@
 // `reject` is not "unconfirmed". It is an answer on file that this collapse must
 // not happen, so a spine that proposes it again is a spine to re-resolve — not a
 // question to ask a second time.
+
+import { resolveCollapseDecision } from './collapseDecisionIdentity.mjs'
 
 /** The two answers `--confirm-collapse` accepts. */
 export const COLLAPSE_VERDICTS = Object.freeze(['accept', 'reject'])
@@ -48,14 +50,15 @@ export function isCompleteDecision(decision) {
  * rejected — the caller does not have to re-derive the halt condition from
  * three array lengths and get it subtly wrong.
  */
-export function partitionCollapseProposals({ proposals = [], decisions = {} } = {}) {
+export function partitionCollapseProposals({ proposals = [], decisions = {}, aliases } = {}) {
   const confirmed = []
   const rejected = []
   const pending = []
 
   for (const proposal of proposals) {
-    // Own key only. Not a dimension-level wildcard, not a neighbouring class.
-    const decision = Object.hasOwn(decisions ?? {}, proposal.key) ? decisions[proposal.key] : null
+    // Semantic-bearing exact decision first, then the explicit legacy alias
+    // registry. Legacy accepts without a provable member set must be renewed.
+    const decision = resolveCollapseDecision({ proposal, decisions, aliases })
     if (!isCompleteDecision(decision)) {
       pending.push(proposal)
     } else if (decision.verdict === 'accept') {

@@ -70,8 +70,8 @@ describe('a family that was not requested declares nothing', () => {
     expect(paths).not.toContain(ctx(`figma_metadata_${FEATURE}.md`))
   })
 
-  it('declares no context evidence at all when no family was requested', () => {
-    expect(outs(io({}))).toEqual([])
+  it('still declares the pre-fan-out key inventory when no family was requested', () => {
+    expect(outs(io({}))).toEqual([ctx(`phase1_key_inventory_${FEATURE}.json`)])
   })
 
   it('ignores an unrecognised family rather than inventing paths for it', () => {
@@ -79,6 +79,7 @@ describe('a family that was not requested declares nothing', () => {
       .toEqual([
         join(RUN_DIR, 'phase1_jira_output.md'),
         join(RUN_DIR, 'phase1_gitlab_output.md'),
+        ctx(`phase1_key_inventory_${FEATURE}.json`),
         ctx(`jira_issue_${FEATURE}.md`),
         ctx(`jira_related_issues_${FEATURE}.md`),
       ])

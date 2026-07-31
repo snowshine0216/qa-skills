@@ -1,0 +1,15 @@
+{
+  "updated_at": "2026-07-31T10:26:00.000Z",
+  "current_phase": "phase_6_quality_refactor",
+  "overall_status": "in_progress",
+  "backtest": {
+    "as_of": "2026-07-19",
+    "exclude_defects": true
+  },
+  "provisional": [
+    {
+      "kind": "figma-pending",
+      "created_at": "2026-07-31T10:03:00.000Z"
+    }
+  ]
+}

@@ -84,6 +84,20 @@ describe('buildStageFileMap', () => {
     expect(map['phase5b::attempt::3'].candidates[2].path).toBe('drafts/qa_plan_phase5b_r3.md')
   })
 
+  it('maps every exhaustive Phase 4a shard usage sidecar as its own cost row', () => {
+    const map = buildStageFileMap({
+      featureId: 'F123',
+      task: { phase4a_round: 2, phase4a_shards: ['grid', 'history'] },
+    })
+    expect(map['phase4a::shard::grid::attempt::2']).toEqual({
+      stage: 'phase4a::shard::grid',
+      attempt: 2,
+      path: 'drafts/qa_plan_phase4a_shard_grid_r2.md.usage.json',
+    })
+    expect(map['phase4a::shard::history::attempt::1'].path)
+      .toBe('drafts/qa_plan_phase4a_shard_history_r1.md.usage.json')
+  })
+
   it('defaults attempt 1 when task does not have the round key', () => {
     const map = buildStageFileMap({
       featureId,

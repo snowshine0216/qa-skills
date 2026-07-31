@@ -151,6 +151,38 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
   })
 
+  it('keeps phase-specific fan-out manifests distinct in one output directory', async () => {
+    const dispatch = async (phaseId, agentId, prompt) => {
+      try {
+        await runSourceFamilyAgents(
+          [{
+            agentId,
+            agentName: 'qa-evidence-jira',
+            prompt,
+            outputFile: join(tmpDir, `${agentId}.md`),
+          }],
+          { phaseId }
+        )
+      } catch (error) {
+        if (error instanceof OrchestratorSpawnSignal) return error.manifestPath
+        throw error
+      }
+      throw new Error('Expected OrchestratorSpawnSignal to be thrown')
+    }
+
+    const phase1Manifest = await dispatch('phase1', 'jira-source', 'Phase 1 request')
+    const phase4cManifest = await dispatch('phase4c', 'compression-auditor', 'Phase 4c request')
+
+    expect(phase1Manifest).toBe(join(tmpDir, '.orch-phase1-manifest.json'))
+    expect(phase4cManifest).toBe(join(tmpDir, '.orch-phase4c-manifest.json'))
+    expect(phase1Manifest).not.toBe(phase4cManifest)
+
+    const phase1 = JSON.parse(await readFile(phase1Manifest, 'utf8'))
+    const phase4c = JSON.parse(await readFile(phase4cManifest, 'utf8'))
+    expect(phase1.requests[0].openclaw.args.task).toBe('Phase 1 request')
+    expect(phase4c.requests[0].openclaw.args.task).toBe('Phase 4c request')
+  })
+
   it('reuses existing output files and does not emit a manifest', async () => {
     const aPath = join(tmpDir, 'a.md')
     const bPath = join(tmpDir, 'b.md')
@@ -160,13 +192,81 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     const results = await runSourceFamilyAgents([
       { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: aPath },
       { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: bPath },
-    ])
+    ], { phaseId: 'phase4a' })
 
     expect(results).toHaveLength(2)
     expect(results[0].status).toBe('completed')
     expect(results[0].output).toContain('done A')
     expect(results[1].status).toBe('completed')
     expect(results[1].output).toContain('done B')
+    const usage = JSON.parse(await readFile(`${aPath}.usage.json`, 'utf8'))
+    expect(usage).toMatchObject({ schema_version: 1, source: 'estimated' })
+    expect(usage.output_tokens).toBeGreaterThan(0)
+  })
+
+  it('preserves a valid exact usage sidecar beside a cached fragment', async () => {
+    const outputFile = join(tmpDir, 'exact.md')
+    const exact = {
+      schema_version: 1, source: 'exact', input_tokens: 100, output_tokens: 200,
+      cache_read_tokens: 25, cache_creation_tokens: 5,
+    }
+    await writeFile(outputFile, 'completed fragment\n', 'utf8')
+    await writeFile(`${outputFile}.usage.json`, `${JSON.stringify(exact)}\n`, 'utf8')
+
+    await runSourceFamilyAgents([
+      { agentId: 'agent-exact', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile },
+    ], { phaseId: 'phase4a' })
+
+    expect(JSON.parse(await readFile(`${outputFile}.usage.json`, 'utf8'))).toEqual(exact)
+  })
+
+  it('replaces a malformed cached usage sidecar with a valid estimate', async () => {
+    const outputFile = join(tmpDir, 'malformed.md')
+    await writeFile(outputFile, 'completed fragment with enough content to estimate\n', 'utf8')
+    await writeFile(`${outputFile}.usage.json`, `${JSON.stringify({
+      schema_version: 1, source: 'exact', input_tokens: 0, output_tokens: 0,
+      cache_read_tokens: 0, cache_creation_tokens: 0,
+    })}\n`, 'utf8')
+
+    await runSourceFamilyAgents([
+      { agentId: 'agent-malformed', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile },
+    ], { phaseId: 'phase4a' })
+
+    const replacement = JSON.parse(await readFile(`${outputFile}.usage.json`, 'utf8'))
+    expect(replacement).toMatchObject({ schema_version: 1, source: 'estimated' })
+    expect(replacement.output_tokens).toBeGreaterThan(0)
+  })
+
+  it('does not add undeclared usage sidecars to non-Phase-4a fan-outs', async () => {
+    const outputFile = join(tmpDir, 'phase1.md')
+    await writeFile(outputFile, 'completed evidence output\n', 'utf8')
+
+    await runSourceFamilyAgents([
+      { agentId: 'agent-phase1', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile },
+    ], { phaseId: 'phase1' })
+
+    await expect(readFile(`${outputFile}.usage.json`, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('dispatches only missing outputs when clean siblings are already cached', async () => {
+    const aPath = join(tmpDir, 'a.md')
+    const bPath = join(tmpDir, 'b.md')
+    await writeFile(aPath, 'clean cached shard\n', 'utf8')
+
+    let signal
+    try {
+      await runSourceFamilyAgents([
+        { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: aPath },
+        { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: bPath },
+      ])
+    } catch (error) {
+      signal = error
+    }
+
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.requests[0].openclaw.args.label).toBe('agent-b')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(bPath)
   })
 })
 

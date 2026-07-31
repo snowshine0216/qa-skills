@@ -50,6 +50,12 @@ export async function findLatestPhaseDraftPath(runDir, phaseId) {
   return rounds[0]?.path || ''
 }
 
+async function resolveAcceptedReconciledDraftPath(task, runDir, phaseId) {
+  if (task?.latest_draft_phase !== phaseId) return ''
+  const path = normalizeDraftPath(runDir, task.latest_draft_path)
+  return path.endsWith('_reconciled.md') && await fileExists(path) ? path : ''
+}
+
 // An optional phase (phase4c before phase4b, phase4_5 before phase5a) only
 // supplies the baseline when its draft is REAL and CURRENT — present, non-empty,
 // and at least as new as the draft of the phase it interposes on.
@@ -112,6 +118,8 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId) {
   const previousPhase = interposedDraftOnDisk ? interposedPhase : previousMap[phaseId]
   if (!previousPhase) throw new Error(`No previous draft mapping configured for ${phaseId}`)
 
+  const acceptedDraftPath = await resolveAcceptedReconciledDraftPath(task, runDir, previousPhase)
+  if (acceptedDraftPath) return acceptedDraftPath
   const latestPhaseDraft = await findLatestPhaseDraftPath(runDir, previousPhase)
   if (latestPhaseDraft) return latestPhaseDraft
 

@@ -61,7 +61,7 @@ describe('buildFeatureKeywordBagReport — enriched sources, caps, sorted output
       draftMarkdown: 'gammadraft',
       coverageLedgerText: 'deltaledger',
     })
-    expect(report.keywords).toEqual(['alphasummary', 'betadescription', 'deltaledger', 'gammadraft'].sort())
+    expect(report.keywords).toEqual(['alphasummary', 'betadescription', 'deltaledger', 'gammadraft'])
   })
 
   it('emits sources_used in fixed source order with char_count + token_count_before_dedupe', () => {
@@ -120,6 +120,27 @@ describe('buildFeatureKeywordBagReport — enriched sources, caps, sorted output
       featureSummary: '', featureDescription: '', draftMarkdown: '', coverageLedgerText: '',
     })
     expect(report.keywords.length).toBe(400)
+    expect(report.keywords).toEqual([...report.keywords].sort())
+  })
+
+  it('keeps decisive high-frequency feature terms beyond the old lexical 400-token cutoff', () => {
+    const lexicalNoise = Array.from({ length: 420 }, (_, index) => `alpha${String(index).padStart(3, '0')}`)
+    const report = buildFeatureKeywordBagReport({
+      phase1Keywords: [...lexicalNoise, 'snapshot', 'subscription', 'snapshot', 'subscription', 'snapshot'].join(' '),
+    })
+    expect(report.keywords).toContain('snapshot')
+    expect(report.keywords).toContain('subscription')
+    expect(report.keywords).toEqual([...report.keywords].sort())
+  })
+
+  it('uses source priority before lexical order when selecting the capped set', () => {
+    const analysisNoise = Array.from({ length: 400 }, (_, index) => `alpha${String(index).padStart(3, '0')}`).join(' ')
+    const report = buildFeatureKeywordBagReport({
+      jiraLabels: ['zebralabel'],
+      phase1Keywords: analysisNoise,
+    })
+    expect(report.keywords).toContain('zebralabel')
+    expect(report.keywords).not.toContain('alpha399')
     expect(report.keywords).toEqual([...report.keywords].sort())
   })
 

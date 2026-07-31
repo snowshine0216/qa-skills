@@ -26,6 +26,11 @@ describe('the two fixtures agree with each other', () => {
     expect(LIVE.change_ids).toContain('PR-23950')
     expect(LIVE.change_ids).toContain('PR-23969')
   })
+
+  it('quarantines the adjacency-only PR through its post-cutoff source key', () => {
+    expect(BACKTEST.change_ids).not.toContain('PR-24100')
+    expect(BACKTEST.excluded_by_key['PR-24100']).toBe('BCIN-9168')
+  })
 })
 
 describe('live mode is unchanged', () => {
@@ -62,7 +67,7 @@ describe('backtest mode — the shrink is expected, and the leak is the failure'
     const outcome = compareChangeSetRecall({ ...args, traceabilityText: tableOf(BACKTEST.change_ids) })
     expect(outcome.ok).toBe(true)
     expect(outcome.missing).toEqual([])
-    expect(outcome.goldenCount).toBe(19)
+    expect(outcome.goldenCount).toBe(18)
   })
 
   it('FAILS when an excluded id comes back — that is the cutoff leaking, not extra recall', () => {

@@ -17,6 +17,7 @@ import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmU
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { selectPromotionSource, promoteAndWriteFinalPlan, writeFinalizationCompanions } from './phase7PlanPromotion.mjs'
 import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { clearPhaseHalt, persistPhaseHalt } from '../workflowState/phaseHaltPersistence.mjs'
 
 export { selectPromotionSource }
 
@@ -31,6 +32,17 @@ export const TEAMS_NOTIFY_STEP = 'teams_notify'
 
 export async function runPhase7(featureId, runDir, dryRun = false) {
   const state = await loadState(featureId, runDir)
+  const priorFinalizedAt = state.run.finalized_at ?? null
+  try {
+    await finalizePhase7({ featureId, runDir, dryRun, state })
+  } catch (error) {
+    state.run.finalized_at = priorFinalizedAt
+    await persistPhaseHalt({ featureId, runDir, phaseId: 'phase7', state, error })
+    throw error
+  }
+}
+
+async function finalizePhase7({ featureId, runDir, dryRun, state }) {
   // Item 5.5: read ONCE, pass explicitly through every finalization surface
   // below (the committed plan text, the final summary, and both notification
   // cards) — never re-derived per surface.
@@ -41,6 +53,7 @@ export async function runPhase7(featureId, runDir, dryRun = false) {
   const companions = await writeFinalizationCompanions({ featureId, runDir, pendingReview, ...promoted })
 
   state.task.current_phase = 'phase_7_finalization'
+  clearPhaseHalt({ phaseId: 'phase7', state })
   state.task.overall_status = 'completed'
 
   await applyPostFinalizationHooks({ featureId, runDir, state, pendingReview })

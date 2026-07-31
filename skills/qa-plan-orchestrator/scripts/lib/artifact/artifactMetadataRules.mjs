@@ -31,6 +31,8 @@ const ARTIFACT_KIND_RULES = [
   [/^checkpoint_audit_/, { artifactKey: 'checkpoint_audit', artifactKind: 'checkpoint_audit', sourceFamily: 'workflow', policyTag: 'checkpoint' }],
   [/^checkpoint_delta_/, { artifactKey: 'checkpoint_delta', artifactKind: 'checkpoint_delta', sourceFamily: 'workflow', policyTag: 'checkpoint' }],
   [/^quality_delta_/, { artifactKey: 'quality_delta', artifactKind: 'quality_delta', sourceFamily: 'workflow', policyTag: 'quality' }],
+  [/^qa_plan_phase/, { artifactKey: 'qa_plan_draft', artifactKind: 'qa_plan_draft', sourceFamily: 'workflow', policyTag: 'draft' }],
+  [/^coverage_preservation_audit_/, { artifactKey: 'coverage_preservation_audit', artifactKind: 'coverage_preservation_audit', sourceFamily: 'workflow', policyTag: 'coverage' }],
   [/^research_phase4a_/, { artifactKey: 'research_phase4a', artifactKind: 'research_phase4a', sourceFamily: 'workflow', policyTag: 'bounded_research' }],
   [/^research_phase4b_/, { artifactKey: 'research_phase4b', artifactKind: 'research_phase4b', sourceFamily: 'workflow', policyTag: 'bounded_research' }],
   [/^research_phase5a_/, { artifactKey: 'research_phase5a', artifactKind: 'research_phase5a', sourceFamily: 'workflow', policyTag: 'bounded_research' }],
@@ -55,6 +57,9 @@ function fallbackArtifactKind(stem) {
 }
 
 function inferSourcePhase(filename) {
+  const phaseDraft = filename.match(/^qa_plan_(phase\w+)_/i)?.[1]
+  const phaseAudit = filename.match(/^coverage_preservation_audit_(phase\w+)_/i)?.[1]
+  if (phaseDraft || phaseAudit) return (phaseDraft || phaseAudit).replace(/^phase/i, 'Phase ')
   if (filename.startsWith('knowledge_pack_summary_')) return 'Phase 0';
   if (filename.startsWith('coverage_ledger_')) return 'Phase 3';
   if (filename.startsWith('knowledge_pack_retrieval_')) return 'Phase 3';
@@ -95,10 +100,11 @@ function findPhaseRequiredBy(requirementIds, task = {}) {
 export function detectArtifactMetadata(filename, task = {}) {
   const stem = basename(filename, '.md');
   const base = matchArtifactKindRule(stem) ?? fallbackArtifactKind(stem);
-  const requirementIds = findRequirementIds(`context/${filename}`, task);
+  const filePath = filename.includes('/') ? filename : `context/${filename}`;
+  const requirementIds = findRequirementIds(filePath, task);
   return {
     ...base,
-    sourcePhase: inferSourcePhase(filename),
+    sourcePhase: inferSourcePhase(stem),
     phaseRequiredBy: findPhaseRequiredBy(requirementIds, task),
     requirementIds: requirementIds.length > 0 ? requirementIds.join(', ') : '—',
     satisfiesUserRequest: requirementIds.length > 0 ? 'yes' : 'no',

@@ -1,0 +1,15 @@
+{
+  "requests": [
+    {
+      "openclaw": {
+        "agentName": "qa-xf-auditor",
+        "args": {
+          "label": "xf-audit-BCIN-8194-r1",
+          "mode": "run",
+          "runtime": "subagent",
+          "output_file": "xf_audit.json"
+        }
+      }
+    }
+  ]
+}

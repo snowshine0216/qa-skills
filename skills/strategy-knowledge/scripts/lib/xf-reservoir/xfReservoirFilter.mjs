@@ -53,7 +53,7 @@ export function buildScoredEntries(eligible, queryTerms, tokenBagSurvivors, useT
     if (!hasQuery) return { entry, score: 1, matchedTerms: [] }
     const { score, matchedTerms } = scoreEntry(entry, queryTerms)
     return { entry, score, matchedTerms }
-  }).filter(({ score }) => score > 0)
+  })
   return { scored, mode: 'query' }
 }
 

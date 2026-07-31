@@ -3,6 +3,17 @@ import { fileExists, readJson } from '../../../../../lib/json-io.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { getSkillRoot } from '../workflowState/runStateIO.mjs'
 import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
+import {
+  parseDraftRound,
+  resolveReadableReviewRoundPaths,
+  reviewRoundPaths,
+} from '../reviewLoop/reviewRoundPaths.mjs'
+
+export {
+  parseDraftRound,
+  resolveReadableReviewRoundPaths,
+  reviewRoundPaths,
+} from '../reviewLoop/reviewRoundPaths.mjs'
 
 // Batch-5: split out of promptBuilders.mjs -- phase input/output PATH resolution
 // (draft paths, output files, prerequisite files) and the phase-4a/4c spawn-output-file
@@ -11,9 +22,9 @@ import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflo
 
 export const ROUND_TRACKED_PHASES = new Set(['phase4a', 'phase4b', 'phase5a', 'phase5b', 'phase6'])
 
-export function resolvePhaseOutputFile(phaseId, runDir, task = {}, kind = 'agent') {
+export function resolvePhaseOutputFile(phaseId, runDir, task = {}, kind = 'agent', options = {}) {
   if (!ROUND_TRACKED_PHASES.has(phaseId)) return join(runDir, `${phaseId}_output.md`)
-  const round = getNextPhaseRound(task, phaseId)
+  const round = options.round ?? getNextPhaseRound(task, phaseId)
   const suffix = kind === 'review' ? 'review_output' : 'output'
   return join(runDir, `${phaseId}_${suffix}_r${round}.md`)
 }
@@ -22,7 +33,7 @@ export function resolvePhaseOutputFile(phaseId, runDir, task = {}, kind = 'agent
 // the agent (so it works even when phase prerequisites are absent). Single
 // source of truth for cached-output detection in the max-attempts guardrail —
 // keeps naming in lock-step with buildPhase1Agents / resolvePhaseOutputFile.
-export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = {}) {
+export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = {}, options = {}) {
   if (phaseId === 'phase1') {
     const requestedSources = normalizeRequestedSourceFamilies(task.requested_source_families)
     const families = requestedSources.map((sourceFamily) => join(runDir, `phase1_${sourceFamily}_output.md`))
@@ -55,7 +66,7 @@ export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = 
     return [join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)]
   }
   const kind = phaseId === 'phase5a' || phaseId === 'phase5b' ? 'review' : 'agent'
-  return [resolvePhaseOutputFile(phaseId, runDir, task, kind)]
+  return [resolvePhaseOutputFile(phaseId, runDir, task, kind, options)]
 }
 
 export function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
@@ -73,6 +84,20 @@ export function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
     outputDraftPath: outputDrafts[phaseId] || null,
     reviewRubricPath: join(getSkillRoot(), 'references', 'review-rubric-phase5b.md'),
   }
+}
+
+/** Pure transformed-draft outputs owned by Phase 4b and Phase 6 producers. */
+export function resolveDraftMaterialOutputs(phaseId, featureId, runDir, task = {}, options = {}) {
+  const round = options.round ?? getNextPhaseRound(task, phaseId)
+  if (phaseId === 'phase4b') return [join(runDir, 'drafts', `qa_plan_phase4b_r${round}.md`)]
+  if (phaseId !== 'phase6') return []
+  return [
+    join(runDir, 'drafts', `qa_plan_phase6_r${round}.md`),
+    join(runDir, 'context', `quality_delta_${featureId}.md`),
+    ...(task.phase6_preservation_audit_written === true
+      ? [join(runDir, `coverage_preservation_audit_phase6_r${round}.json`)]
+      : []),
+  ]
 }
 
 function resolveLatestDraftPath(task, runDir) {
@@ -133,9 +158,35 @@ export function resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task =
   return requiredFiles[phaseId] || []
 }
 
+async function resolveReadablePhasePrerequisiteFiles(phaseId, featureId, runDir, task) {
+  const required = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
+  if (phaseId !== 'phase5b' && phaseId !== 'phase6') return required
+
+  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const phase5a = await resolveReadableReviewRoundPaths({
+    phaseId: 'phase5a',
+    featureId,
+    runDir,
+    round: Number(task.phase5a_round || parseDraftRound(paths.inputDraftPath)),
+  })
+  const phase5b = await resolveReadableReviewRoundPaths({
+    phaseId: 'phase5b',
+    featureId,
+    runDir,
+    round: Number(task.phase5b_round || parseDraftRound(paths.inputDraftPath)),
+  })
+  const replacements = new Map([
+    [join(runDir, 'context', `review_notes_${featureId}.md`), phase5a.reviewNotes],
+    [join(runDir, 'context', `review_delta_${featureId}.md`), phase5a.reviewDelta],
+    [join(runDir, 'context', `checkpoint_audit_${featureId}.md`), phase5b.reviewNotes],
+    [join(runDir, 'context', `checkpoint_delta_${featureId}.md`), phase5b.reviewDelta],
+  ])
+  return required.map((path) => replacements.get(path) || path)
+}
+
 export async function assertPhasePrerequisites(phaseId, featureId, runDir) {
   const task = await readRequiredJson(join(runDir, 'task.json'), 'task.json')
-  for (const filePath of resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)) {
+  for (const filePath of await resolveReadablePhasePrerequisiteFiles(phaseId, featureId, runDir, task)) {
     if (!(await fileExists(filePath))) {
       throw new Error(`Missing required prerequisite for ${phaseId}: ${filePath}`)
     }

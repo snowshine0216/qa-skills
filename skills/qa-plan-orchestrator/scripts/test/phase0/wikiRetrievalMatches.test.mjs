@@ -97,4 +97,33 @@ describe('retrieveWikiKnowledge — retrieval provenance (finding #6)', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('persists same-feature score adjustments and rejected-article reasons', async () => {
+    const { runDir, task, run } = buildContext()
+    try {
+      loadRelevantKnowledge.mockResolvedValue({
+        status: 'ok',
+        articles: [{
+          slug: 'prior-BCIN-1', title: 'Prior', body: 'x', score: 8,
+          matchedTerms: ['bcin-1', 'sort'],
+          scoreAdjustments: [{ code: 'same_feature_prior_output', scoreBefore: 16, scoreAfter: 8 }],
+        }],
+        rejectedArticles: [{
+          slug: 'stopword-noise', score: 0, matchedTerms: [],
+          reason: 'no_substantive_overlap', scoreAdjustments: [],
+        }],
+      })
+
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+
+      expect(run.wiki_knowledge_matches[0].scoreAdjustments).toEqual([
+        { code: 'same_feature_prior_output', scoreBefore: 16, scoreAfter: 8 },
+      ])
+      expect(run.wiki_knowledge_rejections).toEqual([{
+        slug: 'stopword-noise', score: 0, matchedTerms: [], reason: 'no_substantive_overlap',
+      }])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

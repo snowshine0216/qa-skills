@@ -44,10 +44,10 @@ function collectImplementationHeavyWordingFailures(content, designVocab) {
 export function validateExecutableSteps(content, options = {}) {
   const { designVocab = null } = options;
   const failures = [];
-  if (/setup:/i.test(content)) {
+  if (/^\s*[-*]\s+Setup:/im.test(content)) {
     failures.push('Setup sections are not allowed in script-driven XMindMark plans.');
   }
-  if (/(Action:|Expected:)/i.test(content)) {
+  if (/^\s*[-*]\s+(Action:|Expected:)/im.test(content)) {
     failures.push('Legacy Action:/Expected: labels are not allowed in script-driven XMindMark plans.');
   }
 

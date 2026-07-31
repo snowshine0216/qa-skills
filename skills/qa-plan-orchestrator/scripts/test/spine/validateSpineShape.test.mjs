@@ -32,7 +32,14 @@ describe('validateSpineShape — value-metadata entries (Task 4B, tolerant exten
         id: 'metric-data-type',
         values: [
           { value: 'Integer', role: 'representative', authorable: true, observability: { status: 'verified' } },
-          { value: 'Long', role: 'collapsed', collapsed_into: 'Integer', evidence_ids: ['CHG-7'] },
+          {
+            value: 'Long', role: 'collapsed', collapsed_into: 'Integer', evidence_ids: ['CHG-7'],
+            collapse_supports: 'shared-path',
+            collapse_mechanism: {
+              kind: 'shared-path', evidence_id: 'CHG-7',
+              locator: 'src/shared#branch', quote: 'Integer and Long enter this branch',
+            },
+          },
           { value: 'DateTime', role: 'promoted', promotion_reasons: ['R1'], evidence_ids: ['github-diff#nan-guard'] },
           'HTML',
         ],

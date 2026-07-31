@@ -15,14 +15,29 @@ const metricTypes = {
   ],
 }
 
+const groundedCollapse = (evidenceId, supports = 'shared-path') => ({
+  evidence_ids: [evidenceId],
+  supports,
+  mechanism: {
+    kind: supports,
+    evidence_id: evidenceId,
+    locator: 'src/shared#branch',
+    quote: 'Both values enter this branch',
+  },
+})
+
+const groundedInventory = (evidenceId) => new Map([
+  [evidenceId, 'src/shared#branch Both values enter this branch'],
+])
+
 describe('value equivalence', () => {
   it('substitutes an authorable representative instead of scheduling a block', () => {
     const result = partitionDimension(metricTypes, {
       priority: 'P1',
       representatives: { numeric: 'Integer', temporal: 'Date', textual: 'Text' },
-      collapse_evidence: { numeric: { evidence_ids: ['CHG-7'], supports: 'shared-path' } },
+      collapse_evidence: { numeric: groundedCollapse('CHG-7') },
       promotions: {},
-    })
+    }, groundedInventory('CHG-7'))
 
     expect(executableValues(result)).toEqual(['Integer', 'Date', 'Text'])
     expect(result.values.find(({ value }) => value === 'Long')).toMatchObject({
@@ -99,20 +114,15 @@ describe('evidenceResolver — frozen-inventory injection at the pure boundary',
   const decisionsFor = (priority) => ({
     priority,
     representatives: { group: 'Alpha' },
-    collapse_evidence: { group: { evidence_ids: ['eng-42'], supports: 'shared-path' } },
+    collapse_evidence: { group: groundedCollapse('eng-42') },
     promotions: {},
     boundary_canaries: {},
   })
 
-  it('resolves collapse evidence against a supplied Set inventory and accepts the collapse (P1)', () => {
+  it('does not treat Set membership alone as proof of the quoted mechanism (P1)', () => {
     const inventory = new Set(['eng-42'])
-    const result = partitionDimension(twoMemberDimension, decisionsFor('P1'), inventory)
-    expect(result.equivalence_status).toBe('verified')
-    expect(result.values.find(({ value }) => value === 'Beta')).toMatchObject({
-      role: 'collapsed',
-      collapsed_into: 'Alpha',
-      equivalence_status: 'verified',
-    })
+    expect(() => partitionDimension(twoMemberDimension, decisionsFor('P1'), inventory))
+      .toThrow(/structured collapse mechanism/i)
   })
 
   it('throws when a P1 collapse cites an id absent from the Set inventory', () => {
@@ -134,6 +144,8 @@ describe('evidenceResolver — frozen-inventory injection at the pure boundary',
   it('resolves collapse evidence against a supplied function inventory and accepts the collapse (P1)', () => {
     const known = new Set(['eng-42'])
     const inventoryFn = (id) => known.has(id)
+    inventoryFn.mechanismMatches = ({ evidence_id, locator, quote }) =>
+      evidence_id === 'eng-42' && locator === 'src/shared#branch' && quote === 'Both values enter this branch'
     const result = partitionDimension(twoMemberDimension, decisionsFor('P1'), inventoryFn)
     expect(result.equivalence_status).toBe('verified')
   })
@@ -148,5 +160,59 @@ describe('evidenceResolver — frozen-inventory injection at the pure boundary',
     const inventoryFn = () => false
     const result = partitionDimension(twoMemberDimension, decisionsFor('P2'), inventoryFn)
     expect(result.equivalence_status).toBe('unverified')
+  })
+})
+
+describe('BCIN-8194 grounded File/FTP equivalence', () => {
+  const value = (name, classId, evidenceId) => ({
+    value: name,
+    class_id: classId,
+    authorable: true,
+    evidence_ids: [evidenceId],
+    feasibility: { status: 'verified' },
+    observability: { status: 'verified' },
+  })
+
+  it('rejects a shared-path label backed only by separate route evidence', () => {
+    const dimension = {
+      id: 'subscription-delivery-type-selector-options',
+      values: [value('FTP', 'delivery-option', 'PR-FTP'), value('File', 'delivery-option', 'PR-FILE')],
+    }
+    expect(() => partitionDimension(dimension, {
+      priority: 'P1',
+      representatives: { 'delivery-option': 'FTP' },
+      collapse_evidence: {
+        'delivery-option': { supports: 'shared-path', evidence_ids: ['PR-FTP', 'PR-FILE'] },
+      },
+      promotions: {},
+    }, new Set(['PR-FTP', 'PR-FILE']))).toThrow(/structured collapse mechanism/i)
+  })
+
+  it('rejects a real evidence id paired with invented shared-path locator and quote text', () => {
+    const dimension = {
+      id: 'subscription-delivery-type-selector-options',
+      values: [value('FTP', 'delivery-option', 'PR-FTP'), value('File', 'delivery-option', 'PR-FILE')],
+    }
+    const evidence = groundedCollapse('PR-FTP')
+    expect(() => partitionDimension(dimension, {
+      priority: 'P1', representatives: { 'delivery-option': 'FTP' },
+      collapse_evidence: { 'delivery-option': evidence }, promotions: {},
+    }, new Map([
+      ['PR-FTP', 'FTP uses hasWebScheduleFTPPrivilege in ftp-option.ts'],
+      ['PR-FILE', 'File uses hasWebScheduleFilePrivilege in file-option.ts'],
+    ]))).toThrow(/structured collapse mechanism/i)
+  })
+
+  it('keeps independently evidenced File and FTP routes executable as grounded singleton classes', () => {
+    const dimension = {
+      id: 'subscription-delivery-type-selector-options',
+      values: [value('FTP', 'ftp-privilege-path', 'PR-FTP'), value('File', 'file-privilege-path', 'PR-FILE')],
+    }
+    const result = partitionDimension(dimension, {
+      priority: 'P1', representatives: {}, collapse_evidence: {}, promotions: {},
+    }, new Set(['PR-FTP', 'PR-FILE']))
+    expect(executableValues(result)).toEqual(['FTP', 'File'])
+    expect(result.values.map((entry) => entry.role)).toEqual(['representative', 'representative'])
+    expect(result.values.map((entry) => entry.evidence_ids)).toEqual([['PR-FTP'], ['PR-FILE']])
   })
 })

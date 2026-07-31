@@ -1,0 +1,9 @@
+{
+  "run_key": "synthetic-s6",
+  "started_at": "2026-07-31T11:00:00.000Z",
+  "finalized_at": "2026-07-31T11:08:00.000Z",
+  "version_at_start": "0.15.85.0",
+  "git_sha": "stage6-evidence",
+  "flags": ["--dry-run"],
+  "blocking_issues": []
+}

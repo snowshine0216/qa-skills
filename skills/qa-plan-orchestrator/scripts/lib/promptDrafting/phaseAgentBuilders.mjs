@@ -2,7 +2,11 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
-import { assertPhasePrerequisites, resolvePhasePaths, resolvePhaseOutputFile } from './phasePaths.mjs'
+import {
+  assertPhasePrerequisites,
+  resolvePhasePaths,
+  resolvePhaseOutputFile,
+} from './phasePaths.mjs'
 import { buildSingleRequest, prependRoundFeedback, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
 import { collectDraftScenariosForDuplicateGate } from './authoringPromptBlocks.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
@@ -11,6 +15,11 @@ import { agentNameForPhase } from '../spawn/agentNames.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
 import { collectCollapseEvidenceTopicalityAdvisories } from '../spine/collapseEvidenceTopicality.mjs'
+import {
+  parseDraftRound,
+  resolveReadableReviewRoundPaths,
+  reviewRoundPaths,
+} from '../reviewLoop/reviewRoundPaths.mjs'
 
 // Batch-5: split out of promptBuilders.mjs -- the two public per-phase agent-descriptor
 // builders. buildSinglePhaseReviewAgent was 61 lines (over the 50-line limit); its
@@ -45,13 +54,13 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, op
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5a branch: the duplicate-gate
 // pre-pass (mechanical overlapRatio scan + overflow-sidecar write) and the phase5a review
 // description text.
-async function buildPhase5aReviewDescription(featureId, runDir, task, paths) {
+async function buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths) {
     // Task 3.4 (spec §4 duplicate gate): mechanical overlapRatio pre-pass over
     // the input draft's real scenarios, rendered with the same formatter
     // phaseDescriptions/phase5a.mjs uses so both prompt-building paths stay
     // byte-identical in shape. Item 003 (criterion 16 / RD-Q2): the pure cap+slice
     // lives in phase5a.mjs; the overflow-sidecar WRITE is the I/O edge, here.
-    const round = getNextPhaseRound(task, 'phase5a')
+    const round = parseDraftRound(roundPaths.draft)
     const overflowSidecarPath = join(runDir, 'context', `duplicate_candidates_${featureId}_r${round}.md`)
     const { block: duplicateCandidatesBlock, overflowPairs } = formatDuplicateCandidatesBlock(
       findDuplicateCandidates(collectDraftScenariosForDuplicateGate(paths.inputDraftPath), DUPLICATE_GATE_THRESHOLD),
@@ -61,7 +70,7 @@ async function buildPhase5aReviewDescription(featureId, runDir, task, paths) {
       await writeFile(overflowSidecarPath, formatOverflowSidecar(overflowPairs), 'utf8')
     }
     const collapseAdvisoryPath = await writeCollapseEvidenceAdvisories(featureId, runDir)
-    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${runDir}/context/review_notes_${featureId}.md and ${runDir}/context/review_delta_${featureId}.md. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
+    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
 }
 
 async function writeCollapseEvidenceAdvisories(featureId, runDir) {
@@ -81,26 +90,44 @@ async function writeCollapseEvidenceAdvisories(featureId, runDir) {
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5b branch: the phase5b review
 // description text (no duplicate-gate pre-pass -- phase5b is a checkpoint audit, not a
 // duplicate scan).
-function buildPhase5bReviewDescription(featureId, runDir, paths) {
-  return `Read ${paths.inputDraftPath}, ${runDir}/context/review_notes_${featureId}.md, and ${runDir}/context/review_delta_${featureId}.md. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${runDir}/context/checkpoint_audit_${featureId}.md and ${runDir}/context/checkpoint_delta_${featureId}.md. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+function buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths) {
+  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+}
+
+async function resolveReviewRoundContext(phaseId, featureId, runDir, task, options) {
+  await assertPhasePrerequisites(phaseId, featureId, runDir)
+  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const round = options.round ?? getNextPhaseRound(task, phaseId)
+  return {
+    paths,
+    roundPaths: reviewRoundPaths({ phaseId, featureId, runDir, round }),
+    phase5aArtifacts: phaseId === 'phase5b'
+      ? await resolveReadableReviewRoundPaths({
+        phaseId: 'phase5a',
+        featureId,
+        runDir,
+        round: parseDraftRound(paths.inputDraftPath),
+      })
+      : null,
+  }
 }
 
 // Build a review-only agent descriptor for phase5a and phase5b.
 // The subagent writes review/delta artifacts only — it does NOT write the output draft.
-// The orchestrator (Claude) reads the delta and applies fixes to the draft directly.
+// The orchestrator dispatches qa-refactor to apply the accepted delta to a new draft.
 // Batch-5: this was 61 lines (over the 50-line limit) before the phase5a/phase5b
 // description branches moved to buildPhase5aReviewDescription/buildPhase5bReviewDescription.
-export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task) {
+export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task, options = {}) {
   if (phaseId !== 'phase5a' && phaseId !== 'phase5b') {
     throw new Error(`buildSinglePhaseReviewAgent only supports phase5a and phase5b, got: ${phaseId}`)
   }
-  await assertPhasePrerequisites(phaseId, featureId, runDir)
-  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const { paths, roundPaths, phase5aArtifacts } =
+    await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const description = phaseId === 'phase5a'
-    ? await buildPhase5aReviewDescription(featureId, runDir, task, paths)
-    : buildPhase5bReviewDescription(featureId, runDir, paths)
+    ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths)
+    : buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths)
 
   const prompt = `Role: ${phaseId} reviewer for feature QA planning (report-only).
 
@@ -130,8 +157,8 @@ ${USAGE_REPORTING_INSTRUCTION}`
     // same place every other phase is and the two cannot drift apart.
     agentName: agentNameForPhase(phaseId),
     prompt: finalPrompt,
-    outputFile: resolvePhaseOutputFile(phaseId, runDir, task, 'review'),
-    outputDraftPath: paths.outputDraftPath || '',
+    outputFile: roundPaths.reviewOutput,
+    outputDraftPath: roundPaths.draft,
     inputDraftPath: paths.inputDraftPath || '',
   }
 }

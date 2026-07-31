@@ -105,7 +105,7 @@ function pick(source, keys) {
  * was — a reader chasing a phase needs the call site, and `runPhase.mjs
  * phase4a` is what run.sh loops over.
  */
-export function phaseInvocationParams({ phaseId, featureId, runDir, task = {}, env = {} } = {}) {
+export function phaseInvocationParams({ phaseId, featureId, runDir, task = {}, env = {}, round = null } = {}) {
   const safeTask = task || {}
   const safeEnv = env || {}
   const tracedEnv = pick(safeEnv, TRACED_ENV_FLAGS)
@@ -118,7 +118,7 @@ export function phaseInvocationParams({ phaseId, featureId, runDir, task = {}, e
     // The round is read through the pipeline's own resolver, never recomputed —
     // a private `+ 1` here would drift from the file names the phase writes and
     // report the wrong round for the right draft.
-    ...(ROUND_TRACKED_PHASES.has(phaseId) ? { round: getNextPhaseRound(safeTask, phaseId) } : {}),
+    ...(ROUND_TRACKED_PHASES.has(phaseId) ? { round: round ?? getNextPhaseRound(safeTask, phaseId) } : {}),
     ...(Object.keys(tracedEnv).length > 0 ? { env: tracedEnv } : {}),
   }
 

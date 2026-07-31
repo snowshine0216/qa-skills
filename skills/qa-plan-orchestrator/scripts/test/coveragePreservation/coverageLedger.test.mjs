@@ -11,6 +11,23 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('extractAnalogGateCandidates — basic parsing', () => {
+  it('parses the live Linked Key Inventory table shape used by the Jira artifact', () => {
+    const content = `## Linked Key Inventory
+
+| relation | key | type | status | summary |
+| --- | --- | --- | --- | --- |
+| child | BCIN-7815 | Story | Done | Implement snapshot subscriptions |
+| linked_internal_defect | BCIN-9138 | Defect | Open | Snapshot delivery duplicates |
+| linked_customer_defect | BCIN-9165 | Bug | In Progress | History entry missing |
+| linked_internal_defect | DOC-832 | Defect | Done | Closed documentation issue |
+`
+
+    expect(extractAnalogGateCandidates(content)).toEqual([
+      expect.objectContaining({ knowledge_pack_row_id: 'BCIN-9138', title: 'Snapshot delivery duplicates' }),
+      expect.objectContaining({ knowledge_pack_row_id: 'BCIN-9165', title: 'History entry missing' }),
+    ])
+  })
+
   it('returns open "To Do" defects from the Open Defects section', () => {
     const content = `# Jira Related Issues: FEAT-1
 

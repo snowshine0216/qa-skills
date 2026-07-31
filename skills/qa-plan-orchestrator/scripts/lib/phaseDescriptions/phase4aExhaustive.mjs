@@ -74,7 +74,11 @@ Write ONLY your fragment to ${outputFragmentPath}. Your fragment is a subcategor
 - do NOT author the H1 title, the \`| Field | Value |\` metadata table, or the post-compress synthesis table — the orchestrator assembles those (the synthesis table is authored post-compress in 4b).
 - when your scenarios need pre-created fixtures, declare them under a \`## Pre-Requisites\` section with \`### \`-named fixture tables; when scenarios share a sign-in/open preamble, factor it into a \`## Common Setup\` section with \`### CS-${csPrefix}-N\` blocks (e.g. \`CS-${csPrefix}-1\`, \`CS-${csPrefix}-2\`...) — \`${csPrefix}\` is YOUR shard-unique prefix, not a shared counter. Reference each block the same way in scenario bullets (e.g. "From Common Setup CS-${csPrefix}-1"). Do NOT use a bare \`CS-N\` id: every other shard also numbers its own Common Setup blocks starting at 1, and the orchestrator union-merges blocks across shards by id — a bare \`CS-1\` from your shard colliding with a different \`CS-1\` from a sibling shard halts the whole assembly (HALT_PHASE4A_SHARD_COLLISION). The orchestrator union-merges these across shards, so declare only what YOUR shard needs.
 - every scenario bullet is prefixed with a priority tag \`* <P0>\`..\`* <P3>\` and uses plain user-observable leaf language (no camelCase/all-caps implementation tokens at leaf depth ≥ 8 spaces).
+- use this exact indentation grammar: indent 0 = \`- <subcategory>\`; indent 4 = \`* <P#> <scenario>\`; indent 8 = metadata leaves beginning with \`Applies to:\`, \`Iterates:\`, or \`Traces:\`; indent 12 = atomic action steps; indent 16 = their observable expected-outcome leaves. Do not add \`Setup:\`, \`Action:\`, or \`Expected:\` labels.
+- under each \`### CS-${csPrefix}-N\` Common Setup heading, indent every setup step exactly 4 spaces. A flush-left \`- \` terminates Common Setup and is interpreted as a new subcategory, so a flush-left setup step invalidates the fragment.
 - use the Unicode arrow "→" (U+2192), never the ASCII "->" digraph.
+
+Before returning, import and run the repository's real \`validatePhase4aFragment\` against THIS fragment. Return only after it reports \`ok: true\`; do not substitute bespoke grep checks.
 
 If ${runDir}/context/validator_feedback_phase4a_${featureId}.md exists, read it and address every listed failure first.`
 }

@@ -1,35 +1,31 @@
-// Pure: value-equivalence partitioning + validation for coverage-spine dimensions
-// (Task 4B; plan-constraints "Value equivalence and registry lifecycle").
-// The spine-resolver agent PROPOSES equivalence; this module deterministically
-// transforms ONLY the supplied decisions — semantic inference stays in the agent.
-// It never mutates its input, resolves every evidence id against the frozen
-// inventory supplied at the pure boundary (a bare id-token check when no inventory
-// is provided — free-text citations can never prove collapse either way), and
-// enforces the priority ladder: unresolved P0/P1 equivalence throws (blocks
-// finalization); unresolved P2/P3 runs one representative plus one applicable
-// boundary canary and records `equivalence_status: 'unverified'`. Collapsed values
-// are non-executable claims, never blocked units.
-//
-// INJECTION POINT: the frozen evidence inventory is a pure-boundary parameter
-// (`partitionDimension`'s third argument, or `decisions.evidence_inventory`) —
-// this module never sources it itself. Callers that skip it get bare id-shape
-// checking only, which can never prove collapse. The finalization gates MUST
-// pass the run's frozen evidence inventory here: Task 5's postValidatePhase5a
-// fixture gate and Task 6's phase7 promotion (`scripts/lib/final/phase7PlanPromotion.mjs`)
-// are where that wiring belongs — see `references/phase4b-contract.md`
-// "Value Equivalence Enforcement" for the normative statement.
+// Pure value-equivalence partitioning of supplied decisions and frozen evidence.
+// P0/P1 unresolved claims block; P2/P3 retain a representative plus boundary canary.
+import { COLLAPSE_SUPPORTS, collapseMechanismErrors, hasGroundedCollapseMechanism } from './collapseMechanism.mjs'
 
 export const VALUE_ROLES = Object.freeze(['representative', 'promoted', 'collapsed'])
 export const PROMOTION_REASON_CODES = Object.freeze(['R1', 'R2', 'R3', 'R4'])
-export const COLLAPSE_SUPPORTS = Object.freeze(['shared-path', 'common-oracle'])
+export { COLLAPSE_SUPPORTS }
 
 const isIdToken = (id) => typeof id === 'string' && id.length > 0 && !/\s/.test(id)
 
-// Frozen-inventory resolver: Set/Map/array/function/has-object all accepted.
-// null means "no inventory at this boundary" — ids must still be id-shaped tokens.
+// Set/Map/array/function/has-object accepted; null still requires id-shaped tokens.
 function evidenceResolver(inventory) {
   if (inventory == null) return isIdToken
-  if (typeof inventory === 'function') return (id) => isIdToken(id) && Boolean(inventory(id))
+  if (typeof inventory === 'function') {
+    const resolves = (id) => isIdToken(id) && Boolean(inventory(id))
+    if (typeof inventory.mechanismMatches === 'function') {
+      resolves.mechanismMatches = (mechanism) => inventory.mechanismMatches(mechanism)
+    }
+    return resolves
+  }
+  if (inventory instanceof Map) {
+    const resolves = (id) => isIdToken(id) && inventory.has(id)
+    resolves.mechanismMatches = ({ evidence_id, locator, quote }) => {
+      const content = String(inventory.get(evidence_id) ?? '')
+      return content.includes(locator) && content.includes(quote)
+    }
+    return resolves
+  }
   if (Array.isArray(inventory)) {
     const set = new Set(inventory)
     return (id) => isIdToken(id) && set.has(id)
@@ -55,8 +51,7 @@ function assertGroundedPromotion(value, promo, resolves) {
   }
 }
 
-// Pure per-class plan: representative (with authorable/observable substitution
-// before throwing), collapse-evidence resolution, and the P2/P3 boundary canary.
+// Pure per-class plan with representative substitution, proof, and P2/P3 canary.
 function classPlan({ classId, members, decisions, resolves, sampling, dimensionId }) {
   const candidates = members.filter((v) => !decisions.promotions?.[v.value])
   if (candidates.length === 0) return { representative: null, evidence: null, resolved: true, trivial: true, canary: null, declared: null }
@@ -70,10 +65,12 @@ function classPlan({ classId, members, decisions, resolves, sampling, dimensionI
   const remaining = candidates.filter((v) => v !== representative)
   const trivial = remaining.length === 0
   const evidence = decisions.collapse_evidence?.[classId] ?? null
-  const resolved = trivial || Boolean(
-    evidence && COLLAPSE_SUPPORTS.includes(evidence.supports) && idsResolve(evidence.evidence_ids, resolves),
-  )
+  const idsGrounded = evidence && COLLAPSE_SUPPORTS.includes(evidence.supports) && idsResolve(evidence.evidence_ids, resolves)
+  const resolved = trivial || Boolean(idsGrounded && hasGroundedCollapseMechanism(evidence, resolves))
   if (!resolved && !sampling) {
+    if (idsGrounded && !hasGroundedCollapseMechanism(evidence, resolves)) {
+      throw new Error(`class "${classId}" of dimension "${dimensionId}" needs a structured collapse mechanism with matching kind, evidence_id, locator, and quote`)
+    }
     throw new Error(`unresolved equivalence for class "${classId}" of dimension "${dimensionId}" — P0/P1 blocks finalization until shared-path/common-oracle evidence, promotion, or explicit reprioritization`)
   }
   const canaryName = decisions.boundary_canaries?.[classId]
@@ -81,7 +78,6 @@ function classPlan({ classId, members, decisions, resolves, sampling, dimensionI
   return { representative: representative.value, evidence, resolved, trivial, canary, declared }
 }
 
-// Shape one input value into the exact per-value contract for its planned role.
 function shapeValue(v, plan, decisions) {
   const base = { ...v, promotion_reasons: [], collapsed_into: null, covered_by_class: null, boundaries: v.boundaries ?? [] }
   const promo = decisions.promotions?.[v.value]
@@ -95,7 +91,8 @@ function shapeValue(v, plan, decisions) {
     const reason = plan.declared === v.value
       ? `declared representative for class "${classOf(v)}"`
       : `substituted authorable, observable representative for class "${classOf(v)}"${plan.declared ? ` (declared "${plan.declared}" was not eligible)` : ''}`
-    return { ...base, role: 'representative', reason, evidence_ids: [...(plan.evidence?.evidence_ids ?? [])], equivalence_status: plan.resolved ? 'verified' : 'unverified' }
+    const evidenceIds = plan.trivial ? (v.evidence_ids ?? []) : (plan.evidence?.evidence_ids ?? [])
+    return { ...base, role: 'representative', reason, evidence_ids: [...evidenceIds], equivalence_status: plan.resolved ? 'verified' : 'unverified' }
   }
   return {
     ...base,
@@ -105,6 +102,10 @@ function shapeValue(v, plan, decisions) {
     equivalence_status: plan.resolved ? 'verified' : 'unverified',
     collapsed_into: plan.representative,
     covered_by_class: classOf(v),
+    ...(plan.resolved ? {
+      collapse_supports: plan.evidence.supports,
+      collapse_mechanism: { ...plan.evidence.mechanism },
+    } : {}),
   }
 }
 
@@ -163,6 +164,9 @@ function collapsedErrors(entry, label) {
   const evidence = entry.evidence_ids ?? []
   if (entry.equivalence_status !== 'unverified' && !(evidence.length > 0 && evidence.every(isIdToken))) {
     return [`${label} "${entry.value}": collapsed value carries no resolvable collapse evidence (evidence_ids) — free-text citations cannot prove collapse`]
+  }
+  if (entry.equivalence_status !== 'unverified') {
+    return collapseMechanismErrors(entry, evidence, label)
   }
   return []
 }

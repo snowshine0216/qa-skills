@@ -10,7 +10,7 @@ export async function writeArtifactLookup(featureId, runDir) {
   const lookupPath = join(contextDir, `artifact_lookup_${featureId}.md`);
   const existing = await readExistingLookup(lookupPath);
   const task = await readJson(join(runDir, 'task.json'), {});
-  const rows = await buildRows(contextDir, featureId, existing, task);
+  const rows = await buildRows(runDir, contextDir, featureId, existing, task);
   if (rows.length === 0) {
     throw new Error('Artifact lookup requires at least one context artifact.');
   }
@@ -23,15 +23,25 @@ export async function writeArtifactLookup(featureId, runDir) {
   return lookupPath;
 }
 
-async function buildRows(contextDir, featureId, existing, task) {
-  const filenames = (await safeReadDir(contextDir))
+async function materialArtifactPaths(runDir, contextDir, featureId) {
+  const context = (await safeReadDir(contextDir))
     .filter((name) => name.endsWith('.md') || name.endsWith('.json'))
     .filter((name) => !name.startsWith(`artifact_lookup_${featureId}`))
     .filter((name) => !name.startsWith(`runtime_setup_${featureId}`))
-    .sort();
+    .map((name) => `context/${name}`);
+  const drafts = (await safeReadDir(join(runDir, 'drafts')))
+    .filter((name) => /^qa_plan_phase\w+_r\d+(?:_reconciled)?\.md$/.test(name))
+    .map((name) => `drafts/${name}`);
+  const root = (await safeReadDir(runDir))
+    .filter((name) => /^coverage_preservation_audit_phase\w+_r\d+\.json$/.test(name));
+  return [...context, ...drafts, ...root].sort();
+}
+
+async function buildRows(runDir, contextDir, featureId, existing, task) {
+  const filenames = await materialArtifactPaths(runDir, contextDir, featureId);
 
   return filenames.map((filename, index) => {
-    const filePath = `context/${filename}`;
+    const filePath = filename;
     const preserved = existing.get(filePath) || {};
     const metadata = detectArtifactMetadata(filename, task);
     return {

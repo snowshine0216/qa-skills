@@ -2,6 +2,11 @@
 // Pure helpers for word-boundary scoring of catalog entries against query terms.
 // Extracted from wikiRetrieval.mjs to keep that file under the 200-line soft target (AC-X-3).
 
+const STOPWORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'in', 'is',
+  'it', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'were', 'with',
+])
+
 // Escape a user-supplied query term for use inside a RegExp.
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -41,4 +46,24 @@ export function scoreEntry(entry, terms) {
     if (wordRe.test(searchText)) { score += 1; matched.add(term) }
   }
   return { score, matchedTerms: [...matched] }
+}
+
+export function filterSubstantiveTerms(terms) {
+  return terms.filter((term) => term.length > 1 && !STOPWORDS.has(term))
+}
+
+export function applySameFeaturePenalty(row, featureId) {
+  const key = String(featureId || '').trim().toLowerCase()
+  if (!key || row.score <= 0) return { ...row, scoreAdjustments: [] }
+  const source = String(row.entry.source || '').toLowerCase()
+  const sourceTokens = source.split(/[^a-z0-9-]+/).filter(Boolean)
+  if (!sourceTokens.includes('qa-plan-orchestrator') || !sourceTokens.includes(key)) {
+    return { ...row, scoreAdjustments: [] }
+  }
+  const score = Math.max(1, Math.floor(row.score / 2))
+  return {
+    ...row,
+    score,
+    scoreAdjustments: [{ code: 'same_feature_prior_output', scoreBefore: row.score, scoreAfter: score }],
+  }
 }

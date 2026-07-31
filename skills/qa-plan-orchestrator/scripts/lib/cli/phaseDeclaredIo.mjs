@@ -36,8 +36,12 @@
 // was in that sentence too until source 4 gave it the prior xf_audit.json its
 // dispatch decision really reads.)
 import { join } from 'node:path'
-import { resolvePhaseSpawnOutputFiles, resolvePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
+import { resolveDraftMaterialOutputs, resolvePhaseSpawnOutputFiles, resolvePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
 import { PHASE_TO_GATE } from '../workflowState/phasePipeline.mjs'
+import { resolvePhase0MaterialOutputs } from '../phase0/phase0MaterialOutputs.mjs'
+import { resolvePhase4cMaterialOutputs } from '../spawn/phase4cMaterialOutputs.mjs'
+import { reviewRoundMaterialOutputs } from '../reviewLoop/reviewRoundPaths.mjs'
+import { resolveXfMaterialOutputs } from '../xfAudit/xfMaterialOutputs.mjs'
 import { phase1EvidenceOutputs } from './phase1EvidenceOutputs.mjs'
 import { sharedArtifactInputs } from './sharedArtifactInputs.mjs'
 
@@ -107,18 +111,39 @@ const DECLARED_INPUTS = {
   },
 }
 
-function declaredOutputs(phaseId, featureId, runDir, task) {
+export function resolveMaterialPhaseOutputs(phaseId, featureId, runDir, task = {}, options = {}) {
+  if (phaseId === 'phase0') return resolvePhase0MaterialOutputs(featureId, runDir, task)
+  if (phaseId === 'phase4c') return resolvePhase4cMaterialOutputs(featureId, runDir, task, options)
+  if (phaseId === 'phase4_5') return resolveXfMaterialOutputs(runDir, task, options)
+  if (phaseId === 'phase4b' || phaseId === 'phase6') {
+    return resolveDraftMaterialOutputs(phaseId, featureId, runDir, task, options)
+  }
+  if (phaseId === 'phase5a' || phaseId === 'phase5b') {
+    const round = options.round ?? 1
+    return reviewRoundMaterialOutputs({
+      phaseId, featureId, runDir, round,
+      preservationAuditWritten: task[`${phaseId}_preservation_audit_written`] === true,
+    })
+  }
+  return []
+}
+
+function declaredOutputs(phaseId, featureId, runDir, task, options) {
+  const material = resolveMaterialPhaseOutputs(phaseId, featureId, runDir, task, options)
   if (phaseId === 'phase1') {
     return [
       ...resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task),
       ...phase1EvidenceOutputs(featureId, runDir, task),
+      ...material,
     ]
   }
   if (SPAWN_OUTPUT_PHASE_SET.has(phaseId)) {
-    return resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
+    const spawned = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task, options)
+    const usage = phaseId === 'phase4a' ? spawned.map((path) => `${path}.usage.json`) : []
+    return [...spawned, ...usage, ...material]
   }
   const resolve = NON_SPAWN_OUTPUTS[phaseId]
-  return resolve ? resolve(featureId, runDir) : []
+  return [...(resolve ? resolve(featureId, runDir) : []), ...material]
 }
 
 function declaredInputs(phaseId, featureId, runDir, task) {
@@ -153,10 +178,10 @@ function dedupeByPath(entries) {
  * required ones count toward the phase's input tally; both are traced, because
  * "this phase looked and found nothing" is a fact worth having.
  */
-export function declaredPhaseIo(phaseId, featureId, runDir, task = {}) {
+export function declaredPhaseIo(phaseId, featureId, runDir, task = {}, options = {}) {
   const safeTask = task || {}
   const inputs = dedupeByPath(declaredInputs(phaseId, featureId, runDir, safeTask))
-  const outputs = declaredOutputs(phaseId, featureId, runDir, safeTask)
+  const outputs = [...new Set(declaredOutputs(phaseId, featureId, runDir, safeTask, options))]
   return [
     ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
     ...outputs.map((path) => ({ direction: 'out', path, declared: true })),

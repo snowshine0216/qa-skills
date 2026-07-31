@@ -64,6 +64,11 @@ describe('phase0_5 (subprocess smoke)', () => {
     expect(res.stdout).toMatch(/HALT_UX_PREFLIGHT/)
     expect(res.stdout).toMatch(/never reached — browser: no window opened/)
     expect(res.stdout).not.toMatch(/showed unauthenticated markers/)
+    expect(existsSync(join(runDir, 'halt_phase0_5.md'))).toBe(true)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+      current_phase: 'phase_0_5_ux_preflight', overall_status: 'blocked',
+    })
+    expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).blocking_issues).toHaveLength(1)
   })
 
   it('halts with the login-wall reason when the design WAS reached but nobody is logged in', () => {

@@ -1,0 +1,47 @@
+{
+  "featureId": "BCIN-8194",
+  "query": "BCIN-8194 add the snapshot subscription with email delivery to the history panel",
+  "entries": [
+    {
+      "slug": "snapshot-subscription-email-delivery-facade-BCIN-8194",
+      "title": "Snapshot subscription email delivery facade BCIN-8194",
+      "tags": ["snapshot", "email", "subscription"],
+      "source": "qa-plan-orchestrator/BCIN-8194",
+      "search_text": "snapshot subscription email delivery facade BCIN-8194 with the dashboard"
+    },
+    {
+      "slug": "language-preference-requires-relogin",
+      "title": "Language preference requires relogin",
+      "tags": ["locale"],
+      "search_text": "language preference requires relogin to the web application"
+    },
+    {
+      "slug": "capability-matrix-microstrategy-web-history-list-subscriptions",
+      "title": "Capability matrix MicroStrategy Web history list subscriptions",
+      "tags": ["snapshot", "subscription", "email"],
+      "source": "legacy-capability-research/capability-matrix",
+      "search_text": "snapshot subscriptions email delivery history list parity"
+    },
+    {
+      "slug": "sortable-element-list-BCIN-8211",
+      "title": "Sortable element list BCIN-8211",
+      "tags": ["sorting"],
+      "search_text": "sortable element list to the advanced editor"
+    },
+    {
+      "slug": "capability-matrix-advanced-sort",
+      "title": "Capability matrix advanced sort",
+      "tags": ["sorting"],
+      "search_text": "advanced sort in the dossier"
+    }
+  ],
+  "expectedSelected": [
+    "capability-matrix-microstrategy-web-history-list-subscriptions",
+    "snapshot-subscription-email-delivery-facade-BCIN-8194"
+  ],
+  "expectedRejected": [
+    "language-preference-requires-relogin",
+    "sortable-element-list-BCIN-8211",
+    "capability-matrix-advanced-sort"
+  ]
+}

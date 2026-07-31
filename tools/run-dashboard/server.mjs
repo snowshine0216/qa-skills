@@ -232,7 +232,11 @@ function computed(runDir, skill) {
   }
 }
 
-const TRACE_FILES = ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl']
+// Every input the reducer reads. A task/run state write after the report can
+// change provisional markers, diagnostics, advisories, flags, status, or the
+// effective phase without appending a trace line, so trace-only freshness can
+// serve an explanatory payload that is known stale.
+const REPORT_INPUT_FILES = ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl', 'run.json', 'task.json']
 
 // `null` for "could not look", 0 for "not there". Collapsing them to 0 made a
 // stat failure — a dangling symlink, an EIO — read as "this file is older than
@@ -248,7 +252,7 @@ function stalenessOf(runDir, reportPath) {
   const stamped = mtime(reportPath)
   if (stamped === null) return 'unknown'
 
-  const times = TRACE_FILES.map((name) => mtime(join(runDir, name)))
+  const times = REPORT_INPUT_FILES.map((name) => mtime(join(runDir, name)))
   if (times.some((value) => value === null)) return 'unknown'
   return times.some((value) => value > stamped) ? 'stale' : 'fresh'
 }

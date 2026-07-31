@@ -12,6 +12,7 @@ import { resolveDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { readRequiredText } from '../postValidate/requiredTextReader.mjs'
 import { parseDraftScenarioEntries } from '../promptDrafting/draftScenarioEntries.mjs'
 import { groupDuplicateCandidates, applyCompressGroups, validateCompressDispositionShape, validateCompressDispositionMembership, parseCompressDispositionResult, COMPRESS_GROUP_THRESHOLD } from '../promptDrafting/compressEngine.mjs'
+import { filterCompressEligiblePairs } from '../promptDrafting/compressEligibility.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
 import { agentNameForPhase } from './agentNames.mjs'
@@ -40,7 +41,7 @@ ${blocks}
 
 Read ${runDir}/coverage_spine.json \`dimensions[]\` for the iterated dimension context.
 
-Decide per the steps-identical merge licence (steps + expected results identical modulo the iterated value → \`merge\`; divergent expected results → \`keep-separate\`). Write ONE JSON group disposition (the schema is in your role definition) to: ${outputFile}
+Decide per the unchanged merge licence: the candidates must remain in the same subcategory and surface, and their steps plus expected results must be identical modulo the iterated value. If every condition holds, choose \`merge\`; otherwise choose \`keep-separate\`. Write ONE JSON group disposition (the schema is in your role definition) to: ${outputFile}
 
 Do NOT spawn or dispatch any subagents.`
 }
@@ -61,7 +62,8 @@ async function formPhase4cCompressGroups(featureId, runDir, state) {
   const round = getNextPhaseRound(state.task, 'phase4c')
 
   const scenarios = parseDraftScenarioEntries(candidateDraft)
-  const groups = groupDuplicateCandidates(findDuplicateCandidates(scenarios, COMPRESS_GROUP_THRESHOLD))
+  const duplicatePairs = findDuplicateCandidates(scenarios, COMPRESS_GROUP_THRESHOLD)
+  const groups = groupDuplicateCandidates(filterCompressEligiblePairs(duplicatePairs, scenarios))
   const compressGroups = groups.map((members, i) => ({ gid: `g${i}`, members }))
   state.task.compress_groups = compressGroups.map((g) => ({ gid: g.gid, members: g.members }))
   await saveState(state)

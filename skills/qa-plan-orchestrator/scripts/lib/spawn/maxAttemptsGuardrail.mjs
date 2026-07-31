@@ -6,6 +6,7 @@
 // repairPoisonedCacheOnError landed there; no behavior change.
 import { readFile } from 'node:fs/promises'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
+import { resolveNextReviewRound } from '../reviewLoop/reviewRoundPaths.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -37,7 +38,16 @@ export function resolveMaxAttemptsCeiling(env = process.env) {
 // without re-spawning). Such entries re-run only for post-validation and must not
 // consume a guardrail attempt.
 export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}) {
-  const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task)
+  const round = phaseId === 'phase5a' || phaseId === 'phase5b'
+    ? await resolveNextReviewRound({ phaseId, runDir, task })
+    : null
+  const outputFiles = resolvePhaseSpawnOutputFiles(
+    phaseId,
+    featureId,
+    runDir,
+    task,
+    { round }
+  )
   if (outputFiles.length === 0) return false
   for (const outputFile of outputFiles) {
     let content

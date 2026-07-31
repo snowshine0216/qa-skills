@@ -8,10 +8,13 @@
 // audit sidecar entry, must halt the phase. This test must go red under
 // that same mutation.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { postValidatePhase5b } from '../../lib/postValidate/postValidatePhase5b.mjs'
+import {
+  postValidatePhase5b,
+  resolveAcceptedPhase5bDraftPath,
+} from '../../lib/postValidate/postValidatePhase5b.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
 
 const TWO_SCENARIOS = [
@@ -37,6 +40,22 @@ const ONE_SCENARIO_SILENTLY_DROPPED = [
 
 const CHECKPOINT_AUDIT = '# Checkpoint Audit\n\nNothing flagged.\n'
 const CHECKPOINT_DELTA_RETURN = '## Final Disposition\n- return phase5b\n'
+
+describe('resolveAcceptedPhase5bDraftPath', () => {
+  it('advances a stale Phase 5a pointer when reconciliation made no rewrite', () => {
+    expect(resolveAcceptedPhase5bDraftPath({
+      draftPath: '/run/drafts/qa_plan_phase5b_r1.md',
+      reconciledDraftPath: null,
+    })).toBe('/run/drafts/qa_plan_phase5b_r1.md')
+  })
+
+  it('keeps an explicit reconciled Phase 5b rewrite', () => {
+    expect(resolveAcceptedPhase5bDraftPath({
+      draftPath: '/run/drafts/qa_plan_phase5b_r1.md',
+      reconciledDraftPath: '/run/drafts/qa_plan_phase5b_r1_reconciled.md',
+    })).toBe('/run/drafts/qa_plan_phase5b_r1_reconciled.md')
+  })
+})
 
 async function buildFixture(featureId, { afterDraft }) {
   const runDir = mkdtempSync(join(tmpdir(), 'phase5b-coverage-'))
@@ -71,5 +90,43 @@ describe('postValidatePhase5b — reviewed coverage preservation is wired to a r
     expect(caught.message).toContain('phase5b reviewed coverage preservation')
     expect(caught.message).toContain('silent coverage regression detected for prior reviewed scenario')
     expect(caught.message).toContain('scenario beta')
+  })
+
+  it('prefers immutable round artifacts over conflicting legacy stable paths', async () => {
+    const featureId = 'TEST-5B-ROUND-PATH'
+    runDir = await buildFixture(featureId, { afterDraft: TWO_SCENARIOS })
+    writeFileSync(
+      join(runDir, 'context', `checkpoint_audit_${featureId}_phase5b_r1.md`),
+      CHECKPOINT_AUDIT
+    )
+    writeFileSync(
+      join(runDir, 'context', `checkpoint_delta_${featureId}_phase5b_r1.md`),
+      '## Final Disposition\n- accept\n'
+    )
+
+    let caught = null
+    try {
+      await postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir))
+    } catch (err) {
+      caught = err
+    }
+
+    expect(caught?.message || '').not.toContain('phase5b-no-diff')
+  })
+
+  it('archives both agent outputs when a return verdict produced no draft change', async () => {
+    const featureId = 'TEST-5B-NO-DIFF-ARCHIVE'
+    runDir = await buildFixture(featureId, { afterDraft: TWO_SCENARIOS })
+    const reviewOutput = join(runDir, 'phase5b_review_output_r1.md')
+    const refactorOutput = join(runDir, 'phase5b_refactor_output_r1.md')
+    writeFileSync(reviewOutput, '## Review Summary\n')
+    writeFileSync(refactorOutput, '## Refactor Summary\n')
+
+    await expect(
+      postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir))
+    ).rejects.toThrow(/phase5b-no-diff/)
+
+    expect(existsSync(reviewOutput)).toBe(false)
+    expect(existsSync(refactorOutput)).toBe(false)
   })
 })

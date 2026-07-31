@@ -21,6 +21,7 @@ import {
   GENERATED_REQUEST_REQUIREMENT_PREFIXES,
 } from './requestRequirements.mjs'
 import { phaseToken } from './requestRequirementBuilders.mjs'
+import { extractExplicitJiraKeys } from '../evidence/explicitJiraKeys.mjs'
 
 function mergeRecordsById(existing, generated, idKey) {
   const merged = Array.isArray(existing) ? [...existing] : []
@@ -57,9 +58,7 @@ function parseRawRequestText(task = {}) {
   }
 
   if (!Array.isArray(task.supporting_issue_keys) || task.supporting_issue_keys.length === 0) {
-    const supportKeys = (text.match(/[A-Z][A-Z0-9]+-\d+/g) || [])
-      .filter((issueKey) => String(issueKey).toUpperCase() !== String(task.feature_id || '').toUpperCase())
-    task.supporting_issue_keys = normalizeIssueKeys(supportKeys)
+    task.supporting_issue_keys = normalizeIssueKeys(extractExplicitJiraKeys(text, { featureId: task.feature_id }))
   }
 
   const topics = []

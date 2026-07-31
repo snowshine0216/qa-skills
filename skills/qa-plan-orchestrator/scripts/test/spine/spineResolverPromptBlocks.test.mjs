@@ -126,6 +126,14 @@ describe('valueEquivalenceBlock — dimension.priority + collapse_supports (Find
     expect(text).toMatch(/common-oracle/)
     expect(text).toMatch(/structured/i)
   })
+
+  it('requires a quoted structured mechanism and forbids collapsing independently evidenced routes', () => {
+    const prompt = valueEquivalenceBlock().join('\n')
+    expect(prompt).toContain('collapse_mechanism')
+    expect(prompt).toMatch(/quote/i)
+    expect(prompt).toMatch(/separate paths|independently evidenced routes/i)
+    expect(prompt).toMatch(/singleton|promot/i)
+  })
 })
 
 describe('interrogation-taxonomy conditional mode-state bank (Task 3)', () => {

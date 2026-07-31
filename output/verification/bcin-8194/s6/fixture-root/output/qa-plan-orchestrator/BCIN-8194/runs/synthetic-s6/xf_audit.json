@@ -1,0 +1,10 @@
+{
+  "reservoir_status": "ok",
+  "results": [
+    {
+      "pattern_id": "xf-dependent-field-state",
+      "verdict": "ALREADY_COVERED",
+      "reason": "CT39 already preserves the independent Snapshot wire-contract assertion."
+    }
+  ]
+}

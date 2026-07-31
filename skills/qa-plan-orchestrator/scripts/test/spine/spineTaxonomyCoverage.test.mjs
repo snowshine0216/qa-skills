@@ -41,6 +41,20 @@ describe('spineTaxonomyCoverage (leaf module)', () => {
     expect(errors.some((e) => /render-mode/.test(e))).toBe(true)
   })
 
+  it('joins a human "Data types" disposition to the canonical data-type axis', () => {
+    const spine = {
+      dimensions: [],
+      platform_matrix: [],
+      taxonomy_dispositions: TAXONOMY_AXES.map((axis) => ({
+        axis: axis === 'data-type' ? 'Data types' : axis,
+        disposition: 'not-applicable',
+        reason: 'fixture',
+      })),
+    }
+    const errors = taxonomyErrors(spine, { taxonomyAxisValues: parseTaxonomyAxisValues(TAXONOMY) })
+    expect(errors).toEqual([])
+  })
+
   it('buildValuePool fails loud with the dimension and index for a malformed value entry', () => {
     const spine = { dimensions: [{ id: 'metric-data-type', values: ['Integer', { value: 500 }] }] }
     expect(() => buildValuePool(spine)).toThrow(

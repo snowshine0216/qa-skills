@@ -20,6 +20,7 @@ import { runSingleAgent } from '../lib/spawnAgents.mjs'
 function seedRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'qpo-4_5-empty-'))
   mkdirSync(join(dir, 'drafts'), { recursive: true })
+  mkdirSync(join(dir, 'context'), { recursive: true })
   writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '# Plan\n\n## EndToEnd\n- E\n')
   writeFileSync(join(dir, 'task.json'), JSON.stringify({ feature_id: 'BCDA-1', current_phase: 'phase_4b_top_category_draft', phase4b_round: 1, jira_labels: ['x'], jira_components: ['y'] }, null, 2))
   return dir
@@ -64,6 +65,12 @@ describe('runPhase4_5 — empty reservoir (AC-T-13, AC-EMPTY-1, AC-EMPTY-2, AC-R
     await runPhase4_5('BCDA-1', runDir)
     const draft = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), 'utf8')
     expect(draft).toContain('Patterns evaluated: 0')
+  })
+
+  it('refreshes artifact lookup after the handled empty-reservoir branch writes its draft', async () => {
+    await runPhase4_5('BCDA-1', runDir)
+    const lookup = readFileSync(join(runDir, 'context', 'artifact_lookup_BCDA-1.md'), 'utf8')
+    expect(lookup).toContain('`drafts/qa_plan_phase4_5_r1.md`')
   })
 
   it('AC-P45-4: leaves no *.tmp.* files anywhere under runDir', async () => {

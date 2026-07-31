@@ -1,0 +1,24 @@
+{
+  "run_key": "synthetic-s3",
+  "started_at": "2026-07-31T10:00:00.000Z",
+  "finalized_at": "2026-07-31T10:30:00.000Z",
+  "version_at_start": "0.15.85.0",
+  "git_sha": "stage3-evidence",
+  "flags": ["--as-of", "--exclude-defects", "--figma-url"],
+  "priority_budget_diagnostic": {
+    "candidate_count": 122,
+    "compressed_count": 119,
+    "band": "pass",
+    "budget": 147,
+    "formula": "f = ledgerRows + spineDimensionValues"
+  },
+  "advisories": [
+    {
+      "phaseId": "phase6",
+      "validator": "journey-type",
+      "message": "Manual evidence remains advisory after all blocking validators pass.",
+      "ts": "2026-07-31T10:25:00.000Z"
+    }
+  ],
+  "blocking_issues": []
+}

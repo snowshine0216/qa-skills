@@ -7,11 +7,23 @@
 // this check's `result` to `{ ok: true, failures: [] }` (the exact mutation
 // the reviewer applied to phase5b's sibling check) must turn this test red.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { postValidatePhase5a } from '../../lib/postValidate/postValidatePhase5a.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import {
+  resolveNextReviewRound,
+  reviewRoundPaths,
+} from '../../lib/reviewLoop/reviewRoundPaths.mjs'
 
 const TWO_SCENARIOS = [
   '- Sorting',
@@ -71,6 +83,71 @@ describe('postValidatePhase5a — coverage preservation audit is wired to a real
     expect(caught.message).toContain('## Coverage Preservation Audit is required')
   })
 
+  it('archives both immutable agent outputs when a reviewed round fails validation', async () => {
+    const featureId = 'TEST-5A-ARCHIVE-ROUND'
+    runDir = await buildFixture(featureId, { afterDraft: ONE_SCENARIO_SILENTLY_DROPPED })
+    const reviewOutput = join(runDir, 'phase5a_review_output_r1.md')
+    const refactorOutput = join(runDir, 'phase5a_refactor_output_r1.md')
+    writeFileSync(reviewOutput, '## Review Summary\n')
+    writeFileSync(refactorOutput, '## Refactor Summary\n')
+
+    await expect(
+      postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    ).rejects.toThrow(/validation-failed/)
+
+    expect(existsSync(reviewOutput)).toBe(false)
+    expect(existsSync(refactorOutput)).toBe(false)
+    const archived = readdirSync(runDir).filter((name) => name.includes('.rejected-'))
+    expect(archived).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^phase5a_review_output_r1\.md\.rejected-/),
+      expect.stringMatching(/^phase5a_refactor_output_r1\.md\.rejected-/),
+    ]))
+  })
+
+  it('archives the complete immutable set and advances after a failed new-style round', async () => {
+    const featureId = 'TEST-5A-IMMUTABLE-RETRY'
+    runDir = await buildFixture(featureId, { afterDraft: ONE_SCENARIO_SILENTLY_DROPPED })
+    const paths = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round: 1 })
+    writeFileSync(paths.reviewOutput, '## Review Summary\n')
+    writeFileSync(paths.refactorOutput, '## Refactor Summary\n')
+    writeFileSync(paths.reviewNotes, REVIEW_NOTES_NO_AUDIT_ROW)
+    writeFileSync(paths.reviewDelta, REVIEW_DELTA_RETURN)
+
+    const state = await loadState(featureId, runDir)
+    await expect(postValidatePhase5a(featureId, runDir, state)).rejects.toThrow(/validation-failed/)
+
+    for (const path of [
+      paths.reviewOutput,
+      paths.refactorOutput,
+      paths.reviewNotes,
+      paths.reviewDelta,
+      paths.draft,
+    ]) {
+      expect(existsSync(path), `${path} should be archived`).toBe(false)
+    }
+    await expect(resolveNextReviewRound({
+      phaseId: 'phase5a',
+      runDir,
+      task: state.task,
+    })).resolves.toBe(2)
+  })
+
+  it('archives both agent outputs when a return verdict produced no draft change', async () => {
+    const featureId = 'TEST-5A-NO-DIFF-ARCHIVE'
+    runDir = await buildFixture(featureId, { afterDraft: TWO_SCENARIOS })
+    const reviewOutput = join(runDir, 'phase5a_review_output_r1.md')
+    const refactorOutput = join(runDir, 'phase5a_refactor_output_r1.md')
+    writeFileSync(reviewOutput, '## Review Summary\n')
+    writeFileSync(refactorOutput, '## Refactor Summary\n')
+
+    await expect(
+      postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    ).rejects.toThrow(/phase5a-no-diff/)
+
+    expect(existsSync(reviewOutput)).toBe(false)
+    expect(existsSync(refactorOutput)).toBe(false)
+  })
+
   it('a legacy run (no coverage_ledger JSON risk machinery) never fails risk traceability', async () => {
     const featureId = 'TEST-5A-LEGACY-INERT'
     runDir = await buildFixture(featureId, { afterDraft: ONE_SCENARIO_SILENTLY_DROPPED })
@@ -85,6 +162,28 @@ describe('postValidatePhase5a — coverage preservation audit is wired to a real
     expect(caught).not.toBeNull()
     expect(caught.message).not.toContain('risk traceability')
     expect(existsSync(join(runDir, 'context', `risk_traceability_${featureId}.json`))).toBe(false)
+  })
+
+  it('prefers immutable round artifacts over conflicting legacy stable paths', async () => {
+    const featureId = 'TEST-5A-ROUND-PATH'
+    runDir = await buildFixture(featureId, { afterDraft: TWO_SCENARIOS })
+    writeFileSync(
+      join(runDir, 'context', `review_notes_${featureId}_phase5a_r1.md`),
+      REVIEW_NOTES_NO_AUDIT_ROW
+    )
+    writeFileSync(
+      join(runDir, 'context', `review_delta_${featureId}_phase5a_r1.md`),
+      '## Final Disposition\n- accept\n'
+    )
+
+    let caught = null
+    try {
+      await postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    } catch (err) {
+      caught = err
+    }
+
+    expect(caught?.message || '').not.toContain('phase5a-no-diff')
   })
 })
 

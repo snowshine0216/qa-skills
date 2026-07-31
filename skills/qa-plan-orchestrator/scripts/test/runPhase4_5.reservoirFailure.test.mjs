@@ -21,6 +21,7 @@ import { loadRelevantKnowledge } from '../../../../lib/wiki-retrieval.mjs'
 function seedRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'qpo-4_5-failure-'))
   mkdirSync(join(dir, 'drafts'), { recursive: true })
+  mkdirSync(join(dir, 'context'), { recursive: true })
   writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '# Plan\n\n## EndToEnd\n- E\n')
   writeFileSync(join(dir, 'task.json'), JSON.stringify({
     feature_id: 'BCDA-2', current_phase: 'phase_4b_top_category_draft', phase4b_round: 1,
@@ -126,5 +127,12 @@ describe('runPhase4_5 — reservoir failure surfacing (AC-SRR, AC-EMIT, AC-T-2..
     const audit = JSON.parse(readFileSync(join(runDir, 'xf_audit.json'), 'utf8'))
     expect(audit.reservoir_status).toBe('empty')
     expect('reservoir_failure' in audit).toBe(false)
+  })
+
+  it('refreshes artifact lookup after the handled failed-reservoir branch writes its draft', async () => {
+    loadRelevantKnowledge.mockRejectedValueOnce(Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }))
+    await runPhase4_5('BCDA-2', runDir)
+    const lookup = readFileSync(join(runDir, 'context', 'artifact_lookup_BCDA-2.md'), 'utf8')
+    expect(lookup).toContain('`drafts/qa_plan_phase4_5_r1.md`')
   })
 })

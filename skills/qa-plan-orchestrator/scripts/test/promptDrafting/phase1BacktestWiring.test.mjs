@@ -123,6 +123,9 @@ describe('a stamped backtest run cuts the key set and both prompts', () => {
     const jira = promptFor(await buildPhase1Agents('BCIN-8194', runDir, RUN, backtestTask), 'jira')
     expect(jira).toMatch(/BACKTEST CUTOFF/)
     expect(jira).toMatch(/Do NOT write their root cause/)
+    expect(jira).toContain('phase1_key_inventory_BCIN-8194.json')
+    expect(jira).toContain('evidence_rows')
+    expect(jira).toContain('quarantined_evidence_rows')
   })
 
   it('writes the ledger so the run is auditable as a backtest after the fact', async () => {

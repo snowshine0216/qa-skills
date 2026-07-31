@@ -16,6 +16,7 @@ import { assemblePhase4aCandidateDraft, validateShardResults } from '../promptDr
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
 import { agentNameForPhase } from './agentNames.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawnRoundFeedback.mjs'
+import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 
 // Item 003 fix round 3 (finding 2): written atomically (temp-file + rename) so a crash
 // mid-write can never leave a truncated/half-written JSON artifact behind.
@@ -96,8 +97,13 @@ async function planAndDispatchPhase4aShards(featureId, runDir, state) {
 async function assemblePhase4aShardResults(featureId, runDir, state, { shards, round, results, shardCeilingWarnings }) {
   // Item 003 fix round 1 (finding 3): a failed/missing/empty shard must never fold into the
   // assembled draft as a silent empty section — validate BEFORE building fragments.
-  const shardCheck = validateShardResults(results, shards)
-  if (!shardCheck.ok) throw new Error(shardCheck.error)
+  const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const shardCheck = validateShardResults(results, shards, { designVocab })
+  if (!shardCheck.ok) {
+    const error = new Error(shardCheck.error)
+    error.outputFiles = shardCheck.rejectedOutputFiles
+    throw error
+  }
   const fragments = results.map((r, i) => ({ slug: shards[i].slug, content: r.output }))
   const header = buildPhase4aAssemblyHeader(featureId, state.task)
   // Item 003 fix round 1 (finding 4): assemblePhase4aCandidateDraft now also returns every

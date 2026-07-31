@@ -64,4 +64,32 @@ describe('buildPhase1Agents — evidence carry-forward', () => {
 
     expect(agents.map((a) => a.agentId)).toEqual(['supporting-SUP-1'])
   })
+
+  it('feeds the same prepared retained/excluded inventory to the github dispatch', async () => {
+    const keyInventory = {
+      status: 'ok', as_of: '2026-07-19', exclude_defects: false,
+      retained_keys: ['BCIN-8194', 'BCIN-7815', 'BCIN-9107'],
+      excluded_keys: ['BCIN-9168'],
+      rows: [
+        { key: 'BCIN-8194', excluded: false },
+        { key: 'BCIN-7815', excluded: false },
+        { key: 'BCIN-9107', excluded: false },
+        { key: 'BCIN-9168', excluded: true },
+      ],
+      gaps: [],
+    }
+    const agents = await buildPhase1Agents(
+      'BCIN-8194', '/rd', { has_supporting_artifacts: false },
+      { requested_source_families: ['github'], backtest: { as_of: '2026-07-19' } },
+      { keyInventory },
+    )
+    const prompt = agents[0].prompt
+    const dispatchLine = prompt.split('\n').find((line) => line.includes('at dispatch time'))
+
+    expect(dispatchLine).toContain('BCIN-7815')
+    expect(dispatchLine).toContain('BCIN-9107')
+    expect(dispatchLine).not.toContain('BCIN-9168')
+    expect(prompt).toContain('BCIN-9168')
+    expect(prompt).toContain('Do NOT search for these keys')
+  })
 })

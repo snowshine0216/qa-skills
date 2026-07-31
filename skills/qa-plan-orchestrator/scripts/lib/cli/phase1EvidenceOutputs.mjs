@@ -80,5 +80,6 @@ export function phase1EvidenceOutputs(featureId, runDir, task) {
     ? PHASE1_SUPPORTING_ARTIFACTS(featureId)
     : []
   const backtest = isBacktestRun(task) ? PHASE1_BACKTEST_ARTIFACTS(featureId) : []
-  return [...perFamily, ...supporting, ...backtest].map((name) => join(runDir, 'context', name))
+  const inventory = [`phase1_key_inventory_${featureId}.json`]
+  return [...inventory, ...perFamily, ...supporting, ...backtest].map((name) => join(runDir, 'context', name))
 }

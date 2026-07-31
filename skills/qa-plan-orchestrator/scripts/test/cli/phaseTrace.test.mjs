@@ -174,6 +174,23 @@ describe('declared io', () => {
     })
   })
 
+  it('refreshes task state at close so a produced Phase 6 sidecar is declared', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({ feature_id: FEATURE, phase6_round: 1 }),
+      'cost_events.jsonl': '{"kind":"start","stage":"phase6","attempt":2,"timestamp":"2026-07-31T00:00:00.000Z","lifecycle":"open"}\n',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase6', FEATURE, runDir)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: FEATURE, phase6_round: 2, phase6_preservation_audit_written: true,
+      }))
+      writeFileSync(join(runDir, 'coverage_preservation_audit_phase6_r2.json'), '{}')
+      await endPhaseTrace(ctx, null)
+      const sidecar = ios(readTrace(runDir)).find((row) => row.direction === 'out'
+        && row.path.endsWith('coverage_preservation_audit_phase6_r2.json'))
+      expect(sidecar).toMatchObject({ declared: true, present: true })
+    })
+  })
+
   // The stage has not ended, so "the declared output is missing" is not yet a
   // fact about the run — it is just where the pipeline paused.
   it('declares no output on a spawn pause', async () => {

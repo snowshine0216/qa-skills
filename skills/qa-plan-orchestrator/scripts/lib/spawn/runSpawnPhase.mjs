@@ -1,7 +1,4 @@
-// Phase-spawn dispatcher — moved out of runPhase.mjs (batch-8, spawn/CLI
-// domain seam). Sole caller is cli/phaseDispatch.mjs's dispatch table,
-// which imports it directly from its physical home (runPhase.mjs's former
-// re-export facade over this file was removed in batch 9).
+// Phase-spawn dispatcher — moved out of runPhase.mjs (batch-8, spawn/CLI seam).
 //
 // *** HIGH-RISK MOVE — signal-propagation invariant *** repairPoisonedCacheOnError's
 // catch holds one of this codebase's two `instanceof OrchestratorSpawnSignal` checks
@@ -16,9 +13,10 @@ import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { isPhasePast } from '../workflowState/phaseOrder.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { isExhaustiveMode, draftingModeContradictsEnv } from '../promptDrafting/exhaustiveDraftEnv.mjs'
-import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
+import { buildSinglePhaseAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { runSingleAgent, OrchestratorSpawnSignal } from '../spawnAgents.mjs'
+import { runReviewRefactorRound } from '../reviewLoop/runReviewRefactorRound.mjs'
 import { writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs'
 import { archiveFailedRoundOutputs } from '../postValidate/roundArchival.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
@@ -33,7 +31,6 @@ import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutput
 // Re-exported: this module is the spawn dispatcher's public surface;
 // maxAttemptsGuardrail.mjs is its private implementation split.
 export { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume }
-
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
   phase3: 'phase_3_coverage_mapping',
@@ -139,12 +136,12 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
         catch (err) { console.warn(`[phase5a] gesture lint skipped: ${err.message}`) }
       }
     }
-    const agent = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, state.task)
-    await seedOutputDraftCopy({
-      inputDraftPath: agent.inputDraftPath,
-      outputDraftPath: agent.outputDraftPath,
+    await runReviewRefactorRound({
+      phaseId,
+      featureId,
+      runDir,
+      task: state.task,
     })
-    await runSingleAgent(agent.agentId, agent.prompt, agent.outputFile, { phaseId, runDir, agentName: agent.agentName, outputDraftPath: agent.outputDraftPath })
   } else {
     const agent = await buildSinglePhaseAgent(phaseId, featureId, runDir, state.task, { exhaustiveDraft: isExhaustiveMode(state.task) })
     await seedOutputDraftCopy({
@@ -183,7 +180,10 @@ async function repairPoisonedCacheOnError(spawnFn, { phaseId, featureId, runDir,
     return await spawnFn()
   } catch (err) {
     if (err instanceof OrchestratorSpawnSignal || err instanceof OrchestratorMaxAttemptsError || !cachedResume) throw err
-    const outputFiles = resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, state.task)
+    const targetedOutputs = Array.isArray(err.outputFiles) ? err.outputFiles.filter(Boolean) : []
+    const outputFiles = targetedOutputs.length > 0
+      ? targetedOutputs
+      : resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, state.task)
     // {runDir, phaseId} is what lets archiveFailedRoundOutputs trace a failed
     // rename and re-declare a successful one. This call site passed neither
     // until the 2026-07-27 pilot found it, so a failed archive here was silent.

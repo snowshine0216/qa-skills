@@ -15,6 +15,24 @@ import { getSourceFamilyArtifactPaths, getApprovedSkillForFamily, getDisallowedT
 import { runSourceFamilyAgents } from '../spawnAgents.mjs'
 import { rewritePhase1JiraRelatedIssuesArtifact } from './evalFixtureIssueFilter.mjs'
 import { backfillAndRetrieveSiblings } from './siblingBackfill.mjs'
+import { getJiraConfig } from '../../../../../lib/env.mjs'
+import { fetchTreeMembers } from '../evidence/backtestCutoffIO.mjs'
+import { preparePhase1KeyInventory } from '../evidence/phase1KeyInventory.mjs'
+
+function jiraConfigOrNull() {
+  try {
+    return getJiraConfig()
+  } catch {
+    return null
+  }
+}
+
+async function fetchPhase1Tree({ featureId, extraKeys }) {
+  const config = jiraConfigOrNull()
+  return config
+    ? fetchTreeMembers({ featureId, extraKeys, config })
+    : { members: [], failures: [{ scope: 'credentials', reason: 'jira credentials absent — cannot prepare phase-1 key inventory' }] }
+}
 
 // Builds the spawn_history entries for this round's requested source
 // families (preserving unrelated history entries from prior families) —
@@ -99,9 +117,10 @@ async function stampBacktestMode(state) {
   return stamped
 }
 
-export async function spawnPhase1Agents(featureId, runDir, state) {
+export async function spawnPhase1Agents(featureId, runDir, state, { fetchTree = fetchPhase1Tree } = {}) {
   const stampedState = await stampBacktestMode(state)
-  const agents = await buildPhase1Agents(featureId, runDir, stampedState.run, stampedState.task)
+  const keyInventory = await preparePhase1KeyInventory({ featureId, runDir, task: stampedState.task, fetchTree })
+  const agents = await buildPhase1Agents(featureId, runDir, stampedState.run, stampedState.task, { keyInventory })
   const results = await runSourceFamilyAgents(agents, { runDir, phaseId: 'phase1' })
 
   const { requestedSources, spawnHistory } = await buildPhase1SpawnHistory(featureId, state, results)

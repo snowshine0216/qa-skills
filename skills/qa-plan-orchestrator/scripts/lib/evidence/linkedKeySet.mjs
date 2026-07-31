@@ -53,6 +53,21 @@ function* tables(markdown) {
 
 const keyColumnIndex = (header) => header.findIndex((cell) => cell.toLowerCase() === 'key')
 
+export function parseStructuredKeyRows(markdown) {
+  const rows = []
+  for (const { header, body } of tables(markdown)) {
+    const normalizedHeader = header.map((cell) => cell.toLowerCase())
+    const at = keyColumnIndex(header)
+    if (at === -1) continue
+    for (const cells of body) {
+      const key = (cells[at] ?? '').replace(/`/g, '').trim()
+      if (!KEY_PATTERN.test(key)) continue
+      rows.push(Object.fromEntries(normalizedHeader.map((name, index) => [name, cells[index] ?? ''])))
+    }
+  }
+  return rows
+}
+
 /**
  * Pure: every Jira key named in a `key` column of `markdown`, in document
  * order, deduplicated, with `featureId` first when supplied.
@@ -63,16 +78,9 @@ const keyColumnIndex = (header) => header.findIndex((cell) => cell.toLowerCase()
  */
 export function extractLinkedKeys(markdown, featureId = '') {
   const feature = String(featureId || '').trim()
-  const found = []
-  for (const { header, body } of tables(markdown)) {
-    const at = keyColumnIndex(header)
-    if (at === -1) continue
-    for (const cells of body) {
-      const cell = (cells[at] ?? '').replace(/`/g, '').trim()
-      if (ABSENT_CELLS.has(cell.toLowerCase())) continue
-      if (KEY_PATTERN.test(cell)) found.push(cell)
-    }
-  }
+  const found = parseStructuredKeyRows(markdown)
+    .map(({ key }) => key)
+    .filter((key) => !ABSENT_CELLS.has(key.toLowerCase()))
   const ordered = [...(feature ? [feature] : []), ...found]
   return [...new Set(ordered)]
 }

@@ -16,6 +16,7 @@ import { loadFeatureContextBundle } from './xfAudit/loadXfFeatureContext.mjs'
 import { resolveProjectedReservoir } from './xfAudit/resolveXfReservoir.mjs'
 import { resolveAuditJson } from './xfAudit/dispatchXfAuditor.mjs'
 import { finalizeXfAuditDraft } from './xfAudit/finalizeXfAuditDraft.mjs'
+import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
 
 export { readOptionalFile, loadExistingAuditOrThrow } from './xfAudit/xfAuditArtifactIO.mjs'
 
@@ -38,7 +39,10 @@ export async function runPhase4_5(featureId, runDir) {
   const reservoir = await resolveProjectedReservoir({
     featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE,
   })
-  if (reservoir.handled) return
+  if (reservoir.handled) {
+    await writeArtifactLookup(featureId, runDir)
+    return
+  }
   const { projectedReservoir } = reservoir
 
   // Under orchestrator dispatch, resolveAuditJson's dispatch throws
@@ -58,6 +62,8 @@ export async function runPhase4_5(featureId, runDir) {
   task.latest_draft_path = draftOutPath
   task.latest_draft_phase = 'phase4_5'
   task[`phase4_5_round`] = round
+  task.phase4_5_material_outputs_written = true
+  await writeArtifactLookup(featureId, runDir)
   await saveState(state)
   console.log('PHASE_4_5_COMPLETE')
 }

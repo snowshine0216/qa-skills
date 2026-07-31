@@ -12,6 +12,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { assertAgentIdentity } from './spawn/assertAgentIdentity.mjs'
 import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
+import { ensureUsageSidecars } from './spawn/usageSidecars.mjs'
 
 export class OrchestratorSpawnSignal extends Error {
   constructor(manifestPath) {
@@ -76,6 +77,7 @@ async function onDispatch({ runDir, phaseId, manifestPath }, agents) {
 // disk. It re-derives the same manifest path and the same call_id the
 // dispatching process used — that identity is what makes the two rows one call.
 async function onCompletion({ runDir, phaseId, manifestPath }, entries) {
+  if (phaseId === 'phase4a') await ensureUsageSidecars(entries)
   if (!runDir) return
   for (const entry of entries) {
     await recordLlmCompletion(runDir, { phaseId, manifestPath, ...entry })
@@ -102,11 +104,17 @@ function buildOrchManifest(agents) {
   }
 }
 
+export function resolveFanOutManifestPath(agents, { phaseId, manifestPath } = {}) {
+  if (manifestPath) return manifestPath
+  const phasePrefix = String(phaseId || 'phase1').trim() || 'phase1'
+  return dirname(agents[0].outputFile) + `/.orch-${phasePrefix}-manifest.json`
+}
+
 // I/O: Phase 1 — fan-out to multiple source-family agents. Checks for
 // pre-computed outputs, emits a manifest for the outer orchestrator to dispatch
 // in parallel, then short-circuits via OrchestratorSpawnSignal.
 export async function runSourceFamilyAgents(agents, opts = {}) {
-  const manifestPath = opts.manifestPath ?? (dirname(agents[0].outputFile) + '/.orch-phase1-manifest.json')
+  const manifestPath = resolveFanOutManifestPath(agents, opts)
   const trace = traceCtx(opts, manifestPath)
   const precomputed = await Promise.all(
     agents.map(async (a) => ({
@@ -125,15 +133,16 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
       output: entry.output,
     }))
   }
+  const pendingAgents = agents.filter((_, index) => precomputed[index].output === null)
   // After the readiness short-circuit, before the manifest: this gates the
   // DISPATCH, not the bookkeeping. A completion record can only follow a
   // dispatch this same gate already allowed, so covering the resume leg too
   // would buy nothing — and it would pre-empt postValidatePhase1's
   // REMEDIATION_REQUIRED (exit 2), which is the more specific diagnosis when a
   // resumed run names a source family that does not exist.
-  assertAgentIdentity(agents, { phaseId: opts.phaseId })
-  await writeManifestFile(manifestPath, buildOrchManifest(agents))
-  await onDispatch(trace, agents)
+  assertAgentIdentity(pendingAgents, { phaseId: opts.phaseId })
+  await writeManifestFile(manifestPath, buildOrchManifest(pendingAgents))
+  await onDispatch(trace, pendingAgents)
   throw new OrchestratorSpawnSignal(manifestPath)
 }
 

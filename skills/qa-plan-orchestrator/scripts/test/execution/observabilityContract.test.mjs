@@ -110,6 +110,18 @@ describe('priority ladder — P0/P1 blocks on false/unverified preflight', () =>
 })
 
 describe('representative substitution before manual escalation (reuses valueEquivalence)', () => {
+  const groundedCollapse = {
+    evidence_ids: ['CHG-7'],
+    supports: 'shared-path',
+    mechanism: {
+      kind: 'shared-path', evidence_id: 'CHG-7',
+      locator: 'src/shared#branch', quote: 'HTML and Text enter this branch',
+    },
+  }
+  const evidenceInventory = new Map([
+    ['CHG-7', 'src/shared#branch HTML and Text enter this branch'],
+  ])
+
   it('substitutes an authorable observable representative instead of escalating', () => {
     const dimension = {
       id: 'metric-data-type',
@@ -121,10 +133,10 @@ describe('representative substitution before manual escalation (reuses valueEqui
     const decisions = {
       priority: 'P1',
       representatives: { rich: 'HTML' },
-      collapse_evidence: { rich: { evidence_ids: ['CHG-7'], supports: 'shared-path' } },
+      collapse_evidence: { rich: groundedCollapse },
       promotions: {},
     }
-    const { dimension: partitioned, escalation } = planObservableSubstitution(dimension, decisions, ['CHG-7'])
+    const { dimension: partitioned, escalation } = planObservableSubstitution(dimension, decisions, evidenceInventory)
     expect(escalation).toBeNull()
     expect(partitioned.values.find((v) => v.value === 'Text').role).toBe('representative')
   })
@@ -138,11 +150,11 @@ describe('representative substitution before manual escalation (reuses valueEqui
       ],
       equivalence_decisions: {
         representatives: { rich: 'HTML' },
-        collapse_evidence: { rich: { evidence_ids: ['CHG-7'], supports: 'shared-path' } },
+        collapse_evidence: { rich: groundedCollapse },
         promotions: {},
       },
     }
-    expect(resolveObservableSubstitutions({ dimensions: [dimension] }, ['CHG-7'])).toEqual({
+    expect(resolveObservableSubstitutions({ dimensions: [dimension] }, evidenceInventory)).toEqual({
       substitutions: { 'metric-data-type': { HTML: 'Text' } },
       escalations: {},
     })

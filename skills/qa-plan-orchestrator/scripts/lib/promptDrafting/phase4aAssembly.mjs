@@ -1,5 +1,6 @@
 import { splitFragment, mergePreRequisiteBlocks, mergeNamedBlocks } from './phase4aFragmentMerge.mjs'
 import { disambiguateCrossShardTitles } from './phase4aTitleDisambiguation.mjs'
+import { validatePhase4aFragment } from './phase4aFragmentValidation.mjs'
 
 // Exhaustive-4a shard-result validation + fragment assembly (item 003). Split out of
 // phase4aShards.mjs in the batch-5 decomposition -- splitting/merging/disambiguation live in
@@ -12,7 +13,8 @@ import { disambiguateCrossShardTitles } from './phase4aTitleDisambiguation.mjs'
 // much as to one candidate scenario: any non-'completed' status, or a 'completed' result whose
 // output is empty/whitespace-only, is a hard error naming the shard slug + agentId + error
 // BEFORE any assembly is attempted. Fails on the first bad result found, in shard order.
-export function validateShardResults(results, shards) {
+export function validateShardResults(results, shards, options = {}) {
+  const rejected = []
   for (let i = 0; i < results.length; i += 1) {
     const r = results[i] || {}
     const slug = shards[i]?.slug
@@ -20,7 +22,25 @@ export function validateShardResults(results, shards) {
     if (r.status !== 'completed' || isEmpty) {
       const reason = r.status !== 'completed' ? `status=${r.status}` : 'output is empty'
       const errorSuffix = r.error ? ` — ${r.error}` : ''
-      return { ok: false, error: `PHASE_4A_SHARD_FAILED (shard "${slug}", agent ${r.agentId}): ${reason}${errorSuffix}` }
+      rejected.push({
+        outputFile: r.outputFile,
+        error: `PHASE_4A_SHARD_FAILED (shard "${slug}", agent ${r.agentId}): ${reason}${errorSuffix}`,
+      })
+      continue
+    }
+    const validation = validatePhase4aFragment(r.output, options)
+    if (!validation.ok) {
+      rejected.push({
+        outputFile: r.outputFile,
+        error: `PHASE_4A_SHARD_FAILED (shard "${slug}", agent ${r.agentId}): ${validation.failures.join('; ')}`,
+      })
+    }
+  }
+  if (rejected.length > 0) {
+    return {
+      ok: false,
+      error: rejected[0].error,
+      rejectedOutputFiles: rejected.map(({ outputFile }) => outputFile).filter(Boolean),
     }
   }
   return { ok: true, error: null }

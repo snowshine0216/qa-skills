@@ -10,12 +10,19 @@ import { buildBacktestJiraBlock } from './backtestCutoffPromptBlocks.mjs'
 
 const ctxPath = (runDir, name) => `${runDir}/context/${name}`
 
+function backtestEvidenceSource(featureId, runDir, exclusions) {
+  if (!exclusions?.asOf) return ''
+  const inventory = ctxPath(runDir, `phase1_key_inventory_${featureId}.json`)
+  return `
+   — BACKTEST EVIDENCE SOURCE: read ${inventory}. Build description/comment evidence only from its \`evidence_rows\`. Never copy content from \`quarantined_evidence_rows\` into this artifact; those rows are retained only as an audit of what the mechanical cutoff withheld.`
+}
+
 // Artifact 1 — the issue itself, plus the three-tier Acceptance Criteria
 // extraction. Unchanged from the pre-Stage-3 text.
-function jiraMainIssueRequirement(featureId, runDir) {
+function jiraMainIssueRequirement(featureId, runDir, exclusions) {
   const ctx = (name) => ctxPath(runDir, name)
   return `1. Main issue: ${ctx(`jira_issue_${featureId}.md`)}
-   — Fetch via jira-cli (NOT browser exploration). If jira-cli fails, write "FETCH_FAILED: <reason>" and halt.
+   — Fetch via jira-cli (NOT browser exploration). If jira-cli fails, write "FETCH_FAILED: <reason>" and halt.${backtestEvidenceSource(featureId, runDir, exclusions)}
    — Include: key, type, status, summary, full description, assignee, priority, fix versions, components, comments.
    — Include ALL child issues table: key, type, summary, status, assignee, and a QA-relevance note for each.
    — Include ALL linked customer defects (typically BCIN-* or similar, linked via "is caused by" / "relates to"): affected behavior, reported symptoms.
@@ -70,7 +77,7 @@ function jiraRelatedIssuesRequirement(featureId, runDir, exclusions) {
        - \`relation\` MUST be exactly one of \`parent\`, \`child\`, \`subtask\`, \`linked_customer_defect\`, \`linked_internal_defect\`.
        - Include the WHOLE parent chain, not just the immediate parent — one \`parent\` row per ancestor.
        - Include child STORIES, not only child defects. A feature's implementation is usually keyed to its child stories, and omitting them is how a change search comes back empty on a feature that shipped.
-       - The column MUST be headed exactly \`key\` and each cell MUST hold exactly one key. When a relation has no members, emit one row with \`_none_\` in the key cell rather than dropping the row.${buildBacktestJiraBlock(exclusions)}
+       - The column MUST be headed exactly \`key\` and each cell MUST hold exactly one key. When a relation has no members, emit one row with \`_none_\` in the key cell rather than dropping the row.${backtestEvidenceSource(featureId, runDir, exclusions)}${buildBacktestJiraBlock(exclusions)}
    — After writing, verify the file exists before returning.`
 }
 
@@ -78,7 +85,7 @@ function jiraRelatedIssuesRequirement(featureId, runDir, exclusions) {
 export function buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, exclusions) {
   const ctx = (name) => ctxPath(runDir, name)
   const required = [
-    jiraMainIssueRequirement(featureId, runDir),
+    jiraMainIssueRequirement(featureId, runDir, exclusions),
     jiraRelatedIssuesRequirement(featureId, runDir, exclusions),
   ]
   if (hasSupportingArtifacts) {

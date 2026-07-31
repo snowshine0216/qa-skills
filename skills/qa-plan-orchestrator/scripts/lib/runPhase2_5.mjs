@@ -22,9 +22,11 @@ import { prepareCapabilityEvidence } from './capability/prepareCapabilityEvidenc
 import { readCapabilityArticleOrFail } from './capability/readCapabilityArticleOrFail.mjs'
 import { resolveOrDispatchSpine } from './spine/resolveOrDispatchSpine.mjs'
 import { enforceCollapseConfirmation } from './spine/collapseGate.mjs'
+import { readCollapseShard, resolveCollapseMapDir } from './spine/collapseMapStore.mjs'
 import { finalizeAndValidateSpineResult } from './spine/finalizeAndValidateSpine.mjs'
 import { buildSiblingCitationFeedback } from './spine/siblingCitationFeedback.mjs'
 import { stampDecisionProvenance } from './trace/stampDecisionProvenance.mjs'
+import { clearPhaseHalt, persistPhaseHalt } from './workflowState/phaseHaltPersistence.mjs'
 
 // Re-exported so the existing import path (`../lib/runPhase2_5.mjs`, pinned by
 // validateSpineShape.test.mjs) keeps working — the implementation itself moved
@@ -35,13 +37,15 @@ export { validateSpineShape } from './spine/spineShapeValidator.mjs'
 const GATE = 'phase_2_5_coverage_spine'
 
 // featureRouting/decisionContext.mjs owns the full halt/self-heal policy;
-// this wrapper is where the halt actually exits and any stale-capability
-// notice is printed.
+// this wrapper turns the halt into a typed error and prints any stale-capability
+// notice. The caller persists every ordinary error before the CLI maps its code
+// to a process exit status.
 async function resolveDecisionOrHalt({ featureId, task, env, wasFinalized, rerunRequested }) {
   const decisionContext = await resolveDecisionContext({ featureId, task, env, allowTaskSelfHeal: wasFinalized && rerunRequested })
   if (!decisionContext.ok) {
-    console.log(decisionContext.haltText)
-    process.exit(5)
+    const error = new Error(decisionContext.haltText)
+    error.code = 5
+    throw error
   }
   for (const notice of capabilityStaleNotices({ featureId, decision: decisionContext.decision, mapEntry: decisionContext.mapEntry }))
     console.warn(`[phase2.5] ${notice}`)
@@ -59,15 +63,23 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
     return
   }
 
-  // The decision gate (ADR 0025): an undecided feature halts BEFORE dispatch
-  // (exit 5, modifying nothing) and is asked ONCE EVER.
-  const decisionContext = await resolveDecisionOrHalt({ featureId, task, env, wasFinalized, rerunRequested })
+  try {
+    // The decision gate (ADR 0025): an undecided feature halts BEFORE dispatch,
+    // persists the blocked state, and is asked ONCE EVER.
+    const decisionContext = await resolveDecisionOrHalt({ featureId, task, env, wasFinalized, rerunRequested })
+    // Stamp the decision where run_report.json can see it. S7 compares reports,
+    // and the report's provenance block reads run.json alone.
+    stampDecisionProvenance(state.run, decisionContext.decision)
+    await saveState(state)
+    await executePhase2_5({ featureId, runDir, env, state, decisionContext, wasFinalized, rerunRequested })
+  } catch (error) {
+    await persistPhaseHalt({ featureId, runDir, phaseId: 'phase2_5', state, error })
+    throw error
+  }
+}
 
-  // Stamp the decision where run_report.json can see it. S7 compares reports,
-  // and the report's provenance block reads run.json alone.
-  stampDecisionProvenance(state.run, decisionContext.decision)
-  await saveState(state)
-
+async function executePhase2_5({ featureId, runDir, env, state, decisionContext, wasFinalized, rerunRequested }) {
+  const { task } = state
   // Item 5.3/5.4: prepares (and, on first entry, dispatches) remote
   // capability evidence BEFORE the spine resolver runs — the lane is
   // default-on (FQPO_ENABLE_CAPABILITY_FETCH: unset means it runs; only an
@@ -81,11 +93,12 @@ export async function runPhase2_5(featureId, runDir, env = process.env) {
   const repoRoot = join(getSkillRoot(), '..', '..')
   const manifestState = await readCurrentSiblingManifestState({ featureId, runDir, repoRoot })
   const siblingFeedbackPending = task.phase2_5_sibling_feedback_pending === true
+  const collapseDecisions = await readCollapseShard(resolveCollapseMapDir(env), featureId)
 
   // spine/resolveOrDispatchSpine.mjs: load-or-dispatch-or-reuse; its own
   // OrchestratorSpawnSignal propagation is not caught here.
   const spine = await resolveOrDispatchSpine({
-    spinePath, featureId, runDir, decision, capabilityMatrixPaths, capabilitySlug, manifestState, env,
+    spinePath, featureId, runDir, decision, collapseDecisions, capabilityMatrixPaths, capabilitySlug, manifestState, env,
     siblingFeedbackRedispatch: siblingFeedbackPending,
   })
 
@@ -117,6 +130,7 @@ async function finalizePhase(args) {
   task.phase2_5_sibling_feedback_pending = false
   await writeJsonAtomic(spinePath, finalizedSpine)
   advancePhase2_5State({ task, decision, pendingReview })
+  clearPhaseHalt({ phaseId: 'phase2_5', state })
   await saveState(state)
   console.log('PHASE_2_5_COMPLETE')
 }

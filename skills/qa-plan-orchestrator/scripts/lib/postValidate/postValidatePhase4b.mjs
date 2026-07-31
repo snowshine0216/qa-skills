@@ -18,6 +18,7 @@ import { runValidations } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary, autoStripDeadFixtures } from './draftBoundaryHelpers.mjs'
 import { buildDesignValidationContext, resolveFeatureClassification, buildCanonicalCompletenessContext } from './featureClassificationContext.mjs'
+import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 
 export async function postValidatePhase4b(runDir, state) {
   const featureId = state.task.feature_id
@@ -59,6 +60,7 @@ export async function postValidatePhase4b(runDir, state) {
   state.task.current_phase = 'phase_4b_top_category_draft'
   updateLatestDraftMetadata(state.task, draftPath, 'phase4b')
   state.run.draft_generated_at = new Date().toISOString()
+  await writeArtifactLookup(featureId, runDir)
   await saveState(state)
   console.log('PHASE_4B_COMPLETE')
 }

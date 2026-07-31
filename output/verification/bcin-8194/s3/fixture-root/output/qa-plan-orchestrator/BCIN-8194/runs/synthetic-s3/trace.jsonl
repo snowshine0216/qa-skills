@@ -1,0 +1,8 @@
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:01:00.000Z","stage":"phase0","attempt":1,"lifecycle":"open"}
+{"schema_version":1,"kind":"step","ts":"2026-07-31T10:02:00.000Z","stage":"phase0","attempt":1,"name":"ux_preflight","status":"failed","reason":"missing_capture: Figma capture was required but unavailable"}
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:03:00.000Z","stage":"phase0","attempt":1,"lifecycle":"close"}
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:10:00.000Z","stage":"phase4c","attempt":1,"lifecycle":"open"}
+{"schema_version":1,"kind":"io","ts":"2026-07-31T10:12:00.000Z","stage":"phase4c","attempt":1,"direction":"out","path":"/Users/xuyin/.codex/worktrees/cbeb/qa-skills/output/verification/bcin-8194/s3/fixture-root/output/qa-plan-orchestrator/BCIN-8194/runs/synthetic-s3/context/coverage_preservation_audit_phase4c_r1.json","declared":true,"present":true,"bytes":168,"sha256":"ec2f4441f7d3a5d96e4ea7c99291007bf8c42be6fb9bbec8d1fe94b5e7768bdd"}
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:15:00.000Z","stage":"phase4c","attempt":1,"lifecycle":"close"}
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:27:00.000Z","stage":"phase7","attempt":1,"lifecycle":"open"}
+{"schema_version":1,"kind":"stage","ts":"2026-07-31T10:28:00.000Z","stage":"phase7","attempt":1,"lifecycle":"fail","error":"phase-7 refuses promotion"}

@@ -1,3 +1,27 @@
+## [0.15.86.0] - 2026-07-31
+
+### Added
+
+- **QA-plan runs now preserve enough provenance to audit each material phase from the dashboard.** Attempt-scoped manifests, immutable review/refactor artifacts, declared producer I/O, invocation parameters, prompt references, agent outputs, usage sidecars, halt records, and terminal phase state remain aligned across retries and resume recovery.
+- **The integrated dashboard exposes actionable run truth.** Phase cards and artifact views show failed-step reasons, skipped-step rationale, provisional decisions, redacted flag values, priority-budget diagnostics, advisories, terminal task state, nested material artifacts, and byte-faithful artifact content.
+
+### Changed
+
+- **Coverage and collapse decisions are grounded in stable semantic identity and frozen evidence.** Alias normalization occurs before joins, legacy decisions fail closed when member identity cannot be proven, and accepted or rejected collapse feedback retains its exact recorded rationale and evidence references.
+- **Evidence retrieval and drafting contracts are stricter and deterministic.** Wiki candidates require substantive overlap, Jira/GitHub backtests quarantine post-cutoff or unproven mutable evidence, Phase 4a validates exact fragment grammar with selective shard retry, and Phase 4c dispatches only pairs allowed by the existing compression licence.
+- **The exhaustive-versus-legacy rerun procedure has no implicit run selection.** Arm B must name the exact finalized Arm A run ID, verify its final plan, and refuse a provisional Arm A baseline.
+
+### Fixed
+
+- **Resume recovery no longer wedges on partial caches or overwrites immutable attempt evidence.** Mixed-round legacy fallbacks, incomplete output sets, failed retries, orphaned reconciliation transactions, and Phase 5b reconciled-round advancement are recovered or rejected explicitly.
+- **Phase halts and artifact provenance remain truthful through finalization.** Phase 0.5, 2.5, and 7 failures persist their blocking state; Phase 6 consumes only an accepted reconciled baseline; dashboard material-output lookup refreshes after producer completion.
+- **Phase 4 telemetry and reservoir decisions match their real scope.** Fragment usage is structured and counted once, design vocabulary comes from structured CT assertions, XF candidates are ranked before deterministic serialization, and non-empty successful audits record `reservoir_status: ok`.
+- **Pinned workbook exports are byte-deterministic under load.** The writer now applies the requested creation timestamp to every OOXML ZIP member instead of leaving two exports equal only when they happen to finish inside the same two-second ZIP timestamp bucket.
+
+### Notes
+
+- **Concurrent resumes of the same run still require a cross-process claim/lock boundary.** The follow-up remains recorded in `TODOS.md`; this release does not broaden the local recovery work into an unsafe locking change.
+
 ## [0.15.85.0] - 2026-07-31
 
 ### Added

@@ -1,0 +1,48 @@
+{
+  "feature_id": "BCIN-8194",
+  "as_of": "2026-07-19",
+  "rows": [
+    {
+      "evidence_id": "description-r1",
+      "evidence_kind": "description_revision",
+      "observed_at": "2026-07-15T08:00:00Z",
+      "provenance": { "source": "jira_changelog", "source_key": "BCIN-8194", "source_key_created": "2026-05-07T09:50:08Z" },
+      "content": "Snapshot subscription implementation requirements"
+    },
+    {
+      "evidence_id": "description-r2",
+      "evidence_kind": "description_revision",
+      "observed_at": "2026-07-27T08:00:00Z",
+      "provenance": { "source": "jira_changelog", "source_key": "BCIN-8194", "source_key_created": "2026-05-07T09:50:08Z" },
+      "content": "QA Summary with completed execution and resolved defects"
+    },
+    {
+      "evidence_id": "comment-pre",
+      "evidence_kind": "jira_comment",
+      "observed_at": "2026-07-18T12:00:00Z",
+      "provenance": { "source": "jira_comment", "source_key": "BCIN-9107", "source_key_created": "2026-07-15T09:24:36Z" },
+      "content": "Implementation PR is ready for review"
+    },
+    {
+      "evidence_id": "comment-post",
+      "evidence_kind": "jira_comment",
+      "observed_at": "2026-07-22T12:00:00Z",
+      "provenance": { "source": "jira_comment", "source_key": "BCDA-10608", "source_key_created": "2026-07-13T08:44:37Z" },
+      "content": "Merged PR and passing regression results"
+    },
+    {
+      "evidence_id": "PR-24100",
+      "evidence_kind": "github_change",
+      "observed_at": "2026-07-18T06:00:00Z",
+      "provenance": { "source": "code_adjacency", "source_key": "BCIN-9168", "source_key_created": "2026-07-21T05:38:45Z" },
+      "content": "Adjacent change reachable only through the later defect"
+    },
+    {
+      "evidence_id": "PR-23871",
+      "evidence_kind": "github_change",
+      "observed_at": "2026-07-18T05:00:00Z",
+      "provenance": { "source": "exact_key", "source_key": "BCIN-9107", "source_key_created": "2026-07-15T09:24:36Z" },
+      "content": "Change directly attributed to a retained story"
+    }
+  ]
+}

@@ -400,6 +400,20 @@ describe('GET /api/artifact', () => {
     const response = await fetch(`${base}${query('context/evidence.md')}`)
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
   })
+
+  it('writes the nosniff security header exactly once on the raw response', async () => {
+    const response = await new Promise((resolve, reject) => {
+      const request = httpRequest(`${base}${query('context/evidence.md')}`, (incoming) => {
+        incoming.resume()
+        incoming.on('end', () => resolve(incoming))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+    const names = response.rawHeaders.filter((value, index) => index % 2 === 0 && value.toLowerCase() === 'x-content-type-options')
+
+    expect(names).toHaveLength(1)
+  })
 })
 
 // The server was read-only, and S9-minimal's decision 2 said annotations were
@@ -606,6 +620,15 @@ describe('which report you are looking at', () => {
     writeFileSync(join(runDir2(), 'trace.jsonl'), '{"kind":"stage"}\n', 'utf8')
     const future = Date.now() / 1000 + 60
     utimesSync(join(runDir2(), 'trace.jsonl'), future, future)
+
+    expect((await detailFor(RUN2)).source).toBe('recomputed_stale')
+  })
+
+  it('recomputes when task state is newer than the report, so explanatory state cannot stay stale', async () => {
+    writeFileSync(join(runDir2(), 'run_report.json'), JSON.stringify({ run: {}, stages: [] }), 'utf8')
+    writeFileSync(join(runDir2(), 'task.json'), JSON.stringify({ current_phase: 'phase_7_finalization' }), 'utf8')
+    const future = Date.now() / 1000 + 60
+    utimesSync(join(runDir2(), 'task.json'), future, future)
 
     expect((await detailFor(RUN2)).source).toBe('recomputed_stale')
   })

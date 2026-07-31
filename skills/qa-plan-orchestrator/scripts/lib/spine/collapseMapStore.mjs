@@ -67,6 +67,9 @@ export function validateDecision(key, decision, path) {
   if (decision.evidence_refs !== undefined && !Array.isArray(decision.evidence_refs)) {
     fail('COLLAPSE_MAP_INVALID_EVIDENCE', `${path} decision ${key} evidence_refs must be an array`)
   }
+  if (decision.semantic_id !== undefined && !/^collapse:v1:[a-f0-9]{64}$/.test(decision.semantic_id)) {
+    fail('COLLAPSE_MAP_INVALID_SEMANTIC_ID', `${path} decision ${key} semantic_id is not a collapse:v1 SHA-256 fingerprint`)
+  }
   return decision
 }
 

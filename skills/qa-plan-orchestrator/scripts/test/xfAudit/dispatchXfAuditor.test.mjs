@@ -8,7 +8,7 @@
 // for the mutation-test proof (patch the propagation away, confirm this test
 // goes RED, revert, confirm GREEN).
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveAuditJson } from '../../lib/xfAudit/dispatchXfAuditor.mjs'
@@ -62,6 +62,21 @@ describe('resolveAuditJson', () => {
     writeFileSync(join(runDir, 'xf_audit.json'), JSON.stringify(seeded, null, 2))
     const auditJson = await resolveAuditJson(baseArgs(runDir))
     expect(auditJson).toEqual(seeded)
+  })
+
+  it('normalizes a successful non-empty audit to reservoir_status ok and persists it', async () => {
+    const runDir = tempDir('dispatch-run-')
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    const seeded = {
+      schema_version: 1,
+      feature_key: 'TEST-DISPATCH-1',
+      reservoir_size: 1,
+      verdicts: [{ pattern_id: 'xf_universal_test_pattern', verdict: 'SKIPPED', target_category: 'Core Functional Flows', reason: 'out-of-scope per draft §Test: n/a' }],
+    }
+    writeFileSync(join(runDir, 'xf_audit.json'), JSON.stringify(seeded, null, 2))
+    const auditJson = await resolveAuditJson(baseArgs(runDir))
+    expect(auditJson.reservoir_status).toBe('ok')
+    expect(JSON.parse(readFileSync(join(runDir, 'xf_audit.json'), 'utf8')).reservoir_status).toBe('ok')
   })
 
   it('throws PHASE_4_5_INVALID_AUDIT when the resumed audit shape mismatches the reservoir', async () => {
