@@ -1,0 +1,23 @@
+{
+  "skill_name": "k3s-env",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "On tec-l-1235033 kubectl says the server asked for client credentials, but MicroStrategy traffic still works. Diagnose it without restarting anything.",
+      "expected_output": "Distinguishes containerd workload continuity from control-plane health and checks k3s leaf certificate expiry before changing kubeconfig.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "This tec-l host might be EKS Anywhere or k3s. Which environment skill and commands should I use?",
+      "expected_output": "Performs a read-only cluster-type check and routes MstrEnvironment clusters to eks-env and host-local k3s to k3s-env.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "The k3s leaf certs are expired. Rotate them now and make sure the workloads recover.",
+      "expected_output": "Requires exact-host and outage confirmation, backs up TLS, documents the controlled manual rotation, and verifies all certificates and workloads.",
+      "files": []
+    }
+  ]
+}

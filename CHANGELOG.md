@@ -1,3 +1,19 @@
+## [0.15.84.0] - 2026-07-31
+
+### Added
+
+- **A new `k3s-env` skill provides bounded, read-only diagnosis for single-node MicroStrategy k3s hosts.** It checks service and API readiness, embedded kubeconfig credentials, and every control-plane certificate; it distinguishes leaf rotation, CA attention, scan failures, and general probe failures while keeping certificate rotation manual and outage-approved.
+
+### Changed
+
+- **The most-used Claude playbooks now route through canonical repository skills.** Browser-session recovery lives in `strategy-test` and `qa-browser-test`, final-plan calibration in `qa-plan-orchestrator`, EKS operations triage in `eks-env`, and StrategyAgile hierarchy/PR discovery in `jira-cli`.
+- **Codex skill discovery is now a symlink-only registry.** `.agents/skills` contains exactly the 17 approved relative links to `skills/<name>`, eliminating copied skill trees and keeping one canonical source for every linked skill.
+- **Browser session bootstrap now fails closed.** Session names are matched literally, list failures cannot trigger duplicate launches, and every reused or newly opened session must pass a socket probe before work continues.
+
+### Security
+
+- **The k3s doctor never elevates binaries resolved from a user-controlled `PATH`.** Privileged commands use trusted absolute paths, SSH and remote execution are time-bounded, and malformed or incomplete probe transcripts cannot produce a healthy verdict.
+
 ## [0.15.83.0] - 2026-07-31
 
 ### Added
