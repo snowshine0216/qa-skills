@@ -1448,6 +1448,7 @@ Two extra notes worth keeping:
   verdict when *every* service is `NOT_FOUND` (that pattern means the tags file failed to load),
   and to add an explicit `tags-cmc-<ver>.json` / missing-chart check.
 
+<<<<<<< Updated upstream
 ## 2026-07-31 — capture-finding, and a grep that could not fail
 
 - **`bin/strategy-test-run capture-finding` returns `{"ok":false,"error_code":…}` on STDOUT and
@@ -1468,3 +1469,76 @@ Two extra notes worth keeping:
 - **`skills/ocu-sanity-test` prints `[OIDC] Complete the login in the browser window … up to
   300s` from a MOCKED handler.** It reads like a suite blocked on a real browser login; the
   scope passes 153/153 in ~32s alone. Split an over-large vitest batch rather than chasing it.
+=======
+---
+
+## 2026-07-31 — eks: `integrity-service` CrashLoopBackOff is a Test Center **migrator** defect, and it is what actually blocks the 26.08 rollback
+
+Follow-up to the 26.09 entry above. Rolling `spec.microstrategyVersion` back to `26.08` clears the
+chart/tags wedge, but the envs then land in `SERVICE_DISRUPTION` with:
+
+    actionStatus: UPGRADE FAILED ... integrityService is CrashLoopBackOff.
+
+This is a **separate, older, product-side defect** — it predates the 26.09 mistake (mtnd7 has been
+failing since 2026-07-25, 3mfe8 since 07-20, wix8a since 07-30) and the 26.09 bump merely hid it
+behind the `NOT_FOUND`-everything cascade. It reproduces on **both** the `m2021` and `m2608`
+integrity-service tags, so it is not an image-pin problem.
+
+**Mechanism.** Test Center has no Flyway/Liquibase. `test-center-service-bootstrap/main.js` runs
+`test-center-service-migrator.jar` on every pod start, and the migrator picks upgrade scripts by
+walking `upgrade/<4-part-version>/meta` for versions in the range `(installed, target]`, where
+`installed` is `max(version)` from the `mstr_test_center.meta` table. On an env already stamped
+`11.6.0800` you get, verbatim from the pod log:
+
+    DatabaseUpdater - The upgrade meta files are:                      <- empty
+    DatabaseUpdater - Start to upgrade database from version 11.6.0800 to version 11.6.0800
+    Database migration completed successfully                          <- applied nothing
+
+Because the range is exclusive at the start, **any DDL added to `upgrade/11.6.0800/` after the DB
+was first stamped `11.6.0800` never runs.** 54nav was stamped on 2026-07-13, when that folder held
+only `unit_test_baseline.sql`. Later 11.6.0800.xxxx builds added two more files to the *same*
+folder, and those were silently skipped forever:
+
+| script in `upgrade/11.6.0800/meta` | state on 54nav |
+|---|---|
+| `unit_test_baseline.sql` | applied (stamped 07-13) |
+| `baseline_execution_artifact.sql` | **never applied** — table absent |
+| `integrity_test_comparison.sql` | **never applied** — `comparison_type` absent |
+
+`createTables.sql` does **not** contain `comparison_type`, so the column exists only via that
+upgrade script. Fresh envs are fine (they walk the whole chain); envs stamped early at 11.6.0800
+are permanently broken. Note `spring.jpa.hibernate.ddl-auto: none`, so Hibernate will not self-heal,
+and `Successfully create tables` in the log is `CREATE TABLE IF NOT EXISTS` — a no-op that does not
+add columns. The `meta` table also re-stamps the same version on every pod start (1599 rows for
+11.6.0800 on 54nav), which is how you can tell it is looping without progressing.
+
+**Crash path.** `ExecutionStatusMigrationService.migrateExecutionStatuses` (line 64 → 117) is an
+`ApplicationReadyEvent` listener. Its `findByExecutionStatus` select names `comparison_type` →
+`SQLGrammarException` → the transaction is marked rollback-only → `UnexpectedRollbackException` →
+`Application run failed` → exit 1 → CrashLoop. It fails *after* Tomcat is up, so the head of the
+log looks completely healthy — read the tail, not the head.
+
+**Fix (verified on 54nav, 2026-07-31).** Apply the two skipped scripts verbatim against
+`mstr_test_center_service` as superuser `mstr` in the repository pod. Both are `IF NOT EXISTS`, so
+re-running is harmless; `integrity_test_comparison` was empty (0 rows) so the ALTER is free:
+
+```sql
+set schema 'mstr_test_center';
+ALTER TABLE integrity_test_comparison ADD COLUMN IF NOT EXISTS comparison_type INT DEFAULT 0;
+CREATE TABLE IF NOT EXISTS baseline_execution_artifact ( ... );   -- + 4 idx_bea_* indexes
+ALTER TABLE baseline_execution_artifact OWNER TO mstr_test_center;  -- match the other tables
+```
+
+The owner line matters: the migrator connects as `mstr_test_center`, so a table created by `mstr`
+would not match the rest of the schema. After the DDL, `kubectl delete pod <integrity pod>` — it
+came up `2/2 Running` in ~70s after 419 restarts.
+
+Worth extracting the DDL from the image rather than guessing the column type — copy
+`/TestCenterService/test-center-service-migrator.jar` out of a temp pod running the
+integrity-service image and read `upgrade/<ver>/meta` plus the `.sql` files it names.
+
+**Candidate `eks-doctor` check:** compare `max(version)` in `mstr_test_center.meta` against the
+scripts listed in the image's `upgrade/<that version>/meta`, and flag any named script whose objects
+are absent from the schema. That is the generic form of this bug and it will recur on the next
+version line.
+>>>>>>> Stashed changes
