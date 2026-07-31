@@ -5,6 +5,7 @@
 // is unchanged and lives here with the table it justifies.
 import { join } from 'node:path'
 import { normalizeIssueKeys, normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
+import { isBacktestRun } from '../evidence/backtestCutoffEnv.mjs'
 
 // Phase 1's REAL evidence, which the run has always written and never declared.
 //
@@ -57,11 +58,27 @@ const PHASE1_SUPPORTING_ARTIFACTS = (featureId) => [
   `supporting_issue_relation_map_${featureId}.md`,
 ]
 
+// The backtest cutoff ledger, written by resolvePhase1Exclusions. Declared on
+// the SAME condition it is written — a backtest stamp — for the reason this
+// module's header gives: a declared output the run was never going to write is
+// a permanent missing_declared_artifact violation, and a normal run writes no
+// ledger at all.
+//
+// It has to be declared, though, because it is the artifact that proves the run
+// excluded what it claims to have excluded. Left undeclared it never reaches the
+// run-trace dashboard, and the one file distinguishing a clean backtest from a
+// leaky one would be missing from the page an operator judges the run on.
+const PHASE1_BACKTEST_ARTIFACTS = (featureId) => [
+  `backtest_cutoff_${featureId}.json`,
+  `backtest_cutoff_${featureId}.md`,
+]
+
 export function phase1EvidenceOutputs(featureId, runDir, task) {
   const families = normalizeRequestedSourceFamilies(task?.requested_source_families)
   const perFamily = families.flatMap((family) => PHASE1_FAMILY_ARTIFACTS[family]?.(featureId) ?? [])
   const supporting = normalizeIssueKeys(task?.supporting_issue_keys).length > 0
     ? PHASE1_SUPPORTING_ARTIFACTS(featureId)
     : []
-  return [...perFamily, ...supporting].map((name) => join(runDir, 'context', name))
+  const backtest = isBacktestRun(task) ? PHASE1_BACKTEST_ARTIFACTS(featureId) : []
+  return [...perFamily, ...supporting, ...backtest].map((name) => join(runDir, 'context', name))
 }

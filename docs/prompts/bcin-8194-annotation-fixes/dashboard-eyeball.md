@@ -178,6 +178,49 @@ phase-4 band — 4a, 4c, 4b — plus phase 7's final plan, which is what the com
 The full flag-by-flag "what happens if I omit this" table is in
 [`README.md`](README.md#what-each-input-does-and-what-happens-if-you-omit-it).
 
+### The backtest cutoff — `--as-of 2026-07-19`, on BOTH arms
+
+Added 2026-07-31, after [`fix-backtest-leakage.md`](fix-backtest-leakage.md) landed (PR #570, merge
+commit `47d5a85b`). BCIN-8194 is a shipped feature whose tree has grown three post-release members —
+`BCIN-9138` (2026-07-20) and `BCIN-9165` (2026-07-21) through the parent field, `DOC-832`
+(2026-07-21) via `linkedIssues` — and the 2026-07-28 run already keys two of its 21 change ids to
+`BCIN-9138`. This run is the artifact later calibrations are scored against, so producing it with
+the leak open bakes post-release knowledge into that baseline.
+
+Add to BOTH commands above:
+
+```
+  --as-of 2026-07-19 \
+```
+
+**Arm B needs it on its own command line.** This is the trap. `--reuse-evidence-from` carries jira,
+confluence and figma forward but ALWAYS re-runs the GitHub leg, the excluded keys are deliberately
+still present as *marked rows* in the carried-forward inventory table, and the mode is stamped
+per-run into `task.backtest` — a new run means a new `task.json`. An Arm B launched without
+`--as-of` re-admits all three keys into its GitHub search and produces a leaky arm beside a clean
+one.
+
+**Verify the cutoff before spending 13 hours on it** — the tree has grown twice already:
+
+```bash
+node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs BCIN-8194 --as-of 2026-07-19 --expect-excluded BCIN-9138,BCIN-9165,DOC-832
+```
+
+Exit 0 means the excluded set still matches exactly. **A non-zero exit means the tree changed and
+the cutoff needs re-deciding — not that the expectation should be edited to match.**
+
+Then verify it held, per arm, before reading any result: open
+`context/backtest_cutoff_BCIN-8194.md`. Every tree member appears with its date and verdict, and
+`status` must read `ok` — `partial` means some member had no resolvable creation date and was
+retained unverified, `failed` means the tree could not be resolved and NOTHING was excluded. Both
+JSON and markdown forms are declared phase-1 outputs on a backtest run, so they are also part of the
+phase-1 artifact check above.
+
+**If you decide to run WITHOUT the cutoff** — defensible if you only want the dashboard eyeball and
+the exhaustive/legacy delta — say so explicitly in the run record and do NOT let the result be
+reused later as a calibration baseline. A contaminated run being quietly promoted into a baseline,
+once nobody remembers which mode produced it, is the failure the whole control exists to prevent.
+
 Expect halts and do not read them as failures. **Exit 5, 7 and 8 are ask-once gates** — answer and
 `--resume`. A halt is itself worth eyeballing: the halt document and the failed step should both be
 visible on the page, not only in the terminal.
@@ -239,12 +282,25 @@ say what it did with them.
    (`merged` / `open`, closed-unmerged excluded), and the raw-diff index should map every
    `change_id` to its patch file and its traceability row.
 
-**Check 3.7 is also answered here**, once, and it is one call: run `compareChangeSetRecall` between
-this run's change set and
-`scripts/test/evidence/fixtures/github_change_set_BCIN-8194.golden.json`. Fewer than the golden 21
-is a regression; extras are not a failure (the pilot's own key expansion was incomplete by design).
-This only applies if the run's feature IS BCIN-8194 — against any other feature, record 3.7 as
-not applicable rather than inventing a comparison.
+**Check 3.7 is also answered here**, once, and it is one call to `compareChangeSetRecall`. **Which
+fixture depends on whether you ran with `--as-of`** (see "The backtest cutoff" below):
+
+- **No cutoff** — compare against
+  `scripts/test/evidence/fixtures/github_change_set_BCIN-8194.golden.json`. Fewer than the golden
+  21 is a regression; extras are not a failure (the pilot's own key expansion was incomplete by
+  design).
+- **With `--as-of 2026-07-19`** — pass `mode: 'backtest'` and the `excluded_change_ids` from
+  `scripts/test/evidence/fixtures/github_change_set_BCIN-8194.backtest.golden.json`, and score
+  against that file's **19** ids. The two missing ids (`PR-23950`, `PR-23969`) were reached by the
+  pilot only through `BCIN-9138`, a defect created 2026-07-20, so under the cutoff they are
+  unreachable by design and their absence is NOT a regression. **Rediscovering either one is a
+  FAILURE**, reported by the comparator as `leaked`: it means the exclusion did not hold and the
+  run's evidence is contaminated.
+
+Comparing a cutoff run against the 21-id fixture reports a recall regression that is actually the
+exclusion working — do not "fix" that by editing the live fixture, which is the record of what the
+pilot found. This only applies if the run's feature IS BCIN-8194 — against any other feature,
+record 3.7 as not applicable rather than inventing a comparison.
 
 ## Per-phase checklist
 
