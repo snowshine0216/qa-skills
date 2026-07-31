@@ -163,36 +163,18 @@ source "${SCRIPT_DIR}/lib/common.sh"
 # `prep-batch` with no runDir spent ten seconds before printing one line of bash.
 # Test suites spawn those usage errors under a 15s `spawnSync` timeout; a timed-out
 # spawnSync yields `status: null` and an EMPTY stderr, which reads as "the error
-# message vanished" and moves with machine load. Now the runtime is loaded only
-# where a node process is actually about to start. Guarded by
+# message vanished" and moves with machine load. So the runtime is loaded only
+# where a node process is actually about to start — every `load_node_runtime` call
+# site below sits BELOW its own argument validation. Guarded by
 # tests/bash/run-sh-verb-usage-no-nvm.bats, whose third case pins the complement —
 # every invocation that DOES reach node still gets the runtime.
 #
-# nvm is also only a WAY TO OBTAIN node, never a requirement of its own. When PATH
-# already carries a node that satisfies .nvmrc, sourcing nvm changes nothing and costs
-# ~5s (idle) / ~10s (loaded); the probe that establishes it costs ~0.4s. So the source
-# is the fallback, which is what it always was semantically.
-load_node_runtime() {
-  local required current
-  # Major only: .nvmrc pins '22' as a floor (see CLAUDE.md "Node.js Environment"), and a
-  # newer major satisfies it. Unreadable/odd .nvmrc falls back to the documented minimum
-  # rather than accepting anything.
-  required="$(sed -n '1s/^[^0-9]*\([0-9][0-9]*\).*/\1/p' "${CODE_ROOT}/.nvmrc" 2>/dev/null || true)"
-  [[ -n "${required}" ]] || required=22
-  if command -v node >/dev/null 2>&1; then
-    current="$(node -v 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\).*/\1/p')"
-    if [[ -n "${current}" && "${current}" -ge "${required}" ]]; then
-      return 0
-    fi
-  fi
-  export NVM_DIR="$HOME/.nvm"
-  # shellcheck disable=SC1091
-  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-  # Explicit: a missing nvm.sh makes the guard above the function's last status, which
-  # `set -e` would propagate to the caller. Absent nvm is not an error here — the node
-  # invocation that follows reports a missing runtime far more clearly than this would.
-  return 0
-}
+# `load_node_runtime` itself moved to lib/bash/nodeRuntime.sh once the same defect
+# surfaced a third time, in qa-plan-gap-miner: that file carries the measurements
+# and the PATH-probe rationale, and tests/bash/run-sh-node-runtime.bats now holds
+# every skill's run.sh to it rather than this one alone.
+# shellcheck source=../../../lib/bash/nodeRuntime.sh
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
 
 
 # Quick --status check (before full arg parse)
