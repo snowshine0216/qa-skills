@@ -297,8 +297,14 @@ blocked on the same unperformed end-to-end run; 5.6 is still an open cost call.
   surfaces" claim is confirmed from both sides — which is direct evidence AGAINST the
   cross-surface collapse whose halt document 6.7 examines.
 - [ ] The Stage 5 EYE check 5.6 below is unchanged and still owed.
-- [ ] **ONE end-to-end run is left, and it closes 1.6, 3.7, 3.9 AND a new phase-by-phase
-  dashboard eyeball.** Brief:
+- [ ] **TWO end-to-end runs are left** — Arm A exhaustive, Arm B legacy — closing 1.6, 3.7, 3.9,
+  a new phase-by-phase dashboard eyeball, and an exhaustive-vs-legacy outcome comparison.
+  **Decisions already made: feature BCIN-8194, `--dry-run`, operator-supplied Figma frames, and
+  `--figma-url` passed on BOTH arms** (the URL gates phase 0.5; the frames feed phase 1; without
+  the URL `figma` never enters `requested_source_families` and the frames are never read).
+  Arm B uses `--reuse-evidence-from <Arm A>` so the arms differ by the flag rather than by two
+  fetches. ~13h total. **Two arms give no noise floor** — a large directional difference is
+  signal, a small one is unresolved. Brief:
   [`docs/prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md`](../prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md).
   Budget from the 2026-07-28 run: ~6.4 hours wall clock, ~270k tokens, 5 of 14 stage attempts
   errored. **Not an unattended run**; the feature is an operator decision. It runs BEFORE the

@@ -32,11 +32,15 @@ a run was in flight.
 6, 16, 19, 20 and 21, which decide whether what you see is a defect or the design. Cut a fresh
 worktree from `origin/main`; `npm ci` if `node_modules` is empty.
 
-## Budget, and the approval this needs
+## Budget — TWO arms
 
-Measured from the 2026-07-28 run: **~6.4 hours wall clock, ~270k tokens, and 5 of its 14 stage
-attempts errored and needed intervention.** Add the pauses. **This is not an unattended run.**
-Confirm the feature and the flags with the operator before starting.
+Measured from the 2026-07-28 run, per arm: **~6.4 hours wall clock, ~270k tokens, and 5 of its 14
+stage attempts errored and needed intervention.** Two arms, so **~13 hours and ~540k tokens**, plus
+the pauses. Arm B should be cheaper in practice — `--reuse-evidence-from` skips three of its four
+phase-1 legs — but budget as though it is not.
+
+**This is not an unattended run.** The decisions are already made: feature **BCIN-8194**, both arms
+(exhaustive and legacy), `--dry-run`, and operator-supplied Figma frames.
 
 ## How to start the run — the feature is BCIN-8194
 
@@ -78,23 +82,85 @@ case. All three shards exist on disk:
 So **phase 0 will not halt at exit 7 and phase 2.5 will not halt at exit 5** — those are answered
 forever. A NEW collapse proposal can still halt at exit 8, and should: answer it and `--resume`.
 
+### Figma: you still need `--figma-url`, even with your own snapshots
+
+**An operator-supplied snapshot directory and `--figma-url` are not alternatives — you need both.**
+They feed different phases, and dropping the URL silently disables the leg that would read your
+snapshots:
+
+- **Phase 0.5 is an AUTH gate on the live URL.** It never looks at a local directory. It probes
+  Figma through the two tiers in `references/ux-evidence-preflight.md` (tier 1 reuses your already
+  logged-in Chrome via MCP, tier 2 opens a browser to log in by hand).
+- **Phase 1's figma family is what actually consumes frames**, and it is the leg that reads an
+  operator-captured directory.
+- **`figma` enters `requested_source_families` ONLY when `task.seed_figma_url` is non-empty**
+  (`runtimeInputNormalization.mjs:60`). No URL → no figma family → phase 1 writes no
+  `figma_metadata_` artifact at all → **your snapshot directory is never opened.**
+
+A fresh run mints a new `task.json`, so the seed URL from the 2026-07-28 run does not carry over and
+must be passed again. It is:
+
+```
+https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459
+```
+
+**There is a precedent for exactly this, on this feature.** The 2026-07-28 run's
+`figma_metadata_BCIN-8194.md` records its own capture method verbatim: *"Frames were
+operator-captured to disk on 2026-07-17 and read from
+`output/qa-plan-orchestrator/BCIN-8194/context/figma_frames/`. This agent did not open a browser and
+did not capture live from figma.com."* — 12 authoritative PNGs, each cited by filename. **That
+directory no longer exists**, which is why you are re-providing it. Put the frames back at the same
+path, or at a path you name in the request file, and phase 1's figma agent will read them.
+
+Pass `--allow-provisional-ux` as insurance: if neither auth tier reaches Figma, phase 0.5 stamps
+the run provisional and proceeds instead of halting at exit 3, and phase 1 still reads your frames.
+(The 2026-07-28 run passed the gate cleanly — `provisional: []` — so it may well pass again.)
+
+### Arm A — exhaustive, live evidence, full eyeball
+
 ```bash
 export FQPO_EXHAUSTIVE_DRAFT=1
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
   --request-file output/.requests/BCIN-8194-eyeball.md \
-  --figma-url <figma-url> \
+  --figma-url "https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459" \
+  --allow-provisional-ux \
   --dry-run
 ```
 
-- **`--figma-url`** — supply it. Omit it and phase 0.5 skips, and a skipped phase 0.5 is one of the
-  specific things this eyeball inspects. If there is genuinely no Figma link for this feature, run
-  without it and record the skip-visibility finding rather than inventing a URL.
-- **`--dry-run`** — this is a verification run, so suppress the phase-7 Feishu notification. Drop it
-  only if you want to exercise the notification path deliberately.
-- **`FQPO_EXHAUSTIVE_DRAFT=1`** — must be exported before phase 3, which stamps `task.drafting_mode`
-  once and makes it sticky. See the phase-4c note below for why this matters and what it buys.
-- **Do NOT pass `--reuse-evidence-from`.** The point is to watch a live phase-1 fetch; reuse would
-  measure the copier.
+- **`--dry-run`** — confirmed: this is a verification run, so the phase-7 Feishu notification is
+  suppressed. Everything else still runs, including the wiki candidate write.
+- **`FQPO_EXHAUSTIVE_DRAFT=1`** must be exported before phase 3, which stamps `task.drafting_mode`
+  once and makes it sticky for the run.
+- **No `--reuse-evidence-from` on this arm.** The point is to watch a live phase-1 fetch.
+
+**Record Arm A's run id** — Arm B needs it. It is the directory name under
+`output/qa-plan-orchestrator/BCIN-8194/runs/`.
+
+### Arm B — legacy, same evidence, phase-4 band only
+
+Run this AFTER Arm A finishes and is finalized (a fresh start is refused while an unfinalized run
+exists, exit 3, and it prints the resume command).
+
+```bash
+unset FQPO_EXHAUSTIVE_DRAFT
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
+  --request-file output/.requests/BCIN-8194-eyeball.md \
+  --figma-url "https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459" \
+  --allow-provisional-ux \
+  --reuse-evidence-from <ARM-A-RUN-ID> \
+  --dry-run
+```
+
+`--reuse-evidence-from` is deliberate here and does the opposite job from Arm A: it carries jira,
+confluence and figma forward from Arm A so the arms differ by the FLAG rather than by two separate
+fetches. Two caveats to record rather than fight: **github, sibling-plan and wiki retrieval always
+re-run** regardless of reuse, so those three are not controlled; and reuse sends phase 0.5 down its
+`evidence_pass` short-circuit instead of the probe, which is a different path from Arm A — useful
+to see, but note it in the eyeball rather than comparing the two phase-0.5 renderings as like for
+like.
+
+**Do not repeat the full eyeball on Arm B.** Arm A is the eyeball. On Arm B, look only at the
+phase-4 band — 4a, 4c, 4b — plus phase 7's final plan, which is what the comparison needs.
 
 The full flag-by-flag "what happens if I omit this" table is in
 [`README.md`](README.md#what-each-input-does-and-what-happens-if-you-omit-it).
@@ -190,7 +256,7 @@ would let a wrong declaration pass. The anchor facts below are verified in sourc
 | 6 | `phase6` quality refactor | Reads `coverage_spine.json`. Writes `quality_delta_<KEY>.md`. | Does the delta show what the layering pass changed, or only that it ran? |
 | 7 | `phase7` finalization | **Three outputs, not one.** (a) `qa_plan_final.md`. (b) the **`qa_execution_contract.json` sidecar**, written atomically beside it and logged as `PHASE_7_COMPLETE_EXECUTION_CONTRACT: <path>` — but **a legacy run with no `risk_vectors[]` skips the sidecar entirely**, so establish which case you are in before calling its absence a bug. (c) the **wiki candidate** under `knowledge/raw/qa-plan-orchestrator/<KEY>/`, via `wikiInjectionHook`. Reads `coverage_spine.json` AND `objects_to_create.json`. Also writes `finalization_record_<KEY>.md` and `final_plan_summary_<KEY>.md`. | Are **all three** on the page, or only the plan? The sidecar and the wiki candidate are the two most likely to be produced and never shown. Note phase 7 **skips the wiki compile by default** when the article already covers the raw content, logging `article_already_current:` — that is deliberate (it stops the run feeding its own prior output back into the next run's retrieval), and `--force-wiki-compile` overrides it. A skipped compile must still be legible as "skipped, because current", not as nothing. And: does the page connect the final plan back to the spine it is supposed to cover? |
 
-## Legacy vs exhaustive — why this run sets the flag, and why it is not an A/B
+## Legacy vs exhaustive — what the two arms are measuring
 
 **What the flag changes.** Legacy runs `4a → 4b → 4.5 → 5a → 5b → 6` with a priority-budget
 directive telling 4a to state a behavior ONCE. Exhaustive removes that directive, has 4a draft one
@@ -217,21 +283,53 @@ a controlled comparison. There is no clean same-feature A/B on disk.
 
 **All four BCIN-8194 runs are `legacy`**, including the finalized 2026-07-28 pilot.
 
-**So: do you need a dedicated A/B? No — and running one would be poor value.** A controlled A/B
-needs both arms on TODAY's code, which is two full runs (~13 hours) to answer a question whose
-default is already scheduled to flip (item 005). Instead:
+**The operator's call: run BOTH arms on today's code** — Arm A exhaustive, Arm B legacy — rather
+than comparing against the 2026-07-28 plan. That is the right call for the reason the previous
+draft of this file got wrong: comparing today's exhaustive against a legacy plan from before Stages
+1–6 merged would confound the flag with six stages of change. Two arms on one codebase removes that
+confound, and `--reuse-evidence-from` on Arm B removes most of the evidence variance too.
 
-- **Set the flag on this run.** It exercises sharded 4a and phase 4c, which the eyeball has to
-  inspect anyway and which no dashboard has ever rendered. That is the reason to set it here — more
-  pipeline under the lens — not to win an A/B.
-- **Compare against the 2026-07-28 legacy plan as a rough read only**, and state the confound
-  plainly: six merged stages separate the two, so any difference in the plans confounds the flag
-  with everything Stages 1–6 changed. The scenario / `Iterates:` / `Applies to:` counts are worth
-  recording; a quality verdict from them is not.
-- **If a genuine A/B is wanted later**, it belongs with [`model-tier-ab.md`](model-tier-ab.md),
-  which already has the three-arm noise-floor design this would need — and for the same reason:
-  these agents are nondeterministic, so two runs differing is not evidence until you know what two
-  identical runs differ by.
+**The one limitation to record with the results, not to argue about.** Two arms give no noise
+floor: these agents are nondeterministic, so a difference between Arm A and Arm B is the flag
+effect PLUS run-to-run variance, with no way to separate them. A third arm (exhaustive, run twice)
+would give the floor at another ~6.4 hours. **Treat a large, directional difference as signal — a
+small one as unresolved**, and say which you found rather than reporting a number as though it were
+attributable. If the counts land close together, the honest conclusion is "this comparison could
+not tell them apart", not "the flag makes no difference".
+
+### What to compare, and how
+
+Measure both final plans mechanically first — these are the ADR's own terms, so they are the
+numbers the design predicts will move:
+
+```bash
+for f in output/qa-plan-orchestrator/BCIN-8194/runs/<ARM>/qa_plan_final.md; do
+  printf "%s  scen=%s Iterates=%s AppliesTo=%s bytes=%s\n" "$f" \
+    "$(grep -c '^### ' $f)" "$(grep -c 'Iterates:' $f)" "$(grep -c 'Applies to:' $f)" "$(wc -c < $f)"
+done
+```
+
+For reference, the only exhaustive run that has ever existed (BCIN-8337) scored **28 / 48 / 77**
+against its sibling round's **9 / 0 / 54**. `Iterates:` is the number that matters most: it is the
+per-value coverage carrier, and zero of it means every value on a dimension folded into one prose
+sentence.
+
+Then, beyond the counts:
+
+- **Per-value coverage.** Does each arm's plan actually cover every spine value? `validateSpineCoverage`
+  proves this per value on the exhaustive path; check whether the legacy arm's plan can make the
+  same claim.
+- **Arm A only — the phase-4c audit sidecar**,
+  `context/coverage_preservation_audit_phase4c_r<round>.json`: one row per merged candidate, naming
+  the survivor. This is the entire "nothing was dropped, only merged" claim.
+- **Arm A only — `task.priority_budget_diagnostic`**: `{candidate_count, compressed_count, band,
+  budget, formula}`. The pre- and post-compress counts say how much 4c actually merged.
+- **Read a sample of scenarios side by side.** The counts cannot tell you whether an exhaustive
+  plan's extra scenarios are real coverage or noise, and that judgment is the point of running
+  two arms at all.
+
+If a genuine three-arm design is wanted later, [`model-tier-ab.md`](model-tier-ab.md) already has
+one, built for the same nondeterminism problem.
 
 ## Retrieval quality — the one place to go beyond eyeballing
 
