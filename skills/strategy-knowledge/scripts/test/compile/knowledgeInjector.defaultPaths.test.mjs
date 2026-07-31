@@ -30,6 +30,6 @@ describe('injectKnowledge default path resolution', () => {
     expect(seenOutputDir).toBe(join(repoRoot, 'output'))
     expect(seenRawDir).toBe(join(repoRoot, 'knowledge', 'raw'))
     // Guards the exact regression: a stale climb points these under <repo>/skills.
-    expect(seenOutputDir).not.toContain(`${join('skills', 'output')}`)
+    expect(seenOutputDir).not.toBe(join(repoRoot, 'skills', 'output'))
   })
 })
