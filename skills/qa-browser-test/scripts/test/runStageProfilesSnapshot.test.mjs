@@ -10,7 +10,7 @@ import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
 let tmpDir
 beforeEach(() => {
-  tmpDir = mkdtempSync(join(tmpdir(), 'runStageSnap-'))
+  tmpDir = mkdtempSync(join(tmpdir(), 'runS-'))
   mkdirSync(join(tmpDir, 'context'))
 })
 afterEach(() => { rmSync(tmpDir, { recursive: true, force: true }) })

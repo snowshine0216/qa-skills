@@ -75,7 +75,7 @@ function runExec(runDir, env) {
 
 describe('runExecution — dispatch preflight (item 6)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-pre-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'pre-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('dispatches normally when the credentials are present (control)', { timeout: ONE_SPAWN_TEST_BUDGET_MS }, () => {

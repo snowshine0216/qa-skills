@@ -3,7 +3,7 @@
 // session is alive. After bootstrap, bare `playwright-cli <cmd>` targets the
 // shared browser via PLAYWRIGHT_CLI_SESSION.
 
-import { SESSION_NAME_PATTERN } from './sessionName.mjs'
+import { SESSION_NAME_PATTERN, assertSessionNameFits } from './sessionName.mjs'
 
 // Default canvas selector for the Library 26.07 dashboard editor.
 // Rationale: `[data-feature-id^="authoring-toolbar"]` is the most stable and
@@ -144,6 +144,14 @@ See \`skills/strategy-test/interaction-skills/login.md\` for the full login flow
 // `--filename`, so the bootstrap read as successful and every later call answered "is not
 // open". Only the `headless: false` branch was affected, which is why it survived; the
 // preflight block below carries the same bug and the same fix.
+//
+// The third validation — LENGTH — belongs here for the same reason as the other two: this is
+// the one site every browser-driving unit prompt routes through (Stage 5 object-creator,
+// Stage 5 page-builder, Stage 6 scenario executor), and it is the last orchestrator-side
+// moment before the `open` it renders reaches a browser. It is NOT in deriveSessionName /
+// deriveLaneSessionName, which are pure path helpers hundreds of fixtures hand long `mkdtemp`
+// names — a guard there turns 340 tests across 45 files red and refuses names that never
+// reach a browser at all. Over-budget is REFUSED, never truncated: see assertSessionNameFits.
 export function buildSessionBootstrapBlock({ headless = true, sessionName } = {}) {
   if (typeof sessionName !== 'string' || sessionName.length === 0) {
     throw new Error('buildSessionBootstrapBlock: sessionName is required — resolve it with unitSessionName(runDir, laneSession)')
@@ -151,6 +159,7 @@ export function buildSessionBootstrapBlock({ headless = true, sessionName } = {}
   if (!SESSION_NAME_PATTERN.test(sessionName)) {
     throw new Error(`buildSessionBootstrapBlock: '${sessionName}' is not session-safe — the name is interpolated into a grep -qE pattern and a shell word, so it must match ${SESSION_NAME_PATTERN}`)
   }
+  assertSessionNameFits(sessionName, 'buildSessionBootstrapBlock')
   const headedFlag = headless ? '' : ' --headed'
   return `## Browser session
 

@@ -32,7 +32,7 @@ describe('spawn retry guard', () => {
   const flags = { headless: true }
 
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'retry-test-'))
+    runDir = mkdtempSync(join(tmpdir(), 'test-'))
     // Set up context directory with minimal required files
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -128,7 +128,7 @@ describe('spawn retry guard', () => {
     }
 
     it('exits non-zero when test_plan output is missing after 3 spawn attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-max-tp-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rmtp-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -160,7 +160,7 @@ describe('spawn retry guard', () => {
     })
 
     it('emits SPAWN_MANIFEST when test_plan output is missing below max attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-below-tp-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'tp-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -192,7 +192,7 @@ describe('spawn retry guard', () => {
     })
 
     it('appends a spawn event to events.jsonl on each test_plan dispatch', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-spawn-ev-tp-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rset-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -235,7 +235,7 @@ describe('spawn retry guard', () => {
     }
 
     it('completes execution without dispatch when scenario has 3 prior attempts and no result file', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-max-exec-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rmex-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -280,7 +280,7 @@ describe('spawn retry guard', () => {
     })
 
     it('emits SPAWN_MANIFEST when scenario has fewer than 3 prior execution attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-below-exec-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'exec-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -328,7 +328,7 @@ describe('spawn retry guard', () => {
     // against the corrected model: the manifest's generation advances off the RECORDED
     // dispatch history, while emission itself writes no event.
     it('offers generation:2 after one recorded dispatch, without charging a second attempt', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-attempt2-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'atte-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -374,7 +374,7 @@ describe('spawn retry guard', () => {
     })
 
     it('caps each scenario independently — other scenario dispatches when only one is capped', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-per-scenario-exec-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rpse-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - First scenario <P1>\n      - Step 1\n        - Expected result\n  - Scenario B\n    - Second scenario <P2>\n      - Step 1\n        - Expected result\n')
@@ -457,7 +457,7 @@ describe('spawn retry guard', () => {
       }
 
       it('parallel (default lanes) refuses to dispatch the depends_on consumer — established baseline', () => {
-        const runDir = mkdtempSync(join(tmpdir(), 'depends-on-parity-par-'))
+        const runDir = mkdtempSync(join(tmpdir(), 'par-'))
         try {
           setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-PAR')
           const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
@@ -469,7 +469,7 @@ describe('spawn retry guard', () => {
       })
 
       it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — this is the Task 4 parity fix', () => {
-        const runDir = mkdtempSync(join(tmpdir(), 'depends-on-parity-serial-'))
+        const runDir = mkdtempSync(join(tmpdir(), 'seri-'))
         try {
           setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-SERIAL')
           const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
@@ -557,7 +557,7 @@ describe('spawn retry guard', () => {
     }
 
     it('emitting the execution manifest 3x without dispatching charges zero attempts', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'exec-emit-no-charge-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'eenc-'))
       try {
         seedExecutionRun(runDir, 'EXEC-EMIT-NO-CHARGE')
 
@@ -578,7 +578,7 @@ describe('spawn retry guard', () => {
     })
 
     it('three real dispatches charge attempts 1,2,3 and the fourth build is capped', { timeout: SEVEN_SPAWN_BUDGET_MS }, () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'exec-dispatch-charge-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'char-'))
       try {
         seedExecutionRun(runDir, 'EXEC-DISPATCH-CHARGE')
 
@@ -621,7 +621,7 @@ describe('spawn retry guard', () => {
     }
 
     it('exits non-zero when review output is missing after 3 spawn attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-max-rv-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rmrv-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -655,7 +655,7 @@ describe('spawn retry guard', () => {
     })
 
     it('emits SPAWN_MANIFEST when review output is missing below max attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-below-rv-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rv-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -701,7 +701,7 @@ describe('spawn retry guard', () => {
     }
 
     it('exits non-zero when objects_to_create.json is missing after 3 spawn attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-max-dc-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'rmdc-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')
@@ -731,7 +731,7 @@ describe('spawn retry guard', () => {
     })
 
     it('emits SPAWN_MANIFEST when objects_to_create.json is missing below max attempts', () => {
-      const runDir = mkdtempSync(join(tmpdir(), 'retry-below-dc-'))
+      const runDir = mkdtempSync(join(tmpdir(), 'dc-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
         writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), 'Test Plan\n- Core\n  - Scenario A\n    - Do something <P1>\n      - Step 1\n        - Expected result\n')

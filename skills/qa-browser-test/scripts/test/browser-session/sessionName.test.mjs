@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
-import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH } from '../../lib/browser-session/sessionName.mjs'
+import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH, MAX_SESSION_FEATURE_LENGTH, assertSessionNameFits } from '../../lib/browser-session/sessionName.mjs'
 
 describe('deriveSessionName', () => {
   it('returns qa-<basename> for a typical absolute runDir', () => {
@@ -120,5 +120,53 @@ describe('deriveScratchObjectName', () => {
   })
   it('rejects a rand that sanitizes to empty', () => {
     expect(() => deriveScratchObjectName('docs/run', 'c1', 1, '   ')).toThrow(/name-safe/)
+  })
+})
+
+// The budget was DECLARED (MAX_SESSION_NAME_LENGTH) and documented in
+// interaction-skills/named-session.md for two passes without a single call site checking it,
+// and the one assertion above covers a fixture that happens to fit. Measured end-to-end on
+// 2026-07-30: a run dir named `lane-probe-run` yields `qa-lane-probe-run-w1` (20 chars), and
+// two real qa-scenario-executors dispatched on it both got `listen EINVAL` from `open`, both
+// saw `playwright-cli list` report `status: open` anyway, and both burned their whole budget
+// answering "is not open". These pin the enforcement, not the constant.
+describe('assertSessionNameFits', () => {
+  it('accepts a name at exactly the budget', () => {
+    const name = 'q'.repeat(MAX_SESSION_NAME_LENGTH)
+    expect(() => assertSessionNameFits(name, 'test')).not.toThrow()
+  })
+
+  it('refuses a name one char over the budget, naming the length, the budget and the caller', () => {
+    const name = 'q'.repeat(MAX_SESSION_NAME_LENGTH + 1)
+    expect(() => assertSessionNameFits(name, 'buildSessionBootstrapBlock')).toThrow(
+      new RegExp(`buildSessionBootstrapBlock.+${name}.+${MAX_SESSION_NAME_LENGTH + 1}.+${MAX_SESSION_NAME_LENGTH}`, 's'),
+    )
+  })
+
+  it('tells the caller what to shorten — the run dir feature segment, with its own budget', () => {
+    expect(() => assertSessionNameFits('qa-lane-probe-run-w1', 'x'))
+      .toThrow(new RegExp(`feature segment.+${MAX_SESSION_FEATURE_LENGTH}`, 's'))
+  })
+
+  it('says WHY it refuses rather than shortening — the failure is silent, not loud', () => {
+    // A truncating fix would have to stay unique across lanes AND concurrent features on
+    // 11 characters; refusing keeps one name shape that the prompt, the manifest env,
+    // run.json.pw_session_name, scratchPrefix GC and the liveness grep all agree on.
+    const message = (() => { try { assertSessionNameFits('qa-lane-probe-run-w1', 'x') } catch (e) { return e.message } })()
+    expect(message).toMatch(/list/)
+    expect(message).toMatch(/EINVAL|never binds|socket/i)
+  })
+
+  it('refuses a non-string rather than passing it through', () => {
+    expect(() => assertSessionNameFits(undefined, 'x')).toThrow(/must be a string/)
+  })
+
+  it('MAX_SESSION_FEATURE_LENGTH leaves room for `qa-` and the widest lane suffix', () => {
+    // The base name fitting is NOT enough: `qa-lane-probe-run` is exactly 17 and every one of
+    // its lanes is 20. The feature budget is what a caller can act on.
+    expect(MAX_SESSION_FEATURE_LENGTH).toBe(MAX_SESSION_NAME_LENGTH - 'qa-'.length - `-w${MAX_LANES}`.length)
+    const widest = deriveLaneSessionName(`/output/${'f'.repeat(MAX_SESSION_FEATURE_LENGTH)}`, MAX_LANES)
+    expect(widest.length).toBe(MAX_SESSION_NAME_LENGTH)
+    expect(() => assertSessionNameFits(widest, 'x')).not.toThrow()
   })
 })

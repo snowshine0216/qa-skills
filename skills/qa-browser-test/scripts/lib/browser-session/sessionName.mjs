@@ -12,6 +12,32 @@ import { basename, dirname } from 'node:path'
 // Documented in skills/strategy-test/interaction-skills/named-session.md.
 export const MAX_SESSION_NAME_LENGTH = 17
 
+// The budget a caller can ACT on. A base name fitting is not enough: `qa-lane-probe-run` is
+// exactly 17 and every one of its lanes is 20, so the number worth reporting is what is left
+// for the run dir's feature segment once `qa-` and the widest lane suffix are paid for.
+export const MAX_SESSION_FEATURE_LENGTH = MAX_SESSION_NAME_LENGTH - 3 - 3
+
+// Enforce the budget above. Called where a session is about to be OPENED — never from the
+// pure derivers below, which hundreds of fixtures hand long `mkdtemp` names and which have no
+// business knowing whether their result will reach a browser. `where` names the call site so
+// the error is actionable without a stack trace.
+export function assertSessionNameFits(sessionName, where) {
+  if (typeof sessionName !== 'string') {
+    throw new TypeError(`${where}: session name must be a string, got ${typeof sessionName}`)
+  }
+  if (sessionName.length <= MAX_SESSION_NAME_LENGTH) return
+  throw new Error(
+    `${where}: session name '${sessionName}' is ${sessionName.length} chars, over the `
+    + `${MAX_SESSION_NAME_LENGTH}-char macOS budget. Opening it would NOT fail loudly: the socket `
+    + `never binds (listen EINVAL), \`playwright-cli list\` still reports status:open, and every `
+    + `later command answers "is not open". Refused here instead. Fix by shortening the run dir's `
+    + `feature segment to <= ${MAX_SESSION_FEATURE_LENGTH} chars (it pays for 'qa-' and a '-w<k>' `
+    + `lane suffix); the name is not truncated automatically because it must stay unique across `
+    + 'lanes AND concurrent features, and it is matched byte-for-byte by the prompt literal, the '
+    + 'manifest env, run.json.pw_session_name, the scratch-GC prefix and the liveness grep.',
+  )
+}
+
 // The run-scoped layout is `<...>/<feature>/runs/<runId>/`. Its basename is the run id
 // (25 chars), which blows the budget above — but the feature key one level up is the
 // short, stable identity the session naming used before run-scoping, and is what every

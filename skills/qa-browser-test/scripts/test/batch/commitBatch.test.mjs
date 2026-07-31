@@ -202,7 +202,7 @@ async function seedFiveOutcomeBatch(runDir, runId = 'CB-MIX') {
 
 describe('commitBatch — mixed outcomes (all five in one run)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-mixed-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'mixe-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('reports committed/already_committed/missing_result/invalid_result/stale_generation and exits nonzero', async () => {
@@ -236,7 +236,7 @@ describe('commitBatch — mixed outcomes (all five in one run)', () => {
 
 describe('commitBatch — serial (laneCount 1) end-to-end', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-serial-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'seri-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   // Regression pin (checklist-3 Task 3 / A8 scratch isolation, commit 02745767): a genuine
@@ -268,7 +268,7 @@ describe('commitBatch — serial (laneCount 1) end-to-end', () => {
 
 describe('commitBatch — retry-safe: rerun flips only the fixed unit', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-retry-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'retr-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('scenario-03 flips to committed; scenario-01/02 stay already_committed with byte-identical meta.json', async () => {
@@ -299,7 +299,7 @@ describe('commitBatch — retry-safe: rerun flips only the fixed unit', () => {
 
 describe('commitBatch — never rolls back an earlier success on a later failure', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-norollback-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'noro-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a good result committed before a bad one (in request order) stays committed', async () => {
@@ -328,7 +328,7 @@ describe('commitBatch — never rolls back an earlier success on a later failure
 
 describe('commitBatch — not-yet-dispatched batch', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-notdispatched-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'notd-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('throws BATCH_NOT_DISPATCHED when prep-batch ran but dispatch-batch never did', async () => {
@@ -348,7 +348,7 @@ describe('commitBatch — not-yet-dispatched batch', () => {
 
 describe('runStage.mjs commit-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-cli-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('exits 0 and prints all-committed outcomes for a fully-resolved batch', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
@@ -388,7 +388,7 @@ describe('runStage.mjs commit-batch <runDir> (subprocess CLI wiring)', () => {
 
 describe('run.sh commit-batch (bash)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-commit-runsh-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'runs-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('commits via the node CLI and prints outcomes', { timeout: THREE_SPAWN_BUDGET_MS }, () => {

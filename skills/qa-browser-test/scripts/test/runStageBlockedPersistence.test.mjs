@@ -124,7 +124,7 @@ function writeStartEvents(dir, scenarioId, count) {
 
 describe('runExecution — persist machine-readable blocked reasons (Task 5, fix A2 part 3)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'bloc-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   describe('DEPENDENCY_UNMET', () => {
@@ -422,7 +422,7 @@ function readShardForUnit(runDir, unitId) {
 
 describe('runExecution — v2 sharded progress store (Task 5, fix A2 part 3)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-v2-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'v2-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('persists DEPENDENCY_UNMET into both task.json and the consumer unit\'s own shard, via the runtime-actor mutation path', async () => {
@@ -628,7 +628,7 @@ function setupV2Monolith(runDir, runId) {
 
 describe('runExecution — v2 LEGACY monolith progress store (review finding #2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-v2mono-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'v2mo-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('persists DEPENDENCY_UNMET into both task.json and the monolith test_progress.md in place, never migrating to the canonical store', () => {
@@ -770,7 +770,7 @@ describe('isSchedulingBlocked / statusForScheduling (controller resolution #4)',
 // ── Final report renders the structured reason verbatim (controller resolution #6) ──
 describe('runStage — final_report — blocked units with a persisted structured reason (Task 5)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-blocked-fr-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'fr-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function setupReadyForFinalReport(dir, runId) {

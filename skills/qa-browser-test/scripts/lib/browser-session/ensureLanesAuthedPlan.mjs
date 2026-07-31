@@ -4,7 +4,7 @@
 // authenticate, and how to classify a lane's final href. No I/O — deterministic given
 // inputs, so these are unit-testable without a runCli stub at all.
 
-import { deriveLaneSessionName } from './sessionName.mjs'
+import { deriveLaneSessionName, assertSessionNameFits } from './sessionName.mjs'
 
 // Ported from lanePreflight.mjs's now-retired buildEnsureLanesAuthedBlock `case` markers
 // (`*loginPage*|*/auth/ui/*`) — MSTR's login page is often SAME-ORIGIN as the app (just a
@@ -35,10 +35,22 @@ export function classifyLaneOrigin(finalHref, appUrl) {
   return { status: 'authed', final_origin: observedOrigin }
 }
 
+// Pure: name lane k's session and refuse it if it cannot bind a socket. This is the SECOND
+// of the two sites where a session is actually opened (ensureLanesAuthed's `open`, the only
+// one that also spends a real login attempt against the ~5-failure lockout). It lives in the
+// pure planner rather than in authenticateLane so the WHOLE plan is refused before the first
+// CLI call — otherwise a 4-lane run opens lane 1, discovers lane 2's name is too long, and
+// leaves an orphan browser that `playwright-cli list` keeps reporting as healthy.
+function laneTargetSession(runDir, lane) {
+  const session = deriveLaneSessionName(runDir, lane)
+  assertSessionNameFits(session, 'buildAuthPlan')
+  return session
+}
+
 // Pure: the default-account lane used for 'serial'/'serial-fallback' — always lane 1's
 // session, authenticated as the shared QA_LIBRARY_DEFAULT_USER/PASS account.
 function defaultAccountLane(runDir, env) {
-  return { lane: 1, session: deriveLaneSessionName(runDir, 1), user: env.QA_LIBRARY_DEFAULT_USER, passVar: 'QA_LIBRARY_DEFAULT_PASS' }
+  return { lane: 1, session: laneTargetSession(runDir, 1), user: env.QA_LIBRARY_DEFAULT_USER, passVar: 'QA_LIBRARY_DEFAULT_PASS' }
 }
 
 // Pure: the lane targets to authenticate for a resolveLaneAccounts() decision.
@@ -54,7 +66,7 @@ export function buildAuthPlan(runDir, decision, env, onlyLanes) {
     const lanes = Array.isArray(onlyLanes)
       ? decision.lanes.filter((l) => onlyLanes.includes(l.lane))
       : decision.lanes
-    return lanes.map(({ lane, user, passVar }) => ({ lane, session: deriveLaneSessionName(runDir, lane), user, passVar }))
+    return lanes.map(({ lane, user, passVar }) => ({ lane, session: laneTargetSession(runDir, lane), user, passVar }))
   }
   return [defaultAccountLane(runDir, env)]
 }
