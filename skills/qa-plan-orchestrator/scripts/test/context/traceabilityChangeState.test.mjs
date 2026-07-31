@@ -97,6 +97,14 @@ describe('validateTraceabilityRowDistinctness — the PR-16224 defect', () => {
     expect(validateTraceabilityRowDistinctness(table(a, b)).failures).toEqual([])
   })
 
+  it('does not confuse two rows whose cells merely re-split the same text', () => {
+    // A separator that can occur inside a cell would make ["a b","c"] and
+    // ["a","b c"] one fingerprint. These two rows share no cell.
+    const a = '| PR-1 | pull_request | merged | a b | c |'
+    const b = '| PR-2 | pull_request | merged | a | b c |'
+    expect(validateTraceabilityRowDistinctness(table(a, b)).failures).toEqual([])
+  })
+
   it('does not flag one row against itself', () => {
     expect(validateTraceabilityRowDistinctness(table(MERGED)).failures).toEqual([])
   })
