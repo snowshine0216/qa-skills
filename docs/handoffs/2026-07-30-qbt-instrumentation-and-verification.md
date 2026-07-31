@@ -4,10 +4,11 @@ Successor to `docs/handoffs/2026-07-30-dashboard-ledger-and-relative-rundir.md`.
 handoff left four items; this one left five, and a second pass closed all five while
 FINDING two more. A third pass closed those two, a fourth closed the two filed-not-done,
 a fifth closed the session pin, a sixth closed the credentials line and the
-secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, and
-an **eighth** has closed the parallel-mode screenshot-dir divergence. **ONE item is open** —
-a new one the eighth pass's probe measured and deliberately left: the session-name budget is
-declared but never enforced, so every lane of a long-named run silently half-fails.
+secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, an
+eighth closed the parallel-mode screenshot-dir divergence, and a **ninth** has closed the
+one item that pass left behind. **NOTHING IS OPEN.** The ninth enforced the session-name
+budget — declared and documented for two passes with nothing checking it, so every lane of a
+long-named run silently half-failed.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -102,7 +103,18 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 - **PR #558** `claude/session-pin-literal` — the manifest names the same screenshots directory
   the prompt does, and the attempt-scoped helper that named the other one is deleted.
 
-`main` had moved 6 commits by the time this was ready and touched none of the same files;
+**Ninth pass** — one PR, closing the last item in this document:
+
+- **PR #562** `claude/session-pin-literal` — the session-name budget stops being a declaration.
+
+`main` had moved 8 commits by the time this was ready (qa-plan-orchestrator traceability +
+BCIN-8194 eyeball prompts) and touched nothing this pass changed; the merge auto-resolved with
+no conflict, `drafts/inbox.md` included for once. Re-verified on the merged tree in
+`.claude/worktrees/scratch-budget-check`: `npm test` there is **16,080 vitest passed / 0
+failed** (1,318 files) plus the isolation gate, bats and cleanup-strays — **all four gates
+green**, the second fully clean full run in this document's history. Both ratchet scopes clean.
+
+`main` had moved 6 commits by the time the EIGHTH pass was ready and touched none of the same files;
 `drafts/inbox.md` conflicted append-vs-append (both sides kept, plus a nested stash artifact
 from the pre-push hook that had to be unwound by hand). Re-verified on the merged tree in
 `.claude/worktrees/scratch-lane-check`.
@@ -234,9 +246,12 @@ open since the fourth pass. Its filed description said the divergence "only matt
 `SUBAGENT_RUNTIME=copilot`"; measuring it showed the attempt directory was a dead end under
 every runtime, which is why the fix was to move the env rather than the prompt.
 
-**ONE NEW item is open, found by that pass's own probe and deliberately NOT fixed in it.**
+**NOTHING IS OPEN. The ninth pass closed the last item — see "Ninth pass" below.** Its filed
+description is kept intact underneath because the measurement in it is the only end-to-end
+observation of this failure, and because the "why it was not fixed here" paragraph is what
+made the ninth pass's placement decision cheap.
 
-- [ ] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
+- [x] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
       a long-named run silently half-fails.** `sessionName.mjs` exports the constant (17) and
       `named-session.md` has a whole section on it, but neither `deriveSessionName` nor
       `deriveLaneSessionName` checks it, and the only assertion is for ONE fixture that happens
@@ -257,12 +272,20 @@ every runtime, which is why the fix was to move the env rather than the prompt.
       **Start by deciding WHERE**, not whether: `ensureLanesAuthed` and `buildSessionBootstrapBlock`
       are the two places a session is actually opened, and neither is on a fixture's hot path.
 
-Beyond that item this document's arc is finished: eight passes, and every one turned out to be
-the same defect — **a prompt or a manifest promising something the dispatch path cannot keep.**
-The answer has three shapes now: render the literal (screenshot dir, session name ×2), render
-where the value lives (credentials), or delete the second channel entirely (the attempt
-screenshots dir). Pick by asking whether naming the value is itself the harm, and whether
-anything downstream actually consumes the channel.
+This document's arc is finished. Nine passes; the first eight were all the same defect —
+**a prompt or a manifest promising something the dispatch path cannot keep.** The answer has
+three shapes: render the literal (screenshot dir, session name ×2), render where the value
+lives (credentials), or delete the second channel entirely (the attempt screenshots dir). Pick
+by asking whether naming the value is itself the harm, and whether anything downstream actually
+consumes the channel.
+
+**The ninth pass is the FIRST that is not that defect, and it names the next theme.** Nothing
+was promised; a budget was *declared and never executed*. The question it leaves behind is
+**"this constant or rule is exported and documented — what calls it, and on which input?"**
+An exported limit with no call site reads exactly like enforcement and is indistinguishable
+from it until something over the line reaches production. `MAX_SESSION_NAME_LENGTH` had a doc
+section, a comment deriving the socket arithmetic, and one green test — and enforced nothing
+for two passes. Grep for the others before assuming this was the only one.
 
 ## Third pass (with evidence)
 
@@ -1029,6 +1052,123 @@ worktree with no `.env`. Both ratchet scopes clean. Over the branch beforehand:
   accepted 59-line budget is unchanged; `unitContainer.mjs` 146 → 152 against the plain 200.
   `SKILL.md` stayed at exactly 620.
 
+## Ninth pass (with evidence)
+
+Closes the last item. The prompt for this pass insisted on deciding **where** before writing
+anything, and that was the whole difficulty — the guard itself is four lines.
+
+- [x] **The budget is enforced at the two places a session is actually OPENED, and nowhere
+      else.** `assertSessionNameFits` lives in `sessionName.mjs` beside the constant, so the
+      definition and the enforcement cannot drift, and is called from
+      **`buildSessionBootstrapBlock`** (the `open` rendered into every browser-driving unit
+      prompt — Stage 5 object-creator, Stage 5 page-builder and Stage 6 scenario executor all
+      route through it) and **`buildAuthPlan`** (every lane `ensureLanesAuthed` is about to open
+      and log in). The bootstrap block already refused a name that was absent and one that was
+      not shell-safe; length is the third property of the same value, and it sits with them.
+- [x] **The lane guard is in the PURE planner, not in `authenticateLane`, and that is the
+      difference between refusing and half-refusing.** Guarding at the CLI call would open lane
+      1, discover lane 2's name is too long, and leave exactly the orphan browser this whole
+      item is about. In `buildAuthPlan` the entire plan is refused before the first call.
+      Measured with a recording `runCli`: **0 playwright-cli calls, 0 login attempts, 0 browsers
+      opened.** It also had to go there for a second reason — `ensureLanesAuthed.mjs` is at
+      exactly **200/200** lines with no baseline entry, so it has no room at all;
+      `ensureLanesAuthedPlan.mjs` had 80.
+- [x] **NOT in the pure derivers, confirmed rather than assumed.** `deriveSessionName`,
+      `deriveLaneSessionName`, `unitSessionName` and `laneSessionNames` are path helpers whose
+      results often never reach a browser. The eighth pass measured a `deriveSessionName` throw
+      at 340 tests / 45 files; this pass did not re-run that experiment, it took the number and
+      designed around it, which is what the filed item was for.
+- [x] **Refuse, not shorten — and the argument is uniqueness, not taste.** Eleven characters
+      must encode both *which feature* and *which concurrent run*. A collision-safe truncation
+      needs a hash, and a 6-char hash leaves 5 readable characters in the one string a human
+      reads out of `playwright-cli list`. The name is also matched byte-for-byte by the prompt
+      literal, the manifest env, `run.json.pw_session_name`, the scratch-GC prefix and the
+      liveness grep — `assertPromptSessionMatches` exists precisely because two of those
+      disagreeing is a live bug class, and a truncation scheme would add a third way for them
+      to disagree. Real feature keys are Jira keys (`qa-BCIN-8194-w1`, 15), so refusing costs
+      nothing in production; the failure only appears for hand-made run dirs, which is exactly
+      how the eighth pass's probe hit it.
+- [x] **`MAX_SESSION_FEATURE_LENGTH` (11) is exported because 17 is not actionable.** A base
+      name fitting is not enough: `qa-lane-probe-run` is exactly **17** and every one of its
+      lanes is **20**. The number a caller can act on is what is left for the run dir's feature
+      segment after `qa-` and the widest `-w<k>` suffix, and the error message names it.
+- [x] **Neither forbidden shape was used.** `list` reporting `status: open` is not made a
+      success signal anywhere, and no retry was added around a session that failed to bind —
+      the socket never binds, so a retry only leaks another orphan that `list` calls healthy.
+
+### How it was verified
+
+Same standard as the eight contracts before it — real `qa-scenario-executor` dispatches on
+prompts from the **current** `buildScenarioPrompt`, requests built through the PRODUCTION path
+(`buildExecutionRequests` → `assignLanes` → `buildScenarioManifest`), then the run directory
+read from disk rather than the agents' reports taken on trust. The bar had two halves and they
+were measured differently; stating plainly which is which:
+
+**Half 2 — the refusal — measured at the BUILDER, spending no unit at all.** A recording
+`runCli` makes "no browser was opened" an observation rather than an assertion:
+
+| path | result |
+|---|---|
+| `buildExecutionRequests` on `.../lane-probe-run` | REFUSED at build time — `buildSessionBootstrapBlock: session name 'qa-lane-probe-run-w1' is 20 chars, over the 17-char macOS budget` |
+| `ensureLanesAuthed` on the same dir | REFUSED before dispatch — 0 CLI calls, 0 logins, 0 browsers |
+| `buildExecutionRequests` on `.../qbtbud` | 2 requests built; `promptSession` == manifest env for both lanes |
+
+**Half 1 — a conforming name end to end — measured with TWO real executors on TWO lanes**,
+authenticated against the live Library.
+
+- Both `status: pass`, **5/5 steps**. Lane 1 spent one login; lane 2 found its session already
+  authenticated and spent none.
+- Both quoted their session **verbatim** (`qa-qbtbud-w1`, `qa-qbtbud-w2`) and, asked directly,
+  said they shortened, derived, guessed and invented nothing.
+- **Read from disk:** every file under `scenarios/` enumerated — one PNG per lane at
+  `scenarios/<id>/screenshots/001-authenticated-home.png`, **354,780** and **378,349** real
+  bytes; `find … -path '*attempts*screenshots*'` returns **0**; no strays at the worktree root.
+  The lane-1 PNG was opened and inspected: `mstr1`'s own Favorites (37) and the navbar account
+  control, so genuinely authenticated rather than a cached shell.
+- **The sockets actually BOUND**, checked the way `named-session.md` prescribes and the eighth
+  pass's blocked round could not: a real command, not `list`.
+  `playwright-cli -s=<lane> --raw eval '() => location.href'` returned **exit 0** and
+  `/MicroStrategyLibrary/app` for both lanes.
+- Sessions closed **by name**, never `kill-all`.
+
+### Deviations
+
+- **The first probe round produced no measurement, because the probe's own scenario fixture was
+  malformed.** `renderScenarioSection` takes `{action, expected_result, blocking}` objects and
+  `title`/`priority`; the fixture passed plain strings and `name`/`expected`, so every step
+  rendered as the literal `Action: undefined` and the heading as `undefined (undefined)`. Both
+  executors correctly refused to invent steps and reported `blocked` — **the right behavior on
+  a bad input, and it cost a round.** They still bootstrapped their sessions, which is how the
+  round was not a total loss. Copy the shape from a real `test_progress` unit before hand-rolling
+  a scenario for a probe.
+- **The fixture churn was 101 sites across 18 files, and every one was a real violation.**
+  `mkdtempSync(join(tmpdir(), 'qabt-dispatch-laneconsistency-'))` names a run dir a real
+  `playwright-cli` cannot open; the suite never noticed because it stubs the browser. Not
+  test-harness noise — the fixtures had quietly diverged from a constraint production has.
+- **The prefix budget is 5 chars INCLUDING the trailing dash, and the first rename got it
+  wrong.** `mkdtemp` appends exactly 6 random chars, so a 5-letter mnemonic plus a dash is 12
+  dir chars → `qa-…-w1` = 18. The first pass renamed to 5-letter mnemonics, dropped 128 failures
+  to 35, and every survivor was a `-w1` name one char over. Second pass at 4 letters: green.
+  **Only the lane names failed** at 5 — base names at 15 fit — which is exactly the trap that
+  made the original bug survive, reproduced inside the fix.
+- **The blast radius is a poor guide to placement here, and measuring it was still worth it.**
+  Any orchestrator-side guard has ~this radius, because the qbt suite genuinely drives the
+  orchestrator with long run-dir names; the alternative is the executor's shell, which the
+  prompt for this pass ruled out. So the 128 was a cost to pay, not a signal to move the guard.
+  What it did decide is that the guard could NOT go one level lower (`unitSessionName`,
+  `laneSessionNames`) for free — the radius there is the same or worse for no extra coverage.
+- **No ratchet fired and no baseline moved.** `sessionName.mjs` 119 → 145, `sessionBootstrap.mjs`
+  179 → 188, `ensureLanesAuthedPlan.mjs` 80 → 92, all against the plain 200.
+  `ensureLanesAuthed.mjs` untouched at its exact 200. `SKILL.md` untouched at exactly 620 —
+  nothing was added there, deliberately: the guard's own message is the actionable text, and
+  duplicating an enforced gate in prose adds a second place to be wrong (the sixth pass's
+  reasoning, applied again).
+- **`buildEditorOpenCommands` (lanePreflight.mjs) builds `playwright-cli … open` command arrays
+  and was NOT guarded** — it has no production caller at all, only its own test, like the
+  retired lane blocks beside it. Recorded rather than absorbed: it is a callerless builder of
+  the exact shape the eighth pass deleted `attemptScreenshotsDir` for, and it should probably
+  go the same way, but deleting it is not this change.
+
 ## Gotchas & landmines
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
@@ -1186,10 +1326,21 @@ worktree with no `.env`. Both ratchet scopes clean. Over the branch beforehand:
   and it is not — the scope passes 153/153 in ~32s alone. Seen while a 34-scope batch hit a
   10-minute wall on a loaded host; split the batch instead of chasing the message.
 - **A session name over 17 chars registers in `playwright-cli list` as `status: open` and never
-  binds its socket.** Fifth member of the exit-0/reads-as-success family. `MAX_SESSION_NAME_LENGTH`
-  exists, `named-session.md` documents it, and NOTHING enforces it — so a run dir whose feature
-  segment exceeds ~11 characters gives every lane a dead session. Budget: `qa-` + feature +
-  `-w<k>` ≤ 17. Check a name before opening; `list` saying `open` is not proof, a real command is.
+  binds its socket.** Fifth member of the exit-0/reads-as-success family. **Now ENFORCED** (ninth
+  pass): `assertSessionNameFits` throws from `buildSessionBootstrapBlock` and `buildAuthPlan`,
+  the two places a session is opened, so an over-budget run dir fails at prompt-build / lane-plan
+  time instead of half-failing in a unit's shell. Budget: `qa-` + feature + `-w<k>` ≤ 17, i.e.
+  **feature ≤ 11** (`MAX_SESSION_FEATURE_LENGTH`). The derivers still do NOT check, by design.
+  `list` saying `open` is still not proof of anything — a real command is.
+- **A `mkdtemp` prefix in a qbt test is capped at 5 chars INCLUDING its trailing dash.** mkdtemp
+  appends exactly 6 random chars, and `qa-` + dir + `-w1` ≤ 17 leaves 11 for the dir. A 5-LETTER
+  mnemonic (6 with the dash) fails on lane names only — base names still fit — which reads as a
+  flaky subset and is really an off-by-one. 101 fixtures across 18 files were renamed for this;
+  a new pipeline test with a descriptive prefix will fail the same way, loudly, at prompt build.
+- **An exported constant is not a rule until something calls it.** `MAX_SESSION_NAME_LENGTH` had
+  a doc section, a comment deriving the socket arithmetic, and a green test — and enforced
+  nothing for two passes, because the test asserted a fixture that happened to fit. When you meet
+  an exported limit, grep for its call sites before believing it does anything.
 - **A `cd` inside one Bash call persists into the NEXT one.** After a `cd skills/…/test/x && sed …`,
   `npx vitest run skills/qa-browser-test` printed *"No test files found"* and echoed the filter
   back — indistinguishable from the zsh word-splitting trap below, and a different cause. Read
@@ -1223,18 +1374,18 @@ sixth pass documented as deliberate — the ORCHESTRATOR runs it and it has no p
 site. No generated unit prompt names an env var. **Apply the same correction to any
 `| grep -v test` in this document before quoting its result.**
 
-The one remaining item is unrelated to it. It is the **unenforced session-name budget** (see
-Remaining) — the eighth pass measured it end-to-end and left it deliberately. Reproduce it
-before designing: `deriveLaneSessionName` will hand you a 20-char name without complaint.
+**Nothing in this document is open.** The session-name budget — the last item — is enforced as
+of the ninth pass. The state to preserve is that the refusal happens at the BUILDER, so it is
+checkable without opening a browser or spending a unit:
 
 ```bash
-node -e "const {deriveLaneSessionName}=await import('./skills/qa-browser-test/scripts/lib/browser-session/sessionName.mjs'); const n=deriveLaneSessionName('/x/lane-probe-run',1); console.log(n, n.length, '> 17?', n.length>17)"
+node -e "const {buildSessionBootstrapBlock}=await import('./skills/qa-browser-test/scripts/lib/browser-session/sessionBootstrap.mjs'); try{buildSessionBootstrapBlock({sessionName:'qa-lane-probe-run-w1'});console.log('NOT ENFORCED')}catch(e){console.log('refused:',e.message.split('.')[0])}"
 ```
 
-Then decide WHERE the guard belongs before writing it — throwing inside `deriveSessionName`
-turns 340 tests across 45 files red, because it is a pure path helper hundreds of fixtures
-call with long `mkdtemp` names. `ensureLanesAuthed` and `buildSessionBootstrapBlock` are the
-two places a session is actually opened, and neither sits on a fixture's hot path.
+It must print `refused: buildSessionBootstrapBlock: session name 'qa-lane-probe-run-w1' is 20
+chars, over the 17-char macOS budget`. The derivers deliberately still do NOT check —
+`deriveLaneSessionName('/x/lane-probe-run', 1)` returning a 20-char name is correct behavior
+now, not the bug; the bug was that nothing downstream refused it.
 
 **The capture-finding contract is now asserted at the unit and that is the state to preserve.**
 The check that means something is over a RENDERED prompt, not over source — a source grep finds
