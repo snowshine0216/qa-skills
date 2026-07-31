@@ -1938,3 +1938,207 @@ before spending an executor on a negative-path scenario.
       (it drives the browser and mutates product state), and its three probes are written against
       one feature's defect numbers, so **check their generality across features first** — that
       is the open question this pass deliberately did not answer.
+
+## Thirteenth pass (with evidence)
+
+Settles ITEM 1's credential question, runs the authenticated dispatch, and ANSWERS ITEM 2's
+design question with a measurement. **The C3 live bar is still NOT met — but the blocker is no
+longer a credential, it is a NEW defect found by this pass**, and it cannot be dispatched
+around. See "Item 1" below and "Remaining after the thirteenth pass".
+
+### Item 1 — the credential was never wrong; C3's EMIT half has no landing zone
+
+- [x] **The credential is CORRECT and was never stale — the twelfth pass's diagnosis was wrong.**
+      The operator re-supplied `mstr1` with a password that a byte-comparison showed **IDENTICAL**
+      to the one already in `.env` — the value that got a screenshot-confirmed rejection. What
+      settles it is a timeline the twelfth pass did not have: `.env` is unmodified since
+      2026-07-30 17:53, and with that same value a PFPROBE run authenticated at **12:23** while
+      the C3LIVE dispatch was refused at **13:51**. Same file, same bytes, 90 minutes apart.
+      Exactly ONE `.env` on this host defines `QA_LIBRARY_DEFAULT_PASS` (main checkout: key
+      absent; `~/.qa-skills`: no file), so both runs necessarily read the same value. The
+      rejection was transient, not a stale password. **Verified with a SINGLE attempt**, which
+      succeeded: `/MicroStrategyLibrary/app`, `document.title` "Library", Favorites (37), no
+      password field in the DOM. A successful login resets the consecutive-failure counter, so
+      the attempt cost nothing against the ~5-failure cap.
+      **Method note worth keeping: byte-compare a re-supplied secret against the stored one
+      BEFORE spending an attempt.** `grep '^KEY=' .env | cut -d= -f2- | { read v; [ "$v" = "$new" ] … }`
+      prints only SAME/DIFFERENT and never the value. "The operator sent a fresh credential" and
+      "the operator re-sent the one already on disk" are indistinguishable without it and call
+      for opposite actions — the first is worth an attempt, the second is not.
+
+- [x] **The authenticated dispatch RAN, through the production path, and the C3 loop surfaced
+      real errors nobody asked for.** Run dir basename `c3auth1` (7 chars), `QA_BROWSER_LANES=1
+      RUN_ID=C3AUTH node …/runStage.mjs execution`, `mark-scenario-dispatched` booked BEFORE the
+      spawn, and the manifest's `task` forwarded **verbatim** to a real `qa-scenario-executor`.
+      Read FROM DISK, not from the agent's report: `run.capture` written **fresh** on a run.json
+      that had the key stripped (`c3Enabled:true`, `cliVersion 0.1.8`, both channels,
+      `probed_at 06:54:44.625Z`), `run.probes.c2Enabled:false`, C3 block present in the
+      dispatched prompt and **C2 block absent**. Scenario `pass`, 3/3 steps, four PNGs on disk;
+      `004-dashboard-rendered-confirmed.png` opened and inspected — DSH_BasicGrid rendered with
+      live data (2020 $2,239 / 2021 $4,648 / 2022 $8,796), selector row and city tab bar.
+      The executor recorded **two 404s it did not request** — the lazy react chunks
+      `mstr-vi-react-105` / `-106` — precisely the class the BCED-4819 xverify report documents
+      on this surface, plus an unresolvable external `.gif` host.
+      **Corroborated three independent ways, because an executor's prose is not evidence:**
+      its returned result, the raw `.playwright-cli/console-*.log` lines, and `curl -k -o
+      /dev/null -w '%{http_code}'` against both bundle URLs — **404 and 404**. That is strictly
+      more than the twelfth pass achieved: unrequested errors, on the authenticated surface,
+      surfaced by the loop.
+
+- [ ] **THE BAR IS STILL NOT MET, and the reason is a NEW defect: C3's emit half has no landing
+      zone.** This is not a prompting problem, not a scenario-choice problem, and not closable
+      by dispatching again.
+      The C3 block instructs: *"Emit any surviving error as a **product-defect candidate** … A
+      console JS exception → `source:"console"`; a network `status>=400` or refused request →
+      `source:"network"`."* The result contract **the same prompt mandates** has no
+      defect-candidate array and no `source` field. `errors[]` carries a closed `code` enum
+      (`PRODUCT_GAP` / `UI_CONTROL_ABSENT` / `OPERATION_ABSENT` / `TRANSIENT_ERROR` /
+      `DEPENDENCY_BLOCKED` / `OTHER`) with nowhere to record which channel saw it. Repo-wide
+      grep for `defect_candidate` / `defectCandidate`, and for a console/network `source` field:
+      **zero production hits**. So a CONFORMING executor **cannot** emit what C3 asks for; the
+      best move available is free-text `observations[]` — which is exactly what this executor
+      did, and what the twelfth pass's 404-probe executor did. **Both behaved correctly.** The
+      twelfth pass read that outcome as "no unexpected error existed to find"; the real cause
+      was that there is nowhere to put one.
+      **The detection chain downstream is orphaned too, which is the other half of the same
+      defect.** `errorSignal.mjs` / `captureAdapter.mjs` / `errorChannel.mjs` implement the
+      whole C3 apparatus — normalize into `ErrorSignal{channel,level,url,status,message,ts}`,
+      cross-channel dedup, expected-failure allowlist, intermittency classification. Its ONLY
+      production importer is `skills/qa-browser-test/benchmarks/t1Replay.mjs`, **a benchmark**.
+      Nothing on the run path carries an executor's observation into it.
+      So C3 is fed at BOTH ends and severed in the middle: capability probe → prompt → executor
+      reads the channels (all working, all verified live, twice) → **no schema slot** →
+      detection logic with no caller. Same "wired, never fed" class the tenth and eleventh
+      passes catalogued, one segment further downstream.
+
+### Item 2 — what should feed C2, decided against a measurement
+
+The measurement changes the shape of the question: **the three C2 probes do not share a
+generality class, so no single `c2Enabled` feeder is correct.**
+
+Measured across **all 11 feature corpora on this host — 1085 dispatched scenarios**, each probe
+scored for applicability (would it even make sense here?) and for already-covered (does the
+plan's own step text already assert it? — the eleventh pass's retirement test):
+
+| probe | applicable | features | already covered by plan text |
+|---|---|---|---|
+| P1 undo/redo → restore | **661 / 1085** | **11 of 11** | 30 |
+| P2 residual sweep of source | **8 / 1085** | **2 of 11** | 2 |
+| P3 config-dialog survival | **12 / 1085** | **2 of 11** | 9 |
+
+**The loose numbers are a trap, recorded so nobody re-derives them.** A first pass with
+permissive regexes gave P2 **56** and P3 **436**; spot-checking killed both. `\bmove\b` matches
+BCIN-8211's *"across page moves"* (pagination) and even *"screen reader announces the sort
+caret"*; the loose P3 was really "a mutating scenario that mentions a widget", which is not a
+config dialog. Tightened to *an object relocated between containers* and *an actual
+config/properties/settings surface*, P2 and P3 collapse to ~1% in 2 of 11 features.
+**Parse note:** split `test_progress.md` on `^### scenario-\d+` **only** — `### Test` blocks are
+sub-blocks INSIDE a scenario, so a bare `^### ` split over-counts **1587 vs 153** on BCED-4819
+and 7025 vs 120 on BCIN-7624.
+
+**Decision — feed the probes SEPARATELY, gated per probe.** Do not add one `scenarioMutates`
+flag driving all three: that repeats one level down the exact coupling defect the twelfth pass
+just removed between C2 and C3 — one flag answering three different questions — and here the
+applicability differs by ~80x (11 of 11 features vs 2 of 11).
+
+  - **P1 undo/redo** ← `scenarioMutates(scenario) && scenarioIsAuthoring(scenario)`. General;
+    this is the one worth building first.
+  - **P2 residual sweep** ← a relocation predicate (an object moved or deleted OUT of a source
+    container). Narrow **by nature** — correctly narrow, not broken.
+  - **P3 config-dialog survival** ← a config-surface predicate. Also narrow.
+
+**`scenarioMutates` IS defensible in the retired `scenarioPersists`'s shape — for P1 — and the
+retirement rule is exactly what separates them.** Same two tests, opposite verdicts:
+
+  - `scenarioPersists`: matched **2 of 115**, AND both matches already carried the assertion in
+    the plan's own steps (*"save … reload … re-read"*), AND the dirty-flag half was covered by
+    the C1 invariant oracle → three independent reasons to retire.
+  - `scenarioMutates` → P1: matches **661 of 1085**, and the plan text already asserts undo/redo
+    in only **30** of them → the coverage is genuinely NEW, not duplicated. P2 and P3 are
+    likewise not done elsewhere (already-covered 2 and 9). Reusing the shape is sound here
+    precisely because the test comes out the other way.
+
+**A defect in the C2 block text, found while checking generality: it hardcodes ONE feature's
+defect numbers.** 5987 / 5989 / 5988 / 5982 are all `BCED-*` and appear nowhere outside
+BCED-4819. Any of the other 10 features that opted C2 in today would receive a prompt citing
+another feature's defect IDs as the rationale for probes that, for P2 and P3, do not apply to
+it at all. Drop the numbers or source them per-run before C2 is fed anywhere.
+
+**Still no default-on, unchanged by all of the above.** C2 drives the browser and mutates
+product state inside the scenario's own budget, so even P1 needs its own live bar before it
+ships on. `run.probes = {c2Enabled:false, reason}` remains the correct recorded state.
+
+### How it was verified
+
+- **Credential:** byte-comparison against `.env` (value never printed); `.env` mtime; PFPROBE
+  vs C3LIVE screenshot mtimes; a single login; `--raw eval` on `location.href`, `document.title`,
+  and a `#password`-absence DOM probe.
+- **Dispatch:** `run.json` and `spawn_manifest_exec_scenario-01.json` read from disk after the
+  stage; `events.jsonl` showing `scenario_start` + `spawn` booked before the executor ran.
+- **The 404s:** executor result → raw console log → `curl`. Three sources, one conclusion.
+- **The missing landing zone:** repo-wide greps for `defect_candidate`/`defectCandidate` and for
+  a console/network `source` field (zero production hits), plus every import of
+  `errorChannel.mjs` / `captureAdapter.mjs` / `errorSignal.mjs` outside their own directory and
+  tests — one hit, a benchmark.
+- **C2 generality:** 11 corpora / 1085 scenarios, loose and tight regex passes, with the loose
+  pass spot-checked and discarded.
+
+### Deviations
+
+- **The executor spent a SECOND login attempt on an EMPTY password, by its own scripting error,
+  and the prompt is what allowed it.** It sourced `.env` in one Bash call and ran the
+  `fill --submit` in the NEXT one; each Bash call is a fresh shell, so
+  `"$QA_LIBRARY_DEFAULT_PASS"` expanded to empty. The `${VAR:?}` guard did not fire because it
+  ran inside the call that DID have the value. It diagnosed itself, re-sourced and re-filled in
+  a SINGLE call, and got in. Two consequences worth carrying forward: the prompt's credential
+  block should say **"in the same Bash call"** explicitly, and — more important —
+  **an "Incorrect username and/or password" modal is NOT evidence the password is wrong**; it is
+  equally the signature of an EMPTY one. That is very likely what the twelfth pass actually hit,
+  and it is why that pass's screenshot did not mean what it appeared to mean.
+- **`capture-finding` returned `RUN_NOT_ACTIVE`, and that is an artifact of the hand-built probe
+  dir, not a product defect.** The run dir was assembled by hand and Stage 1 (`initStage.mjs`)
+  — the only thing that opens a strategy-test run — never ran, so there is no `run_state.json`.
+  The executor obeyed the contract exactly: it did not retry, did not call `begin`, and put the
+  finding text into `observations[]`. The finding itself (Bash calls do not share shell state)
+  is real and is on disk at `scenarios/scenario-01/attempts/1/scratch/finding.json`.
+- **No `result.json` on disk**, same as the twelfth pass and for the same reason: the
+  orchestrator's per-unit commit step persists it and this probe deliberately stopped at the
+  executor's return. Not an executor contract failure.
+- **`playwright-cli list` shows a CLOSED session as still open — third instance of that trap.**
+  `close` returned 0 for `qa-c3auth` and the row stayed; a real command settles it —
+  `--raw eval` exits **1** with *"The browser 'qa-c3auth' is not open"*. `qa-C3AUTH` closed and
+  its row vanished, so the ghost is per-session, not universal. The two
+  `qa-lane-probe-run-w1/w2` orphans were left alone as evidence, as instructed.
+- **NO code changed in this pass.** Both items resolved to a measurement and a decision, so no
+  ratchet, no SKILL.md budget, no spawn-timeout-budget gate and no silent-failure inventory was
+  in play. `output/` is gitignored, so the run dirs are evidence on disk and not in the commit.
+- **The branch was 9 commits BEHIND `origin/main` with nothing of its own** — the twelfth pass's
+  work had already merged via PR #575 — so this pass fast-forwarded before writing, and the
+  handoff edit sits on current `main`.
+
+### Remaining after the thirteenth pass
+
+- [ ] **Give C3 a landing zone — this is now the ONLY thing between the pipeline and a real C3
+      defect candidate, and it is a code change, not a dispatch.** The executor already reads
+      both channels and already finds real unrequested errors; it has nowhere to put them.
+      Add a defect-candidate channel to the scenario result contract carrying at minimum
+      `source: "console" | "network"`, `url`, `status`, `message`, `ts` — i.e. the `ErrorSignal`
+      shape that `errorSignal.mjs` ALREADY defines, so the schema and the detection logic agree
+      by construction instead of being two independent guesses. Update the C3 block to name the
+      new field (today it names a field that does not exist). Then re-run exactly this pass's
+      C3AUTH recipe — the surface is known-good and known-noisy — and the bar closes on the
+      first dispatch. Do NOT weaken it to `errors[].code = "OTHER"`: that discards the channel,
+      which is the one fact C3 exists to record.
+- [ ] **Wire the C3 detection chain to the run path.** `dedupeSignals` / `applyAllowlist` /
+      `classifyIntermittency` are implemented, tested, and imported by nothing but a benchmark.
+      Once candidates land in the result, Stage 8/9 triage is where they should flow — the C3
+      block already promises "dedup happens only at Stage 8/9 triage", and today nothing there
+      dedups anything.
+- [ ] **Build C2's per-probe feeders, P1 first, and strip the BCED defect numbers.** Decision,
+      evidence and the three predicates are above; P1 (`scenarioMutates && scenarioIsAuthoring`,
+      661/1085 scenarios across 11 of 11 features) is the only one with the generality to be
+      worth building first. C2 still needs its own live bar before default-on because it drives
+      the browser and mutates product state.
+- [ ] **Say "in the same Bash call" in the prompt's credential block.** A real executor lost a
+      login attempt to this, and the resulting modal is indistinguishable from a wrong password —
+      which is what sent the twelfth pass chasing a credential that was correct all along.
