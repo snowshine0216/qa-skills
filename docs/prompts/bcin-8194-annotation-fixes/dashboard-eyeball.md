@@ -38,47 +38,70 @@ Measured from the 2026-07-28 run: **~6.4 hours wall clock, ~270k tokens, and 5 o
 attempts errored and needed intervention.** Add the pauses. **This is not an unattended run.**
 Confirm the feature and the flags with the operator before starting.
 
-## How to start the run
+## How to start the run — the feature is BCIN-8194
 
-**The "prompt" you give it is `--request-file`.** That is the operator's VERBATIM request — the
-words actually typed, not a paraphrase, not a reconstruction. SKILL.md says *always pass this*: it
-lands in `task.raw_user_request_text` and in `run.json`'s `operator_request` beside its `sha256`,
-and the dashboard reads it from there. **First capture wins** — a later invocation cannot replace
-it — so write it before the run starts, not after. Omitting it is not an error; the run simply
-records that no prompt was captured, which is itself one of the things this eyeball checks.
+**The "prompt" is `--request-file`, and it is plain natural language** — the words you would say to
+a colleague, not a command line and not a template. It lands in `task.raw_user_request_text` and in
+`run.json`'s `operator_request` beside its `sha256`, and the dashboard reads it from there.
+**First capture wins**, so write it BEFORE the run starts; a later invocation cannot replace it,
+only amend it.
 
-Write the request to a file, e.g. `output/.requests/<KEY>-eyeball.md`:
+Write it to `output/.requests/BCIN-8194-eyeball.md`, in prose:
 
 ```
-Generate a QA test plan for <KEY>. <the operator's own words about scope, surfaces,
-what they care about, anything they already know is risky>.
+Generate a QA test plan for BCIN-8194 — allow creating snapshot subscriptions with the
+option to enable or disable email notifications.
+
+This is a parity port of the MicroStrategy Web History List subscription behaviour, and it
+lands across five clients: Library web, Workstation, BI Web, Android and the mobile Apple
+client, plus the admin REST layer and the I-Server delivery engine underneath them. Treat
+the cross-client differences as the risk: each client reads its own localization string,
+each has its own privilege check, and the mobile clients gate on server version.
+
+I care most about the cases where email is suppressed but the subscription still has to
+deliver a snapshot, and about the privilege combinations where the toggle should not be
+offered at all.
 ```
 
-Then:
+That is genuinely all — no flags inside the file, no key/value pairs. The orchestrator mines it for
+the seed Confluence URL, supporting issue keys and research topics on load.
+
+**BCIN-8194 has already answered its ask-once gates**, so the command is shorter than the general
+case. All three shards exist on disk:
+
+| Shard | Answer already recorded |
+|---|---|
+| `references/design-map/BCIN-8194.json` | `design_ingestion: ingest`, with the real design page URL, decided by `xuyin` on 2026-07-28 |
+| `references/parity-map/BCIN-8194.json` | `feature_type: parity-port`, `legacy_reference: MicroStrategy Web History List subscription`, `capability_applicability: required` |
+| `references/collapse-map/BCIN-8194.json` | three backfilled collapse decisions (one `reject`, two `accept`) |
+
+So **phase 0 will not halt at exit 7 and phase 2.5 will not halt at exit 5** — those are answered
+forever. A NEW collapse proposal can still halt at exit 8, and should: answer it and `--resume`.
 
 ```bash
 export FQPO_EXHAUSTIVE_DRAFT=1
-bash skills/qa-plan-orchestrator/scripts/run.sh <KEY> \
-  --request-file output/.requests/<KEY>-eyeball.md \
-  --confluence-url <design-page-url> \
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
+  --request-file output/.requests/BCIN-8194-eyeball.md \
   --figma-url <figma-url> \
-  --feature-type "<feature_type=... legacy_reference=... capability_applicability=...>"
+  --dry-run
 ```
 
-Four flags need a decision before you start, and three of them halt the run if you guess:
+- **`--figma-url`** — supply it. Omit it and phase 0.5 skips, and a skipped phase 0.5 is one of the
+  specific things this eyeball inspects. If there is genuinely no Figma link for this feature, run
+  without it and record the skip-visibility finding rather than inventing a URL.
+- **`--dry-run`** — this is a verification run, so suppress the phase-7 Feishu notification. Drop it
+  only if you want to exercise the notification path deliberately.
+- **`FQPO_EXHAUSTIVE_DRAFT=1`** — must be exported before phase 3, which stamps `task.drafting_mode`
+  once and makes it sticky. See the phase-4c note below for why this matters and what it buys.
+- **Do NOT pass `--reuse-evidence-from`.** The point is to watch a live phase-1 fetch; reuse would
+  measure the copier.
 
-- **`--confluence-url`** or **`--no-design`** — phase 0 halts with `HALT_DESIGN_LINK_UNCONFIRMED`
-  (exit 7) with neither. `--no-design` is an operator decision no agent may make.
-- **`--feature-type`** — phase 2.5 halts (exit 5) and asks once. Persisted to
-  `references/parity-map/<KEY>.json` forever.
-- **`--figma-url`** — omit it and phase 0.5 skips; supply it and phase 0.5 gates. **Supply it**,
-  because a skipped phase 0.5 is one of the specific things this eyeball inspects (below).
-- **`FQPO_EXHAUSTIVE_DRAFT=1`** — see the phase-4c note below. **Set it**, or phase 4c does not run
-  and this eyeball cannot check it.
+The full flag-by-flag "what happens if I omit this" table is in
+[`README.md`](README.md#what-each-input-does-and-what-happens-if-you-omit-it).
 
-Expect halts. **Exit 5 (feature type), 7 (design link) and 8 (collapse confirmation) are ask-once
-gates, not failures** — answer them and `--resume`. A halt is itself worth eyeballing: the halt
-document and the failed step should both be visible on the page, not only in the terminal.
+Expect halts and do not read them as failures. **Exit 5, 7 and 8 are ask-once gates** — answer and
+`--resume`. A halt is itself worth eyeballing: the halt document and the failed step should both be
+visible on the page, not only in the terminal.
 
 Drive it phase by phase — `scripts/run.sh` is the phase-order authority, and
 `scripts/lib/runPhase.mjs <phase> <KEY> <RUN_DIR>` runs a single phase. After each returns, STOP
@@ -159,13 +182,56 @@ would let a wrong declaration pass. The anchor facts below are verified in sourc
 | 2.5 | `phase2_5` coverage spine | Writes `coverage_spine.json`. Can halt exit 8 and write `halt_phase2_5_collapse.md`. | If it halted: **is the halt document reachable FROM THE DASHBOARD**, not only from the terminal? Check 6.7 already ruled the document readable on its own; this asks whether a dashboard-dwelling operator ever sees it. |
 | 3 | `phase3` coverage mapping | Writes `coverage_ledger_<KEY>.json` + `.md`. READS `coverage_spine.json`. **Stamps `task.drafting_mode` ONCE** (`postValidatePhase3.mjs:91`) — this is where exhaustive mode becomes sticky for the run. | Does the ledger visibly derive from the spine? Check `coverage_spine.json`'s `touched_by` on the artifact panel — Stage 4 took it from 1 to 9. Also: is the drafting-mode stamp visible anywhere? A run's whole phase-4 shape depends on it. |
 | 4a | `phase4a` subcategory draft | Reads `coverage_spine.json`. Dispatches `qa-subcategory-drafter` — whole-ledger in legacy mode, **one shard per ledger section in exhaustive mode**, so expect several dispatches. | Can a reader see which ledger rows became which scenarios? In exhaustive mode, are the shards distinguishable from one another? |
-| 4c | `phase4c` compress | **Correction worth knowing: the default is `legacy`, NOT exhaustive.** `resolveExhaustiveDraft` requires `FQPO_EXHAUSTIVE_DRAFT === '1'`; `resolveDraftingMode` returns `legacy` for anything else; the flag is unset in `.env` and defaulted nowhere. The code comment says "until item 005 flips the default" — planned, not done. So 4c runs **only** if you exported the flag before phase 3 stamped the mode. `run.sh:464` warns and forces legacy if the flag is set but the stamp is missing. | With the flag set, 4c should run and this row is a normal check: are the merge decisions and the audit visible? **If you forgot the flag, do not treat the skip as a defect** — but do check that a phase which legitimately did not run says so, rather than rendering as an empty phase that reads like a failure. |
+| 4c | `phase4c` compress | **The default is `legacy`, NOT exhaustive** — see "Legacy vs exhaustive" below. With the flag exported, 4a shards by ledger section (several parallel dispatches, not one), 4c groups same-behavior candidates at `COMPRESS_GROUP_THRESHOLD=0.8` and merges each group through the `qa-compress` agent, writing `context/coverage_preservation_audit_phase4c_r<round>.json` — one audited row per merged candidate. Nothing is ever dropped, only merged or moved out-of-scope. Its own fatal signals: `HALT_PHASE4A_SHARD_COLLISION`, `HALT_PHASE4C_SURVIVOR_NOT_FOUND`, `PHASE_4C_INVALID_DISPOSITION`. | Is the audit sidecar on the page, and can a reader see WHICH candidates merged into which survivor? That sidecar is the whole "nothing was dropped" claim — if it is written but not rendered, the claim is unverifiable from the dashboard, which is exactly the class of defect this eyeball exists to find. **If you forgot the flag**, do not treat the skip as a defect — but do check that a phase which legitimately did not run says so, rather than rendering as an empty phase that reads like a failure. |
 | 4b | `phase4b` top-category draft | Reads `coverage_spine.json`. | Is the regrouping visible as a transformation of 4a's (or 4c's) output, or does 4b look like it started from nothing? |
 | 4.5 | `phase4_5` XF audit | Writes `xf_audit.json`, declared as a shared input for `phase5b` too. Also writes **`xf_feature_keyword_bag.json` at the run-dir root** — the operator-facing retrieval debug artifact. | See "Retrieval quality" below — phase 4.5 is the other half. Also: does the page show one verdict per reservoir pattern (APPLIED / ALREADY_COVERED / SKIPPED), or only that the audit ran? |
 | 5a | `phase5a` review & refactor | Reads `coverage_spine.json` AND `xf_audit.json`. Writes `review_notes_<KEY>.md`, `review_delta_<KEY>.md`, `phase5a_round_feedback.md`. Often MULTIPLE attempts — the 2026-07-28 run had `phase5a::1` and `phase5a::2`. | With more than one attempt, can a reader tell the rounds apart and see what changed between them? Each attempt keeps its own invocation row for exactly this. |
 | 5b | `phase5b` checkpoint refactor | Reads `xf_audit.json`. Writes `checkpoint_audit_<KEY>.md`, `checkpoint_delta_<KEY>.md`, `phase5b_round_feedback.md`. | Same as 5a. Are the checkpoints and their verdicts legible? |
 | 6 | `phase6` quality refactor | Reads `coverage_spine.json`. Writes `quality_delta_<KEY>.md`. | Does the delta show what the layering pass changed, or only that it ran? |
 | 7 | `phase7` finalization | **Three outputs, not one.** (a) `qa_plan_final.md`. (b) the **`qa_execution_contract.json` sidecar**, written atomically beside it and logged as `PHASE_7_COMPLETE_EXECUTION_CONTRACT: <path>` — but **a legacy run with no `risk_vectors[]` skips the sidecar entirely**, so establish which case you are in before calling its absence a bug. (c) the **wiki candidate** under `knowledge/raw/qa-plan-orchestrator/<KEY>/`, via `wikiInjectionHook`. Reads `coverage_spine.json` AND `objects_to_create.json`. Also writes `finalization_record_<KEY>.md` and `final_plan_summary_<KEY>.md`. | Are **all three** on the page, or only the plan? The sidecar and the wiki candidate are the two most likely to be produced and never shown. Note phase 7 **skips the wiki compile by default** when the article already covers the raw content, logging `article_already_current:` — that is deliberate (it stops the run feeding its own prior output back into the next run's retrieval), and `--force-wiki-compile` overrides it. A skipped compile must still be legible as "skipped, because current", not as nothing. And: does the page connect the final plan back to the spine it is supposed to cover? |
+
+## Legacy vs exhaustive — why this run sets the flag, and why it is not an A/B
+
+**What the flag changes.** Legacy runs `4a → 4b → 4.5 → 5a → 5b → 6` with a priority-budget
+directive telling 4a to state a behavior ONCE. Exhaustive removes that directive, has 4a draft one
+candidate per spine value per ledger row (sharded into parallel agents), inserts phase 4c to merge
+same-behavior candidates mechanically under an audit, and demotes the priority budget to
+post-compress telemetry (`task.priority_budget_diagnostic`). The 9-lens coverage-completeness audit
+becomes always-blocking. Full rationale in
+[`docs/adr/0021-generate-all-then-compress-pipeline-inversion.md`](../../adr/0021-generate-all-then-compress-pipeline-inversion.md).
+
+**Why exhaustive is expected to be better**, in the ADR's own words: under the budget, recall was
+"a function of how conservatively a subagent drafted, not of the spine". On multi-value dimensions
+the budget collapsed per-value coverage into single prose scenarios — the ADR records the loss as
+**54 `Applies to:` lines, zero `Iterates:` lines, ~28 golden leaves lost**. The `Iterates:` line is
+the per-value coverage carrier, so zero of them means every value on a dimension folded into one
+untested prose sentence.
+
+**What the evidence on disk actually is, stated honestly.** Exhaustive has run **once, ever** —
+BCIN-8337 `20260712T024642Z-52d8abcd`, which is the only run in `output/` carrying the stamp and
+the only one that produced a phase-4c audit sidecar. Its plan has 28 scenarios / 48 `Iterates:` /
+77 `Applies to:`; the sibling `-r2` directory has 9 / 0 / 54, matching the ADR's cited loss
+exactly. **But `-r2` shares the same `started_at` and `run_key`, so it is a round of the same run,
+not an independent legacy arm.** Treat it as corroboration that the cited artifact is real, not as
+a controlled comparison. There is no clean same-feature A/B on disk.
+
+**All four BCIN-8194 runs are `legacy`**, including the finalized 2026-07-28 pilot.
+
+**So: do you need a dedicated A/B? No — and running one would be poor value.** A controlled A/B
+needs both arms on TODAY's code, which is two full runs (~13 hours) to answer a question whose
+default is already scheduled to flip (item 005). Instead:
+
+- **Set the flag on this run.** It exercises sharded 4a and phase 4c, which the eyeball has to
+  inspect anyway and which no dashboard has ever rendered. That is the reason to set it here — more
+  pipeline under the lens — not to win an A/B.
+- **Compare against the 2026-07-28 legacy plan as a rough read only**, and state the confound
+  plainly: six merged stages separate the two, so any difference in the plans confounds the flag
+  with everything Stages 1–6 changed. The scenario / `Iterates:` / `Applies to:` counts are worth
+  recording; a quality verdict from them is not.
+- **If a genuine A/B is wanted later**, it belongs with [`model-tier-ab.md`](model-tier-ab.md),
+  which already has the three-arm noise-floor design this would need — and for the same reason:
+  these agents are nondeterministic, so two runs differing is not evidence until you know what two
+  identical runs differ by.
 
 ## Retrieval quality — the one place to go beyond eyeballing
 

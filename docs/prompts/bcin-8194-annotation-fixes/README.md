@@ -18,7 +18,7 @@ deliberate: these are copy-paste artifacts, not source.
 | # | Task | File | Model | Cost |
 |---|---|---|---|---|
 | 1 | EYE checks 6.7 and 3.8 — the two that need no run | [`eye-checks.md`](eye-checks.md) | **Opus** | ~1h |
-| 2 | The e2e run, watched — phase-by-phase eyeball, and checks 1.6 / 3.7 / 3.9 | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | ~6.4h + pauses; needs your sign-off |
+| 2 | The e2e run, watched — phase-by-phase eyeball, and checks 1.6 / 3.7 / 3.9 | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | ~6.4h + pauses. **Feature: BCIN-8194**, exhaustive mode |
 | 3 | EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
 
 **Run them in that order.** Start with [`eye-checks.md`](eye-checks.md) — it needs no run, takes
@@ -99,6 +99,39 @@ drafts. This is exactly the gap Stage 5 closed, and it means the A/B needs fresh
 It also forces the second design point: **three arms, not two** (opus, opus-again, sonnet). These
 agents are nondeterministic, so without an opus-vs-opus noise floor any measured difference is
 unattributable. The prompt makes reporting that floor a condition of the verdict.
+
+## What each input does, and what happens if you omit it
+
+The run is started by `scripts/run.sh`, and most of what it needs is decided before it starts.
+**The request itself is plain natural language** — the words you would say to a colleague, in a
+file, passed as `--request-file`. Not a template, not key/value pairs, no flags inside it. The
+orchestrator mines it on load for the seed Confluence URL, supporting issue keys and research
+topics.
+
+```
+Generate a QA test plan for BCIN-8194 — allow creating snapshot subscriptions with the
+option to enable or disable email notifications.
+
+This is a parity port of the MicroStrategy Web History List subscription behaviour, and it
+lands across five clients ... I care most about the cases where email is suppressed but the
+subscription still has to deliver a snapshot.
+```
+
+| Input | How you supply it | If you DON'T supply it |
+|---|---|---|
+| **The request** | `--request-file <path>` | **Not an error, and that is the trap.** The run records that no prompt was captured and the dashboard says so rather than showing a blank — but nothing later can tell you what was actually asked for. **First capture wins**, so it cannot be added on a `--resume`. Always pass it. |
+| **Design page** | `--confluence-url <url>`, or `--no-design` to declare there isn't one | **Phase 0 halts, exit 7** (`HALT_DESIGN_LINK_UNCONFIRMED`). Asked ONCE EVER and persisted to `references/design-map/<KEY>.json`. A plan built with no design doc silently loses every testable contract it would have cited, and its wiki retrieval degrades to the Jira key alone. `--no-design` is an operator decision no agent may make. |
+| **Feature type** | `--feature-type "<decl>"` | **Phase 2.5 halts, exit 5** (`HALT_ROUTING_UNCONFIRMED`). There is no inference. Asked once and persisted to `references/parity-map/<KEY>.json`. Friendly forms are accepted: `"parity of <surface>"`, `enhancement`, `net-new`. |
+| **Figma link** | `--figma-url <url>` | Phase 0.5 skips — it logs `PHASE_0_5_SKIPPED: no --figma-url` and **records no step at all**, so the phase renders on the dashboard as though it never ran. (That gap is itself one of the eyeball's findings to confirm.) |
+| **Collapse answers** | `--confirm-collapse <dim:class>=<accept\|reject>`, repeatable | **Phase 2.5 halts, exit 8** for each unconfirmed collapse, writing `halt_phase2_5_collapse.md`. A cross-surface claim always halts on first sight regardless of the resolver's stated confidence. Answers persist to `references/collapse-map/<KEY>.json` and are replayed forever — you are asked once per collapse. |
+| **Exhaustive drafting** | `export FQPO_EXHAUSTIVE_DRAFT=1` | Legacy mode, and **phase 4c never runs.** The mode is stamped ONCE into `task.drafting_mode` at phase 3 and is sticky for the life of the run, so exporting it later has no effect — `run.sh` warns and forces legacy. |
+| **XF audit** | on by default | Nothing to omit; `--no-xf-audit` opts OUT, which means no `xf_audit.json` and phase 5b's reconciliation skips with a log line. |
+| **Notification** | `--dry-run` suppresses it | Phase 7 sends the Feishu notification for real. On a verification run, pass `--dry-run`. |
+| **Evidence reuse** | `--reuse-evidence-from <run-id\|latest>` | Everything is fetched live, which is what you want for a verification run — reuse would measure the copier. Note reuse never covers GitHub, sibling-plan or wiki retrieval; those always re-run. |
+
+**Ask-once gates are per feature, not per run.** BCIN-8194 has already answered its design-map and
+parity-map questions (recorded 2026-07-28), so a fresh run of it will not halt at exit 7 or exit 5.
+A NEW collapse proposal can still halt at exit 8.
 
 ## Before trusting any test result
 
