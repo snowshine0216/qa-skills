@@ -1,3 +1,20 @@
+## [0.15.83.0] - 2026-07-31
+
+### Added
+
+- **The BCIN-8194 dashboard-repair work now has a design-only planning contract with an explicit approval gate.** It requires a complete finding-coverage matrix and evidence-backed implementation plan before any repair, run-state mutation, or replacement Arm A/Arm B execution begins.
+
+### Changed
+
+- **Two operator-resolved BCIN-8194 collapse decisions and their generated knowledge drafts are now preserved as immutable audit evidence.** The delivery-option proposal remains rejected and the filter-sibling proposal accepted; both retain `rationale: null` and empty evidence references exactly, without inventing an explanation after the fact.
+
+## [0.15.82.0] - 2026-07-31
+
+### Fixed
+
+- **All 16 Node-backed skill entrypoints now share one runtime loader instead of sourcing nvm unconditionally.** A Node already on `PATH` is accepted only when its major satisfies `.nvmrc`; otherwise the loader falls back to nvm, revalidates the result, and exits with the dependency-missing code when no supported runtime is available. This removes the multi-second nvm startup tax that caused subprocess tests and usage-error paths to time out under load.
+- **Runtime selection now fails deterministically at its boundaries.** Structural Bash coverage prevents new entrypoints from restoring inline nvm loading, while regression cases pin missing or ineffective nvm, unset `HOME`, malformed and leading-zero `.nvmrc` values, nvm refusal under `npm_config_prefix`, and timeout-killed subprocesses.
+
 ## [0.15.81.0] - 2026-07-31
 
 ### Fixed

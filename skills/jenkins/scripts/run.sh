@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-
 SCRIPT_DIR="$(dirname "$0")"
+
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 if [ "${1:-}" = "analyze" ]; then
   shift

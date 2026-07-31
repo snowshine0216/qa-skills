@@ -16,9 +16,7 @@ if [ "${LIB_INSECURE_TLS:-}" = "1" ]; then
   export NODE_TLS_REJECT_UNAUTHORIZED=0
 fi
 
-# Source nvm so the project Node version is used
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+load_node_runtime
 
 node "$SCRIPT_DIR/run.mjs" "$@"

@@ -6,7 +6,7 @@ Paste the block below as a session brief. It is self-contained.
 check, the human looks at the screen and rules. See "Why a person has to look"; this is not
 delegable in its current form.
 
-**This is the only end-to-end run left, and it closes four things at once:** EYE checks **1.6**
+**The post-fix two-arm run closes four things at once:** EYE checks **1.6**
 (dashboard appearance with real artifacts), **3.9** (a raw `.patch` renders readably), **3.7** (the
 recall re-run against the golden change set) and the phase-by-phase eyeball itself. Those three
 checks used to live in [`eye-checks.md`](eye-checks.md) Phase 2; they are here now, because they
@@ -14,6 +14,33 @@ are answered *during* the run, phase by phase, not by one look afterwards.
 
 **Runs before [`model-tier-ab.md`](model-tier-ab.md).** Scoring two model arms on a page that
 misreports what each arm consumed would measure the page, not the models.
+
+## 2026-07-31 audit closeout — fixes now precede both arms
+
+The first exhaustive Arm A, run `20260731T052706Z-a69402a8`, completed phases 0–6 and was
+correctly refused by Phase 7. The P1 `history-list-platform-support` dimension grouped Library and
+Workstation as two representatives of one class without shared-path/common-oracle evidence or a
+grounded promotion. No final plan was written. Arm B was deliberately not started.
+
+The complete evidence and ordered fix list are in
+[`2026-07-31-bcin-8194-dashboard-eyeball-findings-2.md`](../../handoffs/2026-07-31-bcin-8194-dashboard-eyeball-findings-2.md);
+[part 0](../../handoffs/2026-07-31-bcin-8194-dashboard-eyeball-findings-0.md) and
+[part 1](../../handoffs/2026-07-31-bcin-8194-dashboard-eyeball-findings-1.md) retain the
+phase-by-phase source evidence. Implement the repair batch from
+[`fix-dashboard-eyeball-findings.md`](fix-dashboard-eyeball-findings.md).
+
+**Do not resume that run and do not launch Arm B yet.** The new sequence is:
+
+1. fix the full finding set with TDD and merge it;
+2. run the scoped suites, dashboard suites, full `npm test`, and both ratchets;
+3. create a **fresh exhaustive Arm A** with the same request, Figma URL, cutoff, provisional
+   escape hatch, and dry-run flag;
+4. require Arm A to finalize and re-run all four dashboard checks;
+5. only then launch Arm B with `--reuse-evidence-from <NEW-ARM-A-RUN-ID>`;
+6. compare the two new final plans.
+
+The commands below remain the canonical post-fix commands. Any reference to “Arm A” below means
+the fresh post-fix Arm A, not `20260731T052706Z-a69402a8`.
 
 ---
 
@@ -129,7 +156,7 @@ Pass `--allow-provisional-ux` as insurance: if neither auth tier reaches Figma, 
 the run provisional and proceeds instead of halting at exit 3, and phase 1 still reads your frames.
 (The 2026-07-28 run passed the gate cleanly — `provisional: []` — so it may well pass again.)
 
-### Arm A — exhaustive, live evidence, full eyeball
+### Arm A — fresh post-fix exhaustive run, live evidence, full eyeball
 
 ```bash
 export FQPO_EXHAUSTIVE_DRAFT=1
@@ -137,6 +164,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
   --request-file output/.requests/BCIN-8194-eyeball.md \
   --figma-url "https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459" \
   --allow-provisional-ux \
+  --as-of 2026-07-19 \
   --dry-run
 ```
 
@@ -149,7 +177,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
 **Record Arm A's run id** — Arm B needs it. It is the directory name under
 `output/qa-plan-orchestrator/BCIN-8194/runs/`.
 
-### Arm B — legacy, same evidence, phase-4 band only
+### Arm B — only after the fresh Arm A finalizes; legacy, same evidence, phase-4 band only
 
 Run this AFTER Arm A finishes and is finalized (a fresh start is refused while an unfinalized run
 exists, exit 3, and it prints the resume command).
@@ -160,6 +188,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 \
   --request-file output/.requests/BCIN-8194-eyeball.md \
   --figma-url "https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459" \
   --allow-provisional-ux \
+  --as-of 2026-07-19 \
   --reuse-evidence-from <ARM-A-RUN-ID> \
   --dry-run
 ```
@@ -187,7 +216,7 @@ commit `47d5a85b`). BCIN-8194 is a shipped feature whose tree has grown three po
 `BCIN-9138`. This run is the artifact later calibrations are scored against, so producing it with
 the leak open bakes post-release knowledge into that baseline.
 
-Add to BOTH commands above:
+Both commands above include:
 
 ```
   --as-of 2026-07-19 \
@@ -470,8 +499,9 @@ Group findings by owner, because the three classes have different ones:
 - **explanation** (both correct, a reader still cannot follow it) → the phase's own artifact
   requirements under `scripts/lib/promptDrafting/`.
 
-**Do not fix anything mid-run.** A code change halfway through invalidates every phase already
-eyeballed, and the run costs six hours. Collect, then fix in one pass.
+**Do not fix anything mid-run.** The pre-run finding batch above is the only repair window. Once
+the fresh Arm A starts, a code change halfway through invalidates every phase already eyeballed.
+Collect any new findings, finish or stop the arm honestly, then fix in a separate pass.
 
 ## Verification and filing
 
@@ -486,4 +516,5 @@ Dashboard changes additionally need `npx vitest run tools/run-dashboard/ lib/run
 
 Update the "Remaining (ordered)" section of
 `docs/handoffs/2026-07-30-bcin-8194-annotation-fixes.md` with the per-phase verdicts, the 1.6 / 3.7
-/ 3.9 outcomes, and what you could not check. **Do not delete the worktree.**
+/ 3.9 outcomes, and what you could not check. Add a new ledger part rather than rewriting the
+2026-07-31 evidence. **Do not delete the worktree.**

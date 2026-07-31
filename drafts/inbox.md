@@ -1399,12 +1399,14 @@ any non-empty version passes.
 
 ## osk33's CR name is NOT its namespace — eks-env helper scripts silently fail on it (2026-07-31)
 
-Every env in the `eks-env` inventory has `mstrenvironment` CR name == namespace, **except `osk33`**:
+The `mstrenvironment` CR name is **not** reliably the namespace name. osk33's namespace
+`env-sjqgjxjkk9az583p` holds a CR named **`mci-osk33-dev`**.
 
-| alias | namespace | CR name |
-|---|---|---|
-| pq2sm / u6btx / pqc3c / … | `env-<id>` | `env-<id>` |
-| **osk33** | `env-sjqgjxjkk9az583p` | **`mci-osk33-dev`** |
+Scope correction: I first sampled only pq2sm / u6btx / pqc3c (all CR name == namespace) and wrote
+this up as "osk33 is the only exception". That was over-generalising from three envs — the
+`resolve_cr_name` helper since added to `resolve-ns.sh` documents that **45 of 76 envs** on this
+cluster name the CR something else (`agent-mizhu`, `source`, `backup`, `target`, `feature`,
+`test-env`), following no pattern. Resolve the name, never assume it.
 
 Consequence: `get-version.sh`, `eks-doctor.sh`, and `apply-jfrog-images.sh` all hard-code
 `kubectl get mstrenvironment "$ns" -n "$ns"` and therefore break on osk33.
