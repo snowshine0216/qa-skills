@@ -32,10 +32,12 @@ a separate explicit ask.
   instruction, merge commit `41d9cd18`. https://github.com/xuyin_mstr/qa-skills/pull/574
   It conflicted first: `main` had moved 43 commits ahead and had **independently resolved the
   same committed conflict markers in `drafts/inbox.md`**, adding two non-eks entries in the
-  process. Resolved per hunk, then the full gate was re-run because a conflict resolution
-  invalidates the prior verification.
+  process. Resolved per hunk — entry E's and entry F's bodies dropped (promoted), main's
+  `2026-07-31 (2) session-name budget` and `playwright-cli 0.1.8` entries kept — then the full
+  gate was re-run because a conflict resolution invalidates the prior verification.
 - **PR #576 (entry D → `~/.claude/playbooks/`, branch `eks-env-entry-d-k3s-playbook` off
-  `main`) — OPEN.** https://github.com/xuyin_mstr/qa-skills/pull/576
+  `main`) — MERGED** 2026-07-31, squash `18548fb2`. Sub-branch deleted (local and remote).
+  https://github.com/xuyin_mstr/qa-skills/pull/576
 
 ## Environment & ports
 
@@ -98,8 +100,6 @@ A10 no output; A11 **59 passed, 0 failed**, exit 0; A12 `0`; A13 `npm test` **ex
 
 ## Remaining (ordered)
 
-- [ ] **Merge PR #574** (`eks-env-inbox-promotion` → `main`), opened 2026-07-31 and
-      deliberately left unmerged. This is the only thing between the workstream and `main`.
 - [x] Entry D (k3s cert expiry) → `~/.claude/playbooks/k3s-mstr-envs.md`, **not** the eks-env
       skill (operator decision, 2026-07-31). **Done 2026-07-31** on branch
       `eks-env-entry-d-k3s-playbook` (off `main`), PR #576. The inbox keeps the heading plus a
@@ -110,7 +110,8 @@ A10 no output; A11 **59 passed, 0 failed**, exit 0; A12 `0`; A13 `npm test` **ex
       `218 days`, `tls.bak-`, `request-header-ca`, `client-admin.crt`) each return 0; those
       are the real check. The playbook itself is committed to `~/.claude` (`314ca08`), which
       also adds a two-line "these hosts are k3s, not EKS Anywhere" scope check to the top of
-      `eks-env-ops.md`.
+      `eks-env-ops.md`. Closed at the `/stage-done` gate 2026-07-31: both checks re-run fresh
+      on a clean tree, PR #576 squash-merged as `18548fb2`, sub-branch deleted, worktree kept.
 - [ ] **Follow-up, not blocking:** no eks-env bash test is wired into `npm test` — including
       the new `known_issues_links_test.sh`. Until they are, a heading rename still breaks
       `eks-doctor`'s mid-incident runbook pointers unless someone runs the script by hand.
@@ -223,11 +224,14 @@ open questions carried across stages, not blockers on a closed gate.
 
 ## Next command to run
 
-Review and merge the entry-D PR — the last piece of the workstream:
+**Nothing is outstanding.** All three stages, the final `#574` merge, and entry D (`#576`) have
+landed on `main`. Everything left under "Remaining" is a non-blocking follow-up that can be
+picked up independently, in any order. The worktree is kept and sits on the integration branch,
+level with `main`:
 
 ```
-cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 576 --web
+cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && git log --oneline -3
 ```
 
-Nothing else is outstanding. Everything under "Remaining" beyond entry D is a non-blocking
-follow-up that can be picked up independently, in any order.
+The most valuable follow-up is the first one — wiring the 22 eks-env bash tests into `npm test`,
+so a heading rename can no longer silently break `eks-doctor`'s mid-incident runbook pointers.
