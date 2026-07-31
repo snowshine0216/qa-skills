@@ -6,9 +6,13 @@ FINDING two more. A third pass closed those two, a fourth closed the two filed-n
 a fifth closed the session pin, a sixth closed the credentials line and the
 secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, an
 eighth closed the parallel-mode screenshot-dir divergence, a **ninth** closed the one item that
-pass left behind, a **tenth** closed the one the ninth's own sweep filed, and an **eleventh** has
-closed the tenth's. **ONE item is open** — `run.capture`, which the eleventh pass found is dead in
-exactly the way `run.preflight` was, and deliberately did NOT retire. The ninth enforced the
+pass left behind, a **tenth** closed the one the ninth's own sweep filed, an **eleventh** closed
+the tenth's, and a **twelfth** has closed the eleventh's — `run.capture` now has a writer, and on
+this host it turns the C3 error-channel block ON in every future run.
+**TWO items are open, and NEITHER is a code change.** One needs a working credential (the value
+in this worktree's `.env` is rejected by the live host, and one failed login is already spent
+against the ~5-failure lockout); the other is a design question about what should feed C2. Both
+are specified at the end of this document under "Remaining after the twelfth pass". The ninth enforced the
 session-name budget (declared and documented for two passes with nothing checking it, so every
 lane of a long-named run silently half-failed) and then found that Stage 5.5's three
 orchestrator-run builders open sessions no guard could reach; the tenth **retired two of the three
@@ -343,8 +347,11 @@ is what made the ninth pass's placement decision cheap.
       still happens: scenario-72/74's rebuilt prompts still carry their save/reload steps.
       16,168 vitest passed / 0 failed, 4 gates green, from a scratch worktree on the merged tree.
 
-- [ ] **`run.capture` is dead in exactly the way `run.preflight` was — and it must be FED, not
-      retired.** Same shape, opposite disposition, and the difference is the whole point of the
+- [x] **`run.capture` is dead in exactly the way `run.preflight` was — and it must be FED, not
+      retired. CLOSED by the twelfth pass; see "Twelfth pass" below.** The filed description is
+      kept intact underneath because its disposition reasoning is what made the decision cheap,
+      and because the C2 question it raised turned out to be the load-bearing half.
+      Same shape, opposite disposition, and the difference is the whole point of the
       tenth pass's rule. `derivePhase2PromptOpts` reads `capture?.c3Enabled`; nothing writes
       `run.capture`; therefore the C3 error-channel block and the C2 adversarial probes reach
       **zero** prompts.
@@ -1745,3 +1752,189 @@ and `scenarioRunnerV2.test.mjs` pins exactly that, plus the obligation paragraph
 The dashboard is unchanged by this pass. If you need it, check nothing already owns the port
 before believing what the page shows (`ps aux | grep '[r]un-dashboard'`), then start on a port
 nothing has ever used: `node tools/run-dashboard/server.mjs --port 4331`.
+
+## Twelfth pass (with evidence)
+
+Closes the last open item — `run.capture`. **One item remains open, and it is a CREDENTIAL,
+not code:** see "Remaining after the twelfth pass" at the end of this section.
+
+- [x] **`run.capture` has a writer, and on this host it turns C3 ON.**
+      `captureProbe.mjs` runs `playwright-cli --version` and `--help`, detects the DevTools
+      `console`/`network` verbs, calls the already-built `decideCaptureCapability`, and persists
+      the decision to `run.json` at execution-stage start. Measured against the real binary:
+      `{"c3Enabled":true,"cliVersion":"0.1.8","channels":{"console":true,"network":true},
+      "reason":null}`. This is a **real behaviour change in every future run** — the C3
+      error-channel block now reaches every dispatched scenario prompt, where it reached zero
+      before.
+      **Two entry points, not one.** `prep-batch` selects its own batch and never passes through
+      `runExecution`, so wiring only the stage would have left a batch-driven run building every
+      prompt with C3 off — the same half-fed channel, relocated. `ensureRunCapture` is called
+      from both and is idempotent on `run.capture`'s presence, so whichever runs first probes and
+      a resumed run reuses the decision its earlier prompts were built against. `probed_at` is
+      the tell a resume did not re-decide, and a test asserts it.
+      **A probe failure is RECORDED, never thrown.** A missing or broken CLI degrades the run to
+      exactly today's behaviour (C3 off) and states the cause in `run.capture.reason`, rather
+      than taking down a stage over a capability question.
+      **`--version` parsing is the trap, and it is guarded.** `decideCaptureCapability` tests
+      `!cliVersion` — a truthiness test, not a minimum — so ANY truthy string enables C3. A
+      shell's "command not found" banner is truthy. `parseCliVersion` therefore returns `null`
+      rather than the raw text when there is no version in it, and a test pins that.
+      **Verb detection is anchored, not a substring test.** The Network section lists
+      `network-state-set` and `route-list`; a bare `includes('network')` reports the capture verb
+      present on a CLI that only offers request mocking. The regex requires the verb as a whole
+      word at the start of an indented help line, and a fixture of the real 0.1.8 help pins both
+      directions.
+
+- [x] **THE DECISION THE ITEM ASKED FOR: C2 is split off `c3Enabled`, and it had to come first.**
+      `renderProbeSections` emitted `renderC3ReadLoopBlock()` AND `renderC2ProbesBlock()` off the
+      one flag, so feeding the capture channel as it stood would have switched on browser-driving
+      probes across every scenario as a side effect of a `--version` result.
+      **Why they are different questions, stated once so it does not have to be re-derived:**
+      `c3Enabled` asks what the TOOL can observe — read-only, report-only, never STOP — so a
+      capability probe is exactly the right feeder and enabling it everywhere is additive.
+      `c2Enabled` asks whether the executor should DRIVE undo/redo, a residual sweep of the
+      source, and a config-dialog open+SAVE, inside the scenario's own budget and against real
+      product state. A `playwright-cli --version` result is not evidence for that. The coupling
+      was also wrong in the other direction: on a CLI missing a DevTools verb, C2 would have been
+      suppressed for a channel it never uses.
+      **C2 is NOT enabled here, and it is not left dark either.** It gets an explicit recorded
+      decision — `run.probes = {c2Enabled:false, reason}` — written by the same step, so it is
+      an off switch with a stated rationale rather than the wired-never-fed defect this channel
+      just came out of. An operator can opt a run in by setting `probes.c2Enabled` in its
+      `run.json`; the writer never overrides that, and a test pins the opt-in path. Turning C2 on
+      for real is a distinct behaviour change that needs its own live verification.
+      **Neither probe may be RETIRED — measured, not assumed.** The tenth pass's rule cuts both
+      ways here: across the dispatched scenario prompts on this host, the C2 probes' job is done
+      by nothing else either — **residual sweep 0 of 115, config dialog 0 of 115**, undo/redo in
+      only 6. Deleting C2 would delete real coverage, exactly as deleting C3 would.
+      **Byte-stability:** two independently rendered sections concatenate to exactly the old
+      single-flag layout when both are on, so the split costs no snapshot churn on that path.
+
+- [x] **The second-reader question was RE-CONFIRMED before designing, and it survived — but
+      the measurement is not "0 hits".** A broad sweep for console/network reads over the 119
+      dispatched prompts returns **5** files, and every one is a false positive on inspection:
+      four are a QA plan's own step text (*"…in design mode with network inspection enabled"*),
+      which names no way to read a channel and no way to report what it sees, and the fifth is
+      the `final_report` prompt quoting an executor's own prose back at it. **Nothing in the
+      pipeline instructs an error-channel read.** The disposition (feed, do not retire) holds.
+      Worth noting the four plan-authored hits *strengthen* it: the plan asks for network
+      inspection and the pipeline never told the executor how.
+
+### How it was verified
+
+**The live bar was attempted properly and is PARTLY met. Read this before quoting it.**
+
+Disk-level, through the production path — `run.json` and the dispatched manifests read FROM
+DISK in four real run directories, not taken from any agent's report:
+
+- `run.capture` = `c3Enabled:true` with the real `0.1.8` version and both channels, in **4 of 4**
+  run dirs. `run.probes.c2Enabled` = `false` with its reason in all four.
+- The **C3 block is present in 4 of 4** dispatched scenario prompts; the **C2 block in 0 of 4**.
+- **Four real `qa-scenario-executor`s** were dispatched against the live host with prompts from
+  the current `buildScenarioPrompt`, forwarded verbatim, each booked with
+  `mark-scenario-dispatched` first.
+
+**What the executors actually did with it — the part a corpus diff cannot show.** All four read
+the console/network channels and reported channel state in `verification[]`/`observations[]`.
+The instruction changed behaviour, not just prompt bytes. The strongest single data point: the
+404 probe's executor recorded *"Console logged 'Failed to load resource: the server responded
+with a status of 404 () @ .../static/c3probe-missing-2026.js'"* in its result — a real
+`status>=400` network entry, surfaced by the C3 loop.
+
+**What is NOT proven, stated plainly:** no executor emitted a console/network **defect
+candidate**, because none of the surfaces reachable in this session had an unexpected error to
+find. Three of the four ran clean (the login page and the SPA's catch-all both produce no error
+channel traffic worth reporting), and the fourth's 404 was *requested by its own scenario*, so
+the executor correctly declined to call it a defect. The known console errors on this build —
+the MIME-type script-bundle errors and the 404 lazy-chunk fetches the BCED-4819 report
+documents — live **behind the login**, and the login is blocked (below).
+
+**A method note worth keeping: the SPA does not 404 its own routes.** A missing *page* path
+under `/MicroStrategyLibrary/` answers **303** and redirects to the login page; only a missing
+*static asset* (`/static/…`, `/javascript/…`) gives a real **404**, and `/api/…` gives **401**.
+Two dispatches were spent discovering that. Probe with `curl -k -o /dev/null -w '%{http_code}'`
+before spending an executor on a negative-path scenario.
+
+### Deviations
+
+- **The credential in this worktree's `.env` is REJECTED by the live host, and that is the one
+  thing blocking the last inch of the bar.** The first dispatch got a hard
+  *"Authentication Error — Incorrect username and/or password"* modal for `mstr1`, confirmed by
+  screenshot. **One failed login is now spent** against the ~5-consecutive-failure lockout, and
+  nothing was retried — not by the executor (its cap held) and not by hand. The `.env` file is
+  present and well-formed (all four keys, no quoting, no trailing whitespace), so this is a
+  stale or wrong VALUE, not a loading problem. **Do not retry it. Do not vary it. Get a fresh
+  one from the operator first.**
+- **Both ratchet scopes fired and were paid for, not rebaselined.** `runExecution` went to 52
+  against a limit of 50, and `prepBatch.mjs` to 227 against its accepted 222. There is **no
+  growth path** — `--update` only PRUNES and refuses outright while the tree has a regression —
+  so: `runExecution`'s explanation moved ABOVE the function (which the function count excludes
+  but the module count does not), and prep-batch's call was inlined at its single use site with
+  a three-line comment folded into two, paying for the one line the new import costs. Final:
+  `prepBatch.mjs` back to **exactly 222**, both scopes clean.
+- **The guards were re-broken before being believed**, per the eleventh pass's method note. With
+  `c2Enabled` re-coupled to `capture?.c3Enabled` and the C2 section re-ORed onto `c3Enabled`,
+  **3 guards go red** (both `phase2Wiring` split assertions and the prompt-level one); restoring
+  turns them green. A guard written against a defect you have already fixed asserts nothing.
+- **The #374 spawn-timeout-budget guard caught a real defect in this pass's own tests**, and it
+  is the reason to run `npm test` rather than a scoped batch. 30s spawn timeouts DOUBLE under
+  `spawnResilient`'s retry to 60s, against a 35s default per-test budget — the tests could not
+  survive their own worst case and would have failed under load regardless of correctness.
+  Fixed to 15s with explicit `ONE_SPAWN_MS`/`TWO_SPAWN_MS` budgets.
+- **A scratch worktree sharing the branch goes STALE without saying so.** `scratch-capture-feed`
+  was created on `claude/session-pin-literal`, the same branch the main worktree commits to. When
+  the branch ref moved, the scratch worktree's HEAD followed but its FILES did not — so `git
+  merge --ff-only` said *"Already up to date"*, `git log` showed the right commit, and the suite
+  ran the OLD file, reproducing a failure that was already fixed. The tell is `git status` in the
+  scratch worktree showing the file as staged-modified against HEAD. `git checkout HEAD -- <file>`
+  syncs it. Check `git status` there before believing a scratch-worktree failure.
+- **`lib/eval-harness/tests/runBatch.test.mjs > concurrency > 1 — faster than serial` failed in
+  the first full run and passed alone and in the second full run.** It is a wall-clock
+  "parallel beats serial" assertion — precisely the load-dependent class this document already
+  documents. Not caused by this pass; re-run alone before believing it.
+- **Neither executor wrote `result.json`.** That is NOT a defect of this change: the
+  orchestrator's per-unit commit step is what persists a result, and these probe dispatches
+  deliberately stopped after the executor returned. Noted so the next pass does not read the
+  empty `scenarios/<id>/` as an executor contract failure.
+- **`playwright-cli list` orphans, unchanged.** The four sessions this pass opened
+  (`qa-C3LIVE`…`qa-C3LIVE4`) closed cleanly. The two pre-existing `qa-lane-probe-run-w1/w2`
+  orphans still report `status: open` and were left alone, as evidence.
+- **SKILL.md was NOT touched** — it mentions neither C3 nor the capture channel, so its 619/620
+  cap and its citation guard were never in play.
+- **`main` had moved by exactly one commit** (the merge of this branch's own eleventh-pass PR
+  #572), so the merge was a content no-op. Full verification still ran on the merged tree in
+  `.claude/worktrees/scratch-capture-feed`: **16,187 vitest passed / 0 failed** (1,330 files),
+  plus the isolation gate, bats and cleanup-strays — **all four gates green** — and both ratchet
+  scopes clean there.
+
+### Remaining after the twelfth pass
+
+- [ ] **Close the last inch of the C3 live bar — needs a WORKING credential, not code.**
+      Everything code-side is done and verified; what is missing is one authenticated dispatch
+      in which an executor records a console/network **defect candidate** it did not ask for.
+      The recipe is exact and cheap once the credential works:
+      1. Get a fresh `QA_LIBRARY_DEFAULT_PASS` for `mstr1` on `tec-l-1183620` from the operator
+         and put it in this worktree's gitignored `.env`. **Remember one failed login is already
+         spent** against the ~5-consecutive-failure cap — verify the new value with a SINGLE
+         attempt and stop if it fails.
+      2. Build a run dir whose basename is <= 11 chars (the session-name budget), point a
+         scenario at the authenticated Library home, and run
+         `QA_BROWSER_LANES=1 RUN_ID=<key> node skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs execution <runDir>`.
+      3. Dispatch the manifest's `task` verbatim to a real `qa-scenario-executor` and read
+         `run.json` + the result FROM DISK.
+      The authenticated Library is where the known console errors live — the BCED-4819 xverify
+      report documents MIME-type script-bundle errors and 404 lazy-react-chunk fetches on that
+      surface, so the C3 loop should have something real to emit there.
+      **Do NOT weaken the bar to close it.** A scenario that requests its own error (this pass's
+      404 probe) proves the loop reads the channel but cannot prove it emits a defect candidate,
+      because declining to call a requested error a defect is the correct behaviour.
+
+- [ ] **C2 is recorded OFF and has no automatic feeder — decide its shape when it comes up.**
+      Not a defect and not dark: `run.probes` has a writer, the decision is in every run dir, and
+      an operator can opt in per run. But nothing derives it. **Decide WHAT SHOULD FEED IT before
+      writing:** the honest candidate is the scenario itself — these probes only make sense after
+      a mutating operation, which is a `scenarioMutates(scenario)` predicate in the shape of the
+      retired `scenarioPersists`. Whatever the feeder, C2 needs the live bar in its own right
+      (it drives the browser and mutates product state), and its three probes are written against
+      one feature's defect numbers, so **check their generality across features first** — that
+      is the open question this pass deliberately did not answer.
