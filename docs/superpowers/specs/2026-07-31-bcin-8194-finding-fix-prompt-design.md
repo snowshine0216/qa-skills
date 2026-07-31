@@ -76,6 +76,10 @@ that approval it must not:
 If evidence is missing or contradictory, the agent reports the exact conflict in the plan and
 asks for a decision instead of inventing facts.
 
+Answering an unresolved question does not approve the plan. The agent must incorporate the
+answer, present the updated complete plan, and obtain explicit approval of that plan before
+implementation.
+
 ## Post-approval execution contract
 
 The prompt may describe what becomes allowed after approval without authorizing it in the
@@ -85,8 +89,12 @@ gates before merging.
 
 The blocked run `20260731T052706Z-a69402a8` remains immutable evidence. The first comparison run
 after repairs must be a newly minted exhaustive Arm A using the recorded request, Figma URL,
-cutoff, provisional flag, and dry-run mode. Arm B remains forbidden until the new Arm A
-finalizes and its dashboard evidence is accepted.
+cutoff, provisional flag, and dry-run mode. The retained collapse decisions and generated
+knowledge drafts also remain evidence throughout planning and implementation; the repair work
+must not overwrite them or replace their exact **“no rationale supplied”** provenance.
+
+Arm B remains forbidden until the new Arm A completes and finalizes phases 0–7, passes all four
+dashboard checks, and receives explicit operator acceptance.
 
 ## Validation
 
@@ -97,5 +105,7 @@ The prompt rewrite is complete when:
 - no section tells the agent to begin implementation before approval;
 - the required plan accounts for every recorded finding;
 - the hard stop and prohibited actions are explicit;
+- answering a planning question cannot be mistaken for plan approval;
+- retained collapse and knowledge evidence stays immutable after approval;
 - the fresh Arm A then Arm B sequence remains unambiguous;
 - `git diff --check` passes.
