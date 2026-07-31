@@ -2,9 +2,13 @@
 
 Paste the block below as a session brief. It is self-contained.
 
-**Model:** Opus for Phase 1 (both are judgment calls). Phase 2 is a supervised run.
+**Model:** Opus — both checks are judgment calls. Neither needs a run.
 
 ---
+
+**Scope note:** this file is now **Phase 1 only** — the two checks that need no run. The old
+Phase 2 (checks 1.6, 3.7, 3.9) moved to [`dashboard-eyeball.md`](dashboard-eyeball.md), which owns
+the end-to-end run.
 
 Close out the EYE checks left over from the BCIN-8194 annotation fix plan at
 `plans/2026-07-30-bcin-8194-annotation-fixes.md`. All six stages are implemented and merged —
@@ -56,23 +60,21 @@ your `gh` auth may not reach them; the honest outcome is "unverified", not a gre
 row is genuinely wrong, **do not quietly edit the golden fixture** — tell me, because a wrong row
 means the phase-1 GitHub evidence path produced it and the fixture is the symptom.
 
-## Phase 2 — one run closes three checks (1.6, 3.7, 3.9)
+## Phase 2 — MOVED to `dashboard-eyeball.md`
 
-These three are blocked on artifacts no run has produced yet, so one end-to-end run unblocks all
-of them at once:
+Checks **1.6**, **3.9** and **3.7** used to live here. They are now part of
+[`dashboard-eyeball.md`](dashboard-eyeball.md), because all three are answered *during* the
+end-to-end run, phase by phase, rather than by one look afterwards:
 
-- **1.6** — screenshot the dashboard with real artifacts loaded and judge the appearance.
-- **3.9** — confirm a raw `.patch` renders readably in the artifact viewer. Stage 1 added the
-  content type; no run has emitted a patch yet, so there has been nothing to look at.
-- **3.7** — the recall re-run. `compareChangeSetRecall` and the golden fixture are both landed and
-  tested, so the comparison is one call; what was missing is a phase-1 GitHub dispatch to compare
-  against. This run provides it.
+- **1.6** — the dashboard's appearance with real artifacts loaded is judged at every phase, not
+  from a single screenshot at the end.
+- **3.9** — a raw `.patch` is opened where one first exists: phase 1's `github_raw_diff_<KEY>/`.
+- **3.7** — the recall comparison is one `compareChangeSetRecall` call against the golden fixture,
+  made at the same phase-1 checkpoint that produces the change set.
 
-**Budget, measured from the 2026-07-28 run: ~6.4 hours wall clock, ~270k tokens, and 5 of its 14
-stage attempts errored and needed intervention. This is not an unattended run.**
-
-**Check with me before starting Phase 2** — confirm which feature to use, since it costs hours.
-Phase 1 does not need that approval; do it first and report.
+Running them separately would mean paying for the ~6.4-hour run twice, or eyeballing a run whose
+phases had already scrolled past. **Do Phase 1 here first and report; then go to
+`dashboard-eyeball.md` for the run.**
 
 ## Verification and filing
 

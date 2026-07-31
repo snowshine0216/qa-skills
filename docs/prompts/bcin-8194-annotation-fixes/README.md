@@ -17,18 +17,20 @@ deliberate: these are copy-paste artifacts, not source.
 
 | # | Task | File | Model | Cost |
 |---|---|---|---|---|
-| 1 | EYE checks 6.7, 3.8, then 1.6 / 3.7 / 3.9 behind one run | [`eye-checks.md`](eye-checks.md) | **Opus**; Phase 2 supervised | ~1h, then ~6.4h for the run |
-| 2 | Phase-by-phase dashboard eyeball — every stage's inputs, artifacts and reasoning | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | **no extra run** — rides on the run above, plus the pauses |
+| 1 | EYE checks 6.7 and 3.8 — the two that need no run | [`eye-checks.md`](eye-checks.md) | **Opus** | ~1h |
+| 2 | The e2e run, watched — phase-by-phase eyeball, and checks 1.6 / 3.7 / 3.9 | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | ~6.4h + pauses; needs your sign-off |
 | 3 | EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
 
-**Run them in that order.** Start with [`eye-checks.md`](eye-checks.md) Phase 1 — it needs no run,
-takes about an hour, and closes the two checks that are blocking nothing else. Its Phase 2 needs
-your sign-off on which feature to spend six hours on.
+**Run them in that order.** Start with [`eye-checks.md`](eye-checks.md) — it needs no run, takes
+about an hour, and closes the two checks that are blocking nothing else.
 
-**[`dashboard-eyeball.md`](dashboard-eyeball.md) is that same run, watched.** It does not cost a
-second one: eye-check 1.6 asks "does the dashboard look right with real artifacts loaded", and
-that is answered phase by phase during the run, not by one screenshot afterwards. Do the two
-together.
+**There is exactly ONE end-to-end run left, and
+[`dashboard-eyeball.md`](dashboard-eyeball.md) owns it.** Checks 1.6, 3.7 and 3.9 used to sit in
+`eye-checks.md` as a separate Phase 2; they were folded in, because all three are answered *during*
+the run rather than after it — 1.6 is judged at every phase rather than from one screenshot, 3.9
+opens a `.patch` at the phase that first writes one, and 3.7's recall comparison is made at the
+same phase-1 checkpoint that produces the change set. Keeping them apart would mean paying for the
+run twice.
 
 **The model A/B comes last, and the ordering is not arbitrary.** There is no point measuring which
 model drafts a phase better until we can see what each phase actually consumed and produced. If
@@ -39,17 +41,18 @@ misreports its own arms.
 
 This is the sequencing that matters, and it is why the two files are separate:
 
-| Check | What it asks | Needs a run? |
-|---|---|---|
-| **6.7** | Is `halt_phase2_5_collapse.md` readable enough to settle the parity question without opening the spine? | No |
-| **3.8** | Are the 21 traceability rows actually TRUE against live GitHub? (the operator's original P1.2 annotation) | No |
-| **1.6** | Does the dashboard look right with real artifacts loaded? | Yes |
-| **3.9** | Does a raw `.patch` render readably in the artifact viewer? | Yes — no run has emitted a patch yet |
-| **3.7** | Recall re-run vs the golden change set | Yes — needs a phase-1 GitHub dispatch to compare against |
-| **5.6** | Is `opus` the right tier for the four drafting agents? | Yes, and its own three-arm design |
+| Check | What it asks | Needs a run? | Lives in |
+|---|---|---|---|
+| **6.7** | Is `halt_phase2_5_collapse.md` readable enough to settle the parity question without opening the spine? | No | `eye-checks.md` |
+| **3.8** | Are the 21 traceability rows actually TRUE against live GitHub? (the operator's original P1.2 annotation) | No | `eye-checks.md` |
+| **1.6** | Does the dashboard look right with real artifacts loaded? | Yes | `dashboard-eyeball.md` |
+| **3.9** | Does a raw `.patch` render readably in the artifact viewer? | Yes — no run has emitted a patch yet | `dashboard-eyeball.md` |
+| **3.7** | Recall re-run vs the golden change set | Yes — needs a phase-1 GitHub dispatch to compare against | `dashboard-eyeball.md` |
+| **(new)** | Does every phase honestly show its inputs, raw prompt, artifacts and reasoning? | Yes — the same run | `dashboard-eyeball.md` |
+| **5.6** | Is `opus` the right tier for the four drafting agents? | Yes, and its own three-arm design | `model-tier-ab.md` |
 
-One run closes 1.6, 3.7 and 3.9 together. 5.6 is a separate cost class and does not belong in the
-same session.
+One run closes 1.6, 3.7, 3.9 and the eyeball together. 5.6 is a separate cost class and does not
+belong in the same session.
 
 ## The seventh check, added after the fact
 
@@ -60,12 +63,21 @@ phase 1 from 4 declared outputs to 13, Stage 4 took `coverage_spine.json` from `
 Every one of those numbers was measured by replaying a finished run through the current code, never
 by a person opening the page while a run was in flight.
 
-It asks three things of every phase, generalizing the operator's own framing (which used PR
-analysis as the example): are the phase's INPUTS saved and shown, are its declared ARTIFACTS saved
-and browsable, and does the page document HOW that evidence was USED. The third is the one that is
-not mechanical, and it is why this is an operator eyeball rather than an agent task — handoff
-Gotcha 6 records that screenshot capture returns blank frames against this dashboard, which is
-exactly why Stage 1's own visual check was never performed.
+It asks four things of every phase, generalizing the operator's own framing (which used PR analysis
+as the example): are the phase's INPUTS saved and shown, is the RAW PROMPT on disk and does it
+open, are its declared ARTIFACTS saved and browsable, and does the page document HOW that evidence
+was USED. The last is the one that is not mechanical, and it is why this is an operator eyeball
+rather than an agent task — handoff Gotcha 6 records that screenshot capture returns blank frames
+against this dashboard, which is exactly why Stage 1's own visual check was never performed.
+
+It also carries the one check that goes beyond eyeballing: **retrieval quality**, at the two phases
+that retrieve from the wiki corpus and have never been scored — phase 0 (`wiki_query_texts`,
+`wiki_knowledge_matches[]` with per-slug score and matched terms) and phase 4.5
+(`xf_feature_keyword_bag.json`, `reservoir_status`). Both record enough to judge whether the
+articles retrieved are the ones a human would have picked. If they do not, that is the finding, and
+the fix is to extend the retrieval tests to score relevance rather than assert the pipe is
+connected. Phase 3 is gated on dispositioning exactly the slugs phase 0 returns, so a bad phase-0
+retrieval sets phase 3's agenda.
 
 ## The finding that shaped `model-tier-ab.md`
 
