@@ -15,20 +15,22 @@
 // C2 IS NOT GATED ON THE CAPTURE CAPABILITY, and that separation is the point. Both probe
 // sections used to hang off `c3Enabled`, so feeding the capture channel would have switched on
 // browser-driving probes across every scenario as a side effect of a `--version` result. The
-// two flags answer different questions: c3Enabled asks what the TOOL can observe (read-only,
-// report-only), c2Enabled asks whether the executor should DRIVE adversarial follow-up
-// interactions that mutate product state inside the scenario's budget. C2 needs no capture
-// capability whatsoever, and on a CLI missing a DevTools verb it would have been suppressed for
-// a channel it never uses.
+// two decisions answer different questions: c3Enabled asks what the TOOL can observe
+// (read-only, report-only), while the three C2 predicates ask whether each browser-driving
+// follow-up applies to this scenario. The recorded run.probes.c2Enabled decision remains the
+// default-off master switch until the mutating probes clear their authenticated live bar.
 
 import { bindInvariants } from './invariantOracle.mjs'
+import { hydrateC2CheckSemantics, selectC2Probes } from './c2ProbeSelection.mjs'
 
 // Pure: derive the Phase-2 buildScenarioPrompt opts.
 //   - c3Enabled       ← capture.c3Enabled (decideCaptureCapability output, via run.capture)
-//   - c2Enabled       ← probes.c2Enabled  (run.probes — an explicit per-run decision)
+//   - c2Probes        ← independent scenario predicates, behind run.probes.c2Enabled
 //   - boundInvariants ← bindInvariants(scenario, invariants.json)
 // `invariants` accepts either the raw array or the full invariants.json document.
-export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariants, capture, probes } = {}) {
+export function derivePhase2PromptOpts({
+  scenario, strategyTestRunDir, invariants, capture, probes, coverageManifest,
+} = {}) {
   if (!strategyTestRunDir) throw new Error('derivePhase2PromptOpts: strategyTestRunDir is required')
   // Total on every input shape: array → as-is; { invariants: array } → unwrap; anything else
   // (null/undefined/missing key/non-array payload) → []. The I/O caller (runExecution) is
@@ -36,10 +38,11 @@ export function derivePhase2PromptOpts({ scenario, strategyTestRunDir, invariant
   const invList = Array.isArray(invariants)
     ? invariants
     : (Array.isArray(invariants?.invariants) ? invariants.invariants : [])
+  const c2Scenario = hydrateC2CheckSemantics(scenario ?? {}, coverageManifest)
   return {
     strategyTestRunDir,
     c3Enabled: capture?.c3Enabled === true,
-    c2Enabled: probes?.c2Enabled === true,
+    c2Probes: selectC2Probes(c2Scenario, probes?.c2Enabled === true),
     boundInvariants: bindInvariants(scenario ?? {}, invList),
   }
 }

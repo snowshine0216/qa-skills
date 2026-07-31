@@ -31,21 +31,30 @@ For each scenario step that performs an action:
    happens only at Stage 8/9 triage.`
 }
 
-// Pure: the simple C2 adversarial probes (no oracle needed). Known-gaps split: keep the
-// affordance suppression, remove the global "confirm and STOP".
-export function renderC2ProbesBlock() {
+const C2_PROBE_LINES = Object.freeze({
+  undoRedo: `- **Undo / redo then assert restore:** after the operation, Undo then Redo and
+  assert the authored surface is fully restored to the post-operation state. A mismatch is a candidate.`,
+  residualSweep: `- **Residual sweep of the source:** after a move/delete, sweep the SOURCE
+  container and assert no residual copy of the moved/deleted object remains.`,
+  configDialog: `- **Config-dialog survival:** open the applicable configuration/properties/settings
+  surface and assert it opens AND saves without error.`,
+})
+
+// Pure: render only the independently selected C2 adversarial probes. Generic prompt text
+// carries no feature-specific defect rationale; a run that needs rationale must source it
+// from its own current inputs.
+export function renderC2ProbesBlock(selection = {}) {
+  const lines = Object.entries(C2_PROBE_LINES)
+    .filter(([probe]) => selection[probe] === true)
+    .map(([, line]) => line)
+  if (lines.length === 0) return ''
   return `## C2 — Simple adversarial probes (run after the scenario's primary operation)
 
-- **Undo / redo then assert restore** (→ defect 5987): after the operation, Undo then Redo and
-  assert the dashboard is fully restored to the pre-operation state. A mismatch is a candidate.
-- **Residual sweep of the source** (→ defects 5989 / 5988): after a move/delete, sweep the SOURCE
-  location and assert no residual copy of the moved/deleted object remains.
-- **Config-dialog survival** (→ config half of defect 5982): open the copied widget's config dialog
-  and assert it opens AND saves without error.
+${lines.join('\n')}
 
 **Known-gaps handling (split):** KEEP the affordance suppression — if the operation matches a
 catalogued Known Product Gap, run only that gap's \`confirm_hint\` check. REMOVE the global
-"confirm and STOP": after confirming a gap, continue the C2 probes above; do not halt the scenario.`
+"confirm and STOP": after confirming a gap, continue the selected C2 probes above; do not halt the scenario.`
 }
 
 // `renderPersistenceProbeBlock` and its `scenarioPersists` gate are RETIRED (eleventh pass),

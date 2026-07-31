@@ -54,9 +54,10 @@ export async function probePlaywrightCli() {
 // C3 is read-only and report-only, so turning it on across every scenario is additive. C2 DRIVES
 // THE BROWSER — undo/redo, a residual sweep of the source, opening and SAVING a config dialog —
 // inside the scenario's own budget, and can itself change product state. That is a separate
-// behaviour change needing its own live verification, and the probes are written against one
-// feature's defect numbers, so their generality is unproven. An operator can opt a run in by
-// setting `probes.c2Enabled` in its run.json; this writer never overrides that.
+// behaviour change needing its own live verification. The generic prompt no longer carries
+// feature-specific defect numbers, and the dispatch path selects P1/P2/P3 independently from
+// the current scenario; this recorded switch still keeps all three off by default. An operator
+// can opt a run in by setting `probes.c2Enabled` in its run.json; this writer never overrides it.
 export const C2_PROBE_DECISION = Object.freeze({
   c2Enabled: false,
   reason: 'C2 adversarial probes drive the browser and mutate product state — off until they have their own live verification; set probes.c2Enabled in run.json to opt a run in',

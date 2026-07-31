@@ -1,3 +1,21 @@
+## [0.15.85.0] - 2026-07-31
+
+### Added
+
+- **C2 browser probes now have independent per-scenario feeders behind the existing explicit run opt-in.** Authoring mutations select Undo/Redo, source relocation/deletion selects residual sweep, and genuine configuration surfaces select dialog survival without enabling unrelated probes.
+
+### Changed
+
+- **C2 prompts are generic and scenario-driven.** Feature-specific defect IDs and rationale are removed, acceptance-check semantics are hydrated from the frozen coverage manifest, and serial, parallel, prep-batch, and dispatch-time revalidation use the same manifest.
+
+### Fixed
+
+- **Probe selection now fails closed across real corpus and adversarial wording.** Negative affordances, unsuccessful and mixed outcomes, actor-prefixed negation, unavailable or unsavable configuration surfaces, property-only removal, and unrelated adjacent failures are correlated to the applicable action or surface instead of globally suppressing or falsely enabling probes.
+
+### Notes
+
+- **C2 remains off by default.** No authenticated mutation bar was run because Library credentials are unavailable; legacy schema-2 iteration-only checks also remain off until a versioned manifest persists authoritative executable semantics or explicit probe applicability.
+
 ## [0.15.84.0] - 2026-07-31
 
 ### Added

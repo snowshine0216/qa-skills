@@ -17,13 +17,41 @@ describe('renderC3ReadLoopBlock', () => {
 
 describe('renderC2ProbesBlock', () => {
   it('describes undo/redo-then-assert-restore, residual sweep, and config-dialog survival', () => {
-    const block = renderC2ProbesBlock()
+    const block = renderC2ProbesBlock({
+      undoRedo: true,
+      residualSweep: true,
+      configDialog: true,
+    })
     expect(block).toMatch(/undo/i)
     expect(block).toMatch(/redo/i)
     expect(block).toMatch(/residual/i)
     expect(block).toMatch(/config/i)
     // The known-gaps split: keep affordance suppression, remove the global confirm-and-STOP.
     expect(block).toMatch(/affordance/i)
+  })
+
+  it.each([
+    [{ undoRedo: true }, /undo/i, [/residual/i, /config-dialog/i]],
+    [{ residualSweep: true }, /residual/i, [/undo/i, /config-dialog/i]],
+    [{ configDialog: true }, /config-dialog/i, [/undo/i, /residual/i]],
+  ])('renders only the independently selected probe', (selection, included, excluded) => {
+    const block = renderC2ProbesBlock(selection)
+    expect(block).toMatch(included)
+    for (const pattern of excluded) expect(block).not.toMatch(pattern)
+  })
+
+  it('renders nothing when no probe applies', () => {
+    expect(renderC2ProbesBlock({})).toBe('')
+  })
+
+  it('contains no feature-specific BCED defect ids or bare numbers from that feature', () => {
+    const block = renderC2ProbesBlock({
+      undoRedo: true,
+      residualSweep: true,
+      configDialog: true,
+    })
+    expect(block).not.toMatch(/\bBCED-\d+\b/)
+    expect(block).not.toMatch(/\b(?:5987|5989|5988|5982)\b/)
   })
 })
 
@@ -65,4 +93,3 @@ describe('renderInvariantAssertionsBlock', () => {
     expect(renderInvariantAssertionsBlock(undefined)).toBe('')
   })
 })
-

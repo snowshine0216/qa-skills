@@ -155,7 +155,13 @@ function makeV2CheckManifest() {
       { id: U_CHECK, source_scenario_id: 'scenario-01', surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master' },
     ],
     checks: [
-      { check_id: 'check-date', unit_id: U_CHECK, source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required' },
+      {
+        check_id: 'check-date', check_kind: 'acceptance', unit_id: U_CHECK,
+        source_scenario_id: 'scenario-01',
+        action: 'Open the group-header kebab ▸ **Move to** ▸ **New Page** for the group',
+        expected: 'It is removed from the source and present at the destination',
+        fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required',
+      },
     ],
     dependencies: [],
   }
@@ -440,6 +446,18 @@ describe('prepBatch — manifest_content_hash from the frozen v2 coverage manife
     const { record } = await prepBatch({ runDir })
     expect(record.manifest_content_hash).toBe('fixture-manifest-hash-abc123')
     expect(record.requests.map((r) => r.unit_id)).toEqual([U_LIB])
+  })
+
+  it('hydrates v2 check semantics into the prepared prompt', async () => {
+    await setupV2WithCheck(runDir)
+    const runPath = join(runDir, 'run.json')
+    const run = JSON.parse(readFileSync(runPath, 'utf8'))
+    writeFileSync(runPath, JSON.stringify({
+      ...run, probes: { c2Enabled: true, reason: 'test opt-in' },
+    }))
+    const { record } = await prepBatch({ runDir })
+    expect(record.requests[0].prompt).toMatch(/Undo \/ redo/)
+    expect(record.requests[0].prompt).toMatch(/Residual sweep/)
   })
 })
 

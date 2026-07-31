@@ -62,6 +62,7 @@ async function buildParallelDispatch(ctx) {
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
+    coverageManifest: ctx.coverageManifest,
   })
   const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: effectiveLanes, laneSessions })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
@@ -82,6 +83,7 @@ async function buildSerialDispatch(ctx) {
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: false,
+    coverageManifest: ctx.coverageManifest,
   })
   const { scenario, prompt, promptOpts, generation } = entries[0]
   const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
@@ -105,8 +107,9 @@ async function buildSerialDispatch(ctx) {
  * — and on prep-batch's own path — and persists the decision, so `c3Enabled` is true wherever
  * playwright-cli offers both DevTools capture verbs (0.1.8 does) and the C3 error-channel block
  * reaches the prompt. It was kept rather than retired because nothing else in the pipeline reads
- * the runtime console/network channels at all. `c2Enabled` is a SEPARATE flag off `run.probes`,
- * never off the capture capability — see derivePhase2PromptOpts (phase2Wiring.mjs).
+ * the runtime console/network channels at all. `run.probes.c2Enabled` is a default-off master
+ * switch, never a shared scenario feeder: derivePhase2PromptOpts selects P1/P2/P3 independently
+ * from the current scenario after that switch permits them.
  *
  * Task 3 (checklist 3, A8): the exec_briefing.md template is loaded ONCE per stage
  * invocation (not per unit) — loadExecBriefing() is a real file read, and every
@@ -128,10 +131,11 @@ async function buildSerialDispatch(ctx) {
  */
 export async function prepareDispatchManifest({
   runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
+  coverageManifest,
 }) {
   const ctx = {
     runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
-    briefingText: loadExecBriefing(),
+    briefingText: loadExecBriefing(), coverageManifest,
   }
   const { manifest, manifestPath } = laneCount > 1
     ? await buildParallelDispatch(ctx)
