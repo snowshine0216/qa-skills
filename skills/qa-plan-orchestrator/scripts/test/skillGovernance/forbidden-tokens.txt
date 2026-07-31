@@ -1,6 +1,15 @@
 # Seed list from source spec §9. Add tokens on PR catches. Lowercased; matched case-insensitively.
 # Tokens wrapped \btoken\b match whole words only (e.g., \bios\b matches "iOS" but not "scenarios").
 # Bare tokens match as substrings (e.g., selkey matches "mySelKeyVar").
+#
+# Escape hatch, for a token that is also the product's canonical cross-feature
+# vocabulary (a Surface-coordinate platform, say) rather than the one-off feature
+# coupling this list exists to catch:
+#   const x = 'iOS'  // forbidden-token-allow: \bios\b why this one is canonical
+# Exempts only that token, only on that line. The token must be spelled exactly
+# as it appears below, and a reason is required — an exemption a reviewer cannot
+# read is not worth having. Reach for this instead of hiding the string in a
+# concat: that would defeat the guard silently and hide the token from grep too.
 personal view
 dark mode
 \bios\b
