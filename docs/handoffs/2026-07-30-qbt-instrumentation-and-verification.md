@@ -2269,16 +2269,23 @@ feeders are complete; the exact live blocker is recorded below.
       and final-report stage ordering alongside the new C2 tests. No C3 production module,
       allowlist entry, executor schema, or Stage 8/9 policy changed.
 - [x] **Corpus-backed review tightened P1 and P2 before handoff.** P1 mutation intent now comes
-      from executable v1/v2 actions, falling back to the structured `operation` only when there
+      from executable scenario or acceptance-check actions, falling back to the structured
+      `operation` only when there
       are no actions. Imperative mutations and invoked mutation commands count; assertions,
       unavailable/disabled operations, and noun phrases such as “open the Format properties
       panel” do not. `report editor` is recognized as a real authoring surface. P2 accepts a
       direct source relocation or an adjacent relocation-action/source-removal assertion pair;
       it does not combine unrelated pagination, object inspection, and folder navigation.
-- [x] **Coverage-contract v2 keeps its action semantics.** Parsed v2 units carry only
-      `setup_steps` and check IDs. Before C2 selection, the dispatch path now rejoins each check
-      ID with its frozen manifest-owned `action`/`expected` fields. Both serial/parallel
-      execution and prep-batch pass the same frozen manifest into this pure normalization.
+- [x] **Coverage-contract v2 acceptance checks keep their action semantics.** Parsed v2 units
+      carry only `setup_steps` and check IDs. Before C2 selection, the dispatch path rejoins
+      acceptance-check IDs with their frozen manifest-owned `action`/`expected` fields. Serial,
+      parallel, prep-batch, and dispatch-time prompt revalidation now pass the same frozen
+      manifest into this pure normalization.
+- [x] **Legacy v2 iteration checks fail closed instead of guessing.** Their frozen schema stores
+      dimension/value/fixture but no executable action or expected result, while
+      `source_scenarios` stores only id/title/priority. A BCIN-8337-shaped regression pins that
+      these units select no C2 probe even when the run is opted in; deriving mutation intent
+      from titles or “drive it to the state” prose would make negative scenarios unsafe.
 
 ### TDD evidence
 
@@ -2305,6 +2312,22 @@ feeders are complete; the exact live blocker is recorded below.
   still false while P2 was true. The exact regression first reported **2 failed / 29 passed**;
   markup normalization made the predicate file **31/31 green**. Prompt-level tests now also
   assert frozen v2 semantics reach serial, parallel, and prep-batch emitted requests.
+- Ship review found that dispatch-time prompt revalidation omitted the manifest used at prep,
+  so the added prep→dispatch regression failed with `PREPARED_BATCH_STALE`; threading the same
+  manifest through the rebuild made it green. Exact BCED-4819 negative-affordance regressions
+  also failed red before `inspect/confirm ... absent` stopped counting as a mutation. P2 now
+  requires a real mutating action while still permitting its adjacent source-removal assertion.
+- Adversarial replay then correlated unsuccessful-operation evidence to each action:
+  `expected`, `expected_result`, or a related adjacent assertion suppresses that action for
+  P1/P2 without erasing an earlier successful mutation, while a config surface named only in a
+  hydrated `expected` still selects P3. Positive/negative command-label states remain
+  non-actions, but imperative actions whose result later appears or exists remain mutations. Drag
+  and prefixed context-menu/source-first relocation forms are covered; unavailable configuration
+  surfaces suppress P3 without suppressing unrelated successful actions. Explicit
+  `mode:consumption` cannot be overridden by incidental editor prose, picker comparisons and
+  disabled command labels remain non-mutations, and common filter/control/grid/image plus
+  dashboard/report relocation vocabulary is covered without loosening the source-container
+  requirement.
 
 ### Corpus replay after review
 
@@ -2313,6 +2336,13 @@ feeders are complete; the exact live blocker is recorded below.
 - From the real BCED-4819 move run on disk, scenarios 065, 067, 069, and 071 now select both
   `undoRedo:true` and `residualSweep:true`; each expresses the Markdown-formatted command
   “Move to New Page/Chapter” followed by removal from “the source.”
+- From the later BCED-4819 xverify run, negative context-menu scenarios 22 and 117 and the
+  destination-picker comparison in scenario 14 now select `undoRedo:false`; inspecting an
+  absent command or opening a picker to compare its surface is not the same as executing it.
+- BCFR-3695 scenario 34 remains selected for P1 by design because it executes “Update the
+  answers ... and click Apply” while explicitly in edit mode. Whether that authoring-state
+  change has a meaningful Undo/Redo path belongs to the authenticated live bar; the default-off
+  gate prevents this heuristic boundary from driving the browser without operator opt-in.
 - The current 1,082-scenario host list that uses the later BCED xverify plan has zero P2
   selections because that xverify plan contains copy/undo scenarios, not the four move
   scenarios above. The explicit move run is therefore retained as the positive corpus bar
@@ -2336,6 +2366,10 @@ unit/integration evidence below.
 
 ### Verification
 
+- Final focused C2 dispatch/execution suite after adversarial reconciliation:
+  **335 passed / 0 failed** across 12 files. The selector-specific suite is **156/156** across
+  five files; the extracted outcome/config helpers and main selector are **66/52/162** lines,
+  and every touched test module is at most **198** lines.
 - Focused C2/C3 plus serial, parallel, and prep-batch dispatch suite:
   **255 passed / 0 failed** across 14 files.
 - `npm run ratchet:qbt`: no regressions.
@@ -2360,10 +2394,25 @@ unit/integration evidence below.
   pre-existing `qa-plan-gap-miner` subprocess cases at their 20-second caps. After the other
   process ended, the affected file passed **3/3 in 3.45s**, then the uncontended full result
   above passed. This was host contention, not accepted as the final gate.
+- During ship verification, one full run reported a lone `ready-defects` orchestrator fixture
+  left at `notification_status:"pending"`. The exact file then passed **25/25** over five
+  consecutive isolated runs. A later run observed newly added adversarial selector cases while
+  their files were still being written; those cases were preserved, reconciled, and split below
+  the module limit rather than discarded. Neither diagnostic run is accepted as the final bar.
+- Final stable, uncontended `npm test`: **16,347 Vitest passed** (1,339 files; 12 tests and
+  1 file skipped), isolation gate **12 suites green**, bats **133 passed / 0 failed**
+  (2 skipped), cleanup **13 passed / 0 failed** — all four gates green.
+- Final post-review `npm test`: **16,412 Vitest passed** (1,341 files; 12 tests and 1 file
+  skipped), isolation gate **12 suites green**, bats **133 passed / 0 failed** (2 skipped),
+  cleanup **13 passed / 0 failed** — all four gates green.
 - `git diff --check`: clean.
 
 ### Remaining after the fifteenth pass
 
+- [ ] **Version the coverage manifest before enabling C2 for iteration-only v2 units.** New
+      manifests need authoritative executable source steps or explicit per-probe applicability.
+      Existing schema-2 iteration checks intentionally remain off because their persisted
+      dimension/value-only shape cannot distinguish a mutation from a negative assertion.
 - [ ] **Run the authenticated C2 bar before any default-on change.** Supply the Library
       credential keys in the gitignored `.env`, use an isolated scratch object/session, and
       exercise each independently selected mutating behavior: P1 undo/redo restores the

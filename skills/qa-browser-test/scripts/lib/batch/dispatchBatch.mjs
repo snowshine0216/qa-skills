@@ -226,7 +226,7 @@ function assertPathsAttemptCorrect(runDir, pending, parallel) {
 // partial replay. Supplying it BEFORE the rebuild is load-bearing now that the lane is named
 // inside the prompt TEXT: the wrong one hash-mismatches prep's frozen prompt_sha256.
 async function revalidatePrompts({
-  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel,
+  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, coverageManifest,
 }) {
   const selected = pending.map((r) => {
     const scenario = scenarios.find((s) => s.id === r.unit_id)
@@ -236,7 +236,7 @@ async function revalidatePrompts({
   const briefingText = loadExecBriefing()
   const { entries } = await buildExecutionRequests({ run }, {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
-    laneSessionFor: (_unitId, i) => pending[i].lane ?? undefined,
+    laneSessionFor: (_unitId, i) => pending[i].lane ?? undefined, coverageManifest,
   })
   pending.forEach((r, i) => {
     const entry = entries[i]
@@ -523,7 +523,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // (2): rebuild every pending request's prompt and recompute its sha256. It rebuilds on each
   // request's own stored `r.lane`, never a fresh round-robin — see revalidatePrompts's header.
   const entries = await revalidatePrompts({
-    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel,
+    runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, coverageManifest,
   })
   // (4): eligibility — the check that catches an already-committed/regressed unit even
   // when its rebuilt prompt happened to hash-match.

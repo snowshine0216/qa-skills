@@ -206,6 +206,43 @@ async function setupV2(runDir, runId = 'DB-V2') {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
 }
 
+const U_CHECK = 'scenario-01--Library-Report--authoring'
+
+async function setupV2WithCheck(runDir, runId = 'DB-V2-CHECK') {
+  const { initializeProgressStore } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const manifest = {
+    coverage_contract_version: 2,
+    content_hash: 'fixture-manifest-hash-check',
+    source_scenarios: [{ id: 'scenario-01', title: 'Alpha', priority: 'P1' }],
+    execution_units: [{
+      id: U_CHECK, source_scenario_id: 'scenario-01', surface: 'Library-Report',
+      mode: 'authoring', kind: 'browser', coverage_depth: 'master',
+    }],
+    checks: [{
+      check_id: 'check-date', check_kind: 'acceptance', unit_id: U_CHECK,
+      source_scenario_id: 'scenario-01',
+      action: 'Open the group-header kebab ▸ **Move to** ▸ **New Page** for the group',
+      expected: 'It is removed from the source and present at the destination',
+      fixture_name: 'QA-MetricType-Report', coverage_depth: 'master', status_kind: 'required',
+    }],
+    dependencies: [],
+  }
+  writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: runId, headless: true }))
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+  await initializeProgressStore(runDir, {})
+
+  const task = defaultTask(runId, '/plan.md', null, {})
+  for (const stage of COMPLETED_STAGES) task.stages[stage].status = 'completed'
+  task.scenarios = []
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
+  writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+    ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy',
+    probes: { c2Enabled: true, reason: 'test opt-in' },
+  }))
+}
+
 function readEvents(runDir) {
   const p = join(runDir, 'events.jsonl')
   if (!existsSync(p)) return []
@@ -289,6 +326,23 @@ describe('dispatchBatch — happy path', () => {
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(ensureAuth).not.toHaveBeenCalled()
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+  })
+})
+
+describe('dispatchBatch — v2 C2 prompt revalidation parity', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'd2-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('rebuilds a manifest-hydrated prepared prompt without false staleness', async () => {
+    await setupV2WithCheck(runDir)
+    const { record } = await prepBatch({ runDir })
+    expect(record.requests[0].prompt).toMatch(/Undo \/ redo/)
+    expect(record.requests[0].prompt).toMatch(/Residual sweep/)
+
+    await expect(dispatchBatch({ runDir })).resolves.toMatchObject({
+      dispatched: [U_CHECK],
+    })
   })
 })
 
