@@ -149,6 +149,17 @@ The scoped gate both prompts use runs in ~70s:
 npx vitest run skills/qa-plan-orchestrator/scripts/test/spine/ skills/qa-plan-orchestrator/scripts/test/skillGovernance/ && npm run ratchet:qpo && npm run ratchet:trace
 ```
 
+## Feasibility notes (no work scheduled)
+
+- [`backtest-defect-exclusion.md`](backtest-defect-exclusion.md) — can a backtest/replay exclude
+  linked internal defects from the jira and github legs, so the planner is not handed the answer
+  key? **Yes, and cheaply**: `relation` is already a mandated closed vocabulary containing
+  `linked_internal_defect`, and `linkedKeySet.mjs` reads only the `key` column today. Four caveats
+  are recorded there, of which two matter most — **BCIN-8194 has zero linked defects, so it cannot
+  demonstrate the feature**, and the cross-functional wiki lane mines its articles *from defect
+  reports*, so scrubbing phase 1 alone still leaks the same defects' lessons back in at phase 0 and
+  phase 4.5.
+
 ## Also loose, not yet prompted
 
 `scripts/test/skillGovernance/forbidden-tokens.txt` bans `\bios\b` anywhere under
