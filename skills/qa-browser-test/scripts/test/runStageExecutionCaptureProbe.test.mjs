@@ -48,9 +48,17 @@ function setup(runDir, runId = 'CAP-1') {
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
 
+// 15s matches the sibling runStageExecution* suites. spawnResilient retries once, so the
+// worst case each call can cost is 2x this — which is what lib/tests/spawn-timeout-budget.mjs
+// sums against the per-test budget below. Anything larger cannot survive its own worst case.
 const runExecutionStage = (runDir) => spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-  env: { ...process.env, RUN_ID: 'CAP-1' }, encoding: 'utf8', timeout: 30000,
+  env: { ...process.env, RUN_ID: 'CAP-1' }, encoding: 'utf8', timeout: 15000,
 })
+
+// One stage spawn's worst case (2 x 15s) plus setup headroom; TWO_SPAWN_MS for the resume
+// test, which runs the stage twice.
+const ONE_SPAWN_MS = 40000
+const TWO_SPAWN_MS = 70000
 
 const promptFrom = (stdout) => {
   const manifestPath = stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
@@ -81,7 +89,7 @@ describe('runExecution — the run.capture channel has a writer', () => {
     // lacks the DevTools capture verbs.
     const prompt = promptFrom(r.stdout)
     expect(/C3 — Error-channel capture/.test(prompt)).toBe(run.capture.c3Enabled)
-  })
+  }, ONE_SPAWN_MS)
 
   it('records C2 as an explicit OFF and keeps it out of the prompt even when C3 is on', () => {
     // The split, guarded where it is observable. Before it, feeding run.capture would have put
@@ -92,7 +100,7 @@ describe('runExecution — the run.capture channel has a writer', () => {
     expect(run.probes.c2Enabled).toBe(false)
     expect(run.probes.reason).toEqual(expect.stringMatching(/\S/))
     expect(promptFrom(r.stdout)).not.toMatch(/C2 — Simple adversarial probes/)
-  })
+  }, ONE_SPAWN_MS)
 
   it('honours an operator opt-in to C2 without touching the capture decision', () => {
     setup(runDir)
@@ -106,7 +114,7 @@ describe('runExecution — the run.capture channel has a writer', () => {
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(run.probes.c2Enabled).toBe(true)
     expect(run.capture).toBeDefined()
-  })
+  }, ONE_SPAWN_MS)
 
   it('is idempotent across a resume — a second stage entry does not re-decide', () => {
     setup(runDir)
@@ -117,5 +125,5 @@ describe('runExecution — the run.capture channel has a writer', () => {
     // probed_at is the tell: a re-probe would restamp it, and the prompts built by the first
     // round would no longer be reproducible from the run record.
     expect(second).toEqual(first)
-  })
+  }, TWO_SPAWN_MS)
 })
