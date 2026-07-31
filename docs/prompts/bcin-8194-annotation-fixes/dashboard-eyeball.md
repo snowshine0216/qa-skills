@@ -65,6 +65,10 @@ each has its own privilege check, and the mobile clients gate on server version.
 I care most about the cases where email is suppressed but the subscription still has to
 deliver a snapshot, and about the privilege combinations where the toggle should not be
 offered at all.
+
+The Figma frames are already captured to disk — read them from
+output/qa-plan-orchestrator/BCIN-8194/runs/20260717T011413Z-6d796d22/context/figma_frames
+rather than capturing live, and cite each UX claim by the PNG filename it came from.
 ```
 
 That is genuinely all — no flags inside the file, no key/value pairs. The orchestrator mines it for
@@ -106,11 +110,20 @@ https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-5459
 
 **There is a precedent for exactly this, on this feature.** The 2026-07-28 run's
 `figma_metadata_BCIN-8194.md` records its own capture method verbatim: *"Frames were
-operator-captured to disk on 2026-07-17 and read from
-`output/qa-plan-orchestrator/BCIN-8194/context/figma_frames/`. This agent did not open a browser and
-did not capture live from figma.com."* — 12 authoritative PNGs, each cited by filename. **That
-directory no longer exists**, which is why you are re-providing it. Put the frames back at the same
-path, or at a path you name in the request file, and phase 1's figma agent will read them.
+operator-captured to disk on 2026-07-17 and read from ... This agent did not open a browser and did
+not capture live from figma.com."* — 12 authoritative PNGs, each cited by filename.
+
+**The frames are here** (operator-confirmed 2026-07-31, 12 PNGs, the same authoritative
+`Screenshot 2026-07-17 at 10.02.*` / `10.03.*` set):
+
+```
+output/qa-plan-orchestrator/BCIN-8194/runs/20260717T011413Z-6d796d22/context/figma_frames
+```
+
+Note that is under the **2026-07-17 run's** context directory, not the 2026-07-28 one and not the
+feature-level `context/` path the old metadata file names — that path no longer exists. **Name this
+directory explicitly in the request file**, so the phase-1 figma agent reads frames from disk
+instead of trying to capture live, and cites each claim by filename as the previous run did.
 
 Pass `--allow-provisional-ux` as insurance: if neither auth tier reaches Figma, phase 0.5 stamps
 the run provisional and proceeds instead of halting at exit 3, and phase 1 still reads your frames.
