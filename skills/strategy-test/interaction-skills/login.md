@@ -25,7 +25,7 @@ Evidence: an earlier run unit USR_FreshSession. Fresh playwright-cli session (no
 # Get the real login form (evt=3010 + loginReq=true), project name URL-encoded:
 playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb?evt=3010&src=mstrWeb.3010&loginReq=true&Server=<SRV>&ServerAlias=<SRV>&Project=MicroStrategy+Tutorial&Port=34952"
 playwright-cli fill 'input[name=Uid]' "$USER"
-playwright-cli fill 'input[name=Pwd]' "$PASS" --submit    # -> title 'Home. Strategy'
+playwright-cli fill 'input[name=Pwd]' "$PASS" --submit --raw    # -> title 'Home. Strategy'
 
 # Discover the exact link (Server/Port vary per env) from the welcome page:
 playwright-cli goto "https://<host>/MicroStrategy/servlet/mstrWeb"
@@ -44,7 +44,7 @@ Evidence: an earlier run unit USR_NoMidLevelPerm. A freshly re-opened headless c
 
 # RIGHT - scope to the visible form, submit from the password field
 playwright-cli fill '#loginForm input[name=username]' "$USER"
-playwright-cli fill '#loginForm input[name=password]' "$PASS" --submit
+playwright-cli fill '#loginForm input[name=password]' "$PASS" --submit --raw
 
 # proof:
 playwright-cli --raw eval '() => ({byName: document.querySelectorAll("input[name=loginButton]").length, byId: document.querySelectorAll("#loginButton").length, users: document.querySelectorAll("input[name=username]").length})'
@@ -70,7 +70,25 @@ Example guard (Library, default slot):
 : "${QA_LIBRARY_DEFAULT_PASS:?set QA_LIBRARY_DEFAULT_PASS}"
 ```
 
-Missing env vars → stop and escalate. strategy-test never prompts for or persists credentials.
+Missing env vars → stop and escalate. strategy-test never prompts for or persists credentials. (A consumer that dispatches subagents must load the vars for them first — a dispatched agent inherits no environment, so these guards fire on every unit otherwise.)
+
+## `--raw` is MANDATORY on any password fill — without it the CLI prints the password
+
+`playwright-cli fill` echoes the Playwright code it generated, with the filled value inline, into its own stdout — so a unit that never echoes a password still leaks it into its transcript. This is the `fill` command's own output, **not** something `--submit` adds: the bare `fill` used as a submit-fallback echoes it identically. `--raw` suppresses the block entirely and changes nothing else.
+
+```text
+# LEAKS — verbatim stdout of `playwright-cli fill '#p' '<pw>' --submit`:
+#   ### Ran Playwright code
+#   await page.locator('#p').fill('<the real password>');
+# SAFE — same effect, no echo:
+playwright-cli fill '#loginForm input[name=password]' "$PASS" --submit --raw
+```
+
+Measured against playwright-cli v1.60.0-alpha.
+
+**`snapshot` is a SEPARATE leak that `--raw` does not cover.** The accessibility snapshot renders every textbox's current value, `type=password` included, as `- textbox "pass" [ref=e4]: <the real password>` — inline in stdout, or into `.playwright-cli/<page>.yml` when the CLI writes the snapshot to a file. `--raw`, and scoping the snapshot to the form element, both still print it. So **never take a snapshot while a password field is filled**: snapshot BEFORE filling (to get refs), and if a submit fails, clear the field or re-navigate before snapshotting to debug. The documented flow below is already in the safe order.
+
+Also: the keypress command is **`press`**, not `key`. `key` exits 1 with `Unknown command: key`, so a `fill`-then-`key Enter` fallback never submits — see [./waits.md](./waits.md), which recorded this verb trap earlier.
 
 ## Default UI flow
 
@@ -81,7 +99,7 @@ playwright-cli goto "$QA_LIBRARY_DEFAULT_URL"
 playwright-cli snapshot
 # refs are illustrative — take your own snapshot to get actual ref numbers
 playwright-cli fill e5 "$QA_LIBRARY_DEFAULT_USER"
-playwright-cli fill e6 "$QA_LIBRARY_DEFAULT_PASS" --submit
+playwright-cli fill e6 "$QA_LIBRARY_DEFAULT_PASS" --submit --raw
 ```
 
 On success, the target surface home renders and the `JSESSIONID` cookie is set. For Library, the redirect may pass through `/auth/ui/loginPage?applicationId=<id>` when reaching a custom application URL.

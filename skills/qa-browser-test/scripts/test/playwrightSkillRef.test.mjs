@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlaywrightSkillRef } from '../lib/scenario-execution/scenarioRunner.mjs'
+// Physical home, not a facade re-export through scenarioRunner.mjs — the ratchet rejects
+// facade-routed imports, and this block moved out of that module when it needed room.
+import { buildPlaywrightSkillRef } from '../lib/scenario-execution/browserEnvBlocks.mjs'
+
+const CREDS = { path: '/fixture/repo/.env', defines: true }
 
 describe('buildPlaywrightSkillRef — legacy flat envInfo (no envs)', () => {
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser' }
@@ -83,5 +87,51 @@ describe('buildPlaywrightSkillRef — multi-env (envs)', () => {
   it('does not embed the CDP attach instruction', () => {
     const ref = buildPlaywrightSkillRef(MULTI_ENV, true)
     expect(ref).not.toMatch(/attach\s+--cdp/)
+  })
+
+  it('names each slot pass var in the load step, not just in the table', () => {
+    const ref = buildPlaywrightSkillRef(MULTI_ENV, true, CREDS)
+    expect(ref).toMatch(/QA_LIBRARY_ADMIN_PASS:\?/)
+    expect(ref).toMatch(/QA_WEBSTATION_ADMIN_PASS:\?/)
+  })
+})
+
+// The defect this block closes: both branches used to hand the unit bare `$VAR` names.
+// A Claude-dispatched subagent has no environment, so those resolved to nothing and
+// login.md's `${VAR:?}` guards aborted the unit before any browser action.
+describe('buildPlaywrightSkillRef — tells the unit where to GET credentials', () => {
+  const FLAT = { url: 'https://test.example.com/Library/' }
+
+  it.each([
+    ['legacy flat', FLAT],
+    ['multi-env', { envs: { library: { urls: { default: 'https://l/' }, users: { admin: { user: 'mstr1', pass_env: 'QA_LIBRARY_ADMIN_PASS' } } } } }],
+  ])('renders a runnable load step naming the resolved .env — %s', (_label, envInfo) => {
+    const ref = buildPlaywrightSkillRef(envInfo, true, CREDS)
+    expect(ref).toContain('/fixture/repo/.env')
+    expect(ref).toMatch(/set -a; \. "\/fixture\/repo\/\.env"; set \+a/)
+  })
+
+  it('never emits the OLD bare-credentials line that promised an inherited environment', () => {
+    const ref = buildPlaywrightSkillRef(FLAT, true, CREDS)
+    expect(ref).not.toMatch(/Credentials: `\$QA_LIBRARY_DEFAULT_USER` \/ `\$QA_LIBRARY_DEFAULT_PASS`/)
+  })
+
+  it('still emits a credentials section when the caller passes NO resolved source', () => {
+    // An absent section would read to the executor as "no credentials needed" — the exact
+    // silent-promise shape this change exists to end. It must say so out loud instead.
+    const ref = buildPlaywrightSkillRef(FLAT, true, null)
+    expect(ref).toMatch(/Credentials/)
+    expect(ref).toMatch(/blocked/i)
+  })
+
+  it('teaches --raw on the password fill, since a bare fill echoes the value', () => {
+    const ref = buildPlaywrightSkillRef(FLAT, true, CREDS)
+    expect(ref).toMatch(/--submit --raw/)
+  })
+
+  it('carries no password VALUE — the manifest holding this prompt is written to disk', () => {
+    const ref = buildPlaywrightSkillRef(FLAT, true, CREDS)
+    // Only names and a path may appear; assert the shape that would indicate a leak.
+    expect(ref).not.toMatch(/QA_LIBRARY_DEFAULT_PASS\s*=\s*\S/)
   })
 })

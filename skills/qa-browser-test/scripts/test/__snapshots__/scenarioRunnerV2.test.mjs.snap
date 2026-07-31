@@ -53,7 +53,16 @@ If you discover the session is logged out (login page appears mid-scenario), you
 
 Use the \`playwright-cli\` skill to drive the browser via the shared session bootstrapped above.
 - Environment URL: https://test.example.com/Library/
-- Credentials: \`$QA_LIBRARY_DEFAULT_USER\` / \`$QA_LIBRARY_DEFAULT_PASS\`
+
+**Credentials — load them before any login step.** You are a dispatched subagent and inherit no environment variables, so QA_LIBRARY_DEFAULT_USER and QA_LIBRARY_DEFAULT_PASS are unset in your shell and every \`\${VAR:?}\` guard in \`login.md\` will abort your unit. They are not written into this prompt: it is serialized to disk, and a password in it would be a plaintext secret at rest. Read them from the repo's gitignored \`.env\` instead, once, at the start of your unit:
+
+\`\`\`bash
+if [ -z "\${QA_LIBRARY_DEFAULT_PASS:-}" ]; then set -a; . "/fixture/repo/.env"; set +a; fi
+: "\${QA_LIBRARY_DEFAULT_USER:?QA_LIBRARY_DEFAULT_USER is still unset — report blocked, do not guess}"
+: "\${QA_LIBRARY_DEFAULT_PASS:?QA_LIBRARY_DEFAULT_PASS is still unset — report blocked, do not guess}"
+\`\`\`
+
+Never \`echo\`, \`cat\`, \`printenv\` or otherwise print these values, and never copy one into \`result.json\`, a finding, a screenshot or a report. Pass them only as a shell variable, e.g. \`playwright-cli fill '#loginForm input[name=password]' "$QA_LIBRARY_DEFAULT_PASS" --submit --raw\` — and see the \`--raw\` note under the login flow, which is what keeps the value out of your own Bash transcript.
 
 ## Scenario: scenario-01 — Login test (P1)
 

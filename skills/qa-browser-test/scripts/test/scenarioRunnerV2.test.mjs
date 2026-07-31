@@ -294,7 +294,14 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
     steps: [{ action: 'goto login', selector_hint: '#login', expected_result: 'Page loads', blocking: true }],
   }
   const ENV_INFO = { url: 'https://test.example.com/Library/', user: 'testuser', project: 'BCIN-2681' }
-  const OPTS = { strategyTestRunDir: '/runs/strategy/default', sessionName: 'qa-default' }
+  // `credentials` is injected, not resolved. Left to its default, buildScenarioPrompt calls
+  // resolveCredentialsEnvFile(), which returns the absolute path of whatever .env exists on
+  // THIS machine — a snapshot recorded on one checkout would then fail on every other one.
+  const OPTS = {
+    strategyTestRunDir: '/runs/strategy/default',
+    sessionName: 'qa-default',
+    credentials: { path: '/fixture/repo/.env', defines: true },
+  }
 
   it('is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)

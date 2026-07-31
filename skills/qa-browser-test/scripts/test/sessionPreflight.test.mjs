@@ -167,15 +167,32 @@ describe('buildSessionPreflightBlock', () => {
   // IMPORTANT (review fix I2): the --submit fallback must actually submit. The
   // old fallback re-filled the password WITHOUT submitting, so login never
   // completed and the canvas check then failed with a misleading message.
+  //
+  // This test used to accept `key "Enter"`, which is what the block emitted — and `key` is
+  // not a playwright-cli command at all (exit 1, "Unknown command: key"), so it was green
+  // while pinning a fallback that could never submit. The command is `press`.
   describe('password submit fallback actually submits', () => {
-    it('falls back to an explicit submit (Enter key or submit-button click)', () => {
+    it('falls back to an explicit submit via the command that exists', () => {
       const block = buildSessionPreflightBlock(BASE_OPTS)
-      // After the --submit attempt, the fallback must press Enter or click submit.
-      expect(block).toMatch(/key "Enter"|key Enter|button=Log|button\[type=submit\]|--submit/)
-      // And specifically the fallback path must include a submit action, not a
-      // bare password re-fill.
-      const fillFallback = block.includes('key "Enter"') || block.includes('button[type=submit]') || /button=Log/i.test(block)
+      const fillFallback = /playwright-cli press "Enter"/.test(block)
+        || block.includes('button[type=submit]')
+        || /button=Log/i.test(block)
       expect(fillFallback).toBe(true)
+    })
+
+    // Pin the command that is PASSED, not the absence of a word: the surrounding comment
+    // names `key` on purpose so nobody "corrects" `press` back to it.
+    it('never passes `key` to playwright-cli', () => {
+      expect(buildSessionPreflightBlock(BASE_OPTS)).not.toMatch(/playwright-cli\s+key\b/)
+    })
+
+    // A bare `fill` echoes the value too, so --raw is required on BOTH branches, not just
+    // the --submit one. Without it the password lands in the orchestrator's transcript.
+    it('passes --raw on every password fill', () => {
+      const block = buildSessionPreflightBlock(BASE_OPTS)
+      const fills = block.split('\n').filter((l) => l.includes('fill "input[type=password]"'))
+      expect(fills.length).toBeGreaterThan(0)
+      for (const line of fills) expect(line).toMatch(/--raw/)
     })
   })
 

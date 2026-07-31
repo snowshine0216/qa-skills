@@ -1358,3 +1358,53 @@ unmerged one is often the abandoned twin.
 
 Consequence if it goes unnoticed: a locale-test failure gets filed against a string PR that was
 already superseded, or a "still open" state fact is reported as though it settled the behavior.
+
+---
+
+## `.env` resolution differs between `lib/env.mjs` and `jira-env.sh`, and worktrees expose it (2026-07-31)
+
+`lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main worktree root**
+(`git rev-parse --git-common-dir` → dirname), by design: issue #366 made every linked worktree
+share one gitignored file. Fallback is `${QA_SKILLS_HOME:-~/.qa-skills}/.env`. It never reads the
+current worktree's own `.env`.
+
+`skills/jira-cli/scripts/lib/jira-env.sh`'s `jira_env_file()` uses the opposite precedence —
+skill folder, then the local repo root, then the main checkout, then `~/.qa-skills`.
+
+Operator-supplied fact (2026-07-30, repeated 2026-07-31): the MicroStrategy browser credentials
+`QA_APP_URL` / `QA_LIBRARY_DEFAULT_URL` / `QA_LIBRARY_DEFAULT_USER` / `QA_LIBRARY_DEFAULT_PASS`
+live ONLY in the worktree's own gitignored `.env` — not in the main checkout's `.env` (which
+carries the Jira/Feishu/Jenkins keys), not in `~/.qa-skills/.env`, and not in a login shell.
+
+Consequence: any code that reaches for `loadDotenv()` to find browser credentials from a
+worktree gets the main checkout's file, which does not define them, and reports "missing config"
+while a file containing them sits at the worktree root. Worth deciding whether `loadDotenv`
+should consult the local worktree root first, or whether the credentials should be moved to the
+shared main-checkout `.env` — right now the two helpers give different answers to the same
+question.
+
+## A worktree-root `.env` breaks `runPhase0`'s jira runtime setup (2026-07-31)
+
+Follow-on from the `.env` resolution entry above, with a second concrete consequence.
+
+`skills/qa-plan-orchestrator/scripts/lib/runtimeSetup/sourceCommandRegistry.mjs` spawns
+`/bin/bash` into the jira-cli script, which sources `jira-env.sh`. That helper prefers the
+**worktree-root `.env`** over the main checkout's. In a worktree whose `.env` holds only the
+browser credentials (`QA_*`) and no `JIRA_API_TOKEN`, phase 0's jira runtime setup therefore
+fails for real:
+
+    PHASE_0_BLOCKED: Runtime setup for jira must have pass status.;
+    Runtime setup for jira must explicitly mark the canonical route as approved.
+
+Measured, one host, one commit: `skills/qa-plan-orchestrator/scripts/test/phase0/runPhase0.test.mjs`
+› `CONCURRENT_RUN_BLOCKED guard` › *does not block when FQPO_RUN_KEY matches…* fails in the
+worktree, passes at the identical commit in a scratch worktree with no local `.env`, and passes
+in the worktree once `.env` is moved aside.
+
+The Node path is NOT at fault — `lib/env.mjs`'s `loadDotenv()` resolves to the main checkout and
+does find `JIRA_API_TOKEN`. Only the bash-side lookup disagrees.
+
+Two handoffs have now mis-attributed this failure (once to "machine state", once to "load
+sensitivity"), so it is worth resolving rather than re-diagnosing. Options: make `jira-env.sh`
+skip a candidate `.env` that does not define `JIRA_API_TOKEN` (the same "defines the names, not
+merely exists" rule `credentialsSource.mjs` now uses), or keep worktree `.env` files complete.
