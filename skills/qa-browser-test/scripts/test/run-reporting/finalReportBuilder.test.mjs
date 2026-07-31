@@ -374,9 +374,17 @@ describe('buildFinalReportPrompt — Product Defects section', () => {
     expect(prompt).toContain('report-only')
   })
 
-  it('prompt references product_defects_triage.json', () => {
+  it('prompt references the Stage 8 candidate-triage artifact', () => {
     const prompt = buildFinalReportPrompt(baseArgs)
-    expect(prompt).toContain('product_defects_triage.json')
+    expect(prompt).toContain('defect_candidates_triage.json')
+  })
+
+  it('distinguishes raw, removed, surviving and failed candidate triage in the report contract', () => {
+    const prompt = buildFinalReportPrompt(baseArgs)
+    expect(prompt).toMatch(/raw candidates/i)
+    expect(prompt).toMatch(/allowlist.*dedup/i)
+    expect(prompt).toMatch(/surviving product-defect candidates/i)
+    expect(prompt).toMatch(/triage failures/i)
   })
 })
 

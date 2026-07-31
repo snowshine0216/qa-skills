@@ -294,7 +294,7 @@ ${findingsCaptureBlock(findingsArgs)}
 
 ${staleCorrectionBlock(findingsArgs)}
 
-${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir })}`
+${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, c3Enabled })}`
 }
 
 // Pure: build spawn manifest for one scenario.

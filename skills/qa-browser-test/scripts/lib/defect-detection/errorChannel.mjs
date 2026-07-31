@@ -3,6 +3,14 @@
 // Pure; no I/O.
 import { signalKey } from './errorSignal.mjs'
 
+const signalOrderKey = (signal) => [
+  signal.channel, signal.url, signal.status ?? '', signal.message,
+].join('\u0000')
+
+const earlierRepresentative = (signal, existing) =>
+  signal.ts < existing.ts ||
+  (signal.ts === existing.ts && signalOrderKey(signal).localeCompare(signalOrderKey(existing)) < 0)
+
 // Collapse signals that share a canonical key into one representative (earliest ts),
 // tallying how many raw signals and which channels reported it.
 export function dedupeSignals(signals) {
@@ -14,12 +22,12 @@ export function dedupeSignals(signals) {
       byKey.set(key, { ...sig, occurrences: 1, channels: new Set([sig.channel]) })
       continue
     }
-    const representative = sig.ts < existing.ts ? { ...sig } : {}
+    const representative = earlierRepresentative(sig, existing) ? { ...sig } : {}
     byKey.set(key, {
       ...existing,
       ...representative,
       occurrences: existing.occurrences + 1,
-      channels: new Set([...existing.channels, sig.channel]),
+      channels: new Set([...existing.channels, sig.channel].sort()),
     })
   }
   return [...byKey.values()]

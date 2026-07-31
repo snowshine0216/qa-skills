@@ -4,7 +4,7 @@
 // finalReportScenarios / finalReportCoverage / finalReportSnapshots /
 // finalReportPromptInput / finalReportDispatch cannot silently reorder them.
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runFinalReport } from '../../lib/run-reporting/finalReportStage.mjs'
@@ -67,6 +67,64 @@ describe('runFinalReport — guard ordering', () => {
     expect(error).toBeNull()
     // Sinking it below the resume branch would leave a resumed run with no derived usage.
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(true)
+  }))
+
+  // C3's detection chain (dedupeSignals / applyAllowlist / classifyIntermittency) had no
+  // caller on the run path at all — its only production importer was a benchmark. Stage 8
+  // is where the C3 block promises the executor that triage happens, so this is where it
+  // is called, and it must sit in the same band as the usage aggregation: after the
+  // completed short-circuit, before the resume one.
+  it('C3 candidate triage runs BEFORE the resume short-circuit, and writes the defect store', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
+      scenario_id: 'scenario-01',
+      status: 'pass',
+      defect_candidates: [{
+        channel: 'network', level: 'error', status: 404, ts: 5,
+        url: 'https://env/static/mstr-vi-react-105.js', message: 'Not Found',
+      }],
+    }))
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+    const { error } = await capture(state, { runDir })
+    expect(error).toBeNull()
+    const store = readFileSync(join(runDir, 'product_defects.jsonl'), 'utf8').trim().split('\n')
+    expect(store.length).toBe(1)
+    expect(JSON.parse(store[0]).source).toBe('network')
+    const triage = JSON.parse(readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8'))
+    expect(triage.counts.surviving_product_defect_candidates).toBe(1)
+  }))
+
+  it('C3 candidate triage runs AFTER the completed short-circuit', () => withRunDir(async (runDir) => {
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
+      defect_candidates: [{ channel: 'console', level: 'error', url: '', status: null, message: 'TypeError: x', ts: 1 }],
+    }))
+    const state = makeState(runDir, { stageStatus: 'completed' })
+    const { error } = await capture(state, { runDir })
+    expect(error).toBeNull()
+    // A post-completion CLI invocation must not rewrite a run's defect store.
+    expect(existsSync(join(runDir, 'product_defects.jsonl'))).toBe(false)
+  }))
+
+  it('persists candidate triage before dispatching the final reporter that consumes it', () => withRunDir(async (runDir) => {
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
+      scenario_id: 'scenario-01',
+      status: 'pass',
+      defect_candidates: [{
+        source: 'console', channel: 'console', level: 'error',
+        url: '', status: null, message: 'TypeError: x', ts: 1,
+      }],
+    }))
+    const state = makeState(runDir)
+    const { error } = await capture(state, { runDir })
+    expect(isSpawnSignal(error)).toBe(true)
+    expect(existsSync(join(runDir, 'defect_candidates_triage.json'))).toBe(true)
+    const manifest = JSON.parse(readFileSync(join(runDir, MANIFEST), 'utf8'))
+    expect(manifest.requests[0].openclaw.args.task).toContain(
+      join(runDir, 'defect_candidates_triage.json'),
+    )
   }))
 
   it('the resume short-circuit runs BEFORE the retry-cap guard', () => withRunDir(async (runDir) => {

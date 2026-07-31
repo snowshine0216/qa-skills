@@ -156,6 +156,21 @@ describe('buildCredentialsBlock — names the SOURCE, never the value', () => {
     expect(none).toMatch(/blocked/i)
   })
 
+  // A real executor sourced .env in one Bash call and ran `fill --submit` in the NEXT one.
+  // Each Bash call is a fresh shell, so the password expanded to EMPTY and the login was
+  // rejected — and the `${VAR:?}` guard never fired, because it ran inside the call that
+  // DID have the value. The resulting "Incorrect username and/or password" modal is
+  // indistinguishable from a genuinely wrong password, which is what sent an earlier pass
+  // chasing a credential that was correct all along. The block must say this, not imply it.
+  it('says the load and the commands that use it must be in the SAME Bash call', () => {
+    expect(BLOCK).toMatch(/same Bash call/i)
+  })
+
+  it('warns that an empty password looks exactly like a wrong one', () => {
+    expect(BLOCK).toMatch(/empty/i)
+    expect(BLOCK).toMatch(/incorrect username|wrong password|indistinguishable/i)
+  })
+
   it('warns when the resolved file exists but does not define the names', () => {
     const partial = buildCredentialsBlock({ envFile: '/repo/.env', defines: false, names: NAMES })
     expect(partial).toContain('/repo/.env')

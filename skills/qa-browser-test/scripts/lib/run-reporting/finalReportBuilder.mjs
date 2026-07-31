@@ -9,6 +9,7 @@ import {
 // Its physical home since the 200-line split — imported from there rather than
 // re-exported through verificationEvidence, which the facade-import gate rejects.
 import { formatCoverageEvidenceSection } from './coverageEvidence.mjs'
+import { candidateTriageInputLine, candidateTriageReportSection } from './candidateTriageReportPrompt.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
@@ -128,6 +129,7 @@ export function buildFinalReportPrompt({
 - \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
 - \`objects/<name>/result.json\` — Stage 5 object outcomes (status, location, errors[])
 - ${objectsInputLine}; entries carry status + errors[] mirrored from the result files
+${candidateTriageInputLine(runDir)}
 ${costReportEntry}
 
 ## Cost-tracking inputs
@@ -195,11 +197,7 @@ ${VERIFICATION_SECTION_SPEC}
 
 ${perScenarioRows}
 ${formatVerificationEvidence(scenarioResults, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
-## Product Defects (report-only)
-
-If \`product_defects_triage.json\` exists in ${runDir}, add a **Product Defects** section listing
-each deduped defect: severity, title, observed vs expected, evidence pointers, occurrences.
-These are **report-only** — do NOT file issues from this report; they are surfaced for visibility only.
+${candidateTriageReportSection(runDir)}
 
 ## Rules
 

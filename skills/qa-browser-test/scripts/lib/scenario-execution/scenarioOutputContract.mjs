@@ -29,10 +29,21 @@
 // `present: false` and reads as evidence LOSS that never happened. There is no
 // consumer-side repair that does not invent a fact.
 //
+// WHY `defect_candidates[]` IS GATED. It is rendered only for a prompt that also carries
+// the C3 read loop (renderC3ReadLoopBlock), because a field with no producer is an
+// invitation to invent entries: a C3-off executor has no console/network channel to read
+// and would be left guessing what belongs there. The two are switched by the SAME
+// `c3Enabled` flag, threaded from buildScenarioPrompt through outputAndScreenshotBlocks,
+// so the loop and its landing zone appear together or not at all. Its shape and prose live
+// in ../defect-detection/defectCandidateContract.mjs, beside the ErrorSignal definition the
+// detection logic consumes — one definition, not two agreeing guesses.
+//
 // THE PREFIX IS SUPPLIED, NOT DERIVED. The orchestrator already knows the run-relative
 // screenshots directory (unitContainer's `unitRelativePaths`), so it hands over the
 // literal string. That removes the only step at which the executor could guess — the
 // same rule stageDeclaredIo.mjs applies to declarations, applied to a prompt.
+
+import { defectCandidateContractProse, defectCandidateShapeExample } from '../defect-detection/defectCandidateContract.mjs'
 
 /** Pure: the prose defining `verification[]` and its method vocabulary. */
 export const verificationContractProse = () => `
@@ -114,7 +125,7 @@ export const checkResultsShapeExample = (prefix) => `  "check_results": [
  * executor writes, while its caller is the INSTRUCTIONS about that shape. They share only
  * `scenarioId` and the prefix, which is why splitting them costs nothing.
  */
-export const resultShapeJson = (scenarioId, prefix) => `\`\`\`json
+export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) => `\`\`\`json
 {
   "scenario_id": "${scenarioId}",
   "status": "pass|fail|blocked",
@@ -123,7 +134,7 @@ export const resultShapeJson = (scenarioId, prefix) => `\`\`\`json
   "steps_pass": <number>,
   "knowledge_required": "what you needed to know",
   "observations": ["observation 1"],
-${verificationShapeExample(prefix)}
+${defectCandidates ? `${defectCandidateShapeExample()}\n` : ''}${verificationShapeExample(prefix)}
 ${checkResultsShapeExample(prefix)}
   "errors": [
     {
@@ -138,7 +149,7 @@ ${checkResultsShapeExample(prefix)}
 }
 \`\`\``
 
-export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '' }) {
+export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '', defectCandidates = false }) {
   const prefix = screenshotPathPrefix || ''
   // The absolute screenshot directory, DERIVED from the run dir and the same
   // run-relative prefix the citations use, so the location the executor writes to and
@@ -161,11 +172,11 @@ ${errorCodes.map(c => `  - \`${c}\``).join('\n')}
 
 Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
 ${verificationContractProse()}
-${citedScreenshotProse(prefix)}
+${defectCandidates ? `\n${defectCandidateContractProse()}\n` : ''}${citedScreenshotProse(prefix)}
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
 \`product_assertion\` for a product behavior that blocks the campaign. PASS uses \`null\`.
 
-${resultShapeJson(scenarioId, prefix)}`
+${resultShapeJson(scenarioId, prefix, defectCandidates)}`
 }

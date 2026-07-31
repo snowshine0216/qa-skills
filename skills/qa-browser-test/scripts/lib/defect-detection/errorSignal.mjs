@@ -11,6 +11,43 @@
 //   ts:      number,            // millisecond timestamp / monotonic order
 // }
 
+export const ERROR_SIGNAL_CHANNELS = Object.freeze(['console', 'network'])
+const LEVELS = Object.freeze(['error', 'warning', 'info'])
+
+/**
+ * Pure: coerce ONE hand-authored candidate (an executor's JSON) into an ErrorSignal,
+ * or null when it is not one.
+ *
+ * This is the validator the RESULT CONTRACT is written against, so the shape a prompt
+ * asks for and the shape the C3 detection logic consumes cannot drift: everything
+ * `normalizeCapture` emits passes through it unchanged.
+ *
+ * Two rejections, and both are about IDENTITY rather than tidiness. An unknown
+ * `channel` is refused rather than defaulted, because the channel is the one fact the
+ * whole candidate exists to record — guessing it would make the record a lie of exactly
+ * the kind `errors[].code = "OTHER"` already tells. An entry with neither url nor
+ * message is refused because `signalKey` would key every such entry to the same empty
+ * message, collapsing unrelated failures into one.
+ *
+ * Everything else is FILLED, not refused: a missing level, ts or status is an executor
+ * omission, and dropping a real 404 over a missing `ts` would lose the finding.
+ */
+export function coerceErrorSignal(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  if (!ERROR_SIGNAL_CHANNELS.includes(raw.channel)) return null
+  const url = typeof raw.url === 'string' ? raw.url.trim() : ''
+  const message = typeof raw.message === 'string' ? raw.message.trim() : ''
+  if (!url && !message) return null
+  return {
+    channel: raw.channel,
+    level: LEVELS.includes(raw.level) ? raw.level : 'error',
+    url,
+    status: Number.isFinite(raw.status) ? raw.status : null,
+    message,
+    ts: Number.isFinite(raw.ts) ? raw.ts : 0,
+  }
+}
+
 function canonicalUrl(rawUrl) {
   if (!rawUrl) return ''
   let parsed

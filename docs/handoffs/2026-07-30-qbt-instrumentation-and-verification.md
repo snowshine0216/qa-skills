@@ -2142,3 +2142,90 @@ ships on. `run.probes = {c2Enabled:false, reason}` remains the correct recorded 
 - [ ] **Say "in the same Bash call" in the prompt's credential block.** A real executor lost a
       login attempt to this, and the resulting modal is indistinguishable from a wrong password —
       which is what sent the twelfth pass chasing a credential that was correct all along.
+
+## Fourteenth pass (with evidence)
+
+Closes both C3 items left by the thirteenth pass: defect candidates now have a durable scenario
+result contract, and Stage 8/9 triage consumes that contract on the production reporting path.
+It also closes the credential-prompt follow-up. **The authenticated C3 live bar is met.**
+
+### What landed
+
+- [x] **A canonical `defect_candidates[]` landing zone.** Each candidate carries the
+      `ErrorSignal` identity as both `source` and `channel` (`console` or `network`) plus
+      `level`, `url`, `status`, `message`, and `ts`. The reader accepts the pre-landing
+      channel-only shape for compatibility, rejects unknown/missing/mismatched identities
+      visibly, and never rewrites the raw scenario result.
+- [x] **C3 detection is wired into Stage 8/9.** The final-report stage runs candidate triage
+      before report resume or dispatch. It reads each durable scenario attempt, validates the
+      candidate contract, applies the existing allowlist, deduplicates across console/network,
+      classifies intermittency across attempts, and writes:
+      - `defect_candidates_triage.json` with raw, valid, allowlisted, deduplicated, surviving,
+        and failure counts;
+      - `product_defects.jsonl`, the existing Stage 9 input, only when candidates survive.
+      A rerun replaces derived output, removes a stale store when nothing survives, and keeps
+      malformed/unreadable inputs visible in `triage_failures`.
+- [x] **Final-report accounting is explicit.** The reporter receives both artifacts and is told
+      to distinguish raw observations, allowlist/dedup removals, surviving product-defect
+      candidates, and triage failures.
+- [x] **Executor contract and prompts agree.** The Claude and GitHub executor definitions are
+      byte-identical, the C3 block names `defect_candidates[]`, console/network examples carry
+      both identity fields, and C2 remains absent unless explicitly enabled.
+- [x] **Credential use is now one shell.** The executor prompt requires sourcing `.env`,
+      checking both variables, and submitting the login in the same Bash call. The scenario
+      runner snapshot changed only for this deliberate contract correction.
+- [x] **Serial scratch-only dispatch is covered.** The live run exposed that serial execution
+      creates `attempts/1/scratch/` while writing canonical `result.json`. Triage now counts
+      only attempt directories that contain a durable result and otherwise falls back to the
+      canonical serial result; the regression was reproduced red and fixed green.
+- [x] **Representative selection is numeric and deterministic.** Cross-channel dedup chooses
+      the lowest numeric timestamp, then channel/url/status/message as its stable tie-breaker;
+      the regression pins the multi-digit case where textual ordering would put `10` before `2`.
+
+### Live acceptance — `C3AUTH2`
+
+Run evidence is gitignored and remains on disk at
+`output/qa-browser-test/C3AUTH2/runs/c3auth2`.
+
+- Production execution wrote a fresh capture probe:
+  `c3Enabled:true`, CLI `0.1.8`, console and network both true; the same run records
+  `probes.c2Enabled:false`.
+- `mark-scenario-dispatched` booked generation 1 before a real `qa-scenario-executor` received
+  the manifest task. One authenticated login reached `/MicroStrategyLibrary/app`; the
+  `DSH_BasicGrid` dashboard rendered live values (2020 `$2,239`, 2021 `$4,648`,
+  2022 `$8,796`). Three screenshots are under
+  `scenarios/scenario-01/attempts/1/screenshots/`.
+- The persisted scenario result is `pass` (3/3 steps, no execution errors) and contains
+  **16/16 schema-valid candidates** with both `source` and `channel`. It captured the
+  unrequested `mstr-vi-react-105` and `mstr-vi-react-106` failures through BOTH console and
+  network, preserving both channels as evidence.
+- Production final-report dispatch ran the new triage first:
+  **16 raw / 16 valid / 0 allowlisted / 7 deduplicated / 9 surviving / 0 failures**.
+  `product_defects.jsonl` contains nine Stage 9-readable records; the two bundle candidates
+  each retain `evidence.channels:["console","network"]`. The emitted final-report manifest
+  references both the accounting artifact and product-defect store.
+- The isolated `qa-c3auth2` browser is closed; a follow-up eval exits 1. Pre-existing browser
+  sessions were not touched.
+
+### Verification
+
+- Focused C3/reporting/credential suite: **139 passed / 0 failed** across 8 files.
+- Full `npm test`: **16,236 Vitest passed** (1,334 files; 12 tests and 1 file skipped),
+  isolation gate **12 suites green**, bats **105 passed / 0 failed** (2 skipped), cleanup
+  **13 passed / 0 failed** — all four gates green.
+- `npm run ratchet:qbt`: no regressions.
+- `npm run ratchet:trace`: 27 trace calls across 13 modules, no improvable baseline entries.
+- `git diff --check`: clean; executor mirrors: byte-identical; new production modules:
+  all below 200 lines.
+
+### Remaining after the fourteenth pass
+
+- [ ] **C2 remains deliberately disabled.** Its per-probe feeder decision from the thirteenth
+      pass is unchanged: build P1 (`scenarioMutates && scenarioIsAuthoring`) first, gate P2 on
+      relocation, gate P3 on a configuration surface, strip feature-specific BCED defect
+      numbers, and require a separate live bar before any default-on change.
+- [ ] **Tune C3 policy from real runs, not this landing change.** The live store correctly
+      preserves nine unallowlisted candidates, including external image timeouts and aborted
+      auth/telemetry calls in addition to the two bundle failures. Stage 9 can now triage them;
+      any stable environment-specific noise should be added to the explicit allowlist only
+      after repeated-run evidence. No candidate was silently suppressed here.

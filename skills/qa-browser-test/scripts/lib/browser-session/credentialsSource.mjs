@@ -123,6 +123,14 @@ export function resolveCredentialsEnvFile({
 // dotenv). Under the `claude` runtime nothing is ever set, so it is a no-op there; under
 // `copilot`, where runSubagent DOES apply `openclaw.env`, it stops the file from overriding
 // the value the orchestrator deliberately passed.
+//
+// THE FILL IS IN THE SAME FENCE AS THE LOAD, and that is the whole point of the layout. A
+// real executor sourced the file in one Bash call and ran the fill in the NEXT one; each
+// Bash call is a fresh shell, so `$…_PASS` expanded to empty, and the `${VAR:?}` guards did
+// not catch it because they had run inside the call that DID have the value. What comes
+// back is "Incorrect username and/or password" — the SAME modal a wrong password produces,
+// which is why the twelfth pass spent itself re-diagnosing a credential that was correct.
+// Splitting the example across two blocks would teach exactly the shape that failed.
 export function buildCredentialsBlock({ envFile, defines, names }) {
   const guardVar = names[names.length - 1]
   const guards = names.map((n) => `: "\${${n}:?${n} is still unset — report blocked, do not guess}"`).join('\n')
@@ -135,12 +143,15 @@ export function buildCredentialsBlock({ envFile, defines, names }) {
     ? ''
     : `\n\n> That file was found but **does not define** ${names.join(' / ')}. Run the step anyway — it is the best source available — and if the guards below still fail, report \`blocked\` rather than guessing.`
 
-  return `**Credentials — load them before any login step.** You are a dispatched subagent and inherit no environment variables, so ${names.join(' and ')} are unset in your shell and every \`\${VAR:?}\` guard in \`login.md\` will abort your unit. They are not written into this prompt: it is serialized to disk, and a password in it would be a plaintext secret at rest. Read them from the repo's gitignored \`.env\` instead, once, at the start of your unit:
+  return `**Credentials — load them before any login step, in the SAME Bash call that uses them.** You are a dispatched subagent and inherit no environment variables, so ${names.join(' and ')} are unset in your shell and every \`\${VAR:?}\` guard in \`login.md\` will abort your unit. They are not written into this prompt: it is serialized to disk, and a password in it would be a plaintext secret at rest. Read them from the repo's gitignored \`.env\` instead — and because **every Bash call you make is a fresh shell**, the load and the command that consumes the value must be ONE call, like this:
 
 \`\`\`bash
 if [ -z "\${${guardVar}:-}" ]; then set -a; . "${envFile}"; set +a; fi
 ${guards}
+playwright-cli fill '#loginForm input[name=password]' "\$${guardVar}" --submit --raw
 \`\`\`${caveat}
 
-Never \`echo\`, \`cat\`, \`printenv\` or otherwise print these values, and never copy one into \`result.json\`, a finding, a screenshot or a report. Pass them only as a shell variable, e.g. \`playwright-cli fill '#loginForm input[name=password]' "\$${guardVar}" --submit --raw\` — and see the \`--raw\` note under the login flow, which is what keeps the value out of your own Bash transcript.`
+**Sourcing in one call and filling in the next is the failure this warns about, and it does not look like one.** \`\$${guardVar}\` expands to EMPTY in the second shell, the guards above do not fire (they ran in the call that DID have the value), and the login is rejected with *"Incorrect username and/or password"* — a modal **indistinguishable from a genuinely wrong password**. A real executor lost an attempt to exactly this against a credential that was correct, so treat that modal as evidence of an empty value first and re-run the load and the fill together in one call before ever concluding the password is wrong. Attempts are not free: this environment disables the shared account after ~5 consecutive failures.
+
+Never \`echo\`, \`cat\`, \`printenv\` or otherwise print these values, and never copy one into \`result.json\`, a finding, a screenshot or a report. Pass them only as a shell variable, exactly as the \`fill\` above does — \`--raw\` is what keeps the value out of your own Bash transcript, and \`set -x\` would defeat it by echoing the ARGV before the process starts.`
 }

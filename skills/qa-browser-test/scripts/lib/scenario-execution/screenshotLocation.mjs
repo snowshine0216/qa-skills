@@ -77,13 +77,18 @@ Move it yourself — do NOT leave it for the orchestrator's audit sweep. It reac
 // No `outputDir` means there is no absolute location to name, so BOTH blocks stay silent
 // together rather than one inventing a path — scenarioOutputBlock already omits its own
 // directory note on that branch, and screenshotBlock refuses an empty directory outright.
-export function outputAndScreenshotBlocks({ scenarioId, outputDir }) {
+//
+// `c3Enabled` passes straight through to the output contract's `defect_candidates[]`
+// section: the field is rendered exactly when the C3 read loop that fills it is, so no
+// prompt ever asks for a channel it gave the executor no way to read.
+export function outputAndScreenshotBlocks({ scenarioId, outputDir, c3Enabled = false }) {
   const prefix = unitRelativePaths('scenario', scenarioId).screenshotsDir
   const output = scenarioOutputBlock({
     scenarioId,
     outputDir,
     errorCodes: ERROR_CODES,
     screenshotPathPrefix: prefix,
+    defectCandidates: c3Enabled,
   })
   if (!outputDir) return `${output}\n`
   return `${output}\n\n${screenshotBlock(`${outputDir}/${prefix}`)}\n`
