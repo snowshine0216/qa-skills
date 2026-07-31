@@ -1,0 +1,17 @@
+{
+  "name": "@qa-skills/qa-artifact-map",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "vitest": "4.1.10"
+  }
+}

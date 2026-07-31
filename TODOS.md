@@ -1919,6 +1919,11 @@ with their original file:line evidence. #468/#473/#475/#476 shipped in 0.15.65.0
 **All remaining items are now closed** — #469/#471/#472 together, then #470/#474/#477/#478.
 
 
+## qa-artifact-map adversarial follow-ups (v0.15.88.0)
+
+- [ ] **Add a stale-recoverable cross-process claim for one mapped output folder.** Atomic publication prevents partial files, and in-flight temp files no longer pollute scans, but two simultaneous runs can still publish snapshots out of order. The claim must identify its owner, reject a live owner, recover a dead owner safely, and cover workbook, run-state, and narrative-manifest publication as one single-writer interval.
+- [ ] **Bound artifact-map resource inputs without rejecting legitimate large QA runs.** Replace per-row higher-round scans with a precomputed round index, cap narrative bytes/row expansion, and define safe handling for round numbers above `Number.MAX_SAFE_INTEGER`; measure fixture-scale baselines before choosing limits.
+
 ## Known pre-existing failures on `main` (unrelated to the above)
 
 Baseline captured 2026-07-29 at `cef7bc88`: **5 files / 10 tests**. Two more fail only under

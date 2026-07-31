@@ -298,4 +298,5 @@ Key routing rules:
 - EKS environment create/monitor/debug → invoke eks-env
 - Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
 - Track a fix through the build chain → invoke fix-tracker
+- Map a qa-plan-orchestrator or qa-browser-test run's output folder to an Excel artifact map (file → stage/status/agent/prompt) for error analysis → invoke qa-artifact-map
 - Ship, deploy, push, create PR → invoke ship

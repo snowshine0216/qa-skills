@@ -12,6 +12,7 @@
     "locale-input-generator.toml",
     "locale-output-validator.toml",
     "locale-summary-generator.toml",
+    "qa-artifact-map-summarizer.toml",
     "qa-capability-draft-resolver.toml",
     "qa-capability-summarizer.toml",
     "qa-compress.toml",

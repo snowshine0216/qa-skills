@@ -1,3 +1,19 @@
+## [0.15.88.0] - 2026-08-01
+
+### Added
+
+- **`qa-artifact-map` turns qa-plan-orchestrator and qa-browser-test output folders into a three-sheet Excel audit workbook.** Target-specific stage mappings, lifecycle status, agent/prompt provenance, ground-truth readers, and an optional summarizer narrative support both current and legacy run layouts.
+- **The artifact-map summarizer is available through mirrored Claude/GitHub definitions and the generated native Codex profile.** Its manifest contract carries a snapshot digest so a narrative is accepted only for the exact artifacts it analyzed.
+
+### Changed
+
+- **Legacy `attempts/<N>/result.json` artifacts now expose their attempt number and supersede earlier attempts.** Round-suffix and attempt-directory runs use the same status and workbook-column logic.
+- **Artifact-map state, manifests, metadata, and workbooks use atomic publication boundaries.** Scratch paths distinguish target, issue key, and canonical output folder; interrupted self-generated temp files are excluded from future scans.
+
+### Security
+
+- **Artifact-map inputs fail closed on control-character paths, oversized output filenames, unreadable sidecars, invalid narrative schemas, and broken classification rules.** Prompt-bound metadata is JSON-escaped, and malformed optional JSON can recover without masking permission or filesystem failures.
+
 ## [0.15.87.0] - 2026-08-01
 
 ### Added
