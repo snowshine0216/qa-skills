@@ -89,7 +89,7 @@ function run(runDir, fakeCliPath, outcome) {
 
 describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-cli-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('exits 0 and writes an authed lane_auth.json when the lane lands on the app', () => {
@@ -129,7 +129,7 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
 // runStage.mjs, bypassing run.sh's arg-count guard entirely).
 describe('run.sh ensure-lanes-authed dispatch (bash)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-runsh-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'runs-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function runBashEnsureLanesAuthed(args) {

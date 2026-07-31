@@ -68,7 +68,7 @@ function contractFixture(campaigns) {
 }
 
 function seedEnforceRunDir(runId) {
-  const runDir = mkdtempSync(join(tmpdir(), 'runstage-enforce-gate-'))
+  const runDir = mkdtempSync(join(tmpdir(), 'gate-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), PLAN_TEXT)
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ project: 'CC-ENFORCE-GATE', envs: {} }))

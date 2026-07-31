@@ -103,7 +103,7 @@ function dispatchedIds(stdout) {
 
 describe('runExecution (subprocess, temp dir) — matrix chapter-gate holds in SERIAL mode (Task 4 review finding #2)', () => {
   it('never dispatches the chapter-2 scenario while chapter-1 has not passed (chapter-1 terminal-failed — can never pass)', () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'qabt-matrix-gate-'))
+    const runDir = mkdtempSync(join(tmpdir(), 'gate-'))
     try {
       // chapter-1 already ran and FAILED — terminal, so it stops offering itself, and it
       // can never enter the chapter-gate's passedSet. Before the Task 4 fix, serial's
@@ -120,7 +120,7 @@ describe('runExecution (subprocess, temp dir) — matrix chapter-gate holds in S
   })
 
   it('dispatches the chapter-2 scenario once chapter-1 has reached pass', () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'qabt-matrix-gate-'))
+    const runDir = mkdtempSync(join(tmpdir(), 'gate-'))
     try {
       setupMatrixRunDir(runDir, 'MATRIX-GATE-UNBLOCKED', 'pass')
       const r = runExecutionSerial(runDir)

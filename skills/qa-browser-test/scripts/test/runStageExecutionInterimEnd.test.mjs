@@ -40,7 +40,7 @@ function setupExecutionRun(runDir, runId = 'EX-1') {
 
 describe('runExecution — D3 events', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-d3-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'd3-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function writeScenarioResult(runDir, scenarioId, body) {

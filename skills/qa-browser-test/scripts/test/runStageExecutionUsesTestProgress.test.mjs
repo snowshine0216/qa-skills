@@ -58,7 +58,7 @@ function setup(runDir, runId = 'TP-1') {
 
 describe('runExecution — uses test_progress.md as the canonical source', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-tp-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'tp-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('emits a manifest for scenario-01 with all 7 steps from test_progress.md', () => {
@@ -186,7 +186,7 @@ async function setupV2CanonicalRun(runDir, runId = 'TP-SHARD-1') {
 
 describe('runExecution — canonical (sharded) progress store (Task 17 obligation 1)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-tp-shard-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'shar-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('dispatches from an already-initialized canonical store without the init-guard TypeError', async () => {
@@ -286,7 +286,7 @@ function setupTruncatedV2Run(runDir, runId = 'TRUNC-A1') {
 
 describe('runExecution — v2 manifest-driven materialization restores a unit dropped from test_progress.md (fix A1, Task 2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-trunc-a1-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ta1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('restores the dropped unit as pending in task.json.scenarios instead of silently vanishing it', () => {
@@ -377,7 +377,7 @@ const GHOST_V2_PROGRESS_MD = `# Test Progress — GHOST-A1
 
 describe('runExecution — an id outside the manifest browser-unit set is never dispatched (fix A1, Task 2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ghost-a1-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'a1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('quarantines the ghost unit and dispatches only the real manifest unit, never the ghost', () => {
@@ -457,7 +457,7 @@ const SKIP_UNIT_PROGRESS_MD = `# Test Progress — SKIP-A1
 
 describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds "skipped", not "pending" (review follow-up, Task 2)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-skip-a1-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'sa1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('seeds the excluded (skipped) unit with status "skipped" in task.json, not "pending"', () => {
@@ -549,7 +549,7 @@ function setupObjectReadyRunDir(runDir, runId) {
 
 describe('runExecution — progress-header `ready:` flag derivation (Task 5, fix A4)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-ready-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('the freshly-initialized test_progress.md reports Created/Pending off DERIVED component status, not the stale legacy fields', () => {

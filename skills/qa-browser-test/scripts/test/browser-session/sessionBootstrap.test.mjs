@@ -94,3 +94,27 @@ describe('BROWSER_UNIT_REQUIRED_ENV', () => {
     expect(Object.isFrozen(BROWSER_UNIT_REQUIRED_ENV)).toBe(true)
   })
 })
+
+// The block renders `playwright-cli -s="<name>" open` for the unit to run, so this is the
+// last orchestrator-side moment before a browser is opened on that name — and it is the ONE
+// site every browser-driving unit prompt routes through (Stage 5 object-creator, Stage 5
+// page-builder, Stage 6 scenario executor). It already refuses a name that is absent and one
+// that is not shell-safe; length is the third property of the same value.
+describe('buildSessionBootstrapBlock refuses an over-budget session name', () => {
+  it('throws rather than rendering a name that cannot bind its socket', () => {
+    expect(() => buildSessionBootstrapBlock({ sessionName: 'qa-lane-probe-run-w1' }))
+      .toThrow(/buildSessionBootstrapBlock.*20 chars.*17-char/s)
+  })
+
+  it('accepts a name at exactly the budget', () => {
+    expect(() => buildSessionBootstrapBlock({ sessionName: 'q'.repeat(17) })).not.toThrow()
+  })
+
+  it('the failure lands at prompt-BUILD time, not in the executor shell', () => {
+    // The whole point: an over-budget name must stop the orchestrator, not produce a runnable
+    // block whose `open` exits 0 and whose every later call answers "is not open".
+    let block = null
+    try { block = buildSessionBootstrapBlock({ sessionName: 'qa-lane-probe-run-w1' }) } catch { /* expected */ }
+    expect(block).toBeNull()
+  })
+})

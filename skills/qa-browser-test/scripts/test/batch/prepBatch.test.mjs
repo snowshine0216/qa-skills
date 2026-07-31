@@ -224,7 +224,7 @@ afterEach(() => {
 
 describe('prepBatch — prepared_batch.json shape', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'prep-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('writes a canonical, self-validating record at <runDir>/batches/prepared_batch.json', async () => {
@@ -290,7 +290,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
 
 describe('prepBatch — scratch dirs', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-scratch-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'scra-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('creates every selected unit\'s attempt scratch dir on disk', async () => {
@@ -307,7 +307,7 @@ describe('prepBatch — scratch dirs', () => {
 
 describe('prepBatch — no side effects on events.jsonl', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-events-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'even-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('never creates events.jsonl on a fresh, fully-pending run', async () => {
@@ -334,7 +334,7 @@ describe('prepBatch — no side effects on events.jsonl', () => {
 // a scenario_start/spawn event or otherwise charge an attempt for a unit it only reconciled.
 describe('prepBatch — folding a fresh result.json with no prior events.jsonl', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-fold-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'fold-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('appends exactly one reconciled scenario_end and never a scenario_start/spawn; second call is a no-op', async () => {
@@ -367,7 +367,7 @@ describe('prepBatch — folding a fresh result.json with no prior events.jsonl',
 
 describe('prepBatch — idempotent + generation-stable', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-idem-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'idem-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('a second invocation on unchanged run state returns a byte-identical record (same generations, same batch_hash)', async () => {
@@ -384,7 +384,7 @@ describe('prepBatch — idempotent + generation-stable', () => {
 
 describe('prepBatch — excludes ineligible/terminal units; consults the predicate\'s blocked reasons', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-blocked-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'bloc-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('excludes an already-terminal (pass) unit from requests and reports it in `blocked` with TERMINAL_STATE', async () => {
@@ -407,7 +407,7 @@ describe('prepBatch — excludes ineligible/terminal units; consults the predica
 
 describe('prepBatch — after a unit commits, re-prep drops it and re-selects', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-commit-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'comm-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('serial (QA_BROWSER_LANES=1): first prep selects scenario-01; after it commits, re-prep selects scenario-02', async () => {
@@ -432,7 +432,7 @@ describe('prepBatch — after a unit commits, re-prep drops it and re-selects', 
 
 describe('prepBatch — manifest_content_hash from the frozen v2 coverage manifest', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-v2-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'v2-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('propagates coverage_execution_manifest.json\'s own content_hash onto the record', async () => {
@@ -455,7 +455,7 @@ describe('prepBatch — manifest_content_hash from the frozen v2 coverage manife
 // elsewhere never to touch test_progress.md/its shards) could never do.
 describe('prepBatch — reconcile parity (Finding 2): runs reconcileProgress before deriving scenarios', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-reconcile-progress-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'prog-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('an uncommitted check result\'s glyph in test_progress is no longer stale-pending after prepBatch', async () => {
@@ -497,7 +497,7 @@ describe('prepBatch — CRITICAL 1: a serial-fallback never fans out across lane
   let runDir
   let warnSpy
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-fallback-'))
+    runDir = mkdtempSync(join(tmpdir(), 'fall-'))
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
@@ -567,7 +567,7 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
   let runDir
   let warnSpy
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-inflight-'))
+    runDir = mkdtempSync(join(tmpdir(), 'infl-'))
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
   afterEach(() => {
@@ -656,8 +656,8 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
   let runDir
   let envHome
   beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-dotenv-'))
-    envHome = mkdtempSync(join(tmpdir(), 'qabt-prep-dotenv-home-'))
+    runDir = mkdtempSync(join(tmpdir(), 'dote-'))
+    envHome = mkdtempSync(join(tmpdir(), 'home-'))
   })
   afterEach(() => {
     rmSync(runDir, { recursive: true, force: true })
@@ -684,7 +684,7 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
 
 describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-cli-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
@@ -713,7 +713,7 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
 // runStage.mjs itself. Covered here from the start rather than as a follow-up fix.
 describe('run.sh prep-batch dispatch (bash)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-prep-runsh-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'runs-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('dispatches to the node CLI and writes prepared_batch.json', () => {

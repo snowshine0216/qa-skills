@@ -200,7 +200,7 @@ describe('coverage-contract v2 — journal, resume, and failure-triggered expans
   const MASTER_UNIT = unitId('scenario-01', 'Library-Report', 'authoring')
 
   beforeAll(async () => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-v2-e2e-'))
+    runDir = mkdtempSync(join(tmpdir(), 'cve2-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), PLAN_MD)
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify(ENV_BUILD_IDENTITY))
@@ -405,7 +405,7 @@ describe('coverage-contract v2 — zero-iteration acceptance-check chain (Task 8
   let parsedProjection
 
   beforeAll(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-v2-acceptance-e2e-'))
+    runDir = mkdtempSync(join(tmpdir(), 'e2e-'))
 
     // 1) source parse — real parseQaPlan on a zero-iteration scenario.
     parsedPlan = parseQaPlan(ZERO_ITERATION_PLAN_MD)
@@ -551,7 +551,7 @@ describe('coverage-contract v1 isolation (Task 10)', () => {
 
   let runDir
   beforeAll(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-v1-iso-'))
+    runDir = mkdtempSync(join(tmpdir(), 'iso-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V1_PLAN_MD)
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {} }))
@@ -600,7 +600,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
   let manifest
 
   beforeAll(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-v2-live-'))
+    runDir = mkdtempSync(join(tmpdir(), 'live-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
       url: 'https://example.com', user: 'test', project: 'INLINE-CC-V2-LIVE', headless: true, envs: {},
@@ -777,7 +777,7 @@ const T18_OBJECTS = {
 }
 
 function t18SeedRun(manifestObj = t18Manifest()) {
-  const runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-t18-'))
+  const runDir = mkdtempSync(join(tmpdir(), 't18-'))
   writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifestObj))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), PLAN_MD)
@@ -1103,7 +1103,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
 
 describe('Task 18 — v1 runs stay monolithic (no canonical machinery ever engages)', () => {
   it('a v1 monolith reads as format legacy, never gains a canonical directory, and the sharded store refuses to mutate it', async () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'qabt-cc-t18-v1-'))
+    const runDir = mkdtempSync(join(tmpdir(), 'v1-'))
     const v1Text = '# Test Progress — V1\n\n### scenario-01 — Login (P1)\n**Status:** ⏳ Pending\n**Steps:**\n1. [ ] open\n'
     writeFileSync(join(runDir, 'test_progress.md'), v1Text)
 

@@ -109,6 +109,21 @@ playwright-cli -s="$NAME" --raw eval '() => 1' >/dev/null 2>&1 || echo "lane reg
 Clean up orphans **by name** (`playwright-cli -s=<name> close`), never with `kill-all`/`close-all` while
 sibling lanes are live.
 
+**qa-browser-test now ENFORCES this budget rather than only declaring it.** `sessionName.mjs` exports
+`assertSessionNameFits`, called at the two places that open a session — `buildSessionBootstrapBlock`
+(the `open` rendered into every Stage 5 / Stage 6 unit prompt) and `buildAuthPlan` (every lane
+`ensureLanesAuthed` is about to open and log in). Both refuse **before** a browser exists, so an
+over-budget run dir fails at prompt-build / lane-plan time with a named message instead of half-failing
+in a unit's shell. The name is **refused, never truncated**: it is matched byte-for-byte by the prompt
+literal, the manifest env, `run.json.pw_session_name`, the scratch-GC prefix and the liveness grep, and
+a truncation would have to stay unique across lanes *and* concurrent features on 11 characters. The
+budget a caller can act on is `MAX_SESSION_FEATURE_LENGTH` (11): the run dir's feature segment, after
+`qa-` and a `-w<k>` lane suffix are paid for. Note a base name that fits is not enough —
+`qa-lane-probe-run` is exactly 17 and every one of its lanes is 20.
+
+The pure derivers (`deriveSessionName`, `deriveLaneSessionName`) deliberately do **not** check: they are
+path helpers whose results often never reach a browser, and guarding them turns 340 unrelated tests red.
+
 ## When the session is missing
 
 - **First unit of the run:** `playwright-cli list` returns no match → `open` is executed. The unit then runs the login flow per [login.md](./login.md).

@@ -34,7 +34,7 @@ function setupLegacyRun(runDir, runId = 'LR-1') {
 
 describe('runExecution — legacy resume without test_progress.md', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-legacy-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'lega-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('continues from task.scenarios state, emits LEGACY_RESUME warning, dispatches the next pending scenario', () => {
@@ -82,7 +82,7 @@ function writeCommonGuardRunFiles(runDir, runId) {
 
 describe('runExecution — fails closed on v2 identity without a frozen manifest (fix A2, Task 3)', () => {
   let runDir
-  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-v2guard-')) })
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'v2gu-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('throws V2_MANIFEST_REQUIRED before any v2 mutation when test_progress.md carries the v2 marker and coverage_execution_manifest.json is absent', () => {
