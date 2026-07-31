@@ -6,14 +6,16 @@ FINDING two more. A third pass closed those two, a fourth closed the two filed-n
 a fifth closed the session pin, a sixth closed the credentials line and the
 secret-exposure surface beside it, a seventh closed the unverified `capture-finding`, an
 eighth closed the parallel-mode screenshot-dir divergence, a **ninth** closed the one item that
-pass left behind, and a **tenth** has closed the one the ninth's own sweep filed. **ONE item is
-open**, filed by the tenth pass's own sweep and unrelated to the session budget, which is now
-closed on every path — code and prose alike. The ninth enforced the session-name budget
-(declared and documented for two passes with nothing checking it, so every lane of a long-named
-run silently half-failed) and then found that Stage 5.5's three orchestrator-run builders open
-sessions no guard could reach; the tenth **retired two of the three and guarded the third**, and
-found while doing so that nothing writes `run.preflight` at all. Read Remaining before assuming
-the preflight signal works.
+pass left behind, a **tenth** closed the one the ninth's own sweep filed, and an **eleventh** has
+closed the tenth's. **ONE item is open** — `run.capture`, which the eleventh pass found is dead in
+exactly the way `run.preflight` was, and deliberately did NOT retire. The ninth enforced the
+session-name budget (declared and documented for two passes with nothing checking it, so every
+lane of a long-named run silently half-failed) and then found that Stage 5.5's three
+orchestrator-run builders open sessions no guard could reach; the tenth **retired two of the three
+and guarded the third**, and found while doing so that nothing writes `run.preflight` at all; the
+eleventh **retired the whole `run.preflight` channel** and proved the retirement is a byte-for-byte
+no-op on every prompt a real run produces. Read Remaining before assuming the C3 capture signal
+works — it does not, and that is now stated in the code rather than contradicted by it.
 Read the Deviations section before quoting any number from earlier passes: the third pass
 corrected four of them, including the "8 cited screenshots" this document's own Remaining
 list was built on — and the sixth corrected the filed description of the disclosure item,
@@ -297,30 +299,76 @@ is what made the ninth pass's placement decision cheap.
       and Task 9 retired `buildLaneAuthBlock`. Check first whether Stage 5.5 is still run at all:
       a builder with no caller and no recent run may be documentation of a retired step.
 
-- [ ] **NOTHING IN THIS REPO WRITES `run.preflight`, so the Stage-5.5 decision has nowhere to
-      go.** Found by the tenth pass while establishing whether Stage 5.5 was still run at all,
-      and filed rather than absorbed. `derivePhase2PromptOpts` and `planEndOfRunScratchGc` both
-      READ it (through `executionStage.mjs:111` and `executionRequests.mjs:47`), and
-      `executionDispatchManifest.mjs:101` states in a comment that `run.preflight` / `run.capture`
-      "are populated by the LIVE preflight" — but **no code path assigns either**. Grep for an
-      assignment and there is none; no `run.json` on this host carries the key. So
-      `persistenceProbeEnabled` is `false` in every run that has ever executed, the Phase-2
-      persistence probe has never been injected into a prompt, and `decidePreflightOutcome`'s
-      degraded-lane count is computed nowhere and consumed nowhere.
-      **This is the ninth pass's theme with the polarity reversed, and that is why it is its own
-      item.** The ninth found a constant that was *declared and never executed*; this is a
-      consumer that is *wired and never fed*. Both read as working from either end alone — the
-      readers look correct, the comment asserts a writer, and only asking "who assigns this?"
-      shows the channel is open at one end. **Ask that question of `run.capture` in the same
-      breath**: it rides the identical path and this pass did not check it.
-      **Do not close this by inventing a writer.** The real question is where a LIVE observation
-      (how many concurrent editors actually opened, whether two concurrent Save-As succeeded)
-      enters a pipeline whose every other input is derived from disk — and whether the Phase-2
-      persistence probe should be gated on a signal no automated step can produce. Deleting the
-      consumers is a legitimate answer and may be the right one; so is a `record-preflight`
-      operator verb beside `record-manual-gate`. `decidePreflightOutcome` was deliberately NOT
-      retired with its two siblings precisely so this decision stays open — it opens nothing, so
-      it was out of scope for a session-budget pass.
+- [x] **NOTHING IN THIS REPO WRITES `run.preflight` — CLOSED by RETIRING the channel, eleventh
+      pass.** Filed by the tenth; the eleventh checked `run.capture` in the same breath as
+      instructed, and the answer turned on what it found there.
+      **There is no asymmetry in the writers — neither key has one.** `decidePreflightOutcome`
+      AND `decideCaptureCapability` both have zero production callers; across all 182 `run.json`
+      on this host, `preflight` and `capture` are present in ZERO. So `c3Enabled` is false in
+      every run too, and the C3 error-channel block has never reached a prompt either. The
+      asymmetry is elsewhere, and it is what decided the shape: **the preflight's inputs are
+      hand-counted live observations (how many concurrent editors opened, whether two concurrent
+      Save-As succeeded) that no automated step can produce; the capture's inputs are
+      machine-derivable** — `playwright-cli` 0.1.8 ships both a `console` and a `network` verb.
+      **Retired, and the rule was satisfied for BOTH halves of what it decided** — something else
+      already does each job, in code, behind the guard:
+      - *degraded lanes*: `resolveLaneAccounts` falls LOUD to one serial lane and
+        `assertSessionNameFits` refuses the whole plan before the first CLI call.
+      - *persistence*: `scenarioPersists` would have gated the probe on the scenario's own save
+        steps, and in the one real corpus that is **2 of 115** dispatched scenarios — BCED-4819's
+        scenario-72 and scenario-74. Both already carry the assertion the probe would have added,
+        in the QA plan's own steps: *"save the dashboard, reload, and re-read"* and *"save, close,
+        and reopen from a fresh session and re-read"*. The dirty-flag half is additionally carried
+        by the C1 invariant oracle — the reservoir article
+        `xf_post_save_dirty_flag_clearing_atomic_with_persistence` is emitted as 6 APPLIED
+        invariants into real `invariants.json` files, on the one Phase-2 channel fed at both ends.
+      The probe's isolation premise is gone too: it Save-As'd a scratch copy so concurrent
+      same-account lanes could not corrupt the canonical object, and lanes now hold DISTINCT
+      accounts by construction.
+      **The one real persistence defect this area ever found was NOT found by this code.** The
+      BCED-4819 xverify run's *"Ctrl+S reported success but a fresh reload showed only 26 pages"*
+      came from a hand-driven probe; grep its `.dispatch/*.task.txt` and not one contains the
+      probe block. Its lesson lives where it belongs — in the plan-authoring knowledge and the
+      "Ctrl+S is unreliable, use the File menu" repo memory.
+      **Gone:** `decidePreflightOutcome`, `buildScratchGcCommands`, `planEndOfRunScratchGc`,
+      `renderPersistenceProbeBlock`, `scenarioPersists`, `scratchPrefix`,
+      `deriveScratchObjectName`, the `preflight` params, both `run.preflight` reads, and the
+      `scratch_gc.json` write (present in 0 run dirs on this host). Retirement guards in the
+      style of Task 9's now assert each export is `undefined`.
+      **Verified as a retirement, deliberately without a browser probe** (the bar the operator
+      set): all 153 scenario prompts of the BCED-4819 xverify run were rebuilt through the
+      production path (`derivePhase2PromptOpts` -> `buildScenarioPrompt`) before and after, and
+      the two corpora are **byte-for-byte identical** — including for a caller still passing the
+      dead `persistenceProbeEnabled` flag, which is pinned by a test. The documented behaviour
+      still happens: scenario-72/74's rebuilt prompts still carry their save/reload steps.
+      16,168 vitest passed / 0 failed, 4 gates green, from a scratch worktree on the merged tree.
+
+- [ ] **`run.capture` is dead in exactly the way `run.preflight` was — and it must be FED, not
+      retired.** Same shape, opposite disposition, and the difference is the whole point of the
+      tenth pass's rule. `derivePhase2PromptOpts` reads `capture?.c3Enabled`; nothing writes
+      `run.capture`; therefore the C3 error-channel block and the C2 adversarial probes reach
+      **zero** prompts.
+      **Do not retire it.** Measured: **0 of 119** dispatched scenario prompts on this host
+      instruct any console/network error-channel read — not the always-on
+      `executionInstructionsBlock`, not `findingsCaptureBlock`, not `transientErrorsBlock`, not
+      the exec briefing. Nothing else in the pipeline does this job at all. This is
+      `buildSessionPreflightBlock` again: no caller, and still the only thing asserting its
+      surface. Deleting it would delete the only runtime error-channel capture the skill has.
+      **The work is a capability probe, and it is well-specified**: run `playwright-cli --version`
+      and detect the `console`/`network` verbs, call the already-built `decideCaptureCapability`,
+      persist the result to `run.json.capture` at execution-stage start. On 0.1.8 both verbs
+      exist, so this turns `c3Enabled` TRUE — a real behaviour change in every run, which is why
+      it was not bundled into a retirement PR.
+      **Decide one thing before writing: C2 is gated on `c3Enabled` and should not be.**
+      `renderProbeSections` emits `renderC3ReadLoopBlock()` **and** `renderC2ProbesBlock()` off
+      the one flag. C3 is read-only (record console/network errors, report-only). C2 DRIVES THE
+      BROWSER — undo/redo, residual sweep of the source, config-dialog open+save — and needs no
+      capture capability whatsoever. Feeding `run.capture` as it stands turns both on at once.
+      Split them first, or say explicitly why not.
+      **This one DOES need the live bar**, unlike the retirement above: dispatch real
+      `qa-scenario-executor`s and read the run directory from disk to confirm the C3 block reached
+      the prompt AND that an executor actually recorded a console/network defect candidate.
+      A prompt that merely CONTAINS the block proves only what the corpus diff above proves.
 
 - [x] **`MAX_SESSION_NAME_LENGTH` is declared, documented, and never enforced — every lane of
       a long-named run silently half-fails.** `sessionName.mjs` exports the constant (17) and
@@ -377,6 +425,24 @@ else already does the job, in code, behind the guard.** No caller is not by itse
 delete — `buildSessionPreflightBlock` had no caller and was the one worth keeping, because it
 was the only thing asserting the editor canvas. "Is this reachable by a guard?" is the wrong
 question; "does anything else already do this?" is the right one.
+
+**The eleventh pass is the first to apply that rule to a pair, and the pair split.** `run.preflight`
+and `run.capture` are the same defect by every structural test — same path, same absent writer, same
+silently-false flag — and the right answer for one is deletion and for the other is emphatically not.
+What separated them was not "who writes this?" but the two questions that follow it: **can anything
+produce this signal automatically, and does anything else already do the consumer's job?** The
+preflight failed both (hand-counted confirmations; lane fallback and persistence both covered
+elsewhere). The capture passes the first and fails the second in the direction that means KEEP
+(a `--version` probe can produce it; nothing else reads the runtime error channels at all).
+So: **never dispose of a channel by analogy to its neighbour.** Ask both questions of each end.
+
+**A method note that cost this pass a false green.** The guard written for SKILL.md's stale
+`sessionBootstrap.mjs` citation was, on the first try, "every `scripts/**.mjs` path the prose cites
+exists on disk". It passed on the actual drift, because the cited module DOES exist — it had simply
+stopped defining the function. The assertion has to be on the PAIRING (`fn()` in `path.mjs` → `fn`
+is defined there), and that version goes red on the real drift and green after the fix. Both
+directions were run. A guard written against a defect you have already fixed will happily assert
+nothing; re-break the defect and watch it fail before believing it.
 
 Finally, a method note that earned its place twice in this document: **run the block, do not
 read it.** The unscoped-login-selector defect had survived every pass that read this code —
@@ -1418,6 +1484,18 @@ scopes included), `lib` + `test-support` **3,161 passed / 0 failed**.
   file and names it correctly. Two lookup orders, and only one of them works from a worktree.
 
 ## Gotchas & landmines
+
+- **Eleventh pass, two that cost real time.**
+  - *A retirement's proof is a corpus diff, not a browser.* Rebuilding every scenario prompt of a
+    real run through `derivePhase2PromptOpts` -> `buildScenarioPrompt` before and after, and
+    diffing, proves in seconds what a live dispatch cannot prove at all: that the change is a
+    byte-for-byte no-op on everything the repo has ever produced. Recipe: parse the run's
+    `test_progress.md` with `parseTestProgress` (it returns `{ scenarios, status_summary }`, NOT
+    an array — destructure or you get "scenarios is not iterable"), feed the run's own
+    `invariants.json`, `context/environment.json` and `run.json`, and write one file per scenario.
+  - *`grep -rn --include="*.mjs"` dies in zsh* with "no matches found" before grep ever runs —
+    the glob is expanded by the shell. Quote it: `--include="*.mjs"`. Distinct from the
+    word-splitting trap below, same first impression.
 
 - **Four repo gates push back, and every one was obeyed rather than loosened — twice now.**
   - *Module-size ratchet (200 lines).* Permits **no** growth in an already-oversized module and

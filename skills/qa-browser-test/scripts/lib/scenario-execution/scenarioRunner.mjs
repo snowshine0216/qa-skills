@@ -20,7 +20,7 @@ import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir
 import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderPersistenceProbeBlock, renderInvariantAssertionsBlock, scenarioPersists } from './executorProbes.mjs'
+import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
 import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
@@ -180,14 +180,13 @@ blocks the remaining checks in this unit; a single check's own failure never doe
 }
 
 // Pure: the opt-in executor probe sections, concatenated in their fixed order. Each is
-// empty unless its own flag (and, for persistence, the scenario itself) asks for it.
-function renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants }) {
+// empty unless its own flag asks for it. The persistence probe that sat between them is
+// retired — see ../browser-session/lanePreflight.mjs.
+function renderProbeSections({ c3Enabled, boundInvariants }) {
   const probes = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n` : ''
-  const persistence = (persistenceProbeEnabled && scenarioPersists(scenario))
-    ? `\n${renderPersistenceProbeBlock()}\n` : ''
   const invariants = boundInvariants.length > 0
     ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n` : ''
-  return `${probes}${persistence}${invariants}`
+  return `${probes}${invariants}`
 }
 
 // Pure: the scenario heading plus its body. Task 10 (Gap A): a v2 scenario
@@ -243,7 +242,7 @@ export function loadExecBriefing() {
 // forgot to pass it would render a prompt with NO credentials section — the silent-promise
 // failure that block exists to end. See credentialsSource.mjs.
 export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, outputDir = '', opts = {}) {
-  const { strategyTestRunDir, c3Enabled = false, persistenceProbeEnabled = false, boundInvariants = [], scratchDir, briefingText } = opts
+  const { strategyTestRunDir, c3Enabled = false, boundInvariants = [], scratchDir, briefingText } = opts
   // M2: `?? 1`, matching buildScenarioManifest exactly. A destructuring default fires only
   // on `undefined`, so at `generation: null` this taught ids like `<id>:local:null:1` while
   // the manifest it was dispatched with said `1` — the prompt and the container disagreeing
@@ -280,7 +279,7 @@ ${execBriefingSection}
 ${renderScenarioSection(scenario, envInfo, outputDir, generation)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
-${renderProbeSections(scenario, { c3Enabled, persistenceProbeEnabled, boundInvariants })}${transientErrorsBlock()}
+${renderProbeSections({ c3Enabled, boundInvariants })}${transientErrorsBlock()}
 
 ${executionInstructionsBlock()}
 

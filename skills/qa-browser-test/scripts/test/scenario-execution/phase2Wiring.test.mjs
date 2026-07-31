@@ -1,8 +1,8 @@
 // Plan-D live-dispatch wiring — pure decision helpers (design §6.7/§6.8 + TODOS Plan-D).
 import { describe, it, expect } from 'vitest'
+import * as phase2Wiring from '../../lib/scenario-execution/phase2Wiring.mjs'
 import {
   derivePhase2PromptOpts,
-  planEndOfRunScratchGc,
   resolveCommitParallel,
 } from '../../lib/scenario-execution/phase2Wiring.mjs'
 import { mintInvId } from '../../../../qa-plan-orchestrator/scripts/lib/xfAudit/xfInvariants.mjs'
@@ -15,7 +15,6 @@ describe('derivePhase2PromptOpts', () => {
     expect(opts).toEqual({
       strategyTestRunDir: STR,
       c3Enabled: false,
-      persistenceProbeEnabled: false,
       boundInvariants: [],
     })
   })
@@ -26,9 +25,14 @@ describe('derivePhase2PromptOpts', () => {
     expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, capture: {} }).c3Enabled).toBe(false)
   })
 
-  it('turns persistenceProbeEnabled on only when the preflight signal says so', () => {
-    expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, preflight: { persistenceProbeEnabled: true } }).persistenceProbeEnabled).toBe(true)
-    expect(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR, preflight: { persistenceProbeEnabled: false } }).persistenceProbeEnabled).toBe(false)
+  // The retired `preflight` input must not quietly come back as an accepted-and-ignored key:
+  // a caller still passing it gets the same opts as one that does not, and NO probe flag.
+  it('ignores a legacy `preflight` argument entirely — no persistenceProbeEnabled key is derived', () => {
+    const withLegacy = derivePhase2PromptOpts({
+      scenario: {}, strategyTestRunDir: STR, preflight: { persistenceProbeEnabled: true },
+    })
+    expect(withLegacy).toEqual(derivePhase2PromptOpts({ scenario: {}, strategyTestRunDir: STR }))
+    expect('persistenceProbeEnabled' in withLegacy).toBe(false)
   })
 
   it('binds invariants to the scenario operation_class (accepts the invariants array)', () => {
@@ -61,21 +65,12 @@ describe('derivePhase2PromptOpts', () => {
   })
 })
 
-describe('planEndOfRunScratchGc', () => {
-  it('emits nothing when the persistence probe never ran', () => {
-    expect(planEndOfRunScratchGc({ runDir: '/r' })).toEqual({ emit: false, commands: [] })
-    expect(planEndOfRunScratchGc({ runDir: '/r', preflight: { persistenceProbeEnabled: false } })).toEqual({ emit: false, commands: [] })
-  })
-
-  it('emits prefix-scoped GC commands when the probe ran', () => {
-    const r = planEndOfRunScratchGc({ runDir: '/runs/my-run', preflight: { persistenceProbeEnabled: true } })
-    expect(r.emit).toBe(true)
-    expect(r.commands.length).toBeGreaterThan(0)
-    expect(JSON.stringify(r.commands)).toMatch(/scratch-/)
-  })
-
-  it('throws when runDir is missing', () => {
-    expect(() => planEndOfRunScratchGc({ preflight: { persistenceProbeEnabled: true } })).toThrow(/runDir is required/)
+// `planEndOfRunScratchGc` swept up the persistence probe's scratch dashboards. It is retired
+// with the probe: it emitted only when `preflight.persistenceProbeEnabled` was true, nothing
+// ever wrote that, and with the probe gone nothing creates a scratch object to collect.
+describe('retired end-of-run scratch GC', () => {
+  it('is no longer exported — nothing creates a scratch object to collect', () => {
+    expect(phase2Wiring.planEndOfRunScratchGc).toBeUndefined()
   })
 })
 

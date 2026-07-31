@@ -36,31 +36,11 @@ catalogued Known Product Gap, run only that gap's \`confirm_hint\` check. REMOVE
 "confirm and STOP": after confirming a gap, continue the C2 probes above; do not halt the scenario.`
 }
 
-// Pure: the Phase-2 in-place persistence probe block (§6.8). Instructs the executor to exercise
-// the dirty-flag / persistence path on an isolated scratch object — NEVER the canonical dashboard.
-// Gated: injected into the prompt only when persistenceProbeEnabled && scenarioPersists(scenario).
-export function renderPersistenceProbeBlock() {
-  return `## In-place persistence probe (Phase-2 — dirty-flag / persistence path)
-
-**Isolation invariant:** NEVER Save the canonical dashboard object. Only Save-As/direct-Save the
-scratch copy. Do not save the canonical object at any point during this probe.
-
-**Ordering (§6.8):**
-
-1. **Record dirty state** before Save-As: note the current unsaved change indicator.
-2. **Save-As a scratch copy** named as instructed (supplied by the orchestrator). This takes the
-   \`Save-As\` path (different from the direct-save path) and displaces the editor onto the copy.
-3. **Direct-Save the scratch** via the **File menu → real-click "Save"** item. Do NOT use Ctrl+S
-   or JS-click — they are known to be unreliable (see repo memory). Verify the dirty flag cleared
-   on the scratch after saving.
-4. **Reload the scratch** (navigate to its \`/edit\` URL) and assert: (a) the change persisted and
-   (b) the dirty flag is absent on reopen.
-5. **Delete the scratch** object from the Library to keep the environment clean.
-6. **Reload the canonical \`/edit\` URL** to restore the editor to the original dashboard before
-   continuing. The canonical object must be unchanged.
-
-If any step fails, report it as a product-defect candidate (report-only; do not STOP the scenario).`
-}
+// `renderPersistenceProbeBlock` and its `scenarioPersists` gate are RETIRED (eleventh pass),
+// together with the whole `run.preflight` channel that decided whether to inject them. Nothing
+// wrote that channel, so this block reached zero prompts; and where it WOULD have applied, the
+// QA plan's own steps already say "save … reload … re-read". Full evidence and the
+// retirement-rule argument live at the top of ../browser-session/lanePreflight.mjs.
 
 // Pure: render the C1 invariant assertions block for the executor prompt (§6.7).
 // Lists each bound invariant, its runtime predicate, and instructs: compute the
@@ -91,10 +71,3 @@ For each bound invariant below:
 ${lines.join('\n\n')}`
 }
 
-// Pure: derive whether a scenario exercises the dirty-flag / persistence path.
-// Returns true iff any step action or expected_result mentions a save-related verb.
-const SAVE = /\b(save|save\s*as|direct[- ]?save|persist|ctrl\+s)\b/i
-
-export function scenarioPersists(scenario) {
-  return (scenario?.steps || []).some(s => SAVE.test(`${s?.action ?? ''} ${s?.expected_result ?? ''}`))
-}

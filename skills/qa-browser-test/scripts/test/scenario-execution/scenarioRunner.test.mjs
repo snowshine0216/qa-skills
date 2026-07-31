@@ -640,23 +640,21 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
   })
 })
 
-describe('buildScenarioPrompt — persistence probe flag wiring (Phase 2, 001)', () => {
+// The persistence probe is retired with the `run.preflight` channel that gated it (see
+// ../../lib/browser-session/lanePreflight.mjs). This guards the retirement where it is
+// OBSERVABLE — in the prompt — including for a caller still passing the dead flag, which is
+// how the block would silently come back.
+describe('buildScenarioPrompt — retired persistence probe', () => {
   const base = { id: 'c8p1-move', title: 'Move group', priority: 'P1',
     steps: [{ action: 'Move group to Chapter 7' }, { action: 'Save the dashboard' }] }
   const opts = (extra) => ({ strategyTestRunDir: '/tmp/st', sessionName: 'qa-st', ...extra })
 
-  it('omits the persistence probe when persistenceProbeEnabled is false (default — back-compat)', () => {
-    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
-    expect(p).not.toMatch(/In-place persistence probe/i)
-  })
-  it('injects the persistence probe when enabled AND the scenario has a Save step', () => {
-    const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
-    expect(p).toContain('In-place persistence probe')
-  })
-  it('omits the persistence probe when enabled but the scenario has no Save step', () => {
-    const noSave = { ...base, steps: [{ action: 'Duplicate the filter' }] }
-    const p = buildScenarioPrompt(noSave, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
-    expect(p).not.toMatch(/In-place persistence probe/i)
+  it('never injects the probe, on a save scenario, with or without the retired flag', () => {
+    const plain = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts())
+    const withDeadFlag = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ persistenceProbeEnabled: true }))
+    expect(plain).not.toMatch(/In-place persistence probe/i)
+    expect(withDeadFlag).not.toMatch(/In-place persistence probe/i)
+    expect(withDeadFlag).toBe(plain)
   })
 })
 
@@ -679,17 +677,17 @@ describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 
     const p = buildScenarioPrompt(base, { url: 'u' }, '', true, '', opts({ boundInvariants }))
     expect(p).toContain('x42')
   })
-  it('injects the invariant block after the persistence section', () => {
+  it('injects the invariant block after the C3/C2 probe sections (the order the probes keep)', () => {
     const saveBase = { ...base, steps: [{ action: 'Copy and Save' }] }
     const boundInvariants = [{ inv_id: 'y99', invariant_text: 'parity check', runtime_predicate: 'co_copied' }]
     const p = buildScenarioPrompt(saveBase, { url: 'u' }, '', true, '', opts({
-      persistenceProbeEnabled: true,
+      c3Enabled: true,
       boundInvariants,
     }))
-    const persIdx = p.indexOf('In-place persistence probe')
+    const c2Idx = p.indexOf('C2 — Simple adversarial probes')
     const invIdx = p.indexOf('y99')
-    expect(persIdx).toBeGreaterThan(-1)
-    expect(invIdx).toBeGreaterThan(persIdx)
+    expect(c2Idx).toBeGreaterThan(-1)
+    expect(invIdx).toBeGreaterThan(c2Idx)
   })
 })
 

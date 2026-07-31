@@ -1,10 +1,7 @@
 // skills/qa-browser-test/scripts/test/lanePreflight.test.mjs
 import { describe, it, expect } from 'vitest'
 import * as lanePreflight from '../../lib/browser-session/lanePreflight.mjs'
-import {
-  decidePreflightOutcome, buildScratchGcCommands,
-  laneCredEnvVars, isLoginPageBlock,
-} from '../../lib/browser-session/lanePreflight.mjs'
+import { laneCredEnvVars, isLoginPageBlock } from '../../lib/browser-session/lanePreflight.mjs'
 
 // `buildEditorOpenCommands` / `buildSaveAsProbeCommands` emitted `playwright-cli -s=<lane> open`
 // argv for the ORCHESTRATOR to paste at Stage 5.5 — one step BEFORE `ensure-lanes-authed`, the
@@ -26,43 +23,18 @@ describe('retired Stage-5.5 hand-open builders', () => {
   })
 })
 
-describe('decidePreflightOutcome', () => {
-  it('full pass: N lanes confirmed + Save-As ok -> requested lanes, persistence probe enabled', () => {
-    const out = decidePreflightOutcome({ requestedLanes: 4, editorsConfirmed: 4, saveAsConfirmed: 2 })
-    expect(out).toEqual({ lanes: 4, persistenceProbeEnabled: true, degraded: false, reason: null })
-  })
-
-  it('fewer editors than requested -> falls back to the confirmed count, reported', () => {
-    const out = decidePreflightOutcome({ requestedLanes: 4, editorsConfirmed: 2, saveAsConfirmed: 2 })
-    expect(out.lanes).toBe(2)
-    expect(out.degraded).toBe(true)
-    expect(out.reason).toMatch(/editor/)
-  })
-
-  it('zero editors confirmed -> serial (1 lane), reported', () => {
-    const out = decidePreflightOutcome({ requestedLanes: 4, editorsConfirmed: 0, saveAsConfirmed: 0 })
-    expect(out.lanes).toBe(1)
-    expect(out.degraded).toBe(true)
-  })
-
-  it('Save-As fails -> persistence probe disabled, lanes unaffected, reported', () => {
-    const out = decidePreflightOutcome({ requestedLanes: 4, editorsConfirmed: 4, saveAsConfirmed: 0 })
-    expect(out.lanes).toBe(4)
-    expect(out.persistenceProbeEnabled).toBe(false)
-    expect(out.degraded).toBe(true)
-    expect(out.reason).toMatch(/Save-As/)
-  })
-})
-
-describe('buildScratchGcCommands', () => {
-  it('builds a prefix-scoped scratch GC command carrying the qa-<run>-scratch- prefix', () => {
-    const cmds = buildScratchGcCommands('docs/2026-06-11-run')
-    expect(Array.isArray(cmds)).toBe(true)
-    expect(cmds.length).toBeGreaterThanOrEqual(1)
-    const flat = cmds.flat().join(' ')
-    expect(flat).toContain('playwright-cli')
-    expect(flat).toContain('qa-2026-06-11-run-scratch-')   // prefix-scoped: never bare qa- or a lane name
-    expect(flat).not.toMatch(/-w\d/)                        // must not target lane sessions
+// `decidePreflightOutcome` + `buildScratchGcCommands` are retired with the whole `run.preflight`
+// channel (eleventh pass). The channel was open at one end: two consumers read it, a comment
+// claimed a LIVE preflight wrote it, and nothing did — 0 of 182 run.json on this host carry the
+// key, and 0 of 153 prompts rebuilt from a real run through the production path contained the
+// persistence probe. Retired rather than fed because something else already does each job:
+// `ensureLanesAuthed`/`resolveLaneAccounts` decide the lane count from real state behind
+// `assertSessionNameFits`, and where the probe would have applied (2 of 115 dispatched
+// scenarios) the QA plan's own steps already say "save … reload … re-read".
+describe('retired run.preflight channel', () => {
+  it('exports neither the outcome decision nor the scratch GC builder', () => {
+    expect(lanePreflight.decidePreflightOutcome).toBeUndefined()
+    expect(lanePreflight.buildScratchGcCommands).toBeUndefined()
   })
 })
 

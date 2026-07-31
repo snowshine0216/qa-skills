@@ -572,7 +572,7 @@ Explicit repairs for a run that would otherwise be stuck or silently wrong; each
 
 ### Stage 6 Preflight Warm-Up
 
-Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/browser-session/sessionBootstrap.mjs`.
+Before dispatching the first Stage 6 scenario subagent, the orchestrator must run the **Stage 6 preflight** once. The preflight is built by `buildSessionPreflightBlock()` in `scripts/lib/browser-session/sessionPreflight.mjs`.
 
 The preflight:
 1. **Ensures the shared session is alive** (same open/reuse logic as the per-unit bootstrap).
@@ -584,7 +584,7 @@ The preflight:
 
 The preflight uses the selector `[data-feature-id^="authoring-toolbar"]` (default) as the canvas-ready signal. This is the most stable indicator that the Library 26.07 dashboard editor is fully mounted — documented in `domain-skills/library/dashboard-authoring/insert-toolbar.md`. Pass `canvasSelector` to override for non-Library surfaces.
 
-The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from `objects_to_create.json` or run context. If unavailable, the emitted snippet contains a clearly-marked `DASHBOARD_EDIT_URL` placeholder. Builder: `buildSessionPreflightBlock({ headless, sessionName, dashboardUrl, canvasSelector })` in `scripts/lib/browser-session/sessionBootstrap.mjs`. `sessionName` is **required** and read from `run.json.pw_session_name` — that field is the authority, since no session env var exists in your shell. The block renders it as a literal and the builder refuses it if it is absent, not shell/grep-safe, or over the macOS socket budget (`assertSessionNameFits`, the one definition). It used to interpolate `$QA_BROWSER_PW_SESSION`, which left this — the one step in the skill a human runs that opens a browser — with no name to budget-check at all: an over-budget run opened here with `listen EINVAL`, bound nothing, and was still reported `status: open` by `playwright-cli list`. The **Stage-5.5 hand-open of the lanes is retired** for the same reason — it opened the sessions step 1 already opens, one step ahead of the only guard that refuses an over-budget name.
+The `dashboardUrl` (full `/edit` URL) must be supplied by the orchestrator from `objects_to_create.json` or run context. If unavailable, the emitted snippet contains a clearly-marked `DASHBOARD_EDIT_URL` placeholder. Builder: `buildSessionPreflightBlock({ headless, sessionName, dashboardUrl, canvasSelector })` in `scripts/lib/browser-session/sessionPreflight.mjs`. `sessionName` is **required** and read from `run.json.pw_session_name` — that field is the authority, since no session env var exists in your shell. The block renders it as a literal and the builder refuses it if it is absent, not shell/grep-safe, or over the macOS socket budget (`assertSessionNameFits`, the one definition). It used to interpolate `$QA_BROWSER_PW_SESSION`, which left this — the one step in the skill a human runs that opens a browser — with no name to budget-check at all: an over-budget run opened here with `listen EINVAL`, bound nothing, and was still reported `status: open` by `playwright-cli list`. The **Stage-5.5 hand-open of the lanes is retired** for the same reason — it opened the sessions step 1 already opens, one step ahead of the only guard that refuses an over-budget name.
 
 ## Cost Tracking
 
