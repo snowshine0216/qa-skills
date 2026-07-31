@@ -10,21 +10,24 @@ currently misreads, and promoting the prose into the runbooks — so the inbox c
 
 - Plan: `docs/plans/2026-07-31-eks-env-inbox-promotion.md`
 - Just closed: **Stage 3 — knowledge promoted, inbox streamlined**
-  (PR #573, **open against the integration branch, not yet merged**)
-- Remaining: merge #573, then the final `eks-env-inbox-promotion` → `main` PR (never opened)
+  (PR #573, squashed into `eks-env-inbox-promotion` as `570bd4dc`, 2026-07-31)
+- Next: **none — Stage 3 was the last stage.** What remains is the final
+  `eks-env-inbox-promotion` → `main` PR, and moving entry D to `~/.claude/playbooks/`.
 - Integration branch: `eks-env-inbox-promotion`
   (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills-eks-inbox`)
 
-**All three stages are implemented.** What is left is merges and the entry-D playbook move.
+**All three stages are implemented and merged into the integration branch.**
 
 ## Branch + PR
 
 - Branch: `eks-env-inbox-promotion` (integration; stage sub-branches are `-s1`, `-s2`, `-s3`)
 - PR #563 (Stage 1) — **MERGED** 2026-07-31, squash `77abd9f1`. Sub-branch deleted.
 - PR #568 (Stage 2) — **MERGED** 2026-07-31, squash `0f92135a`. Sub-branch deleted.
-- PR #573 (Stage 3) — **OPEN**, `eks-env-inbox-promotion-s3` → `eks-env-inbox-promotion`,
-  head `9ab85f03`. Close it with `/stage-done` (it was deliberately not auto-merged).
-- Final `eks-env-inbox-promotion` → `main` PR: not opened yet.
+- PR #573 (Stage 3) — **MERGED** 2026-07-31, squash `570bd4dc`. Sub-branch deleted
+  (local and remote).
+- **PR #574 (final, `eks-env-inbox-promotion` → `main`) — OPEN, NOT merged.** Merging the
+  workstream into its base is always an explicit human call.
+  https://github.com/xuyin_mstr/qa-skills/pull/574
 
 ## Environment & ports
 
@@ -77,21 +80,33 @@ EKS Anywhere cluster.
       copy-paste recipes in `SKILL.md` + seven `references/*.md` now resolve `$CR` through
       `resolve_cr_name`, or drop the name where a `-n`-scoped list/watch does not need it.
 - [x] `migrate_nfs_record_name_test.sh` (new) → **5 passed, 0 failed**
-- [x] E3/E4 evidence — `docs/evidence/s3-diff.md`, `docs/evidence/s3-inbox-diff.txt`
+- [x] E3/E4 evidence — `docs/evidence/s3-diff.md`, `docs/evidence/s3-inbox-diff.txt`,
+      both **recaptured at the `/stage-done` gate** and confirmed by the operator
+- [x] Merged: PR #573 squashed as `570bd4dc`; sub-branch deleted; worktree kept
+
+**All four A-rows were re-run fresh at the gate on 2026-07-31 (HEAD `ba25b32d`, clean tree):**
+A10 no output; A11 **59 passed, 0 failed**, exit 0; A12 `0`; A13 `npm test` **exit 0**,
+**16047 passed**, 4/4 gates.
 
 ## Remaining (ordered)
 
-- [ ] **Merge PR #573** into `eks-env-inbox-promotion` (`/stage-done`).
+- [ ] **Merge PR #574** (`eks-env-inbox-promotion` → `main`), opened 2026-07-31 and
+      deliberately left unmerged. This is the only thing between the workstream and `main`.
 - [ ] Entry D (k3s cert expiry, still at `drafts/inbox.md`) → `~/.claude/playbooks/`, **not**
-      the eks-env skill (operator decision, 2026-07-31). Not yet done.
-- [ ] Final `eks-env-inbox-promotion` → `main` PR: open it, then merge.
+      the eks-env skill (operator decision, 2026-07-31). Not yet done. Doing it before the
+      final merge would let the inbox's eks section close out completely; doing it after is
+      equally fine, since it touches no file in this branch.
 - [ ] **Follow-up, not blocking:** no eks-env bash test is wired into `npm test` — including
       the new `known_issues_links_test.sh`. Until they are, a heading rename still breaks
       `eks-doctor`'s mid-incident runbook pointers unless someone runs the script by hand.
+      Wiring all 22 of them is its own change: some drive destructive paths against stubs and
+      the gate's runtime budget has not been measured.
 - [ ] **Follow-up:** entry F's DDL still elides the `baseline_execution_artifact` table body
       (`( ... )` + "4 idx_bea_* indexes"), matching the inbox and the plan's "re-extract from
       the image first" rule. The exact definition applied on 54nav lives nowhere in the repo,
       so an operator cannot execute the documented fix without pulling the migrator jar.
+- [ ] **Follow-up:** the `MstrEnvironmentRecord` fix is proven against a stub. The next real
+      `eks-migrate-nfs` run on a mismatched env is the live confirmation.
 
 ## Deviations
 
@@ -142,8 +157,18 @@ EKS Anywhere cluster.
 - **Code review found the first cut of the recipe sweep used `jsonpath={.items[0]...}`** —
   the exact pattern `resolve_cr_name` exists to forbid, and two of those recipes fed
   `kubectl delete`. All eight now call `resolve_cr_name`, which refuses to guess on 0 or >1 CRs.
+- **The first `s3-diff.md` capture was silently incomplete**, caught at the `/stage-done` gate
+  by re-deriving the diff and comparing it to the artifact. It was generated while the two new
+  test files were still untracked, and **`git diff` does not show untracked files** — so the
+  artifact under-reported the stage by 164 lines and omitted both new tests entirely. Recaptured
+  with `git diff <base>...HEAD` (three-dot, against the merge base) after committing. **Any
+  evidence artifact built from `git diff` before `git add` has this hole.**
 
 ## Awaiting human confirmation
+
+**Stage 3's gate got a clean yes** (2026-07-31): all 4 automated rows green, both eyeball
+artifacts captured and confirmed, no coverage gap in the plan's map. The items below are
+open questions carried across stages, not blockers on a closed gate.
 
 - **PA suppression is proven only against a reconstructed fixture** (see Stage 2 deviations).
   If the 26.09 state ever recurs live, capture the real `errorMessage` and replace the fixture.
@@ -183,6 +208,14 @@ EKS Anywhere cluster.
 
 ## Next command to run
 
+Review the final PR (opened by `/stage-done`, deliberately unmerged):
+
 ```
-cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 573 --web
+cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && gh pr view 574 --web
+```
+
+Then, independently of it, the entry-D playbook move:
+
+```
+cd /Users/xuyin/Documents/Repository/qa-skills-eks-inbox && sed -n '1143,1200p' drafts/inbox.md
 ```
