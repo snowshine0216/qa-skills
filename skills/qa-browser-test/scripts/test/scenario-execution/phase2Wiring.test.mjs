@@ -15,7 +15,11 @@ describe('derivePhase2PromptOpts', () => {
     expect(opts).toEqual({
       strategyTestRunDir: STR,
       c3Enabled: false,
-      c2Enabled: false,
+      c2Probes: {
+        undoRedo: false,
+        residualSweep: false,
+        configDialog: false,
+      },
       boundInvariants: [],
     })
   })
@@ -31,17 +35,60 @@ describe('derivePhase2PromptOpts', () => {
   // scenario budget and product mutation. A `--version` probe is not evidence for the second,
   // and while the two shared one flag, feeding the capture channel would have turned
   // browser-driving probes on across every scenario as a side effect.
-  it('takes c2Enabled from `probes`, NOT from the capture capability', () => {
-    const capable = { scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: true } }
-    expect(derivePhase2PromptOpts(capable).c2Enabled).toBe(false)
-    expect(derivePhase2PromptOpts({ ...capable, probes: { c2Enabled: true } }).c2Enabled).toBe(true)
+  it('keeps every C2 probe off when only the capture capability is enabled', () => {
+    const opts = derivePhase2PromptOpts({
+      scenario: { mode: 'authoring', operation: 'Copy Group' },
+      strategyTestRunDir: STR,
+      capture: { c3Enabled: true },
+    })
+    expect(opts.c2Probes).toEqual({
+      undoRedo: false,
+      residualSweep: false,
+      configDialog: false,
+    })
   })
 
-  it('runs C2 with NO capture capability at all — the probes need none', () => {
+  it('selects P1 only for an opted-in authoring mutation, with no capture capability', () => {
     const opts = derivePhase2PromptOpts({
-      scenario: {}, strategyTestRunDir: STR, capture: { c3Enabled: false }, probes: { c2Enabled: true },
+      scenario: { mode: 'authoring', operation: 'Copy Group' },
+      strategyTestRunDir: STR,
+      capture: { c3Enabled: false },
+      probes: { c2Enabled: true },
     })
-    expect(opts).toMatchObject({ c3Enabled: false, c2Enabled: true })
+    expect(opts).toMatchObject({
+      c3Enabled: false,
+      c2Probes: { undoRedo: true, residualSweep: false, configDialog: false },
+    })
+    expect('c2Enabled' in opts).toBe(false)
+  })
+
+  it('selects P2 and P3 independently from P1 for an opted-in scenario', () => {
+    const residual = derivePhase2PromptOpts({
+      scenario: {
+        mode: 'consumption',
+        steps: [{ action: 'Move the widget from the source panel to the destination chapter' }],
+      },
+      strategyTestRunDir: STR,
+      probes: { c2Enabled: true },
+    })
+    const config = derivePhase2PromptOpts({
+      scenario: {
+        mode: 'consumption',
+        steps: [{ action: 'Open the widget Properties dialog' }],
+      },
+      strategyTestRunDir: STR,
+      probes: { c2Enabled: true },
+    })
+    expect(residual.c2Probes).toEqual({
+      undoRedo: false,
+      residualSweep: true,
+      configDialog: false,
+    })
+    expect(config.c2Probes).toEqual({
+      undoRedo: false,
+      residualSweep: false,
+      configDialog: true,
+    })
   })
 
   // The retired `preflight` input must not quietly come back as an accepted-and-ignored key:

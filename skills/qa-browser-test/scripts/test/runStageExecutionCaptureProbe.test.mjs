@@ -19,12 +19,13 @@ const TEST_PROGRESS = `# Test Progress — CAP-1
 
 ## Scenarios
 
-### scenario-01 — Login Smoke (P1)
+### scenario-01 — Authoring Format Smoke (P1)
 **Status:** ⏳ Pending
 **Steps:**
 1. [ ] Navigate to the library
 2. [ ] Sign in
-3. [ ] Verify dashboard renders
+3. [ ] Open the dashboard in edit mode
+4. [ ] Format the grid
 
 **Expected:** Smoke pass.
 **Notes:** none
@@ -111,6 +112,9 @@ describe('runExecution — the run.capture channel has a writer', () => {
     const r = runExecutionStage(runDir)
     const prompt = promptFrom(r.stdout)
     expect(prompt).toMatch(/C2 — Simple adversarial probes/)
+    expect(prompt).toMatch(/Undo \/ redo/)
+    expect(prompt).not.toMatch(/Residual sweep/)
+    expect(prompt).not.toMatch(/Config-dialog survival/)
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(run.probes.c2Enabled).toBe(true)
     expect(run.capture).toBeDefined()

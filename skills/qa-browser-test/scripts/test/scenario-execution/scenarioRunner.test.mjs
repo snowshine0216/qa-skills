@@ -643,18 +643,30 @@ describe('buildScenarioPrompt — C3/C2 flag wiring (Plan C)', () => {
     expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
   })
 
-  it('ON: opts.c2Enabled injects the C2 probes with no capture capability whatsoever', () => {
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c2Enabled: true })
+  it('ON: an independently selected C2 probe needs no capture capability', () => {
+    const c2Probes = { undoRedo: true, residualSweep: false, configDialog: false }
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c2Probes })
     expect(prompt).toMatch(/C2 — Simple adversarial probes/)
+    expect(prompt).toMatch(/Undo \/ redo/)
+    expect(prompt).not.toMatch(/Residual sweep/)
+    expect(prompt).not.toMatch(/Config-dialog survival/)
     expect(prompt).not.toMatch(/C3 — Error-channel capture/)
   })
 
-  // Byte-stability of the pair: the old single flag rendered `\n<C3>\n\n<C2>\n`. Two
-  // independent sections must concatenate to exactly that, so enabling both is not a
-  // whitespace change against every snapshot taken before the split.
-  it('both ON renders byte-identically to the pre-split single-flag layout', () => {
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', { ...opts, c3Enabled: true, c2Enabled: true })
-    expect(prompt).toContain(`\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock()}\n`)
+  it('does not restore the legacy shared opts.c2Enabled feeder', () => {
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', {
+      ...opts, c2Enabled: true,
+    })
+    expect(prompt).not.toMatch(/C2 — Simple adversarial probes/)
+  })
+
+  it('C3 and the selected C2 probes remain independently concatenated', () => {
+    const c2Probes = { undoRedo: true, residualSweep: true, configDialog: true }
+    const prompt = buildScenarioPrompt(scenario, envInfo, '', true, '', {
+      ...opts, c3Enabled: true, c2Probes,
+    })
+    expect(prompt).toContain(`\n${renderC3ReadLoopBlock()}\n\n${renderC2ProbesBlock(c2Probes)}\n`)
+    expect(prompt).not.toMatch(/\b(?:5987|5989|5988|5982)\b/)
   })
 })
 
@@ -700,7 +712,7 @@ describe('buildScenarioPrompt — invariant assertions block flag wiring (Phase 
     const boundInvariants = [{ inv_id: 'y99', invariant_text: 'parity check', runtime_predicate: 'co_copied' }]
     const p = buildScenarioPrompt(saveBase, { url: 'u' }, '', true, '', opts({
       c3Enabled: true,
-      c2Enabled: true,
+      c2Probes: { undoRedo: true, residualSweep: false, configDialog: false },
       boundInvariants,
     }))
     const c2Idx = p.indexOf('C2 — Simple adversarial probes')

@@ -2229,3 +2229,97 @@ Run evidence is gitignored and remains on disk at
       auth/telemetry calls in addition to the two bundle failures. Stage 9 can now triage them;
       any stable environment-specific noise should be added to the explicit allowlist only
       after repeated-run evidence. No candidate was silently suppressed here.
+
+## Fifteenth pass (with evidence)
+
+Implements the thirteenth pass's per-probe C2 decision without changing the recorded default.
+**C2 remains OFF by default and has NOT cleared its authenticated live bar.** The code-side
+feeders are complete; the exact live blocker is recorded below.
+
+### What landed
+
+- [x] **The pre-existing main-root-sensitive test failure is fixed separately.** From the main
+      checkout at `6bfa200c`, the focused test reproduced red because the correct
+      `/Users/xuyin/Documents/Repository/qa-skills/output` contains the ambiguous character
+      substring `skills/output`. The redundant negative assertion now rejects the exact
+      structural regression path `<repo>/skills/output`; the positive exact-path assertions
+      are unchanged, production code is untouched, and focused + full gates were green before
+      the atomic commit `fac9e082`.
+- [x] **C2 has three independent scenario feeders behind the existing explicit run opt-in.**
+      `derivePhase2PromptOpts` no longer produces or consumes one shared scenario-level
+      `c2Enabled` result. It produces:
+      - P1 `undoRedo` from `scenarioMutates(scenario) && scenarioIsAuthoring(scenario)`;
+      - P2 `residualSweep` only when relocation/deletion of a relocatable object is stated
+        together with a source/original container;
+      - P3 `configDialog` only when the scenario names a configuration, config, properties,
+        or settings dialog/panel/window/drawer/modal/editor/page/screen/surface/pane.
+      `run.probes.c2Enabled` remains the run-level safety switch and is still written `false`
+      by default. An operator opt-in merely permits the three predicates to select probes; it
+      does not make an inapplicable probe appear.
+- [x] **The generic C2 prompt renders only selected probes.** An empty selection renders no C2
+      section. The old direct `opts.c2Enabled:true` path is deliberately ignored and pinned by
+      an integration test, so one shared feeder cannot silently return.
+- [x] **Feature-specific defect rationale is gone.** The generic prompt contains none of
+      `5987`, `5989`, `5988`, or `5982` and no `BCED-*` identifier. No replacement rationale
+      was invented from another feature; future run-specific rationale must come from that
+      run's inputs.
+- [x] **C3's completed contract and Stage 8/9 path are unchanged.** The focused suite exercises
+      the `defect_candidates[]` output contract, capture decision, candidate validation,
+      allowlist, cross-channel dedup, intermittency classification, durable triage artifacts,
+      and final-report stage ordering alongside the new C2 tests. No C3 production module,
+      allowlist entry, executor schema, or Stage 8/9 policy changed.
+
+### TDD evidence
+
+- New predicate/selection tests first failed at import, then with **10 expected behavioral
+  failures** against explicit false stubs; the implemented pure predicates made all cases green.
+- Phase-2 option tests then failed **4** cases against the old shared `c2Enabled` output; the
+  independent `c2Probes` derivation made them green.
+- Selective renderer tests failed **5** cases against the old all-probes block, including the
+  four feature-specific numbers; selective generic rendering made them green.
+- Real prompt/stage integration then failed **3** old shared-gate expectations; the prompt
+  assembly now consumes only `c2Probes`, and an opted-in authoring-format scenario receives P1
+  while P2/P3 remain absent.
+
+### Authenticated live bar — not run, default remains OFF
+
+No authenticated browser mutation was attempted:
+
+- `npx` and `playwright-cli` are installed.
+- `/Users/xuyin/Documents/Repository/qa-skills/.env` exists but defines neither
+  `QA_LIBRARY_DEFAULT_USER` nor `QA_LIBRARY_DEFAULT_PASS`.
+- A key-name-only scan of every `.env` below `/Users/xuyin` found **zero**
+  `QA_LIBRARY_*_PASS` definitions. No value was printed or copied.
+- Therefore **zero login attempts were spent**, no browser session was opened, and no product
+  object was changed. An unauthenticated or synthetic prompt-only run would not meet this bar,
+  so it was not substituted for live evidence.
+
+This is why `run.probes.c2Enabled:false` remains unchanged. Do not make C2 default-on from the
+unit/integration evidence below.
+
+### Verification
+
+- Focused C2 + C3 contract/triage suite: **199 passed / 0 failed** across 11 files.
+- `npm run ratchet:qbt`: no regressions.
+- `npm run ratchet:trace`: 27 trace calls across 13 modules, no improvable baseline entries.
+- The first full `npm test` attempt ran during three concurrent full suites in other worktrees:
+  **16,256 Vitest passed**, while 6 unrelated `qa-plan-gap-miner` subprocess cases timed out at
+  their 20-second caps before creating run directories; isolation (12 suites), bats (105), and
+  cleanup (13) were green. Both failed files passed alone immediately afterward: **7/7**.
+  This contention run is diagnostic evidence, not the required final green full-suite result.
+- Fresh uncontended `npm test`: **16,263 Vitest passed** (1,335 files; 12 tests and 1 file
+  skipped), isolation gate **12 suites green**, bats **105 passed / 0 failed** (2 skipped),
+  cleanup **13 passed / 0 failed** — all four gates green.
+- `git diff --check`: clean.
+
+### Remaining after the fifteenth pass
+
+- [ ] **Run the authenticated C2 bar before any default-on change.** Supply the Library
+      credential keys in the gitignored `.env`, use an isolated scratch object/session, and
+      exercise each independently selected mutating behavior: P1 undo/redo restores the
+      authored post-operation state; P2 leaves no residual in the named source container; P3's
+      genuine config surface opens and saves. Persist the generated prompt, result, screenshots,
+      cleanup proof, and closed-session check from disk. Stop after one failed login attempt.
+- [ ] **Tune C3 policy only after repeated authenticated runs.** The single `C3AUTH2` run remains
+      insufficient evidence to allowlist external image, auth, or telemetry noise. This pass
+      adds no allowlist entries and suppresses no candidate.
