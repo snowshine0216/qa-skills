@@ -1558,3 +1558,22 @@ integrity-service image and read `upgrade/<ver>/meta` plus the `.sql` files it n
 scripts listed in the image's `upgrade/<that version>/meta`, and flag any named script whose objects
 are absent from the schema. That is the generic form of this bug and it will recur on the next
 version line.
+
+---
+
+## playwright-cli 0.1.8 ships the console/network error channels (2026-07-31)
+
+`playwright-cli --help` on this host (0.1.8, `~/.nvm/versions/node/v25.8.1/bin/playwright-cli`)
+lists under **DevTools**: `console [min-level]` (list console messages) and `network` (list all
+network requests since loading the page), alongside `run-code`, `tracing-start/stop` and
+`video-*`. There is still no console/network `--clear` — only a ts high-water-mark, which is what
+the C3 read loop's watermark discipline exists for.
+
+Why this matters: `decideCaptureCapability({ cliVersion, channels })` in
+`skills/qa-browser-test/scripts/lib/defect-detection/captureAdapter.mjs` gates the whole C3
+error-channel block on exactly these two channels being present, and nothing has ever probed for
+them — so `run.capture` is unwritten and `c3Enabled` is false in every run to date. The capability
+this decider was waiting on has been available all along; only the probe is missing.
+
+Also worth recording: the `--version` check in that decider is a truthiness test, not a minimum —
+any non-empty version passes.
