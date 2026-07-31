@@ -97,8 +97,18 @@ the suites and both ratchet scopes run **there**, for the same reason as the sec
 - **PR #557** `claude/session-pin-literal` — the taught capture asserts that it stored, and
   says what a failure obliges. Also gives `RUN_NOT_ACTIVE` a message worth reading.
 
-`main` had moved 5 commits by the time this was ready (qa-plan-orchestrator's collapse gate
-plus an inbox append) and did not touch anything this pass changed. Merged in — auto-merged
+**Eighth pass** — one PR, closing the last carried item:
+
+- **PR #558** `claude/session-pin-literal` — the manifest names the same screenshots directory
+  the prompt does, and the attempt-scoped helper that named the other one is deleted.
+
+`main` had moved 6 commits by the time this was ready and touched none of the same files;
+`drafts/inbox.md` conflicted append-vs-append (both sides kept, plus a nested stash artifact
+from the pre-push hook that had to be unwound by hand). Re-verified on the merged tree in
+`.claude/worktrees/scratch-lane-check`.
+
+`main` had moved 5 commits by the seventh pass (qa-plan-orchestrator's collapse gate
+plus an inbox append) and did not touch anything that pass changed. Merged in — auto-merged
 clean, no conflict — then re-verified on the merged tree in
 `.claude/worktrees/scratch-capture-check`.
 
@@ -979,6 +989,14 @@ cannot show a lane divergence, and the requests were built through the PRODUCTIO
 - `002`-equivalent PNG opened and inspected: `mstr1`'s own Favorites (37) and the navbar
   account control, so the session is genuinely authenticated rather than a cached shell.
 
+**Suites, on the merged tree in `.claude/worktrees/scratch-lane-check`** — `npm test` there is
+**16,050 vitest passed / 0 failed** (1,317 files) plus the isolation gate, 105 bats assertions
+and the cleanup-stray checks: **all four gates green, the first fully clean full run in this
+document's history.** The `qa-plan-gap-miner` load pair passed on this host without needing an
+isolated re-run, and `runPhase0`'s `CONCURRENT_RUN_BLOCKED` passed as the gotcha predicts for a
+worktree with no `.env`. Both ratchet scopes clean. Over the branch beforehand:
+`skills/qa-browser-test` **4,887 passed / 0 failed**.
+
 ### Deviations
 
 - **The first probe run BLOCKED both lanes, and the cause is a real defect rather than a probe
@@ -1205,15 +1223,18 @@ sixth pass documented as deliberate — the ORCHESTRATOR runs it and it has no p
 site. No generated unit prompt names an env var. **Apply the same correction to any
 `| grep -v test` in this document before quoting its result.**
 
-The one remaining item is unrelated to it. It is the parallel-mode screenshot-dir divergence,
-and it only bites under `SUBAGENT_RUNTIME=copilot`: the manifest's env pins
-`attempts/<gen>/screenshots` while the prompt's citation contract names canonical
-`scenarios/<id>/screenshots`. Both halves are self-consistent on their own — the fifth pass's
-probe ran the parallel shape and both units cited the canonical path to real files — so the
-question is which one to move, and the answer changes behavior for a copilot-runtime parallel
-run. Start by reading `buildScenarioManifest`'s `parallel` branch beside
-`outputAndScreenshotBlocks`, and decide whether the env should follow the prompt or the sweep
-(`auditScreenshots`) should follow the env.
+The one remaining item is unrelated to it. It is the **unenforced session-name budget** (see
+Remaining) — the eighth pass measured it end-to-end and left it deliberately. Reproduce it
+before designing: `deriveLaneSessionName` will hand you a 20-char name without complaint.
+
+```bash
+node -e "const {deriveLaneSessionName}=await import('./skills/qa-browser-test/scripts/lib/browser-session/sessionName.mjs'); const n=deriveLaneSessionName('/x/lane-probe-run',1); console.log(n, n.length, '> 17?', n.length>17)"
+```
+
+Then decide WHERE the guard belongs before writing it — throwing inside `deriveSessionName`
+turns 340 tests across 45 files red, because it is a pure path helper hundreds of fixtures
+call with long `mkdtemp` names. `ensureLanesAuthed` and `buildSessionBootstrapBlock` are the
+two places a session is actually opened, and neither sits on a fixture's hot path.
 
 **The capture-finding contract is now asserted at the unit and that is the state to preserve.**
 The check that means something is over a RENDERED prompt, not over source — a source grep finds
