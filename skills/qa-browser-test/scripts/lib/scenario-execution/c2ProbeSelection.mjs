@@ -12,6 +12,7 @@ const ASSERTION_RE = /^(?:verify|confirm|check|assert|ensure|observe)\b/i
 const UNSUCCESSFUL_ACTION_RE = /^(?:attempt|try|tries)\b|\b(?:but|because)\b[^.;\n]{0,60}\b(?:absent|unavailable|disabled|fails?|cannot|can't)\b/i
 
 const textOf = (value) => typeof value === 'string' ? value : ''
+const withoutMarkdown = (text) => text.replace(/[*_`]+/g, '')
 
 const itemsOf = (scenario) => [
   ...(Array.isArray(scenario.steps) ? scenario.steps : []),
@@ -43,10 +44,11 @@ const actionGroups = (scenario) => [
 ].filter((group) => group.length > 0)
 
 function actionMutates(action) {
-  if (ASSERTION_RE.test(action) || UNSUCCESSFUL_ACTION_RE.test(action)) return false
-  return MUTATING_ACTION_RE.test(action)
-    || MOVED_OBJECT_ACTION_RE.test(action)
-    || MUTATING_COMMAND_RE.test(action)
+  const plainAction = withoutMarkdown(action)
+  if (ASSERTION_RE.test(plainAction) || UNSUCCESSFUL_ACTION_RE.test(plainAction)) return false
+  return MUTATING_ACTION_RE.test(plainAction)
+    || MOVED_OBJECT_ACTION_RE.test(plainAction)
+    || MUTATING_COMMAND_RE.test(plainAction)
 }
 
 const hasSourceRelocation = (clauses) => clauses.some((clause) => (

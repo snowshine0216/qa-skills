@@ -2301,14 +2301,18 @@ feeders are complete; the exact live blocker is recorded below.
   a v2 setup mutation, and v1/v2 move-then-source-removal scenarios. After the predicate fix,
   the same file is **27/27 green**. A separate v2-manifest hydration test first reported
   **1 failed / 14 passed** in `phase2Wiring.test.mjs`; it is now **15/15 green**.
+- Final review replayed the literal Markdown command `kebab ▸ **Move to**` and found P1
+  still false while P2 was true. The exact regression first reported **2 failed / 29 passed**;
+  markup normalization made the predicate file **31/31 green**. Prompt-level tests now also
+  assert frozen v2 semantics reach serial, parallel, and prep-batch emitted requests.
 
 ### Corpus replay after review
 
 - From the real BCDA-8653 run on disk, scenarios 18 and 19 now select
   `undoRedo:false` and retain `configDialog:true`.
-- From the real BCED-4819 move run on disk, scenarios 065, 067, 069, and 071 now select
-  `residualSweep:true`; each expresses “Move to New Page/Chapter” followed by removal from
-  “the source.”
+- From the real BCED-4819 move run on disk, scenarios 065, 067, 069, and 071 now select both
+  `undoRedo:true` and `residualSweep:true`; each expresses the Markdown-formatted command
+  “Move to New Page/Chapter” followed by removal from “the source.”
 - The current 1,082-scenario host list that uses the later BCED xverify plan has zero P2
   selections because that xverify plan contains copy/undo scenarios, not the four move
   scenarios above. The explicit move run is therefore retained as the positive corpus bar
@@ -2333,7 +2337,7 @@ unit/integration evidence below.
 ### Verification
 
 - Focused C2/C3 plus serial, parallel, and prep-batch dispatch suite:
-  **250 passed / 0 failed** across 13 files.
+  **255 passed / 0 failed** across 14 files.
 - `npm run ratchet:qbt`: no regressions.
 - `npm run ratchet:trace`: 27 trace calls across 13 modules, no improvable baseline entries.
 - The first full `npm test` attempt ran during three concurrent full suites in other worktrees:
@@ -2348,8 +2352,8 @@ unit/integration evidence below.
   12 tests and 1 file skipped), isolation gate **12 suites green**, bats **105 passed /
   0 failed** (2 skipped), cleanup **13 passed / 0 failed** — all four gates green.
 - Final attached, uncontended `npm test` after corpus replay and v2 wiring:
-  **16,273 Vitest passed**
-  (1,335 files; 12 tests and 1 file skipped), isolation gate **12 suites green**, bats
+  **16,278 Vitest passed**
+  (1,336 files; 12 tests and 1 file skipped), isolation gate **12 suites green**, bats
   **105 passed / 0 failed** (2 skipped), cleanup **13 passed / 0 failed** — all four gates
   green.
 - One preceding full run overlapped a separate `aa2c` worktree suite and timed out three

@@ -11,6 +11,7 @@ describe('scenarioMutates', () => {
   it.each([
     [{ operation: 'Copy Group' }, true],
     [{ steps: [{ action: 'Delete the selector from the dashboard' }] }, true],
+    [{ steps: [{ action: 'Open the group-header kebab ▸ **Move to** ▸ **New Page** for the group' }] }, true],
     [{ steps: [{ action: 'Change the option to disabled' }] }, true],
     [{ steps: [{ action: 'Change the option, but it is unavailable' }] }, false],
     [{ steps: [{ action: 'Verify the dashboard renders' }] }, false],
@@ -137,6 +138,21 @@ describe('selectC2Probes', () => {
       undoRedo: false,
       residualSweep: false,
       configDialog: true,
+    })
+  })
+
+  it('selects P1 and P2 together for the Markdown-formatted BCED move flow', () => {
+    const scenario = {
+      mode: 'authoring',
+      steps: [
+        { action: 'Open the group-header kebab ▸ **Move to** ▸ **New Page** for the group' },
+        { action: 'Verify the group is removed from the source and appears at the destination' },
+      ],
+    }
+    expect(selectC2Probes(scenario, true)).toEqual({
+      undoRedo: true,
+      residualSweep: true,
+      configDialog: false,
     })
   })
 })
