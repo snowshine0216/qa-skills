@@ -117,6 +117,11 @@ describe('6.1/6.2 — an unconfirmed collapse halts phase 2.5 with exit 8 and a 
     expect(text).toContain('PR-16260')
     expect(text).toMatch(/cross-surface/i)
     expect(text).toContain("--confirm-collapse 'subscription-localization-strings:localization-string=accept'")
+    // Check 6.7: NEXT_ACTION must name the directory the answer will ACTUALLY
+    // be written to. renderCollapseHalt defaults mapDirNote to the literal
+    // `references/collapse-map`, so under FQPO_COLLAPSE_MAP_DIR an unwired gate
+    // documents a path that is not where the shard lands.
+    expect(text).toContain(collapseMapDir)
   }, TWO_SPAWN_BUDGET_MS)
 })
 

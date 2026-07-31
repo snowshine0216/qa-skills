@@ -1325,6 +1325,42 @@ Consequence if it goes unnoticed: every finding from that unit fails to store, s
 the taught invocation pipes its output and the exit code is never read — so the unit's durable
 observations are lost while it reports success.
 
+---
+
+## The internal repos behind BCIN-8194's traceability rows live under one GitHub org
+
+Recorded 2026-07-31 while performing EYE check 3.8 (spot-checking the BCIN-8194 traceability
+rows against live GitHub).
+
+Every repository named in `context/github_traceability_BCIN-8194.md` resolves under
+**`github.com/mstr-kiai`** — `web-dossier`, `workstation-ds`, `dossier-mobile`,
+`productstrings`, `android-dossier`. All are private, and this machine's `gh` login
+(`xuyin_mstr`, token scopes `gist read:org repo workflow`) reads them, so a traceability
+spot-check does NOT have to be recorded as unverified. `gh search repos <name>` does not find
+them — the search index returns unrelated public repos — so probe with
+`gh api repos/mstr-kiai/<name>` directly.
+
+Consequence if it goes unnoticed: an agent that tries `gh search repos` first concludes the
+repos are unreachable and reports "unverified" for rows it could in fact have checked.
+
+## `change_id` in a traceability artifact is repo-less, and duplicate PRs are common
+
+The `change_id` column (and `change_ids` in
+`scripts/test/evidence/fixtures/github_change_set_BCIN-8194.golden.json`) carries a bare
+`PR-<number>` with no repository. The repo is only recoverable from the row's `component` /
+`shared_consumers` cells. Two different repos can therefore collide on the same number.
+
+Separately, `productstrings` in particular carries genuine duplicate PRs: `#16260` and `#16262`
+add the identical string (`1193 'Snapshot'`, `WORKSTATION_DS/Statuses.fdb`, same base blob,
+opened six minutes apart) and only one merged. **Before concluding "PR X is unmerged, therefore
+the string is missing", search the repo for a sibling PR adding the same string** — the
+unmerged one is often the abandoned twin.
+
+Consequence if it goes unnoticed: a locale-test failure gets filed against a string PR that was
+already superseded, or a "still open" state fact is reported as though it settled the behavior.
+
+---
+
 ## `.env` resolution differs between `lib/env.mjs` and `jira-env.sh`, and worktrees expose it (2026-07-31)
 
 `lib/env.mjs`'s `loadDotenv()` resolves a relative `.env` against the **main worktree root**
@@ -1372,3 +1408,42 @@ Two handoffs have now mis-attributed this failure (once to "machine state", once
 sensitivity"), so it is worth resolving rather than re-diagnosing. Options: make `jira-env.sh`
 skip a candidate `.env` that does not define `JIRA_API_TOKEN` (the same "defines the names, not
 merely exists" rule `credentialsSource.mjs` now uses), or keep worktree `.env` files complete.
+
+---
+
+## 2026-07-31 — eks: `microstrategyVersion` ahead of the operator's shipped assets wedges every upgrade cluster-wide
+
+Measured on `54nav` (`env-523sfnijw6d27c3c`) while diagnosing a failed `11.6.0800.0158 → 0162`
+upgrade; confirmed on `54kcg`, `am299`, `lod74`, `yfwtn`, `u6btx`, `pq2sm`.
+
+The running operator is `acrmstreastus2qa.azurecr.io/mstr-operator:26.08.225`. Its image and its
+`mstr-operator/mstr-env-config` ConfigMap ship **per-version assets that stop at 26.08**:
+
+- charts: `/home/mstr/operator/helm/microstrategy-<ver>.tgz`, present 25.09 … 26.08
+- service tags: `/etc/config/tags-cmc-<ver>.json`, present 24.09 … 26.08
+
+When a CR carries `spec.microstrategyVersion: 26.09`, two independent things break at once and the
+env looks like an unrelated outage:
+
+1. `helm upgrade ... microstrategy-26.09.tgz` → `Error: path "…/microstrategy-26.09.tgz" not found`
+   → `actionStatus.status=FAILED`, build never finalizes.
+2. `ServiceStatusesHolder — Failed to load build for version 26.09` /
+   `java.io.FileNotFoundException: /etc/config/tags-cmc-26.09.json` → the operator cannot map ANY
+   service, so `.status.errorMessage` lists **every** service as `NOT_FOUND` and the env flips to
+   `OUTAGE` even though the pods are all `Running`.
+
+The `NOT_FOUND`-everything cascade is the tell. It is a version-label problem, not a service
+problem — do not chase the individual services.
+
+Two extra notes worth keeping:
+
+- On 54nav the requested build `11.6.0800.0162` has **all 42 image tags on branch `m2608`**, and
+  the CR's `last-applied-configuration` still says `microstrategyVersion: 26.07`. So `26.09` is a
+  mislabel of an m2608 build — the version field was bumped past what the operator supports while
+  the image set stayed on 26.08. Setting it back to `26.08` keeps the 0162 pins and lets the
+  operator find both assets; the alternative is an admin operator upgrade to a 26.09-capable build.
+- `eks-doctor` reports a **false-positive** `paconsumer / PA warehouse migration` FAIL in this
+  state. It infers that verdict from `paconsumer:NOT_FOUND` inside `.status.errorMessage`, but the
+  `paconsumer` pod is `2/2 Running` with 0 restarts. Worth teaching the doctor to suppress the PA
+  verdict when *every* service is `NOT_FOUND` (that pattern means the tags file failed to load),
+  and to add an explicit `tags-cmc-<ver>.json` / missing-chart check.

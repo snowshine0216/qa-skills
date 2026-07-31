@@ -18,6 +18,26 @@ export const COLLAPSE_HALT = 'HALT_COLLAPSE_UNCONFIRMED'
 
 const bullet = (text) => `  - ${text}`
 
+// `collapse_supports` (valueEquivalence.COLLAPSE_SUPPORTS) is the STRUCTURED
+// basis for the claim, and the one field that makes a cross-surface fold
+// decidable: "shared-path" asserts something about code, which can be checked
+// against the cited change; "common-oracle" asserts only that two separate
+// implementations are expected to agree, which across a surface boundary is
+// the weak case this gate exists to catch. Rendering the tag alone would not
+// be enough — an operator who has not read the resolver's prompt has no way to
+// know which of the two is the strong one, so each carries its gloss.
+const MECHANISM_GLOSS = Object.freeze({
+  'shared-path': 'the two run the same code; check the cited change touches ONE path, not two',
+  'common-oracle': 'separate implementations expected to agree; nothing here claims shared code',
+})
+
+function renderMechanism(member) {
+  const basis = member.collapseSupports
+  if (!basis) return '      claimed mechanism: NONE STATED — neither shared-path nor common-oracle offered'
+  const gloss = MECHANISM_GLOSS[basis] ?? 'unrecognized basis — treat as unstated'
+  return `      claimed mechanism: ${basis} — ${gloss}`
+}
+
 function renderMember(member) {
   const evidence = member.evidenceIds.length > 0
     ? `evidence ${member.evidenceIds.join(', ')}`
@@ -28,6 +48,7 @@ function renderMember(member) {
   return [
     bullet(`"${member.value}"`),
     `      would STOP being tested separately — ${evidence}`,
+    renderMechanism(member),
     `      reason given: ${member.reason ?? '(none)'}  [${claim}]`,
   ].join('\n')
 }
