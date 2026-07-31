@@ -93,13 +93,18 @@ function githubTraceabilityRequirement(featureId, runDir) {
 
        ## GitHub Traceability
 
-       | change_id | source | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |
-       | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-       | PR-1234 | pull_request | grid sort control | sort direction toggle now short-circuits on empty selection | shared-grid-package, shared-editor-package | selection cleared -> reopened restores prior sort | 0 vs 1 vs 2+ selected columns | primary surface, secondary surface | Assert reopened grid shows the pre-close sort direction |
+       | change_id | source | state | component | changed_condition | shared_consumers | state_transition | boundary | surfaces | regression_oracle |
+       | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+       | PR-1234 | pull_request | merged | grid sort control | sort direction toggle now short-circuits on empty selection | shared-grid-package, shared-editor-package | selection cleared -> reopened restores prior sort | 0 vs 1 vs 2+ selected columns | primary surface, secondary surface | Assert reopened grid shows the pre-close sort direction |
 
        Rules:
        - \`change_id\` is the PR number/commit SHA (short form) exactly as it appears in GitHub.
-       - One row per change: the \`change_id\` cell holds exactly ONE id. NEVER combine two changes into one cell — a cell reading \`PR-16224 + PR-16279\` is read downstream as a single literal id, which makes BOTH real ids unresolvable against this run's frozen evidence inventory, and the failure surfaces phases later against whatever cited them. Two PRs touching the same component each get its own row; repeat the other cells if they are identical.
+       - \`state\` is exactly one of \`merged\` or \`open\`, READ FROM GITHUB — never inferred from the PR title, the branch name, or a Jira status. For a commit, \`merged\`. Check it: \`gh api repos/<owner>/<repo>/pulls/<number> --jq .merged\`.
+       - A CLOSED-UNMERGED pull request gets NO ROW AT ALL. It is abandoned code that never reached the product, so it is not this feature's change. \`merged\` and \`open\` are the only reportable states.
+       - An \`open\` row is reportable but is NOT evidence. Only a merged change resolves against this run's frozen evidence inventory, so an open PR can never be cited in \`evidence_ids\` to prove a coverage collapse or a promotion — it describes code that is not in the product yet. Its \`regression_oracle\` should say what to re-check once it lands. This rule exists because the BCIN-8194 spine folded a Workstation localization string into its Library twin on the strength of \`PR-16260\`, which had never merged.
+       - Before writing an \`open\` row, SEARCH THE REPO FOR A DUPLICATE that already merged. \`PR-16260\` and \`PR-16262\` added the identical string to the identical file six minutes apart and only the second merged; a row asserting "untranslated until this lands" was false the day it was written.
+       - One row per change: the \`change_id\` cell holds exactly ONE id. NEVER combine two changes into one cell — a cell reading \`PR-16224 + PR-16279\` is read downstream as a single literal id, which makes BOTH real ids unresolvable against this run's frozen evidence inventory, and the failure surfaces phases later against whatever cited them.
+       - When two changes touch the same component, each gets its own row AND ITS OWN DESCRIPTION, re-derived from that change's own diff. Do NOT copy the other cells across. Two rows identical in every cell but \`change_id\` are rejected, because one description written for a pair describes neither member: \`PR-16224\` ADDED the mobile string 2718 as \`Email_Notification\` and \`PR-16279\` renamed it to \`EMAIL_NOTIFICATION\` five days later, so the shared prose "key case corrected to match the code's lookup" credits the first PR with the fix it actually caused, and a tester following that row asserts the label is translated across exactly the window where it cannot be.
        - \`source\` is exactly one of \`pull_request\` or \`commit\`.
        - \`changed_condition\`, \`state_transition\`, and \`boundary\` are only populated when the diff itself shows that shape — leave the cell empty (\`—\`) rather than inventing one.
        - \`shared_consumers\` lists every other package/module that imports the changed code, from the diff or from a grep of the repo; \`—\` when the change is fully local.
