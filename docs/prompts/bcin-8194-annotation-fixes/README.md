@@ -15,14 +15,25 @@ deliberate: these are copy-paste artifacts, not source.
 
 ## Files
 
-| Task | File | Model | Cost |
-|---|---|---|---|
-| EYE checks 6.7, 3.8, then 1.6 / 3.7 / 3.9 behind one run | [`eye-checks.md`](eye-checks.md) | **Opus**; Phase 2 supervised | ~1h, then ~6.4h for the run |
-| EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
+| # | Task | File | Model | Cost |
+|---|---|---|---|---|
+| 1 | EYE checks 6.7, 3.8, then 1.6 / 3.7 / 3.9 behind one run | [`eye-checks.md`](eye-checks.md) | **Opus**; Phase 2 supervised | ~1h, then ~6.4h for the run |
+| 2 | Phase-by-phase dashboard eyeball — every stage's inputs, artifacts and reasoning | [`dashboard-eyeball.md`](dashboard-eyeball.md) | **Opus**, operator-driven | **no extra run** — rides on the run above, plus the pauses |
+| 3 | EYE check 5.6 — screen `sonnet` vs `opus` for the four drafting agents | [`model-tier-ab.md`](model-tier-ab.md) | **Opus**, supervised | ~3.5h, with a 10-min abort check first |
 
-**Start with [`eye-checks.md`](eye-checks.md) Phase 1.** It needs no run, takes about an hour, and
-closes the two checks that are actually blocking nothing else. Phase 2 needs your sign-off on which
-feature to spend six hours on.
+**Run them in that order.** Start with [`eye-checks.md`](eye-checks.md) Phase 1 — it needs no run,
+takes about an hour, and closes the two checks that are blocking nothing else. Its Phase 2 needs
+your sign-off on which feature to spend six hours on.
+
+**[`dashboard-eyeball.md`](dashboard-eyeball.md) is that same run, watched.** It does not cost a
+second one: eye-check 1.6 asks "does the dashboard look right with real artifacts loaded", and
+that is answered phase by phase during the run, not by one screenshot afterwards. Do the two
+together.
+
+**The model A/B comes last, and the ordering is not arbitrary.** There is no point measuring which
+model drafts a phase better until we can see what each phase actually consumed and produced. If
+the eyeball turns up a declaration or rendering defect, the A/B would be scored on a page that
+misreports its own arms.
 
 ## How the six remaining checks split
 
@@ -39,6 +50,22 @@ This is the sequencing that matters, and it is why the two files are separate:
 
 One run closes 1.6, 3.7 and 3.9 together. 5.6 is a separate cost class and does not belong in the
 same session.
+
+## The seventh check, added after the fact
+
+`dashboard-eyeball.md` is not from the original plan. It was added because the six stages fixed the
+declaration machinery — Stage 1 split subagent outputs out of the inputs column, Stage 3 took
+phase 1 from 4 declared outputs to 13, Stage 4 took `coverage_spine.json` from `touched_by: 1` to
+9, Stage 5 gave every dispatch a name — **and nobody has yet watched all fourteen phases render.**
+Every one of those numbers was measured by replaying a finished run through the current code, never
+by a person opening the page while a run was in flight.
+
+It asks three things of every phase, generalizing the operator's own framing (which used PR
+analysis as the example): are the phase's INPUTS saved and shown, are its declared ARTIFACTS saved
+and browsable, and does the page document HOW that evidence was USED. The third is the one that is
+not mechanical, and it is why this is an operator eyeball rather than an agent task — handoff
+Gotcha 6 records that screenshot capture returns blank frames against this dashboard, which is
+exactly why Stage 1's own visual check was never performed.
 
 ## The finding that shaped `model-tier-ab.md`
 

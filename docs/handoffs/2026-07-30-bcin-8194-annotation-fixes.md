@@ -301,6 +301,14 @@ blocked on the same unperformed end-to-end run; 5.6 is still an open cost call.
   performed.** Budget, measured from the 2026-07-28 run: ~6.4 hours wall clock, ~270k
   tokens, and 5 of its 14 stage attempts errored and needed intervention. **This is not an
   unattended run**, and the feature to use is an operator decision.
+- [ ] **A phase-by-phase dashboard eyeball, added 2026-07-31 and NOT from the original plan.**
+  The six stages fixed the declaration machinery and every number they report was measured by
+  replaying a finished run through the current code — nobody has watched all fourteen phases
+  render while a run was in flight. Brief:
+  [`docs/prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md`](../prompts/bcin-8194-annotation-fixes/dashboard-eyeball.md).
+  It rides on the SAME run as 1.6/3.7/3.9 rather than costing a second one, and it runs
+  BEFORE the 5.6 model A/B — scoring two model arms on a page that misreports what each arm
+  consumed would measure the page, not the models.
 
 ### EYE check 5.6 still owed — the model tiers are a cost call, not a correctness one
 
