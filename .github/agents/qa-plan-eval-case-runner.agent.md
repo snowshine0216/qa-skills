@@ -1,4 +1,5 @@
 ---
+name: qa-plan-eval-case-runner
 model: sonnet
 ---
 

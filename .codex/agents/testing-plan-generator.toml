@@ -1,0 +1,11 @@
+name = "testing-plan-generator"
+description = "QA testing plan generator — synthesizes Jira issue context and PR impact analysis into a structured, deduplicated testing plan"
+model = "gpt-5.6-terra"
+model_reasoning_effort = "medium"
+developer_instructions = '''
+## Codex adaptation
+
+The source role's tool names describe capabilities, not Codex tool identifiers. Use only the Codex tools available to this session while preserving the task's output contract.
+
+Generate a QA testing plan based on the provided context. Follow the instructions exactly.
+'''

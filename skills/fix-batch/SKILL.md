@@ -351,3 +351,7 @@ After the session loop ends:
 
 Replace `success` with `error` if the loop aborted on a guard failure or
 unhandled signal.
+
+## Codex compatibility
+
+When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
