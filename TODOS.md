@@ -1,5 +1,12 @@
 # TODOS
 
+## BCIN-8194 Arm A Phase 7 follow-ups (v0.15.89.0)
+
+- [ ] **Represent manual admin REST/I-Server campaigns with an honest non-UI execution coordinate.** Phase 7 cannot promote `CMP-2` or `CMP-6` because neither has a legal master; do not attach an unrelated Library UI coordinate merely to satisfy the contract.
+- [ ] **Bind every P0/P1 campaign through a real fixture, typed environment/manual prerequisite, or explicit `none_required`.** The blocked run leaves `CMP-3`, `CMP-6`, `CMP-8`, `CMP-25`, `CMP-28`, `CMP-30`, `CMP-31`, and `CMP-34` unbound even though the classifier validates its own output.
+- [ ] **Require a current human owner and evidence schema for manual P0/P1 gates before Phase 7.** Twenty campaigns are unsigned; the 2026-07-28 `xuyin@microstrategy.com` assignment is historical evidence and must not be silently renewed.
+- [ ] **Make dashboard retry and failure accounting reflect the successful material round and current halt.** The live audit found stale/missing output declarations across Phases 2–7, duplicated error counts, and Phase 7 displaying an unrelated historical Phase 2.5 exception instead of its promotion refusal.
+
 ## BCIN-8194 dashboard-eyeball fixes — Stage 1 follow-ups (v0.15.86.0)
 
 - [ ] **Claim or lock a Phase 5 review/refactor round before dispatch when two processes resume the same run concurrently.** Stage 1 makes single-process retries immutable and consistent across artifacts, cache, cost, trace, invocation, and declared I/O, but two simultaneous resumes can still both observe the same missing sentinel and dispatch duplicate paid work into one round. Resolve this at a safe local claim boundary with stale-lock recovery; do not infer exclusivity from the presence of a shared manifest alone.

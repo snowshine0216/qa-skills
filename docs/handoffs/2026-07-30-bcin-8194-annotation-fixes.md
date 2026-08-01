@@ -23,7 +23,7 @@ of which gates correctness. They are itemized under "Remaining" below.
 - Audit-closeout branch: `claude/bcin-8194-eye-check-prompts`
 - Audit-closeout worktree:
   `.claude/worktrees/qa-orchestrator-wiki-phase7-e15f15` — **keep for the finding-fix stage**
-- Audit-closeout documentation PR: recorded in the final task result after merge.
+- Audit-closeout documentation PR: [#593](https://github.com/xuyin_mstr/qa-skills/pull/593).
 - Branch: `claude/qa-plan-orchestrator-fix-cf00f1`
 - Worktree: `.claude/worktrees/qa-orchestrator-wiki-phase7-e15f15` — **preserved on operator
   instruction**, not to be removed after merge
@@ -251,22 +251,44 @@ with [part 0](2026-07-31-bcin-8194-dashboard-eyeball-findings-0.md) and
 [part 1](2026-07-31-bcin-8194-dashboard-eyeball-findings-1.md) retaining the detailed phase
 evidence.
 
-- [ ] **Fix every S0/S1 finding first.** The first dependency is the Phase 4c fan-out
-  manifest overwrite (data loss), followed by immutable/traced Phase 5 review rounds and
-  the Phase 2.5→7 value-equivalence model. Do not patch the blocked run's state or spine.
-  Use the self-contained
-  [`fix-dashboard-eyeball-findings.md`](../prompts/bcin-8194-annotation-fixes/fix-dashboard-eyeball-findings.md)
-  session prompt.
-- [ ] **Fix the S2 declaration/rendering/retrieval set and the S3 prompt/cost debt.** Use
-  the ordered list in findings part 2; add regression tests at each seam.
-- [ ] **Run scoped suites, dashboard suites, full `npm test`, `ratchet:qpo`, and
-  `ratchet:trace`; merge the finding-fix batch.**
-- [ ] **Create a fresh exhaustive Arm A on the merged fixes.** Reuse the same natural-
-  language request, Figma URL, `--allow-provisional-ux`, `--as-of 2026-07-19`, and
-  `--dry-run`. Do not resume `20260731T052706Z-a69402a8`.
-- [ ] **Only after the fresh Arm A finalizes, run Arm B** with
-  `--reuse-evidence-from <NEW-ARM-A-RUN-ID>` and its own `--as-of 2026-07-19`, then
-  perform the corrected scenario/Iterates/Applies/bytes/per-value comparison.
+### 2026-08-01 fresh post-fix Arm A ledger
+
+Run `20260801T011742Z-58caaecb` held source revision `862cb14f` constant and used exhaustive
+drafting, `--as-of 2026-07-19`, and `--dry-run`. After the Phase 0.5 login wall, the operator
+explicitly replaced live Figma authentication with the supplied 12-frame evidence; Jira,
+Confluence, GitHub, sibling-plan, and wiki evidence remained live. The authoritative detailed
+ledger is [`2026-08-01-bcin-8194-arm-a-rerun.md`](2026-08-01-bcin-8194-arm-a-rerun.md).
+
+| Phase/check | Verdict | Live result |
+|---|---|---|
+| 0 | PASS with finding | All nine outputs open; the first run-record rendering briefly showed `--as-of=null`, later corrected to the real cutoff. |
+| 0.5 | PASS by operator-supplied evidence, with finding | Carried Figma evidence is stamped in `run.json`, but the phase card itself can be mistaken for a live authenticated pass. |
+| 1 | PASS with findings | Live Jira/Confluence/GitHub plus carried Figma; 18 change rows/patches; dashboard `16 out` tally semantics are unclear. |
+| 2 | PASS with finding | Artifact index opens, but omits raw patches, response artifacts, and sibling-plan artifacts; its paths are not clickable. |
+| 2.5 | PASS after two validation recoveries | Final spine: 20 dimensions / 52 values / 5 interactions / 10 platform entries. Dashboard reports four errors for two actual failures. |
+| 3 | PASS with findings | All mapper validators pass; the actual ledger markdown/JSON are undeclared globally rather than Phase 3 outputs. |
+| 4a | PASS after collision and spine-coverage recoveries | Final r2: 74 scenarios / 64 `Iterates` / 74 `Applies to`; successful assembled drafts are not represented honestly in the phase output list. |
+| 4c | PASS after inherited-coverage recovery | Zero eligible groups, zero removals, 74→74, budget band pass. Failed and successful lifecycles collapse into one attempt with stale missing-output/failure indicators. |
+| 4b | PASS with advisories | 74 scenarios preserved; E2E journey-type and two prerequisite-identifier advisories remain. |
+| 4.5 | PASS | 38/38 XF verdicts: 0 APPLIED, 1 ALREADY_COVERED, 37 SKIPPED; no scenarios injected. |
+| 5a | PASS after preservation-audit retry | First refactor missed 41 audit rows; r2 passed. Dashboard remains pinned to missing r1 paths and says 17 outputs are missing. |
+| 5b | PASS after checkpoint return/refactor | Added REST/I-Server and exact 12-PNG coverage; 7 pass / 0 fail. Generic review input paths render missing although versioned inputs exist. |
+| 6 | PASS with advisories | 17 pass / 0 fail; exactly three EndToEnd journeys and 30 Core Functional Flows. Three design identifiers are misread as undeclared fixtures. |
+| 7 | **BLOCKED** | Classifier succeeded, but promotion refused two masterless manual API/engine campaigns, eight unbound P0/P1 campaign groups, and 20 unsigned manual gates. No final plan, execution contract, or wiki candidate was written. |
+| EYE 1.6 | **PARTIAL / BLOCKED** | Every live phase through 6 was visually inspected with real HTTP-200 artifacts; Phase 7's final-artifact appearance cannot be checked because promotion correctly wrote none. `coverage_spine.json` reached nine unique consumers. |
+| Recall 3.7 | **PASS** | Backtest comparator: `ok=true`, 18 found / 18 golden, no missing, extra, or leaked IDs. The prompt's “19 scored IDs” text is stale relative to the committed fixture/tests. |
+| Patch 3.9 | **PASS** | `PR-16224.patch` rendered inline as readable `text/plain`, HTTP 200, one `nosniff`, SHA-256 `388f3ff…`. |
+
+What could not be checked: Phase 7's `qa_plan_final.md`, `qa_execution_contract.json`, and wiki
+candidate/current-article skip; Arm B is therefore still forbidden. Continue from
+[`continue-after-20260801-arm-a-phase7-block.md`](../prompts/bcin-8194-annotation-fixes/continue-after-20260801-arm-a-phase7-block.md), fix on a separate branch with TDD, and run a new Arm A rather than mutating this evidence run.
+
+The checklist that previously followed here is superseded: its repair batch was merged in
+PR #590 and the requested fresh Arm A is the blocked `20260801T011742Z-58caaecb` run described
+above. Do not repeat those completed repairs or use the older
+`fix-dashboard-eyeball-findings.md` prompt as the next-session entry point. The only current
+ordered continuation is
+[`continue-after-20260801-arm-a-phase7-block.md`](../prompts/bcin-8194-annotation-fixes/continue-after-20260801-arm-a-phase7-block.md): resolve the Phase 7 execution-contract blockers on a separate branch, run a fresh replacement Arm A, and start Arm B only after that replacement finalizes.
 
 Checks 6.7, 3.8, 3.7, and 3.9 were performed on 2026-07-31. Stage 5 model-tier EYE check
 5.6 remains a separate cost/quality call.
@@ -378,9 +400,11 @@ Checks 6.7, 3.8, 3.7, and 3.9 were performed on 2026-07-31. Stage 5 model-tier E
   `compareChangeSetRecall` takes `mode: 'backtest'` + `excludedChangeIds`; the shrink stops
   being a false recall regression, and **finding an excluded id is now a FAILURE** reported
   as `leaked` — the check became a leak detector instead of merely being relaxed. The 21-id
-  `github_change_set_BCIN-8194.golden.json` is **byte-identical**; the 19-id backtest variant
-  is a separate fixture derived from the pilot's own traceability table (only `PR-23950` and
-  `PR-23969` are attributed to `BCIN-9138`; `BCIN-9165` and `DOC-832` attribute no rows).
+  `github_change_set_BCIN-8194.golden.json` is **byte-identical**. Historical note: this
+  2026-07-31 snapshot used a 19-ID backtest variant with only `PR-23950` and `PR-23969`
+  excluded. It is superseded for current execution by the verified 18-ID fixture and the
+  three-ID exclusion list (`PR-23950`, `PR-23969`, `PR-24100`) recorded in the 2026-08-01
+  Arm A ledger; do not use the historical count as the current acceptance baseline.
 
   **Failure modes are loud, never silent.** An unresolvable tree reports `status: failed`,
   excludes nothing, and prints `BACKTEST INTEGRITY WARNING`; a member with no creation date

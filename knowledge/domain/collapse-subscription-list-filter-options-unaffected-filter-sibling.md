@@ -1,12 +1,14 @@
 ---
 type: domain
 title: "Collapse decision: subscription-list-filter-options:unaffected-filter-sibling — ACCEPTED"
-status: draft
+status: reviewed
 created_at: 2026-07-31
 source: qa-plan-orchestrator BCIN-8194 phase2.5 collapse gate
 applies_to_keywords: [subscription-list-filter-options, unaffected-filter-sibling, collapse, equivalence, value equivalence, File, Alert, Mobile, FTP]
 tags: [test]
+updated_at: 2026-08-01T01:17:51.502Z
 ---
+
 
 ## Decision
 

@@ -1,3 +1,14 @@
+## [0.15.89.0] - 2026-08-01
+
+### Changed
+
+- **Two operator-adjudicated BCIN-8194 collapse decisions are promoted from draft to reviewed knowledge.** Their original accept/reject evidence and decision timestamps remain unchanged.
+
+### Docs
+
+- **The fresh exhaustive BCIN-8194 Arm A audit now has a complete resumable ledger.** It records every phase through the honest Phase 7 promotion block, the operator-approved reuse of supplied Figma evidence, dashboard findings, passing recall and patch-rendering checks, and the ordered repair/replacement-run prompt.
+- **Ignored audit evidence has a checksum-pinned same-machine backup.** The tracked handoff identifies the frozen run, Figma frames, request capture, and historical manual-gate schema needed to resume without presenting Git as a complete artifact store.
+
 ## [0.15.88.0] - 2026-08-01
 
 ### Added
