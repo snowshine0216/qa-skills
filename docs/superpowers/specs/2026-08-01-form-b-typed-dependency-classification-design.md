@@ -37,7 +37,7 @@ disappear.
 ### Interface
 
 `emitObjectsManifest` gains an opt-in `classifyDependencies` boolean, defaulting to `false` so
-legacy object-creation callers remain byte-for-byte compatible. Its additive return fields are:
+legacy object-creation callers remain behaviorally compatible. Its additive return fields are:
 
 - `fixturesRequired`: `true` for Form A, `false` for Form B, and `null` for a missing/malformed
   Pre-Requisites contract;
