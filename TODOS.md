@@ -1,5 +1,11 @@
 # TODOS
 
+## Execution-contract schema follow-ups (v0.15.92.0)
+
+- [x] **Reject completion-exempt initial campaign statuses.** Contract validation now permits only `pending` or `manual_required`; approved trims remain separate `deferred_coverage[]` metadata, and consumer-owned frozen-unit injection or priority tampering cannot replace campaign execution.
+- [ ] **Validate frozen-contract surfaces against the platform route registry.** Contract building rejects an unregistered platform, but schema validation intentionally stays silent, so a hand-edited `Wearable-*` target can bypass route reachability checks.
+- [ ] **Model cross-route canaries as separate campaigns or route-aware units.** A mobile-master campaign may retain a Library canary, while the v3 consumer currently assigns every canary the campaign route; changing this requires a scheduling design rather than a validator-only rejection.
+
 ## QA browser-test trace parity follow-ups (v0.15.91.0)
 
 - [ ] **Validate post-completion artifacts structurally and distinguish absence from filesystem failure.** A truncated nonempty report currently suppresses regeneration, while permission and I/O failures are treated like a missing file.

@@ -6,11 +6,10 @@
 import { routeForSurface } from './executionRouteInference.mjs'
 import { PLATFORM_ROUTES } from './platformRoutes.mjs'
 
-export const GATED_ROUTES = Object.freeze(['manual', 'workstation_native_editor', 'mobile'])
+export const GATED_ROUTES = Object.freeze(['api', 'manual', 'workstation_native_editor', 'mobile'])
 
 const trimmed = (value) => String(value ?? '').trim()
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
-const isP01 = (priority) => priority === 'P0' || priority === 'P1'
 
 // A campaign's route must be able to reach the coordinate it is dispatched on. The builder
 // now derives one from the other (executionRouteInference.mjs), but this validator also reads
@@ -37,15 +36,35 @@ export function routeSurfaceFailure(campaign, label, fail) {
 // being reported as its own failure.
 export function manualGateFailures(contract, campaigns, fail) {
   const byId = new Map(campaigns.map((c) => [c?.id, c]))
-  for (const [i, gate] of (Array.isArray(contract.manual_gates) ? contract.manual_gates : []).entries()) {
+  const gates = Array.isArray(contract.manual_gates) ? contract.manual_gates : []
+  if (contract.manual_gates !== undefined && !Array.isArray(contract.manual_gates)) {
+    fail('manual_gates must be an array')
+  }
+  for (const campaign of campaigns.filter((c) => c?.status === 'manual_required' && !GATED_ROUTES.includes(c?.route))) {
+    fail(`${campaign.display_id ?? campaign.id}: status "manual_required" requires a gated route`)
+  }
+  for (const campaign of campaigns.filter((c) => GATED_ROUTES.includes(c?.route))) {
+    if (campaign.status !== 'manual_required') {
+      fail(`${campaign.display_id ?? campaign.id}: route "${campaign.route}" requires status "manual_required"`)
+    }
+  }
+  const seenGateIds = new Set()
+  for (const [i, gate] of gates.entries()) {
+    if (seenGateIds.has(gate?.campaign_id)) {
+      fail(`manual_gates[${i}]: duplicates manual gate for campaign "${gate?.campaign_id}"`)
+    }
+    seenGateIds.add(gate?.campaign_id)
     const campaign = byId.get(gate?.campaign_id)
     if (!campaign) fail(`manual_gates[${i}]: campaign_id "${gate?.campaign_id}" does not resolve`)
     if (!GATED_ROUTES.includes(gate?.route)) fail(`manual_gates[${i}]: route must be one of ${GATED_ROUTES.join('/')}`)
-    if (campaign && isP01(campaign.priority) && (!nonEmpty(gate?.owner) || !nonEmpty(gate?.evidence_schema))) {
-      fail(`manual_gates[${i}]: P0/P1 campaign ${campaign.display_id ?? campaign.id} requires an explicit gate owner and evidence schema`)
+    if (campaign && gate?.route !== campaign.route) {
+      fail(`manual_gates[${i}]: gate route "${gate?.route}" does not match campaign route "${campaign.route}"`)
+    }
+    if (campaign && (!nonEmpty(gate?.owner) || !nonEmpty(gate?.evidence_schema))) {
+      fail(`manual_gates[${i}]: campaign ${campaign.display_id ?? campaign.id} requires an explicit gate owner and evidence schema`)
     }
   }
-  const gated = new Set((contract.manual_gates ?? []).map((g) => g?.campaign_id))
+  const gated = new Set(gates.map((g) => g?.campaign_id))
   for (const campaign of campaigns.filter((c) => GATED_ROUTES.includes(c?.route) && !gated.has(c?.id))) {
     fail(`${campaign.display_id ?? campaign.id}: route "${campaign.route}" requires an explicit manual_gates[] entry`)
   }

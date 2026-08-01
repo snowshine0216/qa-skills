@@ -13,7 +13,7 @@
     "argument; lib/execution/platformRoutes.mjs is the loader at the I/O boundary.",
     "",
     "Routes must be members of EXECUTION_ROUTES (lib/execution/fixtureFeasibilityContract.mjs).",
-    "GATED_ROUTES ('manual', 'workstation_native_editor', 'mobile') freeze a campaign",
+    "GATED_ROUTES ('api', 'manual', 'workstation_native_editor', 'mobile') freeze a campaign",
     "manual_required and require a manual_gates[] entry with an owner + evidence schema.",
     "",
     "An unlisted platform is a LOUD failure at contract build, never a silent 'browser' default —",

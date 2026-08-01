@@ -90,6 +90,12 @@ function campaignFailures(campaign, index, campaignIds, schemaVersion, fail) {
   if (!RISK_PRIORITIES.includes(campaign?.priority)) fail(`${label}: priority must be one of ${RISK_PRIORITIES.join('/')}`)
   if (!EXECUTION_ROUTES.includes(campaign?.route)) fail(`${label}: route "${campaign?.route}" is not one of ${EXECUTION_ROUTES.join('/')} — a P0/P1 campaign without a feasible route cannot be promoted`)
   if (!CAMPAIGN_STATUSES.includes(campaign?.status)) fail(`${label}: status "${campaign?.status}" is not one of ${CAMPAIGN_STATUSES.join('/')}`)
+  if (campaign?.status === 'deferred') {
+    fail(`${label}: campaign cannot start deferred — approved trims belong only in deferred_coverage[]`)
+  }
+  if (['conditional', 'blocked', 'unsupported'].includes(campaign?.status)) {
+    fail(`${label}: ${campaign.priority} campaign cannot start ${campaign.status} — planner campaigns must begin pending or manual_required, or carry an approved deferred disposition`)
+  }
   if (!FIXTURE_BINDINGS.includes(campaign?.fixture_binding)) {
     fail(`${label}: fixture_binding must be one of ${FIXTURE_BINDINGS.join('/')}`)
   } else if (schemaVersion === 1 && isP01(campaign.priority) && campaign.fixture_binding === 'unbound') {
@@ -126,13 +132,19 @@ function idMigrationFailures(contract, fail) {
   })
 }
 
-function envelopeFailures(contract, fail) {
+function envelopeFailures(contract, deferredCoverage, fail) {
+  if (contract.coverage_contract_version !== undefined) {
+    fail('coverage_contract_version is consumer-owned and must not appear in qa_execution_contract.json')
+  }
+  if (contract.execution_units !== undefined) {
+    fail('execution_units is consumer-owned and must not appear in qa_execution_contract.json')
+  }
   if (contract.browser_coverage_contract_version !== BROWSER_COVERAGE_CONTRACT_VERSION) {
     fail(`browser_coverage_contract_version must be ${BROWSER_COVERAGE_CONTRACT_VERSION} (found ${contract.browser_coverage_contract_version})`)
   }
   if (!nonEmpty(contract.feature_id)) fail('feature_id is required')
   if (!/^[0-9a-f]{64}$/.test(trimmed(contract.plan_sha256))) fail('plan_sha256 must be the sha-256 hex digest of the final plan bytes')
-  ;(Array.isArray(contract.deferred_coverage) ? contract.deferred_coverage : []).forEach((row, i) => {
+  deferredCoverage.forEach((row, i) => {
     for (const field of DEFERRED_REQUIRED_FIELDS.filter((f) => !nonEmpty(row?.[f]))) {
       fail(`deferred_coverage[${i}]: ${field} is required — an unapproved deferral is silent trimming`)
     }
@@ -149,7 +161,8 @@ export function validateExecutionContract(contract) {
   }
   const failures = []
   const fail = (message) => failures.push(message)
-  envelopeFailures(contract, fail)
+  const deferredCoverage = arrayOrFail(contract.deferred_coverage, 'deferred_coverage', fail)
+  envelopeFailures(contract, deferredCoverage, fail)
   arrayOrFail(contract.knowledge_feedback, 'knowledge_feedback', fail).forEach((probe, i) => probeFailures(probe, i, fail))
   const campaigns = arrayOrFail(contract.campaigns, 'campaigns', fail)
   if (campaigns.length === 0) {
