@@ -31,6 +31,10 @@
       "count": 3
     },
     {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/cli/materializedInputTrace.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/cli/phaseTrace.mjs",
       "count": 6
     },

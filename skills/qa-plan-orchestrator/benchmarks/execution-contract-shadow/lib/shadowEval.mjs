@@ -87,7 +87,7 @@ export function partitionScenarios(planText, scenarios) {
     }
     included.push(scenario)
     if (fixture) {
-      if (!rows.has(fixture)) rows.set(fixture, { name: fixture, scenarios: [] })
+      if (!rows.has(fixture)) rows.set(fixture, { name: fixture, kind: 'strategy_object', scenarios: [] })
       rows.get(fixture).scenarios.push(scenario.title)
     }
   }
