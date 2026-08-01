@@ -17,6 +17,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordManifestDispatch } from '../../lib/trace/llmTrace.mjs'
+import { unitCallId } from '../../lib/trace/unitTrace.mjs'
 
 const PROMPT = 'You are a QA dependency classifier. Read the QA plan below and identify every file.'
 
@@ -135,6 +136,48 @@ describe('recordManifestDispatch', () => {
     const ids = (await llmRows()).map((row) => row.call_id)
     expect(new Set(ids).size).toBe(2)
   })
+
+  it.each([
+    ['execution', 'qa-scenario-executor', 'campaign_a:master'],
+    ['object_creation', 'qa-object-creator', 'Dashboard A'],
+  ])('uses the unit completion identity for %s fan-out', async (stage, agentName, unit) => {
+    const output = join(runDir, stage === 'execution' ? 'scenarios' : 'objects', unit, 'result.json')
+    mkdirSync(join(output, '..'), { recursive: true })
+    const manifestPath = writeManifest(`${stage}.json`, {
+      requests: [{
+        generation: 3,
+        openclaw: {
+          agentName,
+          args: { label: `run-${unit}`, task: 'do it', output_file: output },
+          env: { QA_BROWSER_UNIT_ID: unit },
+        },
+      }],
+    })
+
+    await recordManifestDispatch(runDir, { stage, attempt: 2, manifestPath })
+
+    expect((await llmRows())[0].call_id).toBe(unitCallId({
+      stage, attempt: 2, unit, generation: 3,
+    }))
+  })
+
+  it('keeps non-unit file creation on its manifest-derived identity', async () => {
+    const output = join(runDir, 'fixtures', 'data.csv')
+    mkdirSync(join(output, '..'), { recursive: true })
+    const manifestPath = writeManifest('standalone.json', {
+      requests: [{
+        openclaw: {
+          agentName: 'qa-standalone-file-creator',
+          args: { label: 'create-data', task: 'make data', output_file: output },
+          env: { QA_BROWSER_UNIT_ID: 'data.csv' },
+        },
+      }],
+    })
+
+    await recordManifestDispatch(runDir, { stage: 'object_creation', attempt: 1, manifestPath })
+
+    expect((await llmRows())[0].call_id).not.toContain('::unit::')
+  })
 })
 
 // THE NEGATIVE CONTRACT. stageTrace.mjs's header states it for the whole channel:
@@ -168,11 +211,11 @@ describe('recordManifestDispatch — never throws, whatever it is handed', () =>
     expect(await llmRows()).toHaveLength(0)
   })
 
-  // A sidecar that could not be written must leave prompt_path NULL rather than
-  // naming a file that is not there — the same rule qa-plan-orchestrator's
-  // recordLlmDispatch follows, and for the same reason.
-  it('nulls prompt_path when the sidecar cannot be written', async () => {
-    const unwritable = join(runDir, 'no-such-dir', 'output.json')
+  // Object/scenario manifests intentionally point at per-unit result directories
+  // that do not exist until the subagent starts. Trace capture happens before
+  // that spawn, so it owns creation of the prompt sidecar's parent directory.
+  it('creates a missing unit directory before writing the prompt sidecar', async () => {
+    const unwritable = join(runDir, 'not-created-yet', 'output.json')
     const manifestPath = writeManifest('m.json', {
       requests: [{ openclaw: { agentName: 'qa-dep-classifier', args: { label: 'l', task: PROMPT, output_file: unwritable } } }],
     })
@@ -180,6 +223,24 @@ describe('recordManifestDispatch — never throws, whatever it is handed', () =>
 
     const [row] = await llmRows()
     expect(row.output_path).toBe(unwritable)
-    expect(row.prompt_path).toBeNull()
+    expect(row.prompt_path).toBe(`${unwritable}.prompt.txt`)
+    expect(readFileSync(row.prompt_path, 'utf8')).toBe(PROMPT)
+  })
+
+  it('sets the sticky trace-loss flag when a prompt sidecar still cannot be written', async () => {
+    const blocker = join(runDir, 'parent-is-a-file')
+    writeFileSync(blocker, 'not a directory', 'utf8')
+    writeFileSync(join(runDir, 'run.json'), '{}\n', 'utf8')
+    const output = join(blocker, 'output.json')
+    const manifestPath = writeManifest('m.json', {
+      requests: [{ openclaw: { agentName: 'qa-dep-classifier', args: { label: 'l', task: PROMPT, output_file: output } } }],
+    })
+
+    await recordManifestDispatch(runDir, { stage: 'test_plan', attempt: 1, manifestPath })
+
+    expect((await llmRows())[0].prompt_path).toBeNull()
+    const state = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(state.trace_write_failures.count).toBe(1)
+    expect(state.trace_write_failures.last_reason).toMatch(/prompt sidecar/i)
   })
 })

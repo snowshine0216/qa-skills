@@ -239,19 +239,16 @@ describe('endStageTrace — the llm channel', () => {
     expect(terminal.reason).toContain('never.json')
   })
 
-  // A POST-COMPLETION stage dispatches and closes inside ONE process: it prints
-  // SPAWN_MANIFEST itself and returns state normally, so there is no pause and no
-  // later resume. Sweeping it here would read the output a second before the
-  // subagent has even been dispatched and record `failed` on a call that is about
-  // to succeed — a confident wrong answer in place of an open one.
-  it('does not sweep a post-completion stage, whose subagent has not run yet', async () => {
+  it('sweeps a post-completion stage when its resumed invocation closes', async () => {
     const ctx = await beginStageTrace(runDir, 'repro_report')
-    await recordManifestDispatch(runDir, { stage: 'repro_report', attempt: ctx.attempt, manifestPath: manifestFor(join(runDir, 'repro.md')) })
+    const outputPath = join(runDir, 'repro.md')
+    await recordManifestDispatch(runDir, { stage: 'repro_report', attempt: ctx.attempt, manifestPath: manifestFor(outputPath) })
+    writeFileSync(outputPath, '# report', 'utf8')
     await endStageTrace(ctx, {})
 
     const calls = kinds(readTrace(runDir), 'llm')
-    expect(calls).toHaveLength(1)
-    expect(calls[0].lifecycle).toBe('dispatched')
+    expect(calls).toHaveLength(2)
+    expect(calls.at(-1).lifecycle).toBe('completed')
   })
 
   it('leaves a stage that dispatched nothing with no llm rows at all', async () => {

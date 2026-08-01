@@ -13,9 +13,9 @@
 // file exactly as written for diagnosis — only a verified successful
 // promotion deletes it.
 
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { installObjectsManifest, readObjectsManifest } from './objectsRepository.mjs'
@@ -45,6 +45,11 @@ const CLASSIFIER_CEILING_BYTES = 256 * 1024
  */
 export function classifierStagingOutputPath(runDir) {
   return join(runDir, STAGING_DIRNAME, STAGING_SUBDIR, STAGING_FILENAME)
+}
+
+/** Stable raw-output archive used by the trace after staging is cleaned up. */
+export function classifierArchivedOutputPath(runDir) {
+  return join(runDir, 'context', 'dependency_classifier_output.json')
 }
 
 // Pure: normalize `aggregate` through the same partition/assemble round trip
@@ -157,6 +162,9 @@ export async function promoteClassifierOutput(runDir, stagingPath) {
     )
   }
 
+  const archivePath = classifierArchivedOutputPath(runDir)
+  await mkdir(dirname(archivePath), { recursive: true })
+  await writeFile(archivePath, raw, 'utf8')
   await rm(stagingPath, { force: true })
   return { aggregate: installed, canonicalDirectory: canonicalObjectsDirectory(runDir) }
 }

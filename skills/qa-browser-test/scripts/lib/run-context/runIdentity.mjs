@@ -23,6 +23,8 @@
 // reached — the migration dry run said so directly, `LATEST POINTERS (0)`.
 import { randomUUID } from 'node:crypto'
 import { nowIso } from '../../../../../lib/json-io.mjs'
+import { stampFinalizeProvenance, stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
+import { resolveRepoRoot } from './repoRoot.mjs'
 
 /** Pure-ish: a fresh run record. Impure only in the clock and the key. */
 export function defaultRun(runId) {
@@ -48,4 +50,15 @@ export function defaultRun(runId) {
 export function stampFinalization(run, taskStatus, timestamp) {
   if (taskStatus !== 'completed' || run?.finalized_at) return run
   return { ...run, finalized_at: timestamp }
+}
+
+/** I/O boundary: stamp the shared start provenance once, without mutating `run`. */
+export function stampRunStartProvenance(run, { mainRoot = resolveRepoRoot(), argv = [], flags } = {}) {
+  if (run?.version_at_start !== undefined) return run
+  return stampStartProvenance({ ...run }, { mainRoot, argv, flags })
+}
+
+/** I/O boundary: stamp the shared finalize provenance without mutating `run`. */
+export function stampRunFinalizeProvenance(run, { mainRoot = resolveRepoRoot() } = {}) {
+  return stampFinalizeProvenance({ ...run }, { mainRoot })
 }

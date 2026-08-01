@@ -25,11 +25,14 @@
 //
 // THE MODEL COMES FROM THE REGISTRY, never from the subagent. A subagent that
 // mis-states its own model is indistinguishable from one telling the truth.
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { resolveAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { buildLlmDispatch, llmCallsFromManifest } from '../../../../../lib/run-trace/llm.mjs'
+import { recordTraceWriteFailure } from '../../../../../lib/run-trace/stickyFlag.mjs'
+import { unitCallIdentityFromRequest } from './unitCallIdentity.mjs'
 
 function warn(runDir, detail) {
   // Same prefix and stream as the writer's own WARN, so a lost llm record reads
@@ -38,6 +41,7 @@ function warn(runDir, detail) {
 }
 
 const describe = (error) => (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+const runPath = (runDir, path) => (isAbsolute(path) ? path : resolve(runDir, path))
 
 /**
  * The verbatim prompt text for one manifest request, or null.
@@ -65,10 +69,13 @@ const promptTextOf = (request) => {
 async function writePromptSidecar(runDir, promptPath, text) {
   if (!promptPath || text === null) return null
   try {
+    await mkdir(dirname(promptPath), { recursive: true })
     await writeFile(promptPath, text, 'utf8')
     return promptPath
   } catch (error) {
-    warn(runDir, `prompt sidecar not written to ${promptPath}: ${describe(error)}`)
+    const reason = `prompt sidecar not written to ${promptPath}: ${describe(error)}`
+    warn(runDir, reason)
+    await recordTraceWriteFailure(runDir, { reason, at: nowIso() })
     return null
   }
 }
@@ -109,19 +116,21 @@ export async function recordManifestDispatch(runDir, { stage, attempt, manifestP
       // Matched by output path rather than by index: llmCallsFromManifest drops
       // the requests it cannot identify, so the two lists are not parallel.
       const request = requests.find((entry) => entry?.openclaw?.args?.output_file === call.outputPath)
-      const promptPath = await writePromptSidecar(runDir, call.promptPath, promptTextOf(request))
+      const outputPath = runPath(runDir, call.outputPath)
+      const promptPath = await writePromptSidecar(runDir, runPath(runDir, call.promptPath), promptTextOf(request))
       const { model, modelSource } = resolveAgentModel(call.agentName)
+      const unitIdentity = unitCallIdentityFromRequest({ stage, attempt, request })
 
       await appendTrace(runDir, buildLlmDispatch({
         stage,
         attempt,
         timestamp: nowIso(),
-        callId: call.callId,
+        callId: unitIdentity?.callId ?? call.callId,
         agentName: call.agentName,
         model,
         modelSource,
         manifestPath,
-        outputPath: call.outputPath,
+        outputPath,
         promptPath,
       }))
     }

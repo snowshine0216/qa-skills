@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import {
   promoteClassifierOutput,
+  classifierArchivedOutputPath,
   classifierStagingOutputPath,
 } from '../../lib/object-provisioning/classifierPromotion.mjs'
 import { readObjectsManifest, replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
@@ -104,6 +105,7 @@ describe('promoteClassifierOutput — happy path', () => {
     expect(result.aggregate).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(existsSync(stagingPath)).toBe(false)
+    expect(JSON.parse(readFileSync(classifierArchivedOutputPath(runDir), 'utf8'))).toEqual(FIXTURE)
   })
 
   it('accepts pretty-printed JSON from the agent — canonical bytes still come from the store', async () => {

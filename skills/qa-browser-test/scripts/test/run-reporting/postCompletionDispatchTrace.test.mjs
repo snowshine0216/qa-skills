@@ -91,11 +91,8 @@ describe('runReproReport — the dispatch it makes is recorded by the choke poin
     )
   })
 
-  // What the conversion actually changes in the trace, said out loud: the stage
-  // records a `spawn_pause` step and NO close, because nothing resumes a
-  // post-completion stage. Measured to cost nothing — the stage rollup takes its
-  // attempts from the cost channel (events.jsonl) and these stages bracket no
-  // lifecycle events, so the reserved row reads `not_run` either way.
+  // The dispatching invocation records a pause and no premature close. A later
+  // invocation observes the agent output and closes the same lifecycle attempt.
   it('records a spawn_pause step and leaves the stage open', async () => {
     await dispatch()
 
@@ -107,8 +104,7 @@ describe('runReproReport — the dispatch it makes is recorded by the choke poin
 
   // A run with nothing to re-verify writes no manifest and dispatches nothing, so
   // there is no call to record either — and it must NOT throw, or the orchestrator
-  // would be handed `SPAWN_MANIFEST: null` to dispatch. This is the branch that
-  // keeps the post-completion sweep exclusion load-bearing: it closes normally.
+  // would be handed `SPAWN_MANIFEST: null` to dispatch. It closes normally.
   it('returns normally and records nothing when there is no manifest to dispatch', async () => {
     runDir = makeRunDirFixture(base, { runId: 'BCIN-0000', scenarios: [{ id: 'scenario-01', status: 'pass' }] })
 

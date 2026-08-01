@@ -39,6 +39,11 @@ describe('declaredStageIo', () => {
     expect(empty).toEqual([])
   })
 
+  it('leaves no stage in STAGE_HANDLERS with an empty output set', () => {
+    const empty = Object.keys(STAGE_HANDLERS).filter((stage) => outs(declaredStageIo(stage, RUN_DIR)).length === 0)
+    expect(empty).toEqual([])
+  })
+
   it('declares the two state files loadState reads, for every stage', () => {
     for (const stage of Object.keys(STAGE_HANDLERS)) {
       const declared = paths(ins(declaredStageIo(stage, RUN_DIR)))
@@ -73,12 +78,45 @@ describe('declaredStageIo', () => {
   })
 
   it('declares what dependency_classification reads', () => {
-    expect(declaredStageIo('dependency_classification', RUN_DIR)).toEqual([
+    expect(ins(declaredStageIo('dependency_classification', RUN_DIR))).toEqual([
       ...STATE_IN,
       { direction: 'in', path: join(RUN_DIR, 'events.jsonl'), declared: false },
       { direction: 'in', path: join(RUN_DIR, 'context', 'qa_plan_input.md'), declared: true },
       { direction: 'in', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
     ])
+  })
+
+  it('attributes canonical stage artifacts without promising conditional branches', () => {
+    const expected = {
+      dependency_classification: ['objects_audit_report.md', 'dependency_classifier_output.json'],
+      profile_collection: ['profiles_snapshot.json'],
+      test_plan: ['coverage_execution_manifest.json'],
+      review: ['review_result.md'],
+      user_plan_approval: ['user_approval_result.json'],
+      execution: ['coverage_v3_metrics.json'],
+      final_report: ['run_usage.json'],
+      repro_report: ['reverification_report.md'],
+      suggestion_generation: ['improvement_suggestions.md'],
+      github_issues: ['product_defects_triage.json'],
+    }
+    for (const [stage, suffixes] of Object.entries(expected)) {
+      const rows = outs(declaredStageIo(stage, RUN_DIR))
+      for (const suffix of suffixes) {
+        const row = rows.find((candidate) => candidate.path.endsWith(suffix))
+        expect(row, `${stage} should attribute ${suffix}`).toBeTruthy()
+        expect(row.declared, `${stage} ${suffix} is branch-dependent`).toBe(false)
+      }
+    }
+  })
+
+  it('requires the GitHub suggestion disposition artifact on every completed github_issues phase', () => {
+    const row = outs(declaredStageIo('github_issues', RUN_DIR))
+      .find((candidate) => candidate.path.endsWith('github_issues_filed.json'))
+    expect(row).toEqual({
+      direction: 'out',
+      path: join(RUN_DIR, 'github_issues_filed.json'),
+      declared: true,
+    })
   })
 
   it('declares final_report’s one output beside the inputs it reads', () => {
@@ -87,7 +125,9 @@ describe('declaredStageIo', () => {
       { direction: 'in', path: join(RUN_DIR, 'final_report.md'), declared: false },
       { direction: 'in', path: join(RUN_DIR, 'events.jsonl'), declared: false },
       { direction: 'in', path: join(RUN_DIR, 'coverage_execution_manifest.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'execution_scope.json'), declared: false },
       { direction: 'out', path: join(RUN_DIR, 'final_report.md'), declared: true },
+      { direction: 'out', path: join(RUN_DIR, 'run_usage.json'), declared: false },
     ])
   })
 
@@ -97,6 +137,8 @@ describe('declaredStageIo', () => {
       { direction: 'in', path: join(RUN_DIR, 'coverage_execution_manifest.json'), declared: false },
       { direction: 'in', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
       { direction: 'in', path: join(RUN_DIR, 'final_report.md'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'reverification_report.md'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'reverification_data.json'), declared: false },
     ])
   })
 
@@ -131,11 +173,13 @@ describe('declaredStageIo', () => {
   // not on that allowlist. The omission is the boundary holding, not an oversight
   // — which is only safe to leave undeclared because the state files already put
   // every stage above an empty input set.
-  it('names neither legacy artifact literal, because the repository boundary owns them', () => {
+  it('attributes repository-owned legacy artifacts only to their producer stages', () => {
     for (const stage of Object.keys(STAGE_HANDLERS)) {
       for (const row of declaredStageIo(stage, RUN_DIR)) {
-        expect(row.path.endsWith('test_progress.md'), `${stage} ${row.path}`).toBe(false)
-        expect(row.path.endsWith('objects_to_create.json'), `${stage} ${row.path}`).toBe(false)
+        if (row.path.endsWith('test_progress.md')) expect(stage).toBe('test_plan')
+        if (row.path.endsWith('objects_to_create.json')) {
+          expect(['dependency_classification', 'object_creation']).toContain(stage)
+        }
       }
     }
   })

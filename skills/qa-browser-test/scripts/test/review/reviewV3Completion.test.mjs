@@ -1,7 +1,7 @@
 // Unit tests for review/reviewV3Completion.mjs — the enforced-coverage-contract-v3
 // short-circuit extracted from review/reviewStage.mjs's runReview.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isEnforcedV3Manifest, completeV3ReviewIfEnforced } from '../../lib/review/reviewV3Completion.mjs'
@@ -80,6 +80,10 @@ describe('completeV3ReviewIfEnforced', () => {
     process.env.QA_EXECUTION_CONTRACT_MODE = 'off'
     try {
       await expect(completeV3ReviewIfEnforced(state, { runDir })).rejects.toThrow(/rollout mode/)
+      const rows = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      expect(rows.find((row) => row.kind === 'gate')).toMatchObject({
+        stage: 'review', gate: 'v3_rollout_mode', verdict: 'fail',
+      })
     } finally {
       if (prior === undefined) delete process.env.QA_EXECUTION_CONTRACT_MODE
       else process.env.QA_EXECUTION_CONTRACT_MODE = prior

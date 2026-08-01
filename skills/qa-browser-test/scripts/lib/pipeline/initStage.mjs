@@ -13,6 +13,7 @@ import { enforceSeedLock } from './initSeedLock.mjs'
 import { ingestSeed } from './initSeedIngestion.mjs'
 import { prepareContextDir, writeRunScaffold } from './initScaffold.mjs'
 import { beginStrategyTestRun } from './strategyTestBegin.mjs'
+import { stampRunStartProvenance } from '../run-context/runIdentity.mjs'
 
 export async function runInit(state, opts) {
   const { task, run } = state
@@ -26,7 +27,9 @@ export async function runInit(state, opts) {
 
   if (task.stages.init.status === 'completed') return state
 
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
+  const { task: updatedTask, run: begunRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
+  const runFlags = String(process.env.QA_BROWSER_RUN_FLAGS || '').trim().split(/\s+/).filter(Boolean)
+  const updatedRun = stampRunStartProvenance(begunRun, { argv: runFlags })
 
   await debugInit(opts.runDir, task.run_id || 'unknown')
 

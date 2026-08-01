@@ -18,13 +18,15 @@
 // Reading back one's own dispatch rows to close them is the ordinary bookkeeping an
 // append-only log spanning two processes requires.
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../../../lib/run-trace/writer.mjs'
 import { buildLlmCompletion, classifyTokens, foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
 import { resolveAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { classifierArchivedOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 
 const NEVER_LANDED = 'the stage ended and the dispatched output never landed at'
+const runPath = (runDir, path) => (isAbsolute(path) ? path : resolve(runDir, path))
 
 // A truncated trailing line is skipped rather than thrown on: a crashed run is
 // exactly when this sweep matters, and the tail is the line most likely to be
@@ -55,9 +57,23 @@ async function readIfPresent(path) {
   }
 }
 
+async function resolvedOutputOf(runDir, call) {
+  const directPath = runPath(runDir, call.output_path)
+  const direct = await readIfPresent(directPath)
+  if (direct !== null || call.stage !== 'dependency_classification') {
+    return { output: direct, outputPath: directPath }
+  }
+  const archivePath = classifierArchivedOutputPath(runDir)
+  const archived = await readIfPresent(archivePath)
+  return archived === null
+    ? { output: null, outputPath: call.output_path }
+    : { output: archived, outputPath: archivePath }
+}
+
 async function closeOne(runDir, call, stageFailed) {
-  const output = await readIfPresent(call.output_path)
-  const promptText = call.prompt_path ? await readIfPresent(call.prompt_path) : null
+  const { output, outputPath } = await resolvedOutputOf(runDir, call)
+  const promptPath = call.prompt_path ? runPath(runDir, call.prompt_path) : null
+  const promptText = promptPath ? await readIfPresent(promptPath) : null
   const { tokens, tokenSource } = classifyTokens({ outputText: output, promptText })
   const { model, modelSource } = resolveAgentModel(call.agent_name)
 
@@ -70,11 +86,11 @@ async function closeOne(runDir, call, stageFailed) {
     model,
     modelSource,
     manifestPath: call.manifest_path,
-    outputPath: call.output_path,
-    promptPath: call.prompt_path,
+    outputPath,
+    promptPath,
     lifecycle: output === null ? 'failed' : 'completed',
     reason: output === null
-      ? `${NEVER_LANDED} ${call.output_path}${stageFailed ? ' (the stage failed)' : ''}`
+      ? `${NEVER_LANDED} ${outputPath}${stageFailed ? ' (the stage failed)' : ''}`
       : null,
     tokens,
     tokenSource,

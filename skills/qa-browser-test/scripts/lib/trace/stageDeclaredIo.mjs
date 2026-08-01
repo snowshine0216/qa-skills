@@ -40,6 +40,7 @@
 // All three stages declare the state files, so none of them renders empty. A
 // stage with no per-stage row is not a violation; one with a WRONG row is.
 import { join } from 'node:path'
+import { declaredOutputsFor } from './stageDeclaredOutputs.mjs'
 
 // run-context/workflowState.mjs loadState: `readJson(join(runDir, 'task.json'))`
 // and the same for run.json, on every stage without exception. This is the one
@@ -131,6 +132,7 @@ const STAGE_INPUTS = {
     { path: join(runDir, 'final_report.md'), declared: false },
     { path: join(runDir, 'events.jsonl'), declared: false },
     { path: join(runDir, 'coverage_execution_manifest.json'), declared: false },
+    { path: join(runDir, 'execution_scope.json'), declared: false },
   ],
   // run-reporting/reproReportBuilder.mjs:291 the frozen manifest, :321 the env
   // identity. final_report.md is declared because buildReproManifest:207 points
@@ -154,21 +156,6 @@ const STAGE_INPUTS = {
   ],
 }
 
-const STAGE_OUTPUTS = {
-  // initScaffold.mjs:50 writeJson(join(contextDir, 'environment.json'), …), plus
-  // loadState/saveState's two state files.
-  init: (runDir) => [
-    join(runDir, 'task.json'),
-    join(runDir, 'run.json'),
-    join(runDir, 'context', 'environment.json'),
-  ],
-  // finalReportStage.mjs: `const reportPath = join(opts.runDir, 'final_report.md')`
-  // — the one file whose absence the stage itself treats as failure.
-  final_report: (runDir) => [
-    join(runDir, 'final_report.md'),
-  ],
-}
-
 const stateInputs = (stage, runDir) => STATE_FILES.map((name) => ({
   path: join(runDir, name),
   declared: !OPTIONAL_STATE_STAGES.has(stage),
@@ -186,9 +173,9 @@ const stateInputs = (stage, runDir) => STATE_FILES.map((name) => ({
 export function declaredStageIo(stage, runDir) {
   if (!Object.hasOwn(STAGE_INPUTS, stage)) return []
   const inputs = [...stateInputs(stage, runDir), ...STAGE_INPUTS[stage](runDir)]
-  const outputs = Object.hasOwn(STAGE_OUTPUTS, stage) ? STAGE_OUTPUTS[stage](runDir) : []
+  const outputs = declaredOutputsFor(stage, runDir)
   return [
     ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
-    ...outputs.map((path) => ({ direction: 'out', path, declared: true })),
+    ...outputs.map((entry) => ({ direction: 'out', path: entry.path ?? entry, declared: entry.declared ?? true })),
   ]
 }

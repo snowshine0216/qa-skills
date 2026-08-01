@@ -21,5 +21,6 @@ export function renderSummaryCounts(summary) {
     `Blocked: ${summary.blocked}`,
     summary.unsupported ? `Unsupported: ${summary.unsupported}` : null,
     summary.conditional ? `Conditional (never unlocked): ${summary.conditional}` : null,
+    summary.out_of_scope ? `Out of scope: ${summary.out_of_scope}` : null,
   ].filter(Boolean).join('\n')
 }

@@ -7,6 +7,7 @@ import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { beginStageWithEvent, finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 import { appendSpawnEvent } from '../unit-commit/eventsLogger.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
+import { recordGateOutcome } from '../trace/gateTrace.mjs'
 
 const MANIFEST_FILENAME = 'coverage_execution_manifest.json'
 const APPROVAL_FILENAME = 'spawn_manifest_user_approval.json'
@@ -52,11 +53,24 @@ async function consume(state, opts, result) {
   const snapshot = await snapshotOf(opts.runDir)
   const dispatched = await readJson(join(opts.runDir, APPROVAL_FILENAME), null)
   const approvedSha = result.snapshot_sha256 ?? dispatched?.snapshot_sha256 ?? null
-  if (result.approved && approvedSha === snapshot.sha256) return complete(state, opts, snapshot)
+  if (result.approved && approvedSha === snapshot.sha256) {
+    await recordGateOutcome(opts.runDir, {
+      stage: 'user_plan_approval', gate: 'user_plan_approval_snapshot', verdict: 'pass',
+    })
+    return complete(state, opts, snapshot)
+  }
   if (result.approved) {
+    await recordGateOutcome(opts.runDir, {
+      stage: 'user_plan_approval', gate: 'user_plan_approval_snapshot', verdict: 'fail',
+      violations: [`approved snapshot ${approvedSha ?? 'missing'} does not match current ${snapshot.sha256}`],
+    })
     await rename(join(opts.runDir, RESULT_FILENAME), join(opts.runDir, `user_approval_result.stale.${snapshot.sha256.slice(0, 12)}.json`))
     return dispatch(state, opts, { begin: false })
   }
+  await recordGateOutcome(opts.runDir, {
+    stage: 'user_plan_approval', gate: 'user_plan_approval_snapshot', verdict: 'fail',
+    violations: [String(result.feedback ?? '').trim() || 'operator rejected the execution plan'],
+  })
   await unlink(join(opts.runDir, RESULT_FILENAME))
   await writeFile(join(opts.runDir, 'v3_user_feedback.md'), String(result.feedback ?? ''), 'utf8')
   const error = new Error('coverage-contract v3 approval was rejected; regenerate qa_execution_contract.json from planner feedback before resuming')
@@ -68,6 +82,9 @@ export async function runV3ApprovalStage(state, opts) {
   if (state.task.stages.user_plan_approval.status === 'completed') return state
   if (state.task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true') {
     const { task: startedTask, run: startedRun } = await beginStageWithEvent(state.task, state.run, 'user_plan_approval', { runDir: opts.runDir })
+    await recordGateOutcome(opts.runDir, {
+      stage: 'user_plan_approval', gate: 'user_plan_approval_snapshot', verdict: 'pass',
+    })
     const { task, run } = await finishStageWithEvent(startedTask, startedRun, 'user_plan_approval', { runDir: opts.runDir })
     return { ...state, task, run }
   }

@@ -42,6 +42,20 @@ describe('resolvePlannedScenarios', () => {
 })
 
 describe('buildFinalReportPrompt', () => {
+  it('renders the frozen execution scope and keeps excluded cases distinct from blocked', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-8194', runDir: '/abs/run',
+      summary: { total: 2, pass: 1, fail: 0, blocked: 0, out_of_scope: 1 },
+      scenarioResults: sampleResults, outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      executionScope: { expression: 'priority:P0', selected_ids: ['p0'], excluded_ids: ['p1'] },
+    })
+    expect(prompt).toContain('Execution Scope')
+    expect(prompt).toContain('priority:P0')
+    expect(prompt).toContain('Out of scope: 1')
+    expect(prompt).toContain('never classify excluded cases as blocked')
+  })
+
   it('embeds run metadata, status counts, per-scenario breakdown, and the output_file path', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-2681',

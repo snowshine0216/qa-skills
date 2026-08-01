@@ -25,6 +25,7 @@ import { deriveUnitStatuses } from './statusAggregate.mjs'
 import { propagationEventsForFailure } from './campaignScheduler.mjs'
 import { unreachableUnitEvents } from './unitReachability.mjs'
 import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
+import { eventsForView } from './scopedJournal.mjs'
 
 // `failure_kind` is a PROPAGATION DIRECTIVE — see campaignScheduler.propagationEventsForFailure
 // for what each one blocks. `unavailable` (#469) is the zero-blast-radius code: the one
@@ -106,7 +107,7 @@ export function applyFailurePropagation(view, document, unit, result) {
   const { status, failureKind } = normalizedResult(result)
   if (status === 'pass') return document
 
-  const propagated = propagationEventsForFailure(view, deriveUnitStatuses(view, document.events), {
+  const propagated = propagationEventsForFailure(view, deriveUnitStatuses(view, eventsForView(view, document.events)), {
     unit_id: unit.unit_id,
     failure_kind: failureKind,
     // Opt-in escape hatch: a result may declare `fixture_block_scope: "global"` to fan a
@@ -118,7 +119,7 @@ export function applyFailurePropagation(view, document, unit, result) {
     (all, event) => appendDerived(all, event, unit.unit_id),
     document.events,
   )
-  const events = unreachableUnitEvents(view, deriveUnitStatuses(view, propagatedEvents)).reduce(
+  const events = unreachableUnitEvents(view, deriveUnitStatuses(view, eventsForView(view, propagatedEvents))).reduce(
     (all, event) => appendDerived(all, event, unit.unit_id),
     propagatedEvents,
   )

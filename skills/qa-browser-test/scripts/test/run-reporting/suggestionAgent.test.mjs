@@ -8,8 +8,10 @@ describe('buildSuggestionSpawnRequest', () => {
   it('builds a SPAWN_MANIFEST: request with the correct output file', () => {
     const result = buildSuggestionSpawnRequest({ runId: 'R1', runDir: '/tmp/R1', strategyTestRunDir: '/runs/strategy/S1' })
     expect(result.manifestPath).toMatch(/spawn_manifest_suggestion\.json$/)
-    expect(result.outputPath).toMatch(/improvement_suggestions\.md$/)
+    expect(result.outputPath).toBe('/tmp/R1/improvement_suggestions.md')
     expect(result.manifest.requests[0].openclaw.args.label).toBe('improvement-suggester')
+    expect(result.manifest.requests[0].openclaw.args.output_file).toBe('/tmp/R1/improvement_suggestions.md')
+    expect(result.manifest.requests[0].openclaw.args.task).toContain('/tmp/R1/final_report.md')
   })
 
   it('embeds the absolute strategy-test cost_report.json path in the manifest task', () => {

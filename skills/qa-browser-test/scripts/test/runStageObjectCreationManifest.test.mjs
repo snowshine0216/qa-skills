@@ -570,6 +570,12 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
     expect(thrown).not.toBeNull()
     expect(thrown.code).toBe('OBJECTS_TO_CREATE_STALE')
 
+    const gateRows = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+      .filter((row) => row.kind === 'gate')
+    expect(gateRows).toContainEqual(expect.objectContaining({
+      stage: 'object_creation', gate: 'v3_object_freshness', verdict: 'fail',
+    }))
+
     expect(existsSync(join(runDir, 'spawn_manifest_objects.json'))).toBe(false)
     expect(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8')).toBe(beforeBytes) // no state change committed
   })

@@ -63,7 +63,8 @@ Optional:
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
-  --scenario <ids>                 Run only specified scenario IDs (comma-separated)
+  --scenario <selector>            Freeze execution to comma-separated IDs or priority:P0.
+                                   Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
   --repro-report <ISSUE_KEY>       Rebuild reverification_report.md for a completed run (backfill, no tests re-run)
 
@@ -413,6 +414,7 @@ DEBUG_FLAG=""
 DRY_RUN=""
 SKIP_CONFIRM=""
 SCENARIO_FILTER=""
+RUN_FLAG_NAMES=()
 RECONCILE_PROGRESS=""
 ENV_ARGS=()
 PROFILE_REGISTRY=""
@@ -429,6 +431,9 @@ reject_legacy_flag() {
 }
 
 while [[ $# -gt 0 ]]; do
+  if [[ "${1}" == --* ]]; then
+    RUN_FLAG_NAMES+=("${1}")
+  fi
   case "${1}" in
     --qa-plan)
       shift
@@ -527,7 +532,7 @@ while [[ $# -gt 0 ]]; do
       shift
       SCENARIO_FILTER="${1:-}"
       if [[ -z "${SCENARIO_FILTER}" ]]; then
-        printf 'Error: --scenario requires comma-separated IDs\n\n' >&2
+        printf 'Error: --scenario requires comma-separated IDs or priority:P0\n\n' >&2
         usage >&2
         exit 1
       fi
@@ -650,6 +655,7 @@ export RUN_ID
 export QA_PLAN
 export SCENARIO_TIMEOUT
 export BATCH_SIZE
+export QA_BROWSER_RUN_FLAGS="${RUN_FLAG_NAMES[*]}"
 if [[ -n "${SCENARIO_FILTER}" ]]; then
   export SCENARIO_FILTER
   log_info "Scenario filter: ${SCENARIO_FILTER}"

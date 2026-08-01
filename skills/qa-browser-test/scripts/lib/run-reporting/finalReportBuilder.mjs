@@ -74,9 +74,24 @@ function formatKnowledgeSaveSection(reason) {
   ].join('\n')
 }
 
+function formatExecutionScopeSection(scope) {
+  if (!scope) return ''
+  return [
+    '',
+    '### Execution Scope',
+    `- Selector: \`${scope.expression ?? 'all'}\``,
+    `- Selected execution units: ${(scope.selected_ids ?? []).length}`,
+    `- Out of scope: ${(scope.excluded_ids ?? []).length}`,
+    '- Preserve `out_of_scope` as a distinct non-failure outcome; never classify excluded cases as blocked.',
+    '- Cite `execution_scope.json` as the authoritative frozen scope.',
+    '',
+  ].join('\n')
+}
+
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
   coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
+  executionScope = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -151,7 +166,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 - ${counts.split('\n').join('\n- ')}
 - Duration: <minutes>
 - Test environment: <library URL from environment.json>
-${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
+${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatExecutionScopeSection(executionScope)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
 ## Pass / Fail / Blocked Matrix
 (one row per scenario)
 

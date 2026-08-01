@@ -1525,3 +1525,16 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
 ```
 
 (the double base64 is not a typo — helm base64-encodes the gzipped release, and k8s base64-encodes the secret)
+
+## 2026-08-01 — BCIN-8194 browser-pilot environment facts
+
+- The authoritative BCIN-8194 Library entry point is
+  `https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/auth/ui/loginPage`,
+  explicitly confirmed by the operator after correcting an earlier hostname typo. DNS maps
+  it to `10.23.39.175`. On 2026-08-01 direct TCP/443 timed out, while `curl` succeeded through
+  the inherited HTTP(S) proxy. Playwright CLI required the same proxy to be mapped explicitly
+  to `PLAYWRIGHT_MCP_PROXY_SERVER`; after that mapping, Chrome rendered the Library login page.
+  Distinguish this client proxy mismatch from an invalid URL or a product-test failure.
+- Mobile execution is out of scope for this pilot. Close frozen mobile `manual_required`
+  units as attributed `unsupported` with the reason that the operator explicitly approved
+  skipping mobile testing; never report those units as passed or browser-tested.

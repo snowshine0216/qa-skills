@@ -11,6 +11,7 @@ import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { assertObjectsFreshForV3, reconcileObjectsToCreate, everyReferencedObjectDemoted } from '../coverage-contract/v3ObjectReconcile.mjs'
 import { updateObjectStatus } from './objectsManifest.mjs'
+import { recordGateOutcome } from '../trace/gateTrace.mjs'
 
 // Safety net (Fix E) for the "mass-descope" case: every referencing iteration binding's
 // object got marked out_of_scope in one reconcile call, so the entire
@@ -52,7 +53,18 @@ export async function applyV3FreshnessReconcile(runDir, objectsToCreate) {
   const frozenManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   if (frozenManifest?.coverage_contract_version !== 3) return objectsToCreate
 
-  assertObjectsFreshForV3({ objectsToCreate, manifest: frozenManifest })
+  try {
+    assertObjectsFreshForV3({ objectsToCreate, manifest: frozenManifest })
+    await recordGateOutcome(runDir, {
+      stage: 'object_creation', gate: 'v3_object_freshness', verdict: 'pass',
+    })
+  } catch (error) {
+    await recordGateOutcome(runDir, {
+      stage: 'object_creation', gate: 'v3_object_freshness', verdict: 'fail',
+      violations: [error instanceof Error ? error.message : String(error)],
+    })
+    throw error
+  }
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
   const parsedPlan = parseQaPlan(qaPlanText)

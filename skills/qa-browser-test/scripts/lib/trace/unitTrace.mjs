@@ -28,6 +28,9 @@ import { measured, unmeasurable } from '../../../../../lib/run-trace/schema.mjs'
 import { objectContainerDir, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
 import { recordUnitObservedOutputs } from './observedIo.mjs'
+import { unitCallId } from './unitCallIdentity.mjs'
+
+export { unitCallId } from './unitCallIdentity.mjs'
 
 export const UNIT_DISPATCH_STEP = 'unit_dispatch'
 export const UNIT_COMMIT_STEP = 'unit_commit'
@@ -81,9 +84,6 @@ function classifyUnitTokens(usage) {
  * of a run's units would fold into a single call. A unit container distinguishes
  * its calls by DIRECTORY, so the unit id is the key.
  */
-export const unitCallId = ({ stage, attempt, unit, generation }) =>
-  `${stage}::${attempt}::unit::${unit}::${Number.isInteger(generation) ? generation : 1}`
-
 /** Pure: the one `llm` record for a unit, folded from its container. */
 export function buildUnitLlmRecord({ runId, stage, attempt, unit, runDir, meta, usage, timestamp } = {}) {
   const generation = Number.isInteger(meta?.attempt) ? meta.attempt : null

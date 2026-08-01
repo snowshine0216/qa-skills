@@ -125,14 +125,12 @@ describe('runV3Execution — guard order (characterization)', () => {
     expect(error?.message ?? '').not.toMatch(/retry cap reached/)
   })
 
-  // V4: opts.scenarioFilter narrows what counts as runnable. A filter that excludes the
-  // only unit leaves nothing runnable AND nothing exhausted, so the run falls through to
-  // the completion guards rather than dispatching.
-  it('V4: a scenarioFilter excluding every unit falls through to the completion guards', async () => {
+  // V4: a typo must not silently turn into an empty or full run.
+  it('V4: a scenarioFilter naming no manifest unit fails closed', async () => {
     writeJournal({ events: [], paused: false })
 
-    await expect(runV3Execution(makeState(), { runDir, scenarioFilter: ['no-such-unit'] }, manifest))
-      .rejects.toThrow(/non-terminal units but none are runnable|manual_required|run-accounting gates failed/)
+    await expect(runV3Execution(makeState(), { runDir, scenarioFilter: 'no-such-unit' }, manifest))
+      .rejects.toThrow(/unknown scenario id.*no-such-unit/)
   })
 
   // V5: the filter is an INCLUDE list, so naming the unit keeps it runnable — the mirror
@@ -140,7 +138,7 @@ describe('runV3Execution — guard order (characterization)', () => {
   it('V5: a scenarioFilter naming the unit keeps it runnable', async () => {
     writeJournal({ events: [], paused: false })
 
-    const error = await runV3Execution(makeState(), { runDir, scenarioFilter: [UNIT_ID] }, manifest)
+    const error = await runV3Execution(makeState(), { runDir, scenarioFilter: UNIT_ID }, manifest)
       .then(() => null, (e) => e)
 
     expect(error?.message ?? '').not.toMatch(/none are runnable/)
@@ -166,8 +164,11 @@ describe('runV3Execution — guard order (characterization)', () => {
   // two halves of the split; without V7, V6 could pass by swallowing real deadlocks too.
   it('V7: outstanding work with nothing in flight still throws, naming the stuck units', async () => {
     writeJournal({ events: [], paused: false })
+    const blockedContract = contract()
+    blockedContract.campaigns[0].depends_on = ['missing-campaign']
+    manifest = buildV3Manifest(blockedContract)
 
-    await expect(runV3Execution(makeState(), { runDir, scenarioFilter: ['no-such-unit'] }, manifest))
+    await expect(runV3Execution(makeState(), { runDir }, manifest))
       .rejects.toThrow(new RegExp(`none are runnable and none are in flight.*${UNIT_ID}`))
   })
 })

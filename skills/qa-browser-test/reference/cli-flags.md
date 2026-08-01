@@ -68,7 +68,7 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
-| `--scenario <ids>` | Run only specified scenario IDs (comma-separated) | No |
+| `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (`debug.md` in run dir) | No |
 | `--dry-run` | Run Stages 1–4 only; skip Stage 4.5 and execution | No |
@@ -109,6 +109,23 @@ Explicit, attributed repairs for a run that would otherwise be stuck or silently
 | `reingest-unit <runDir> --unit-id <unit_id>` | Force re-ingestion of ONE already-terminal v3 unit, appending a corrective event to `coverage_v3_unit_journal.json` from the current `scenarios/<unit_id>/result.json`. The journal is append-only last-event-wins, so a corrective event is always legal; this verb is the supported alternative to hand-appending one. Ordinary ingestion already re-ingests automatically when a unit's on-disk `meta.json` `attempt` EXCEEDS the attempt in its latest journal event — reach for this verb only when a correction was made at the same attempt number. Refuses a unit that is not in the frozen manifest, and a run with no frozen v3 manifest. Prints the status transition (`blocked -> pass`). |
 | `strategy-test-run rebind <qaRunDir> --run-dir <path> [--repo-root <path>]` | (From `bin/strategy-test-run`, not runStage.) Re-point a qa-browser-test run's `run.json` at a LIVE strategy-test run directory, and record the checkout it was rebound from. Use when the binding is stranded — most often because the git worktree the run began in was deleted, taking `output/strategy-test/runs/<ID>` with it. Validates the target exactly as a stage boundary does (directory exists, readable `run_state.json`, status `active`), so a rebind can never swap one dead path for another; a finalized run is refused. Preserves every other `run.json` field. Without this, `capture-finding` degrades to a silent no-op and the run keeps executing while recording nothing. |
 | `reset-dependency-classification <runDir>` | Reset Stage 2 (`dependency_classification`) to `pending` so re-running it regenerates `objects_to_create` restamped with the current plan's `source_plan_sha256`. Use when Stage 5 refuses with `OBJECTS_TO_CREATE_STALE` — the plan moved out from under Stage 2's original classification. Resets stage status only: the stale `objects_to_create/` directory is left in place, so Stage 2 will refuse to overwrite it with `OBJECTS_ALREADY_EXISTS` unless it is removed first. Without removing that directory too, the run stays wedged on the same staleness error. |
+
+## P0 Pilot Trace Verifier
+
+After a live pilot finalizes, verify the latest BCIN-8194 run directly through the dashboard API:
+
+```bash
+node skills/qa-browser-test/scripts/verifyPilotTrace.mjs \
+  --feature BCIN-8194 \
+  --scenario priority:P0 \
+  --dashboard-url http://localhost:4317
+```
+
+Pass requires a finalized run, measurable operator request and provenance, zero trace loss,
+a passing completeness gate, a frozen P0-only scope containing every P0 unit, no P1/P2
+execution dispatch, and prompt/input/output evidence (or an explicit not-run reason) for
+every reserved phase. Use `--run-id <id>` to audit a specific run. Exit codes are 0=pass,
+1=verification violations, and 2=usage/API failure.
 
 ## Profile Flags (all optional)
 

@@ -3,6 +3,10 @@
   "untracedDispatch": [],
   "traceEmitters": [
     {
+      "path": "skills/qa-browser-test/scripts/lib/trace/gateTrace.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-browser-test/scripts/lib/trace/llmSweep.mjs",
       "count": 1
     },
