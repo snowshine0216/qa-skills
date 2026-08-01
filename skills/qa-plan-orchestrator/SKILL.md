@@ -183,7 +183,7 @@ semantics from the Markdown (source: `scripts/lib/execution/executionContractBui
   implementation changes while GitHub evidence is `unavailable`; a P0/P1
   value-equivalence/feasibility/observability gate fails against the run's frozen
   evidence inventory; any check has an empty action/oracle or a campaign has zero
-  checks; a state-mutating campaign lacks a real reset contract; a P0/P1 gated-route
+  checks; a state-mutating campaign lacks a real reset contract; a gated-route
   campaign lacks a manual-gate owner + evidence schema (optional assignments file:
   `context/execution_gate_assignments_<KEY>.json`, `{ "<route>": { "owner", "evidence_schema" } }`);
   or an unapproved P2/P3 deferral exists. A sidecar that already exists but is
@@ -284,12 +284,12 @@ tests plus module headers under `scripts/lib/risk/`, `scripts/lib/spine/`, and
   shipped 9 undispatchable mobile units. The schema also rejects a route that contradicts
   its master surface, which catches the reverse error (a Library master declared `manual`,
   found in that feature's second plan run).
-- **Route-independent manual gates.** Routes in `manual`,
+- **Route-independent manual gates.** Routes in `api`, `manual`,
   `workstation_native_editor`, and `mobile` are completion-blocking regardless of
   browser progress: each gated campaign carries a `manual_gates[]` entry with
-  owner + evidence schema (P0/P1 refuses promotion without one). Required
+  owner + evidence schema (promotion refuses any unsigned gated campaign). Required
   non-browser gates remain completion-blocking in every rollout mode. **A plan with P0/P1
-  mobile or Workstation scenarios therefore needs
+  API, mobile, or Workstation scenarios therefore needs
   `context/execution_gate_assignments_<KEY>.json` before Phase 7 will promote it** — that
   is the intended loud failure, not an obstacle: it asks who closes the gate up front
   instead of discovering it after a 16-hour run. Downstream, `qa-browser-test`'s

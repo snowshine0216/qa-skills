@@ -51,7 +51,7 @@ describe('validateExecutionContract', () => {
     expect(validateExecutionContract(validContract())).toEqual({ ok: true, failures: [] })
   })
 
-  it('accepts a v2 explicit API target without a fabricated UI master', () => {
+  it('accepts a gated v2 API target without a fabricated UI master', () => {
     const contract = validContract({
       fixturesRequired: false,
       scenarios: [{
@@ -65,10 +65,25 @@ describe('validateExecutionContract', () => {
         iterates: [],
         rawText: 'Route: api',
       }],
+      manualGates: {
+        api: {
+          owner: 'api-qa',
+          evidence_schema: 'sanitized request + response + build + timestamp',
+        },
+      },
     })
 
     expect(contract.execution_contract_schema_version).toBe(2)
     expect(contract.campaigns[0].master).toBeNull()
+    expect(contract.campaigns[0].status).toBe('manual_required')
+    expect(contract.manual_gates).toEqual([
+      expect.objectContaining({
+        campaign_id: contract.campaigns[0].id,
+        route: 'api',
+        owner: 'api-qa',
+        evidence_schema: 'sanitized request + response + build + timestamp',
+      }),
+    ])
     expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
   })
 
@@ -108,6 +123,12 @@ describe('validateExecutionContract', () => {
   it('rejects a wrong browser coverage contract version and a bad plan digest', () => {
     expect(failuresOf((c) => ({ ...c, browser_coverage_contract_version: 2 }))).toMatch(/browser_coverage_contract_version must be 3/)
     expect(failuresOf((c) => ({ ...c, plan_sha256: 'not-a-digest' }))).toMatch(/plan_sha256 must be the sha-256/)
+  })
+
+  it('rejects consumer-owned frozen-unit fields in a planner sidecar', () => {
+    const failures = failuresOf((c) => ({ ...c, coverage_contract_version: 3, execution_units: [] }))
+    expect(failures).toMatch(/coverage_contract_version is consumer-owned/)
+    expect(failures).toMatch(/execution_units is consumer-owned/)
   })
 
   it('rejects empty check actions and oracles', () => {
@@ -193,12 +214,71 @@ describe('validateExecutionContract', () => {
     expect(failures).toMatch(/approved_by is required.*silent trimming/)
   })
 
+  it('rejects a P0 campaign marked deferred', () => {
+    expect(failuresOf((c) => {
+      c.campaigns[0].status = 'deferred'
+      return c
+    })).toMatch(/campaign cannot start deferred/)
+  })
+
+  it('rejects every other completion-exempt status on P0/P1 campaigns', () => {
+    for (const status of ['conditional', 'blocked', 'unsupported']) {
+      expect(failuresOf((c) => {
+        c.campaigns[0].status = status
+        return c
+      })).toMatch(new RegExp(`P0 campaign cannot start ${status}`))
+    }
+  })
+
+  it('rejects completion-exempt initial statuses after a priority downgrade', () => {
+    for (const status of ['conditional', 'blocked', 'unsupported']) {
+      expect(failuresOf((c) => {
+        c.campaigns[0].priority = 'P2'
+        c.campaigns[0].status = status
+        return c
+      })).toMatch(new RegExp(`P2 campaign cannot start ${status}`))
+    }
+  })
+
+  it('rejects a P2 deferred campaign because approved trims are contract metadata', () => {
+    const p2Risk = { ...RISK, priority: 'P2', transitions: ['deferred-transition'] }
+    const p2RiskId = riskVectorSemanticId(p2Risk)
+    const contract = validContract({
+      scenarios: [{
+        id: 'scenario-01', title: 'Deferred compatibility check', priority: 'P2', risk_refs: [p2RiskId],
+        steps: [{ action: 'Exercise the compatibility path', expected: 'The documented result is observed' }],
+        matrix: [{ surface: 'Library-Report', mode: 'authoring' }], iterates: [], rawText: '',
+      }],
+      riskVectors: [{ ...p2Risk, id: p2RiskId }],
+    })
+    contract.campaigns[0].status = 'deferred'
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/campaign cannot start deferred/)
+  })
+
+  it('rejects a deferred campaign after priority downgrade even with a matching approval', () => {
+    const contract = validContract()
+    contract.campaigns[0].priority = 'P2'
+    contract.campaigns[0].status = 'deferred'
+    contract.deferred_coverage = [{
+      risk_id: riskId,
+      estimated_cost: '1h',
+      reason: 'accepted',
+      approval_role: 'qa lead',
+      approved_by: 'operator',
+    }]
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/campaign cannot start deferred/)
+  })
+
   it('rejects probes outside the sanitized allowlist', () => {
     const probe = { probe_id: 'probe_00000000', display_id: 'FB-1', fixture: 'F', capability: 'author', evidence_required: ['surface', 'auth_token'], targets: ['strategy-knowledge'] }
     expect(failuresOf((c) => ({ ...c, knowledge_feedback: [probe] }))).toMatch(/"auth_token" is outside the sanitized allowlist/)
   })
 
-  it('requires owner and evidence schema on P0/P1 manual gates, and a gate for every gated route', () => {
+  it('requires a gate for every gated route and rejects unsigned P0/P1 gates', () => {
     const manual = validContract({
       scenarios: [{
         id: 'scenario-01', title: 'Manual-only verification', priority: 'P2', risk_refs: [riskId],
@@ -216,6 +296,60 @@ describe('validateExecutionContract', () => {
     const missingGate = structuredClone(manual)
     missingGate.manual_gates = []
     expect(validateExecutionContract(missingGate).failures.join('\n')).toMatch(/requires an explicit manual_gates\[\] entry/)
+  })
+
+  it('rejects a gated campaign whose status is not manual_required', () => {
+    const contract = validContract({
+      scenarios: [{
+        id: 'scenario-01', title: 'Verify the API response', priority: 'P0', risk_refs: [riskId],
+        route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
+        matrix: [], iterates: [], rawText: 'Route: api',
+      }],
+      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+    })
+    contract.campaigns[0].status = 'pending'
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/route "api" requires status "manual_required"/)
+  })
+
+  it('rejects manual_required status on an ungated route', () => {
+    const contract = validContract()
+    contract.campaigns[0].status = 'manual_required'
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/status "manual_required" requires a gated route/)
+  })
+
+  it('rejects a manual gate whose route does not match its campaign', () => {
+    const contract = validContract({
+      scenarios: [{
+        id: 'scenario-01', title: 'Verify the API response', priority: 'P0', risk_refs: [riskId],
+        route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
+        matrix: [], iterates: [], rawText: 'Route: api',
+      }],
+      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+    })
+    contract.manual_gates[0].route = 'manual'
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/gate route "manual" does not match campaign route "api"/)
+  })
+
+  it('requires owner and evidence schema on lower-priority gated campaigns', () => {
+    const p2Risk = { ...RISK, priority: 'P2', transitions: ['telemetry-sampled'] }
+    const p2RiskId = riskVectorSemanticId(p2Risk)
+    const contract = validContract({
+      scenarios: [{
+        id: 'scenario-01', title: 'Sample API telemetry', priority: 'P2', risk_refs: [p2RiskId],
+        route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response is captured' }],
+        matrix: [], iterates: [], rawText: 'Route: api',
+      }],
+      riskVectors: [{ ...p2Risk, id: p2RiskId }],
+    })
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/campaign CMP-1 requires an explicit gate owner and evidence schema/)
   })
 
   it('rejects unresolved depends_on and duplicate campaign ids', () => {
@@ -247,6 +381,25 @@ describe('validateExecutionContract', () => {
     expect(failuresOf((c) => ({ ...c, campaigns: 'nope' }))).toMatch(/campaigns must be an array/)
     expect(failuresOf((c) => ({ ...c, knowledge_feedback: 'nope' }))).toMatch(/knowledge_feedback must be an array/)
     expect(failuresOf((c) => { c.campaigns[0].checks[0].values = 'nope'; return c })).toMatch(/values must be an array/)
+  })
+
+  it('rejects non-array manual_gates without throwing', () => {
+    expect(failuresOf((c) => ({ ...c, manual_gates: {} }))).toMatch(/manual_gates must be an array/)
+  })
+
+  it('rejects duplicate manual gates for one campaign', () => {
+    const contract = validContract({
+      scenarios: [{
+        id: 'scenario-01', title: 'Verify the API response', priority: 'P0', risk_refs: [riskId],
+        route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
+        matrix: [], iterates: [], rawText: 'Route: api',
+      }],
+      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+    })
+    contract.manual_gates.push(structuredClone(contract.manual_gates[0]))
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/duplicates manual gate for campaign/)
   })
 
   it('validates id_migrations row shape when present', () => {
