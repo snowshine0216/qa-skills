@@ -34,19 +34,51 @@ owns `environment_prerequisites[]` and `scenario_dependencies[]`. An empty
 `strategy_objects[]` means no object creation work; it does not make the dependency evidence
 disappear.
 
+### Interface
+
+`emitObjectsManifest` gains an opt-in `classifyDependencies` boolean, defaulting to `false` so
+legacy object-creation callers remain byte-for-byte compatible. Its additive return fields are:
+
+- `fixturesRequired`: `true` for Form A, `false` for Form B, and `null` for a missing/malformed
+  Pre-Requisites contract;
+- `dependencyClassification`: `available`, `failed`, or `not_requested`.
+
+With `classifyDependencies: true`, a Form-B plan dispatches the existing classifier. A successful
+aggregate returns `fixturesRequired: false` plus `dependencyClassification: available`; classifier
+failure returns `failed` and must not become plan-level `none_required`. The existing
+`OrchestratorSpawnSignal` still propagates before any return value exists.
+
+Contract assembly receives `dependencyClassification` independently from `fixturesRequired`.
+Pure-builder callers default to `not_requested`, preserving their existing Form-B behavior. The
+Phase 7 risk-contract path always requests classification and therefore accepts a Form-B
+`none_required` disposition only when the classifier explicitly emitted it.
+
 ## Data flow
 
 1. Phase 7 identifies Form B from the plan's Pre-Requisites section.
-2. The execution-contract preparation path requests dependency classification even though object
-   creation is not required.
+2. The execution-contract preparation path calls `emitObjectsManifest` with
+   `classifyDependencies: true` even though object creation is not required.
 3. The classifier writes the existing aggregate schema with empty object arrays when appropriate.
 4. Contract assembly receives two independent facts:
    - plan-level object-fixture requirement: `false`;
-   - classifier scenario dependencies and typed prerequisites.
+   - dependency-classification status plus classifier scenario dependencies and typed
+     prerequisites.
 5. Schema validation rejects any P0/P1 campaign whose dependency disposition is still `unbound`.
 
 Legacy callers that use `emitObjectsManifest` only to decide object creation retain the current
 Form-B skip unless they explicitly request dependency classification.
+
+Binding precedence remains compatible and deterministic:
+
+1. An exact-title `scenario_dependencies[]` row wins.
+2. Otherwise, exact-title membership in a typed prerequisite's `scenarios[]` derives a `bound`
+   disposition. This preserves older classifier aggregates.
+3. Otherwise, a Phase 7 run whose classification was requested resolves `unbound`; only a legacy
+   `not_requested` caller may retain the old plan-level Form-B `none_required` fallback.
+
+A plan with no Pre-Requisites section is malformed, not Form B. It returns
+`fixturesRequired: null` and `dependencyClassification: failed`; Phase 7 remains fail-closed and
+does not reinterpret the absence as an object-free declaration.
 
 ## Error handling
 
@@ -67,6 +99,15 @@ Use one integration-style tracer test through `promoteAndWriteFinalPlan`:
    `dependency_binding: none_required`.
 3. After the minimal implementation, run the focused Phase 7/execution suites, all three ratchets,
    and full `npm test` before shipping.
+
+Then add one behavior at a time through the same public seam:
+
+- explicit Form-B classifier `none_required` promotes;
+- classifier failure or malformed/missing output leaves P0/P1 `unbound` and writes no final plan;
+- an unresolved `{kind, name}` reference stays `unbound`;
+- a missing Pre-Requisites section is not treated as Form B;
+- the existing spawn-propagation test remains green; and
+- legacy callers that omit `classifyDependencies` retain the Form-B no-dispatch behavior.
 
 ## Rejected alternatives
 
