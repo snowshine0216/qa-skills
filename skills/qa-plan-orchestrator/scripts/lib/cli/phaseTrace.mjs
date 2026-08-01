@@ -87,9 +87,12 @@ async function appendDeclaredIo(ctx, direction) {
   const task = direction === 'out' ? readTask(ctx.runDir) : ctx.task
   const diskRound = Number(task?.[`${ctx.stage}_disk_round`] || 0)
   const round = direction === 'out' && diskRound > 0 ? diskRound : ctx.attempt
-  const resolvedPrerequisites = direction === 'in'
-    ? await resolveReadablePhasePrerequisiteFiles(ctx.stage, ctx.featureId, ctx.runDir, task)
-    : undefined
+  let resolvedPrerequisites
+  if (direction === 'in') {
+    try {
+      resolvedPrerequisites = await resolveReadablePhasePrerequisiteFiles(ctx.stage, ctx.featureId, ctx.runDir, task)
+    } catch { resolvedPrerequisites = undefined }
+  }
   const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, task, { round, resolvedPrerequisites })
   for (const entry of declared) {
     if (entry.direction !== direction) continue

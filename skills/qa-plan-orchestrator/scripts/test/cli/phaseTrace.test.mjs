@@ -352,6 +352,22 @@ describe('the negative contract — trace never becomes the thing that breaks a 
     await expect(beginPhaseTrace('phase2', FEATURE, missing)).resolves.toBeDefined()
   })
 
+  it('beginPhaseTrace degrades to generic prerequisites when a review artifact pair is partial', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({
+        phase5a_round: 2,
+        latest_draft_path: 'drafts/qa_plan_phase5a_r2.md',
+      }),
+      [`context/review_notes_${FEATURE}_phase5a_r2.md`]: '# notes without its delta',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5b', FEATURE, runDir)
+      const records = readTrace(runDir)
+      expect(stages(records)).toMatchObject([{ stage: 'phase5b', lifecycle: 'open' }])
+      expect(ios(records).some((row) => row.path === join(runDir, 'context', `review_notes_${FEATURE}.md`))).toBe(true)
+      expect(ctx.stage).toBe('phase5b')
+    })
+  })
+
   it('endPhaseTrace never throws when the trace file cannot be written', async () => {
     await withRunDir({}, async (runDir) => {
       const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)

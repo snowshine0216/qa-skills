@@ -181,6 +181,24 @@ describe('physical fixture normalization — alias rows keep their scenarios/cov
     expect(manifest.iteration_fixture_bindings.map((b) => b.fixture_name)).toEqual(['Flat structure', 'Column-axis metric report'])
   })
 
+  it('remaps typed scenario dependency references from aliases to the canonical fixture name', () => {
+    const manifest = {
+      strategy_objects: distinctAliasRows,
+      scenario_dependencies: [{
+        scenario: 'scenario-08',
+        status: 'bound',
+        prerequisites: [{ name: 'Flat structure', kind: 'strategy_object' }],
+      }],
+    }
+
+    const normalized = normalizeObjectsManifest(manifest)
+
+    expect(normalized.scenario_dependencies[0].prerequisites).toEqual([
+      { name: 'RPT_ColMetricFlat', kind: 'strategy_object' },
+    ])
+    expect(manifest.scenario_dependencies[0].prerequisites[0].name).toBe('Flat structure')
+  })
+
   it('passes the qa-browser-test referential-integrity validator after alias recovery', async () => {
     const { validateFixtureCoverage } = await import('../../../../qa-browser-test/scripts/lib/coverage-contract/fixtureCoverage.mjs')
     const manifest = {
