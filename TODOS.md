@@ -1,5 +1,13 @@
 # TODOS
 
+## QA browser-test trace parity follow-ups (v0.15.91.0)
+
+- [ ] **Validate post-completion artifacts structurally and distinguish absence from filesystem failure.** A truncated nonempty report currently suppresses regeneration, while permission and I/O failures are treated like a missing file.
+- [ ] **Put a bounded timeout on `verifyPilotTrace.mjs` dashboard requests.** An accepted connection that stops responding can otherwise hang the required pilot exit gate.
+- [ ] **Fail closed when gate tracing lacks run, stage, or gate identity.** Missing attribution currently drops the gate record silently instead of surfacing sticky trace failure.
+- [ ] **Make exact-ID execution scopes dependency-aware.** Reject a selected unit whose prerequisite is excluded with an actionable error, or close the scope transitively, rather than reaching scheduler deadlock.
+- [ ] **Lease post-completion handler execution across concurrent resumes.** Lifecycle JSONL rows deduplicate, but simultaneous report or GitHub-issue handlers can still repeat external side effects.
+
 ## BCIN-8194 Arm A Phase 7 follow-ups (v0.15.89.0)
 
 - [ ] **Represent manual admin REST/I-Server campaigns with an honest non-UI execution coordinate.** Phase 7 cannot promote `CMP-2` or `CMP-6` because neither has a legal master; do not attach an unrelated Library UI coordinate merely to satisfy the contract.

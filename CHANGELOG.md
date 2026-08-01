@@ -1,3 +1,20 @@
+## [0.15.91.0] - 2026-08-01
+
+### Added
+
+- **`qa-browser-test --scenario` freezes priority or exact-ID execution scope across every resume.** P0 pilots can exclude lower-priority units without later flagless or conflicting resumes expanding the run.
+- **Browser-test phases expose complete dashboard trace lineage.** Operator input, declared phase I/O, LLM prompts and outputs, produced artifacts, structured gates, and run provenance remain attributable through dispatch, retry, and post-completion work.
+
+### Changed
+
+- **Scoped v3 scheduling preserves the canonical journal.** Status, completion, and amplification calculations project selected-unit events while excluded scenario history remains intact.
+- **Playwright startup inherits standard HTTP proxy configuration.** Lab Library sessions can reuse `HTTP_PROXY` and `HTTPS_PROXY` through the browser MCP proxy setting.
+
+### Fixed
+
+- **Trace durability fails closed around state and artifact boundaries.** Sticky recorder failures, atomic state writes, final provenance, prompt sidecars, and traced post-completion lifecycles prevent successful-looking runs with missing audit evidence.
+- **Resume selector conflicts are rejected before reconciliation or stage execution.** The first accepted selector is atomically persisted even when a pre-execution stage exits at a spawn boundary.
+
 ## [0.15.90.0] - 2026-08-01
 
 ### Changed
