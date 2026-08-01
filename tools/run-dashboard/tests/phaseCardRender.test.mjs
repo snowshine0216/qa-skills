@@ -273,3 +273,50 @@ describe('failed step details are rendered as failures', () => {
     expect([...node.querySelectorAll('.tag.red')].map((tag) => tag.textContent)).toContain('failed')
   })
 })
+
+describe('resolved workflow context is explicit on phase cards', () => {
+  const run = detail().run
+
+  it('renders a resolved return_to_phase as historical rather than current state', () => {
+    const phase = {
+      ...detail().phases[0],
+      stage: 'phase5b',
+      return_resolution: {
+        target: 'phase5a', status: 'resolved', reason: 'historical invocation input — phase5b subsequently closed',
+      },
+    }
+    const text = win.phaseRow(run, phase).textContent
+    expect(text).toContain('Return request resolved')
+    expect(text).toContain('phase5a')
+    expect(text).toContain('historical invocation input')
+  })
+
+  it('renders carried-evidence closure on the Phase 0.5 card', () => {
+    const phase = {
+      ...detail().phases[0],
+      stage: 'phase0_5',
+      closure_context: {
+        mode: 'carried_evidence',
+        source_run_id: '20260717T011413Z-6d796d22',
+        reason: 'Figma evidence was carried forward; live Figma authentication was not rerun',
+      },
+    }
+    const text = win.phaseRow(run, phase).textContent
+    expect(text).toContain('Closed using carried evidence')
+    expect(text).toContain('live Figma authentication was not rerun')
+    expect(text).toContain('20260717T011413Z-6d796d22')
+  })
+})
+
+describe('artifact lookup paths are clickable in the artifact viewer', () => {
+  it('links run-relative paths without using HTML interpretation', () => {
+    const run = detail().run
+    const artifact = { name: 'artifact_lookup_BCIN-8194.md', path: `${RUN_DIR}/context/artifact_lookup_BCIN-8194.md` }
+    const node = win.artifactViewerContent(run, artifact, 200,
+      '| 1 | `github_context` | `context/github_raw_diff_BCIN-8194/PR-16224.patch` | github |')
+    const link = node.querySelector('a')
+    expect(link).not.toBeNull()
+    expect(link.getAttribute('title')).toBe('context/github_raw_diff_BCIN-8194/PR-16224.patch')
+    expect(node.textContent).toContain('github_context')
+  })
+})

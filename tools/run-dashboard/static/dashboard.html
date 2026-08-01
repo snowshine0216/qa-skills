@@ -1120,6 +1120,22 @@ function phaseRow(run, phase) {
     ]))
   }
 
+  if (phase.return_resolution) {
+    body.appendChild(el('div', { cls: 'callout' }, [
+      el('b', { text: 'Return request resolved. ' }),
+      phase.return_resolution.target + ' is a ' + phase.return_resolution.reason + '.',
+    ]))
+  }
+
+  if (phase.closure_context && phase.closure_context.mode === 'carried_evidence') {
+    body.appendChild(el('div', { cls: 'callout' }, [
+      el('b', { text: 'Closed using carried evidence. ' }),
+      phase.closure_context.reason + (phase.closure_context.source_run_id
+        ? ' Source run: ' + phase.closure_context.source_run_id + '.'
+        : '.'),
+    ]))
+  }
+
   if (phase.outstanding_count > 0) {
     body.appendChild(el('div', { cls: 'blk' }, [
       el('h4', { text: 'still outstanding at finalize — completeness violations' }),
@@ -1869,7 +1885,7 @@ function $L3(artifact, status, servedSha, text) {
         el('span', { cls: 'path', text: artifact.path }),
         el('span', { cls: 'meta', text: 'HTTP ' + status }),
       ]),
-      el('div', { cls: 'viewer-bd', text: status === 200 ? text : 'could not read this artifact: ' + text }),
+      artifactViewerContent(state.detail && state.detail.run, artifact, status, text),
       el('div', { cls: 'viewer-ft' }, [
         el('span', { text: 'sha256 on disk  ' + (servedSha || '—') }),
         el('span', { text: 'sha256 in report  ' + (artifact.sha256 || '—') }),
@@ -1878,6 +1894,25 @@ function $L3(artifact, status, servedSha, text) {
     ]),
   ]))
   return root
+}
+
+function artifactViewerContent(run, artifact, status, text) {
+  const content = status === 200 ? text : 'could not read this artifact: ' + text
+  const node = el('div', { cls: 'viewer-bd' })
+  if (status !== 200 || !run || !String(artifact.name || '').startsWith('artifact_lookup_')) {
+    node.textContent = content
+    return node
+  }
+
+  const pattern = /`((?:context|drafts)\/[^`\n]+|phase1_[^`\n]+_output\.md|coverage_preservation_audit_[^`\n]+\.json)`/g
+  let cursor = 0
+  for (const match of content.matchAll(pattern)) {
+    node.appendChild(document.createTextNode(content.slice(cursor, match.index)))
+    node.appendChild(artifactAnchor(run, match[1], match[1]))
+    cursor = match.index + match[0].length
+  }
+  node.appendChild(document.createTextNode(content.slice(cursor)))
+  return node
 }
 
 // ══ navigation ══════════════════════════════════════════════════════════════
