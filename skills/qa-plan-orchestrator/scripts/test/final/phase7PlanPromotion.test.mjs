@@ -251,7 +251,27 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     return runDir
   }
 
-  const promote = () => promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null })
+  const classifyFormB = async ({ outputPath }) => {
+    writeFileSync(outputPath, JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
+      environment_prerequisites: [],
+      scenario_dependencies: [{
+        scenario: 'Toggle hierarchical sort and apply',
+        status: 'none_required',
+        prerequisites: [],
+      }],
+    }))
+    return { written: true }
+  }
+
+  const promote = () => promoteAndWriteFinalPlan({
+    featureId: FEATURE_ID,
+    runDir,
+    state: baseState(),
+    pendingReview: null,
+    classifyFn: classifyFormB,
+  })
 
   it('legacy-inert: a run without risk machinery promotes as before and writes NO sidecar', async () => {
     runDir = makeRunDir()
@@ -359,6 +379,65 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
       status: 'bound',
       prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
     }))
+  })
+
+  it('classifies Form-B typed dependencies without turning them into object fixtures', async () => {
+    makeRiskRunDir()
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, JSON.stringify({
+          standalone_files: [],
+          strategy_objects: [],
+          environment_prerequisites: [{
+            name: 'AUTH_Editor', kind: 'account', scenarios: ['Toggle hierarchical sort and apply'],
+          }],
+          scenario_dependencies: [{
+            scenario: 'Toggle hierarchical sort and apply', status: 'bound',
+            prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+          }],
+        }))
+        return { written: true }
+      },
+    })
+
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+    expect(contract.campaigns[0].dependency_binding).toEqual(expect.objectContaining({
+      status: 'bound',
+      prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+    }))
+  })
+
+  it('refuses Form-B promotion when dependency classification reports no output', async () => {
+    makeRiskRunDir()
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: async () => ({ written: false, error: 'classifier unavailable' }),
+    })).rejects.toThrow(/unbound.*P0\/P1/i)
+
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('refuses Form-B promotion when classifier output is malformed', async () => {
+    makeRiskRunDir()
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, 'not json')
+        return { written: true }
+      },
+    })).rejects.toThrow(/not parsable JSON/i)
+
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })
 
   it('accepts an explicit per-scenario none_required disposition in a Form-A plan', async () => {

@@ -1,4 +1,4 @@
-// Task 6 Step 4: the Phase-7 I/O edge for qa_execution_contract.json. Loads
+// Task 6 Step 4: Phase-7 I/O edge for qa_execution_contract.json. Loads
 // the run's risk ledger / evidence state / frozen evidence inventory / spine /
 // objects manifest, evaluates every promotion-refusal rule BEFORE anything is
 // written, builds the sidecar via the pure builder, validates it against the
@@ -7,10 +7,9 @@
 //   1. (Task 2) isFinalizationBlockedByGithubEvidence — Jira names
 //      implementation changes + GitHub evidence `unavailable` refuses promotion.
 //   2. (Task 4B) the priority-aware value-equivalence check runs with the
-//      run's frozen evidence inventory — REUSING postValidatePhase5a's gate
-//      machinery (buildFrozenEvidenceResolver + evaluateSpineFixtureGate),
-//      never a duplicate (references/phase4b-contract.md "Value Equivalence
-//      Enforcement").
+//      run's frozen evidence inventory — REUSING postValidatePhase5a's gate machinery
+//      (buildFrozenEvidenceResolver + evaluateSpineFixtureGate),
+//      never a duplicate (references/phase4b-contract.md "Value Equivalence Enforcement").
 // Legacy-inert: a run whose coverage ledger has no risk_vectors[] machinery
 // skips emission entirely and promotes as before — but a sidecar that already
 // EXISTS and is invalid (or has no risk machinery behind it) is a hard error,
@@ -106,13 +105,8 @@ async function assertEquivalenceResolved(runDir, featureId) {
   return resolveObservableSubstitutions(spine, resolves)
 }
 
-// Reasons emitObjectsManifest returns when the PLAN ITSELF (not a classifier
-// failure) says no fixtures are needed — the only signal that legitimizes a
-// campaign's fixture_binding: 'none_required' rather than 'unbound'.
-const NO_FIXTURES_NEEDED_RE = /no (additional )?fixtures required|no Pre-Requisites section/i
-
 // Finding 1(a): resolve the SAME fixture manifest writeFinalizationCompanions
-// eventually writes, but BUILD it here — in memory, before the plan/sidecar
+// eventually writes, but build it here — in memory, before the plan/sidecar
 // are written — so the contract builder sees real fixture bindings on the
 // primary first-run path instead of a not-yet-emitted objects_to_create.json.
 // Reuses emitObjectsManifest's own idempotency (existsSync-guarded): a resumed
@@ -126,13 +120,22 @@ async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyF
   if (!sourcePath) {
     const manifest = await readJson(objectsPath, null)
     await traceMaterializedInput({ runDir, stage: 'phase7' }, objectsPath)
-    return { manifest, fixturesRequired: null }
+    return { manifest, fixturesRequired: null, dependencyClassification: 'failed' }
   }
-  const result = await emitObjectsManifest({ planPath: sourcePath, outputPath: objectsPath, featureId, classifyFn })
-  const fixturesRequired = result.written ? true : (NO_FIXTURES_NEEDED_RE.test(result.reason ?? '') ? false : null)
+  const result = await emitObjectsManifest({
+    planPath: sourcePath,
+    outputPath: objectsPath,
+    featureId,
+    classifyFn,
+    classifyDependencies: true,
+  })
   const manifest = await readJson(objectsPath, null)
   await traceMaterializedInput({ runDir, stage: 'phase7' }, objectsPath)
-  return { manifest, fixturesRequired }
+  return {
+    manifest,
+    fixturesRequired: result.fixturesRequired,
+    dependencyClassification: result.dependencyClassification,
+  }
 }
 
 // Build + validate the contract from the EXACT final-plan bytes about to be
@@ -154,7 +157,11 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
   await assertGithubEvidenceUsable(runDir, featureId)
   const observablePlan = await assertEquivalenceResolved(runDir, featureId)
 
-  const { manifest: rawManifest, fixturesRequired } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
+  const {
+    manifest: rawManifest,
+    fixturesRequired,
+    dependencyClassification,
+  } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
   const manifest = normalizeObjectsManifest(rawManifest)
   const manualGates = await readJson(join(runDir, 'context', `execution_gate_assignments_${featureId}.json`), {})
   const contract = buildExecutionContract({
@@ -172,6 +179,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
     ],
     scenarioDependencies: manifest?.scenario_dependencies ?? [],
     fixturesRequired,
+    dependencyClassification,
     manualGates: manualGates ?? {},
     observableSubstitutions: observablePlan.substitutions,
     observableEscalations: observablePlan.escalations,

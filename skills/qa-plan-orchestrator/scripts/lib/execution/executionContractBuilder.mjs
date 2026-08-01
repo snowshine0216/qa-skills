@@ -85,13 +85,14 @@ function indexFixturesByScenario(fixtures) {
   return index
 }
 
-function buildCampaigns({ scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies, fixturesRequired, observableEscalations, ctx }) {
+function buildCampaigns({ scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies, fixturesRequired, dependencyClassification, observableEscalations, ctx }) {
   const migrate = new Map((Array.isArray(idMigrations) ? idMigrations : []).map((row) => [trimmed(row.from_id), trimmed(row.to_id)]))
   const fixtureByScenario = indexFixturesByScenario(fixtures)
   const dependencyForScenario = indexScenarioDependencies({
     prerequisites: prerequisites.length > 0 ? prerequisites : fixtures,
     scenarioDependencies,
     fixturesRequired,
+    dependencyClassification,
   })
   const dependencyByScenario = new Map(scenarios.map((scenario) => [trimmed(scenario?.title), dependencyForScenario(scenario?.title)]))
   const metas = applyObservableEscalations(scenarios, observableEscalations).map((scenario) => deriveScenarioMeta(scenario, {
@@ -111,6 +112,7 @@ export function buildExecutionContract({
   deferredCoverage = [], evidenceNamedCoordinates = [], fixtures = [], manualGates = {},
   prerequisites = [], scenarioDependencies = [],
   selection = {}, previous = null, fixturesRequired = false,
+  dependencyClassification = 'not_requested',
   observableSubstitutions = {}, observableEscalations = {},
 } = {}) {
   const riskById = indexRisksById(riskVectors)
@@ -128,7 +130,7 @@ export function buildExecutionContract({
   }
   const campaigns = buildCampaigns({
     scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies,
-    fixturesRequired, observableEscalations, ctx,
+    fixturesRequired, dependencyClassification, observableEscalations, ctx,
   })
   return {
     execution_contract_schema_version: EXECUTION_CONTRACT_SCHEMA_VERSION,

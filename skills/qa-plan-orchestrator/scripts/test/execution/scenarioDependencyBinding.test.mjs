@@ -37,6 +37,23 @@ describe('scenario dependency binding', () => {
     expect(resolve('Missing account').status).toBe('unbound')
   })
 
+  it('fails Form-B dependencies closed after classification when no disposition resolves', () => {
+    const resolve = indexScenarioDependencies({
+      fixturesRequired: false,
+      dependencyClassification: 'available',
+    })
+    expect(resolve('Missing classification')).toEqual({
+      status: 'unbound',
+      prerequisites: [],
+      reason: 'no typed prerequisite or explicit none_required disposition resolves',
+    })
+  })
+
+  it('preserves legacy Form-B none_required when classification was not requested', () => {
+    const resolve = indexScenarioDependencies({ fixturesRequired: false })
+    expect(resolve('Legacy scenario').status).toBe('none_required')
+  })
+
   it('keeps a grouped campaign unbound when any member lacks a disposition', () => {
     expect(combineScenarioDependencies([
       { status: 'bound', prerequisites: [{ name: 'RPT_A', kind: 'strategy_object' }] },

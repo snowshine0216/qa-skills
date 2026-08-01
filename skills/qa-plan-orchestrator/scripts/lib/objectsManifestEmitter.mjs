@@ -7,7 +7,6 @@ import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
-import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
 import { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
 import { normalizeManifestFile, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
 export { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
@@ -18,8 +17,8 @@ const INVENTORY_MATCH_LIMIT = 30
 /**
  * Emit objects_to_create.json next to qa_plan_final.md when the plan declares fixtures.
  *
- * Skips entirely when the plan uses Form B ("no additional fixtures required") or has no
- * Pre-Requisites section. Returns { written, reason? } so callers can log telemetry.
+ * Legacy callers skip Form B. Phase 7 can opt into classifying typed dependencies
+ * even when no strategy-object fixtures are required.
  *
  * The default classifier dispatches the `qa-dep-classifier` agent through the orchestrator
  * spawn protocol (the same mechanism every other phase uses). Under orchestrator dispatch
@@ -34,16 +33,19 @@ const INVENTORY_MATCH_LIMIT = 30
  * (qa_plan_final.md) is rewritten by the same pass; see the isManifestStale comment.
  *
  * @param {{ planPath: string, outputPath: string, featureId: string, baselinePath?: string,
+ *           classifyDependencies?: boolean,
  *           classifyFn?: ({planPath, outputPath, featureId}) => Promise<{written: boolean, error?: string}>
  *         }} args
  */
-export async function emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyFn }) {
-  if (!existsSync(planPath)) return { written: false, reason: `plan not found at ${planPath}` }
+export async function emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyFn, classifyDependencies = false }) {
+  const notClassified = classifyDependencies ? 'failed' : 'not_requested'
+  if (!existsSync(planPath)) return { written: false, reason: `plan not found at ${planPath}`, fixturesRequired: null, dependencyClassification: notClassified }
   const md = await readFile(planPath, 'utf8')
   const sectionMatch = md.match(/(^|\n)##\s+Pre-Requisites\s*\n([\s\S]*?)(?=\n##\s|\n-\s+[A-Z]|$)/)
-  if (!sectionMatch) return { written: false, reason: 'plan has no Pre-Requisites section' }
-  if (/no additional fixtures required/i.test(sectionMatch[2])) {
-    return { written: false, reason: 'plan declares no fixtures required' }
+  if (!sectionMatch) return { written: false, reason: 'plan has no Pre-Requisites section', fixturesRequired: null, dependencyClassification: notClassified }
+  const fixturesRequired = !/no additional fixtures required/i.test(sectionMatch[2])
+  if (!fixturesRequired && !classifyDependencies) {
+    return { written: false, reason: 'plan declares no fixtures required', fixturesRequired: false, dependencyClassification: 'not_requested' }
   }
 
   // Pre-landing review: `baselinePath || planPath` would silently restore the
@@ -52,39 +54,34 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
   // is the documented default (every pre-existing caller omits it); anything
   // else falsy is a programming error and says so.
   if (baselinePath !== undefined && !baselinePath) {
-    return { written: false, reason: `baselinePath was passed as ${JSON.stringify(baselinePath)} — omit it to default to planPath, or pass the phase's real input draft; falling back silently would reintroduce the phase-7 re-dispatch livelock` }
+    return {
+      written: false,
+      reason: `baselinePath was passed as ${JSON.stringify(baselinePath)} — omit it to default to planPath, or pass the phase's real input draft; falling back silently would reintroduce the phase-7 re-dispatch livelock`,
+      fixturesRequired,
+      dependencyClassification: 'failed',
+    }
   }
 
   const fn = classifyFn ?? defaultClassifyViaAgent
   try {
     const result = await fn({ planPath, outputPath, featureId, baselinePath: baselinePath ?? planPath })
     if (result?.written !== true) {
-      return { written: false, reason: result?.error || 'classifier reported no output' }
+      return {
+        written: false,
+        reason: result?.error || 'classifier reported no output',
+        fixturesRequired,
+        dependencyClassification: 'failed',
+      }
     }
     await normalizeManifestFile(outputPath)
-    return { written: true }
+    return { written: true, fixturesRequired, dependencyClassification: 'available' }
   } catch (err) {
     // The orchestrator-bridge dispatch path short-circuits by throwing a spawn signal so
     // the outer loop can run qa-dep-classifier; it must propagate, not be swallowed into a
     // silent skip (the original missing-script regression).
     if (err instanceof OrchestratorSpawnSignal) throw err
-    return { written: false, reason: err.message }
+    return { written: false, reason: err.message, fixturesRequired, dependencyClassification: 'failed' }
   }
-}
-
-// I/O edge: normalize the agent-written manifest in place — only strategy_object
-// rows stay in strategy_objects (accounts/builds/environments move to
-// environment_prerequisites) and physical aliases dedupe into one creation entry.
-// A malformed manifest is left untouched for downstream validators to reject — that
-// JSON.parse failure alone stays silent. Read/normalize/write failures are a different
-// class of problem (I/O error, programming bug) and must not vanish without a trace:
-// they are logged via console.warn and remain non-fatal (the classifier's own
-// deliverable already landed; only this best-effort normalization step failed).
-function validateClassifierManifest(manifest) {
-  if (!manifest || typeof manifest !== 'object'
-    || !Array.isArray(manifest.standalone_files)
-    || !Array.isArray(manifest.strategy_objects)) return null
-  return normalizeObjectsManifest(manifest)
 }
 
 // Resolve the env-id whose inventory Phase 7 searches. An explicit QA_ENV_ID wins; otherwise the

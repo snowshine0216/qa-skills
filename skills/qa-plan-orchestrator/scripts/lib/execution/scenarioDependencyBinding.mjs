@@ -46,7 +46,12 @@ function explicitBinding(row, available) {
   return { status: 'unbound', prerequisites: resolved, reason: 'classifier dependency disposition is missing or unresolved' }
 }
 
-export function indexScenarioDependencies({ prerequisites = [], scenarioDependencies = [], fixturesRequired = null } = {}) {
+export function indexScenarioDependencies({
+  prerequisites = [],
+  scenarioDependencies = [],
+  fixturesRequired = null,
+  dependencyClassification = 'not_requested',
+} = {}) {
   const available = availablePrerequisites(prerequisites)
   const derived = derivedByScenario(prerequisites)
   const explicit = explicitByScenario(scenarioDependencies)
@@ -57,7 +62,7 @@ export function indexScenarioDependencies({ prerequisites = [], scenarioDependen
     if (refs.length > 0) {
       return { status: 'bound', prerequisites: refs, reason: 'typed prerequisite references resolve for every scenario' }
     }
-    if (fixturesRequired === false) {
+    if (fixturesRequired === false && dependencyClassification === 'not_requested') {
       return { status: 'none_required', prerequisites: [], reason: 'plan explicitly declares no additional fixtures required' }
     }
     return { status: 'unbound', prerequisites: [], reason: 'no typed prerequisite or explicit none_required disposition resolves' }
