@@ -130,6 +130,7 @@ items are:
 
 ## Next action
 
-No implementation or pilot work remains for this exit gate. Shipping was explicitly authorized;
-release `0.15.91.0` is being committed, pushed, reviewed, and merged to `main`. A later product
-coverage run should first provision the missing fixtures, profiles, and mobile capability.
+No implementation or pilot work remains for this exit gate. Release `0.15.91.0` is in
+[PR #595](https://github.com/xuyin_mstr/qa-skills/pull/595) and will merge to `main` after required
+checks pass. A later product coverage run should first provision the missing fixtures, profiles,
+and mobile capability.
