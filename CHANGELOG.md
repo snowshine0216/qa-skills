@@ -1,3 +1,14 @@
+## [0.15.92.0] - 2026-08-01
+
+### Fixed
+
+- **API campaigns retain operator evidence accountability.** Explicit API routes are completion-blocking manual gates with the assigned owner and capture schema, and route/status/gate mismatches now fail validation.
+- **Campaign status and deferrals fail closed.** Planner campaigns must start pending or manual-required; approved trims remain explicit `deferred_coverage[]` metadata and cannot replace an executable campaign master.
+
+### Security
+
+- **Malformed execution gates cannot bypass or crash contract validation.** Unsigned lower-priority gates, duplicate campaign gates, non-array gate payloads, and `manual_required` status on browser routes are rejected explicitly.
+
 ## [0.15.91.0] - 2026-08-01
 
 ### Added
