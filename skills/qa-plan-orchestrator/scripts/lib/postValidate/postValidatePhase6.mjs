@@ -38,6 +38,7 @@ import { loadCoverageSpine, loadCoverageLedgerDocument, resolveSpineMappingTable
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { stampPreservationAuditState } from './materialOutputState.mjs'
+import { validateScenarioExecutionTargets } from '../execution/executionTargetPreflight.mjs'
 
 async function resolvePhase6Content(featureId, runDir, state) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
@@ -79,14 +80,11 @@ function buildPhase6ValidationChecks(state, ctx) {
     { label: 'phase6 round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase6', producedDraftPath: draftPath, expectedDraftPath: '' }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
-    // spec §3 (Task 2.4): minScenariosPerCanonical drops to 1-with-justification —
-    // the priority budget, not a fixed per-layer floor, is what bounds volume now.
     { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 1, coverageLedger }), advisoryContext: advisoryCtx6 },
     // spec §3 tolerance band: <= budget passes; <= 1.25x budget is a visible
     // non-blocking warning; > 1.25x hard-fails into the standard rerun loop.
     // No priority_budget on task.json (older runs / no ledger) -> silent
-    // no-op pass. budget === 0 IS reachable (explicit-"none" ledger ->
-    // ledgerRows 0; spine resolver unbuilt -> spineDimensionValues 0) and is
+    // no-op pass. budget === 0 is reachable and handled distinctly from absent.
     // handled distinctly from "absent" by validateBudgetBandForPhase6: band
     // enforcement is waived (placeholder §8.1 formula) but that waiver is a
     // visible, non-blocking warning rather than a silent Infinity fallback.
@@ -107,6 +105,7 @@ function buildPhase6ValidationChecks(state, ctx) {
     }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 draft usage section', result: validateNoDraftUsageSection(draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 pre-requisites', result: validatePreRequisitesPlan(draftContent), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 execution targets', result: validateScenarioExecutionTargets(parsedScenarios), advisoryContext: advisoryCtx6 },
     ...buildAuditSidecarShapeCheck('phase6 audit sidecar shape', phase6AuditSidecar, advisoryCtx6),
     // Task 3.5 (spec §3-§4, ADR 0012/0015): deterministic, never-by-similarity.
     // Skipped entirely (no entries) when spine.platform_matrix is absent —

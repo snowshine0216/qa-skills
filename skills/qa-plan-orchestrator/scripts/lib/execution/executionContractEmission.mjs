@@ -2,7 +2,7 @@
 // the run's risk ledger / evidence state / frozen evidence inventory / spine /
 // objects manifest, evaluates every promotion-refusal rule BEFORE anything is
 // written, builds the sidecar via the pure builder, validates it against the
-// v1 schema, and (at the caller's write point) persists it ATOMICALLY next to
+// current schema, and (at the caller's write point) persists it ATOMICALLY next to
 // qa_plan_final.md. Handoff obligations wired here:
 //   1. (Task 2) isFinalizationBlockedByGithubEvidence — Jira names
 //      implementation changes + GitHub evidence `unavailable` refuses promotion.
@@ -159,6 +159,11 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
     deferredCoverage: parseDeferredCoverage(ledgerJson),
     evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,
     fixtures: manifest?.strategy_objects ?? [],
+    prerequisites: [
+      ...(manifest?.strategy_objects ?? []),
+      ...(manifest?.environment_prerequisites ?? []),
+    ],
+    scenarioDependencies: manifest?.scenario_dependencies ?? [],
     fixturesRequired,
     manualGates: manualGates ?? {},
     observableSubstitutions: observablePlan.substitutions,
@@ -167,7 +172,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
   })
   const { ok, failures } = validateExecutionContract(contract)
   if (!ok) {
-    throw new Error(`phase-7 refuses promotion: execution contract failed v1 schema validation — ${failures.join('; ')}`)
+    throw new Error(`phase-7 refuses promotion: execution contract failed schema v${contract.execution_contract_schema_version} validation — ${failures.join('; ')}`)
   }
   return contract
 }
