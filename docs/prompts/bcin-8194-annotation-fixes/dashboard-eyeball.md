@@ -328,9 +328,10 @@ fixture depends on whether you ran with `--as-of`** (see "The backtest cutoff" b
   design).
 - **With `--as-of 2026-07-19`** — pass `mode: 'backtest'` and the `excluded_change_ids` from
   `scripts/test/evidence/fixtures/github_change_set_BCIN-8194.backtest.golden.json`, and score
-  against that file's **19** ids. The two missing ids (`PR-23950`, `PR-23969`) were reached by the
-  pilot only through `BCIN-9138`, a defect created 2026-07-20, so under the cutoff they are
-  unreachable by design and their absence is NOT a regression. **Rediscovering either one is a
+  against that file's **18** ids. Two excluded ids (`PR-23950`, `PR-23969`) were reached by the
+  pilot only through `BCIN-9138`, a defect created 2026-07-20; `PR-24100` was reachable only by
+  code adjacency through `BCIN-9168`, created 2026-07-21. Under the cutoff all three are
+  unreachable by design and their absence is NOT a regression. **Rediscovering any one is a
   FAILURE**, reported by the comparator as `leaked`: it means the exclusion did not hold and the
   run's evidence is contaminated.
 
