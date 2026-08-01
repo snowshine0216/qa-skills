@@ -141,7 +141,7 @@ describe('operator docs pin the milestone and execution-contract facts', () => {
     const sidecar = section(SKILL_MD, /^## Execution Contract Sidecar/)
     expect(sidecar).not.toBeNull()
     expect(sidecar).toMatch(/off \| shadow \| enforce/)
-    expect(sidecar).toMatch(/execution_contract_schema_version: 1/)
+    expect(sidecar).toMatch(/execution_contract_schema_version: 2/)
     expect(sidecar).toMatch(/browser_coverage_contract_version: 3/)
   })
 

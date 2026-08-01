@@ -19,6 +19,8 @@ describe('emitObjectsManifest', () => {
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
     expect(result.written).toBe(false)
     expect(result.reason).toMatch(/no fixtures required/i)
+    expect(result.fixturesRequired).toBe(false)
+    expect(result.dependencyClassification).toBe('not_requested')
     expect(existsSync(outputPath)).toBe(false)
   })
 
@@ -54,6 +56,8 @@ describe('emitObjectsManifest', () => {
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
     expect(result.written).toBe(false)
     expect(result.reason).toMatch(/no Pre-Requisites section/i)
+    expect(result.fixturesRequired).toBeNull()
+    expect(result.dependencyClassification).toBe('not_requested')
   })
 })
 
@@ -62,6 +66,21 @@ describe('emitObjectsManifest', () => {
 // the default classifier shelled out to a missing skills/qa-dep-classifier/scripts/run.sh
 // and returned { written: false } so objects_to_create.json was never produced).
 describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
+  it('Form B propagates the classifier spawn signal when dependency classification is requested', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+
+    await expect(emitObjectsManifest({
+      planPath,
+      outputPath,
+      featureId: 'X-1',
+      classifyDependencies: true,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+
+    expect(existsSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(true)
+  })
+
   it('Form A plan emits a qa-dep-classifier spawn manifest and throws (no silent skip)', async () => {
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
@@ -96,7 +115,11 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
 
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
 
-    expect(result).toEqual({ written: true })
+    expect(result).toEqual({
+      written: true,
+      fixturesRequired: true,
+      dependencyClassification: 'available',
+    })
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).strategy_objects[0].name).toBe('RPT_X')
     expect(readFileSync(join(tmp, 'objects_classifier_output.md'), 'utf8')).toContain('RPT_X')
     expect(existsSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'))).toBe(false)
@@ -252,6 +275,54 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
     const result = await emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' })
     expect(result.written).toBe(true)
     expect(readFileSync(outputPath, 'utf8')).toBe('NOT JSON {')
+  })
+
+  it('reports failed dependency classification when opt-in output is malformed', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    const classifyFn = async () => {
+      writeFileSync(outputPath, 'NOT JSON {')
+      return { written: true }
+    }
+
+    const result = await emitObjectsManifest({
+      planPath,
+      outputPath,
+      featureId: 'X-1',
+      classifyFn,
+      classifyDependencies: true,
+    })
+
+    expect(result.written).toBe(false)
+    expect(result.dependencyClassification).toBe('failed')
+  })
+
+  it('reports failed dependency classification when opt-in output has an invalid aggregate shape', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    const classifyFn = async () => {
+      writeFileSync(outputPath, JSON.stringify({
+        environment_prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+        scenario_dependencies: [{
+          scenario: 'Edit subscription', status: 'bound',
+          prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+        }],
+      }))
+      return { written: true }
+    }
+
+    const result = await emitObjectsManifest({
+      planPath,
+      outputPath,
+      featureId: 'X-1',
+      classifyFn,
+      classifyDependencies: true,
+    })
+
+    expect(result.written).toBe(false)
+    expect(result.dependencyClassification).toBe('failed')
   })
 
   // P1-2: normalizeManifestFile must not silently swallow read/normalize/write

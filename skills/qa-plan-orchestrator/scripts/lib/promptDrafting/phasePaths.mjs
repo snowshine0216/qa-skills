@@ -45,13 +45,13 @@ export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = 
   // (postValidatePhase3) so this stays a pure fn of task, mirroring phase1's
   // requested_source_families enumeration.
   if (phaseId === 'phase4a' && Array.isArray(task.phase4a_shards) && task.phase4a_shards.length > 0) {
-    const round = getNextPhaseRound(task, 'phase4a')
+    const round = options.round ?? getNextPhaseRound(task, 'phase4a')
     return task.phase4a_shards.map((slug) => join(runDir, 'drafts', `qa_plan_phase4a_shard_${slug}_r${round}.md`))
   }
   // Item 003: per-group phase4c compress output files (task.compress_groups persisted
   // post-4a by spawnPhase4cAgents), mirroring the phase4a shard branch above.
   if (phaseId === 'phase4c' && Array.isArray(task.compress_groups) && task.compress_groups.length > 0) {
-    const round = getNextPhaseRound(task, 'phase4c')
+    const round = options.round ?? getNextPhaseRound(task, 'phase4c')
     return task.compress_groups.map((g) => join(runDir, `compress_group_${g.gid}_r${round}.json`))
   }
   // Item 003 fix round 1 (finding 6): the ZERO-groups 4c path never dispatches a per-group
@@ -62,7 +62,7 @@ export function resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task = 
   // already-complete zero-groups round would count as a fresh guardrail attempt) and
   // archiveFailedRoundOutputs silently archive nothing on a real post-validation failure.
   if (phaseId === 'phase4c' && Array.isArray(task.compress_groups) && task.compress_groups.length === 0) {
-    const round = getNextPhaseRound(task, 'phase4c')
+    const round = options.round ?? getNextPhaseRound(task, 'phase4c')
     return [join(runDir, 'drafts', `qa_plan_phase4c_r${round}.md`)]
   }
   const kind = phaseId === 'phase5a' || phaseId === 'phase5b' ? 'review' : 'agent'
@@ -158,7 +158,7 @@ export function resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task =
   return requiredFiles[phaseId] || []
 }
 
-async function resolveReadablePhasePrerequisiteFiles(phaseId, featureId, runDir, task) {
+export async function resolveReadablePhasePrerequisiteFiles(phaseId, featureId, runDir, task) {
   const required = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
   if (phaseId !== 'phase5b' && phaseId !== 'phase6') return required
 

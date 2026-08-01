@@ -14,7 +14,13 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
-import { loadV3Runtime, ingestV3Results } from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
+import {
+  loadV3Runtime,
+  ingestV3Results,
+  syncV3TaskScenarios,
+  runnableV3Scenarios,
+} from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
+import { projectV3Scenarios } from '../../lib/coverage-contract/v3DispatchProjection.mjs'
 import { scenarioContainerDir, unitResultPath, unitMetaPath } from '../../lib/unit-commit/unitContainer.mjs'
 
 // The real BCIN-8194 shape, reduced to the units that matter: one Android master (the
@@ -190,5 +196,38 @@ describe('ingestV3Results — re-ingestion of a superseded unit (Phase 1b)', () 
     // The corrective pass appends no NEW fixture blocks; the sibling's earlier block stands
     // as journaled history until it is itself re-ingested.
     expect(blockedFixtureUnits(readJournal().events)).toEqual(['campaign_f5977cf6:master'])
+  })
+})
+
+describe('frozen explicit route targets stay outside browser runtime dispatch', () => {
+  it('does not rehydrate an old pending API unit back to testable or runnable', async () => {
+    const apiCampaign = {
+      ...campaign('campaign_api', null, 'P0'),
+      route: 'api',
+      master: null,
+      execution_target: {
+        kind: 'route', route: 'api', selection_reason: 'API-only check', rejected_coordinates: [],
+      },
+    }
+    const unit = {
+      unit_id: 'campaign_api:master', campaign_id: 'campaign_api', display_id: 'CMP-API:master',
+      role: 'master', canary_kind: null, surface: null, mode: null, priority: 'P0', route: 'api',
+      execution_target: apiCampaign.execution_target, fixture: null, check_ids: ['campaign_api_c1'],
+      depends_on_campaigns: [], initial_status: 'pending',
+    }
+    const manifest = freezeManifest({
+      coverage_contract_version: 3,
+      feature_id: 'BCIN-API',
+      campaigns: [apiCampaign],
+      execution_units: [unit],
+      checks: [{ check_id: 'campaign_api_c1', action: 'call endpoint', oracle: 'response is valid' }],
+    })
+    const runtime = await loadV3Runtime(runDir, manifest)
+    const projected = projectV3Scenarios(manifest)
+    const synced = syncV3TaskScenarios(projected, runtime)
+
+    expect(runtime.view.units[0].initial_status).toBe('manual_required')
+    expect(synced[0]).toMatchObject({ status: 'manual_required', testable: false })
+    expect(runnableV3Scenarios(synced, runtime)).toEqual([])
   })
 })

@@ -106,11 +106,22 @@ export function normalizeObjectsManifest(manifest) {
   const bindings = Array.isArray(manifest.iteration_fixture_bindings)
     ? manifest.iteration_fixture_bindings.map((b) => ({ ...b, fixture_name: aliasIndex[b?.fixture_name] ?? b?.fixture_name }))
     : manifest.iteration_fixture_bindings
+  const scenarioDependencies = Array.isArray(manifest.scenario_dependencies)
+    ? manifest.scenario_dependencies.map((dependency) => ({
+        ...dependency,
+        prerequisites: Array.isArray(dependency.prerequisites)
+          ? dependency.prerequisites.map((prerequisite) => prerequisite?.kind === 'strategy_object'
+              ? { ...prerequisite, name: aliasIndex[prerequisite.name] ?? prerequisite.name }
+              : { ...prerequisite })
+          : dependency.prerequisites,
+      }))
+    : manifest.scenario_dependencies
   return {
     ...manifest,
     strategy_objects: objects,
     environment_prerequisites: [...existing, ...environment_prerequisites],
     ...(manifest.iteration_fixture_bindings !== undefined ? { iteration_fixture_bindings: bindings } : {}),
+    ...(manifest.scenario_dependencies !== undefined ? { scenario_dependencies: scenarioDependencies } : {}),
   }
 }
 

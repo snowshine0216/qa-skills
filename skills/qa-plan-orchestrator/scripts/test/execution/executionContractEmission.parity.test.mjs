@@ -15,9 +15,8 @@ import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/p
 const FEATURE_ID = 'TEST-1'
 
 // One P2 scenario listing TWO Library surfaces on its Applies-to line. The collapse
-// turns this into 1 master + 1 canary. P2 keeps fixture_binding: 'unbound' from
-// fail-closing (that only trips P0/P1), and the "no additional fixtures required"
-// Pre-Requisites section makes emitObjectsManifest take its no-agent early return.
+// turns this into 1 master + 1 canary. The dependency classifier explicitly
+// records that the scenario needs no typed prerequisites.
 // Indentation is load-bearing: parseQaPlan reads level = round(spaces/4), with
 // category=0, subcategory=4, scenario=8, Applies-to=12, action=16, expected=20.
 const PLAN = [
@@ -75,7 +74,26 @@ describe('prepareExecutionContract — parity capability carve-out', () => {
   it('emits a scenario-built contract for a parity run with NO risk_vectors, collapsing surfaces to 1 master + 1 canary', async () => {
     const { runDir, draftPath } = makeRunDir(PARITY_SPINE)
     dirs.push(runDir)
-    const contract = await prepareExecutionContract({ featureId: FEATURE_ID, runDir, planText: PLAN, sourcePath: draftPath })
+    const classifyFn = async ({ outputPath }) => {
+      writeFileSync(outputPath, JSON.stringify({
+        standalone_files: [],
+        strategy_objects: [],
+        environment_prerequisites: [],
+        scenario_dependencies: [{
+          scenario: 'Snapshot type appears in the delivery selector',
+          status: 'none_required',
+          prerequisites: [],
+        }],
+      }))
+      return { written: true }
+    }
+    const contract = await prepareExecutionContract({
+      featureId: FEATURE_ID,
+      runDir,
+      planText: PLAN,
+      sourcePath: draftPath,
+      classifyFn,
+    })
     expect(contract).not.toBeNull()
     expect(validateExecutionContract(contract).ok).toBe(true)
     expect(contract.campaigns.length).toBeGreaterThan(0)

@@ -83,6 +83,22 @@ const INITIAL_MASTER_STATUS = Object.freeze({
   manual_required: 'manual_required', blocked: 'blocked', unsupported: 'unsupported',
 })
 
+function effectiveTargetStatus(declared, executionTarget) {
+  const explicitNonBrowserRoute = executionTarget?.kind === 'route'
+    && executionTarget.route !== 'browser'
+  return declared === 'pending' && explicitNonBrowserRoute ? 'manual_required' : declared
+}
+
+const initialMasterStatus = (campaign) => effectiveTargetStatus(
+  INITIAL_MASTER_STATUS[campaign.status] ?? 'pending',
+  campaign.execution_target,
+)
+
+function normalizeFrozenUnit(unit) {
+  const initialStatus = effectiveTargetStatus(unit.initial_status, unit.execution_target)
+  return initialStatus === unit.initial_status ? unit : { ...unit, initial_status: initialStatus }
+}
+
 function masterUnitOf(campaign) {
   return {
     unit_id: `${campaign.id}:master`,
@@ -95,10 +111,12 @@ function masterUnitOf(campaign) {
     mode: campaign.master?.mode ?? null,
     priority: campaign.priority,
     route: campaign.route,
+    execution_target: campaign.execution_target ?? null,
     fixture: campaign.fixture ?? null,
+    dependency_binding: campaign.dependency_binding ?? null,
     check_ids: (campaign.checks ?? []).map((c) => c.id),
     depends_on_campaigns: campaign.depends_on ?? [],
-    initial_status: INITIAL_MASTER_STATUS[campaign.status] ?? 'pending',
+    initial_status: initialMasterStatus(campaign),
   }
 }
 
@@ -139,7 +157,8 @@ export function buildV3ExecutionView(contract) {
     plan_sha256: contract?.plan_sha256 ?? null,
     campaigns,
     units: frozenUnits
-      ?? campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)]),
+      ? frozenUnits.map(normalizeFrozenUnit)
+      : campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)]),
   }
 }
 

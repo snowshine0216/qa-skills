@@ -24,17 +24,31 @@ export async function writeArtifactLookup(featureId, runDir) {
 }
 
 async function materialArtifactPaths(runDir, contextDir, featureId) {
-  const context = (await safeReadDir(contextDir))
-    .filter((name) => name.endsWith('.md') || name.endsWith('.json'))
-    .filter((name) => !name.startsWith(`artifact_lookup_${featureId}`))
-    .filter((name) => !name.startsWith(`runtime_setup_${featureId}`))
-    .map((name) => `context/${name}`);
+  const context = (await walkFiles(contextDir, 'context'))
+    .filter((name) => !name.startsWith(`context/artifact_lookup_${featureId}`))
+    .filter((name) => !name.startsWith(`context/runtime_setup_${featureId}`));
   const drafts = (await safeReadDir(join(runDir, 'drafts')))
     .filter((name) => /^qa_plan_phase\w+_r\d+(?:_reconciled)?\.md$/.test(name))
     .map((name) => `drafts/${name}`);
-  const root = (await safeReadDir(runDir))
-    .filter((name) => /^coverage_preservation_audit_phase\w+_r\d+\.json$/.test(name));
+  const root = (await safeReadDir(runDir)).filter((name) => (
+    /^coverage_preservation_audit_phase\w+_r\d+\.json$/.test(name)
+    || /^phase1_.+_output\.md$/.test(name)
+  ));
   return [...context, ...drafts, ...root].sort();
+}
+
+async function walkFiles(dir, prefix) {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const nested = await Promise.all(entries.map((entry) => {
+      const relative = `${prefix}/${entry.name}`;
+      return entry.isDirectory() ? walkFiles(join(dir, entry.name), relative) : [relative];
+    }));
+    return nested.flat();
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
 }
 
 async function buildRows(runDir, contextDir, featureId, existing, task) {

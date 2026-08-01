@@ -87,7 +87,7 @@ export function partitionScenarios(planText, scenarios) {
     }
     included.push(scenario)
     if (fixture) {
-      if (!rows.has(fixture)) rows.set(fixture, { name: fixture, scenarios: [] })
+      if (!rows.has(fixture)) rows.set(fixture, { name: fixture, kind: 'strategy_object', scenarios: [] })
       rows.get(fixture).scenarios.push(scenario.title)
     }
   }
@@ -202,7 +202,7 @@ export function buildShadowGates(entries) {
       && sim.activatedAllMandatory && sim.canaryRunnableAfterMasterPass && sim.masterFailActivatesCanary === false
     return Object.entries({
       [`${p}_snapshot_present`]: gate(result.snapshotPresent ? 'present' : 'missing-snapshot', 'committed frozen snapshot', result.snapshotPresent, 'bool'),
-      [`${p}_sidecar_valid`]: gate(result.sidecarValid, 'v1 schema valid', result.sidecarValid, 'bool'),
+      [`${p}_sidecar_valid`]: gate(result.sidecarValid, 'supported schema valid', result.sidecarValid, 'bool'),
       [`${p}_shadow_keeps_legacy`]: gate(result.shadowExecute ?? 'n/a', '== legacy', result.shadowExecute === 'legacy', 'path'),
       [`${p}_checks_map_once`]: gate(result.checksMapOnce ?? 'n/a', 'every check -> exactly one campaign', result.checksMapOnce === true, 'bool'),
       [`${p}_canary_unlock_gated`]: gate(

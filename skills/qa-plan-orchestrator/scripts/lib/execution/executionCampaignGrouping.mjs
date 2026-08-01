@@ -50,7 +50,7 @@ function declaredRoute(scenario, fixtureRow) {
 }
 
 // Pure: one scenario's campaign-relevant metadata.
-export function deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario }) {
+export function deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario, dependencyByScenario }) {
   const traceability = extractScenarioTraceability(scenario)
   const riskRefs = uniqSorted(traceability.riskRefs.map((id) => migrate.get(id) ?? id))
   const risks = riskRefs.map((id) => riskById.get(id)).filter(Boolean)
@@ -69,6 +69,7 @@ export function deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScena
     idempotent: stateMutations.length === 0,
     setupRef: (String(scenario?.rawText ?? '').match(SETUP_REF_RE) ?? [null])[0],
     matrix: Array.isArray(scenario?.matrix) ? scenario.matrix : [],
+    dependencyBinding: dependencyByScenario.get(trimmed(scenario?.title)),
   }
 }
 
@@ -142,7 +143,7 @@ const matrixKey = (matrix) => uniqSorted(matrix.map(coordinateKey)).join(';')
 // function of its master, which is a pure function of those same coordinates plus the
 // shared selection evidence. So every member of a group resolves to one route either way.
 const compatibilityKey = (meta) => JSON.stringify([
-  meta.fixture, meta.route, meta.requiredInitialState, matrixKey(meta.matrix),
+  meta.fixture, meta.route, meta.requiredInitialState, matrixKey(meta.matrix), meta.dependencyBinding,
 ])
 
 // Pure: batch ONLY state-compatible checks — idempotent metas sharing

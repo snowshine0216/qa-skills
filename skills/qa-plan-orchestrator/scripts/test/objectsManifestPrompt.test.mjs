@@ -12,9 +12,8 @@
 // hand:
 //   * of those 29, ZERO named a fixture in their own text — they inherit one
 //     through a `From Common Setup CS-N` reference;
-//   * executionContractEmission.mjs:161 passes `manifest.strategy_objects`
-//     ALONE into the contract builder, so a P0/P1 scenario whose only
-//     dependency sits in `environment_prerequisites` can never bind.
+//   * every scenario now needs one explicit typed dependency disposition so
+//     environment prerequisites bind without being reclassified as objects.
 import { describe, it, expect } from 'vitest'
 import { buildDepClassifierPrompt } from '../lib/objectsManifestPrompt.mjs'
 
@@ -52,11 +51,17 @@ describe('buildDepClassifierPrompt — Common Setup inheritance (BCIN-8194)', ()
   })
 })
 
-describe('buildDepClassifierPrompt — environment_prerequisites cannot bind a scenario (BCIN-8194)', () => {
-  it('warns that only strategy_objects reach the execution contract', () => {
+describe('buildDepClassifierPrompt — typed scenario dependencies (BCIN-8194)', () => {
+  it('requires one scenario_dependencies disposition per exact scenario title', () => {
+    expect(prompt).toContain('scenario_dependencies')
+    expect(prompt).toMatch(/exactly one.*scenario/i)
+    expect(prompt).toMatch(/bound.*none_required.*unbound/i)
+  })
+
+  it('says environment prerequisites bind through typed references', () => {
     expect(prompt).toContain('environment_prerequisites')
     expect(prompt).toContain('strategy_objects')
-    expect(prompt).toMatch(/unbound/i)
+    expect(prompt).toMatch(/typed prerequisite/i)
   })
 
   it('still forbids putting accounts/environments/builds in strategy_objects', () => {

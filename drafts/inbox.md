@@ -1,5 +1,20 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-08-01 — BCIN-8194 replacement Arm-A manual-gate owner confirmation
+
+- The operator explicitly confirmed `xuyin@microstrategy.com` as the current owner for the
+  replacement Arm-A execution gates: `api`, `workstation_native_editor`, `mobile`, and `manual`.
+  The operator also approved the proposed evidence-schema wording for the new run's
+  `context/execution_gate_assignments_BCIN-8194.json`:
+  - `api`: server/API builds; method and endpoint; redacted request/response; status codes;
+    before/after `delivery.email.notSendEmail`; History List and mailbox outcomes; operator and timestamp.
+  - `workstation_native_editor`: Workstation and Intelligence Server builds; comparative Subscription
+    Monitor screenshot; admin REST payload before/after Workstation re-save; operator and timestamp.
+  - `mobile`: client, Intelligence Server, and Web server builds; control screenshot; list/details/filter
+    screenshots; operator and timestamp.
+  - `manual`: environment/build; screenshot or sanitized payload; both History List and mailbox evidence
+    for suppression behavior; operator and timestamp.
+
 ## 2026-07-14 — BCIN-8038 "Create Snapshot from multi-selection" qa-browser-test run (tec-l-1183620, Library 26.08)
 
 - **tec-l-1183620 is now on the 26.08 train — build `11.6.0800.00523` (August 2026), not 11.6.0700.** Confirmed via the Library **Account-menu footer**; `window.mstrConfig.webVersion` is EMPTY on this build and `/api/status` has no version field. The env auto-upgrades ~daily, so re-verify the footer each session (memory `reference_tec_l_1183620` updated).

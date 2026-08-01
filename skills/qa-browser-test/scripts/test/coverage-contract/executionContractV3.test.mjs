@@ -32,6 +32,7 @@ import { resolveExecutionContractForRun, generateCoverageExecutionManifest } fro
 import { FEEDBACK_ALLOWED_FIELDS } from '../../lib/coverage-contract/feedbackRecorder.mjs'
 import { PROBE_EVIDENCE_ALLOWLIST } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs'
 import { DEFAULT_PROBE_EVIDENCE } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractFeedback.mjs'
+import { projectV3Scenarios } from '../../lib/coverage-contract/v3DispatchProjection.mjs'
 
 const PLAN_TEXT = '# BCIN-9999 — QA Plan (final)\n\nNo Iterates: members — v3 comes from the sidecar.\n'
 const PLAN_SHA = createHash('sha256').update(PLAN_TEXT).digest('hex')
@@ -183,6 +184,54 @@ describe('buildV3ExecutionView — masters', () => {
     const masters = view.units.filter((u) => u.role === 'master')
     expect(masters).toHaveLength(1)
     expect(masters[0]).toMatchObject({ campaign_id: cid(1), surface: 'Library-Report', mode: 'authoring' })
+  })
+
+  it('preserves a schema-v2 non-UI route target without inventing a surface', () => {
+    const c = campaign(7, {
+      master: null,
+      execution_target: {
+        kind: 'route', route: 'api', selection_reason: 'explicit scenario route with no Applies-to coordinate', rejected_coordinates: [],
+      },
+      route: 'api',
+      fixture: null,
+      fixture_binding: 'unbound',
+      dependency_binding: { status: 'none_required', prerequisites: [], reason: 'explicit' },
+    })
+    const view = buildV3ExecutionView(contractFixture([c], { execution_contract_schema_version: 2 }))
+    expect(view.units[0]).toMatchObject({
+      surface: null,
+      route: 'api',
+      execution_target: c.execution_target,
+      initial_status: 'manual_required',
+    })
+  })
+
+  it('keeps an API target out of browser dispatch and projects its routing contract intact', () => {
+    const c = campaign(8, {
+      master: null,
+      execution_target: {
+        kind: 'route', route: 'api', selection_reason: 'explicit API-only scenario', rejected_coordinates: [],
+      },
+      route: 'api',
+      fixture: null,
+      fixture_binding: 'unbound',
+      dependency_binding: {
+        status: 'bound', prerequisites: [{ name: 'AUTH_AdminRest_Valid', kind: 'account' }], reason: 'typed binding',
+      },
+    })
+    const manifest = buildV3Manifest(contractFixture([c], { execution_contract_schema_version: 2 }))
+    const [scenario] = projectV3Scenarios(manifest)
+
+    expect(scenario).toMatchObject({ status: 'manual_required', testable: false, route: 'api' })
+    expect(scenario.v3).toMatchObject({
+      route: 'api', execution_target: c.execution_target, dependency_binding: c.dependency_binding,
+    })
+
+    const [legacyFrozenScenario] = projectV3Scenarios({
+      ...manifest,
+      execution_units: [{ ...manifest.execution_units[0], initial_status: 'pending' }],
+    })
+    expect(legacyFrozenScenario).toMatchObject({ status: 'manual_required', testable: false })
   })
 
   it('selectContractMaster returns the per-campaign declared coordinate with its recorded reason', () => {

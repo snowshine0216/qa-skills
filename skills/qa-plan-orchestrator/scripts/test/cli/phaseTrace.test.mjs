@@ -19,7 +19,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
-import { beginPhaseTrace, endPhaseTrace, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
+import { beginPhaseTrace, endPhaseTrace, traceMaterializedInput, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
 import { PHASE_TO_GATE } from '../../lib/workflowState/phasePipeline.mjs'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 
@@ -138,6 +138,120 @@ describe('attempt derivation — it MUST equal the cost_events attempt', () => {
   })
 })
 
+describe('material artifact tracing uses producer/read-time facts', () => {
+  it('records a Phase 7 input again after objects_to_create.json materializes', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase7', FEATURE, runDir)
+      const objectsPath = join(runDir, 'objects_to_create.json')
+      writeFileSync(objectsPath, '{"strategy_objects":[]}', 'utf8')
+
+      await traceMaterializedInput(ctx, objectsPath)
+
+      const rows = ios(readTrace(runDir)).filter((row) => row.path === objectsPath)
+      expect(rows.map((row) => row.present)).toEqual([false, true])
+      expect(rows[1]).toMatchObject({ stage: 'phase7', attempt: ctx.attempt, direction: 'in', declared: false })
+    })
+  })
+
+  it('uses the completed disk round for Phase 4a outputs instead of predicting the next round', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({ phase4a_round: 0, phase4a_disk_round: 0, phase4a_shards: ['grid'] }),
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4a', FEATURE, runDir)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        phase4a_round: 1,
+        phase4a_disk_round: 1,
+        phase4a_shards: ['grid'],
+      }), 'utf8')
+
+      await endPhaseTrace(ctx, null)
+
+      const paths = ios(readTrace(runDir)).filter((row) => row.direction === 'out').map((row) => row.path)
+      expect(paths).toContain(join(runDir, 'drafts', 'qa_plan_phase4a_shard_grid_r1.md'))
+      expect(paths.every((path) => !path.includes('_r2.'))).toBe(true)
+    })
+  })
+
+  it('uses the completed disk round for Phase 4c outputs instead of predicting the next round', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({ phase4c_round: 0, phase4c_disk_round: 0, compress_groups: [{ gid: 'g0' }] }),
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase4c', FEATURE, runDir)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        phase4c_round: 1,
+        phase4c_disk_round: 1,
+        compress_groups: [{ gid: 'g0' }],
+      }), 'utf8')
+
+      await endPhaseTrace(ctx, null)
+
+      const paths = ios(readTrace(runDir)).filter((row) => row.direction === 'out').map((row) => row.path)
+      expect(paths).toEqual(expect.arrayContaining([
+        join(runDir, 'compress_group_g0_r1.json'),
+        join(runDir, 'drafts', 'qa_plan_phase4c_r1.md'),
+      ]))
+      expect(paths.every((path) => !path.includes('_r2.'))).toBe(true)
+    })
+  })
+
+  it('uses the completed disk round for successful Phase 5a material outputs', async () => {
+    await withRunDir({ 'task.json': JSON.stringify({ phase5a_round: 1, phase5a_disk_round: 1 }) }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ phase5a_round: 2, phase5a_disk_round: 2 }), 'utf8')
+
+      await endPhaseTrace(ctx, null)
+
+      const paths = ios(readTrace(runDir)).filter((row) => row.direction === 'out').map((row) => row.path)
+      expect(paths).toContain(join(runDir, 'context', `review_notes_${FEATURE}_phase5a_r2.md`))
+      expect(paths.every((path) => !path.includes('_r1.'))).toBe(true)
+    })
+  })
+
+  it('records the exact versioned review inputs Phase 5b reads', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({
+        phase5a_round: 2,
+        latest_draft_path: 'drafts/qa_plan_phase5a_r2.md',
+      }),
+      [`context/review_notes_${FEATURE}_phase5a_r2.md`]: '# notes',
+      [`context/review_delta_${FEATURE}_phase5a_r2.md`]: '# delta',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5b', FEATURE, runDir)
+      const paths = ios(readTrace(runDir)).filter((row) => row.direction === 'in').map((row) => row.path)
+
+      expect(paths).toContain(join(runDir, 'context', `review_notes_${FEATURE}_phase5a_r2.md`))
+      expect(paths).toContain(join(runDir, 'context', `review_delta_${FEATURE}_phase5a_r2.md`))
+      expect(paths).not.toContain(join(runDir, 'context', `review_notes_${FEATURE}.md`))
+      expect(ctx.attempt).toBe(1)
+    })
+  })
+
+  it('records the exact versioned review and checkpoint inputs Phase 6 reads', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({
+        phase5a_round: 2,
+        phase5b_round: 3,
+        latest_draft_path: 'drafts/qa_plan_phase5b_r3.md',
+      }),
+      [`context/review_notes_${FEATURE}_phase5a_r2.md`]: '# notes',
+      [`context/review_delta_${FEATURE}_phase5a_r2.md`]: '# delta',
+      [`context/checkpoint_audit_${FEATURE}_phase5b_r3.md`]: '# audit',
+      [`context/checkpoint_delta_${FEATURE}_phase5b_r3.md`]: '# delta',
+    }, async (runDir) => {
+      await beginPhaseTrace('phase6', FEATURE, runDir)
+      const paths = ios(readTrace(runDir)).filter((row) => row.direction === 'in').map((row) => row.path)
+
+      expect(paths).toEqual(expect.arrayContaining([
+        join(runDir, 'context', `review_notes_${FEATURE}_phase5a_r2.md`),
+        join(runDir, 'context', `review_delta_${FEATURE}_phase5a_r2.md`),
+        join(runDir, 'context', `checkpoint_audit_${FEATURE}_phase5b_r3.md`),
+        join(runDir, 'context', `checkpoint_delta_${FEATURE}_phase5b_r3.md`),
+      ]))
+      expect(paths).not.toContain(join(runDir, 'context', `checkpoint_audit_${FEATURE}.md`))
+    })
+  })
+})
+
 describe('declared io', () => {
   it('inputs are declared at open, with present reflecting what is actually on disk', async () => {
     const task = { feature_id: FEATURE, latest_draft_path: 'drafts/qa_plan_phase4b_r1.md' }
@@ -236,6 +350,22 @@ describe('the negative contract — trace never becomes the thing that breaks a 
   it('beginPhaseTrace never throws on a run directory that does not exist', async () => {
     const missing = join(tmpdir(), 'fqpo-phase-trace-absent-7c21')
     await expect(beginPhaseTrace('phase2', FEATURE, missing)).resolves.toBeDefined()
+  })
+
+  it('beginPhaseTrace degrades to generic prerequisites when a review artifact pair is partial', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({
+        phase5a_round: 2,
+        latest_draft_path: 'drafts/qa_plan_phase5a_r2.md',
+      }),
+      [`context/review_notes_${FEATURE}_phase5a_r2.md`]: '# notes without its delta',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5b', FEATURE, runDir)
+      const records = readTrace(runDir)
+      expect(stages(records)).toMatchObject([{ stage: 'phase5b', lifecycle: 'open' }])
+      expect(ios(records).some((row) => row.path === join(runDir, 'context', `review_notes_${FEATURE}.md`))).toBe(true)
+      expect(ctx.stage).toBe('phase5b')
+    })
   })
 
   it('endPhaseTrace never throws when the trace file cannot be written', async () => {
