@@ -22,8 +22,7 @@
 // Every record is built through lib/run-trace/events.mjs. A hand-rolled object
 // literal that failed validateRecord would be REFUSED by the writer, and the
 // refusal itself counts as a trace loss.
-import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace, appendTraceSync } from '../../../../../lib/run-trace/writer.mjs'
@@ -33,6 +32,10 @@ import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
 import { closeOpenLlmCalls } from '../trace/llmSweep.mjs'
 import { declaredPhaseIo } from './phaseDeclaredIo.mjs'
 import { phaseInvocationParams } from './phaseInvocationParams.mjs'
+import { resolveReadablePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
+import { inspectTracePath } from './materializedInputTrace.mjs'
+
+export { traceMaterializedInput } from './materializedInputTrace.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
 
@@ -54,18 +57,6 @@ function readTask(runDir) {
 // bytes/sha are only meaningful for a file that is actually there. `present:
 // false` with null bytes is a declared artifact that did not land; `bytes: 0`
 // would claim a real empty file (see buildIoRecord).
-function inspect(path) {
-  try {
-    return {
-      present: true,
-      bytes: statSync(path).size,
-      sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
-    }
-  } catch {
-    return { present: false, bytes: null, sha256: null }
-  }
-}
-
 function stageRecord(ctx, lifecycle, error) {
   return buildStageRecord({
     stage: ctx.stage,
@@ -94,10 +85,15 @@ function pauseRecord(ctx, manifestPath) {
 // table row keeps the behaviour it had.
 async function appendDeclaredIo(ctx, direction) {
   const task = direction === 'out' ? readTask(ctx.runDir) : ctx.task
-  const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, task, { round: ctx.attempt })
+  const diskRound = Number(task?.[`${ctx.stage}_disk_round`] || 0)
+  const round = direction === 'out' && diskRound > 0 ? diskRound : ctx.attempt
+  const resolvedPrerequisites = direction === 'in'
+    ? await resolveReadablePhasePrerequisiteFiles(ctx.stage, ctx.featureId, ctx.runDir, task)
+    : undefined
+  const declared = declaredPhaseIo(ctx.stage, ctx.featureId, ctx.runDir, task, { round, resolvedPrerequisites })
   for (const entry of declared) {
     if (entry.direction !== direction) continue
-    const { present, bytes, sha256 } = inspect(entry.path)
+    const { present, bytes, sha256 } = inspectTracePath(entry.path)
     await appendTrace(ctx.runDir, buildIoRecord({
       stage: ctx.stage,
       attempt: ctx.attempt,

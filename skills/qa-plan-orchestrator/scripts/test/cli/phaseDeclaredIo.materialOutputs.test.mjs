@@ -9,6 +9,14 @@ const outputs = (phaseId, task = {}, options = {}) => declaredPhaseIo(phaseId, F
   .map((entry) => entry.path)
 
 describe('producer-owned material output declarations', () => {
+  it('declares both Phase 3 coverage-ledger artifacts', () => {
+    expect(outputs('phase3')).toEqual([
+      join(RUN_DIR, 'phase3_output.md'),
+      join(RUN_DIR, 'context', `coverage_ledger_${FEATURE}.md`),
+      join(RUN_DIR, 'context', `coverage_ledger_${FEATURE}.json`),
+    ])
+  })
+
   it('declares every Phase 0 material artifact', () => {
     expect(outputs('phase0', { wiki_knowledge_artifact_written: true })).toEqual([
       join(RUN_DIR, 'task.json'),
