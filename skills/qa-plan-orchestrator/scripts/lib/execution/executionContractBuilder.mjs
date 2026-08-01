@@ -1,7 +1,7 @@
 // Task 6 Step 3: PURE builder for qa_execution_contract.json (plan-constraints
 // "Execution contract, scheduling, and run accounting"). Consumes the plan's
 // parsed scenarios + risk vectors + traceability/spine/feasibility data and
-// produces the v1 sidecar: campaigns with one evidence-selected master plus
+// produces the v2 sidecar: campaigns with one evidence-selected target plus
 // canaries, exact state/reset contracts, ordered multi-leg journeys, typed
 // sanitized feedback probes (capture instructions ONLY — Phase 7 never claims
 // run confirmation), approved deferred coverage, and id_migrations after real
@@ -24,6 +24,7 @@ import { GATED_ROUTES } from './executionRouteGateRules.mjs'
 import { buildProbes, buildIdMigrations, normalizeDeferred } from './executionContractFeedback.mjs'
 import { applyObservableEscalations } from './executionObservableProjection.mjs'
 import { buildCampaign } from './executionCampaignBuilder.mjs'
+import { indexScenarioDependencies } from './scenarioDependencyBinding.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()
 
@@ -84,9 +85,31 @@ function indexFixturesByScenario(fixtures) {
   return index
 }
 
+function buildCampaigns({ scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies, fixturesRequired, observableEscalations, ctx }) {
+  const migrate = new Map((Array.isArray(idMigrations) ? idMigrations : []).map((row) => [trimmed(row.from_id), trimmed(row.to_id)]))
+  const fixtureByScenario = indexFixturesByScenario(fixtures)
+  const dependencyForScenario = indexScenarioDependencies({
+    prerequisites: prerequisites.length > 0 ? prerequisites : fixtures,
+    scenarioDependencies,
+    fixturesRequired,
+  })
+  const dependencyByScenario = new Map(scenarios.map((scenario) => [trimmed(scenario?.title), dependencyForScenario(scenario?.title)]))
+  const metas = applyObservableEscalations(scenarios, observableEscalations).map((scenario) => deriveScenarioMeta(scenario, {
+    riskById, migrate, fixtureByScenario, dependencyByScenario,
+  }))
+  const { orderedUnits, singles } = partitionJourneys(metas)
+  const units = [
+    ...resolveExternalDependencies(orderedUnits.map((unit) => buildOrderedUnit(unit, ctx)))
+      .map((unit) => ({ rank: unit.rank, headId: unit.campaigns[0].id, campaigns: unit.campaigns })),
+    ...groupStateCompatible(singles).map((group) => singleUnit(group, ctx)),
+  ]
+  return orderAndStamp(units)
+}
+
 export function buildExecutionContract({
   featureId, planSha256 = null, scenarios = [], riskVectors = [], idMigrations = [],
   deferredCoverage = [], evidenceNamedCoordinates = [], fixtures = [], manualGates = {},
+  prerequisites = [], scenarioDependencies = [],
   selection = {}, previous = null, fixturesRequired = false,
   observableSubstitutions = {}, observableEscalations = {},
 } = {}) {
@@ -103,17 +126,10 @@ export function buildExecutionContract({
       setupCosts: selection.setupCosts ?? null,
     },
   }
-  const migrate = new Map((Array.isArray(idMigrations) ? idMigrations : []).map((m) => [trimmed(m.from_id), trimmed(m.to_id)]))
-  const fixtureByScenario = indexFixturesByScenario(fixtures)
-  const plannedScenarios = applyObservableEscalations(scenarios, observableEscalations)
-  const metas = plannedScenarios.map((scenario) => deriveScenarioMeta(scenario, { riskById, migrate, fixtureByScenario }))
-  const { orderedUnits, singles } = partitionJourneys(metas)
-  const units = [
-    ...resolveExternalDependencies(orderedUnits.map((unit) => buildOrderedUnit(unit, ctx)))
-      .map((u) => ({ rank: u.rank, headId: u.campaigns[0].id, campaigns: u.campaigns })),
-    ...groupStateCompatible(singles).map((group) => singleUnit(group, ctx)),
-  ]
-  const campaigns = orderAndStamp(units)
+  const campaigns = buildCampaigns({
+    scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies,
+    fixturesRequired, observableEscalations, ctx,
+  })
   return {
     execution_contract_schema_version: EXECUTION_CONTRACT_SCHEMA_VERSION,
     browser_coverage_contract_version: BROWSER_COVERAGE_CONTRACT_VERSION,

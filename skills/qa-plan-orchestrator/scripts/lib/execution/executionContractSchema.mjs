@@ -1,4 +1,4 @@
-// Task 6 Step 3: v1 schema validation for the qa_execution_contract.json
+// Task 6 Step 3: schema validation for the qa_execution_contract.json
 // planner sidecar (plan-constraints "Execution contract, scheduling, and run
 // accounting"). Fail-closed: an unknown execution_contract_schema_version is a
 // single terminal failure (never partially interpreted); every campaign must
@@ -8,13 +8,17 @@
 // shape; feedback probes stay inside the sanitized allowlist. Pure — no I/O.
 import { EXECUTION_ROUTES } from './fixtureFeasibilityContract.mjs'
 import { routeSurfaceFailure, manualGateFailures } from './executionRouteGateRules.mjs'
+import {
+  CANARY_KINDS, CANARY_UNLOCKS, DEPENDENCY_BINDING_STATUSES,
+  validateCampaignTargetAndDependencies,
+} from './executionCampaignTargetSchema.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
-export const EXECUTION_CONTRACT_SCHEMA_VERSION = 1
+export const EXECUTION_CONTRACT_SCHEMA_VERSION = 2
+export const SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS = Object.freeze([1, 2])
 export const BROWSER_COVERAGE_CONTRACT_VERSION = 3
 export const CAMPAIGN_STATUSES = Object.freeze(['pending', 'conditional', 'deferred', 'manual_required', 'blocked', 'unsupported'])
-export const CANARY_KINDS = Object.freeze(['mandatory', 'budget', 'diagnostic'])
-export const CANARY_UNLOCKS = Object.freeze(['master_pass', 'always'])
+export { CANARY_KINDS, CANARY_UNLOCKS, DEPENDENCY_BINDING_STATUSES }
 export const RESET_KINDS = Object.freeze(['none', 'restore_fixture', 'recreate_fixture', 'fresh_session', 'manual'])
 export const FIXTURE_BINDINGS = Object.freeze(['bound', 'none_required', 'unbound'])
 export const ID_MIGRATION_KINDS = Object.freeze(['campaign', 'check'])
@@ -79,26 +83,7 @@ function stateContractFailures(campaign, label, fail) {
   }
 }
 
-function masterAndCanaryFailures(campaign, label, fail) {
-  const master = campaign?.master
-  if (!master || !nonEmpty(master.surface) || !nonEmpty(master.selection_reason) || !Array.isArray(master.rejected_coordinates)) {
-    fail(`${label}: master must declare surface, selection_reason, and rejected_coordinates[] — no feasible master coordinate means the campaign cannot be promoted`)
-  } else {
-    for (const [i, r] of master.rejected_coordinates.entries()) {
-      if (!nonEmpty(r?.surface) || !nonEmpty(r?.reason)) fail(`${label}: rejected_coordinates[${i}] needs surface and reason`)
-    }
-  }
-  for (const [i, canary] of (Array.isArray(campaign?.canaries) ? campaign.canaries : []).entries()) {
-    if (!nonEmpty(canary?.surface)) fail(`${label}: canaries[${i}] needs a surface`)
-    if (!CANARY_KINDS.includes(canary?.kind)) fail(`${label}: canaries[${i}] kind must be one of ${CANARY_KINDS.join('/')}`)
-    if (!CANARY_UNLOCKS.includes(canary?.unlock_when)) fail(`${label}: canaries[${i}] unlock_when must be one of ${CANARY_UNLOCKS.join('/')}`)
-    if (canary?.kind === 'mandatory' && canary?.unlock_when !== 'master_pass') {
-      fail(`${label}: canaries[${i}] is mandatory and must unlock on master_pass only`)
-    }
-  }
-}
-
-function campaignFailures(campaign, index, campaignIds, fail) {
+function campaignFailures(campaign, index, campaignIds, schemaVersion, fail) {
   const label = trimmed(campaign?.display_id) || `campaigns[${index}]`
   if (!idOf('campaign').test(trimmed(campaign?.id))) fail(`${label}: id is not a canonical campaign_<8-hex> semantic id`)
   if (!/^CMP-\d+$/.test(trimmed(campaign?.display_id))) fail(`${label}: display_id is not a CMP-<n> ordinal`)
@@ -107,12 +92,12 @@ function campaignFailures(campaign, index, campaignIds, fail) {
   if (!CAMPAIGN_STATUSES.includes(campaign?.status)) fail(`${label}: status "${campaign?.status}" is not one of ${CAMPAIGN_STATUSES.join('/')}`)
   if (!FIXTURE_BINDINGS.includes(campaign?.fixture_binding)) {
     fail(`${label}: fixture_binding must be one of ${FIXTURE_BINDINGS.join('/')}`)
-  } else if (isP01(campaign.priority) && campaign.fixture_binding === 'unbound') {
+  } else if (schemaVersion === 1 && isP01(campaign.priority) && campaign.fixture_binding === 'unbound') {
     fail(`${label}: fixture_binding is "unbound" on a P0/P1 campaign — the fixture must be bound to a real name or declared none_required before promotion (parse-drift/not-yet-classified fixtures fail closed)`)
   }
   stateContractFailures(campaign, label, fail)
   routeSurfaceFailure(campaign, label, fail)
-  masterAndCanaryFailures(campaign, label, fail)
+  validateCampaignTargetAndDependencies(campaign, label, schemaVersion, fail)
   for (const dep of Array.isArray(campaign?.depends_on) ? campaign.depends_on : []) {
     if (!campaignIds.has(dep)) fail(`${label}: depends_on "${dep}" does not resolve to a campaign in this contract`)
   }
@@ -158,8 +143,9 @@ function envelopeFailures(contract, fail) {
 // versions — nothing else is interpreted when the version is not understood.
 export function validateExecutionContract(contract) {
   if (!contract || typeof contract !== 'object') return { ok: false, failures: ['execution contract must be an object'] }
-  if (contract.execution_contract_schema_version !== EXECUTION_CONTRACT_SCHEMA_VERSION) {
-    return { ok: false, failures: [`unsupported execution_contract_schema_version "${contract.execution_contract_schema_version}" — fail closed (supported: ${EXECUTION_CONTRACT_SCHEMA_VERSION})`] }
+  const schemaVersion = contract.execution_contract_schema_version
+  if (!SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS.includes(schemaVersion)) {
+    return { ok: false, failures: [`unsupported execution_contract_schema_version "${schemaVersion}" — fail closed (supported: ${SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS.join('/')})`] }
   }
   const failures = []
   const fail = (message) => failures.push(message)
@@ -174,7 +160,7 @@ export function validateExecutionContract(contract) {
   campaigns.forEach((campaign, index) => {
     if (seen.has(campaign?.id)) fail(`campaigns[${index}] duplicates campaign id ${campaign?.id}`)
     seen.add(campaign?.id)
-    campaignFailures(campaign, index, campaignIds, fail)
+    campaignFailures(campaign, index, campaignIds, schemaVersion, fail)
   })
   manualGateFailures(contract, campaigns, fail)
   idMigrationFailures(contract, fail)

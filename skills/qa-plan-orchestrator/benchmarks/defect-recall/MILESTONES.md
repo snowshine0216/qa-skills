@@ -26,7 +26,7 @@ against that evaluator-only mapping and records the result.
 ## Milestone B — Execution contract (Tasks 6–7)
 
 **Code-complete and enabled.** Producer: Phase 7 emits `qa_execution_contract.json`
-(`execution_contract_schema_version: 1`, `browser_coverage_contract_version: 3`)
+(`execution_contract_schema_version: 2`, `browser_coverage_contract_version: 3`; v1 remains readable)
 atomically beside `qa_plan_final.md` for runs with risk machinery. Consumer:
 qa-browser-test v3 shadow mode remains available for comparison while `enforce` is
 the default for sidecar-bearing plans. Live v3 dispatch uses immutable Stage-4.5

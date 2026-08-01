@@ -66,12 +66,30 @@ const baseInputs = (over = {}) => ({
 describe('buildExecutionContract — envelope', () => {
   it('emits the distinct version fields, feature id, and plan sha', () => {
     const contract = buildExecutionContract(baseInputs())
-    expect(contract.execution_contract_schema_version).toBe(1)
+    expect(contract.execution_contract_schema_version).toBe(2)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE)
     expect(contract.plan_sha256).toBe('a'.repeat(64))
     expect(contract.manual_gates).toEqual([])
     expect(contract.deferred_coverage).toEqual([])
+  })
+})
+
+describe('buildExecutionContract — typed dependency binding', () => {
+  it('binds a scenario whose only prerequisite is a typed account', () => {
+    const title = 'Admin REST rejects an invalid subscription definition'
+    const contract = buildExecutionContract(baseInputs({
+      fixturesRequired: true,
+      scenarios: [scenario({ title, route: 'api', matrix: [], risk_refs: [sortRiskId] })],
+      prerequisites: [{ name: 'AUTH_AdminRest_Valid', kind: 'account', scenarios: [title] }],
+    }))
+
+    expect(contract.campaigns[0].fixture).toBeNull()
+    expect(contract.campaigns[0].dependency_binding).toEqual({
+      status: 'bound',
+      prerequisites: [{ name: 'AUTH_AdminRest_Valid', kind: 'account' }],
+      reason: 'typed prerequisite references resolve for every scenario',
+    })
   })
 })
 
@@ -181,6 +199,26 @@ describe('buildExecutionContract — master selection', () => {
     expect(master.rejected_coordinates).toContainEqual(
       expect.objectContaining({ surface: 'Zeta', reason: expect.stringMatching(/lexical/i) }),
     )
+  })
+
+  it('represents an explicit API route with no Applies-to coordinate as a non-UI execution target', () => {
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [scenario({
+        route: 'api',
+        matrix: [],
+        risk_refs: [sortRiskId],
+        rawText: 'Route: api',
+      })],
+      fixturesRequired: false,
+    }))
+
+    expect(contract.campaigns[0].master).toBeNull()
+    expect(contract.campaigns[0].execution_target).toEqual({
+      kind: 'route',
+      route: 'api',
+      selection_reason: 'explicit scenario route with no Applies-to coordinate',
+      rejected_coordinates: [],
+    })
   })
 })
 

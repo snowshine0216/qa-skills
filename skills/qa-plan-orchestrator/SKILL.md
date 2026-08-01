@@ -152,7 +152,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 
 Empty fields are omitted entirely (no "N/A" rows).
 
-## Execution Contract Sidecar (`qa_execution_contract.json`, v1)
+## Execution Contract Sidecar (`qa_execution_contract.json`, v2)
 
 Phase 7 emits a machine-owned execution contract atomically next to `qa_plan_final.md`
 so the browser consumer never re-infers fixture, check, priority, or scheduling
@@ -160,9 +160,11 @@ semantics from the Markdown (source: `scripts/lib/execution/executionContractBui
 + `executionContractSchema.mjs` + `executionContractEmission.mjs`, wired in
 `scripts/lib/final/phase7PlanPromotion.mjs`).
 
-- **Version fields are distinct**: `execution_contract_schema_version: 1` (sidecar shape)
-  and `browser_coverage_contract_version: 3` (consumer contract). An unknown schema
-  version fails closed — nothing else in the document is interpreted.
+- **Version fields are distinct**: `execution_contract_schema_version: 2` (sidecar shape)
+  and `browser_coverage_contract_version: 3` (consumer contract). Readers retain v1
+  compatibility; an unknown schema version fails closed. V2 adds tagged
+  `execution_target` (`surface` or explicit non-UI `route`) and typed
+  `dependency_binding` (`bound | none_required | unbound`).
 - **When emitted**: only for runs whose coverage ledger carries `risk_vectors[]`
   (the risk machinery). Legacy runs promote exactly as before and write NO sidecar —
   an old plan without the sidecar remains coverage-contract v1/v2.

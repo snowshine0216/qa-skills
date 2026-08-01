@@ -185,6 +185,25 @@ describe('buildV3ExecutionView — masters', () => {
     expect(masters[0]).toMatchObject({ campaign_id: cid(1), surface: 'Library-Report', mode: 'authoring' })
   })
 
+  it('preserves a schema-v2 non-UI route target without inventing a surface', () => {
+    const c = campaign(7, {
+      master: null,
+      execution_target: {
+        kind: 'route', route: 'api', selection_reason: 'explicit scenario route with no Applies-to coordinate', rejected_coordinates: [],
+      },
+      route: 'api',
+      fixture: null,
+      fixture_binding: 'unbound',
+      dependency_binding: { status: 'none_required', prerequisites: [], reason: 'explicit' },
+    })
+    const view = buildV3ExecutionView(contractFixture([c], { execution_contract_schema_version: 2 }))
+    expect(view.units[0]).toMatchObject({
+      surface: null,
+      route: 'api',
+      execution_target: c.execution_target,
+    })
+  })
+
   it('selectContractMaster returns the per-campaign declared coordinate with its recorded reason', () => {
     const c = campaign(2)
     expect(selectContractMaster(c)).toEqual({ surface: 'Library-Report', mode: 'authoring', reason: 'evidence-named surface' })

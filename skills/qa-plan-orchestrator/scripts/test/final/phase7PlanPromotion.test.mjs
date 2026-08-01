@@ -268,7 +268,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     const sidecarPath = join(runDir, 'qa_execution_contract.json')
     expect(existsSync(sidecarPath)).toBe(true)
     const contract = JSON.parse(readFileSync(sidecarPath, 'utf8'))
-    expect(contract.execution_contract_schema_version).toBe(1)
+    expect(contract.execution_contract_schema_version).toBe(2)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE_ID)
     const finalBytes = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
@@ -333,6 +333,57 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(contract.campaigns[0].fixture_binding).toBe('bound')
     expect(contract.knowledge_feedback.length).toBeGreaterThan(0)
     expect(contract.knowledge_feedback[0].fixture).toBe('RPT_ADV_SORT')
+  })
+
+  it('binds a P0 scenario through a typed environment prerequisite without reclassifying it as a strategy object', async () => {
+    makeRiskRunDir({ planBody: RISK_PLAN_BODY_FORM_A })
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, JSON.stringify({
+          standalone_files: [],
+          strategy_objects: [],
+          environment_prerequisites: [{
+            name: 'AUTH_Editor', kind: 'account', scenarios: ['Toggle hierarchical sort and apply'],
+          }],
+        }))
+        return { written: true }
+      },
+    })
+
+    const manifest = JSON.parse(readFileSync(join(runDir, 'objects_to_create.json'), 'utf8'))
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(manifest.strategy_objects).toEqual([])
+    expect(manifest.environment_prerequisites[0].kind).toBe('account')
+    expect(contract.campaigns[0].dependency_binding).toEqual(expect.objectContaining({
+      status: 'bound',
+      prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+    }))
+  })
+
+  it('accepts an explicit per-scenario none_required disposition in a Form-A plan', async () => {
+    makeRiskRunDir({ planBody: RISK_PLAN_BODY_FORM_A })
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, JSON.stringify({
+          standalone_files: [],
+          strategy_objects: [],
+          environment_prerequisites: [],
+          scenario_dependencies: [{
+            scenario: 'Toggle hierarchical sort and apply', status: 'none_required', prerequisites: [],
+          }],
+        }))
+        return { written: true }
+      },
+    })
+
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(contract.campaigns[0].dependency_binding).toEqual({
+      status: 'none_required',
+      prerequisites: [],
+      reason: 'every scenario explicitly requires no prerequisites',
+    })
   })
 
   it('Finding 1(b): refuses promotion when a P0 campaign fixture is declared plan-wide but never resolved (unbound)', async () => {

@@ -1,4 +1,4 @@
-// Task 6 Step 3: v1 schema validation for the qa_execution_contract.json
+// Task 6 Step 3: v1/v2 schema validation for qa_execution_contract.json
 // sidecar — fail-closed on unknown schema versions, campaign required fields,
 // non-empty check action/oracle, status/route/kind enums, probe allowlist,
 // deferred approval shape, reset contracts, manual-gate owner rules.
@@ -51,11 +51,58 @@ describe('validateExecutionContract', () => {
     expect(validateExecutionContract(validContract())).toEqual({ ok: true, failures: [] })
   })
 
+  it('accepts a v2 explicit API target without a fabricated UI master', () => {
+    const contract = validContract({
+      fixturesRequired: false,
+      scenarios: [{
+        id: 'scenario-01',
+        title: 'Admin REST rejects an invalid subscription definition',
+        priority: 'P0',
+        risk_refs: [riskId],
+        route: 'api',
+        steps: [{ action: 'POST the invalid definition', expected: 'The API returns the documented validation error' }],
+        matrix: [],
+        iterates: [],
+        rawText: 'Route: api',
+      }],
+    })
+
+    expect(contract.execution_contract_schema_version).toBe(2)
+    expect(contract.campaigns[0].master).toBeNull()
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+  })
+
+  it('accepts a manual non-UI target when its P0 gate owner and evidence schema are explicit', () => {
+    const contract = validContract({
+      fixturesRequired: false,
+      scenarios: [{
+        id: 'scenario-01', title: 'Inspect the exported package', priority: 'P0', risk_refs: [riskId],
+        route: 'manual', steps: [{ action: 'Inspect the package', expected: 'The package contains the documented metadata' }],
+        matrix: [], iterates: [], rawText: 'Route: manual',
+      }],
+      manualGates: { manual: { owner: 'release-qa', evidence_schema: 'package hash + signed checklist' } },
+    })
+    expect(contract.campaigns[0].execution_target.kind).toBe('route')
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+  })
+
+  it('accepts a P0 campaign bound only to a typed environment prerequisite', () => {
+    const title = 'Toggle hierarchical sort and apply'
+    const contract = validContract({
+      fixturesRequired: true,
+      prerequisites: [{ name: 'AUTH_Editor', kind: 'account', scenarios: [title] }],
+    })
+
+    expect(contract.campaigns[0].fixture_binding).toBe('unbound')
+    expect(contract.campaigns[0].dependency_binding.status).toBe('bound')
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+  })
+
   it('fails closed on an unknown schema version without interpreting anything else', () => {
-    const result = validateExecutionContract({ ...validContract(), execution_contract_schema_version: 2, campaigns: 'garbage' })
+    const result = validateExecutionContract({ ...validContract(), execution_contract_schema_version: 99, campaigns: 'garbage' })
     expect(result.ok).toBe(false)
     expect(result.failures).toHaveLength(1)
-    expect(result.failures[0]).toMatch(/unsupported execution_contract_schema_version "2".*fail closed/)
+    expect(result.failures[0]).toMatch(/unsupported execution_contract_schema_version "99".*fail closed/)
   })
 
   it('rejects a wrong browser coverage contract version and a bad plan digest', () => {
@@ -128,9 +175,16 @@ describe('validateExecutionContract', () => {
   })
 
   it('rejects a missing master and unreasoned rejected coordinates', () => {
-    expect(failuresOf((c) => { c.campaigns[0].master = null; return c })).toMatch(/no feasible master coordinate/)
-    expect(failuresOf((c) => { c.campaigns[0].master.rejected_coordinates = [{ surface: 'S', reason: '' }]; return c }))
-      .toMatch(/needs surface and reason/)
+    expect(failuresOf((c) => { c.campaigns[0].master = null; return c })).toMatch(/compatibility master projection/)
+    expect(failuresOf((c) => { c.campaigns[0].execution_target.rejected_coordinates = [{ surface: 'S', reason: '' }]; return c }))
+      .toMatch(/execution_target\.rejected_coordinates\[0\] needs surface and reason/)
+  })
+
+  it('keeps schema-v1 sidecars readable', () => {
+    const legacy = validContract()
+    legacy.execution_contract_schema_version = 1
+    for (const campaign of legacy.campaigns) delete campaign.execution_target
+    expect(validateExecutionContract(legacy)).toEqual({ ok: true, failures: [] })
   })
 
   it('rejects an unapproved deferral (missing approval fields)', () => {
@@ -170,10 +224,15 @@ describe('validateExecutionContract', () => {
   })
 
   // --- Fix round 1 / Finding 1(b): fixture_binding discriminator -------------
-  it('rejects a P0/P1 campaign with an unbound fixture, accepts none_required, rejects an unknown value', () => {
-    expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'unbound'; return c }))
-      .toMatch(/fixture_binding is "unbound" on a P0\/P1 campaign/)
-    expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'none_required'; return c })).toBe('')
+  it('rejects a P0/P1 campaign with an unbound dependency, accepts none_required, rejects an unknown fixture value', () => {
+    expect(failuresOf((c) => {
+      c.campaigns[0].dependency_binding = { status: 'unbound', prerequisites: [], reason: 'not resolved' }
+      return c
+    })).toMatch(/dependency_binding is "unbound" on a P0\/P1 campaign/)
+    expect(failuresOf((c) => {
+      c.campaigns[0].dependency_binding = { status: 'none_required', prerequisites: [], reason: 'explicit' }
+      return c
+    })).toBe('')
     expect(failuresOf((c) => { c.campaigns[0].fixture_binding = 'bogus'; return c }))
       .toMatch(/fixture_binding must be one of bound\/none_required\/unbound/)
   })

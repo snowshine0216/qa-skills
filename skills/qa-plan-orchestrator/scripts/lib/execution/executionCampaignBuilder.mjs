@@ -20,6 +20,8 @@ import { resolveCampaignRoute } from './executionRouteInference.mjs'
 import { PLATFORM_ROUTES } from './platformRoutes.mjs'
 import { GATED_ROUTES } from './executionRouteGateRules.mjs'
 import { projectObservableIterates } from './executionObservableProjection.mjs'
+import { buildExecutionTarget } from './executionTarget.mjs'
+import { combineScenarioDependencies } from './scenarioDependencyBinding.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()
 const isP01 = (priority) => priority === 'P0' || priority === 'P1'
@@ -78,6 +80,7 @@ export function buildCampaign(metas, ctx, journeyPriority = null) {
   const stateMutations = uniqSorted(metas.flatMap((m) => m.stateMutations))
   const idempotent = stateMutations.length === 0
   const { master, canaries } = selectMasterCoordinate(metas.flatMap((m) => m.matrix), ctx.selectionEvidence)
+  const executionTarget = buildExecutionTarget(master, declaredRoute)
   // AFTER master selection, not before: an undeclared route is inferred from the surface the
   // campaign is actually dispatched on, and the master is that surface. See
   // executionRouteInference.mjs for why a fixture row cannot answer this.
@@ -89,6 +92,7 @@ export function buildCampaign(metas, ctx, journeyPriority = null) {
     risk_refs: uniqSorted(metas.flatMap((m) => m.riskRefs)),
     fixture,
     fixture_binding: fixtureBindingFor(fixture, ctx.fixturesRequired),
+    dependency_binding: combineScenarioDependencies(metas.map((meta) => meta.dependencyBinding)),
     setup_ref: setupRef,
     route,
     status: GATED_ROUTES.includes(route) ? 'manual_required' : 'pending',
@@ -100,6 +104,7 @@ export function buildCampaign(metas, ctx, journeyPriority = null) {
     depends_on: [],
     must_run_in_order: journeyPriority !== null || !idempotent,
     master,
+    execution_target: executionTarget,
     canaries: canaries.map((c) => ({ surface: c.surface, mode: c.mode, kind: isP01(priority) ? 'mandatory' : 'budget', unlock_when: 'master_pass' })),
     checks: buildChecks(metas, ctx.observableSubstitutions),
   }
