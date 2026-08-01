@@ -19,24 +19,39 @@ function stepsForUnit(unit, byId) {
   })
 }
 
+function projectedStatus(unit) {
+  const explicitNonBrowserRoute = unit.execution_target?.kind === 'route'
+    && unit.execution_target.route !== 'browser'
+  return unit.initial_status === 'pending' && explicitNonBrowserRoute
+    ? 'manual_required'
+    : unit.initial_status
+}
+
 export function projectV3Scenarios(manifest) {
   const byId = checksById(manifest)
-  return (manifest?.execution_units ?? []).map((unit) => ({
-    id: unit.unit_id,
-    title: `${unit.display_id} ${unit.role}${unit.canary_kind ? ` (${unit.canary_kind})` : ''}`,
-    priority: unit.priority,
-    status: unit.initial_status,
-    testable: unit.initial_status === 'pending',
-    steps: stepsForUnit(unit, byId),
-    depends_on: (unit.depends_on_campaigns ?? []).map((id) => `${id}:master`),
-    v3: {
-      campaign_id: unit.campaign_id,
-      role: unit.role,
-      canary_kind: unit.canary_kind,
-      surface: unit.surface,
-      mode: unit.mode,
-      fixture: unit.fixture,
-      check_ids: [...(unit.check_ids ?? [])],
-    },
-  }))
+  return (manifest?.execution_units ?? []).map((unit) => {
+    const status = projectedStatus(unit)
+    return {
+      id: unit.unit_id,
+      title: `${unit.display_id} ${unit.role}${unit.canary_kind ? ` (${unit.canary_kind})` : ''}`,
+      priority: unit.priority,
+      status,
+      testable: status === 'pending',
+      route: unit.route,
+      steps: stepsForUnit(unit, byId),
+      depends_on: (unit.depends_on_campaigns ?? []).map((id) => `${id}:master`),
+      v3: {
+        campaign_id: unit.campaign_id,
+        role: unit.role,
+        canary_kind: unit.canary_kind,
+        surface: unit.surface,
+        mode: unit.mode,
+        route: unit.route,
+        execution_target: unit.execution_target ?? null,
+        fixture: unit.fixture,
+        dependency_binding: unit.dependency_binding ?? null,
+        check_ids: [...(unit.check_ids ?? [])],
+      },
+    }
+  })
 }
