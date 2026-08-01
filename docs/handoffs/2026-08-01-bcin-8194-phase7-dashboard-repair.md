@@ -8,8 +8,9 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
 ## Stage status
 
 - Plan: `docs/plans/2026-08-01-bcin-8194-phase7-dashboard-repair.md`
-- Closed: execution-contract model, run-trace truth, dashboard evidence, and integration verification.
-- Next: review/ship the integration branch, then run the replacement Arm A.
+- Closed: execution-contract model, run-trace truth, dashboard evidence, integration verification,
+  and independent-review hardening.
+- Next: ship the integration branch, then run the replacement Arm A.
 - Integration branch: `codex/bcin-8194-phase7-dashboard-repair`
 - Worktree kept at: `/Users/xuyin/Documents/Repository/qa-skills-worktrees/bcin-8194-phase7-dashboard-repair`
 
@@ -46,18 +47,24 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
   corrected 18-ID recall documentation — evidence: commit `3c1ada3e`.
 - [x] Shadow benchmark and trace-ratchet baseline aligned with typed bindings/new emitter — evidence:
   commit `5bfc81d0`.
-- [x] Scoped execution/finalization/classifier regression — 25 files, 285 tests passed.
+- [x] Independent review blockers repaired test-first: explicit API targets remain manual through
+  frozen-manifest runtime rehydration; typed alias dependencies remap to physical fixtures; legacy
+  halt rows derive phase-specific facts; partial review pairs cannot break tracing — evidence:
+  commit `3325ab21`, merge `e2fd8b27`.
+- [x] Independent re-review found no Critical or Important findings.
+- [x] Focused review regression — 5 files, 246 tests passed.
+- [x] Contract execution/finalization regression — 48 files, 855 tests passed.
 - [x] Required spine/governance gate — 49 files, 565 tests passed.
-- [x] Dashboard/run-trace gate — 53 files, 1,148 tests passed.
-- [x] Artifact/dashboard combined regression — 57 files, 1,183 tests passed.
-- [x] `npm run ratchet:qpo` and `npm run ratchet:trace` passed.
+- [x] Dashboard/run-trace gate — 57 files, 1,198 tests passed.
+- [x] Artifact/dashboard combined regression — 57 files, 1,184 tests passed.
+- [x] `npm run ratchet:qbt`, `npm run ratchet:qpo`, and `npm run ratchet:trace` passed.
 - [x] Full `npm test` passed with captured exit 0 — JavaScript: 1,386 files passed, 1 skipped;
-  16,789 tests passed, 12 skipped; isolation, Bats, and cleanup-strays also passed.
+  16,794 tests passed, 12 skipped; isolation, Bats, and cleanup-strays also passed.
 
 ## Remaining (ordered)
 
-- [ ] Review and ship `codex/bcin-8194-phase7-dashboard-repair`; no push/PR/merge has occurred.
-- [ ] Get explicit current operator confirmation for manual-route owners/evidence schemas.
+- [ ] Ship `codex/bcin-8194-phase7-dashboard-repair`; no push/PR/base-branch merge has occurred.
+- [ ] Get explicit current operator confirmation for non-browser route owners/evidence schemas.
 - [ ] From the merged revision, mint a new exhaustive Arm A; never resume the frozen run.
 - [ ] Inspect every phase using `dashboard-eyeball.md`, finish EYE 1.6, and write a new live-run handoff.
 - [ ] Start Arm B only after the replacement Arm A owns a valid final plan and execution contract.
@@ -67,14 +74,18 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
 - The approved three-stage implementation gained a fourth integration-test repair stage because the
   full suite exposed a legacy shadow benchmark and a stale trace-ratchet baseline not reached by the
   focused gates. Both were repaired and verified before handoff.
+- Independent review added Stage 5 because projection-only tests did not cover runtime rehydration
+  of an older frozen pending API unit. The runtime-level regression now proves it stays non-testable
+  and non-runnable.
 - No fresh Arm A was launched. Shipping and current manual-gate accountability remain separate tasks
   and were not inferred from implementation approval.
 
 ## Awaiting human confirmation
 
-- Confirm or reassign the current owner/evidence schemas for `workstation_native_editor`, `mobile`,
-  and `manual` before replacement Phase 7. The historical owner is `xuyin@microstrategy.com`; do not
-  silently renew the 2026-07-28 authorization.
+- Confirm or assign the current owner/evidence schemas for `api`, `workstation_native_editor`,
+  `mobile`, and `manual` before replacement Phase 7. Historical non-API assignments name
+  `xuyin@microstrategy.com`; do not silently renew the 2026-07-28 authorization or invent an API
+  authorization.
 - Merging the protected/base branch still requires explicit operator instruction.
 
 ## Gotchas & landmines

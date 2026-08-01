@@ -4,7 +4,7 @@ Paste this file as the next-task brief. It is self-contained.
 
 ## Goal
 
-Review and ship `codex/bcin-8194-phase7-dashboard-repair`, then run one new exhaustive Arm A from
+Ship `codex/bcin-8194-phase7-dashboard-repair`, then run one new exhaustive Arm A from
 the merged revision through Phase 7 and finish dashboard EYE 1.6. Never resume or mutate the blocked
 evidence run. Do not start Arm B until the replacement Arm A finalizes cleanly.
 
@@ -24,10 +24,12 @@ evidence run. Do not start Arm B until the replacement Arm A finalizes cleanly.
 - Worktree: `/Users/xuyin/Documents/Repository/qa-skills-worktrees/bcin-8194-phase7-dashboard-repair`
 - Base: `43a581a7`
 - No PR or push exists yet.
-- Full `npm test` passed: 1,386 files passed, 1 skipped; 16,789 tests passed, 12 skipped; all four
+- Full `npm test` passed: 1,386 files passed, 1 skipped; 16,794 tests passed, 12 skipped; all four
   repository gates passed.
-- Required spine/governance, dashboard/run-trace, finalization/classifier suites and both ratchets
+- Required spine/governance, dashboard/run-trace, contract/finalization suites and all three ratchets
   also passed.
+- Independent code review is clean: no Critical or Important findings after Stage 5 runtime
+  rehydration, alias-binding, legacy halt-attribution, and trace-robustness fixes.
 
 Use the `ship` workflow to review the integration diff, update version/changelog if that workflow
 requires it, commit any shipping metadata, push, and open a PR. Do not merge a protected branch
@@ -47,10 +49,10 @@ onto old bytes; the old run is evidence of the defects.
 ## Human gate before replacement Phase 7
 
 Ask the operator to confirm or reassign the current owner/evidence schemas for
-`workstation_native_editor`, `mobile`, and `manual`. Historical assignments name
+`api`, `workstation_native_editor`, `mobile`, and `manual`. Historical non-API assignments name
 `xuyin@microstrategy.com`, but they were authorized for the 2026-07-28 run and must not be silently
-renewed. Persist the newly confirmed assignments in the new run's
-`context/execution_gate_assignments_BCIN-8194.json` before Phase 7.
+renewed; no current API authorization may be inferred. Persist the newly confirmed assignments in
+the new run's `context/execution_gate_assignments_BCIN-8194.json` before Phase 7.
 
 This confirmation may happen before the run starts or while it is stopped before Phase 7. It is
 the only remaining human accountability decision; the non-UI target and typed dependency model are
@@ -77,7 +79,7 @@ fixed: record new findings, but do not patch code mid-run.
 - `qa_plan_final.md`, `qa_execution_contract.json`, and `objects_to_create.json` exist and open.
 - The execution contract uses honest route targets for non-UI API/engine campaigns and every P0/P1
   campaign is `bound` or legitimately `none_required`.
-- Manual routes carry the operator-confirmed owner/evidence schema.
+- Non-browser routes carry the operator-confirmed owner/evidence schema.
 - The wiki hook/candidate or explicit current-article skip is visible.
 - Dashboard findings 1–12 from the blocked-run brief do not reproduce on new trace bytes.
 - `coverage_spine.json` shows the expected downstream consumers.
@@ -93,5 +95,5 @@ Only then may Arm B start with `--reuse-evidence-from <NEW-FINALIZED-ARM-A-RUN-I
 cd /Users/xuyin/Documents/Repository/qa-skills-worktrees/bcin-8194-phase7-dashboard-repair
 git status --short
 git log --oneline 43a581a7..HEAD
-npm run ratchet:qpo && npm run ratchet:trace
+npm run ratchet:qbt && npm run ratchet:qpo && npm run ratchet:trace
 ```

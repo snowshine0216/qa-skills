@@ -1,9 +1,10 @@
 # Continue BCIN-8194 after the 2026-08-01 Arm A Phase 7 block
 
 > Repair status (2026-08-01): the code and dashboard defects in this brief are implemented and
-> fully tested on `codex/bcin-8194-phase7-dashboard-repair`. Do not implement them again. Continue
-> with `continue-after-20260801-phase7-dashboard-repair.md` to review/ship the repair and run the
-> replacement Arm A.
+> fully tested on `codex/bcin-8194-phase7-dashboard-repair`; independent review found no Critical
+> or Important findings. Do not implement them again. Continue with
+> `continue-after-20260801-phase7-dashboard-repair.md` to ship the repair and run the replacement
+> Arm A.
 
 Paste this file as the next-session brief. It is self-contained.
 

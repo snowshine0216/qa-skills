@@ -159,6 +159,39 @@ and handoff are current, and a new Arm A command is ready without starting Arm B
 | Continuation instructions are current | E1 |
 | Frozen-run and Arm B protections remain explicit | E1 |
 
+### Stage 5 — Independent-review hardening
+
+**Milestone:** Every Critical/Important review finding is fixed test-first, including the
+end-to-end frozen-manifest runtime path, and independent re-review is clean.
+
+**Branch:** `codex/bcin-8194-phase7-dashboard-repair-s5`
+
+**Files touched:** execution-contract projection/runtime seams, alias normalization, legacy
+dashboard attribution, phase tracing, and adjacent regression tests.
+
+**Verification — automated (blocking)**
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Review regressions | `npx vitest run skills/qa-browser-test/scripts/test/coverage-contract/executionContractV3.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/v3ExecutionRuntime.test.mjs skills/qa-plan-orchestrator/scripts/test/execution/fixtureFeasibilityContract.test.mjs lib/run-trace/tests/dashboardViewModel.test.mjs skills/qa-plan-orchestrator/scripts/test/cli/phaseTrace.test.mjs` | Exit 0 |
+| A2 | Contract regression and ratchets | `npx vitest run skills/qa-plan-orchestrator/scripts/test/execution/ skills/qa-plan-orchestrator/scripts/test/final/phase7PlanPromotion.test.mjs skills/qa-plan-orchestrator/scripts/test/objectsManifestPrompt.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/ && npm run ratchet:qbt && npm run ratchet:qpo && npm run ratchet:trace` | Exit 0 |
+| A3 | Repository suite | `npm test` | Exit 0 |
+
+**Verification — eyeball (independent review)**
+
+| # | What to look at | How to get there | What "good" looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | Four review blockers | Inspect Stage 5 diff and runtime reproduction | Explicit API target never becomes browser-runnable; alias, legacy halt, and trace paths are correct | Independent reviewer verdict: no Critical or Important findings |
+
+**Coverage map**
+
+| Milestone claim | Proven by |
+|---|---|
+| Frozen explicit route targets remain manual through runtime rehydration | A1, A2, E1 |
+| Typed dependency aliases bind after normalization | A1, E1 |
+| Frozen dashboard reasons and partial trace inputs remain truthful/non-interfering | A1, E1 |
+| Integration remains repository-green | A3 |
+
 ## Dashboard/run-trace defect acceptance matrix
 
 | # | Required behavior | Stage |
