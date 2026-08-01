@@ -298,6 +298,33 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
     expect(result.dependencyClassification).toBe('failed')
   })
 
+  it('reports failed dependency classification when opt-in output has an invalid aggregate shape', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    const classifyFn = async () => {
+      writeFileSync(outputPath, JSON.stringify({
+        environment_prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+        scenario_dependencies: [{
+          scenario: 'Edit subscription', status: 'bound',
+          prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+        }],
+      }))
+      return { written: true }
+    }
+
+    const result = await emitObjectsManifest({
+      planPath,
+      outputPath,
+      featureId: 'X-1',
+      classifyFn,
+      classifyDependencies: true,
+    })
+
+    expect(result.written).toBe(false)
+    expect(result.dependencyClassification).toBe('failed')
+  })
+
   // P1-2: normalizeManifestFile must not silently swallow read/normalize/write
   // failures — only a genuine JSON.parse failure (malformed manifest, owned by
   // downstream validators) stays silent. Real I/O failures surface via console.warn

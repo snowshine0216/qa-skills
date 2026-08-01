@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
 
+const isClassifierManifest = (manifest) => manifest && typeof manifest === 'object'
+  && Array.isArray(manifest.standalone_files)
+  && Array.isArray(manifest.strategy_objects)
+
 export async function normalizeManifestFile(outputPath) {
   let raw
   try {
@@ -16,6 +20,7 @@ export async function normalizeManifestFile(outputPath) {
   } catch {
     return false
   }
+  if (!isClassifierManifest(manifest)) return false
   try {
     const normalized = normalizeObjectsManifest(manifest)
     if (normalized !== manifest) await writeJsonAtomic(outputPath, normalized)
@@ -29,7 +34,7 @@ export async function normalizeManifestFile(outputPath) {
 function parseClassifierManifest(text) {
   try {
     const manifest = JSON.parse(text)
-    if (!manifest || typeof manifest !== 'object' || !Array.isArray(manifest.standalone_files) || !Array.isArray(manifest.strategy_objects)) return null
+    if (!isClassifierManifest(manifest)) return null
     return normalizeObjectsManifest(manifest)
   } catch {
     return null

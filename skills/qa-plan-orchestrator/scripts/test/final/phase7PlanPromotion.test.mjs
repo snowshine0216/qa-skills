@@ -334,6 +334,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
   const fakeClassifier = (fixtureName, scenarioTitle) => async ({ outputPath }) => {
     writeFileSync(outputPath, JSON.stringify({
+      standalone_files: [],
       strategy_objects: [{ name: fixtureName, kind: 'strategy_object', scenarios: [scenarioTitle], created: false, env_info: {} }],
     }))
     return { written: true }
