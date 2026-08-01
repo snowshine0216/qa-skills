@@ -1,3 +1,19 @@
+## [0.15.90.0] - 2026-08-01
+
+### Changed
+
+- **Phase 7 models non-browser execution honestly.** API, native Workstation, mobile, and manual targets retain typed route ownership and evidence gates through planner finalization and browser-test projection.
+- **Form-B plans separate object fixtures from typed dependencies.** Risk-bearing runs still classify account, environment, build, locale, and manual-tool prerequisites while preserving `fixture_binding: none_required` for plans that need no strategy objects.
+
+### Fixed
+
+- **P0/P1 dependency promotion now fails closed.** Failed or semantically malformed classifier output, stale manifests, duplicate scenario dispositions, unresolved typed references, and erroneous Form-B strategy-object rows cannot silently promote as runnable coverage.
+- **The run dashboard reflects material runtime facts.** Phase attempts, actual materialized inputs, retry outputs, recursive artifacts, historical return phases, safe links, carried Figma evidence, and recall-baseline annotations render from the repaired trace model.
+
+### Security
+
+- **Manual-gate accountability is explicit.** Non-browser campaigns preserve their execution targets and require an assigned owner plus evidence schema instead of falling through to browser execution or plan-wide `none_required`.
+
 ## [0.15.89.0] - 2026-08-01
 
 ### Changed
