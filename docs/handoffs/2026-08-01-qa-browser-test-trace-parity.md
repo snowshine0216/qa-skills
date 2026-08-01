@@ -13,7 +13,7 @@ prompt/input/output/artifact lineage is visible at `http://localhost:4317`.
   - Milestone: "A real BCIN-8194 run dispatches only P0 cases and the port-4317 dashboard
     traces every stage's user prompt, invocation input/output, LLM prompt/output, artifacts,
     gates, and provenance; all obstacles are recorded for later enhancement."
-- Next: merge release `0.15.91.0` PR #595 to `main` after required checks pass.
+- Next: no ship work remains; release `0.15.91.0` merged to `main` in PR #595.
 - Integration branch: `codex/future-work-20260801`
 - Worktree: `/Users/xuyin/Documents/Repository/qa-skills-worktrees/future-work-20260801`
 
@@ -21,8 +21,7 @@ prompt/input/output/artifact lineage is visible at `http://localhost:4317`.
 
 - Branch: `codex/future-work-20260801`
 - PR: https://github.com/xuyin_mstr/qa-skills/pull/595
-- State: pushed at release `0.15.91.0`; final P0 code and adversarial reviews are clear;
-  merge is waiting only on required GitHub checks.
+- State: merged to `main` at merge commit `2da20cee326efbf669bd30213784b3368f30d07b`.
 
 ## Environment & ports
 
@@ -65,7 +64,7 @@ prompt/input/output/artifact lineage is visible at `http://localhost:4317`.
 
 ## Remaining (ordered)
 
-- [ ] Merge PR #595 to `main` after required checks pass.
+- [x] Merge PR #595 to `main` after required checks pass.
 - [ ] For a later product-verdict rerun, provision `DSH_SnapshotDashboard`, subscription
   variants, restricted-user profiles, the Google Sheets source, and legacy-storage fixtures.
 - [ ] Add Android/iOS execution before claiming mobile P0 coverage.
