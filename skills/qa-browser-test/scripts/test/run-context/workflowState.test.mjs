@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { STAGE_ORDER, defaultTask, loadState, saveState, updateStageStatus, updateScenarioStatus, isRunCompleted, beginStage, finishStage, listPendingItems, beginStageWithEvent, finishStageWithEvent, resetStage } from '../../lib/run-context/workflowState.mjs'
@@ -399,6 +399,29 @@ describe('workflowState', () => {
         })
         expect(reloaded.task.stages.init.status).toBe('completed')
         expect(reloaded.task.run_id).toBe('BCIN-5678')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('preserves a newer sticky trace-write failure recorded directly on disk', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'wf-test-sticky-'))
+      try {
+        const state = await loadState(dir, {
+          runId: 'BCIN-STICKY', qaPlanPath: '/plan.md', envs: null, flags: {},
+        })
+        await saveState(state)
+        const sticky = {
+          count: 2,
+          first_failed_at: '2026-08-01T00:00:00.000Z',
+          last_failed_at: '2026-08-01T00:01:00.000Z',
+          last_reason: 'trace append failed',
+        }
+        writeFileSync(state.runPath, JSON.stringify({ ...state.run, trace_write_failures: sticky }))
+
+        await saveState(state)
+
+        expect(JSON.parse(readFileSync(state.runPath, 'utf8')).trace_write_failures).toEqual(sticky)
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

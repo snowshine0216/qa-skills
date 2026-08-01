@@ -92,11 +92,22 @@ async function appendInvocation(ctx, task) {
  * fixture can produce, since a run dir bad enough to make the real table throw is
  * too bad to write the record proving it was noticed.
  */
-export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIo } = {}) {
+export async function openStageTrace(runDir, stage, { resolveIo = declaredStageIo } = {}) {
   const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage), resolveIo }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
+  return ctx
+}
+
+/** Add state-dependent invocation and input rows after workflow state is loaded. */
+export async function describeStageTrace(ctx, task = null) {
+  if (!ctx) return
   await appendInvocation(ctx, task)
-  await appendDeclaredIo(ctx, 'in', resolveIo)
+  await appendDeclaredIo(ctx, 'in', ctx.resolveIo ?? declaredStageIo)
+}
+
+export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIo } = {}) {
+  const ctx = await openStageTrace(runDir, stage, { resolveIo })
+  await describeStageTrace(ctx, task)
   return ctx
 }
 
@@ -130,11 +141,11 @@ export async function endStageTrace(ctx, { paused = false, manifestPath = null, 
  * exactly one place it can be traced from. Returns whatever runStageHandler
  * returned, and rethrows whatever it threw.
  */
-export async function runStageTraced({ handler, state, stageOpts, opts }) {
+export async function runStageTraced({ handler, state, stageOpts, opts, traceContext = null }) {
   // `state.task` is passed rather than re-read from disk: the dispatcher already
   // holds the loaded state, and a second read here could observe a task.json
   // half-written by the previous stage's save.
-  const ctx = await beginStageTrace(opts.runDir, opts.stage, state?.task ?? null)
+  const ctx = traceContext ?? await beginStageTrace(opts.runDir, opts.stage, state?.task ?? null)
   try {
     const result = await runStageHandler(handler, state, stageOpts, opts)
     await endStageTrace(ctx, { paused: result?.outcome === 'paused', manifestPath: result?.manifestPath ?? null })

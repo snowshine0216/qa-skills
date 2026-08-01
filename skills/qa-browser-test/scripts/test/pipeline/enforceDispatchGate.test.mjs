@@ -93,6 +93,25 @@ function runStage(runDir, stage, mode, extraEnv = {}) {
 }
 
 describe('runStage test_plan — enforce-mode v3 projection', () => {
+  it('rejects a conflicting resume selector before a pre-execution stage runs', () => {
+    const runDir = seedEnforceRunDir('CC-ENFORCE-SCOPE-CONFLICT')
+    try {
+      const taskPath = join(runDir, 'task.json')
+      const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+      task.flags = { ...task.flags, scenario_filter: 'priority:P0' }
+      writeFileSync(taskPath, JSON.stringify(task))
+
+      const resumed = runStage(runDir, 'test_plan', 'enforce', { SCENARIO_FILTER: 'priority:P1' })
+
+      expect(resumed.status).not.toBe(0)
+      expect(resumed.stderr).toMatch(/conflicts with frozen execution scope request/i)
+      expect(JSON.parse(readFileSync(taskPath, 'utf8')).stages.test_plan.status).toBe('pending')
+      expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('completes from the frozen v3 manifest with semantic task units and no legacy/v2 progress store', () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-GATE')
     try {
@@ -186,6 +205,11 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(task.stages.user_plan_approval.status).toBe('completed')
       expect(task.user_plan_approved_snapshot_sha256).toBe(approvalManifest.snapshot_sha256)
       expect(existsSync(join(runDir, 'user_approval_result.json'))).toBe(true)
+      const approvalGates = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+        .filter((row) => row.kind === 'gate' && row.stage === 'user_plan_approval')
+      expect(approvalGates).toContainEqual(expect.objectContaining({
+        gate: 'user_plan_approval_snapshot', verdict: 'pass',
+      }))
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -333,6 +357,66 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(existsSync(join(runDir, 'coverage_v3_metrics.json'))).toBe(true)
       const feedback = JSON.parse(readFileSync(join(runDir, 'knowledge_feedback_results.json'), 'utf8'))
       expect(feedback.records).toMatchObject([{ probe_id: 'probe_00000001', status: 'verified' }])
+      const executionGates = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+        .filter((row) => row.kind === 'gate' && row.stage === 'execution')
+      expect(executionGates.map((row) => row.gate)).toEqual(expect.arrayContaining([
+        'manual_gate_completion', 'run_accounting',
+      ]))
+      expect(executionGates.every((row) => row.verdict === 'pass')).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('inherits a pre-execution priority:P0 request across resumes and never expands into P1', { timeout: 185000 }, () => {
+    const runDir = seedEnforceRunDir('CC-ENFORCE-P0-SCOPE')
+    try {
+      const p1 = { ...campaign(2), priority: 'P1' }
+      writeFileSync(
+        join(runDir, 'context', 'qa_execution_contract.json'),
+        JSON.stringify(contractFixture([campaign(1), p1])),
+      )
+      expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
+      expect(runStage(runDir, 'review', 'enforce').status).toBe(0)
+      const manifestPath = join(runDir, 'coverage_execution_manifest.json')
+      const frozenBytes = readFileSync(manifestPath, 'utf8')
+      const taskPath = join(runDir, 'task.json')
+      const accepted = runStage(runDir, 'user_plan_approval', 'enforce', { SCENARIO_FILTER: 'priority:P0' })
+      expect(accepted.status, accepted.stderr).toBe(0)
+      expect(accepted.stdout).toMatch(/SPAWN_MANIFEST/)
+      const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+      expect(task.flags.scenario_filter).toBe('priority:P0')
+      for (const stage of ['user_plan_approval', 'object_creation']) task.stages[stage].status = 'completed'
+      writeFileSync(taskPath, JSON.stringify(task))
+
+      const first = runStage(runDir, 'execution', 'enforce')
+      expect(first.status, first.stderr).toBe(0)
+      const dispatchPath = first.stdout.match(/SPAWN_MANIFEST: (.+)/)?.[1]?.trim()
+      const dispatch = JSON.parse(readFileSync(dispatchPath, 'utf8'))
+      expect(dispatch.requests.map((request) => request.scenario_id ?? request.openclaw.env.QA_BROWSER_UNIT_ID))
+        .toEqual(['campaign_00000001:master'])
+
+      const conflict = runStage(runDir, 'execution', 'enforce', { SCENARIO_FILTER: 'priority:P1' })
+      expect(conflict.status).not.toBe(0)
+      expect(conflict.stderr).toMatch(/conflicts with frozen execution scope/)
+
+      const resultDir = join(runDir, 'scenarios', 'campaign_00000001:master')
+      mkdirSync(resultDir, { recursive: true })
+      writeFileSync(join(resultDir, 'result.json'), JSON.stringify({
+        scenario_id: 'campaign_00000001:master', status: 'pass',
+        evidence: { observed: 'P0 passed' },
+      }))
+      const completed = runStage(runDir, 'execution', 'enforce')
+      expect(completed.status, completed.stderr).toBe(0)
+      expect(completed.stdout).not.toMatch(/SPAWN_MANIFEST/)
+      expect(readFileSync(manifestPath, 'utf8')).toBe(frozenBytes)
+
+      const scope = JSON.parse(readFileSync(join(runDir, 'execution_scope.json'), 'utf8'))
+      expect(scope).toMatchObject({ expression: 'priority:P0', selected_ids: ['campaign_00000001:master'] })
+      const persistedTask = JSON.parse(readFileSync(taskPath, 'utf8'))
+      expect(persistedTask.stages.execution.status).toBe('completed')
+      expect(persistedTask.scenarios.find((scenario) => scenario.id === 'campaign_00000002:master'))
+        .toMatchObject({ status: 'out_of_scope', testable: false })
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

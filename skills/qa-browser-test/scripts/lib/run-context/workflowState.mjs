@@ -23,8 +23,9 @@
 
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
-import { defaultRun, stampFinalization } from './runIdentity.mjs'
+import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
+import { mergeTraceWriteFailures, STICKY_FLAG_KEY } from '../../../../../lib/run-trace/stickyFlag.mjs'
+import { defaultRun, stampFinalization, stampRunFinalizeProvenance } from './runIdentity.mjs'
 import { appendStartEvent, appendEndEvent } from '../unit-commit/eventsLogger.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { assertUnitInManifest } from '../coverage-contract/manifestReconcile.mjs'
@@ -93,8 +94,8 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
     envs,
     status: 'pending',
     flags: {
-      headless: flags.headless ?? true,
-      skip_confirm: flags.skip_confirm ?? false,
+      headless: flags.headless ?? true, skip_confirm: flags.skip_confirm ?? false,
+      ...(flags.scenario_filter ? { scenario_filter: flags.scenario_filter } : {}),
     },
     inputs: {
       ...(flags.objects_to_create_seed ? { objects_to_create_seed: flags.objects_to_create_seed } : {}),
@@ -261,8 +262,12 @@ export async function loadState(runDir, options = {}) {
 // I/O: save state to disk
 export async function saveState({ taskPath, runPath, task, run }) {
   const updatedTask = { ...task, updated_at: nowIso() }
-  await writeJson(taskPath, updatedTask)
-  await writeJson(runPath, run)
+  // A corrupt existing run.json is evidence, not an empty state. Fail closed
+  // instead of overwriting it while attempting to preserve recorder-only data.
+  const onDisk = await readJson(runPath, null)
+  const durableRun = mergeTraceWriteFailures(run, onDisk?.[STICKY_FLAG_KEY])
+  await writeJsonAtomic(taskPath, updatedTask)
+  await writeJsonAtomic(runPath, durableRun)
 }
 
 // I/O: wrap beginStage with an idempotent start-event append to events.jsonl.
@@ -283,7 +288,10 @@ export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt
 // `started_at` is NOT a fallback — using it would collapse the duration to 0.
 export async function finishStageWithEvent(task, run, stageKey, opts = {}) {
   const { runDir, attempt = 1, ...rest } = opts
-  const result = finishStage(task, run, stageKey, rest)
+  const finished = finishStage(task, run, stageKey, rest)
+  const result = stageKey === 'final_report'
+    ? { ...finished, run: stampRunFinalizeProvenance(finished.run) }
+    : finished
   if (runDir) {
     const stage = result.task.stages[stageKey]
     const ts = stage.completed_at || stage.skipped_at || result.task.updated_at || nowIso()

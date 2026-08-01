@@ -8,7 +8,7 @@
 // stageStateSeed, stageEntryReconcile, stageResumeGuards, stageOptsBuilder,
 // stageHandlerRun. What is left here is the wiring and the order.
 
-import { loadState } from '../run-context/workflowState.mjs'
+import { loadState, saveState } from '../run-context/workflowState.mjs'
 import { runProfileCollection } from '../environment/profileCollectionStage.mjs'
 import { parseArgs } from './cliArgs.mjs'
 import { shouldRetrySkipped, liftSkippedToPending } from './resumePolicy.mjs'
@@ -28,7 +28,9 @@ import { parseEnvsJson, initialRunFlags, loadStateSeed } from './stageStateSeed.
 import { reconcileBeforeStage } from './stageEntryReconcile.mjs'
 import { isUnresumableRun, isCompletedShortCircuit, UNRESUMABLE_RUN_MESSAGE } from './stageResumeGuards.mjs'
 import { buildStageOpts } from './stageOptsBuilder.mjs'
-import { runStageTraced } from '../trace/stageTrace.mjs'
+import { describeStageTrace, endStageTrace, openStageTrace, runStageTraced } from '../trace/stageTrace.mjs'
+import { completePostCompletionLifecycle, preparePostCompletionLifecycle } from '../run-reporting/postCompletionLifecycle.mjs'
+import { resolveFrozenScenarioExpression } from '../scenario-execution/executionScope.mjs'
 
 export const STAGE_HANDLERS = {
   init: runInit,
@@ -62,6 +64,40 @@ export function stageHandlerFor(stage) {
   return Object.hasOwn(STAGE_HANDLERS, stage) ? STAGE_HANDLERS[stage] : null
 }
 
+async function loadTracedStageState(opts, envs, traceContext) {
+  try {
+    const seed = loadStateSeed(opts, process.env, envs, initialRunFlags(opts, process.env))
+    const loaded = await loadState(opts.runDir, seed)
+    const scenarioFilter = resolveFrozenScenarioExpression(
+      loaded.task.flags?.scenario_filter, opts.scenarioFilter,
+    )
+    const frozen = scenarioFilter && loaded.task.flags?.scenario_filter !== scenarioFilter
+      ? { ...loaded, task: { ...loaded.task, flags: { ...loaded.task.flags, scenario_filter: scenarioFilter } } }
+      : loaded
+    if (frozen !== loaded) await saveState(frozen)
+    return await reconcileBeforeStage(opts, frozen, envs)
+  } catch (error) {
+    await endStageTrace(traceContext, { error })
+    throw error
+  }
+}
+
+async function stopBeforeHandler(state, opts, traceContext) {
+  if (isUnresumableRun(state, opts.stage)) {
+    await endStageTrace(traceContext, { error: new Error(UNRESUMABLE_RUN_MESSAGE) })
+    console.error(UNRESUMABLE_RUN_MESSAGE)
+    process.exit(2)
+  }
+  if (!isCompletedShortCircuit(state.task, opts.stage)) return false
+  await endStageTrace(traceContext)
+  console.log(`Run ${state.task.run_id} is already completed.`)
+  return true
+}
+
+const stateForRetryPolicy = (state) => (shouldRetrySkipped()
+  ? { ...state, task: liftSkippedToPending(state.task) }
+  : state)
+
 export async function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (await runProfileRegistryVerb(opts)) return
@@ -81,33 +117,33 @@ export async function main() {
     process.exit(1)
   }
 
+  await preparePostCompletionLifecycle(opts.runDir, opts.stage)
+
   // envs come in from run.sh via QA_BROWSER_ENVS_JSON. When absent or malformed we
   // pass envs=null and loadState preserves whatever was already persisted on disk.
   const { envs, warning } = parseEnvsJson(process.env.QA_BROWSER_ENVS_JSON)
   if (warning) console.warn(warning)
 
-  const loaded = await loadState(opts.runDir, loadStateSeed(opts, process.env, envs, initialRunFlags(opts, process.env)))
-  const reconciled = await reconcileBeforeStage(opts, loaded, envs)
+  // Open before the first state read. A broken task.json/run.json is itself a
+  // failed stage attempt and must not disappear outside the trace bracket.
+  const traceContext = await openStageTrace(opts.runDir, opts.stage)
+  const reconciled = await loadTracedStageState(opts, envs, traceContext)
 
   // --reconcile-progress / QA_BROWSER_RETRY_SKIPPED: lift any stage previously
   // marked 'skipped' back to 'pending' so it re-runs under the current orchestrator
   // policy. No-op when neither env var is set.
-  const state = shouldRetrySkipped()
-    ? { ...reconciled, task: liftSkippedToPending(reconciled.task) }
-    : reconciled
+  const state = stateForRetryPolicy(reconciled)
 
-  if (isUnresumableRun(state, opts.stage)) {
-    console.error(UNRESUMABLE_RUN_MESSAGE)
-    process.exit(2)
-  }
-  if (isCompletedShortCircuit(state.task, opts.stage)) {
-    console.log(`Run ${state.task.run_id} is already completed.`)
-    return
-  }
+  await describeStageTrace(traceContext, state.task)
+
+  if (await stopBeforeHandler(state, opts, traceContext)) return
 
   // The single choke point (B1): every stage the pipeline dispatches is
   // dispatched HERE, so instrumenting this one call instruments all of them —
   // and no stage can acquire a second, untraced entry path without also
   // acquiring a second dispatcher.
-  await runStageTraced({ handler, state, stageOpts: buildStageOpts(opts), opts })
+  const result = await runStageTraced({ handler, state, stageOpts: buildStageOpts(opts), opts, traceContext })
+  if (result?.outcome === 'closed') {
+    await completePostCompletionLifecycle(opts.runDir, opts.stage)
+  }
 }

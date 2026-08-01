@@ -1,5 +1,4 @@
-// I/O + pure identity boundary: the object repository seam. Increment 1 kept
-// every run legacy on disk; Task 7 (Increment 2) activates the canonical
+// Object repository seam. Increment 1 kept every run legacy on disk; Task 7 activates the canonical
 // object shard directory for reads AND for two new locked write paths —
 // installObjectsManifest (fresh runs) and updateObjectsManifest's canonical
 // branch (mutating an already-canonical run). Mirrors progressRepository.mjs's
@@ -36,10 +35,11 @@ import { writeObjectsStagingSnapshot, readObjectsDirectory } from './objectsStor
 import { canonicalObjectsDirectory, promoteObjectsStaging, recoverObjectsState } from './objectsRecovery.mjs'
 import { partitionObjectsAggregate, assembleObjectsAggregate } from './objectsLayout.mjs'
 import { DEFAULT_OBJECTS_POLICY } from './objectsPolicy.mjs'
-
 const LEGACY_FILENAME = 'objects_to_create.json'
 const CANONICAL_DIRNAME = 'objects_to_create'
 const KEYED_COLLECTIONS = ['strategy_objects', 'standalone_files', 'objects']
+
+export const legacyObjectsManifestFile = (runDir) => join(runDir, LEGACY_FILENAME)
 
 // I/O: lstat that resolves to null on ENOENT instead of throwing, so callers
 // can branch on presence without a try/catch at every call site.
@@ -56,7 +56,7 @@ async function statOrNull(path) {
 // updateObjectsManifest, and installObjectsManifest — one place decides
 // whether a run is legacy-only, canonical-only, both (ambiguous), or neither.
 async function detectObjectsFormat(runDir) {
-  const legacyPath = join(runDir, LEGACY_FILENAME)
+  const legacyPath = legacyObjectsManifestFile(runDir)
   const canonicalDir = join(runDir, CANONICAL_DIRNAME)
   const [legacyStat, canonicalStat] = await Promise.all([statOrNull(legacyPath), statOrNull(canonicalDir)])
   return {

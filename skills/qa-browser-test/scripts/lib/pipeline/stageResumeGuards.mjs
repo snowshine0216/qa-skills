@@ -40,7 +40,7 @@ export function isUnresumableRun(state, stage) {
  * that is the entire point of the exception. Hoisted to module scope: the Set was
  * previously rebuilt on every single invocation of main.
  */
-export const POST_COMPLETION_STAGES = Object.freeze(new Set(['repro_report', 'suggestion_generation']))
+export const POST_COMPLETION_STAGES = Object.freeze(new Set(['repro_report', 'suggestion_generation', 'github_issues']))
 
 /**
  * Pure. True when the run is finished and this stage must not re-run — the driver

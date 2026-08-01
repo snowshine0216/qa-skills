@@ -17,6 +17,7 @@ import {
 } from './amplificationMetrics.mjs'
 import { normalizedResult, applyFailurePropagation } from './failureConsequences.mjs'
 import { waivedGateIds } from './gateWaiver.mjs'
+import { eventsForView } from './scopedJournal.mjs'
 
 export const V3_JOURNAL_FILENAME = 'coverage_v3_unit_journal.json'
 
@@ -40,7 +41,7 @@ function activateCanariesWithinBudget(view, events, masterId) {
     const unit = unitById.get(event.unit_id)
     if (unit?.canary_kind === 'mandatory') return appendUnitEvent(accepted, event)
     const tentative = appendUnitEvent(accepted, event)
-    return computeAmplificationMetrics(view, tentative).realizedAmplification <= AMPLIFICATION_GATES.realizedMax
+    return computeAmplificationMetrics(view, eventsForView(view, tentative)).realizedAmplification <= AMPLIFICATION_GATES.realizedMax
       ? tentative
       : accepted
   }, events)
@@ -95,7 +96,7 @@ export async function ingestV3Results(runDir, runtime, { reingestUnitIds = [] } 
     const result = await readJson(unitResultPath(unitDir), null)
     return { unit, result, attempt: result ? await onDiskAttempt(unitDir) : 1 }
   }))
-  const initialStatuses = deriveUnitStatuses(runtime.view, runtime.document.events)
+  const initialStatuses = deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events))
   const fresh = rows.filter(({ unit, result, attempt }) => result && (
     !V3_SCHEDULING_TERMINAL.has(initialStatuses.get(unit.unit_id))
     || forced.has(unit.unit_id)
@@ -127,7 +128,7 @@ export async function collectV3FeedbackAttempts(runDir, view) {
 }
 
 export function syncV3TaskScenarios(scenarios, runtime) {
-  const statuses = deriveUnitStatuses(runtime.view, runtime.document.events)
+  const statuses = deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events))
   return (scenarios ?? []).map((scenario) => ({
     ...scenario,
     status: statuses.get(scenario.id) ?? scenario.status,
@@ -136,7 +137,7 @@ export function syncV3TaskScenarios(scenarios, runtime) {
 }
 
 export function runnableV3Scenarios(scenarios, runtime) {
-  const statuses = deriveUnitStatuses(runtime.view, runtime.document.events)
+  const statuses = deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events))
   const byId = new Map((scenarios ?? []).map((scenario) => [scenario.id, scenario]))
   return selectRunnableUnits(runtime.view, statuses, { paused: runtime.document.paused })
     .map((unit) => byId.get(unit.unit_id))
@@ -160,8 +161,9 @@ export function stateCompatibleV3Scenarios(scenarios, runtime) {
 // exactly. A waived gate does not fail the run, but it is never silent: it comes back in
 // `gates.waived` and the caller records the full attributed entries in the metrics artifact.
 export function v3Completion(runtime, waiverDocument) {
-  const aggregate = aggregateV3Run(runtime.view, runtime.document.events)
-  const metrics = computeAmplificationMetrics(runtime.view, runtime.document.events)
+  const events = eventsForView(runtime.view, runtime.document.events)
+  const aggregate = aggregateV3Run(runtime.view, events)
+  const metrics = computeAmplificationMetrics(runtime.view, events)
   return { aggregate, metrics, gates: checkAmplificationGates(metrics, waivedGateIds(waiverDocument)) }
 }
 

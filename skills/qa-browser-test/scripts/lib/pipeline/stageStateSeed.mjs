@@ -37,6 +37,7 @@ export function initialRunFlags(opts, env) {
     headless: env.QA_BROWSER_HEADLESS !== 'false',
     skip_confirm: env.QA_BROWSER_SKIP_CONFIRM === 'true',
     ...(opts.objectsToCreate ? { objects_to_create_seed: opts.objectsToCreate } : {}),
+    ...(opts.scenarioFilter ? { scenario_filter: opts.scenarioFilter } : {}),
   }
 }
 

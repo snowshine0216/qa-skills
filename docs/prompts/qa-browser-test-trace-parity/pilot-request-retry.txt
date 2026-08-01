@@ -1,0 +1,9 @@
+now come up with a plan to fix all above issues. and the exit gate is that to re-run BCIN-8194 feature(only P0 or P1 cases) verify that in the dashboard 1. all user prompt, input, output, output artifects can be traced in the dashboard for each phase2. record all the obstaclese for future enhancement). clear? if you need running evidence for browser execution, let me know, i can provide them
+
+so make --scenario filter one part of the plan, so that we can filter to run P0 case -> i think it's enough for pilot run
+
+use https://tec-l-1183620.labs.mircorstrategy.com/MicroStrategyLibrary, it can be found in the previous running artifect, and we can skip mobile testing. let me know if any questions
+
+https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/auth/ui/loginPage use it
+
+retry i just use curl and the library url can be visited

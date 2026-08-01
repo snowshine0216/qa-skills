@@ -16,7 +16,7 @@ export function deriveKnowledgeSaveSkipped(task) {
 // Pure: the complete buildFinalReportPrompt input.
 export function buildFinalReportPromptInput({
   task, runDir, reportPath, tally, snapshots, coverage,
-  findingsSection, strategyTestRunDir, costReportAvailable,
+  findingsSection, strategyTestRunDir, costReportAvailable, executionScope = null,
 }) {
   return {
     runId: task.run_id,
@@ -35,5 +35,6 @@ export function buildFinalReportPromptInput({
     checkResults: coverage.checkResults,
     gateWaivers: coverage.gateWaivers,
     knowledgeSaveSkipped: deriveKnowledgeSaveSkipped(task),
+    executionScope,
   }
 }

@@ -19,6 +19,7 @@ import { readJson } from '../../../../../lib/json-io.mjs'
 import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
+import { traceAssertionGate } from '../trace/gateTrace.mjs'
 
 // Pure: is this frozen manifest an enforced coverage-contract v3 one? A v1 run has
 // no manifest at all (null) and a v2 run declares version 2 — both answer false and
@@ -43,8 +44,12 @@ export async function completeV3ReviewIfEnforced(state, opts) {
   const frozenManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   if (!isEnforcedV3Manifest(frozenManifest)) return null
 
-  assertV3RolloutMode()
-  assertV3ManifestIntegrity(frozenManifest)
+  await traceAssertionGate(opts.runDir, {
+    stage: 'review', gate: 'v3_rollout_mode', assert: () => assertV3RolloutMode(),
+  })
+  await traceAssertionGate(opts.runDir, {
+    stage: 'review', gate: 'v3_manifest_integrity', assert: () => assertV3ManifestIntegrity(frozenManifest),
+  })
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(
     task,
     run,

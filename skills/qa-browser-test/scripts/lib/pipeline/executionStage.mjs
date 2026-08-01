@@ -24,6 +24,9 @@ import { runV3Execution } from '../coverage-contract/v3ExecutionDispatch.mjs'
 import { consumeScenarioResults } from '../scenario-execution/consumeScenarioResults.mjs'
 import { ensureRunCapture } from '../defect-detection/captureProbe.mjs'
 import { selectExecutionBatch } from '../scenario-execution/executionBatchSelection.mjs'
+import {
+  projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression,
+} from '../scenario-execution/executionScope.mjs'
 import { prepareExecutionState } from './executionStatePreparation.mjs'
 import {
   appendExecutionResumeEvent, maybeSpawnFindingsPrompt,
@@ -71,6 +74,19 @@ async function shouldReopenCompletedExecution({ task, runDir }) {
   return await hasReopenableBlockedUnit({ task, runDir })
 }
 
+async function beginScopedLegacyExecution({ consumedTask, run, runDir, opts, scenarios, coverageManifest }) {
+  const expression = resolveFrozenScenarioExpression(
+    consumedTask.flags?.scenario_filter, opts.scenarioFilter,
+  )
+  const scope = await resolveExecutionScope({
+    runDir, expression, candidates: scenarios,
+    sourceDigest: coverageManifest?.content_hash ?? null,
+  })
+  const task = { ...consumedTask, scenarios: projectScenariosToScope(consumedTask.scenarios, scope) }
+  const started = await beginStageWithEvent(task, { ...run, execution_scope: scope }, 'execution', { runDir })
+  return { scope, scopedTask: task, ...started }
+}
+
 // Exported for in-process regression coverage of the execution loop, matching the other
 // stage handlers. STAGE_HANDLERS (stageDispatch.mjs) is the production caller.
 //
@@ -105,15 +121,16 @@ export async function runExecution(state, opts) {
   await appendExecutionResumeEvent({ runDir, task: consumedTask })
   await maybeSpawnFindingsPrompt({ runDir, state, task: consumedTask, run, env: process.env })
 
-  const { task: stagedTask, run: stagedRun } =
-    await beginStageWithEvent(consumedTask, run, 'execution', { runDir })
+  const { scope, scopedTask, task: stagedTask, run: stagedRun } = await beginScopedLegacyExecution({
+    consumedTask, run, runDir, opts, scenarios, coverageManifest,
+  })
 
   const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
 
   // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
   const batch = await selectExecutionBatch({
     runDir, task: stagedTask, scenarios, coverageManifest,
-    scenarioFilter: opts.scenarioFilter, env: process.env,
+    scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: process.env,
   })
 
   if (batch.selected.length === 0) {
@@ -124,7 +141,7 @@ export async function runExecution(state, opts) {
   }
 
   return await dispatchSelectedBatch({
-    state, runDir, task, run: capturedRun, stagedTask, stagedRun: capturedRun, batch,
+    state, runDir, task: scopedTask, run: capturedRun, stagedTask, stagedRun: capturedRun, batch,
     envInfo, scenarios, coverageManifest, env: process.env,
   })
 }

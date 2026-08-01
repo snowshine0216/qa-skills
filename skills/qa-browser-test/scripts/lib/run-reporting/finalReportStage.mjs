@@ -119,6 +119,7 @@ export async function runFinalReport(state, opts) {
   const prompt = buildFinalReportPrompt(buildFinalReportPromptInput({
     task, runDir: opts.runDir, reportPath, tally, snapshots, coverage, findingsSection, strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
+    executionScope: run.execution_scope ?? null,
   }))
   return await dispatchFinalReportSpawn(state, opts, prompt, frSpawnCount + 1)
 }

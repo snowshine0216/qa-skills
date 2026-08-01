@@ -51,6 +51,11 @@ describe('initialRunFlags', () => {
     expect('objects_to_create_seed' in initialRunFlags({}, {})).toBe(false)
     expect(initialRunFlags({ objectsToCreate: '/o.json' }, {}).objects_to_create_seed).toBe('/o.json')
   })
+
+  it('captures the requested scenario scope before any stage can pause', () => {
+    expect(initialRunFlags({ scenarioFilter: 'priority:P0' }, {}))
+      .toMatchObject({ scenario_filter: 'priority:P0' })
+  })
 })
 
 describe('loadStateSeed', () => {

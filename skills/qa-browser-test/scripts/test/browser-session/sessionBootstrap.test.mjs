@@ -17,6 +17,16 @@ describe('buildSessionBootstrapBlock', () => {
     expect(md).toContain(`playwright-cli -s="${SESSION}" open`)
   })
 
+  it('maps the standard HTTPS proxy into the Playwright CLI proxy before opening', () => {
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
+    const proxyExport = md.indexOf('PLAYWRIGHT_MCP_PROXY_SERVER')
+    const browserOpen = md.indexOf(`playwright-cli -s="${SESSION}" open`)
+
+    expect(proxyExport).toBeGreaterThan(-1)
+    expect(md).toMatch(/HTTPS_PROXY.*HTTP_PROXY/)
+    expect(proxyExport).toBeLessThan(browserOpen)
+  })
+
   it('omits --headed when headless=true (default)', () => {
     const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).not.toMatch(/--headed/)

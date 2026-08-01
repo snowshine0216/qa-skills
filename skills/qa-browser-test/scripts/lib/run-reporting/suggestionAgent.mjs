@@ -37,16 +37,18 @@ export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelP
 
 export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir, costReportAvailable = true }) {
   if (!strategyTestRunDir) throw new Error('buildSuggestionSpawnRequest: strategyTestRunDir is required')
+  const finalReportPath = join(runDir, 'final_report.md')
+  const outputPath = join(runDir, 'improvement_suggestions.md')
   const manifest = buildSuggestionManifest({
     runId,
     costReportRelPath: costReportAvailable ? join(strategyTestRunDir, 'cost_report.json') : '(unavailable)',
-    finalReportRelPath: 'final_report.md',
-    outputRelPath: 'improvement_suggestions.md',
+    finalReportRelPath: finalReportPath,
+    outputRelPath: outputPath,
   })
   return {
     manifest,
     manifestPath: join(runDir, 'spawn_manifest_suggestion.json'),
-    outputPath: join(runDir, 'improvement_suggestions.md'),
+    outputPath,
   }
 }
 

@@ -76,6 +76,14 @@ export function synthesizeMissingResults({ plannedScenarios, resultIds, dormantC
       // has never carried it, and keying on "a field results happen not to have"
       // is a rule that goes wrong silently the first time one does.
       const base = { scenario_id: s.id, result_absent: true, steps_pass: 0, steps_total: s.steps_total ?? 0 }
+      if (s.status === 'out_of_scope') {
+        return {
+          ...base,
+          status: 'out_of_scope',
+          status_reason: s.status_reason ?? 'excluded by frozen execution scope',
+          observations: ['Scenario was excluded by the frozen execution scope; no result.json was expected.'],
+        }
+      }
       if (dormantByUnitId.has(s.id)) {
         const master = dormantByUnitId.get(s.id)
         return {
@@ -107,14 +115,16 @@ export function synthesizeMissingResults({ plannedScenarios, resultIds, dormantC
 // result status under #469 and `conditional` is synthesized above, and a literal would have
 // tallied either onto `undefined + 1` = NaN. resolveScenarioStatus still coerces a missing or
 // off-enum status to 'blocked', never silently to 'pass'.
-const REPORTED_STATUSES = [...SCENARIO_RESULT_STATUSES, 'conditional']
+const REPORTED_STATUSES = [...SCENARIO_RESULT_STATUSES, 'conditional', 'out_of_scope']
 
 export function countScenarioStatuses(scenarioResults) {
   const seeded = Object.fromEntries(REPORTED_STATUSES.map((s) => [s, 0]))
   return scenarioResults.reduce((acc, r) => {
     // A synthesized dormant canary is not an executor verdict, so it never goes through
     // resolveScenarioStatus (which would coerce it to 'blocked' — the #470 misreport).
-    const status = r.status === 'conditional' ? 'conditional' : resolveScenarioStatus(r.status).status
+    const status = ['conditional', 'out_of_scope'].includes(r.status)
+      ? r.status
+      : resolveScenarioStatus(r.status).status
     return { ...acc, [status]: acc[status] + 1 }
   }, seeded)
 }

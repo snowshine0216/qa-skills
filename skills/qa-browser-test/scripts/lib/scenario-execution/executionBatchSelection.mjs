@@ -12,18 +12,11 @@ import { buildExecutionPlan, filterByIds } from './scenarioRunner.mjs'
 
 /**
  * Pure: the candidate list this round selects from. An explicit scenario filter
- * is honoured only while its scope still holds runnable work — once every
- * requested unit is terminal, the run resumes over the full testable set rather
- * than reporting nothing to do.
+ * is a durable execution boundary. It never expands to unrelated scenarios.
  */
 export function resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter }) {
   if (!scenarioFilter) return { testable: allTestable, scoped: false }
-  const scopeHasPending = requestedTestable.some(
-    (scenario) => ['pending', 'error'].includes(statusById.get(scenario.id)),
-  )
-  return scopeHasPending
-    ? { testable: requestedTestable, scoped: true }
-    : { testable: allTestable, scoped: false }
+  return { testable: requestedTestable, scoped: true }
 }
 
 /**
@@ -48,20 +41,12 @@ export async function selectExecutionBatch({ runDir, task, scenarios, coverageMa
   const { generationFor, statusById, evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
 
   const scope = resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter })
-  if (scenarioFilter && !scope.scoped) {
-    console.log('[execution] requested scenario scope is terminal; resuming with the next pending batch')
-  }
 
   const selectFrom = (candidates) =>
     selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 })
 
-  let testable = scope.testable
-  let selectResult = selectFrom(testable)
-  if (selectResult.selected.length === 0 && scenarioFilter && scope.scoped) {
-    console.log('[execution] requested scenario scope has no runnable units; resuming with the next pending batch')
-    testable = allTestable
-    selectResult = selectFrom(testable)
-  }
+  const testable = scope.testable
+  const selectResult = selectFrom(testable)
 
   return { selected: selectResult.selected, blocked: selectResult.blocked, testable, laneCount, generationFor }
 }

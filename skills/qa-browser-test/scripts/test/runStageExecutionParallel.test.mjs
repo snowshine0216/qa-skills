@@ -142,44 +142,44 @@ describe('runExecution — parallel lane batching (default 5)', () => {
       .toEqual([1, 2, 3, 4, 5].map(k => deriveLaneSessionName(runDir, k)))
   })
 
-  it('falls through a terminal-only scenario scope to the next pending batch instead of finalizing execution', () => {
+  it('finalizes a terminal-only scenario scope without expanding to the next pending batch', () => {
     setup(runDir)
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
       scenario_id: 'scenario-01', status: 'pass', steps_total: 2, steps_pass: 2,
     }))
 
-    const { r, manifest } = runExec(runDir, {
-      QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01',
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'PAR-1', QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01' },
+      encoding: 'utf8', timeout: 15000,
     })
 
     expect(r.status).toBe(0)
-    expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.args.output_file)
-      .toBe(join(runDir, 'scenarios', 'scenario-02', 'result.json'))
+    expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(task.stages.execution.status).toBe('in_progress')
+    expect(task.stages.execution.status).toBe('completed')
+    expect(task.scenarios.find((scenario) => scenario.id === 'scenario-02').status).toBe('out_of_scope')
     const progress = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
     expect(progress).toMatch(/scenario-01[\s\S]*?\*\*Status:\*\* ✅ Pass/)
     expect(progress).not.toMatch(/^### Test \d+:/m)
   })
 
-  it('falls through a retry-exhausted pending scope to the next runnable batch', () => {
+  it('does not expand a retry-exhausted scope to the next runnable batch', () => {
     setup(runDir)
     writeFileSync(join(runDir, 'events.jsonl'), [1, 2, 3].map((attempt) => JSON.stringify({
       kind: 'scenario_start', stage: 'execution', scenario_id: 'scenario-01', attempt,
     })).join('\n') + '\n')
 
-    const { r, manifest } = runExec(runDir, {
-      QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01',
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
+      env: { ...process.env, RUN_ID: 'PAR-1', QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01' },
+      encoding: 'utf8', timeout: 15000,
     })
 
     expect(r.status).toBe(0)
-    expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.args.output_file)
-      .toBe(join(runDir, 'scenarios', 'scenario-02', 'result.json'))
+    expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(task.stages.execution.status).toBe('in_progress')
+    expect(task.stages.execution.status).toBe('completed')
+    expect(task.scenarios.find((scenario) => scenario.id === 'scenario-02').status).toBe('out_of_scope')
   })
 })
 

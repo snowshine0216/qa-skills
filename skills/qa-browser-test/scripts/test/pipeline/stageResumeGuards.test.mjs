@@ -65,15 +65,16 @@ describe('isCompletedShortCircuit', () => {
   })
 
   it('lets the untracked post-completion stages run on a finished run', () => {
-    // These two are rebuilt unconditionally from what the run already produced,
+    // These stages are rebuilt unconditionally from what the run already produced,
     // so a completed run must still admit them — that is the whole exception.
     expect(isCompletedShortCircuit(completed, 'repro_report')).toBe(false)
     expect(isCompletedShortCircuit(completed, 'suggestion_generation')).toBe(false)
+    expect(isCompletedShortCircuit(completed, 'github_issues')).toBe(false)
   })
 
-  it('exempts exactly the two post-completion stages and no others', () => {
-    expect([...POST_COMPLETION_STAGES].sort()).toEqual(['repro_report', 'suggestion_generation'])
-    for (const stage of ['final_report', 'github_issues', 'knowledge_save', 'review']) {
+  it('exempts exactly the three post-completion stages and no others', () => {
+    expect([...POST_COMPLETION_STAGES].sort()).toEqual(['github_issues', 'repro_report', 'suggestion_generation'])
+    for (const stage of ['final_report', 'knowledge_save', 'review']) {
       expect(isCompletedShortCircuit(completed, stage)).toBe(true)
     }
   })

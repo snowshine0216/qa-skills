@@ -73,16 +73,16 @@ describe('resolveTestableScope — honouring an explicit scenario filter', () =>
   // Previously expressed as `testable !== allTestable`, a reference comparison that only
   // worked because filterByIds always returns a fresh array. `scoped` states the fact the
   // caller actually needs, so the fallback no longer depends on array identity.
-  it('falls back to the full set once every requested unit is terminal', () => {
+  it('keeps the requested scope once every requested unit is terminal', () => {
     const statusById = new Map([['u1', 'pass']])
     expect(resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter: 'u1' }))
-      .toEqual({ testable: allTestable, scoped: false })
+      .toEqual({ testable: requestedTestable, scoped: true })
   })
 
-  it('treats a requested id absent from the testable set as terminal, not as runnable', () => {
+  it('keeps an empty requested scope instead of expanding to unrelated work', () => {
     const statusById = new Map()
     expect(resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter: 'u1' }))
-      .toEqual({ testable: allTestable, scoped: false })
+      .toEqual({ testable: requestedTestable, scoped: true })
   })
 })
 

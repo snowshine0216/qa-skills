@@ -118,6 +118,11 @@ describe('buildFinalReportPromptInput (pure)', () => {
     expect(build({ task }).knowledgeSaveSkipped).toBe('nothing durable')
   })
 
+  it('carries the frozen execution scope into the report prompt input', () => {
+    const executionScope = { expression: 'priority:P0', selected_ids: ['p0'], excluded_ids: ['p1'] }
+    expect(build({ executionScope }).executionScope).toBe(executionScope)
+  })
+
   it('is pure — it does not mutate the tally it was handed', () => {
     const tally = JSON.parse(JSON.stringify(TALLY))
     const snapshot = JSON.parse(JSON.stringify(tally))

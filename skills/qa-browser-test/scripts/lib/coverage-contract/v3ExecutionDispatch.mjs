@@ -44,6 +44,11 @@ import { resolveLaneCount } from '../environment/envParser.mjs'
 import { laneSessionNames, unitSessionName } from '../browser-session/sessionName.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { recordGateOutcome } from '../trace/gateTrace.mjs'
+import { eventsForView } from './scopedJournal.mjs'
+import {
+  projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime,
+} from '../scenario-execution/executionScope.mjs'
 
 // `laneSessions` must arrive already resolved (null for a serial round): the prompt names its
 // playwright-cli session as a LITERAL, since a dispatched subagent inherits no env, so the lane
@@ -85,17 +90,57 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   throw spawnSignal(manifestPath)
 }
 
+async function prepareScopedRuntime({ state, opts, frozenManifest, runtime }) {
+  const expression = resolveFrozenScenarioExpression(
+    state.task.flags?.scenario_filter, opts.scenarioFilter,
+  )
+  const scope = await resolveExecutionScope({
+    runDir: opts.runDir, expression,
+    candidates: runtime.view.units.map((unit) => ({ id: unit.unit_id, priority: unit.priority })),
+    sourceDigest: frozenManifest.content_hash ?? null,
+  })
+  const ingested = await ingestV3Results(opts.runDir, scopeV3Runtime(runtime, scope))
+  const synced = syncV3TaskScenarios(state.task.scenarios, ingested)
+  return { scope, runtime: ingested, scenarios: projectScenariosToScope(synced, scope) }
+}
+
+async function completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun }) {
+  const gateWaiver = await readGateWaiver(opts.runDir)
+  const completion = v3Completion(runtime, gateWaiver)
+  const manualRequired = completion.aggregate.counts.manual_required
+  await recordGateOutcome(opts.runDir, {
+    stage: 'execution', gate: 'manual_gate_completion', verdict: manualRequired > 0 ? 'fail' : 'pass',
+    violations: manualRequired > 0 ? [`${manualRequired} manual_required unit(s) remain unresolved`] : [],
+  })
+  await recordGateOutcome(opts.runDir, {
+    stage: 'execution', gate: 'run_accounting', verdict: completion.gates.ok ? 'pass' : 'fail',
+    violations: completion.gates.failures,
+  })
+  assertV3RunMayComplete(completion)
+  const appliedWaivers = appliedGateWaivers(gateWaiver, completion.gates)
+  for (const waiver of appliedWaivers) console.log(formatAppliedWaiver(waiver))
+  const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
+  await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
+  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), {
+    ...completion.metrics, gate_waivers: appliedWaivers,
+  })
+  const completed = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
+  return { ...state, task: completed.task, run: completed.run }
+}
+
 export async function runV3Execution(state, opts, frozenManifest) {
   const { run } = state
   let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
-  runtime = await ingestV3Results(opts.runDir, runtime)
-  const scenarios = syncV3TaskScenarios(state.task.scenarios, runtime)
+  const prepared = await prepareScopedRuntime({ state, opts, frozenManifest, runtime })
+  runtime = prepared.runtime
+  const { scope, scenarios } = prepared
   const updatedTask = { ...state.task, scenarios }
-  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, run, 'execution', { runDir: opts.runDir })
+  const scopedRun = { ...run, execution_scope: scope }
+  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, scopedRun, 'execution', { runDir: opts.runDir })
   if (runtime.document.paused) throw new Error('coverage-contract v3 execution is paused by an auth/environment/build-health failure')
 
   const events = await readEvents(opts.runDir)
-  const { runnable, exhausted } = selectV3Runnable(scenarios, runtime, opts, events)
+  const { runnable, exhausted } = selectV3Runnable(scenarios, runtime, { ...opts, scenarioFilter: null }, events)
   if (runnable.length > 0) {
     await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
     const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
@@ -107,27 +152,15 @@ export async function runV3Execution(state, opts, frozenManifest) {
   // subagents means "wait" — return with the stage left open so the orchestrator re-enters,
   // exactly the recovery it already performed, minus the `lifecycle: "fail"` that made a
   // normal poll tick indistinguishable from a stuck dependency graph in trace.jsonl.
-  const idle = classifyIdleDispatch(runtime.view, deriveUnitStatuses(runtime.view, runtime.document.events))
+  const idle = classifyIdleDispatch(
+    runtime.view,
+    deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events)),
+  )
   if (idle.kind === 'awaiting-inflight') {
     console.log(awaitingInflightMessage(idle.units))
     return { ...state, task: stagedTask, run: stagedRun }
   }
   if (idle.kind === 'deadlock') throw new Error(deadlockMessage(idle.units))
 
-  // Phase 2a: an explicitly recorded, attributed waiver (coverage_v3_gate_waiver.json,
-  // written only by the `waive-gate` verb) may excuse a gate the run cannot satisfy —
-  // BCIN-8194's 4 P1 fixture blocks were irreducible because no Android client exists on
-  // the host. Absent file => no waiver => byte-identical to the pre-waiver behavior.
-  const gateWaiver = await readGateWaiver(opts.runDir)
-  const completion = v3Completion(runtime, gateWaiver)
-  assertV3RunMayComplete(completion)
-  const appliedWaivers = appliedGateWaivers(gateWaiver, completion.gates)
-  for (const waiver of appliedWaivers) console.log(formatAppliedWaiver(waiver))
-  const attemptsByProbe = await collectV3FeedbackAttempts(opts.runDir, runtime.view)
-  await writeFeedbackResults(opts.runDir, buildFeedbackResults({ contract: frozenManifest, attemptsByProbe }))
-  await writeJsonAtomic(join(opts.runDir, 'coverage_v3_metrics.json'), {
-    ...completion.metrics, gate_waivers: appliedWaivers,
-  })
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
-  return { ...state, task: completedTask, run: completedRun }
+  return completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun })
 }

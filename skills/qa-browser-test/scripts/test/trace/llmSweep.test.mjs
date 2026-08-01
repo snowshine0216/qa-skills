@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordManifestDispatch } from '../../lib/trace/llmTrace.mjs'
 import { closeOpenLlmCalls } from '../../lib/trace/llmSweep.mjs'
+import { classifierArchivedOutputPath } from '../../lib/object-provisioning/classifierPromotion.mjs'
 import { foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
 
 let runDir
@@ -62,6 +63,31 @@ describe('closeOpenLlmCalls', () => {
     const [call] = folded()
     expect(call.lifecycle).toBe('completed')
     expect(call.halves).toEqual(['dispatched', 'completed'])
+  })
+
+  it('anchors relative manifest output and prompt paths inside the run directory', async () => {
+    await dispatch({ stage: 'suggestion_generation', output: 'improvement_suggestions.md' })
+    writeFileSync(join(runDir, 'improvement_suggestions.md'), '# Suggestions', 'utf8')
+    await closeOpenLlmCalls(runDir, { stage: 'suggestion_generation' })
+
+    const [call] = folded()
+    expect(call.lifecycle).toBe('completed')
+    expect(call.output_path).toBe(join(runDir, 'improvement_suggestions.md'))
+    expect(call.prompt_path).toBe(join(runDir, 'improvement_suggestions.md.prompt.txt'))
+    expect(existsSync(call.prompt_path)).toBe(true)
+  })
+
+  it('completes dependency classification from its preserved raw archive after promotion removes staging', async () => {
+    await dispatch()
+    const archive = classifierArchivedOutputPath(runDir)
+    mkdirSync(join(archive, '..'), { recursive: true })
+    writeFileSync(archive, '{"files":[]}', 'utf8')
+
+    await closeOpenLlmCalls(runDir, { stage: 'dependency_classification' })
+
+    const [call] = folded()
+    expect(call.lifecycle).toBe('completed')
+    expect(call.output_path).toBe(archive)
   })
 
   // "The stage ended and the output never arrived" is a different fact from "the

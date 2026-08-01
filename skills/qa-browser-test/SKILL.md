@@ -49,7 +49,7 @@ Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-pl
 | 8.5 | Suggestion Generation | `improvement-suggester` reads `cost_report.json` → `improvement_suggestions.md` | `improvement_suggestions.md` |
 | 9 | GitHub Issues | Files issues via `gh issue create` | `github_issues_filed.json` |
 
-> Status resolution (Stages 6 & 8): a scenario with a missing or off-enum `result.status`, or one that produced no `result.json` at all, counts as **blocked** (never `pass`) — the Final Report Total spans every planned scenario, so a partially-broken run cannot silently shrink. For a v2 run, the overall status is a **strict** precedence over `check_results[]`/execution units — `fail > blocked > partial > pass_with_parity > pass` — see **Coverage Contract v2** below for what each label means.
+> Status resolution (Stages 6 & 8): an in-scope scenario with a missing or off-enum `result.status`, or one that produced no `result.json` at all, counts as **blocked** (never `pass`). A unit excluded by the frozen `--scenario` scope is reported separately as `out_of_scope`, never as blocked or as an executor crash. For a v2 run, the overall status is a **strict** precedence over `check_results[]`/execution units — `fail > blocked > partial > pass_with_parity > pass` — see **Coverage Contract v2** below for what each label means.
 
 ## Filesystem Layout
 
@@ -179,13 +179,12 @@ bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md --request-file /tmp/operator-request.txt \
   --library-url https://tec.labs/MicroStrategyLibrary \
   --library-user mstr1:123456
-
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
-
+# P0 pilot. Stage 6 freezes this scope; resumes inherit it and reject conflicts. Comma-separated exact IDs also work.
+bash skills/qa-browser-test/scripts/run.sh --resume BCIN-8194 --scenario priority:P0
 # Backfill the re-verification report for a completed run (no tests re-run)
 bash skills/qa-browser-test/scripts/run.sh --repro-report BCIN-8099
-
 # Seeded with a hand-authored objects_to_create.json (rich qa-plan-orchestrator schema)
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCDA-9155/qa_plan_final.md \
@@ -201,6 +200,7 @@ See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and
 ```
 output/qa-browser-test/<FEATURE_KEY>/runs/<RUN_ID>/
 ├── task.json / run.json         ← workflow + run state
+├── execution_scope.json         ← frozen Stage-6 selector, selected/excluded unit IDs
 ├── strategy-test/<FEATURE_KEY>/ ← Stage 1: the strategy-test run owning knowledge capture
 ├── objects_to_create/           ← Stage 2/5 canonical object store (manifest.json,
 │                                   metadata.json, shards/*.json) — every NEW run
