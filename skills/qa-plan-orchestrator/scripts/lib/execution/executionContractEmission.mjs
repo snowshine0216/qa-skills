@@ -26,6 +26,7 @@ import { loadCoverageSpine } from '../spine/coverageLedgerMapping.mjs'
 import { buildFrozenEvidenceResolver, evaluateSpineFixtureGate } from '../postValidate/fixtureFeasibilityGate.mjs'
 import { normalizeObjectsManifest } from './fixtureFeasibilityContract.mjs'
 import { emitObjectsManifest } from '../objectsManifestEmitter.mjs'
+import { traceMaterializedInput } from '../cli/materializedInputTrace.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
@@ -122,10 +123,16 @@ const NO_FIXTURES_NEEDED_RE = /no (additional )?fixtures required|no Pre-Requisi
 // closed to 'unbound' for any campaign lacking a resolved fixture name).
 async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn }) {
   const objectsPath = join(runDir, 'objects_to_create.json')
-  if (!sourcePath) return { manifest: await readJson(objectsPath, null), fixturesRequired: null }
+  if (!sourcePath) {
+    const manifest = await readJson(objectsPath, null)
+    await traceMaterializedInput({ runDir, stage: 'phase7' }, objectsPath)
+    return { manifest, fixturesRequired: null }
+  }
   const result = await emitObjectsManifest({ planPath: sourcePath, outputPath: objectsPath, featureId, classifyFn })
   const fixturesRequired = result.written ? true : (NO_FIXTURES_NEEDED_RE.test(result.reason ?? '') ? false : null)
-  return { manifest: await readJson(objectsPath, null), fixturesRequired }
+  const manifest = await readJson(objectsPath, null)
+  await traceMaterializedInput({ runDir, stage: 'phase7' }, objectsPath)
+  return { manifest, fixturesRequired }
 }
 
 // Build + validate the contract from the EXACT final-plan bytes about to be

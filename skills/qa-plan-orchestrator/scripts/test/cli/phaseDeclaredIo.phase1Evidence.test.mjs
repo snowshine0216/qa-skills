@@ -121,7 +121,11 @@ describe('purity and safety', () => {
   it('leaves the other phases' + ' outputs untouched', () => {
     const task = { requested_source_families: ALL_FAMILIES }
     expect(outs(declaredPhaseIo('phase3', FEATURE, RUN_DIR, task)))
-      .toEqual([join(RUN_DIR, 'phase3_output.md')])
+      .toEqual([
+        join(RUN_DIR, 'phase3_output.md'),
+        join(RUN_DIR, 'context', `coverage_ledger_${FEATURE}.md`),
+        join(RUN_DIR, 'context', `coverage_ledger_${FEATURE}.json`),
+      ])
     expect(outs(declaredPhaseIo('phase2_5', FEATURE, RUN_DIR, task)))
       .toEqual([join(RUN_DIR, 'coverage_spine.json')])
   })

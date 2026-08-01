@@ -113,6 +113,12 @@ const DECLARED_INPUTS = {
 
 export function resolveMaterialPhaseOutputs(phaseId, featureId, runDir, task = {}, options = {}) {
   if (phaseId === 'phase0') return resolvePhase0MaterialOutputs(featureId, runDir, task)
+  if (phaseId === 'phase3') {
+    return [
+      join(runDir, 'context', `coverage_ledger_${featureId}.md`),
+      join(runDir, 'context', `coverage_ledger_${featureId}.json`),
+    ]
+  }
   if (phaseId === 'phase4c') return resolvePhase4cMaterialOutputs(featureId, runDir, task, options)
   if (phaseId === 'phase4_5') return resolveXfMaterialOutputs(runDir, task, options)
   if (phaseId === 'phase4b' || phaseId === 'phase6') {
@@ -146,11 +152,12 @@ function declaredOutputs(phaseId, featureId, runDir, task, options) {
   return [...(resolve ? resolve(featureId, runDir) : []), ...material]
 }
 
-function declaredInputs(phaseId, featureId, runDir, task) {
+function declaredInputs(phaseId, featureId, runDir, task, options) {
   if (!PIPELINE_PHASES.has(phaseId)) return []
   const optionalState = OPTIONAL_STATE_PHASES.has(phaseId)
   const state = STATE_FILES.map((name) => ({ path: join(runDir, name), declared: !optionalState }))
-  const prerequisites = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
+  const prerequisites = (options.resolvedPrerequisites
+    ?? resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task))
     .map((path) => ({ path, declared: true }))
   const perPhase = DECLARED_INPUTS[phaseId]?.(featureId, runDir, task) ?? []
   return [...state, ...prerequisites, ...perPhase, ...sharedArtifactInputs(phaseId, runDir)]
@@ -180,7 +187,7 @@ function dedupeByPath(entries) {
  */
 export function declaredPhaseIo(phaseId, featureId, runDir, task = {}, options = {}) {
   const safeTask = task || {}
-  const inputs = dedupeByPath(declaredInputs(phaseId, featureId, runDir, safeTask))
+  const inputs = dedupeByPath(declaredInputs(phaseId, featureId, runDir, safeTask, options))
   const outputs = [...new Set(declaredOutputs(phaseId, featureId, runDir, safeTask, options))]
   return [
     ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
