@@ -49,6 +49,37 @@ describe('scenario dependency binding', () => {
     })
   })
 
+  it('ignores stale manifest bindings when dependency classification failed', () => {
+    const resolve = indexScenarioDependencies({
+      fixturesRequired: false,
+      dependencyClassification: 'failed',
+      prerequisites: [{ name: 'AUTH_Editor', kind: 'account', scenarios: ['Edit subscription'] }],
+      scenarioDependencies: [{
+        scenario: 'Edit subscription',
+        status: 'bound',
+        prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+      }],
+    })
+    expect(resolve('Edit subscription').status).toBe('unbound')
+  })
+
+  it('treats duplicate scenario dispositions as ambiguous', () => {
+    const resolve = indexScenarioDependencies({
+      fixturesRequired: false,
+      dependencyClassification: 'available',
+      prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+      scenarioDependencies: [
+        { scenario: 'Edit subscription', status: 'bound', prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }] },
+        { scenario: 'Edit subscription', status: 'none_required', prerequisites: [] },
+      ],
+    })
+    expect(resolve('Edit subscription')).toEqual({
+      status: 'unbound',
+      prerequisites: [],
+      reason: 'multiple classifier dependency dispositions are ambiguous',
+    })
+  })
+
   it('preserves legacy Form-B none_required when classification was not requested', () => {
     const resolve = indexScenarioDependencies({ fixturesRequired: false })
     expect(resolve('Legacy scenario').status).toBe('none_required')

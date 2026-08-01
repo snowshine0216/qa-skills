@@ -73,7 +73,10 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
         dependencyClassification: 'failed',
       }
     }
-    await normalizeManifestFile(outputPath)
+    const usable = await normalizeManifestFile(outputPath)
+    if (classifyDependencies && !usable) {
+      return { written: false, reason: 'classifier output is missing or malformed', fixturesRequired, dependencyClassification: 'failed' }
+    }
     return { written: true, fixturesRequired, dependencyClassification: 'available' }
   } catch (err) {
     // The orchestrator-bridge dispatch path short-circuits by throwing a spawn signal so

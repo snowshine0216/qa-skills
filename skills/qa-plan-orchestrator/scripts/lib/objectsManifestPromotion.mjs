@@ -8,19 +8,21 @@ export async function normalizeManifestFile(outputPath) {
     raw = await readFile(outputPath, 'utf8')
   } catch (err) {
     console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to read ${outputPath}: ${err.message}`)
-    return
+    return false
   }
   let manifest
   try {
     manifest = JSON.parse(raw)
   } catch {
-    return
+    return false
   }
   try {
     const normalized = normalizeObjectsManifest(manifest)
     if (normalized !== manifest) await writeJsonAtomic(outputPath, normalized)
+    return true
   } catch (err) {
     console.warn(`[objectsManifestEmitter] normalizeManifestFile: failed to normalize/write ${outputPath}: ${err.message}`)
+    return false
   }
 }
 

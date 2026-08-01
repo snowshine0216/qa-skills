@@ -27,7 +27,8 @@ function derivedByScenario(rows) {
 function explicitByScenario(rows) {
   return (Array.isArray(rows) ? rows : []).reduce((index, row) => {
     const title = trimmed(row?.scenario)
-    return title ? new Map(index).set(title, row) : index
+    const matches = title ? [...(index.get(title) ?? []), row] : []
+    return title ? new Map(index).set(title, matches) : index
   }, new Map())
 }
 
@@ -56,8 +57,15 @@ export function indexScenarioDependencies({
   const derived = derivedByScenario(prerequisites)
   const explicit = explicitByScenario(scenarioDependencies)
   return (title) => {
+    if (dependencyClassification === 'failed') {
+      return { status: 'unbound', prerequisites: [], reason: 'dependency classification failed; stale manifest bindings are ignored' }
+    }
     const key = trimmed(title)
-    if (explicit.has(key)) return explicitBinding(explicit.get(key), available)
+    const dispositions = explicit.get(key) ?? []
+    if (dispositions.length > 1) {
+      return { status: 'unbound', prerequisites: [], reason: 'multiple classifier dependency dispositions are ambiguous' }
+    }
+    if (dispositions.length === 1) return explicitBinding(dispositions[0], available)
     const refs = uniqueRefs(derived.get(key) ?? [])
     if (refs.length > 0) {
       return { status: 'bound', prerequisites: refs, reason: 'typed prerequisite references resolve for every scenario' }

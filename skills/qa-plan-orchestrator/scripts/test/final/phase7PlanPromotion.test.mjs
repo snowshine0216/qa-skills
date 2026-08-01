@@ -440,6 +440,79 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })
 
+  it('refuses promotion when a missing Pre-Requisites section leaves a stale manifest behind', async () => {
+    makeRiskRunDir({ planBody: RISK_PLAN_BODY.replace(/\n## Pre-Requisites[\s\S]*$/, '\n') })
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
+      environment_prerequisites: [{
+        name: 'AUTH_Editor', kind: 'account', scenarios: ['Toggle hierarchical sort and apply'],
+      }],
+      scenario_dependencies: [{
+        scenario: 'Toggle hierarchical sort and apply', status: 'bound',
+        prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+      }],
+    }))
+
+    await expect(promote()).rejects.toThrow(/unbound.*P0\/P1/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+  })
+
+  it('refuses Form-B promotion for conflicting duplicate dependency dispositions', async () => {
+    makeRiskRunDir()
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, JSON.stringify({
+          standalone_files: [],
+          strategy_objects: [],
+          environment_prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+          scenario_dependencies: [
+            {
+              scenario: 'Toggle hierarchical sort and apply', status: 'bound',
+              prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
+            },
+            { scenario: 'Toggle hierarchical sort and apply', status: 'none_required', prerequisites: [] },
+          ],
+        }))
+        return { written: true }
+      },
+    })).rejects.toThrow(/unbound.*P0\/P1/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+  })
+
+  it('ignores an erroneous strategy-object row emitted for Form B', async () => {
+    makeRiskRunDir()
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: async ({ outputPath }) => {
+        writeFileSync(outputPath, JSON.stringify({
+          standalone_files: [],
+          strategy_objects: [{
+            name: 'RPT_STALE', kind: 'strategy_object',
+            scenarios: ['Toggle hierarchical sort and apply'],
+          }],
+          environment_prerequisites: [],
+          scenario_dependencies: [{
+            scenario: 'Toggle hierarchical sort and apply', status: 'none_required', prerequisites: [],
+          }],
+        }))
+        return { written: true }
+      },
+    })
+
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(contract.campaigns[0].fixture).toBeNull()
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+    expect(contract.knowledge_feedback).toEqual([])
+  })
+
   it('accepts an explicit per-scenario none_required disposition in a Form-A plan', async () => {
     makeRiskRunDir({ planBody: RISK_PLAN_BODY_FORM_A })
     await promoteAndWriteFinalPlan({

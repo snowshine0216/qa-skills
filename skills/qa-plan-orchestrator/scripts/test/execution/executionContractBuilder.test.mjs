@@ -503,6 +503,22 @@ describe('buildExecutionContract — fixture_binding discriminator', () => {
     expect(contract.campaigns[0].fixture_binding).toBe('none_required')
   })
 
+  it('ignores erroneous strategy-object rows for a Form-B plan', () => {
+    const contract = buildExecutionContract(baseInputs({
+      fixtures: [fixtureRow],
+      fixturesRequired: false,
+      dependencyClassification: 'available',
+      scenarioDependencies: [{
+        scenario: 'Toggle hierarchical sort and apply',
+        status: 'none_required',
+        prerequisites: [],
+      }],
+    }))
+    expect(contract.campaigns[0].fixture).toBeNull()
+    expect(contract.campaigns[0].fixture_binding).toBe('none_required')
+    expect(contract.knowledge_feedback).toEqual([])
+  })
+
   it('marks unbound (fail-closed) when fixtures are declared plan-wide but this scenario has no resolved match', () => {
     const contract = buildExecutionContract(baseInputs({ fixtures: [], fixturesRequired: true }))
     expect(contract.campaigns[0].fixture_binding).toBe('unbound')

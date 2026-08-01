@@ -116,6 +116,11 @@ export function buildExecutionContract({
   observableSubstitutions = {}, observableEscalations = {},
 } = {}) {
   const riskById = indexRisksById(riskVectors)
+  const classifiedFormB = fixturesRequired === false && dependencyClassification !== 'not_requested'
+  const effectiveFixtures = classifiedFormB ? [] : fixtures
+  const effectivePrerequisites = classifiedFormB
+    ? prerequisites.filter((row) => trimmed(row?.kind) !== 'strategy_object')
+    : prerequisites
   const changedSurfaces = uniqSorted([...riskById.values()].filter((r) => (r.change_ids ?? []).length > 0).flatMap((r) => r.coordinates))
   const ctx = {
     featureId,
@@ -129,7 +134,8 @@ export function buildExecutionContract({
     },
   }
   const campaigns = buildCampaigns({
-    scenarios, riskById, idMigrations, fixtures, prerequisites, scenarioDependencies,
+    scenarios, riskById, idMigrations, fixtures: effectiveFixtures,
+    prerequisites: effectivePrerequisites, scenarioDependencies,
     fixturesRequired, dependencyClassification, observableEscalations, ctx,
   })
   return {
@@ -137,7 +143,7 @@ export function buildExecutionContract({
     browser_coverage_contract_version: BROWSER_COVERAGE_CONTRACT_VERSION,
     feature_id: featureId,
     plan_sha256: planSha256,
-    knowledge_feedback: buildProbes(fixtures),
+    knowledge_feedback: buildProbes(effectiveFixtures),
     campaigns,
     manual_gates: campaigns.filter((c) => GATED_ROUTES.includes(c.route)).map((c) => ({
       campaign_id: c.id,
