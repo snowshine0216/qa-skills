@@ -60,11 +60,35 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
 - [x] `npm run ratchet:qbt`, `npm run ratchet:qpo`, and `npm run ratchet:trace` passed.
 - [x] Full `npm test` passed with captured exit 0 — JavaScript: 1,386 files passed, 1 skipped;
   16,794 tests passed, 12 skipped; isolation, Bats, and cleanup-strays also passed.
+- [x] Shipping preflight rerun against current `origin/main`; the branch is clean and already up to
+  date. The first fresh `npm test` invocation hit a transient `cp -Rpc ... ETIMEDOUT` in all five
+  `runStageInitStrategyTest` cases; the file immediately passed 5/5 alone, and the second full
+  invocation passed with the same 1,386-file / 16,794-test totals and all four repository gates
+  green. `npm run ratchet:qbt`, `npm run ratchet:qpo`, and `npm run ratchet:trace` also passed.
+- [x] Ship pre-landing reviews completed. The silent-failure review found no P0 and recorded two
+  P1 trace-observability gaps: broad filesystem-error collapse in `materializedInputTrace.mjs`,
+  and swallowed exact-prerequisite resolution failures in `phaseTrace.mjs`. The code review found
+  one P0: Form-B plans skip the classifier and `scenarioDependencyBinding.mjs` converts
+  `fixturesRequired=false` into plan-wide `none_required`, so a P0/P1 scenario that needs only an
+  account/environment/build/manual prerequisite cannot be bound and may promote as if it needed
+  nothing. No push or PR creation occurred after this review finding.
+- [x] Ship-review P0 repaired test-first in commit `6429b7a6`: Phase-7 risk-bearing Form-B plans
+  request typed dependency classification while retaining `fixture_binding: none_required`;
+  explicit or derived typed prerequisites bind, missing/malformed classifier output fails closed,
+  and legacy emitter callers retain the no-dispatch Form-B behavior.
+- [x] Post-fix focused regression passed: 5 files, 95 tests. `npm run ratchet:qpo`,
+  `npm run ratchet:qbt`, and `npm run ratchet:trace` passed.
+- [x] Post-fix full `npm test` passed: JavaScript 1,386 files passed, 1 skipped; 16,800 tests
+  passed, 12 skipped; isolation, all 133 Bats tests, and all 13 cleanup-strays checks passed.
+- [x] Operator confirmed `xuyin@microstrategy.com` as current owner for `api`,
+  `workstation_native_editor`, `mobile`, and `manual`, and approved the proposed evidence schemas.
+  The exact approved fields are recorded in `drafts/inbox.md` and must be written into the fresh
+  run's `context/execution_gate_assignments_BCIN-8194.json`.
 
 ## Remaining (ordered)
 
-- [ ] Ship `codex/bcin-8194-phase7-dashboard-repair`; no push/PR/base-branch merge has occurred.
-- [ ] Get explicit current operator confirmation for non-browser route owners/evidence schemas.
+- [ ] Re-run the ship workflow, push `codex/bcin-8194-phase7-dashboard-repair`, and open its PR;
+  no push/PR/base-branch merge has occurred.
 - [ ] From the merged revision, mint a new exhaustive Arm A; never resume the frozen run.
 - [ ] Inspect every phase using `dashboard-eyeball.md`, finish EYE 1.6, and write a new live-run handoff.
 - [ ] Start Arm B only after the replacement Arm A owns a valid final plan and execution contract.
@@ -79,14 +103,14 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
   and non-runnable.
 - No fresh Arm A was launched. Shipping and current manual-gate accountability remain separate tasks
   and were not inferred from implementation approval.
+- Shipping did not publish the branch because the mandated pre-landing review found a new P0 after
+  all existing repair tests passed. The finding is preserved above rather than waived or silently
+  folded into the branch without the ship workflow's required operator decision.
 
 ## Awaiting human confirmation
 
-- Confirm or assign the current owner/evidence schemas for `api`, `workstation_native_editor`,
-  `mobile`, and `manual` before replacement Phase 7. Historical non-API assignments name
-  `xuyin@microstrategy.com`; do not silently renew the 2026-07-28 authorization or invent an API
-  authorization.
-- Merging the protected/base branch still requires explicit operator instruction.
+- None. The operator authorized the fix, the four route owners/evidence schemas, and merge to
+  `main`; continue autonomously unless an external credential or user-only action blocks progress.
 
 ## Gotchas & landmines
 
@@ -99,9 +123,12 @@ blocked 2026-08-01 Arm A, without mutating the evidence run, then prepare the ne
 - Lifecycle attempt and producer material round are different identifiers; output declarations now
   use `*_disk_round`, while lifecycle rows retain the cost-event attempt.
 - The executable cutoff baseline is 18 IDs, excluding `PR-23950`, `PR-23969`, and `PR-24100`.
+- A full-suite `cp -Rpc` fixture-copy timeout was observed once and did not reproduce in the
+  isolated file or the second full suite. Treat a future recurrence as resource/flakiness evidence
+  unless the isolated test or changed code proves otherwise; do not hide it from the run ledger.
 
 ## Next command to run
 
 ```bash
-sed -n '1,280p' docs/prompts/bcin-8194-annotation-fixes/continue-after-20260801-phase7-dashboard-repair.md
+git status --short && git log --oneline -5
 ```
