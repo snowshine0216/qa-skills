@@ -1957,3 +1957,11 @@ against a full run on `main` rather than trusting one run.
 - [ ] `skillGovernance/featureKeyedBacklink` — ENOENT, not a missing backlink: the article
       `knowledge/domain/advanced-sort-editor-column-axis-metric-sort-library-report-BCIN-8337.md`
       does not exist at all. A fix has to CREATE it, not edit a Related section.
+
+## Run-dashboard annotation popover review follow-ups (v0.15.94.0)
+
+- [ ] **Close the annotation popover whenever navigation leaves the run-detail view.** A body-level popover can otherwise remain visible over the feature or timeline panel while its hidden L2 anchor stays connected.
+- [ ] **Preserve replacement clicks and focus when post-save synchronization rerenders annotation controls.** Rebind permanent-card Edit anchors as well as `.annotate` buttons, and do not remove a different button before its pending click event opens the next target.
+- [ ] **Treat successful writes with malformed or empty response bodies as ambiguous committed writes.** Reconcile from the server without re-enabling duplicate append-only submission, and refresh board state even if the originating popover closes mid-save.
+- [ ] **Serialize Save and Retract operations per annotation target.** Disable competing actions while a request is pending and prevent a late completion from replacing a newer editor or destroying its draft.
+- [ ] **Retain usable board state and surface refresh failures explicitly.** Do not blank the digest or leave stale permanent-card records editable when index or annotation refresh fails.
