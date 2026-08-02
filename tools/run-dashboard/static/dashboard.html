@@ -121,7 +121,7 @@ tbody td{padding:8px 10px;vertical-align:middle}
 
 /* ── phase accordion (L2) ── */
 .ph{border-bottom:1px solid var(--rule)}
-/* SIX tracks for six cells — caret, label, stage, disposition, chips, annotate.
+/* SIX tracks for six cells — annotate, caret, label, stage, disposition, chips.
    It declared five while phaseRow appended six, so grid ran out of tracks and
    started an implicit row: the ✎ button sat under every phase instead of in it.
    Adding a cell here without a track does that again.
@@ -135,7 +135,7 @@ tbody td{padding:8px 10px;vertical-align:middle}
    fix the overflow and lose the alignment, because every .ph is its own grid;
    the shared custom property keeps the columns lined up down the whole ledger.
    The fallbacks are what a row rendered before applyLedgerTracks has run gets. */
-.ph-hd{display:grid;grid-template-columns:16px var(--ph-nm,4ch) var(--ph-stg,12ch) 1fr auto auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
+.ph-hd{display:grid;grid-template-columns:auto 16px var(--ph-nm,4ch) var(--ph-stg,12ch) 1fr auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
 /* Grid items default to min-width:auto, which refuses to shrink below their
    content and re-creates the overflow one layer down. */
 .ph-hd .nm,.ph-hd .stg,.ph-hd .said{min-width:0;overflow-wrap:anywhere}
@@ -256,6 +256,17 @@ table.prompts td a{word-break:break-all}
 .ann-body{width:100%;box-sizing:border-box;font:11px/1.6 var(--mono);padding:8px;margin-bottom:8px;
   background:var(--bg);color:var(--text);border:1px solid var(--rule-hi);border-radius:4px;resize:vertical}
 .ann-body:focus{outline:none;border-color:rgba(255,176,46,.45)}
+.ann-popover{position:fixed;z-index:100;width:min(360px,calc(100vw - 16px));max-height:min(560px,calc(100vh - 16px));
+  overflow:auto;background:var(--panel2);border:1px solid var(--rule-hi);border-radius:7px;padding:11px;
+  box-shadow:0 18px 48px rgba(0,0,0,.62)}
+.ann-popover:focus{outline:1px solid rgba(255,176,46,.45);outline-offset:2px}
+.ann-popover-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--cyan);font-size:10px}
+.ann-popover-list{display:flex;flex-direction:column;gap:7px}
+.ann-popover-choice{border-left:2px solid var(--rule-hi);padding:7px 8px;background:var(--bg)}
+.ann-popover-choice.saved{border-left-color:var(--green);background:rgba(120,200,140,.06)}
+.ann-popover-choice .ann-body-text{margin-bottom:4px}
+.ann-popover-excerpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.7;color:var(--text)}
+.ann-popover-new{width:100%;margin-top:9px}
 
 .hidden{display:none!important}
 .foot{color:var(--dimmer);font-size:10px;padding:26px 20px 0;border-top:1px solid var(--rule);margin-top:34px;line-height:1.9}
@@ -369,7 +380,12 @@ const state = {
   // blank the moment you opened a run.
   digest: null,
   digestError: null,
-  editing: null,
+  annotationPopover: null,
+  annotationPopoverSeq: 0,
+  annotationRefreshIssued: 0,
+  annotationRefreshApplied: 0,
+  boardRefreshIssued: 0,
+  boardRefreshApplied: 0,
 }
 
 // Severity -> tone, in one place. A blocker is the only thing here that stops
@@ -976,9 +992,9 @@ function errorBlock(run, failure) {
   const notes = annotationsAt('error', ref)
   return el('div', { cls: 'err' }, [
     el('div', { cls: 'err-hd' }, [
+      annotateButton(run, { kind: 'error', ref, label: String(failure.error || '').slice(0, 60) }),
       el('span', { cls: 'when', text: stamp(failure.ts) + '  ·  ' + failure.key }),
       el('span', { cls: 'spacer' }),
-      annotateButton(run, { kind: 'error', ref, label: String(failure.error || '').slice(0, 60) }),
     ]),
     el('pre', { text: failure.error }),
     ...notes.map((note) => annotationRow(run, note)),
@@ -1080,6 +1096,7 @@ function phaseRow(run, phase) {
 
   const node = el('div', { cls: 'ph ' + style.cls, 'data-stage': phase.stage, 'data-disposition': phase.disposition })
   node.appendChild(el('div', { cls: 'ph-hd', on: { click: () => node.classList.toggle('open') } }, [
+    annotateButton(run, { kind: 'phase', ref: phase.stage, label: phase.label }),
     el('span', { cls: 'caret', text: '▶' }),
     // Empty, not absent, when the label is only viewModel's `label: stage.stage`
     // fallback: a skill that registers no phase notes was printing every row's
@@ -1091,7 +1108,6 @@ function phaseRow(run, phase) {
     el('span', { cls: 'stg' }, [dot(style.dot), phase.stage]),
     el('span', { cls: 'said', text: phase.disposition_label }),
     el('span', { cls: 'chips' }, chips),
-    annotateButton(run, { kind: 'phase', ref: phase.stage, label: phase.label }),
   ]))
 
   const body = el('div', { cls: 'ph-bd' })
@@ -1494,13 +1510,211 @@ function annotateButton(run, target) {
   return el('button', {
     cls: 'chip annotate',
     type: 'button',
-    title: 'record what you found here',
+    title: 'view or add annotations for ' + annotationTargetText(target),
+    'aria-label': 'view or add annotations for ' + annotationTargetText(target),
+    'aria-expanded': 'false',
+    'aria-controls': 'annotation-popover',
     text: '✎',
-    on: { click: loud((event) => { event.stopPropagation(); openAnnotationEditor(run, target) }) },
+    on: { click: (event) => {
+      event.stopPropagation()
+      openAnnotationPopover(run, target, event.currentTarget)
+    } },
   })
 }
 
-function annotationEditor(run, target, existing) {
+function annotationTargetText(target) {
+  return target.kind + (target.label ? ' · ' + target.label : target.ref ? ' · ' + target.ref : '')
+}
+
+const annotationRunKey = (run) => [run.skill, run.feature, run.run_id].join('/')
+const currentPopoverMatches = (popoverId, run) => {
+  const current = state.annotationPopover
+  return Boolean(current && current.id === popoverId && annotationRunKey(current.run) === annotationRunKey(run))
+}
+
+function closeAnnotationPopover({ restoreFocus = false, fallbackFocus = false } = {}) {
+  const current = state.annotationPopover
+  if (!current) return
+  const anchorLabel = current.anchor.getAttribute('aria-label')
+  if (current.observer) current.observer.disconnect()
+  current.node.remove()
+  current.anchor.setAttribute('aria-expanded', 'false')
+  state.annotationPopover = null
+  if (current.needsViewSync && state.detail && annotationRunKey(state.detail.run) === annotationRunKey(current.run)) {
+    renderAnnotations()
+    renderPhases()
+  }
+  const reboundAnchor = current.anchor.isConnected
+    ? current.anchor
+    : [...document.querySelectorAll('.annotate')].find((button) => button.getAttribute('aria-label') === anchorLabel)
+  if (restoreFocus && reboundAnchor) reboundAnchor.focus({ preventScroll: true })
+  else if (fallbackFocus) {
+    const main = document.querySelector('main')
+    main.setAttribute('tabindex', '-1')
+    main.focus({ preventScroll: true })
+  }
+}
+
+function positionAnnotationPopover(node, anchor) {
+  const margin = 8
+  const rect = anchor.getBoundingClientRect()
+  const below = Math.max(0, window.innerHeight - rect.bottom - margin)
+  const above = Math.max(0, rect.top - margin)
+  const placeBelow = below >= above
+  const available = placeBelow ? below : above
+  const maxHeight = Math.min(560, available)
+  node.style.maxHeight = maxHeight + 'px'
+  const bounds = node.getBoundingClientRect()
+  const width = bounds.width || Math.min(360, window.innerWidth - margin * 2)
+  const height = Math.min(bounds.height || maxHeight, maxHeight)
+  const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin))
+  node.style.left = left + 'px'
+  node.style.top = (placeBelow ? rect.bottom + margin : Math.max(margin, rect.top - height - margin)) + 'px'
+}
+
+function annotationChooser(run, target) {
+  const notes = [...annotationsAt(target.kind, target.ref)].sort((left, right) => {
+    const byTime = String(right.created_at || right.first_created_at || '').localeCompare(String(left.created_at || left.first_created_at || ''))
+    return byTime || String(left.annotation_id || '').localeCompare(String(right.annotation_id || ''))
+  })
+  const savedId = state.annotationPopover && state.annotationPopover.savedAnnotationId
+  const choices = notes.map((record) => {
+    const correctedAt = stamp(record.created_at || record.first_created_at)
+    const excerpt = String(record.body || '').replace(/\s+/g, ' ').trim()
+    const shownExcerpt = excerpt.length > 180 ? excerpt.slice(0, 179) + '…' : excerpt
+    const saved = record.annotation_id === savedId
+    return el('div', { cls: 'ann-popover-choice' + (saved ? ' saved' : '') }, [
+    el('div', { cls: 'ann-hd' }, [
+      tag(record.severity, SEVERITY_TONE[record.severity] || null),
+      saved ? tag('saved', 'green') : null,
+      el('span', { cls: 'fainter', text: correctedAt + ' · ' + (record.author || 'unknown') }),
+      el('span', { cls: 'spacer' }),
+      el('button', {
+        cls: 'chip', type: 'button', text: 'edit',
+        'aria-label': 'Edit ' + record.severity + ' annotation ' + String(record.body || '').slice(0, 60)
+          + ' corrected ' + correctedAt + ' by ' + (record.author || 'unknown') + ' (' + record.annotation_id + ')',
+        on: { click: () => openPopoverEditor(record) },
+      }),
+    ]),
+    el('div', { cls: 'ann-popover-excerpt', title: record.body, text: shownExcerpt }),
+    ])
+  })
+  if (choices.length === 0) choices.push(el('p', { cls: 'none', text: 'nothing recorded for this target yet' }))
+  return el('div', {}, [
+    el('div', { cls: 'ann-popover-list' }, choices),
+    el('button', {
+      cls: 'chip save ann-popover-new', type: 'button', text: '+ New annotation',
+      on: { click: () => openPopoverEditor(null) },
+    }),
+  ])
+}
+
+function renderPopoverChooser() {
+  const current = state.annotationPopover
+  if (!current) return
+  clear(current.node)
+  current.node.appendChild(el('div', { cls: 'ann-popover-hd' }, [annotationTargetText(current.target)]))
+  current.node.appendChild(annotationChooser(current.run, current.target))
+  current.mode = 'choose'
+  current.existing = null
+  positionAnnotationPopover(current.node, current.anchor)
+  current.node.focus({ preventScroll: true })
+}
+
+function openPopoverEditor(existing) {
+  const current = state.annotationPopover
+  if (!current) return
+  clear(current.node)
+  current.node.appendChild(annotationEditor(current.run, current.target, existing, {
+    onCancel: renderPopoverChooser,
+    onSave: (payload) => savePopoverAnnotation(current.id, current.run, payload),
+  }))
+  current.mode = existing ? 'edit' : 'new'
+  current.existing = existing || null
+  positionAnnotationPopover(current.node, current.anchor)
+  current.node.querySelector('.ann-body').focus({ preventScroll: true })
+}
+
+function openAnnotationPopover(run, target, anchor, existing = null) {
+  if (state.annotationPopover && state.annotationPopover.anchor === anchor) return closeAnnotationPopover({ restoreFocus: true })
+  closeAnnotationPopover()
+  const node = el('div', {
+    cls: 'ann-popover', id: 'annotation-popover', role: 'dialog', tabindex: '-1',
+    'aria-label': 'Annotations for ' + annotationTargetText(target),
+  }, [
+    el('div', { cls: 'ann-popover-hd' }, [annotationTargetText(target)]),
+    el('p', { cls: 'none', text: 'Refreshing annotations…' }),
+  ])
+  document.body.appendChild(node)
+  anchor.setAttribute('aria-expanded', 'true')
+  state.annotationPopover = {
+    id: ++state.annotationPopoverSeq, run, target, anchor, node, mode: 'loading', pendingExisting: existing,
+  }
+  const observer = new MutationObserver(() => {
+    const current = state.annotationPopover
+    if (current && current.node === node && !anchor.isConnected) closeAnnotationPopover({ fallbackFocus: true })
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  state.annotationPopover.observer = observer
+  positionAnnotationPopover(node, anchor)
+  node.focus({ preventScroll: true })
+  refreshOpenAnnotationPopover(state.annotationPopover.id, run, existing && existing.annotation_id)
+}
+
+async function refreshOpenAnnotationPopover(popoverId, run, existingId = null) {
+  try {
+    const applied = await refreshAnnotations(run, { render: false, popoverId })
+    const current = state.annotationPopover
+    if (!applied || !current || current.id !== popoverId) return
+    if (!current.anchor.isConnected) return closeAnnotationPopover({ fallbackFocus: true })
+    if (existingId && current.mode === 'loading') {
+      const fresh = annotationsAt(current.target.kind, current.target.ref)
+        .find((record) => record.annotation_id === existingId)
+      if (fresh) return openPopoverEditor(fresh)
+      clear(current.node)
+      current.node.appendChild(el('div', { cls: 'callout amber' }, [
+        el('b', { text: 'This annotation is no longer current. ' }),
+        'It may have been retracted in another tab.',
+      ]))
+      current.node.appendChild(el('button', {
+        cls: 'chip', type: 'button', text: 'Back to annotations', on: { click: renderPopoverChooser },
+      }))
+      current.node.focus({ preventScroll: true })
+      return
+    }
+    if (current.mode === 'loading') renderPopoverChooser()
+  } catch (error) {
+    const current = state.annotationPopover
+    if (current && current.id === popoverId) {
+      const fallback = current.pendingExisting
+      if (fallback) openPopoverEditor(fallback)
+      else renderPopoverChooser()
+      current.node.appendChild(el('p', { cls: 'fainter', text: 'Could not refresh annotations; showing the loaded snapshot.' }))
+    }
+  }
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.annotationPopover) closeAnnotationPopover({ restoreFocus: true })
+})
+
+document.addEventListener('pointerdown', (event) => {
+  const current = state.annotationPopover
+  if (!current || current.node.contains(event.target) || current.anchor.contains(event.target)) return
+  closeAnnotationPopover()
+})
+
+const repositionAnnotationPopover = () => {
+  const current = state.annotationPopover
+  if (!current) return
+  if (!current.anchor.isConnected) return closeAnnotationPopover({ fallbackFocus: true })
+  positionAnnotationPopover(current.node, current.anchor)
+}
+
+window.addEventListener('resize', repositionAnnotationPopover)
+window.addEventListener('scroll', repositionAnnotationPopover, true)
+
+function annotationEditor(run, target, existing, options = {}) {
   const bodyBox = el('textarea', { cls: 'ann-body', rows: '4', placeholder: 'what did you find here?' })
   if (existing) bodyBox.value = existing.body
   let severity = existing ? existing.severity : 'note'
@@ -1517,12 +1731,19 @@ function annotationEditor(run, target, existing) {
     cls: 'chip save', type: 'button', text: existing ? 'save correction' : 'record',
     on: { click: loud(async () => {
       save.disabled = true
-      await postAnnotation(run, {
+      const payload = {
         annotation_id: existing ? existing.annotation_id : undefined,
         target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
         severity,
         body: bodyBox.value,
-      })
+      }
+      try {
+        const saved = await options.onSave(payload)
+        if (!saved) save.disabled = false
+      } catch (error) {
+        save.disabled = false
+        throw error
+      }
     }) },
   })
 
@@ -1536,7 +1757,7 @@ function annotationEditor(run, target, existing) {
       // Append-only: retracting writes a NEW record, it does not erase one.
       existing ? el('button', {
         cls: 'chip', type: 'button', text: 'retract',
-        on: { click: loud(() => postAnnotation(run, {
+        on: { click: loud(() => options.onSave({
           annotation_id: existing.annotation_id,
           target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
           retracted: true,
@@ -1544,18 +1765,11 @@ function annotationEditor(run, target, existing) {
         })) },
       }) : null,
       save,
-      el('button', { cls: 'chip', type: 'button', text: 'cancel', on: { click: loud(() => { state.editing = null; renderAnnotations() }) } }),
+      el('button', { cls: 'chip', type: 'button', text: 'cancel', on: { click: loud(options.onCancel) } }),
     ]),
     el('p', { cls: 'fainter', text: 'Stored outside the run directory, under output/.annotations, so annotating a run '
       + 'never changes the evidence this page measures. Append-only: a correction is a new record, and nothing is erased.' }),
   ])
-}
-
-function openAnnotationEditor(run, target, existing) {
-  state.editing = { target, existing: existing || null }
-  renderAnnotations()
-  const box = document.querySelector('.ann-body')
-  if (box) box.focus()
 }
 
 function annotationRow(run, record) {
@@ -1566,7 +1780,12 @@ function annotationRow(run, record) {
       el('span', { cls: 'spacer' }),
       el('button', {
         cls: 'chip', type: 'button', text: 'edit',
-        on: { click: loud(() => openAnnotationEditor(run, { kind: record.target.kind, ref: record.target.ref, label: record.target.label }, record)) },
+        on: { click: (event) => openAnnotationPopover(
+          run,
+          { kind: record.target.kind, ref: record.target.ref, label: record.target.label },
+          event.currentTarget,
+          record,
+        ) },
       }),
     ]),
     el('pre', { cls: 'ann-body-text', text: record.body }),
@@ -1580,13 +1799,10 @@ function annotationRow(run, record) {
 function annotationCard(run) {
   return el('div', { cls: 'card' }, [
     el('div', { cls: 'card-hd' }, [
+      annotateButton(run, { kind: 'run', ref: null, label: 'whole run' }),
       el('h3', { text: 'Annotations' }),
       el('span', { cls: 'spacer' }),
       el('span', { cls: 'fainter', id: 'anncount' }),
-      el('button', {
-        cls: 'chip', type: 'button', text: '✎ annotate run',
-        on: { click: loud(() => openAnnotationEditor(run, { kind: 'run', ref: null })) },
-      }),
     ]),
     el('div', { cls: 'card-bd', id: 'annotations' }),
   ])
@@ -1600,8 +1816,6 @@ function renderAnnotations() {
   const store = state.annotations || { by_target: {}, totals: { total: 0 }, unparsable_lines: 0 }
   const all = Object.values(store.by_target).flat()
 
-  if (state.editing) box.appendChild(annotationEditor(run, state.editing.target, state.editing.existing))
-
   // Counted, not swallowed. A store whose reader quietly drops what it cannot
   // parse reports fewer annotations than were written and gives no hint.
   if (store.unparsable_lines > 0) {
@@ -1611,14 +1825,14 @@ function renderAnnotations() {
     ]))
   }
 
-  if (all.length === 0 && !state.editing) {
+  if (all.length === 0) {
     box.appendChild(el('p', { cls: 'none', text: 'nothing recorded against this run yet — the ✎ buttons on a phase, an artifact or a recorded error open an editor' }))
   }
   for (const record of all) box.appendChild(annotationRow(run, record))
   $('anncount').textContent = store.totals.total + (store.totals.total === 1 ? ' note' : ' notes')
 }
 
-async function postAnnotation(run, payload) {
+async function writeAnnotation(payload) {
   clearFailure()
   const response = await fetch('/api/annotate', {
     method: 'POST',
@@ -1627,37 +1841,78 @@ async function postAnnotation(run, payload) {
   })
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}))
-    return showFailure(new Error('could not record the annotation: ' + (detail.detail || detail.error || response.status)))
+    throw new Error('could not record the annotation: ' + (detail.detail || detail.error || response.status))
   }
-  state.editing = null
-  // Re-fetched rather than patched locally: the server's fold is the authority
-  // on what the log now says, and a page that patched its own copy would drift
-  // from the file the moment two tabs were open.
-  await refreshAnnotations(run)
-  // The board carries annotation tags and a consolidated panel now, so writing
-  // a note here makes BOTH stale. Refreshed at the write rather than on the way
-  // back to L0: navigation is synchronous, so a lazy refresh would show the old
-  // counts for as long as it took the fetch to land.
-  await refreshBoard()
+  return (await response.json()).annotation
+}
+
+async function savePopoverAnnotation(popoverId, run, payload) {
+  const savedRecord = await writeAnnotation(payload)
+  try {
+    const applied = await refreshAnnotations(run, { render: false, popoverId })
+    if (!applied) return true
+  } catch (error) {
+    const current = state.annotationPopover
+    if (current && current.id === popoverId) {
+      clear(current.node)
+      current.node.appendChild(el('div', { cls: 'callout amber', tabindex: '-1' }, [
+        el('b', { text: 'Annotation saved, but the view could not refresh. ' }),
+        'Close and reopen this popover to reconcile it. Do not submit the same annotation again.',
+      ]))
+      current.node.firstChild.focus({ preventScroll: true })
+    }
+    if (currentPopoverMatches(popoverId, run)) await refreshBoard({ popoverId, run })
+    return true
+  }
+  const current = state.annotationPopover
+  if (current && current.id === popoverId && current.anchor.isConnected) {
+    current.savedAnnotationId = savedRecord && savedRecord.annotation_id
+    current.needsViewSync = true
+    renderPopoverChooser()
+  }
+  if (currentPopoverMatches(popoverId, run)) await refreshBoard({ popoverId, run })
+  return true
 }
 
 // The index (for the per-row tallies) and the digest (for the panel). Failures
 // are recorded on state and rendered in place — see annotationPanel — rather
 // than thrown, because a stale board is not worth destroying the run view over.
-async function refreshBoard() {
+async function refreshBoard({ popoverId = null, run = null } = {}) {
+  const issued = ++state.boardRefreshIssued
+  let nextL0 = null
+  let nextDigest = null
+  let nextDigestError = null
   try {
-    state.l0 = (await api('/api/index')).l0
+    nextL0 = (await api('/api/index')).l0
   } catch (error) {
-    state.digestError = String(error && error.message ? error.message : error)
+    // The existing board remains usable when its count refresh fails.
   }
-  await loadDigest()
+  try {
+    nextDigest = (await api('/api/annotations')).digest
+  } catch (error) {
+    nextDigestError = String(error && error.message ? error.message : error)
+  }
+  if (issued < state.boardRefreshApplied) return false
+  if (popoverId !== null && !currentPopoverMatches(popoverId, run)) return false
+  state.boardRefreshApplied = issued
+  if (nextL0) state.l0 = nextL0
+  state.digest = nextDigest
+  state.digestError = nextDigestError
+  return true
 }
 
-async function refreshAnnotations(run) {
+async function refreshAnnotations(run, { render = true, popoverId = null } = {}) {
+  const issued = ++state.annotationRefreshIssued
   const body = await api('/api/run/' + encodeURIComponent(run.skill) + '/' + encodeURIComponent(run.feature) + '/' + encodeURIComponent(run.run_id))
+  if (popoverId !== null && !currentPopoverMatches(popoverId, run)) return false
+  if (issued < state.annotationRefreshApplied) return false
+  state.annotationRefreshApplied = issued
   state.annotations = body.annotations
-  renderAnnotations()
-  renderPhases()
+  if (render) {
+    renderAnnotations()
+    renderPhases()
+  }
+  return true
 }
 
 function completenessCard(completeness) {
@@ -1821,21 +2076,21 @@ function renderArtifacts() {
     const origin = ORIGIN_TAG[artifact.origin] || ORIGIN_TAG.undeclared
     const attributed = [...new Set(artifact.touched_by.map((touch) => touch.key))]
     body.appendChild(el('tr', {}, [
+      el('td', {}, [annotateButton(view.run, {
+        kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
+      })]),
       el('td', {}, [artifactAnchor(view.run, artifact.path, artifact.rel_path || artifact.name)]),
       el('td', {}, [tag(artifact.origin, origin.cls)]),
       el('td', { cls: 'muted', text: attributed.join(', ') || '—' }),
       el('td', { cls: 'num nowrap', text: bytes(artifact.bytes) }),
       el('td', {}, artifact.missing ? [tag('missing', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
-      el('td', {}, [annotateButton(view.run, {
-        kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
-      })]),
     ]))
   }
 
   box.appendChild(el('table', {}, [
     el('thead', {}, [el('tr', {}, [
-      el('th', { text: 'Path' }), el('th', { text: 'Origin' }), el('th', { text: 'Touched by' }),
-      el('th', { cls: 'num', text: 'Bytes' }), el('th', { text: 'On disk' }), el('th', { text: '' }),
+      el('th', { text: '' }), el('th', { text: 'Path' }), el('th', { text: 'Origin' }), el('th', { text: 'Touched by' }),
+      el('th', { cls: 'num', text: 'Bytes' }), el('th', { text: 'On disk' }),
     ])]),
     body,
   ]))
@@ -1945,6 +2200,7 @@ async function openFeatureTrack(skill, feature) {
 
 async function openRun(skill, feature, runId) {
   clearFailure()
+  closeAnnotationPopover()
   const issued = ticket()
   const body = await api('/api/run/' + encodeURIComponent(skill) + '/' + encodeURIComponent(feature) + '/' + encodeURIComponent(runId))
   if (!current(issued)) return
@@ -1954,7 +2210,6 @@ async function openRun(skill, feature, runId) {
   state.detailNotice = body.notice || null
   state.annotations = body.annotations || null
   state.artifactFilter = []
-  state.editing = null
   state.phaseFilter = 'all'
   renderL2()
   show(2)

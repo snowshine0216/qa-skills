@@ -1,3 +1,13 @@
+## [0.15.94.0] - 2026-08-02
+
+### Changed
+
+- **Run-dashboard annotations now use an anchored chooser and editor.** Annotation controls appear before their targets, list every existing note, and provide explicit New and Edit actions without navigating away from the inspected run detail.
+
+### Fixed
+
+- **Annotation interactions preserve operator context.** Opening, saving, canceling, and reopening notes avoid automatic page jumps while guarding stale refreshes, detached anchors, failed saves, duplicate submissions, focus restoration, and viewport overflow.
+
 ## [0.15.92.0] - 2026-08-01
 
 ### Fixed
