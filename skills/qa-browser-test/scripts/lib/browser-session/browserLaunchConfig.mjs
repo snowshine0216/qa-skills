@@ -1,5 +1,6 @@
 export function decideBrowserRoute({ direct, proxy, configuredProxy } = {}) {
   if (direct?.ok === true) return { status: 'ready', mode: 'direct', used_proxy: null }
+  if (direct?.transport_reached === true) return { status: 'blocked', mode: 'direct-app-error', used_proxy: null }
   if (configuredProxy && proxy?.ok === true) return { status: 'ready', mode: 'proxy', used_proxy: configuredProxy }
   return { status: 'blocked', mode: 'unreachable', used_proxy: null }
 }

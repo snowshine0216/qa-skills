@@ -329,6 +329,43 @@ describe('GET /api/artifact', () => {
     }
   })
 
+  it('refuses JSONL and generic text artifacts containing inventory credential values', async () => {
+    const inventoryDir = join(mainRoot, 'environments', 'tec-l-test', 'inventory')
+    const secret = 'inventory-secret-sentinel'
+    mkdirSync(inventoryDir, { recursive: true })
+    writeFileSync(join(inventoryDir, 'users.json'), JSON.stringify({ objects: [{ username: 'lane-1', password: secret }] }))
+    const jsonl = join(runDir, 'trace-secret.jsonl')
+    const prompt = join(runDir, 'creator-secret.prompt')
+    writeFileSync(jsonl, `${JSON.stringify({ detail: secret })}\n`)
+    writeFileSync(prompt, `generic field accidentally contains ${secret}\n`)
+    try {
+      for (const path of ['trace-secret.jsonl', 'creator-secret.prompt']) {
+        const response = await get(query(path))
+        expect(response.status).toBe(403)
+        expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+        expect(response.text).not.toContain(secret)
+      }
+    } finally {
+      rmSync(join(mainRoot, 'environments'), { recursive: true, force: true })
+      rmSync(jsonl, { force: true })
+      rmSync(prompt, { force: true })
+    }
+  })
+
+  it('refuses an unknown plain-text credential assignment without echoing its value', async () => {
+    const secret = 'previously-unknown-value'
+    const artifact = join(runDir, 'unknown-secret.log')
+    writeFileSync(artifact, `password: ${secret}\n`)
+    try {
+      const response = await get(query('unknown-secret.log'))
+      expect(response.status).toBe(403)
+      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+      expect(response.text).not.toContain(secret)
+    } finally {
+      rmSync(artifact, { force: true })
+    }
+  })
+
   it('accepts the absolute path the report records, not only a relative one', async () => {
     const absolute = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'context', 'evidence.md')
     const response = await get(query(absolute))

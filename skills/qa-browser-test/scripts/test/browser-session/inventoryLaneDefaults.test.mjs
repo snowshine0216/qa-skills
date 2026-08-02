@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
@@ -7,7 +7,7 @@ import { applyInventoryLaneDefaults } from '../../lib/browser-session/inventoryL
 import { effectiveInventoryLaneCount } from '../../lib/browser-session/inventoryLaneDefaults.mjs'
 
 const roots = []
-const user = (name, capabilities = ['login']) => ({
+const user = (name, capabilities = ['login'], password = undefined) => ({
   name,
   username: name,
   object_type: 'user',
@@ -15,6 +15,7 @@ const user = (name, capabilities = ['login']) => ({
   capabilities,
   feature_tags: ['BCIN-8194'],
   source: 'scanned',
+  ...(password === undefined ? {} : { password }),
 })
 
 afterEach(() => {
@@ -80,5 +81,34 @@ describe('inventory lane defaults', () => {
       expect.objectContaining({ unit_id: 'restricted', username: 'privileged' }),
       expect.objectContaining({ unit_id: 'ordinary', username: 'login-only' }),
     ])
+  })
+
+  it('uses selected inventory credentials at runtime without persisting them', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-lane-inventory-credentials-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ execution_units: [
+      { unit_id: 'u1', priority: 'P0', route: 'browser', initial_status: 'pending' },
+      { unit_id: 'u2', priority: 'P0', route: 'browser', initial_status: 'pending' },
+    ] }))
+    await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: user('lane-user-1', ['login'], 'inventory-only-1') })
+    const { username: _omitted, ...nameOnlyUser } = user('lane-user-2', ['login'], 'inventory-only-2')
+    await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: nameOnlyUser })
+
+    const result = await applyInventoryLaneDefaults({
+      runDir, repoRoot, lanes: 5,
+      envInfo: { QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary' },
+    })
+
+    expect(result.selection).toMatchObject({ mode: 'parallel', effective_lane_count: 2 })
+    expect(result.envInfo).toMatchObject({
+      QA_LANE_1_USER: 'lane-user-1', QA_LANE_1_PASS: 'inventory-only-1',
+      QA_LANE_2_USER: 'lane-user-2', QA_LANE_2_PASS: 'inventory-only-2',
+    })
+    const persisted = JSON.stringify(JSON.parse(readFileSync(join(runDir, 'context', 'lane_account_selection.json'), 'utf8')))
+    expect(persisted).not.toContain('inventory-only-1')
+    expect(persisted).not.toContain('inventory-only-2')
+    expect(persisted).toContain('inventory-store-runtime')
   })
 })

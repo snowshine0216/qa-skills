@@ -54,7 +54,8 @@ import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
 import { resolveExecutionContract } from '../../lib/run-trace/executionContract.mjs'
-import { credentialPathsInJson } from '../../lib/credentialExposure.mjs'
+import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
+import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
@@ -409,6 +410,12 @@ const artifactContentType = (path) => {
   return TEXTUAL.test(path) ? 'text/plain; charset=utf-8' : 'application/octet-stream'
 }
 
+const credentialFormat = (path) => {
+  if (/\.jsonl$/i.test(path)) return 'jsonl'
+  if (/\.json$/i.test(path)) return 'json'
+  return 'text'
+}
+
 // The page renders an artifact into ONE text node, and `trace.jsonl` on a long
 // run is unbounded. Past this the browser tab is the thing that dies, so the
 // refusal is explicit and names the size — the path is on screen, so the
@@ -439,7 +446,11 @@ function routeArtifact(res, { mainRoot, query }) {
   }
 
   const bytes = readFileSync(target)
-  if (/\.json$/i.test(target) && credentialPathsInJson(bytes).length > 0) {
+  const secretValues = discoverCredentialValues({ roots: [join(mainRoot, 'environments')] })
+  const credentialFindings = TEXTUAL.test(target)
+    ? credentialFindingsInText(bytes, { format: credentialFormat(target), secretValues })
+    : []
+  if (credentialFindings.length > 0) {
     return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
   }
   res.writeHead(200, {

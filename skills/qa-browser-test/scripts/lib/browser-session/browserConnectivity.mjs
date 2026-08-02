@@ -19,14 +19,18 @@ export function sanitizedProxy(value) {
 export function classifyCurlProbe(result) {
   const [httpCode = '000', effectiveUrl = ''] = String(result?.stdout ?? '').trim().split('|')
   const numericCode = Number(httpCode)
-  const usableHttp = Number.isInteger(numericCode) && numericCode >= 200 && numericCode < 500 && numericCode !== 407
-  const ok = result?.status === 0 && usableHttp && Boolean(effectiveUrl)
+  const transportReached = result?.status === 0
+    && Number.isInteger(numericCode) && numericCode >= 100 && numericCode <= 599
+    && Boolean(effectiveUrl)
+  const usableHttp = numericCode >= 200 && numericCode < 500 && numericCode !== 407
+  const ok = transportReached && usableHttp
   return {
     ok,
+    transport_reached: transportReached,
     exit_code: result?.status ?? 1,
     http_code: httpCode,
-    reached_origin: ok ? new URL(effectiveUrl).origin : null,
-    error: ok ? null : (String(result?.stderr ?? '').trim().slice(0, 500) || `curl returned unusable HTTP ${httpCode}`),
+    reached_origin: transportReached ? new URL(effectiveUrl).origin : null,
+    error: ok ? null : (String(result?.stderr ?? '').trim().slice(0, 500) || `Library responded with unusable HTTP ${httpCode}`),
   }
 }
 
@@ -44,7 +48,9 @@ export function curlProbe(url, { proxy = null, env = process.env } = {}) {
 export async function prepareBrowserConnectivity({ runDir, appUrl, configuredProxy, probe = curlProbe } = {}) {
   const proxy = sanitizedProxy(configuredProxy)
   const direct = await probe(appUrl, { proxy: null })
-  const throughProxy = !direct.ok && proxy ? await probe(appUrl, { proxy }) : null
+  const throughProxy = !direct.ok && direct.transport_reached !== true && proxy
+    ? await probe(appUrl, { proxy })
+    : null
   const decision = decideBrowserRoute({ direct, proxy: throughProxy, configuredProxy: proxy })
   const contextDir = join(runDir, 'context')
   const configPath = join(contextDir, 'playwright.config.json')
@@ -65,12 +71,16 @@ export async function prepareBrowserConnectivity({ runDir, appUrl, configuredPro
     config_path: configPath,
     config_sha256: digest(config),
     reached_origin: direct.reached_origin ?? throughProxy?.reached_origin ?? null,
-    error: decision.status === 'blocked' ? 'Library host was unreachable directly and through the configured proxy' : null,
+    error: decision.status === 'blocked'
+      ? decision.mode === 'direct-app-error'
+        ? `Library host was reachable directly but returned unusable HTTP ${direct.http_code}`
+        : 'Library host was unreachable directly and through the configured proxy'
+      : null,
   }
   await writeJsonAtomic(evidencePath, evidence)
   if (decision.status === 'blocked') {
     const error = new Error(evidence.error)
-    error.code = 'BROWSER_HOST_UNREACHABLE'
+    error.code = decision.mode === 'direct-app-error' ? 'BROWSER_APP_UNHEALTHY' : 'BROWSER_HOST_UNREACHABLE'
     throw error
   }
   return evidence

@@ -43,12 +43,54 @@ const selectedRunnableUnits = (units) => values(units).map((unit) => ({
   requiredCapabilities: requiredUserCapabilities(unit),
 }))
 
-const matchingPassword = (envInfo, username, lane) => {
+const runtimeCredential = (envInfo, inventoryUser, username, lane) => {
   const laneValue = envInfo[`QA_LANE_${lane}_PASS`]
-  if (!blank(laneValue)) return laneValue
+  if (!blank(laneValue)) return { password: laneValue, source: 'runtime-env' }
   const userSlots = Object.values(envInfo?.envs?.library?.users ?? {})
   const match = userSlots.find((slot) => String(slot?.user).trim().toLowerCase() === String(username).trim().toLowerCase())
-  return match && !blank(envInfo[match.pass_env]) ? envInfo[match.pass_env] : null
+  if (match && !blank(envInfo[match.pass_env])) {
+    return { password: envInfo[match.pass_env], source: 'runtime-env' }
+  }
+  if (!blank(inventoryUser?.password)) {
+    return { password: inventoryUser.password, source: 'inventory-store-runtime' }
+  }
+  return { password: null, source: 'missing' }
+}
+
+const normalized = (value) => String(value).trim().toLowerCase()
+
+const selectionCredentials = (envInfo, inventoryUsers, assignments) => assignments.map((row) => ({
+  ...row,
+  ...runtimeCredential(
+    envInfo,
+    inventoryUsers.find((user) => normalized(user.username ?? user.name) === normalized(row.username)),
+    row.username,
+    row.lane,
+  ),
+}))
+
+const withLaneCredentials = (envInfo, credentials) => credentials.reduce((current, row) => ({
+  ...current,
+  [`QA_LANE_${row.lane}_USER`]: row.username,
+  ...(blank(row.password) ? {} : { [`QA_LANE_${row.lane}_PASS`]: row.password }),
+}), { ...envInfo })
+
+const persistedSelection = ({ envId, storePath, metadataPath, metadataBytes, lanes, selection, credentials }) => {
+  const missing = credentials.filter((row) => blank(row.password)).map((row) => row.lane)
+  return {
+    schema_version: 1,
+    env_id: envId,
+    store_path: storePath,
+    metadata_path: metadataPath,
+    metadata_sha256: sha256(metadataBytes),
+    requested_lane_count: lanes,
+    mode: missing.length > 0 ? 'serial-fallback' : selection.mode,
+    effective_lane_count: missing.length > 0 ? 1 : selection.effective_lane_count,
+    fallback_reason: missing.length > 0
+      ? `inventory users selected but credential source is missing for lanes ${missing.join(', ')}`
+      : selection.fallback_reason,
+    assignments: credentials.map(({ password, source, ...row }) => ({ ...row, credential_source: source })),
+  }
 }
 
 export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot, runnableUnits }) {
@@ -68,36 +110,15 @@ export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoR
     throw error
   }
   const inventory = await readInventory(repoRoot, envId, emptyInventory({ id: envId }))
+  const inventoryUsers = inventory.objects.filter((object) => object.object_type === 'user')
   const selection = selectInventoryLaneAccounts({
-    users: inventory.objects.filter((object) => object.object_type === 'user'),
+    users: inventoryUsers,
     runnableUnits: units,
     maxLanes: lanes,
   })
-  const nextEnv = selection.assignments.reduce((current, row) => {
-    const password = matchingPassword(envInfo, row.username, row.lane)
-    return {
-      ...current,
-      [`QA_LANE_${row.lane}_USER`]: row.username,
-      ...(blank(password) ? {} : { [`QA_LANE_${row.lane}_PASS`]: password }),
-    }
-  }, { ...envInfo })
-  const missingPasswordLanes = selection.assignments
-    .filter((row) => blank(nextEnv[`QA_LANE_${row.lane}_PASS`]))
-    .map((row) => row.lane)
-  const persisted = {
-    schema_version: 1,
-    env_id: envId,
-    store_path: storePath,
-    metadata_path: metadataPath,
-    metadata_sha256: sha256(metadataBytes),
-    requested_lane_count: lanes,
-    mode: missingPasswordLanes.length > 0 ? 'serial-fallback' : selection.mode,
-    effective_lane_count: missingPasswordLanes.length > 0 ? 1 : selection.effective_lane_count,
-    fallback_reason: missingPasswordLanes.length > 0
-      ? `inventory users selected but credential source is missing for lanes ${missingPasswordLanes.join(', ')}`
-      : selection.fallback_reason,
-    assignments: selection.assignments.map((row) => ({ ...row, credential_source: blank(nextEnv[`QA_LANE_${row.lane}_PASS`]) ? 'missing' : 'runtime-env' })),
-  }
+  const credentials = selectionCredentials(envInfo, inventoryUsers, selection.assignments)
+  const nextEnv = withLaneCredentials(envInfo, credentials)
+  const persisted = persistedSelection({ envId, storePath, metadataPath, metadataBytes, lanes, selection, credentials })
   await writeJsonAtomic(join(runDir, 'context', 'lane_account_selection.json'), persisted)
   return { envInfo: nextEnv, selection: persisted }
 }

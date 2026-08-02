@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { verifyErrorAnalysisEvidence } from '../verifyErrorAnalysisRun.mjs'
+import { credentialExposure } from '../lib/verification/errorAnalysisEvidenceIo.mjs'
 
 const annotationPath = '/output/.annotations/qa-browser-test/BCIN-8194/run.jsonl'
 const objectManifest = { shards: { '/strategy_objects': [{ file: 'objects-01.json' }] } }
@@ -99,5 +103,21 @@ describe('error-analysis acceptance evidence', () => {
     badEvidence.fresh.credentialExposure = [{ path: 'broken.json', keys: [], error: 'SyntaxError' }]
     expect(verifyErrorAnalysisEvidence({ historical, fresh, evidence: badEvidence }).join('\n'))
       .toMatch(/credential safety is unverifiable.*broken\.json/i)
+  })
+})
+
+describe('error-analysis persisted credential scan', () => {
+  it('scans JSONL and generic textual artifacts against inventory secret fingerprints', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'qbt-credential-scan-'))
+    const secret = 'inventory-runtime-sentinel'
+    writeFileSync(join(runDir, 'events.jsonl'), `${JSON.stringify({ detail: secret })}\n`)
+    writeFileSync(join(runDir, 'creator.prompt'), `generic=${secret}\n`)
+    try {
+      const findings = await credentialExposure(runDir, [secret])
+      expect(findings.map((row) => row.path).sort()).toEqual(['creator.prompt', 'events.jsonl'])
+      expect(JSON.stringify(findings)).not.toContain(secret)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

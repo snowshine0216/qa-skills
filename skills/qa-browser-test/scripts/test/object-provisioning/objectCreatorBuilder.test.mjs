@@ -28,6 +28,16 @@ describe('buildObjectCreatorRequest — credential contract', () => {
       else process.env.QA_LIBRARY_DEFAULT_PASS = prior
     }
   })
+
+  it('tells a dispatched creator how to load credentials without serializing values', () => {
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, {
+      strategyTestRunDir: '/st',
+      credentials: { path: '/repo/.env', defines: true },
+    })
+    expect(req.openclaw.args.task).toContain('. "/repo/.env"')
+    expect(req.openclaw.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
+    expect(req.openclaw.args.task).not.toContain('SUPERSECRET-do-not-serialize')
+  })
 })
 
 describe('buildObjectCreatorRequest (per-unit rework)', () => {
@@ -273,6 +283,16 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
     expect(req.openclaw.args.task).toMatch(/verified_at.*calendar-valid ISO-8601/i)
+  })
+
+  it('tells a dispatched page builder where to source credentials without serializing values', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model)[0]
+    const req = buildPageBuilderRequest(unit, model, '/run', 0, {
+      strategyTestRunDir: '/st', credentials: { path: '/repo/.env', defines: true },
+    })
+    expect(req.openclaw.args.task).toContain('. "/repo/.env"')
+    expect(req.openclaw.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
   })
 })
 
