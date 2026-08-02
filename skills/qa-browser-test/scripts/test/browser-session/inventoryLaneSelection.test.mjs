@@ -29,4 +29,15 @@ describe('inventory lane selection', () => {
     expect(result).toMatchObject({ mode: 'serial-fallback', effective_lane_count: 1 })
     expect(result.fallback_reason).toMatch(/distinct/i)
   })
+
+  it('keeps inventory credentials out of the lane-selection result', () => {
+    const users = [
+      { ...user('admin-1', ['login']), password: 'inventory-secret-1' },
+      { ...user('admin-2', ['login']), password: 'inventory-secret-2' },
+    ]
+    const result = selectInventoryLaneAccounts({ users, runnableUnits: [{ id: 'u1' }, { id: 'u2' }] })
+    const serialized = JSON.stringify(result)
+    expect(serialized).not.toContain('inventory-secret')
+    expect(serialized).not.toContain('password')
+  })
 })

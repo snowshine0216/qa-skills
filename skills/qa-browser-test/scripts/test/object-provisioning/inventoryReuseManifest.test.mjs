@@ -45,6 +45,23 @@ describe('inventory reuse manifest', () => {
     expect(resolved).toMatchObject({ status: 'absent', fallback: 'create_required_objects' })
   })
 
+  it('never persists credential fields from inventory users', async () => {
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z',
+      object: {
+        name: 'lane-user', username: 'lane-user', password: 'inventory-secret',
+        object_type: 'user', object_id: 'user-id', feature_tags: ['BCIN-8194'],
+        capabilities: ['login'], source: 'scanned',
+      },
+    })
+    await resolveAndWriteInventoryReuse({
+      issueKey: 'BCIN-8194', planText: '', envInfo, repoRoot, runDir,
+    })
+    const persisted = readFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), 'utf8')
+    expect(persisted).not.toContain('inventory-secret')
+    expect(persisted).not.toContain('"password"')
+  })
+
   it('fails loudly when a present store is invalid', async () => {
     const inventoryDir = join(repoRoot, 'environments', 'tec-l-9', 'inventory')
     mkdirSync(inventoryDir, { recursive: true })
