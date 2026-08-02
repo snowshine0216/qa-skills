@@ -123,6 +123,7 @@ describe('phase annotation entry', () => {
       {
         annotation_id: 'ann-newer', severity: 'blocker', body: 'newer blocker', author: 'qa',
         created_at: '2026-08-02T02:00:00.000Z', first_created_at: '2026-08-02T02:00:00.000Z', target,
+        storage_path: '/repo/output/.annotations/qa-browser-test/BCIN-8194/run.jsonl', storage_line: 7,
       },
     ]
     setAnnotations({ by_target: { 'phase:init': records }, totals: { total: 2 } })
@@ -135,6 +136,8 @@ describe('phase annotation entry', () => {
     const choices = [...win.document.querySelectorAll('.ann-popover-choice')]
     expect(choices).toHaveLength(2)
     expect(choices[0].textContent).toContain('newer blocker')
+    expect(choices[0].textContent).toContain('/repo/output/.annotations/qa-browser-test/BCIN-8194/run.jsonl')
+    expect(choices[0].textContent).toContain('line 7')
     expect(choices[0].querySelector('button').getAttribute('aria-label')).toContain('2026-08-02 02:00:00Z')
     choices[0].querySelector('button').click()
     await Promise.resolve()

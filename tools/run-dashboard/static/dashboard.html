@@ -266,6 +266,7 @@ table.prompts td a{word-break:break-all}
 .ann-popover-choice.saved{border-left-color:var(--green);background:rgba(120,200,140,.06)}
 .ann-popover-choice .ann-body-text{margin-bottom:4px}
 .ann-popover-excerpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.7;color:var(--text)}
+.ann-popover-location{margin-top:4px;font-size:9px;line-height:1.45;word-break:break-all;color:var(--dimmer)}
 .ann-popover-new{width:100%;margin-top:9px}
 
 .hidden{display:none!important}
@@ -1672,6 +1673,7 @@ function annotationChooser(run, target) {
       }),
     ]),
     el('div', { cls: 'ann-popover-excerpt', title: record.body, text: shownExcerpt }),
+    el('div', { cls: 'ann-popover-location', text: 'Physical: ' + annotationLocationText(record) }),
     ])
   })
   if (choices.length === 0) choices.push(el('p', { cls: 'none', text: 'nothing recorded for this target yet' }))
