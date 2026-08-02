@@ -129,6 +129,18 @@ describe('parseArgs — value coercion', () => {
     expect(opts.profileCliDefault).toBe('chrome')
   })
 
+  it('threads named profile overrides into the stage options shape', () => {
+    const opts = parseArgs(['profile_collection', '/run',
+      '--profile-role', 'mobile-test=mobile',
+      '--profile-project', 'mobile-test=MicroStrategy Tutorial',
+      '--profile-url-slot', 'mobile-test=default',
+      '--profile-user-slot', 'mobile-test=default',
+    ])
+    expect(opts.profiles.overrides['mobile-test']).toEqual({
+      role: 'mobile', project: 'MicroStrategy Tutorial', url_slot: 'default', user_slot: 'default',
+    })
+  })
+
   // C12: a value-taking flag in final position reads past the end and stores undefined
   // rather than throwing — the key is present, which is what callers branch on.
   it('C12: a trailing value-taking flag yields undefined, not a throw', () => {

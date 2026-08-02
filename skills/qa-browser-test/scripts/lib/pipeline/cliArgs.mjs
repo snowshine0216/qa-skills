@@ -11,11 +11,16 @@
 import { readLeadingPositional } from './cliPositionals.mjs'
 import { valueFlagFor, valuelessFlagFor } from './cliFlagTable.mjs'
 import { isRemovedFlag, removedFlagTakesValue, exitOnRemovedFlag } from './cliRemovedFlags.mjs'
+import { parseProfileFlags } from '../environment/profileCli.mjs'
 
 // Parse CLI args
 export function parseArgs(argv) {
   const [stage, runDir, ...rest] = argv
   const opts = { stage, runDir }
+  const profiles = parseProfileFlags(rest)
+  if (profiles.cliDefault || Object.keys(profiles.overrides).length || Object.keys(profiles.supporting).length) {
+    opts.profiles = profiles
+  }
 
   // A verb's leading positional is claimed before the flag loop, so `--unit-id` given
   // as a flag still wins over the positional of the same name.
