@@ -20,6 +20,7 @@ import { deriveUnitStatuses } from './statusAggregate.mjs'
 import { appendUnitEvent, V3_TERMINAL_UNIT_STATUSES } from './checkJournal.mjs'
 import { loadState, saveState, resetStage } from '../run-context/workflowState.mjs'
 import { canonicalObjectsDirectory } from '../object-provisioning/objectsRecovery.mjs'
+import { validateManualGateEvidence } from './manualGateEvidence.mjs'
 
 function fail(message) {
   const error = new Error(message)
@@ -61,7 +62,7 @@ async function loadUnitContext(opts, verb) {
   const runtime = await loadV3Runtime(opts.runDir, manifest)
   const unit = runtime.view.units.find((u) => u.unit_id === opts.unitId)
   if (!unit) fail(`${verb}: unknown unit "${opts.unitId}" — it is not in the frozen manifest`)
-  return { runtime, unit }
+  return { runtime, unit, manifest }
 }
 
 /**
@@ -86,7 +87,7 @@ export async function runRecordManualGateCli(opts) {
   if (!opts.reason) fail('record-manual-gate: --reason <text> is required — a gate result must say what was observed')
   if (!opts.approvedBy) fail('record-manual-gate: --approved-by <who> is required — a gate result must name a human')
 
-  const { runtime, unit } = await loadUnitContext(opts, 'record-manual-gate')
+  const { runtime, unit, manifest } = await loadUnitContext(opts, 'record-manual-gate')
   const before = deriveUnitStatuses(runtime.view, runtime.document.events).get(opts.unitId)
   // The gate is a property of the UNIT, read from the frozen manifest — not of its current
   // status. Gating on the current status instead would make the first record legal and every
@@ -98,6 +99,11 @@ export async function runRecordManualGateCli(opts) {
       + `this verb closes gates, not ordinary units. Use reingest-unit to land a corrected result.json.`,
     )
   }
+  const gate = (manifest.manual_gates ?? []).find((candidate) => candidate?.campaign_id === unit.campaign_id)
+  const typedEvidence = await validateManualGateEvidence({
+    runDir: opts.runDir, gate, evidenceFile: opts.evidenceFile, verdict: opts.verdict,
+    requireTyped: manifest.execution_contract_schema_version >= 3,
+  })
 
   const events = appendUnitEvent(runtime.document.events, {
     unit_id: opts.unitId,
@@ -111,6 +117,9 @@ export async function runRecordManualGateCli(opts) {
       approved_by: opts.approvedBy,
       route: unit.route ?? null,
       surface: unit.surface ?? null,
+      evidence_file: typedEvidence?.evidenceFile ?? null,
+      submission: typedEvidence?.submission ?? null,
+      artifacts: typedEvidence?.artifacts ?? [],
     },
   })
   await writeJsonAtomic(join(opts.runDir, 'coverage_v3_unit_journal.json'), { ...runtime.document, events })

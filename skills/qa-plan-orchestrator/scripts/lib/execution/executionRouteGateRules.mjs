@@ -5,11 +5,32 @@
 // Pure — no I/O; `fail` is the collector the schema injects.
 import { routeForSurface } from './executionRouteInference.mjs'
 import { PLATFORM_ROUTES } from './platformRoutes.mjs'
+import { isTypedEvidenceSchema, validateEvidenceSchema } from './executionManualGateSchema.mjs'
 
 export const GATED_ROUTES = Object.freeze(['api', 'manual', 'workstation_native_editor', 'mobile'])
+const SCOPE_BY_ROUTE = Object.freeze({
+  api: 'api', manual: 'general', workstation_native_editor: 'workstation', mobile: 'mobile',
+})
 
 const trimmed = (value) => String(value ?? '').trim()
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
+
+const manualGateClosureFailures = (gate) => gate?.closure === undefined
+  ? []
+  : ['closure is consumer-owned and must not appear in the planner execution contract']
+
+function typedIdentityFailures(gate, seenSchemaIds, seenRouteIds) {
+  if (!isTypedEvidenceSchema(gate?.evidence_schema)) return []
+  const schema = gate.evidence_schema
+  const failures = schema.scope === SCOPE_BY_ROUTE[gate.route]
+    ? []
+    : [`evidence_schema.scope "${schema.scope}" does not match route "${gate.route}"`]
+  if (seenSchemaIds.has(schema.schema_id)) failures.push(`duplicate evidence_schema.schema_id "${schema.schema_id}"`)
+  if (seenRouteIds.has(schema.route_id)) failures.push(`duplicate evidence_schema.route_id "${schema.route_id}"`)
+  seenSchemaIds.add(schema.schema_id)
+  seenRouteIds.add(schema.route_id)
+  return failures
+}
 
 // A campaign's route must be able to reach the coordinate it is dispatched on. The builder
 // now derives one from the other (executionRouteInference.mjs), but this validator also reads
@@ -34,9 +55,11 @@ export function routeSurfaceFailure(campaign, label, fail) {
 // `campaigns` is the ALREADY schema-resolved array (see the schema's arrayOrFail) — never
 // re-reads contract.campaigns raw, so a non-array value can't crash this pass after already
 // being reported as its own failure.
-export function manualGateFailures(contract, campaigns, fail) {
+export function manualGateFailures(contract, campaigns, fail, options = {}) {
+  const { acceptLegacy = false } = options
   const byId = new Map(campaigns.map((c) => [c?.id, c]))
   const gates = Array.isArray(contract.manual_gates) ? contract.manual_gates : []
+  const [seenSchemaIds, seenRouteIds] = [new Set(), new Set()]
   if (contract.manual_gates !== undefined && !Array.isArray(contract.manual_gates)) {
     fail('manual_gates must be an array')
   }
@@ -60,8 +83,19 @@ export function manualGateFailures(contract, campaigns, fail) {
     if (campaign && gate?.route !== campaign.route) {
       fail(`manual_gates[${i}]: gate route "${gate?.route}" does not match campaign route "${campaign.route}"`)
     }
-    if (campaign && (!nonEmpty(gate?.owner) || !nonEmpty(gate?.evidence_schema))) {
+    if (campaign && !nonEmpty(gate?.owner)) {
       fail(`manual_gates[${i}]: campaign ${campaign.display_id ?? campaign.id} requires an explicit gate owner and evidence schema`)
+    }
+    const schemaFailures = validateEvidenceSchema(gate?.evidence_schema, { acceptLegacy })
+    for (const failure of schemaFailures) fail(`manual_gates[${i}]: ${failure}`)
+    for (const failure of typedIdentityFailures(gate, seenSchemaIds, seenRouteIds)) {
+      fail(`manual_gates[${i}]: ${failure}`)
+    }
+    if (isTypedEvidenceSchema(gate?.evidence_schema) && !nonEmpty(gate?.evidence_instructions)) {
+      fail(`manual_gates[${i}]: typed evidence_schema requires non-empty evidence_instructions`)
+    }
+    for (const failure of manualGateClosureFailures(gate)) {
+      fail(`manual_gates[${i}].closure: ${failure}`)
     }
   }
   const gated = new Set(gates.map((g) => g?.campaign_id))

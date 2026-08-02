@@ -44,6 +44,21 @@ const RISKS = [
   risk('P2', 'subscription-authored-on-ios', ['iOS-Subscription/authoring']),
 ]
 const riskIds = RISKS.map(riskVectorSemanticId)
+const mobileGateSchema = {
+  evidence_schema_version: '3.0.0',
+  schema_id: 'bcin-8194-mobile',
+  route_id: 'bcin-8194-mobile-route',
+  scope: 'mobile',
+  summary: 'Device evidence required to close this mobile campaign gate.',
+  required_fields: [
+    { name: 'operator', type: 'string', required: true },
+    { name: 'captured_at', type: 'string', required: true },
+    { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+  ],
+  required_artifacts: [{ id: 'observable', kind: 'screenshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
+  required_assertions: [{ name: 'observable_matches', evaluator: 'manual', required: true }],
+  redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+}
 
 // Every row the run actually classified — and, exactly as on disk, not one of them carries
 // an `execution_route`.
@@ -87,7 +102,11 @@ const contract = () => buildExecutionContract({
   // The run had none of these either — no evidence-named coordinates for the mobile legs.
   evidenceNamedCoordinates: [],
   manualGates: {
-    mobile: { owner: 'mobile-qa', evidence_schema: 'device build + screenshot' },
+    mobile: {
+      owner: 'mobile-qa',
+      evidence_instructions: 'Capture the device build, observable screenshot, and redaction proof.',
+      evidence_schema: mobileGateSchema,
+    },
   },
 })
 
@@ -130,6 +149,16 @@ describe('BCIN-8194 — mobile campaigns no longer route to browser', () => {
     const mobileIds = built.campaigns.filter((c) => c.route === 'mobile').map((c) => c.id).sort()
     expect(gatedIds).toEqual(mobileIds)
     expect(validateExecutionContract(built)).toEqual({ ok: true, failures: [] })
+  })
+
+  it('rejects duplicate typed schema and route identities across gates', () => {
+    const built = contract()
+    built.manual_gates[1].evidence_schema.schema_id = built.manual_gates[0].evidence_schema.schema_id
+    built.manual_gates[1].evidence_schema.route_id = built.manual_gates[0].evidence_schema.route_id
+    const failures = validateExecutionContract(built).failures.join('\n')
+
+    expect(failures).toMatch(/duplicate evidence_schema.schema_id/)
+    expect(failures).toMatch(/duplicate evidence_schema.route_id/)
   })
 
   it('fails the contract when the mobile gate has no named owner — the loud version of the defect', () => {

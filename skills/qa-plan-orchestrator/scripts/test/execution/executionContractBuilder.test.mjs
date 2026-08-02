@@ -66,7 +66,7 @@ const baseInputs = (over = {}) => ({
 describe('buildExecutionContract — envelope', () => {
   it('emits the distinct version fields, feature id, and plan sha', () => {
     const contract = buildExecutionContract(baseInputs())
-    expect(contract.execution_contract_schema_version).toBe(2)
+    expect(contract.execution_contract_schema_version).toBe(3)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE)
     expect(contract.plan_sha256).toBe('a'.repeat(64))
@@ -306,6 +306,22 @@ describe('buildExecutionContract — ordering, grouping, and state contracts', (
 })
 
 describe('buildExecutionContract — canaries, gates, checks', () => {
+  const typedGateTemplate = {
+    evidence_schema_version: '3.0.0',
+    schema_id: 'manual-evidence-v3',
+    route_id: 'manual-route',
+    scope: 'general',
+    summary: 'Route-specific evidence required to close this manual gate.',
+    required_fields: [
+      { name: 'operator', type: 'string', required: true },
+      { name: 'captured_at', type: 'string', required: true },
+      { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+    ],
+    required_artifacts: [{ id: 'observable', kind: 'screenshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
+    required_assertions: [{ name: 'observable_matches', evaluator: 'manual', required: true }],
+    redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+  }
+
   it('emits mandatory master_pass canaries for P0/P1 and budget canaries for P2/P3', () => {
     const p0 = buildExecutionContract(baseInputs({
       scenarios: [scenario({ risk_refs: [sortRiskId], matrix: [{ surface: 'Library-Report', mode: 'authoring' }, { surface: 'Library-Dashboard', mode: 'consumption' }] })],
@@ -337,6 +353,41 @@ describe('buildExecutionContract — canaries, gates, checks', () => {
         reason: expect.stringMatching(/manual/),
       },
     ])
+  })
+
+  it('materializes a route-level typed template per campaign and preserves readable instructions', () => {
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [scenario({ risk_refs: [sortRiskId], route: 'manual' })],
+      manualGates: {
+        manual: {
+          owner: 'qa-lead',
+          evidence_instructions: 'Capture the scenario observable and operator timestamp.',
+          evidence_schema: typedGateTemplate,
+        },
+      },
+    }))
+    const [gate] = contract.manual_gates
+
+    expect(gate.evidence_instructions).toBe('Capture the scenario observable and operator timestamp.')
+    expect(gate.evidence_schema.schema_id).toBe(`manual-evidence-v3-${gate.campaign_id}`)
+    expect(gate.evidence_schema.route_id).toBe(`manual-route-${gate.campaign_id}`)
+  })
+
+  it('preserves missing typed template IDs so contract validation can reject them', () => {
+    const malformed = { ...typedGateTemplate, schema_id: {}, route_id: 42 }
+    const contract = buildExecutionContract(baseInputs({
+      scenarios: [scenario({ risk_refs: [sortRiskId], route: 'manual' })],
+      manualGates: {
+        manual: {
+          owner: 'qa-lead',
+          evidence_instructions: 'Capture the scenario observable and operator timestamp.',
+          evidence_schema: malformed,
+        },
+      },
+    }))
+
+    expect(contract.manual_gates[0].evidence_schema.schema_id).toEqual({})
+    expect(contract.manual_gates[0].evidence_schema.route_id).toBe(42)
   })
 
   it('never emits a check with an empty action or oracle (setup-only steps are not checks)', () => {

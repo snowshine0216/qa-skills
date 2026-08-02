@@ -128,10 +128,26 @@ const missingResult = (featureKey) => ({
 // routing fix both were silently `route: browser`.
 //
 // Declared here rather than defaulted inside the builder: a real run must still fail loudly.
+const benchmarkGate = (scope) => ({
+  owner: 'benchmark-replay',
+  evidence_instructions: 'Offline replay only; no operator gate is closed.',
+  evidence_schema: {
+    evidence_schema_version: '3.0.0', schema_id: `benchmark-${scope}`, route_id: `benchmark-${scope}-route`, scope,
+    summary: 'Offline replay evidence contract; no operator gate is closed.',
+    required_fields: [
+      { name: 'operator', type: 'string', required: true },
+      { name: 'captured_at', type: 'string', required: true },
+      { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+    ],
+    required_artifacts: [{ id: 'observable', kind: 'snapshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
+    required_assertions: [{ name: 'replay_matches', evaluator: 'automated', required: true }],
+    redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+  },
+})
 const BENCHMARK_GATE_ASSIGNMENTS = Object.freeze({
-  mobile: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
-  workstation_native_editor: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
-  manual: { owner: 'benchmark-replay', evidence_schema: 'offline replay — no gate is actually run' },
+  mobile: benchmarkGate('mobile'),
+  workstation_native_editor: benchmarkGate('workstation'),
+  manual: benchmarkGate('general'),
 })
 
 // The per-feature offline evaluation. Async only because the consumer's

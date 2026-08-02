@@ -27,6 +27,34 @@ import { buildCampaign } from './executionCampaignBuilder.mjs'
 import { indexScenarioDependencies } from './scenarioDependencyBinding.mjs'
 
 const trimmed = (value) => String(value ?? '').trim()
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const campaignScopedId = (value, campaignId, exact) => (
+  exact || typeof value !== 'string' || trimmed(value) === '' ? value : `${value}-${campaignId}`
+)
+
+function manualGateFor(campaign, manualGates) {
+  const exact = manualGates?.[campaign.id]
+  const assignment = exact ?? manualGates?.[campaign.route] ?? {}
+  const schema = assignment.evidence_schema
+  const typedSchema = isObject(schema)
+    ? {
+        ...schema,
+        schema_id: campaignScopedId(schema.schema_id, campaign.id, exact),
+        route_id: campaignScopedId(schema.route_id, campaign.id, exact),
+      }
+    : schema ?? null
+  const typedFields = isObject(schema)
+    ? { evidence_instructions: assignment.evidence_instructions ?? null }
+    : {}
+  return {
+    campaign_id: campaign.id,
+    route: campaign.route,
+    owner: assignment.owner ?? null,
+    ...typedFields,
+    evidence_schema: typedSchema,
+    reason: `route "${campaign.route}" requires evidence captured outside the browser run`,
+  }
+}
 
 // An ordered unit (a real multi-leg journey, or a lone fan-out dependent
 // anchored to an external predecessor) becomes ORDERED per-leg campaigns
@@ -145,13 +173,7 @@ export function buildExecutionContract({
     plan_sha256: planSha256,
     knowledge_feedback: buildProbes(effectiveFixtures),
     campaigns,
-    manual_gates: campaigns.filter((c) => GATED_ROUTES.includes(c.route)).map((c) => ({
-      campaign_id: c.id,
-      route: c.route,
-      owner: manualGates?.[c.route]?.owner ?? null,
-      evidence_schema: manualGates?.[c.route]?.evidence_schema ?? null,
-      reason: `route "${c.route}" requires evidence captured outside the browser run`,
-    })),
+    manual_gates: campaigns.filter((c) => GATED_ROUTES.includes(c.route)).map((c) => manualGateFor(c, manualGates)),
     deferred_coverage: normalizeDeferred(deferredCoverage),
     id_migrations: buildIdMigrations(previous, campaigns),
   }

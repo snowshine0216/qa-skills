@@ -11,7 +11,7 @@
 // run-accounting gates wholesale. Neither says what a manual gate result IS — who ran it,
 // off-browser, and what they saw.
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +27,8 @@ import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 //
 // 5 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
 const FIVE_SPAWN_BUDGET_MS = 205000
+// 2 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 85000
 
 const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
 const GATED_UNIT = 'campaign_00000001:master'
@@ -34,10 +36,11 @@ const OPEN_UNIT = 'campaign_00000002:master'
 
 // Two units: one frozen `manual_required` behind a mobile route (the gate), one ordinary
 // pending browser unit (which must NOT be closeable this way).
-function seedRun() {
+function seedRun(manualGates = [], schemaVersion = manualGates.length > 0 ? 3 : null) {
   const runDir = mkdtempSync(join(tmpdir(), 'record-manual-gate-'))
   const base = {
     coverage_contract_version: 3,
+    execution_contract_schema_version: schemaVersion,
     feature_id: 'BCIN-8194',
     plan_sha256: 'deadbeef',
     campaigns: [
@@ -58,6 +61,7 @@ function seedRun() {
       { check_id: 'check_00000001', action: 'a', oracle: 'o' },
       { check_id: 'check_00000002', action: 'a', oracle: 'o' },
     ],
+    manual_gates: manualGates,
   }
   writeFileSync(
     join(runDir, 'coverage_execution_manifest.json'),
@@ -80,6 +84,78 @@ const withRun = (fn) => {
 }
 
 describe('runStage record-manual-gate (subprocess)', () => {
+  it('validates typed evidence against run-local artifact files before closing', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
+    const schema = {
+      evidence_schema_version: '3.0.0', schema_id: 'mobile-1', route_id: 'mobile-route-1', scope: 'mobile',
+      summary: 'Device evidence required to close this mobile campaign gate.',
+      required_fields: [
+        { name: 'operator', type: 'string', required: true },
+        { name: 'captured_at', type: 'string', required: true, format: 'date-time' },
+        { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+      ],
+      required_artifacts: [{ id: 'observable', kind: 'screenshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
+      required_assertions: [{ name: 'renders', evaluator: 'manual', required: true }],
+      redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+    }
+    const runDir = seedRun([{ campaign_id: 'campaign_00000001', route: 'mobile', owner: 'qa-lead', evidence_schema: schema }])
+    try {
+      mkdirSync(join(runDir, 'evidence'))
+      writeFileSync(join(runDir, 'evidence', 'observable.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      writeFileSync(join(runDir, 'evidence', 'redaction.log'), 'verified')
+      writeFileSync(join(runDir, 'evidence', 'manual.json'), JSON.stringify({
+        fields: { operator: 'qa-lead', captured_at: '2026-08-02T10:00:00Z', result: 'pass' },
+        artifacts: [{ id: 'observable', kind: 'screenshot', artifact_ref: 'evidence/observable.png' }],
+        assertions: [{ name: 'renders', result: 'pass' }],
+        redaction_proofs: [{ field: 'credentials', verified: true, artifact_ref: 'evidence/redaction.log' }],
+      }))
+      const invalid = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--reason', 'device rendered',
+        '--approved-by', 'qa-lead', '--evidence-file', 'evidence/manual.json')
+      expect(invalid.status).not.toBe(0)
+      expect(invalid.stderr).toContain('not a structurally valid PNG or JPEG')
+
+      writeFileSync(
+        join(runDir, 'evidence', 'observable.png'),
+        Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+      )
+      const result = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--reason', 'device rendered',
+        '--approved-by', 'qa-lead', '--evidence-file', 'evidence/manual.json')
+
+      expect(result.status, result.stderr).toBe(0)
+      expect(events(runDir)[0].evidence.artifacts.map((artifact) => artifact.artifact_ref))
+        .toEqual(['evidence/observable.png', 'evidence/redaction.log'])
+      expect(events(runDir)[0].evidence.artifacts.every((artifact) => /^[0-9a-f]{64}$/.test(artifact.sha256))).toBe(true)
+      expect(events(runDir)[0].evidence.submission).toEqual(expect.objectContaining({
+        artifact_ref: 'evidence/manual.json',
+        kind: 'evidence-submission',
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        size: expect.any(Number),
+      }))
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('refuses typed evidence whose referenced artifact is missing', { timeout: 45000 }, () => {
+    const runDir = seedRun([{
+      campaign_id: 'campaign_00000001', route: 'mobile', owner: 'qa-lead',
+      evidence_schema: { evidence_schema_version: '3.0.0' },
+    }])
+    try {
+      const result = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--reason', 'x',
+        '--approved-by', 'qa-lead')
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toMatch(/--evidence-file/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('refuses schema-v3 manifests whose typed gate metadata is missing', { timeout: 45000 }, () => {
+    const runDir = seedRun([], 3)
+    try {
+      const result = run(runDir, '--unit-id', GATED_UNIT, '--verdict', 'pass', '--reason', 'x',
+        '--approved-by', 'qa-lead')
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toMatch(/requires a matching typed manual gate/)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
   it('closes a manual_required unit with an attributed terminal verdict', { timeout: 45000 }, () => {
     withRun((runDir) => {
       const r = run(runDir,

@@ -21,6 +21,26 @@ const RISK = {
   evidence_status: 'available',
 }
 const riskId = riskVectorSemanticId(RISK)
+const typedGateSchema = {
+  evidence_schema_version: '3.0.0',
+  schema_id: 'manual-evidence-v3',
+  route_id: 'manual-route',
+  scope: 'general',
+  summary: 'Route-specific evidence required to close this manual gate.',
+  required_fields: [
+    { name: 'operator', type: 'string', required: true },
+    { name: 'captured_at', type: 'string', required: true },
+    { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+  ],
+  required_artifacts: [{ id: 'observable', kind: 'screenshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
+  required_assertions: [{ name: 'observable_matches', evaluator: 'manual', required: true }],
+  redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+}
+const typedGate = (owner, scope = owner.startsWith('api') ? 'api' : 'general') => ({
+  owner,
+  evidence_instructions: 'Capture the observable, build, timestamp, and redaction proof.',
+  evidence_schema: { ...typedGateSchema, scope },
+})
 
 const validContract = (over = {}) => buildExecutionContract({
   featureId: FEATURE,
@@ -51,7 +71,7 @@ describe('validateExecutionContract', () => {
     expect(validateExecutionContract(validContract())).toEqual({ ok: true, failures: [] })
   })
 
-  it('accepts a gated v2 API target without a fabricated UI master', () => {
+  it('accepts a gated v3 API target without a fabricated UI master', () => {
     const contract = validContract({
       fixturesRequired: false,
       scenarios: [{
@@ -66,14 +86,11 @@ describe('validateExecutionContract', () => {
         rawText: 'Route: api',
       }],
       manualGates: {
-        api: {
-          owner: 'api-qa',
-          evidence_schema: 'sanitized request + response + build + timestamp',
-        },
+        api: typedGate('api-qa'),
       },
     })
 
-    expect(contract.execution_contract_schema_version).toBe(2)
+    expect(contract.execution_contract_schema_version).toBe(3)
     expect(contract.campaigns[0].master).toBeNull()
     expect(contract.campaigns[0].status).toBe('manual_required')
     expect(contract.manual_gates).toEqual([
@@ -81,7 +98,7 @@ describe('validateExecutionContract', () => {
         campaign_id: contract.campaigns[0].id,
         route: 'api',
         owner: 'api-qa',
-        evidence_schema: 'sanitized request + response + build + timestamp',
+        evidence_schema: expect.objectContaining({ evidence_schema_version: '3.0.0' }),
       }),
     ])
     expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
@@ -95,7 +112,7 @@ describe('validateExecutionContract', () => {
         route: 'manual', steps: [{ action: 'Inspect the package', expected: 'The package contains the documented metadata' }],
         matrix: [], iterates: [], rawText: 'Route: manual',
       }],
-      manualGates: { manual: { owner: 'release-qa', evidence_schema: 'package hash + signed checklist' } },
+      manualGates: { manual: typedGate('release-qa') },
     })
     expect(contract.campaigns[0].execution_target.kind).toBe('route')
     expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
@@ -173,7 +190,8 @@ describe('validateExecutionContract', () => {
       campaign_id: gated.campaigns[0].id,
       route: 'mobile',
       owner: 'mobile-qa',
-      evidence_schema: 'screenshot+build',
+      evidence_instructions: 'Capture the observable, build, timestamp, and redaction proof.',
+      evidence_schema: typedGateSchema,
       reason: 'no mobile client on the browser host',
     }]
     expect(validateExecutionContract(gated).failures.filter((f) => /master surface/.test(f))).toEqual([])
@@ -206,6 +224,24 @@ describe('validateExecutionContract', () => {
     legacy.execution_contract_schema_version = 1
     for (const campaign of legacy.campaigns) delete campaign.execution_target
     expect(validateExecutionContract(legacy)).toEqual({ ok: true, failures: [] })
+  })
+
+  it('requires trusted caller opt-in to read v2 legacy gates and rejects v3 downgrades by default', () => {
+    const contract = validContract({
+      fixturesRequired: false,
+      scenarios: [{
+        id: 'scenario-01', title: 'Inspect the exported package', priority: 'P0', risk_refs: [riskId],
+        route: 'manual', steps: [{ action: 'Inspect the package', expected: 'Metadata is present' }],
+        matrix: [], iterates: [], rawText: 'Route: manual',
+      }],
+      manualGates: { manual: { owner: 'release-qa', evidence_schema: 'package hash + checklist' } },
+    })
+
+    expect(validateExecutionContract(contract).failures.join('\n')).toMatch(/legacy string is not accepted/)
+    const downgraded = { ...contract, execution_contract_schema_version: 2 }
+    expect(validateExecutionContract(downgraded).failures.join('\n')).toMatch(/legacy string is not accepted/)
+    expect(validateExecutionContract(downgraded, { allowLegacyManualGates: true }))
+      .toEqual({ ok: true, failures: [] })
   })
 
   it('rejects an unapproved deferral (missing approval fields)', () => {
@@ -305,7 +341,7 @@ describe('validateExecutionContract', () => {
         route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
         matrix: [], iterates: [], rawText: 'Route: api',
       }],
-      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+      manualGates: { api: typedGate('api-qa') },
     })
     contract.campaigns[0].status = 'pending'
 
@@ -328,7 +364,7 @@ describe('validateExecutionContract', () => {
         route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
         matrix: [], iterates: [], rawText: 'Route: api',
       }],
-      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+      manualGates: { api: typedGate('api-qa') },
     })
     contract.manual_gates[0].route = 'manual'
 
@@ -394,12 +430,50 @@ describe('validateExecutionContract', () => {
         route: 'api', steps: [{ action: 'Call the endpoint', expected: 'The response matches the contract' }],
         matrix: [], iterates: [], rawText: 'Route: api',
       }],
-      manualGates: { api: { owner: 'api-qa', evidence_schema: 'sanitized request and response' } },
+      manualGates: { api: typedGate('api-qa') },
     })
     contract.manual_gates.push(structuredClone(contract.manual_gates[0]))
 
     expect(validateExecutionContract(contract).failures.join('\n'))
       .toMatch(/duplicates manual gate for campaign/)
+  })
+
+  it('rejects consumer-owned closure state in the planner contract', () => {
+    const contract = validContract({
+      fixturesRequired: false,
+      scenarios: [{
+        id: 'scenario-01', title: 'Inspect the exported package', priority: 'P0', risk_refs: [riskId],
+        route: 'manual', steps: [{ action: 'Inspect the package', expected: 'Metadata is present' }],
+        matrix: [], iterates: [], rawText: 'Route: manual',
+      }],
+      manualGates: { manual: typedGate('release-qa') },
+    })
+    contract.manual_gates[0].closure = {
+      submission: {
+        fields: { operator: 'qa', captured_at: '2026-08-02T10:00:00Z', result: 'pass' },
+        artifacts: [{ id: 'observable', kind: 'screenshot', artifact_ref: 'artifact://observable' }],
+        assertions: [{ name: 'observable_matches', result: 'pass' }],
+        redaction_proofs: [{ field: 'credentials', verified: true, artifact_ref: 'artifact://redaction' }],
+      },
+    }
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/closure is consumer-owned/)
+  })
+
+  it('binds typed scope to route', () => {
+    const contract = validContract({
+      fixturesRequired: false,
+      scenarios: [{
+        id: 'scenario-01', title: 'Inspect the API payload', priority: 'P0', risk_refs: [riskId],
+        route: 'api', steps: [{ action: 'Call API', expected: 'Payload is captured' }],
+        matrix: [], iterates: [], rawText: 'Route: api',
+      }],
+      manualGates: { api: typedGate('api-qa', 'general') },
+    })
+
+    expect(validateExecutionContract(contract).failures.join('\n'))
+      .toMatch(/scope "general" does not match route "api"/)
   })
 
   it('validates id_migrations row shape when present', () => {

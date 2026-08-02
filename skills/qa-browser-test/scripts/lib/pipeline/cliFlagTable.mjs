@@ -56,6 +56,7 @@ const VALUE_FLAGS = {
   // Named `--verdict`, not `--status`: run.sh's own `--status <RUN_ID>` is a different
   // thing entirely, and two meanings for one flag name across one CLI is a trap.
   '--verdict': { key: 'verdict', coerce: raw },
+  '--evidence-file': { key: 'evidenceFile', coerce: raw },
 }
 
 // The one flag that takes no value. It must not consume the following token, or
